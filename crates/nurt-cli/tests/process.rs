@@ -968,8 +968,18 @@ fn a_tree_a_multi_line_text_and_a_name_with_a_line_break_keep_the_text_view_whol
         &[],
         &format!("read \"{dir}/multi.txt\""),
     ));
-    assert!(read.contains("one\\ntwo\\nthree\\n"), "{read}");
-    assert_eq!(read.lines().count(), 3, "{read}");
+    assert!(read.ends_with("\none\ntwo\nthree\n"), "{read}");
+    assert_eq!(read.lines().count(), 4, "{read}");
+
+    std::fs::write(work.path().join("other.txt"), b"four\nfive\n").unwrap();
+    let both = stdout(&program_in(
+        home.path(),
+        &[],
+        &format!("read \"{dir}/multi.txt\" \"{dir}/other.txt\""),
+    ));
+    assert!(both.contains("one\\ntwo\\nthree\\n"), "{both}");
+    assert!(both.contains("four\\nfive\\n"), "{both}");
+    assert_eq!(both.lines().count(), 4, "{both}");
 
     let listed = stdout(&program_in(home.path(), &[], &format!("list \"{dir}\"")));
     assert!(listed.contains("`-- we\\nird.txt  1b"), "{listed}");

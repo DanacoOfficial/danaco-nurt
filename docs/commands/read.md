@@ -39,14 +39,21 @@ with `E_BINARY` unless `view: hex` is given. The `etag` field of the record
 carries the SHA-256 hash of the file bytes and can be passed to `if_match` of
 the changing commands.
 
-The text of the response shows what was read first: the table has the
-columns `path`, `text`, `lines` and `size`, and the table of a document key
-(`key`) the columns `path`, `key`, `value`, `value_type` and `line`. The
-fields that describe the file (`etag`, `encoding`, `bom`, `line_ending`,
-`total_lines`, byte ranges) are part of the record in the format `json` and
-appear in the text with `verbosity: detailed` or when the call parameter
-`fields` names them, for example `fields: ["text", "etag"]`. A record
-without `text` (an image, a binary file) is shown with all its fields.
+The text of the response shows what was read. The content of one file is
+written as its lines, below the header line and without a table or the path
+that the call named. A content that does not end with a line ending is
+followed by the line `[no line ending at the end]`, and a content of no
+characters is the line `[empty]`. When a later stage reads the file, as in
+`find "/app" glob: "**/notes.txt" |> read`, the line `path  <path>` stands
+above the content. The contents of several files are a table with the columns
+`path`, `text`, `lines` and `size`, and the table of a document key (`key`)
+has the columns `path`, `key`, `value`, `value_type` and `line`. The fields
+that describe the file (`path`, `lines`, `size`, `etag`, `encoding`, `bom`,
+`line_ending`, `total_lines`, byte ranges) are part of the record in the
+format `json` and appear in the text with `verbosity: detailed` or when the
+call parameter `fields` names them, for example `fields: ["text", "etag"]`.
+A record without `text` (an image, a binary file) is shown with all its
+fields.
 
 Lines count from 1 and end at a line feed; a carriage return before the line
 feed belongs to the line ending. `search` counts lines the same way. The text
