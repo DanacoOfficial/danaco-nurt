@@ -843,7 +843,7 @@ fn schema_tool_rejects_an_unknown_format_and_an_unknown_option() {
 }
 
 /// Output of a program run in `home` with the given arguments before it.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn program_in(home: &std::path::Path, options: &[&str], program: &str) -> Output {
     command(options, home)
         .arg(program)
