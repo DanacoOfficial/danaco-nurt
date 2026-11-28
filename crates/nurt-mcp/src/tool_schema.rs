@@ -184,7 +184,7 @@ fn help_input_schema() -> JsonObject {
         json!({
             "type": "integer",
             "minimum": 0,
-            "default": 1,
+            "default": 3,
             "description": "Number of examples to include."
         }),
     );
@@ -394,7 +394,7 @@ mod tests {
     fn help_tool_schema_states_the_defaults_and_the_languages() {
         let tool = serde_json::to_value(help_tool()).unwrap();
         let properties = &tool["inputSchema"]["properties"];
-        assert_eq!(properties["examples"]["default"], 1);
+        assert_eq!(properties["examples"]["default"], 3);
         assert_eq!(properties["examples"]["minimum"], 0);
         assert_eq!(properties["language"]["enum"], json!(["en", "pl"]));
         assert_eq!(properties["language"]["default"], "en");

@@ -96,7 +96,6 @@ fn query_from(args: &BoundArgs, ctx: &ExecCtx) -> Result<HelpQuery> {
         skill: owned("skill")?,
         search: owned("search")?,
         examples,
-        errors: args.bool("errors")?.unwrap_or(false),
         format: if options.format == Some(OutputFormat::Json) {
             HelpFormat::Json
         } else {
