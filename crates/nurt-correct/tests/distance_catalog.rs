@@ -116,9 +116,9 @@ fn command_entries(commands: &[Command]) -> Vec<NameEntry> {
 }
 
 #[test]
-fn commands_have_three_pairs_at_distance_one_and_thirty_at_two() {
+fn commands_have_one_pair_at_distance_one_and_twenty_nine_at_two() {
     let commands = catalog();
-    assert_eq!(commands.len(), 178);
+    assert_eq!(commands.len(), 177);
     let pairs = close_pairs(&command_entries(&commands), 2);
     let at = |distance| -> Vec<String> {
         pairs
@@ -127,7 +127,7 @@ fn commands_have_three_pairs_at_distance_one_and_thirty_at_two() {
             .map(|pair| format!("{}-{}", pair.a, pair.b))
             .collect()
     };
-    assert_eq!(at(1), ["count-mount", "last-list", "more-move"]);
+    assert_eq!(at(1), ["count-mount", "last-list"]);
     assert_eq!(
         at(2),
         [
@@ -146,7 +146,6 @@ fn commands_have_three_pairs_at_distance_one_and_thirty_at_two() {
             "info-undo",
             "jobs-logs",
             "modules.load-modules.unload",
-            "more-sort",
             "mount-unmount",
             "move-remove",
             "next-set",
@@ -168,14 +167,8 @@ fn commands_have_three_pairs_at_distance_one_and_thirty_at_two() {
 #[test]
 fn command_names_conflict_only_in_the_documented_exception() {
     let entries = command_entries(&catalog());
-    assert_eq!(check_names(&entries, &[]).len(), 3);
-    assert!(
-        check_names(
-            &entries,
-            &[("list", "last"), ("count", "mount"), ("more", "move")]
-        )
-        .is_empty()
-    );
+    assert_eq!(check_names(&entries, &[]).len(), 2);
+    assert!(check_names(&entries, &[("list", "last"), ("count", "mount")]).is_empty());
 }
 
 #[test]

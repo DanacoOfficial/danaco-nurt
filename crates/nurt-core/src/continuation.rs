@@ -99,7 +99,7 @@ pub struct NextQuery {
     pub records: bool,
 }
 
-/// A part read by `more`.
+/// A part read by `next`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NextPart {
     /// Records of the part.
@@ -437,7 +437,7 @@ impl ContinuationStore {
         }
         Err(Error::new(
             ErrorCode::ContinuationExpired,
-            "the continuation is read by another call at the same time; call `more` again",
+            "the continuation is read by another call at the same time; call `next` again",
         ))
     }
 
@@ -754,7 +754,7 @@ impl ContinuationStore {
         Some(Self::state_of(meta, body))
     }
 
-    /// The description of a kept continuation as `more` gives it to the
+    /// The description of a kept continuation as `next` gives it to the
     /// engine.
     fn state_of(meta: &Meta, body: &Body) -> ContinuationRequest {
         let cut = match &body.source {
@@ -795,7 +795,7 @@ impl ContinuationStore {
                 "the rest of this result is text, not records",
             )
             .with_problem(
-                "`more` gives the text when it is the whole program, without further stages",
+                "`next` gives the text when it is the whole program, without further stages",
             )),
             _ => Ok((meta, body)),
         }
@@ -833,7 +833,7 @@ impl ContinuationStore {
                 ErrorCode::ContinuationExpired,
                 format!("continuation `{id}` belongs to another session"),
             )
-            .with_problem("`more` reads only the continuations of its own session")),
+            .with_problem("`next` reads only the continuations of its own session")),
             (Some(meta), Some(body)) => Ok((meta, body)),
             _ => {
                 let note = self
@@ -885,7 +885,7 @@ impl ContinuationStore {
             "no continuation is kept in this session",
         )
         .with_problem(
-            "`more` continues a response that ends with `more: more` or with a summary line; run a command first",
+            "`next` continues a response that ends with `more: next` or with a summary line; run a command first",
         )
     }
 

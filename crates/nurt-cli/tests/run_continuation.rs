@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the continuation of shortened results: the field
-//! `continuation`, the text `more: more` and the command `next` with its
+//! `continuation`, the text `more: next` and the command `next` with its
 //! short forms, its sources (the output file of `run`, the kept records of a
 //! reading command), several open continuations and the limits of
 //! `[continuation]`. Every call is a separate process; the calls of a test
@@ -86,7 +86,7 @@ fn body_and_summary(text: &str) -> (&str, Option<&str>) {
 }
 
 #[test]
-fn a_long_text_is_given_in_parts_that_more_joins_to_the_whole_text() {
+fn a_long_text_is_given_in_parts_that_next_joins_to_the_whole_text() {
     let whole_home = tempfile::tempdir().unwrap();
     let home = tempfile::tempdir().unwrap();
     let dir = files(whole_home.path(), 120);
@@ -100,12 +100,12 @@ fn a_long_text_is_given_in_parts_that_more_joins_to_the_whole_text() {
     let summary = summary.expect("a summary line");
     assert!(
         summary.contains(&format!("of {} chars", whole.chars().count()))
-            && summary.ends_with("next part: more, the rest: more all]"),
+            && summary.ends_with("next part: next, the rest: next all]"),
         "{summary}"
     );
     let mut parts = vec![head.to_owned()];
     for _ in 0..100 {
-        let part = text_in_parts(home.path(), "more");
+        let part = text_in_parts(home.path(), "next");
         let (body, summary) = body_and_summary(&part);
         assert!(body.chars().count() <= 500, "{part}");
         parts.push(body.to_owned());
@@ -118,7 +118,7 @@ fn a_long_text_is_given_in_parts_that_more_joins_to_the_whole_text() {
 }
 
 #[test]
-fn more_all_gives_the_rest_of_a_long_text_in_one_response() {
+fn next_all_gives_the_rest_of_a_long_text_in_one_response() {
     let whole_home = tempfile::tempdir().unwrap();
     let home = tempfile::tempdir().unwrap();
     let dir = files(whole_home.path(), 120);
@@ -127,7 +127,7 @@ fn more_all_gives_the_rest_of_a_long_text_in_one_response() {
     let first = text_in_parts(home.path(), &program);
     let (head, summary) = body_and_summary(&first);
     assert!(summary.is_some(), "{first}");
-    let rest = text_in_parts(home.path(), "more all");
+    let rest = text_in_parts(home.path(), "next all");
     assert_eq!(body_and_summary(&rest).1, None, "{rest}");
     assert_eq!(format!("{head}\n{rest}"), whole);
 }
@@ -149,7 +149,7 @@ fn the_text_of_a_program_of_several_pipelines_is_given_in_parts() {
         summary.contains(&format!("of {} chars", whole.chars().count())),
         "{summary}"
     );
-    let rest = text_in_parts(home.path(), "more all");
+    let rest = text_in_parts(home.path(), "next all");
     assert_eq!(body_and_summary(&rest).1, None, "{rest}");
     assert_eq!(format!("{head}\n{rest}"), whole);
 }
@@ -289,7 +289,7 @@ fn a_shortened_run_carries_the_continuation_and_the_hint() {
             home.path().display()
         ),
     );
-    assert_eq!(shown.lines().last(), Some("more: more"));
+    assert_eq!(shown.lines().last(), Some("more: next"));
 }
 
 #[test]
@@ -322,7 +322,7 @@ fn the_continuation_of_a_part_keeps_the_id_and_counts_what_was_given() {
     assert_eq!(c["remaining"], 2880);
     let first = text(home.path(), "next");
     assert!(
-        first.lines().next().unwrap().ends_with("more: more"),
+        first.lines().next().unwrap().ends_with("more: next"),
         "{first}"
     );
 }
@@ -399,7 +399,7 @@ fn two_continuations_are_used_alternately() {
     assert_eq!(line_texts(&again_other)[0], "5081");
     let named = text(home.path(), "next c1");
     assert!(
-        named.lines().next().unwrap().ends_with("more: more c1"),
+        named.lines().next().unwrap().ends_with("more: next c1"),
         "{named}"
     );
 }
@@ -441,7 +441,7 @@ fn the_parts_of_a_listing_equal_the_listing_without_a_limit() {
     assert_eq!(c["unit"], "records");
     assert_eq!(c["shown"], 50);
     assert_eq!(c["remaining"], 80);
-    assert!(text(home.path(), &program).contains("more: more"));
+    assert!(text(home.path(), &program).contains("more: next"));
     let mut paths = values(&first, "path");
     let parts = read_all(home.path(), "next");
     assert_eq!(parts.len(), 2);
@@ -553,7 +553,7 @@ fn a_result_above_the_size_limit_is_not_announced_and_says_why() {
             .is_some_and(|text| text.contains("max_size"))),
         "{notable:?}"
     );
-    assert!(!text(home.path(), &program).contains("more: more"));
+    assert!(!text(home.path(), &program).contains("more: next"));
     let gone = nurt_page(home.path(), "next");
     assert_eq!(gone["report"]["error"]["code"], "E_CONTINUATION_EXPIRED");
 }
@@ -654,7 +654,7 @@ fn search_cut_lines_have_a_continuation_and_next_full_returns_them_whole() {
             .lines()
             .next()
             .unwrap()
-            .ends_with("more: more")
+            .ends_with("more: next")
     );
     let whole = nurt(home.path(), "next full");
     let lines = line_texts(&whole);
@@ -705,7 +705,7 @@ fn next_after_the_last_part_gives_remaining_zero_and_no_hint() {
     nurt_page(home.path(), &format!(r#"list "{dir}""#));
     let last = nurt_page(home.path(), "next");
     assert_eq!(continuation(&last).unwrap()["remaining"], 0);
-    assert!(!text(home.path(), "next").contains("more: more"));
+    assert!(!text(home.path(), "next").contains("more: next"));
 }
 
 #[test]

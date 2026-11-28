@@ -3829,7 +3829,7 @@
       ]
     },
     "Continuation": {
-      "description": "Field `continuation` of a response that leaves something out.\n\n# Examples\n\n```\nuse nurt_contracts::continuation::{Continuation, ContinuationUnit};\n\nlet continuation = Continuation {\n    id: \"c1\".to_owned(),\n    unit: ContinuationUnit::Lines,\n    shown: 25,\n    remaining: 975,\n    cut_lines: 0,\n    older: false,\n};\nassert_eq!(continuation.more_text(), \"more: more\");\nlet older = Continuation { older: true, ..continuation };\nassert_eq!(older.more_text(), \"more: more c1\");\n```",
+      "description": "Field `continuation` of a response that leaves something out.\n\n# Examples\n\n```\nuse nurt_contracts::continuation::{Continuation, ContinuationUnit};\n\nlet continuation = Continuation {\n    id: \"c1\".to_owned(),\n    unit: ContinuationUnit::Lines,\n    shown: 25,\n    remaining: 975,\n    cut_lines: 0,\n    older: false,\n};\nassert_eq!(continuation.more_text(), \"more: next\");\nlet older = Continuation { older: true, ..continuation };\nassert_eq!(older.more_text(), \"more: next c1\");\n```",
       "type": "object",
       "properties": {
         "id": {

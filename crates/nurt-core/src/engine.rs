@@ -1271,7 +1271,7 @@ impl Engine {
         if kind.changing {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
-                "a program that changes the world is not run again by `more`",
+                "a program that changes the world is not run again by `next`",
             ));
         }
         let sink = Arc::new(ContinuationSink::new());
@@ -1619,8 +1619,8 @@ impl Engine {
     }
 
     /// Gives the text of a response in parts. A part of an earlier text that
-    /// `more` read is written as it is, with the summary line while more is
-    /// left; the response of `more all` is not shortened; the text of every
+    /// `next` read is written as it is, with the summary line while more is
+    /// left; the response of `next all` is not shortened; the text of every
     /// other response is shortened to `output.first_chars`.
     fn fit_text(
         &self,
@@ -1655,7 +1655,7 @@ impl Engine {
 
     /// Cuts the text of a response that is longer than `output.first_chars`
     /// and half of it at the end of the last line that fits in
-    /// `output.first_chars`, keeps the rest for `more` and ends the text with
+    /// `output.first_chars`, keeps the rest for `next` and ends the text with
     /// the summary line. A text up to that length is given whole. The format
     /// `json` has no text and stays whole, and so does a text whose rest
     /// cannot be kept.

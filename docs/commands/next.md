@@ -1,7 +1,7 @@
 ---
 command: next
 group: core
-summary: Earlier name of `more`, which reads the next part of a shortened result.
+summary: Read the next part of a shortened result.
 since: 0.1.1
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -25,24 +25,44 @@ next [<id>] [<count>] [name: value]...
 
 ## Description
 
-`next` is the earlier name of `more`: both names run the same command, and the
-hint of a shortened response names `more`. `next` returns the next part of a
-result that an earlier response shortened.
+`next` returns the next part of a result that an earlier response shortened.
 The first response of a command stays short; one more call returns the next
-part, then the next, until the end. A response that leaves lines, records,
-bytes or the end of long lines out carries the field `continuation` and its
-text ends with the hint "more: more".
+part, then the next, until the end.
+
+The text of a response is given in parts of `output.first_chars` characters
+(500). A text of up to a part and half of it (750 characters) is given whole:
+a cut would add the summary line and one more call. A longer text is cut at
+the end of the last line that fits in the part, when that line ends in the
+second half of the part, and else between two characters; it ends with a
+summary line:
+
+```text
+[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]
+```
+
+`next` gives the next part of that text, or the whole rest when the rest has
+up to a part and half of it, and `next all` the whole rest; the last part has
+no summary line. A count given to the call (`next 200`) is the length of the
+part. The limit applies to the formats `text`, `markdown` and `compact`; the
+format `json` gives the report whole. With `output.first_chars = 0` the text
+is never cut.
+
+A response that leaves lines, records, bytes or the end of long lines out
+carries the field `continuation` and its text ends with the hint
+"more: next". When the text of such a response is cut as well, `next` first
+gives the rest of the text and then the next lines or records; the last part
+of the text then ends with `[end of this text; more: next]`.
 
 | Field of `continuation` | Meaning |
 |---|---|
 | `id` | short identifier, `c1`, `c2`, … within the session of the console |
-| `unit` | `lines`, `records` or `bytes` |
+| `unit` | `chars`, `lines`, `records` or `bytes` |
 | `shown` | units in the responses given so far |
 | `remaining` | units not yet given; `-1` when not known in advance |
 | `cut_lines` | lines of the shown part that were shortened |
 
-The hint is "more: more" when the continuation is the latest one and
-"more: more c3" otherwise. The call forms are:
+The hint is "more: next" when the continuation is the latest one and
+"more: next c3" otherwise. The call forms are:
 
 | Call | Short form | Result |
 |---|---|---|
@@ -61,7 +81,9 @@ long forms stay valid and give the same result.
 
 The part has the same record type as the first response of a reading command
 and the record type `line` for the output of `run`, so a pipeline continues it:
-`next |> filter severity == "error"`. `next` never computes the result again.
+`next |> filter severity == "error"`. A call followed by further stages reads
+records: it passes over the rest of a text and fails with `E_INVALID_VALUE`
+when only text is left. `next` never computes the result again.
 It reads the rest from the source that the first response kept:
 
 | Command | Source of the continuation |
