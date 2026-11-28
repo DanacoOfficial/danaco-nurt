@@ -105,7 +105,17 @@ A reading program writes the header `<kind>  matched N · shown N · next cursor
 C` and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns
 only; verbosity `detailed` or the option `fields` shows the others, and the
-JSON form always holds all fields. A failed program without an operation number
+JSON form always holds all fields. The table of `content` (`read`) has the
+columns `path`, `text`, `lines` and `size`, the table of `line` (`lines`)
+`path`, `no` and `text`, and the table of `item` (a document key) `path`,
+`key`, `value`, `value_type` and `line`, under the same rule. A path that all
+rows share is written once above the table as `path  <path>`. Columns are
+aligned up to 32 characters of width; a longer cell is written whole. One
+record with more than eight fields to show, such as the result of `info` for
+one file, is written as one line per field, `<name>  <value>`, so that the
+first part of a shortened response holds values and not the row of names. A
+result that is one text value, such as the answer of `help`, is written as
+the lines of that text. A failed program without an operation number
 starts with the line `error <code>`. A report with status `ok` and an error
 (failure after the effect) writes the effect first and the error block with
 the line `effect applied` after it.
