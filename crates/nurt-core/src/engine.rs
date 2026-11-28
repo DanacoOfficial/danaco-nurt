@@ -1269,7 +1269,7 @@ impl Engine {
         if kind.changing {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
-                "a program that changes the world is not run again by `next`",
+                "a program that changes the world is not run again by `more`",
             ));
         }
         let sink = Arc::new(ContinuationSink::new());

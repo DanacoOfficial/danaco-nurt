@@ -437,7 +437,7 @@ impl ContinuationStore {
         }
         Err(Error::new(
             ErrorCode::ContinuationExpired,
-            "the continuation is read by another call at the same time; call next again",
+            "the continuation is read by another call at the same time; call `more` again",
         ))
     }
 
@@ -827,7 +827,7 @@ impl ContinuationStore {
                 ErrorCode::ContinuationExpired,
                 format!("continuation `{id}` belongs to another session"),
             )
-            .with_problem("`next` reads only the continuations of its own session")),
+            .with_problem("`more` reads only the continuations of its own session")),
             (Some(meta), Some(body)) => Ok((meta, body)),
             _ => {
                 let note = self
