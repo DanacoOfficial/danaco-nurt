@@ -303,7 +303,6 @@ nurt-bench run --condition <condition> --model <model> [options]
 | `--oracles` | path | `bench/oracles` | working directory of the oracle command |
 | `--oracle-command` | text | `python3 -m nurt_bench_oracle` | oracle command line |
 | `--nurt` | text | none; required for `nurt` and `nurt-groups` | command line of the server, for example `"nurt serve --stdio"` |
-| `--description` | `core`, `minimal` | `core` | description given with the tool in the conditions `nurt` and `nurt-groups`; the protocol states `core`, and a run with `minimal` is a trial outside the protocol, kept in its own output directory |
 | `--filter` | text, repeatable | all tasks | tasks whose identifier contains the text or matches the pattern with `*` |
 | `--jobs` | integer | `1` | runs executed in parallel |
 
