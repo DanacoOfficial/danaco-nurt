@@ -157,6 +157,48 @@ fn minimal_layer_tells_how_to_read_more() {
     }
 }
 
+/// Bound of the signature that an error gives, in characters. The longest
+/// one is that of `search` with the names of its 28 named parameters, 304
+/// characters; an error with it stays within the first part of a response
+/// (500 characters).
+const LONGEST_USAGE: usize = 320;
+
+#[test]
+fn the_signature_of_every_command_for_an_error_is_one_line_of_bounded_length() {
+    use nurt_help::signature::{USAGE_CHARS, compact, named_params, usage};
+
+    let catalog = common::catalog();
+    let mut longest = (0, String::new());
+    let mut shortened = 0;
+    for command in catalog.commands() {
+        let text = usage(command);
+        let whole = compact(command, usize::MAX);
+        assert!(text.starts_with(&command.name), "{text}");
+        assert!(!text.contains('\n'), "{text}");
+        if whole.chars().count() <= USAGE_CHARS {
+            assert_eq!(text, whole);
+        } else {
+            shortened += 1;
+            assert!(text.len() < whole.len(), "{text}");
+            for param in named_params(command) {
+                let name = format!(" {}:", param.name);
+                assert!(text.contains(&name), "{name} is missing in {text}");
+            }
+        }
+        let length = text.chars().count();
+        if length > longest.0 {
+            longest = (length, text);
+        }
+    }
+    assert!(shortened > 0, "no command has a signature over the limit");
+    assert!(
+        longest.0 <= LONGEST_USAGE,
+        "{} characters: {}",
+        longest.0,
+        longest.1
+    );
+}
+
 #[test]
 fn generation_is_deterministic() {
     for length in [Length::Default, Length::Tokens(1000), Length::Tokens(4000)] {

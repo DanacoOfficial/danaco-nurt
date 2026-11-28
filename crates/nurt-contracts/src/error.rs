@@ -723,6 +723,12 @@ pub struct Candidate {
     pub why: Option<String>,
 }
 
+/// Name of the member of `details` that holds the signature of the command
+/// of a call error: the command name, the positional parameters and the
+/// named parameters on one line. The named parameters have their defaults
+/// or values while the line is short, else their names alone.
+pub const USAGE_DETAIL: &str = "usage";
+
 /// Content of an [`Error`].
 ///
 /// [`Error`] dereferences to this structure, so the fields are read as

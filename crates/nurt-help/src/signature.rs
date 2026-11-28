@@ -27,6 +27,11 @@ const REQUIRED_MARK: char = '*';
 /// Marker of a repeated positional parameter.
 const REPEATED_MARK: char = '…';
 
+/// Longest signature that an error gives with the defaults and the values of
+/// the named parameters. A longer one is given with their names alone, so
+/// that the error stays within the first part of a response.
+pub const USAGE_CHARS: usize = 300;
+
 /// Label of a positional parameter: the name in capitals, followed by `*`
 /// when required and by `…` when the parameter collects a list.
 #[must_use]
@@ -104,6 +109,32 @@ pub fn compact(spec: &StageSpec, named_limit: usize) -> String {
             .map(|param| positional_label(param, param.required)),
     );
     parts.extend(named_params(spec).take(named_limit).map(named_label));
+    parts.join(" ")
+}
+
+/// Signature of a command for an error about the form of its call: the
+/// compact signature with every named parameter and its default or values
+/// when that has at most [`USAGE_CHARS`] characters, else the command name,
+/// the positional parameters and the names of the named parameters.
+#[must_use]
+pub fn usage(spec: &StageSpec) -> String {
+    let whole = compact(spec, usize::MAX);
+    if whole.chars().count() <= USAGE_CHARS {
+        return whole;
+    }
+    let mut parts = vec![spec.name.clone()];
+    parts.extend(
+        spec.positional()
+            .into_iter()
+            .map(|param| positional_label(param, param.required)),
+    );
+    parts.extend(named_params(spec).map(|param| {
+        let mut label = format!("{}:", param.name);
+        if param.required {
+            label.push(REQUIRED_MARK);
+        }
+        label
+    }));
     parts.join(" ")
 }
 
