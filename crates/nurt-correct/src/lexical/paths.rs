@@ -402,13 +402,16 @@ pub fn reinterpret_escapes(
 }
 
 /// Whether a text starts like a Windows path: a drive letter with `:\`, a UNC
-/// prefix `\\` or a relative `.\`.
+/// prefix `\\` or a relative `.\` or `..\`.
 fn looks_like_windows_path(content: &str) -> bool {
     let bytes = content.as_bytes();
     let drive = bytes.first().is_some_and(u8::is_ascii_alphabetic)
         && bytes.get(1) == Some(&b':')
         && bytes.get(2) == Some(&b'\\');
-    drive || content.starts_with("\\\\") || content.starts_with(".\\")
+    drive
+        || content.starts_with("\\\\")
+        || content.starts_with(".\\")
+        || content.starts_with("..\\")
 }
 
 /// A text literal of a program that has an escape the language does not have.
@@ -909,6 +912,12 @@ mod tests {
             Some(r#"r"\\server\tmp""#)
         );
         assert_eq!(to(r#"".\new\t""#).as_deref(), Some(r#"r".\new\t""#));
+        assert_eq!(to(r#""..\a.txt""#).as_deref(), Some(r#"r"..\a.txt""#));
+        assert_eq!(
+            to(r#""..\..\new\t.log""#).as_deref(),
+            Some(r#"r"..\..\new\t.log""#)
+        );
+        assert_eq!(to(r#""..a\q""#), None);
         assert_eq!(to(r#""/srv/a\nb""#), None);
         assert_eq!(to(r#""a\tb""#), None);
     }
