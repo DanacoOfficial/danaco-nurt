@@ -83,6 +83,18 @@ their own version numbers, described in the specification.
   average before and 363 after, 158 texts longer than the first part of a
   response (500 characters) before and 20 after, the longest text 3015
   characters (`read`) before and 997 (`search`) after.
+- The text of a response no longer lists the resolution of a relative path
+  against the call parameter `base` (correction `L23`), and leaves the line
+  `ran` out when the program has no other correction. The text wrote the
+  absolute path of a record three times: in the line of the correction, in
+  `ran` and in the result. The records and the targets of a change name
+  absolute paths as before. Measured below a base directory of 76 characters:
+  the lines
+  before the result of `read "a.txt"` had 218 characters and those of a
+  `read` of two paths 426, so that the first part of the response ended
+  before the content of the files. Verbosity `detailed` and the formats
+  `json`, `compact` and `markdown` show every correction and `ran`; the
+  report is unchanged.
 - One record with more than eight fields to show, such as the result of
   `info` for one file, is written in the format `text` as one line per field
   (`size  13b`) instead of a table of two long lines. The first part of the
