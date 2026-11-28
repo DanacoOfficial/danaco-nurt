@@ -613,7 +613,7 @@ fn mcp_server_answers_initialize_and_tools_list_and_ends_at_the_end_of_the_input
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
-    assert_eq!(names, ["nurt", "nurt_help", "nurt_check"]);
+    assert_eq!(names, ["nurt"]);
 
     let printed: serde_json::Value =
         serde_json::from_str(&stdout(&nurt(&["schema", "tool", "--format", "mcp"], ""))).unwrap();
@@ -665,7 +665,37 @@ fn mcp_server_answers_the_requests_read_before_the_end_of_the_input() {
         .iter()
         .find(|reply| reply["id"] == 2)
         .unwrap_or_else(|| panic!("no answer to tools/list in {replies:?}"));
-    assert_eq!(list["result"]["tools"].as_array().map(Vec::len), Some(3));
+    assert_eq!(list["result"]["tools"].as_array().map(Vec::len), Some(1));
+
+    let output = nurt(&["mcp", "--stdio", "--tools", "full"], &session);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let replies: Vec<serde_json::Value> = stdout(&output)
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let list = replies
+        .iter()
+        .find(|reply| reply["id"] == 2)
+        .unwrap_or_else(|| panic!("no answer to tools/list in {replies:?}"));
+    let names: Vec<&str> = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(names, ["nurt", "nurt_help", "nurt_check"]);
+    let printed: serde_json::Value = serde_json::from_str(&stdout(&nurt(
+        &["schema", "tool", "--format", "mcp", "--detail", "full"],
+        "",
+    )))
+    .unwrap();
+    for (member, value) in printed.as_object().unwrap() {
+        assert_eq!(
+            &list["result"]["tools"][0][member.as_str()],
+            value,
+            "{member}"
+        );
+    }
 }
 
 #[cfg(feature = "lsp")]
@@ -761,8 +791,10 @@ fn schema_tool_describes_the_selected_groups_in_the_selected_language() {
     let length = |definition: &serde_json::Value| definition["description"].as_str().unwrap().len();
     assert!(length(&all) > length(&core));
     assert_ne!(polish["description"], core["description"]);
+    assert!(polish["inputSchema"]["properties"]["language"].is_null());
+    let polish_full = tool_definition(&["--format", "mcp", "--language", "pl", "--detail", "full"]);
     assert_eq!(
-        polish["inputSchema"]["properties"]["language"]["default"],
+        polish_full["inputSchema"]["properties"]["language"]["default"],
         "pl"
     );
 }
