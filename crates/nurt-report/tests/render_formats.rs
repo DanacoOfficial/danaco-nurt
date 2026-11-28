@@ -1043,6 +1043,33 @@ fn named_fields_override_the_default_columns() {
 }
 
 #[test]
+fn text_of_one_value_is_written_as_its_own_lines() {
+    let answer = "read — Read a file.\n  read PATH\n\tparams: lines\r";
+    let row = Record::new(RecordKind::Value).with("value", Value::Text(answer.to_owned()));
+    let report = read_report("help", RecordKind::Value, vec![row]);
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[1..],
+        ["read — Read a file.", "  read PATH", "\tparams: lines\\r"],
+        "{text}"
+    );
+
+    let number = Record::new(RecordKind::Value).with("value", Value::Int(42));
+    let report = read_report("evaluate", RecordKind::Value, vec![number]);
+    assert_eq!(text_of(&report).lines().nth(1), Some("value"));
+
+    let two =
+        |text: &str| Record::new(RecordKind::Value).with("value", Value::Text(text.to_owned()));
+    let report = read_report("evaluate", RecordKind::Value, vec![two("a\nb"), two("c")]);
+    let text = text_of(&report);
+    assert_eq!(
+        text.lines().skip(1).collect::<Vec<_>>(),
+        ["value", "a\\nb", "c"]
+    );
+}
+
+#[test]
 fn text_of_a_search_shows_the_position_and_the_matched_text() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
