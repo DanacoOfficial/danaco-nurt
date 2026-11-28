@@ -58,6 +58,9 @@ their own version numbers, described in the specification.
   further call of `help`. The named parameters have their defaults or values
   when the line has at most 300 characters, else their names alone; the
   longest signature, that of `search`, has 304 characters.
+- `help` has the parameter `errors` (default `false`):
+  `help "read" errors: true` adds the errors of the command page, with their
+  meanings, to the text of a command.
 
 ### Changed
 
@@ -72,6 +75,14 @@ their own version numbers, described in the specification.
 - The answer of `help` and every other result that is one text value is
   written in the format `text` as the lines of that text, without the column
   name `value` and without `\n` in place of the line breaks.
+- The text of `help NAME` for a command shows one example instead of three
+  (`examples` has the default `1`) and leaves the errors of the command page
+  out; `errors: true` adds them, and the JSON document of the answer holds
+  them in every case. The tool `nurt_help` of the MCP server states the same
+  default. Measured on the 178 commands of the catalog: 961 characters on
+  average before and 363 after, 158 texts longer than the first part of a
+  response (500 characters) before and 20 after, the longest text 3015
+  characters (`read`) before and 997 (`search`) after.
 - One record with more than eight fields to show, such as the result of
   `info` for one file, is written in the format `text` as one line per field
   (`size  13b`) instead of a table of two long lines. The first part of the
@@ -87,7 +98,8 @@ their own version numbers, described in the specification.
   also left lines or records out, `more` gives them after the text. The format
   `json` gives the report whole. A call of `more` that is followed by further
   stages (`more |> filter ...`) reads records and passes over the rest of a
-  text.
+  text. A program of several pipelines is one response: the texts of its
+  pipelines are one text, given in parts.
 - The text of `read`, `lines` and of a document key shows what was read
   first. The table of `read` has the columns `path`, `text`, `lines` and
   `size`, the table of `lines` the columns `path`, `no` and `text`, and the
