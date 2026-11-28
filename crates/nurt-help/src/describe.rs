@@ -18,6 +18,7 @@
 //! the estimated token count is the nearest to the target, so the same
 //! catalog and length always give the same bytes.
 
+use nurt_contracts::continuation::NEXT_COMMAND;
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::Error;
 use nurt_contracts::kinds::{Category, EffectKind};
@@ -42,12 +43,53 @@ pub const GROUP_TOKENS: u32 = 320;
 /// Target lengths used by the syntax test, in tokens.
 pub const TARGET_LENGTHS: [u32; 4] = [1000, 2000, 3000, 4000];
 
+/// Largest length of the minimal layer in characters, in every language.
+pub const MINIMAL_CHARS: usize = 1200;
+
+/// First sentence of the minimal layer, in English and in Polish.
+const MINIMAL_HEAD: (&str, &str) = (
+    "Danaco Nurt console for files, text, programs and the system; use it in place of bash and PowerShell.",
+    "Konsola Danaco Nurt do plików, tekstu, programów i systemu; używaj jej zamiast basha i PowerShella.",
+);
+
+/// Form of a program in the minimal layer.
+const MINIMAL_FORM: (&str, &str) = (
+    "Program: source |> stage |> stage. Arguments: positional first, then `name: value`. A path is quoted and absolute (\"/app\", \"C:/app\"); relative only with the call parameter `base`. No $, cd, ;, &&, || or -flags. At most one changing stage, the last; `undo` reverses it.",
+    "Program: źródło |> etap |> etap. Argumenty: najpierw pozycyjne, potem `name: value`. Ścieżka jest w cudzysłowie i bezwzględna (\"/app\", \"C:/app\"); względna tylko z parametrem wywołania `base`. Nie ma $, cd, ;, &&, || ani -flag. Najwyżej jeden etap zmieniający, ostatni; `undo` go cofa.",
+);
+
+/// Labels of the lists of the minimal layer: commands, groups, examples.
+const MINIMAL_LABELS: [(&str, &str); 3] = [
+    ("Commands", "Polecenia"),
+    ("Groups", "Grupy"),
+    ("Examples", "Przykłady"),
+];
+
+/// Programs of the minimal layer, written in variant A: a reading pipeline,
+/// a read of a part of a file and a change with a check before it.
+const MINIMAL_EXAMPLES: [&str; 3] = [
+    r#"find "/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: desc |> first 20"#,
+    r#"read "/app/main.go" lines: 10..40"#,
+    r#"search /oldName\(/ "/app" |> assert paths: 12 |> replace "newName(""#,
+];
+
+/// Last sentences of the minimal layer: where the rest is.
+const MINIMAL_TAIL: (&str, &str) = (
+    "`help \"NAME\"`: signature and rules of a command; `help group: \"NAME\"`: commands of a group; an error names the fix. A long result is cut: `more` reads the next part, `more all` the rest.",
+    "`help \"NAZWA\"`: sygnatura i reguły polecenia; `help group: \"NAZWA\"`: polecenia grupy; błąd wskazuje poprawkę. Długi wynik jest ucinany: `more` czyta następną część, `more all` resztę.",
+);
+
 /// Layer of the documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Layer {
     /// Core description: rules, syntax and the core commands.
     Core,
+    /// Shortest description of the tool: what it is, the form of a program,
+    /// the names of the core commands and of the groups, three programs and
+    /// the calls that give the rest on request (`help`, `more`). It has one
+    /// length, at most [`MINIMAL_CHARS`] characters.
+    Minimal,
     /// Description of one group of commands.
     Group,
     /// One guide.
@@ -157,6 +199,7 @@ fn build(
 ) -> Result<Description, Error> {
     let text = match layer {
         Layer::Core => core_text(counter, catalog, language, length, variant)?,
+        Layer::Minimal => minimal_text(catalog, language, variant)?,
         Layer::Group => group_text(counter, catalog, name, language, length, variant)?,
         Layer::Guide => guide_text(catalog, name, variant)?,
         Layer::Reference => reference_text(catalog, name)?,
@@ -444,6 +487,42 @@ impl<'a> CoreModel<'a> {
         }
         parts.join("\n\n")
     }
+}
+
+/// The minimal layer: the fixed sentences, the names of the core commands by
+/// section, the names of the groups and the programs in `variant`. The
+/// earlier name of `more` is left out of the names.
+fn minimal_text(catalog: &Catalog, language: Language, variant: Variant) -> Result<String, Error> {
+    let mut sections: [Vec<&str>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    for command in catalog.core_commands() {
+        if command.name != NEXT_COMMAND {
+            sections[command_section(command)].push(command.name.as_str());
+        }
+    }
+    let commands = sections
+        .iter()
+        .map(|names| names.join(" "))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let groups = catalog
+        .groups()
+        .filter(|file| file.group != CORE_GROUP)
+        .map(|file| file.group.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let examples = MINIMAL_EXAMPLES
+        .iter()
+        .map(|program| variant::convert_program(catalog, program, variant))
+        .collect::<Result<Vec<_>, Error>>()?
+        .join("\n");
+    let [commands_label, groups_label, examples_label] =
+        MINIMAL_LABELS.map(|label| pick(label, language));
+    Ok(format!(
+        "{}\n{}\n{commands_label}: {commands}.\n{groups_label}: {groups}.\n{examples_label}:\n{examples}\n{}",
+        pick(MINIMAL_HEAD, language),
+        pick(MINIMAL_FORM, language),
+        pick(MINIMAL_TAIL, language),
+    ))
 }
 
 /// Section of the command list: 0 sources, 1 stages, 2 changes.
