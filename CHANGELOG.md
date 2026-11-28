@@ -35,12 +35,39 @@ their own version numbers, described in the specification.
   session word `cd` changes it; `cd` alone writes it. The language still has
   no current directory: the journal records absolute paths, and a call outside
   a session needs an absolute path or `base`.
+- Minimal tool definition. `nurt schema tool --detail minimal|full` selects
+  how much the definition describes. `minimal` is a description of at most
+  1,200 characters (the form of a program, the names of the core commands and
+  of the groups, three programs, and the calls `help "NAME"`,
+  `help group: "NAME"` and `more` that give the rest on request) with the
+  arguments `program`, `base` and `preview`. `full` is the whole core
+  description with the 20 arguments of a request. Measured in the format
+  `anthropic`: 1,580 characters against 11,405; in the format `mcp`: 1,694
+  against 11,519.
+- `nurt mcp --tools minimal|full` selects the tools that the server lists.
+  The Rust crate `nurt-mcp` has `ToolSet`, `McpOptions::with_tools` and
+  `McpHttpOptions::with_tools`; `nurt-tooldef` has
+  `RenderOptions::with_arguments` and `MINIMAL_ARGUMENTS`; `nurt-help` has
+  the description layer `Layer::Minimal`.
 
 ### Changed
 
+- `nurt schema tool` with an option and `nurt mcp` give the minimal tool
+  definition by default. The MCP server lists one tool, `nurt`; help is the
+  command `help` of a program and a check without a run is the argument
+  `preview`. A call of `nurt` still accepts every argument of a request.
+  A client that calls `nurt_help` or `nurt_check`, or that reads the
+  arguments `format`, `limit`, `session` and the others from the definition,
+  starts the server with `--tools full` and renders the definition with
+  `--detail full`.
+- The answer of `help` and every other result that is one text value is
+  written in the format `text` as the lines of that text, without the column
+  name `value` and without `\n` in place of the line breaks.
 - The text of a response in the formats `text`, `markdown` and `compact` is
   given in parts. A text longer than `output.first_chars` characters is cut at
-  the end of the last line that fits and ends with a summary line, for example
+  the end of the last line that fits, when that line ends in the second half
+  of the part, and else between two characters; it ends with a summary line,
+  for example
   `[292 of 547 chars, 2 of 3 lines; next part: more, the rest: more all]`.
   `more` gives the next part and `more all` the whole rest. When the response
   also left lines or records out, `more` gives them after the text. The format
