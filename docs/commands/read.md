@@ -39,6 +39,15 @@ with `E_BINARY` unless `view: hex` is given. The `etag` field of the record
 carries the SHA-256 hash of the file bytes and can be passed to `if_match` of
 the changing commands.
 
+The text of the response shows what was read first: the table has the
+columns `path`, `text`, `lines` and `size`, and the table of a document key
+(`key`) the columns `path`, `key`, `value`, `value_type` and `line`. The
+fields that describe the file (`etag`, `encoding`, `bom`, `line_ending`,
+`total_lines`, byte ranges) are part of the record in the format `json` and
+appear in the text with `verbosity: detailed` or when the call parameter
+`fields` names them, for example `fields: ["text", "etag"]`. A record
+without `text` (an image, a binary file) is shown with all its fields.
+
 Lines count from 1 and end at a line feed; a carriage return before the line
 feed belongs to the line ending. `search` counts lines the same way. The text
 of the record keeps the original line endings.

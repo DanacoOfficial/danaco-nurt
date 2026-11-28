@@ -33,6 +33,13 @@ input `entry` records and the text of input `content` records; directory
 entries are passed over, and binary files are skipped and counted (notable
 `binary_skipped`).
 
+The text of the response has the columns `no` and `text`, with the path of
+the file once above the table (`path  /srv/app/notes.txt`); lines of several
+files keep the column `path`. The other fields of a `line` record
+(`line_ending`, `etag`, `start`, `end`, `encoding`) are part of the record in
+the format `json` and appear in the text with `verbosity: detailed` or when
+the call parameter `fields` names them.
+
 A line ends at a line feed, which may be preceded by a carriage return; a
 text with carriage returns and no line feed is split at the carriage
 returns. A last line without a line ending is a line, and a final line
