@@ -44,7 +44,7 @@ the kind accepts.
 
 | Topic | Answer |
 |---|---|
-| a command | signature, parameters with defaults, input and output kinds, effect, the first `examples` examples of the command page, typical errors, related commands |
+| a command | signature, parameters with defaults, input and output kinds, effect, the first `examples` examples of the command page, related commands; with `errors: true` also the errors of the command page with their meanings |
 | a group | the description of the group: its commands with parameters and examples |
 | an error code | meaning, the stages in which it occurs, typical fix |
 | a guide | the text of the guide |
@@ -66,6 +66,12 @@ eight nearest names in `expected`.
 The answer is text. With the call parameter `format: json` the answer is a
 JSON document with the same content. `help "commands"` lists the commands of
 all groups; `help group: "<group>"` describes one group.
+
+The text of a command shows one example and leaves the errors of the command
+page out, so that it fits the first part of a response (500 characters) for
+every command but those with the longest lists of parameters. `examples: N`
+shows more examples and `errors: true` adds the errors. The JSON document of a
+command holds the errors in every case.
 
 The call parameter `language: pl`, or `output.language = "pl"` when the call
 gives none, selects Polish for the fixed texts of `help` and `describe`: the
@@ -93,7 +99,8 @@ runs.
 | `group` | `text` | none | Group to describe, the same as kind: group. |
 | `skill` | `text` | none | Guide to show, the same as kind: skill. |
 | `search` | `text` | none | Words to look up in commands, errors and guides. |
-| `examples` | `int` | `3` | Number of examples shown. |
+| `examples` | `int` | `1` | Number of examples shown. |
+| `errors` | `bool` | `false` | List the errors of the command page. |
 
 ## Input and output
 
@@ -122,10 +129,10 @@ help
 command shell and language where every change can be undone
 ```
 
-Show the signature of a command with its first example.
+Show the signature of a command with three examples.
 
 ```nurt example
-help "replace" examples: 1
+help "replace" examples: 3
 ```
 
 ```text expected
@@ -160,6 +167,16 @@ help search: "rename symbol"
 
 ```text expected
 code.rename
+```
+
+Show a command with the errors of its page.
+
+```nurt example
+help "count" errors: true
+```
+
+```text expected
+errors:
 ```
 
 ## Errors

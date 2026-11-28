@@ -31,7 +31,7 @@ use crate::text::{self, Labels};
 use crate::variant::{self, Variant};
 
 /// Number of examples shown when the call gives none.
-pub const DEFAULT_EXAMPLES: usize = 3;
+pub const DEFAULT_EXAMPLES: usize = 1;
 
 /// Width at which lists of parameters are wrapped.
 const WRAP_WIDTH: usize = 96;
@@ -132,6 +132,8 @@ pub struct HelpQuery {
     pub search: Option<String>,
     /// Number of examples of a command.
     pub examples: usize,
+    /// Whether the text of a command lists the errors of its page.
+    pub errors: bool,
     /// Format of the answer.
     pub format: HelpFormat,
     /// Language of the fixed texts.
@@ -149,6 +151,7 @@ impl Default for HelpQuery {
             skill: None,
             search: None,
             examples: DEFAULT_EXAMPLES,
+            errors: false,
             format: HelpFormat::Text,
             language: Language::En,
             variant: Variant::A,
@@ -183,6 +186,13 @@ impl HelpQuery {
     #[must_use]
     pub fn with_examples(mut self, examples: usize) -> Self {
         self.examples = examples;
+        self
+    }
+
+    /// States whether the text of a command lists the errors of its page.
+    #[must_use]
+    pub fn with_errors(mut self, errors: bool) -> Self {
+        self.errors = errors;
         self
     }
 
@@ -273,7 +283,7 @@ pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
     let labels = text::labels(query.language);
     let (text, document) = match subject {
         Subject::Overview => overview(catalog, query.language, query.variant, labels)?,
-        Subject::Command(spec) => command(catalog, spec, query.examples, query.variant, labels)?,
+        Subject::Command(spec) => command(catalog, spec, query, labels)?,
         Subject::Group(name) => group(catalog, name, query.language, query.variant)?,
         Subject::Error(code) => error_topic(code, labels),
         Subject::Skill(guide) => skill(catalog, guide, query.variant)?,
@@ -553,11 +563,13 @@ fn parameter_items(spec: &StageSpec) -> Vec<String> {
         .collect()
 }
 
+/// Text and document of a command. The text holds the errors of the command
+/// page only when the question asks for them; the document holds them in
+/// every case.
 fn command(
     catalog: &Catalog,
     spec: &StageSpec,
-    examples: usize,
-    variant: Variant,
+    query: &HelpQuery,
     labels: &Labels,
 ) -> Result<(String, Value), Error> {
     let page = catalog.docs().page(&spec.name);
@@ -593,8 +605,8 @@ fn command(
         .map(|page| {
             page.examples
                 .iter()
-                .take(examples)
-                .map(|example| variant::convert_program(catalog, &example.program, variant))
+                .take(query.examples)
+                .map(|example| variant::convert_program(catalog, &example.program, query.variant))
                 .collect::<Result<_, _>>()
         })
         .transpose()?
@@ -613,7 +625,7 @@ fn command(
                 .collect()
         })
         .unwrap_or_default();
-    if !errors.is_empty() {
+    if query.errors && !errors.is_empty() {
         let items: Vec<String> = errors
             .iter()
             .map(|(code, meaning)| format!("{code} ({meaning})"))

@@ -104,9 +104,8 @@ replace "oldName(" "newName(" in: ["/home/user/app/a.go"] occurrence: 1
 
 The sentence before an example says what it does. Examples use the paths
 `/home/user/…` and `C:/Users/user/…` and the host `example.com`; they never
-depend on the machine that builds them. The first three examples of a page are
-the examples shown by `help <command>`; `help <command> examples: N` shows
-more.
+depend on the machine that builds them. The first example of a page is the
+example shown by `help <command>`; `help <command> examples: N` shows more.
 
 ## 5. Documentation layers generated from the pages
 
@@ -115,7 +114,7 @@ more.
 | 1, core description for the model | name, positional parameters, defaults, enumeration values, summary | the first example of selected core commands |
 | 2, group description | the same for the commands of the group | the first example of selected commands |
 | 3, guides | command names only | none; guides are separate documents |
-| 4, built-in help (`help <command>`) | synopsis, parameters with defaults, input and output, effect | the first three examples, `## Errors`, `## Related` |
+| 4, built-in help (`help <command>`) | synopsis, parameters with defaults, input and output, effect | the first example (more with `examples: N`), `## Related`, and `## Errors` with `errors: true` |
 | 5, reference (`nurt help --format man\|html\|markdown`) | everything | the whole page |
 
 Reading any layer is optional; no command requires its documentation to be
