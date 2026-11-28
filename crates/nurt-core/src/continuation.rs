@@ -6,7 +6,7 @@
 // Responsibility:   Kept remainders of shortened results and the parts that `next` reads.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Kept remainders of shortened results and the parts that `next` reads.

@@ -6,7 +6,7 @@
 // Responsibility:   Observation of the working tree: entry kinds, expected states, the up-to-date check of tracked files and the classification of untracked files.
 // Dependencies:     bstr, gix_index, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Observation of the working tree: entry kinds, expected states, the

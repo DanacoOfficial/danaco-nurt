@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.3, 2026-11-29 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,8 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.3] - 2026-11-29
 
 ### Added
 
@@ -124,6 +126,12 @@ their own version numbers, described in the specification.
   shown, where it was the error `E_ESCAPE` before. A session on Windows shows
   its base directory with backslashes, so such a path is the form a user
   types.
+
+### Known issues
+
+- No macOS archive is published for this release. The code for macOS passes
+  `cargo check` and the tests of the continuous integration on the macOS runner.
+- The known issues of release 0.1.2 apply to this release.
 
 ## [0.1.2] - 2026-11-28
 
@@ -947,7 +955,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...main
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...main
+[0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/DanacoOfficial/danaco-nurt/releases/tag/v0.1.0

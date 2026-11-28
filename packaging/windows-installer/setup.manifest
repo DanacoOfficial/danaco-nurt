@@ -7,10 +7,10 @@
 <!-- Responsibility:   Application manifest of the setup wizard: asInvoker, long paths, UTF-8, Windows 10 and 11, common controls 6. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.3, 2026-11-29 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="pl.danaco-group.nurt.setup" version="0.1.2.0" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="pl.danaco-group.nurt.setup" version="0.1.3.0" processorArchitecture="*"/>
   <description>Setup wizard of Danaco Nurt</description>
   <dependency>
     <dependentAssembly>

@@ -6,7 +6,7 @@
 // Responsibility:   Lines of rendered text with optional styles, aligned tables and width fitting.
 // Dependencies:     unicode_width
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.3, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines of rendered text with optional styles, aligned tables and width
