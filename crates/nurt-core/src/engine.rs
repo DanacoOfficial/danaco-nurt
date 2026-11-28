@@ -1243,10 +1243,14 @@ impl Engine {
             })
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
         let (report, pipelines) = report;
-        let mut response =
-            self.finish_with(report, &prepared, Some(&program), started, Some(&sink));
-        attach_pipelines(&mut response, &pipelines, &prepared.options);
-        response
+        self.finish_with(
+            report,
+            &prepared,
+            Some(&program),
+            started,
+            Some(&sink),
+            &pipelines,
+        )
     }
 
     /// Runs `program` of a continuation from the cursor of `resume` and
@@ -1460,11 +1464,12 @@ impl Engine {
         program: Option<&ProgramRef>,
         started: Duration,
     ) -> Response {
-        self.finish_with(report, prepared, program, started, None)
+        self.finish_with(report, prepared, program, started, None, &[])
     }
 
     /// [`Engine::finish`] that also keeps what the stages of the execution
-    /// left out, as a continuation of the response.
+    /// left out, as a continuation of the response, and attaches the reports
+    /// of the `pipelines` of a script before the text is given in parts.
     fn finish_with(
         &self,
         mut report: Report,
@@ -1472,6 +1477,7 @@ impl Engine {
         program: Option<&ProgramRef>,
         started: Duration,
         sink: Option<&ContinuationSink>,
+        pipelines: &[Report],
     ) -> Response {
         if let Some(mark) = &prepared.elevation {
             mark.apply(&mut report);
@@ -1598,7 +1604,7 @@ impl Engine {
                 .cursors
                 .first_page(report, limit, program, self.now());
         }
-        let response = if advanced {
+        let mut response = if advanced {
             let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
             let mut options = prepared.options.clone();
             options.limit = Some(options.limit().max(u32::try_from(rows).unwrap_or(u32::MAX)));
@@ -1606,6 +1612,7 @@ impl Engine {
         } else {
             respond_with(&report, &prepared.options)
         };
+        attach_pipelines(&mut response, pipelines, &prepared.options);
         self.fit_text(response, read, prepared, program)
     }
 

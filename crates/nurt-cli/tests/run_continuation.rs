@@ -133,6 +133,28 @@ fn more_all_gives_the_rest_of_a_long_text_in_one_response() {
 }
 
 #[test]
+fn the_text_of_a_program_of_several_pipelines_is_given_in_parts() {
+    let whole_home = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let dir = files(whole_home.path(), 40);
+    let program = format!("list \"{dir}\"\nlist \"{dir}\"");
+    let whole = whole_text(whole_home.path(), &program);
+    assert!(whole.chars().count() > 1000, "{whole}");
+
+    let first = text_in_parts(home.path(), &program);
+    let (head, summary) = body_and_summary(&first);
+    assert!(head.chars().count() <= 500, "{first}");
+    let summary = summary.expect("a summary line");
+    assert!(
+        summary.contains(&format!("of {} chars", whole.chars().count())),
+        "{summary}"
+    );
+    let rest = text_in_parts(home.path(), "more all");
+    assert_eq!(body_and_summary(&rest).1, None, "{rest}");
+    assert_eq!(format!("{head}\n{rest}"), whole);
+}
+
+#[test]
 fn the_json_format_gives_the_report_whole() {
     let home = tempfile::tempdir().unwrap();
     let dir = files(home.path(), 30);
