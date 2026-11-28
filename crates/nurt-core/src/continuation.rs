@@ -974,9 +974,11 @@ struct Fetched {
 }
 
 /// Takes the first part of `rest`: at most `take` characters, ending at the
-/// end of a line when a line ends within them. Returns the part without its
-/// line ending and the number of characters removed from `rest`, the line
-/// ending included.
+/// end of a line when a line ends in the second half of them. A part that
+/// would end earlier is cut between characters instead, so that a short
+/// heading before a long line does not make a part with no content. Returns
+/// the part without its line ending and the number of characters removed
+/// from `rest`, the line ending included.
 pub(crate) fn split_text(rest: &mut String, take: u64) -> (String, u64) {
     let limit = usize::try_from(take).unwrap_or(usize::MAX);
     let Some((end, _)) = rest.char_indices().nth(limit) else {
@@ -988,7 +990,9 @@ pub(crate) fn split_text(rest: &mut String, take: u64) -> (String, u64) {
         (end, end + 1)
     } else {
         match rest[..end].rfind('\n') {
-            Some(line_end) if line_end > 0 => (line_end, line_end + 1),
+            Some(line_end) if rest[..line_end].chars().count().saturating_mul(2) >= limit => {
+                (line_end, line_end + 1)
+            }
             _ => (end, end),
         }
     };
@@ -1313,6 +1317,21 @@ mod tests {
         assert_eq!(
             split_text(&mut starts_with_line_end, 3),
             ("\nab".to_owned(), 3)
+        );
+    }
+
+    #[test]
+    fn a_line_end_in_the_first_half_of_the_part_does_not_end_it() {
+        let mut rest = format!("head\n{}\nlast", "x".repeat(40));
+        let (part, consumed) = split_text(&mut rest, 20);
+        assert_eq!(part, format!("head\n{}", "x".repeat(15)));
+        assert_eq!(consumed, 20);
+        assert_eq!(rest, format!("{}\nlast", "x".repeat(25)));
+
+        let mut at_the_half = format!("0123456789\n{}", "x".repeat(40));
+        assert_eq!(
+            split_text(&mut at_the_half, 20),
+            ("0123456789".to_owned(), 11)
         );
     }
 

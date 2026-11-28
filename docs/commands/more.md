@@ -30,8 +30,9 @@ The first response of a command stays short; one more call returns the next
 part, then the next, until the end.
 
 The text of a response is given in parts of `output.first_chars` characters
-(500). A longer text is cut at the end of the last line that fits and ends
-with a summary line:
+(500). A longer text is cut at the end of the last line that fits, when that
+line ends in the second half of the part, and else between two characters; it
+ends with a summary line:
 
 ```text
 [292 of 547 chars, 2 of 3 lines; next part: more, the rest: more all]
