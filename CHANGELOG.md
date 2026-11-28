@@ -22,12 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
-- `more` reads the next part of a shortened result: `more`, `more 200`
-  (a part of 200 units), `more all` (the whole rest) and `more c3` (the
-  continuation `c3`). `next` stays as the earlier name of the same command.
-  The catalog has 178 commands, 35 of them in the group `core`.
 - Key `output.first_chars` (default `500`): characters of a part of the text
-  of a response; `0` is no limit.
+  of a response; `0` is no limit. `next` reads the further parts of a text:
+  `next`, `next 200` (a part of 200 characters) and `next all` (the whole
+  rest).
 - Interactive session: the session on a terminal has a base directory, the
   directory from which the program was started. The prompt shows it
   (`nurt /srv/app>`), and every program typed in the session runs with it as
@@ -35,24 +33,6 @@ their own version numbers, described in the specification.
   session word `cd` changes it; `cd` alone writes it. The language still has
   no current directory: the journal records absolute paths, and a call outside
   a session needs an absolute path or `base`.
-- Minimal tool definition. `nurt schema tool --detail minimal|full` selects
-  how much the definition describes. `minimal` is a description of at most
-  1,200 characters (the form of a program, the names of the core commands and
-  of the groups, four programs, and the calls `help "NAME"`,
-  `help group: "NAME"` and `more` that give the rest on request) with the
-  arguments `program`, `base` and `preview`. `full` is the whole core
-  description with the 20 arguments of a request. Measured in the format
-  `anthropic`: 1,647 characters against 11,405; in the format `mcp`: 1,761
-  against 11,519. The description says that a relative path needs the
-  argument `base` of the call, not of a command, and its fourth program is a
-  `write` with the parameter `mode`, which `write` requires: in a trial with
-  agents that read the minimal description alone, calls failed for `base`
-  written as a parameter of a command and for a `write` without `mode`.
-- `nurt mcp --tools minimal|full` selects the tools that the server lists.
-  The Rust crate `nurt-mcp` has `ToolSet`, `McpOptions::with_tools` and
-  `McpHttpOptions::with_tools`; `nurt-tooldef` has
-  `RenderOptions::with_arguments` and `MINIMAL_ARGUMENTS`; `nurt-help` has
-  the description layer `Layer::Minimal`.
 - An error about the form of the call of a command (`E_UNKNOWN_PARAM`,
   `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`,
   `E_ARITY`, `E_INVALID_VALUE`) that names the command as its help topic
@@ -62,31 +42,12 @@ their own version numbers, described in the specification.
   further call of `help`. The named parameters have their defaults or values
   when the line has at most 300 characters, else their names alone; the
   longest signature, that of `search`, has 304 characters.
-- `help` has the parameter `errors` (default `false`):
-  `help "read" errors: true` adds the errors of the command page, with their
-  meanings, to the text of a command.
 
 ### Changed
 
-- `nurt schema tool` with an option and `nurt mcp` give the minimal tool
-  definition by default. The MCP server lists one tool, `nurt`; help is the
-  command `help` of a program and a check without a run is the argument
-  `preview`. A call of `nurt` still accepts every argument of a request.
-  A client that calls `nurt_help` or `nurt_check`, or that reads the
-  arguments `format`, `limit`, `session` and the others from the definition,
-  starts the server with `--tools full` and renders the definition with
-  `--detail full`.
 - The answer of `help` and every other result that is one text value is
   written in the format `text` as the lines of that text, without the column
   name `value` and without `\n` in place of the line breaks.
-- The text of `help NAME` for a command shows one example instead of three
-  (`examples` has the default `1`) and leaves the errors of the command page
-  out; `errors: true` adds them, and the JSON document of the answer holds
-  them in every case. The tool `nurt_help` of the MCP server states the same
-  default. Measured on the 178 commands of the catalog: 961 characters on
-  average before and 363 after, 158 texts longer than the first part of a
-  response (500 characters) before and 20 after, the longest text 3015
-  characters (`read`) before and 997 (`search`) after.
 - The text of a response no longer lists the resolution of a relative path
   against the call parameter `base` (correction `L23`), and leaves the line
   `ran` out when the program has no other correction. The text wrote the
@@ -111,12 +72,12 @@ their own version numbers, described in the specification.
   the end of the last line that fits in the part, when that line ends in the
   second half of the part, and else between two characters; it ends with a
   summary line, for example
-  `[466 of 1025 chars, 12 of 26 lines; next part: more, the rest: more all]`.
-  `more` gives the next part, or the whole rest when the rest has up to a
-  part and half of it, and `more all` the whole rest. When the response
-  also left lines or records out, `more` gives them after the text. The format
-  `json` gives the report whole. A call of `more` that is followed by further
-  stages (`more |> filter ...`) reads records and passes over the rest of a
+  `[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]`.
+  `next` gives the next part, or the whole rest when the rest has up to a
+  part and half of it, and `next all` the whole rest. When the response
+  also left lines or records out, `next` gives them after the text. The format
+  `json` gives the report whole. A call of `next` that is followed by further
+  stages (`next |> filter ...`) reads records and passes over the rest of a
   text. A program of several pipelines is one response: the texts of its
   pipelines are one text, given in parts.
 - The text of `read`, `lines` and of a document key shows what was read
@@ -143,8 +104,6 @@ their own version numbers, described in the specification.
 - The columns of a table are aligned up to 32 characters of width. A longer
   cell is written whole and no longer widens the header and the other rows
   with spaces.
-- The hint of a response that leaves lines or records out names `more`:
-  "more: more" instead of "more: next".
 - The field `unit` of `continuation` has the further value `chars`.
 
 ### Fixed
