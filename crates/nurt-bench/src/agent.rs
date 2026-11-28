@@ -474,9 +474,11 @@ mod tests {
         let client = connect(Arc::new(move |method: &str, params: &Value| match method {
             "check" => {
                 seen_checks.fetch_add(1, Ordering::SeqCst);
-                Ok(json!({"groups": ["core", {"name": "git"}]}))
+                Ok(json!({"bound": {"statements": [{"t": "stage", "name": "git.status"}]}}))
             }
-            "describe" => Ok(json!({"text": format!("about {}", params["name"])})),
+            "describe" => Ok(json!({"description": {
+                "text": format!("about {}", params["subject"])
+            }})),
             "run" => {
                 seen_runs.fetch_add(1, Ordering::SeqCst);
                 Ok(

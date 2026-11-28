@@ -20,7 +20,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::analyze::{self, ALL_MODELS};
-use crate::condition::Condition;
+use crate::condition::{Condition, Description};
 use crate::error::Result;
 use crate::model::ModelSpec;
 use crate::model::mock::MockModel;
@@ -90,8 +90,14 @@ impl Oracle for TextOracle {
 /// programs starting with `amb` end with `E_AMBIGUOUS`.
 fn write_server() -> Arc<Handler> {
     Arc::new(|method: &str, params: &Value| match method {
-        "describe" => Ok(json!({"text": "Danaco Nurt core description."})),
-        "check" => Ok(json!({"bound": {}, "groups": ["core"]})),
+        "describe" => {
+            let text = match params["subject"].as_str() {
+                Some(subject) => format!("Danaco Nurt {subject} description."),
+                None => "Danaco Nurt core description.".to_owned(),
+            };
+            Ok(json!({"description": {"text": text}}))
+        }
+        "check" => Ok(json!({"bound": {}, "diagnostics": []})),
         "run" => {
             let program = params["program"].as_str().unwrap_or_default();
             if program.starts_with("amb") {
@@ -187,6 +193,7 @@ fn settings(base: &Path, condition: Condition, model: ModelSpec) -> RunSettings 
     RunSettings {
         protocol: Protocol::load(&base.join("protocol")).unwrap(),
         condition,
+        description: Description::Core,
         model,
         seeds: vec![1],
         out: base.join("runs"),
@@ -276,6 +283,43 @@ fn runs_and_analyses_twenty_tasks_in_two_conditions() {
     let log = run_nurt(base, &tasks, &launcher);
     check_analysis(base);
     replay(base, &tasks, &launcher, &log);
+    run_with_the_minimal_description(base, &tasks, &launcher);
+}
+
+/// Characters of the description of a run log.
+fn description_chars(log: &Path) -> u64 {
+    match &runlog::read(log).unwrap()[0] {
+        Event::Run(header) => header.tool.description_chars,
+        other => panic!("not a run header: {other:?}"),
+    }
+}
+
+fn run_with_the_minimal_description(
+    base: &Path,
+    tasks: &[task::TaskFile],
+    launcher: &FakeLauncher,
+) {
+    let core = settings(base, Condition::Nurt, mock_spec(base));
+    let core = Runner::new(&core, &TextOracle, Some(launcher)).unwrap();
+    assert_eq!(
+        description_chars(&core.log_path("write-007", 1)),
+        u64::try_from("Danaco Nurt core description.".chars().count()).unwrap()
+    );
+    let minimal = RunSettings {
+        out: base.join("minimal"),
+        description: Description::Minimal,
+        ..settings(base, Condition::Nurt, mock_spec(base))
+    };
+    let runner = Runner::new(&minimal, &TextOracle, Some(launcher)).unwrap();
+    let report = runner.run_once(&tasks[6], 1);
+    assert!(
+        matches!(report.status, RunStatus::Logged { .. }),
+        "{report:?}"
+    );
+    assert_eq!(
+        description_chars(&runner.log_path("write-007", 1)),
+        u64::try_from("Danaco Nurt minimal description.".chars().count()).unwrap()
+    );
 }
 
 fn check_analysis(base: &Path) {

@@ -107,10 +107,11 @@ A tool result longer than `max_tool_output_chars` of
 [`protocol.toml`](protocol.toml) keeps its first and last halves and names
 the number of omitted characters. The limit is the same in every condition.
 
-In the condition `nurt-groups` every program is first sent to `check`. For
-each group named in the result that was not shown before, the description
-returned by `describe` is appended to the tool result after the line
-`[description of the group <name>]`.
+In the condition `nurt-groups` every program is first sent to `check`. The
+result holds the bound tree; a stage of a command outside the core is named
+`<group>.<command>`. For each such group that was not shown before, the
+description returned by `describe` is appended to the tool result after the
+line `[description of the group <name>]`.
 
 ## 4. Execution of a task
 
@@ -302,6 +303,7 @@ nurt-bench run --condition <condition> --model <model> [options]
 | `--oracles` | path | `bench/oracles` | working directory of the oracle command |
 | `--oracle-command` | text | `python3 -m nurt_bench_oracle` | oracle command line |
 | `--nurt` | text | none; required for `nurt` and `nurt-groups` | command line of the server, for example `"nurt serve --stdio"` |
+| `--description` | `core`, `minimal` | `core` | description given with the tool in the conditions `nurt` and `nurt-groups`; the protocol states `core`, and a run with `minimal` is a trial outside the protocol, kept in its own output directory |
 | `--filter` | text, repeatable | all tasks | tasks whose identifier contains the text or matches the pattern with `*` |
 | `--jobs` | integer | `1` | runs executed in parallel |
 

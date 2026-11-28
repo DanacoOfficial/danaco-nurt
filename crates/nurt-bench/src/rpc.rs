@@ -191,20 +191,25 @@ impl RpcClient {
         }
     }
 
-    /// Returns a description layer: the core (`name` absent) or one group.
+    /// Returns the description of a subject: the core layer (`subject`
+    /// absent), the layer `minimal` or one group.
+    ///
+    /// The call is `describe` of the serve protocol: the parameters are
+    /// `{subject?, language?}` and the text is `description.text` of the
+    /// result.
     ///
     /// # Errors
     ///
     /// Returns [`BenchError::Serve`] when the call fails or returns no text.
-    pub fn describe(&mut self, group: Option<&str>) -> Result<String> {
-        let params = match group {
-            Some(name) => json!({"layer": "group", "name": name, "language": "en"}),
-            None => json!({"layer": "core", "language": "en"}),
+    pub fn describe(&mut self, subject: Option<&str>) -> Result<String> {
+        let params = match subject {
+            Some(name) => json!({"subject": name, "language": "en"}),
+            None => json!({"language": "en"}),
         };
         let result = self.call("describe", params, CALL_TIMEOUT)?;
         result
-            .as_str()
-            .or_else(|| result.get("text").and_then(Value::as_str))
+            .pointer("/description/text")
+            .and_then(Value::as_str)
             .map(str::to_owned)
             .ok_or_else(|| BenchError::Serve("describe returned no text".to_owned()))
     }
@@ -391,8 +396,13 @@ mod tests {
 
     fn handler() -> Arc<testing::Handler> {
         Arc::new(|method: &str, params: &Value| match method {
-            "describe" if params["layer"] == "core" => Ok(json!({"text": "core description"})),
-            "describe" => Ok(json!(format!("group {}", params["name"].as_str().unwrap()))),
+            "describe" => {
+                let text = match params["subject"].as_str() {
+                    Some(subject) => format!("group {subject}"),
+                    None => "core description".to_owned(),
+                };
+                Ok(json!({"description": {"text": text, "tokens": 2, "estimate": true}}))
+            }
             "check" => Ok(json!({"program": params["program"]})),
             "slow" => {
                 thread::sleep(Duration::from_millis(300));
