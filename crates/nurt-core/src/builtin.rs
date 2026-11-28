@@ -19,9 +19,7 @@
 use std::sync::Arc;
 
 use nurt_contracts::bound::{BoundDocument, BoundExpr, BoundStatement};
-use nurt_contracts::continuation::{
-    ContinuationSink, MORE_COMMAND, MoreRead, NEXT_COMMAND, ResumeRunner,
-};
+use nurt_contracts::continuation::{ContinuationSink, MoreRead, NEXT_COMMAND, ResumeRunner};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Evaluation, FieldInfo};
 use nurt_contracts::stage::{
@@ -174,13 +172,13 @@ impl ReadStage for Describe {
 fn args_type_error() -> Error {
     Error::new(
         ErrorCode::InvalidValue,
-        "`id` of `more` takes a continuation identifier, a count, `all` or `full`",
+        "`id` of `next` takes a continuation identifier, a count, `all` or `full`",
     )
 }
 
-/// `more` and its earlier name `next`: the next part of a shortened result.
+/// `next`: the next part of a shortened result.
 ///
-/// The positional identifier accepts `cN`, a count (`more 200`) and the
+/// The positional identifier accepts `cN`, a count (`next 200`) and the
 /// words `all` and `full`, so that the short forms work before the language
 /// writes a bare boolean parameter as `true`.
 #[derive(Debug, Clone, Copy)]
@@ -322,7 +320,7 @@ impl ReadStage for Next {
     }
 }
 
-/// Registers `evaluate`, `help`, `describe`, `more` and `next`.
+/// Registers `evaluate`, `help`, `describe` and `next`.
 ///
 /// # Errors
 ///
@@ -331,9 +329,6 @@ pub(crate) fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(Evaluate))?;
     registrar.register(Arc::new(HelpStage::embedded()))?;
     registrar.register(Arc::new(Describe))?;
-    registrar.register(Arc::new(Next {
-        command: MORE_COMMAND,
-    }))?;
     registrar.register(Arc::new(Next {
         command: NEXT_COMMAND,
     }))

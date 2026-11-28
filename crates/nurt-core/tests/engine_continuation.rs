@@ -135,11 +135,10 @@ fn engine_of(events: &Arc<Mutex<Vec<i64>>>, overrides: &str) -> Engine {
     let frontend = Programs::default()
         .with("find /data", program(find_stage(), Vec::new()))
         .with("next", reader("next", json!([])))
-        .with("more", reader("more", json!([])))
         .with(
-            "more all",
+            "next all",
             reader(
-                "more",
+                "next",
                 json!([{"name": "all", "value": {"t": "bool", "v": true}}]),
             ),
         );
@@ -170,13 +169,13 @@ fn text_and_summary(response: &nurt_contracts::envelope::Response) -> (String, O
 
 const WHOLE_TEXT: &str = "[output]\nfirst_chars = 0\n";
 
-/// Reads the rest of a kept text with `more`, part by part, where `left`
+/// Reads the rest of a kept text with `next`, part by part, where `left`
 /// characters are left. A part that is not the last has at most `part`
 /// characters, and a rest of up to `whole` characters is given whole.
 fn rest_of_the_text(engine: &Engine, mut left: i64, part: usize, whole: i64) -> Vec<String> {
     let mut parts = Vec::new();
     for _ in 0..100 {
-        let response = engine.run(&Request::program("more"));
+        let response = engine.run(&Request::program("next"));
         assert_eq!(response.report.error, None);
         let (body, summary) = text_and_summary(&response);
         if left <= whole {
@@ -249,7 +248,7 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
     assert!(head.chars().count() <= 30, "{head}");
     let summary = summary.expect("a summary line");
     assert!(
-        summary.contains(&format!("of {total} chars")) && summary.ends_with("the rest: more all]"),
+        summary.contains(&format!("of {total} chars")) && summary.ends_with("the rest: next all]"),
         "{summary}"
     );
 
@@ -281,7 +280,7 @@ fn a_text_up_to_the_first_part_and_half_of_it_is_given_whole() {
 }
 
 #[test]
-fn more_all_gives_the_whole_rest_of_a_text_at_once() {
+fn next_all_gives_the_whole_rest_of_a_text_at_once() {
     let events = Arc::new(Mutex::new((1..=40).rev().collect::<Vec<i64>>()));
     let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
     let (whole_text, _) = text_and_summary(&whole);
@@ -289,12 +288,12 @@ fn more_all_gives_the_whole_rest_of_a_text_at_once() {
     let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
     let first = engine.run(&Request::program("find /data"));
     let (head, _) = text_and_summary(&first);
-    let rest = engine.run(&Request::program("more all"));
+    let rest = engine.run(&Request::program("next all"));
     assert_eq!(rest.report.error, None);
     let (body, summary) = text_and_summary(&rest);
     assert_eq!(summary, None);
     assert_eq!(format!("{head}\n{body}"), whole_text);
-    let after = engine.run(&Request::program("more"));
+    let after = engine.run(&Request::program("next"));
     assert!(after.report.error.is_some(), "nothing is left to read");
 }
 
@@ -311,7 +310,7 @@ fn a_text_within_the_first_part_is_given_whole_without_a_summary() {
 }
 
 #[test]
-fn after_the_text_of_a_page_more_reads_the_next_records_of_the_query() {
+fn after_the_text_of_a_page_next_reads_the_records_of_the_query() {
     let events = Arc::new(Mutex::new((1..=120).rev().collect::<Vec<i64>>()));
     let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
     let first = engine.run(&Request::program("find /data"));
@@ -324,7 +323,7 @@ fn after_the_text_of_a_page_more_reads_the_next_records_of_the_query() {
     assert_eq!(seen.len(), 50);
     let mut pages = 1;
     for _ in 0..400 {
-        let part = engine.run(&Request::program("more"));
+        let part = engine.run(&Request::program("next"));
         assert_eq!(part.report.error, None, "{:?}", part.rendered);
         let read = ids(&part);
         if !read.is_empty() {

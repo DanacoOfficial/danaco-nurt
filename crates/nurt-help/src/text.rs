@@ -249,8 +249,8 @@ const CALLS: Block = Block {
         },
         Line {
             priority: 2,
-            en: "A text over 500 characters is cut and ends with a summary line; call `more` for the next part, `more all` for the rest.",
-            pl: "Tekst dłuższy niż 500 znaków jest ucinany i kończy się wierszem podsumowania; wywołaj `more`, aby pobrać następną część, `more all`, aby pobrać resztę.",
+            en: "A shortened result ends with `more: next` or with a summary line; call `next` for the next part, `next all` for the rest.",
+            pl: "Skrócony wynik kończy się `more: next` albo wierszem podsumowania; wywołaj `next`, aby pobrać następną część, `next all`, aby pobrać resztę.",
         },
     ],
 };

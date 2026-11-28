@@ -1708,7 +1708,7 @@ pub struct OutputConfig {
     pub max_bytes: u32,
     /// Key `output.first_chars`: characters of a part of the text of a
     /// response; a text longer than a part and half of it is cut at the part,
-    /// ends with a summary line and is continued by `more`; `0` is no limit.
+    /// ends with a summary line and is continued by `next`; `0` is no limit.
     /// Default `500`.
     pub first_chars: u32,
     /// Key `output.spool_ttl`: lifetime of files with complete program output.
