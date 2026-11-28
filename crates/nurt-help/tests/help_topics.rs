@@ -30,6 +30,13 @@ fn tokens(body: &str) -> u32 {
     EstimateCounter.count(body)
 }
 
+/// Characters of the first part of a response (`output.first_chars`).
+const FIRST_PART_CHARS: usize = 500;
+
+/// Number of commands whose help text is longer than the first part of a
+/// response: the commands with the longest lists of parameters.
+const LONG_TEXTS: usize = 20;
+
 #[test]
 fn overview_starts_with_the_product_line() {
     let body = text(&HelpQuery::new());
@@ -85,10 +92,44 @@ fn command_topic_shows_the_examples_of_the_page() {
 }
 
 #[test]
-fn command_topic_lists_errors_and_related_commands_of_the_page() {
+fn command_topic_lists_the_related_commands_and_on_request_the_errors_of_the_page() {
     let body = text(&HelpQuery::topic("describe"));
-    assert!(body.contains("errors: E_TYPE ("));
+    assert!(!body.contains("errors:"), "{body}");
     assert!(body.contains("related: help, select, filter, summarize"));
+    let with_errors = text(&HelpQuery::topic("describe").with_errors(true));
+    assert!(with_errors.contains("errors: E_TYPE ("));
+    assert!(with_errors.contains("related: help, select, filter, summarize"));
+    let document: serde_json::Value = serde_json::from_str(&text(
+        &HelpQuery::topic("describe").with_format(HelpFormat::Json),
+    ))
+    .unwrap();
+    assert!(
+        document["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["code"] == "E_TYPE")
+    );
+}
+
+#[test]
+fn command_topic_shows_one_example_unless_the_question_states_a_number() {
+    let body = text(&HelpQuery::topic("evaluate"));
+    assert!(body.contains("evaluate 6 * 7"));
+    assert!(!body.contains("Release"), "{body}");
+}
+
+#[test]
+fn the_text_of_a_command_fits_the_first_part_of_a_response_but_for_the_longest_signatures() {
+    let catalog = common::catalog();
+    let long: Vec<String> = catalog
+        .commands()
+        .filter_map(|spec| {
+            let body = text(&HelpQuery::topic(spec.name.as_str()));
+            (body.chars().count() > FIRST_PART_CHARS).then(|| spec.name.to_string())
+        })
+        .collect();
+    assert!(long.len() <= LONG_TEXTS, "{}: {long:?}", long.len());
 }
 
 #[test]
@@ -241,7 +282,7 @@ fn topic_kinds_match_the_values_of_the_catalog_parameter() {
         .map(String::as_str)
         .collect();
     assert_eq!(names, values);
-    for name in ["topic", "group", "skill", "search", "examples"] {
+    for name in ["topic", "group", "skill", "search", "examples", "errors"] {
         assert!(spec.param(name).is_some(), "{name}");
     }
     assert_eq!(
@@ -251,7 +292,7 @@ fn topic_kinds_match_the_values_of_the_catalog_parameter() {
             .as_ref()
             .unwrap()
             .as_str(),
-        "3"
+        help::DEFAULT_EXAMPLES.to_string()
     );
 }
 

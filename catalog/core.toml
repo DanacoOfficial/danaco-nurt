@@ -2188,8 +2188,14 @@ summary = "Words to look up in commands, errors and guides."
 [[command.param]]
 name = "examples"
 type = "int"
-default = "3"
+default = "1"
 summary = "Number of examples shown."
+
+[[command.param]]
+name = "errors"
+type = "bool"
+default = "false"
+summary = "List the errors of the command page."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
