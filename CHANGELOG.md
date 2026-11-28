@@ -26,8 +26,8 @@ their own version numbers, described in the specification.
   (a part of 200 units), `more all` (the whole rest) and `more c3` (the
   continuation `c3`). `next` stays as the earlier name of the same command.
   The catalog has 178 commands, 35 of them in the group `core`.
-- Key `output.first_chars` (default `500`): characters of the text of a
-  response given at once; `0` is no limit.
+- Key `output.first_chars` (default `500`): characters of a part of the text
+  of a response; `0` is no limit.
 - Interactive session: the session on a terminal has a base directory, the
   directory from which the program was started. The prompt shows it
   (`nurt /srv/app>`), and every program typed in the session runs with it as
@@ -38,12 +38,16 @@ their own version numbers, described in the specification.
 - Minimal tool definition. `nurt schema tool --detail minimal|full` selects
   how much the definition describes. `minimal` is a description of at most
   1,200 characters (the form of a program, the names of the core commands and
-  of the groups, three programs, and the calls `help "NAME"`,
+  of the groups, four programs, and the calls `help "NAME"`,
   `help group: "NAME"` and `more` that give the rest on request) with the
   arguments `program`, `base` and `preview`. `full` is the whole core
   description with the 20 arguments of a request. Measured in the format
-  `anthropic`: 1,580 characters against 11,405; in the format `mcp`: 1,694
-  against 11,519.
+  `anthropic`: 1,647 characters against 11,405; in the format `mcp`: 1,761
+  against 11,519. The description says that a relative path needs the
+  argument `base` of the call, not of a command, and its fourth program is a
+  `write` with the parameter `mode`, which `write` requires: in a trial with
+  agents that read the minimal description alone, calls failed for `base`
+  written as a parameter of a command and for a `write` without `mode`.
 - `nurt mcp --tools minimal|full` selects the tools that the server lists.
   The Rust crate `nurt-mcp` has `ToolSet`, `McpOptions::with_tools` and
   `McpHttpOptions::with_tools`; `nurt-tooldef` has
@@ -101,28 +105,39 @@ their own version numbers, described in the specification.
   shortened response of `info` held the row of the 25 field names and no
   value; it holds the values now.
 - The text of a response in the formats `text`, `markdown` and `compact` is
-  given in parts. A text longer than `output.first_chars` characters is cut at
-  the end of the last line that fits, when that line ends in the second half
-  of the part, and else between two characters; it ends with a summary line,
-  for example
-  `[292 of 547 chars, 2 of 3 lines; next part: more, the rest: more all]`.
-  `more` gives the next part and `more all` the whole rest. When the response
+  given in parts of `output.first_chars` characters. A text of up to a part
+  and half of it (750 characters with the default) is given whole, because a
+  cut would add the summary line and one more call. A longer text is cut at
+  the end of the last line that fits in the part, when that line ends in the
+  second half of the part, and else between two characters; it ends with a
+  summary line, for example
+  `[466 of 1025 chars, 12 of 26 lines; next part: more, the rest: more all]`.
+  `more` gives the next part, or the whole rest when the rest has up to a
+  part and half of it, and `more all` the whole rest. When the response
   also left lines or records out, `more` gives them after the text. The format
   `json` gives the report whole. A call of `more` that is followed by further
   stages (`more |> filter ...`) reads records and passes over the rest of a
   text. A program of several pipelines is one response: the texts of its
   pipelines are one text, given in parts.
 - The text of `read`, `lines` and of a document key shows what was read
-  first. The table of `read` has the columns `path`, `text`, `lines` and
-  `size`, the table of `lines` the columns `path`, `no` and `text`, and the
+  first. `read` of one file writes the content as its lines, below the header
+  line, without a table and without the path that the call named. A content
+  that does not end with a line ending is followed by the line
+  `[no line ending at the end]`, a content of no characters is the line
+  `[empty]`, and a content read by a later stage (`find ... |> read`) has the
+  line `path  <path>` above it. The table of `read` of several files has the
+  columns `path`, `text`, `lines` and `size`, the table of `lines` the columns
+  `path`, `no` and `text`, and the
   table of a document key `path`, `key`, `value`, `value_type` and `line`.
   The fields that describe the file (`etag`, `encoding`, `bom`,
   `line_ending`, byte ranges) appear with `verbosity: detailed`, when
   `fields` names them, and in the format `json`. A record without `text` or
-  `value` (an image, a binary file) keeps all its fields. Measured on a file
-  below a directory path of 80 characters: `read` of a file of 6 bytes 533 to
-  189 characters, `read` of 40 lines 1790 to 842, `lines` of 40 lines 7329 to
-  885, a document key 578 to 226.
+  `value` (an image, a binary file) keeps all its fields. Measured on files
+  below a directory path of 76 characters: `read` of a file of 6 bytes 524 to
+  32 characters, `read` of 13 lines (520 bytes) 1585 to 546, `read` of 40
+  lines (1600 bytes) 3801 to 1625, of which the first response gives 539.
+  Measured below a directory path of 80 characters: `lines` of 40 lines 7329
+  to 885, a document key 578 to 226.
 - A path that all rows of a table share is written once above the table
   (`path  /srv/app/notes.txt`) instead of in every row.
 - The columns of a table are aligned up to 32 characters of width. A longer
