@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -249,8 +249,8 @@ const CALLS: Block = Block {
         },
         Line {
             priority: 2,
-            en: "A shortened result ends with `more: next` or with a summary line; call `next` for the next part, `next all` for the rest.",
-            pl: "Skrócony wynik kończy się `more: next` albo wierszem podsumowania; wywołaj `next`, aby pobrać następną część, `next all`, aby pobrać resztę.",
+            en: "A shortened result ends with `more: next`; call `next` for the next part.",
+            pl: "Skrócony wynik kończy się `more: next`; wywołaj `next`, aby pobrać następną część.",
         },
     ],
 };
