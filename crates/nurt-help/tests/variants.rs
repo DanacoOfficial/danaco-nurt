@@ -107,6 +107,27 @@ fn every_group_example_denotes_the_same_program_in_each_variant() {
 }
 
 #[test]
+fn minimal_examples_are_valid_programs_and_denote_the_same_in_each_variant() {
+    let catalog = common::catalog();
+    let text = describe::layer(&catalog, Layer::Minimal, "", Language::En, Length::Default)
+        .unwrap()
+        .text;
+    let lines: Vec<&str> = text
+        .lines()
+        .skip_while(|line| *line != "Examples:")
+        .skip(1)
+        .collect();
+    let (_, programs) = lines.split_last().unwrap();
+    assert_eq!(programs.len(), 3, "{text}");
+    for program in programs {
+        for variant in [Variant::B, Variant::C] {
+            let converted = convert_program(&catalog, program, variant).unwrap();
+            assert_same_program(program, &converted, variant);
+        }
+    }
+}
+
+#[test]
 fn core_examples_denote_the_same_program_in_each_variant() {
     let catalog = common::catalog();
     let text = describe::layer(
