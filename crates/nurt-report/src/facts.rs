@@ -12,7 +12,7 @@
 //! Statements about a report that the text, Markdown and compact renderers
 //! have in common.
 
-use nurt_contracts::error::Error;
+use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
     Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Report, ReportStatus, Summary,
@@ -490,6 +490,9 @@ pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
     for (label, value) in singles {
         facts.extend(value.iter().map(|value| (label.to_owned(), value.clone())));
     }
+    if let Some(usage) = error.details.get(USAGE_DETAIL) {
+        facts.push((USAGE_DETAIL.to_owned(), json_text(usage)));
+    }
     for (label, value) in [("expected", &error.expected), ("actual", &error.actual)] {
         facts.extend(
             value
@@ -534,7 +537,9 @@ fn guidance_facts(error: &Error) -> Vec<(String, String)> {
         facts.push(("effect".to_owned(), "applied".to_owned()));
     }
     for (name, value) in &error.details {
-        facts.push((format!("detail {name}"), json_text(value)));
+        if name != USAGE_DETAIL {
+            facts.push((format!("detail {name}"), json_text(value)));
+        }
     }
     facts
 }
@@ -660,6 +665,27 @@ mod tests {
         assert_eq!(
             labels,
             ["expected", "actual", "sample (1)", "next", "effect"]
+        );
+    }
+
+    #[test]
+    fn the_signature_of_a_call_error_follows_the_help_topic() {
+        let error = Error::new(ErrorCode::UnknownParam, "m")
+            .with_found("n")
+            .with_help("first")
+            .with_expected(serde_json::json!(["count"]))
+            .with_detail("path", serde_json::json!("/a"))
+            .with_detail(USAGE_DETAIL, serde_json::json!("first COUNT"));
+        assert_eq!(
+            error_facts(&error),
+            [
+                ("found", "n"),
+                ("help", "first"),
+                ("usage", "first COUNT"),
+                ("expected", "[\"count\"]"),
+                ("detail path", "/a"),
+            ]
+            .map(|(label, text)| (label.to_owned(), text.to_owned()))
         );
     }
 }

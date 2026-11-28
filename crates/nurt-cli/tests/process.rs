@@ -161,6 +161,31 @@ fn check_still_rejects_a_wrong_literal_argument() {
     assert!(stderr(&output).contains("E_INVALID_VALUE"));
 }
 
+/// A call with a parameter that the command does not have is answered with
+/// the signature of the command, so that the caller sees the form without a
+/// further call of `help`.
+#[test]
+fn a_call_error_names_the_signature_of_the_command() {
+    let program = "find \"/tmp\" |> first count: 3 size: 2";
+    let output = nurt(&["exec", program], "");
+    assert_eq!(output.status.code(), Some(1));
+    let text = stdout(&output);
+    assert!(text.contains("E_UNKNOWN_PARAM"), "{text}");
+    assert!(
+        text.lines()
+            .any(|line| line.starts_with("  usage first COUNT")),
+        "{text}"
+    );
+
+    let (response, _) = json_outcome(&["exec", "--json", program], "");
+    let usage = response["report"]["error"]["details"]["usage"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(usage.starts_with("first COUNT"), "{response}");
+    let (checked, _) = json_outcome(&["check", "--json", "-e", program], "");
+    assert_eq!(checked["error"]["details"]["usage"], usage, "{checked}");
+}
+
 const SIZE_AGAINST_TEXT: &str = "find \"/tmp\" |> filter size > \"abc\"";
 
 /// The document written to the standard output, and the exit code.

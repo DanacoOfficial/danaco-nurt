@@ -49,7 +49,7 @@ use nurt_contracts::envelope::{
     DEFAULT_TIMEOUT, ENVELOPE_VERSION, Language, Request, RequestInput, RequestOptions, Response,
     Verbosity,
 };
-use nurt_contracts::error::{Error, ErrorCode};
+use nurt_contracts::error::{Error, ErrorCode, USAGE_DETAIL};
 use nurt_contracts::fs::{AbsPath, Fs, RegistryAccess};
 use nurt_contracts::journal::{HistoryQuery, JournalStore, OperationRecord, VolumeSpace};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
@@ -109,6 +109,18 @@ const CANDIDATES_FILE: &str = "candidates.json";
 const EXEC_THREAD_NAME: &str = "nurt-exec";
 /// Cargo feature compiled into this build, listed by [`Engine::info`].
 const FIXTURES_FEATURE: &str = "testkit";
+/// Codes of the errors about the form of the call of one command. An error
+/// of such a code that names the command as its help topic is given with the
+/// signature of the command.
+const CALL_FORM_CODES: [ErrorCode; 7] = [
+    ErrorCode::UnknownParam,
+    ErrorCode::UnknownValue,
+    ErrorCode::MissingParam,
+    ErrorCode::ParamConflict,
+    ErrorCode::Type,
+    ErrorCode::Arity,
+    ErrorCode::InvalidValue,
+];
 
 /// Everything an engine is built from.
 ///
@@ -874,8 +886,15 @@ impl Engine {
     ///
     /// Returns the language error of the envelope, the front end, the planner
     /// (for example `E_ONE_EFFECT` with the split program in `next_steps`) or
-    /// the static check of a stage; a request with `cursor` is `E_ARG`.
+    /// the static check of a stage; a request with `cursor` is `E_ARG`. An
+    /// error about the form of the call of a command carries the signature
+    /// of the command.
     pub fn check(&self, request: &Request) -> Result<CheckReport, Error> {
+        self.checked(request).map_err(with_usage)
+    }
+
+    /// [`Engine::check`] with the error as the stage that found it built it.
+    fn checked(&self, request: &Request) -> Result<CheckReport, Error> {
         let prepared = self.prepare(request)?;
         let compiled = match request
             .input()
@@ -2452,20 +2471,51 @@ fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> S
 /// messages and notes of the report are put into the requested language
 /// first.
 pub(crate) fn respond_with(report: &Report, options: &RequestOptions) -> Response {
-    match options.language {
-        Some(language @ Language::Pl) => {
-            let mut localized = report.clone();
-            nurt_help::translate::localize(&mut localized, language);
-            respond(&localized, &RenderOptions::from_request(options))
-        }
-        _ => respond(report, &RenderOptions::from_request(options)),
+    let call_error = report.error.as_ref().and_then(usage_of).is_some();
+    let polish = options.language == Some(Language::Pl);
+    if !call_error && !polish {
+        return respond(report, &RenderOptions::from_request(options));
     }
+    let mut shaped = report.clone();
+    shaped.error = shaped.error.take().map(with_usage);
+    if polish {
+        nurt_help::translate::localize(&mut shaped, Language::Pl);
+    }
+    respond(&shaped, &RenderOptions::from_request(options))
 }
 
-/// The error with its message in `language`.
-fn localized(mut error: Error, language: Language) -> Error {
+/// The error as a caller gets it: a call error with the signature of its
+/// command, and the message in `language`.
+fn localized(error: Error, language: Language) -> Error {
+    let mut error = with_usage(error);
     nurt_help::translate::localize_error(&mut error, language);
     error
+}
+
+/// The error with the signature of its command in `details`, when it is a
+/// call error of a command of the catalog.
+fn with_usage(mut error: Error) -> Error {
+    if let Some(usage) = usage_of(&error) {
+        error
+            .details
+            .insert(USAGE_DETAIL.to_owned(), Json::from(usage));
+    }
+    error
+}
+
+/// The signature of the command that a call error names as its help topic:
+/// the command name, the positional parameters and every named parameter,
+/// with the defaults and values while the line stays short. `None` for an
+/// error of another code, for a topic that is not a command of
+/// the catalog (a function of the program, a script parameter) and for an
+/// error that already carries a signature.
+fn usage_of(error: &Error) -> Option<String> {
+    if !CALL_FORM_CODES.contains(&error.code()) || error.details.contains_key(USAGE_DETAIL) {
+        return None;
+    }
+    let catalog = nurt_help::catalog::Catalog::embedded().ok()?;
+    let command = catalog.command(error.help.as_deref()?)?;
+    Some(nurt_help::signature::usage(command))
 }
 
 pub(crate) fn failed_report(kind: &str, error: Error) -> Report {
@@ -2893,6 +2943,52 @@ mod tests {
         assert_eq!(error.details["message_en"], json!("two effect stages"));
         let english = respond_with(&report, &RequestOptions::default());
         assert_eq!(english.report.error.unwrap().message, "two effect stages");
+    }
+
+    #[test]
+    fn a_call_error_is_given_with_the_signature_of_its_command() {
+        let unknown = Error::new(ErrorCode::UnknownParam, "`first` has no parameter `n`")
+            .with_found("n")
+            .with_help("first");
+        let usage = usage_of(&unknown).unwrap();
+        assert_eq!(usage, "first COUNT*");
+        assert!(!usage.contains('\n'), "{usage}");
+
+        let report = failed_report("find", unknown.clone());
+        for options in [
+            RequestOptions::default(),
+            RequestOptions {
+                language: Some(Language::Pl),
+                ..RequestOptions::default()
+            },
+        ] {
+            let response = respond_with(&report, &options);
+            let error = response.report.error.unwrap();
+            assert_eq!(error.details[USAGE_DETAIL], json!(usage));
+            let text = response.rendered.unwrap().text;
+            assert!(
+                text.lines().any(|line| line == format!("  usage {usage}")),
+                "{text}"
+            );
+        }
+        assert_eq!(
+            localized(unknown.clone(), Language::En).details[USAGE_DETAIL],
+            json!(usage)
+        );
+        assert_eq!(usage_of(&localized(unknown, Language::En)), None);
+    }
+
+    #[test]
+    fn an_error_that_is_not_about_the_call_of_a_command_has_no_signature() {
+        let other_code = Error::new(ErrorCode::NotFound, "no such file").with_help("read");
+        assert_eq!(usage_of(&other_code), None);
+        let without_topic = Error::new(ErrorCode::MissingParam, "`put` needs `dir`");
+        assert_eq!(usage_of(&without_topic), None);
+        let function = Error::new(ErrorCode::MissingParam, "`put` needs `dir`").with_help("put");
+        assert_eq!(usage_of(&function), None);
+        let report = failed_report("find", function);
+        let response = respond_with(&report, &RequestOptions::default());
+        assert!(response.report.error.unwrap().details.is_empty());
     }
 
     #[test]
