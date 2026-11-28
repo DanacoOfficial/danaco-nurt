@@ -427,6 +427,117 @@ impl LineSource for Scripted {
     }
 }
 
+/// Lines given in order, with the base directory that the session showed
+/// before each of them was read.
+struct Located {
+    lines: Vec<String>,
+    shown: Vec<Option<String>>,
+    base: Option<String>,
+}
+
+impl Located {
+    fn new(lines: &[&str]) -> Self {
+        Self {
+            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+            shown: Vec::new(),
+            base: None,
+        }
+    }
+}
+
+impl LineSource for Located {
+    fn read_line(&mut self) -> Input {
+        self.shown.push(self.base.clone());
+        if self.lines.is_empty() {
+            Input::End
+        } else {
+            Input::Line(self.lines.remove(0))
+        }
+    }
+
+    fn show_base(&mut self, base: Option<&str>) {
+        self.base = base.map(str::to_owned);
+    }
+}
+
+#[test]
+fn the_session_shows_its_base_directory_before_every_line_and_cd_changes_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    std::fs::create_dir_all(root.join("a/b")).unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session =
+        Session::new(&engine, nurt_cli::output::Style::plain()).with_base(Some(root.clone()));
+    let mut lines = Located::new(&["cd a/b", "cd ..", "cd \"./b\"", "cd"]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut lines, &mut out, &mut err).unwrap();
+    let shown = |path: PathBuf| Some(path.display().to_string());
+    assert_eq!(
+        lines.shown,
+        vec![
+            shown(root.clone()),
+            shown(root.join("a/b")),
+            shown(root.join("a")),
+            shown(root.join("a/b")),
+            shown(root.join("a/b")),
+        ]
+    );
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        format!("{}\n", root.join("a/b").display())
+    );
+    assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
+    assert_eq!(session.base(), Some(root.join("a/b").as_path()));
+    assert_eq!(session.last_exit_code(), exit::SUCCESS);
+}
+
+#[test]
+fn cd_to_a_missing_directory_keeps_the_base_directory_and_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session =
+        Session::new(&engine, nurt_cli::output::Style::plain()).with_base(Some(root.clone()));
+    let mut lines = Located::new(&["cd missing"]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut lines, &mut out, &mut err).unwrap();
+    assert!(out.is_empty());
+    let message = String::from_utf8(err).unwrap();
+    assert!(
+        message.starts_with("nurt: cd: `") && message.ends_with("` is not a directory\n"),
+        "{message}"
+    );
+    assert_eq!(session.base(), Some(root.as_path()));
+    assert_eq!(session.last_exit_code(), exit::FAILURE);
+}
+
+#[test]
+fn a_session_without_a_base_directory_takes_only_an_absolute_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session = Session::new(&engine, nurt_cli::output::Style::plain());
+    assert_eq!(session.base(), None);
+    let absolute = format!("cd {}", root.display());
+    let mut lines = Located::new(&["cd", "cd relative", absolute.as_str()]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut lines, &mut out, &mut err).unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "the session has no base directory\n"
+    );
+    assert!(
+        String::from_utf8(err)
+            .unwrap()
+            .contains("is relative and the session has no base directory"),
+    );
+    assert_eq!(lines.shown[..3], [None, None, None]);
+    assert_eq!(session.base(), Some(root.as_path()));
+}
+
 #[test]
 fn interrupted_lines_do_not_end_the_session() {
     let temp = tempfile::tempdir().unwrap();

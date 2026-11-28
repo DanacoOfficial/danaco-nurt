@@ -23,13 +23,13 @@
 //! prompt; the session continues. At the prompt Ctrl-C discards the line.
 
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crossterm::cursor::SetCursorStyle;
-use nurt_contracts::envelope::{OutputFormat, Request};
+use nurt_contracts::envelope::{OutputFormat, Request, RequestOptions};
 use nurt_core::{DeliveredEvent, Engine, EventListener, ExecHandle};
 use reedline::{
     Color, ColumnarMenu, CompletionResult, CursorConfig, DefaultPrompt, DefaultPromptSegment,
@@ -82,6 +82,11 @@ pub trait LineSource {
     fn failure(&self) -> Option<String> {
         None
     }
+
+    /// Tells the source the base directory of the session before a line is
+    /// read. A line editor shows it in its prompt; a source without a prompt
+    /// does nothing.
+    fn show_base(&mut self, _base: Option<&str>) {}
 }
 
 /// Lines read from a stream without editing.
@@ -190,6 +195,8 @@ pub struct EditorLines {
     editor: Reedline,
     prompt: BrandPrompt,
     failure: Option<String>,
+    /// Base directory that the prompt shows.
+    shown_base: Option<String>,
 }
 
 impl EditorLines {
@@ -220,6 +227,7 @@ impl EditorLines {
             editor: self.editor.with_ansi_colors(enabled),
             prompt: self.prompt,
             failure: self.failure,
+            shown_base: self.shown_base,
         }
     }
 
@@ -254,12 +262,13 @@ impl EditorLines {
             editor,
             prompt: BrandPrompt {
                 inner: DefaultPrompt::new(
-                    DefaultPromptSegment::Basic(PROMPT.to_owned()),
+                    DefaultPromptSegment::Basic(prompt_text(None)),
                     DefaultPromptSegment::Empty,
                 ),
                 theme,
             },
             failure: None,
+            shown_base: None,
         }
     }
 }
@@ -280,6 +289,26 @@ impl LineSource for EditorLines {
     fn failure(&self) -> Option<String> {
         self.failure.clone()
     }
+
+    fn show_base(&mut self, base: Option<&str>) {
+        if self.shown_base.as_deref() == base {
+            return;
+        }
+        self.shown_base = base.map(str::to_owned);
+        self.prompt.inner = DefaultPrompt::new(
+            DefaultPromptSegment::Basic(prompt_text(base)),
+            DefaultPromptSegment::Empty,
+        );
+    }
+}
+
+/// Text of the prompt before its indicator: the name of the program and,
+/// when the session has a base directory, that directory.
+fn prompt_text(base: Option<&str>) -> String {
+    match base {
+        Some(base) => format!("{PROMPT} {base}"),
+        None => PROMPT.to_owned(),
+    }
 }
 
 struct Discard;
@@ -294,8 +323,13 @@ struct Job {
     handle: ExecHandle,
 }
 
-/// State of a session: the engine, the background jobs and the exit code of
-/// the last program.
+/// State of a session: the engine, the background jobs, the exit code of
+/// the last program and the base directory.
+///
+/// The base directory is the directory against which the session resolves
+/// the relative paths of the programs typed in it: every program runs with it
+/// as the call parameter `base`. It is a state of the session only; the
+/// language has no current directory, and the journal records absolute paths.
 pub struct Session<'a> {
     engine: &'a Engine,
     style: Palette,
@@ -304,11 +338,50 @@ pub struct Session<'a> {
     last: u8,
     interrupt: Interrupt,
     id: String,
+    base: Option<PathBuf>,
 }
 
 enum Flow {
     Continue,
     Exit,
+}
+
+/// The directory that `cd` makes the base directory: `target` itself when it
+/// is absolute, else `target` below `base`, without `.` and `..` segments.
+///
+/// # Errors
+///
+/// Returns the reason when a relative `target` has no base directory to
+/// start from or the result is not an existing directory.
+fn resolve_base(base: Option<&Path>, target: &Path) -> Result<PathBuf, String> {
+    let joined = if target.is_absolute() {
+        target.to_path_buf()
+    } else {
+        match base {
+            Some(base) => base.join(target),
+            None => {
+                return Err(format!(
+                    "`{}` is relative and the session has no base directory; give an absolute path",
+                    target.display()
+                ));
+            }
+        }
+    };
+    let mut resolved = PathBuf::new();
+    for component in joined.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            other => resolved.push(other),
+        }
+    }
+    if resolved.is_dir() {
+        Ok(resolved)
+    } else {
+        Err(format!("`{}` is not a directory", resolved.display()))
+    }
 }
 
 fn split_word(line: &str) -> (&str, &str) {
@@ -338,7 +411,22 @@ impl<'a> Session<'a> {
             last: exit::SUCCESS,
             interrupt: Interrupt::new(),
             id,
+            base: None,
         }
+    }
+
+    /// Starts the session with `base` as its base directory; a path that is
+    /// not absolute is left out.
+    #[must_use]
+    pub fn with_base(mut self, base: Option<PathBuf>) -> Self {
+        self.base = base.filter(|path| path.is_absolute());
+        self
+    }
+
+    /// Base directory of the session, when it has one.
+    #[must_use]
+    pub fn base(&self) -> Option<&Path> {
+        self.base.as_deref()
     }
 
     /// Uses `interrupt` as the event that cancels the program in the
@@ -407,6 +495,8 @@ impl<'a> Session<'a> {
         err: &mut dyn Write,
     ) -> io::Result<()> {
         loop {
+            let shown = self.base.as_ref().map(|base| base.display().to_string());
+            lines.show_base(shown.as_deref());
             let line = match lines.read_line() {
                 Input::Line(line) => line,
                 Input::Interrupted => continue,
@@ -437,6 +527,9 @@ impl<'a> Session<'a> {
             "bg" => self.background(rest, out, err)?,
             "fg" => self.foreground(rest, out, err)?,
             "kill" => self.kill(rest, out, err)?,
+            "cd" if !rest.contains("&&") && !rest.contains(';') => {
+                self.change_base(rest, out, err)?;
+            }
             _ => {
                 let handle = self.start(line);
                 self.finish(&handle, out)?;
@@ -447,8 +540,47 @@ impl<'a> Session<'a> {
 
     fn start(&self, program: &str) -> ExecHandle {
         self.interrupt.take();
-        self.engine
-            .start(&Request::program(program), Arc::new(Discard))
+        let options = RequestOptions {
+            base: self.base.as_ref().map(|base| base.display().to_string()),
+            ..RequestOptions::default()
+        };
+        self.engine.start(
+            &Request::program(program).with_options(options),
+            Arc::new(Discard),
+        )
+    }
+
+    /// `cd`: without an argument writes the base directory of the session;
+    /// with a directory makes it the base directory. A relative argument is
+    /// resolved against the present base directory.
+    fn change_base(
+        &mut self,
+        argument: &str,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<()> {
+        let argument = argument
+            .strip_prefix('"')
+            .and_then(|rest| rest.strip_suffix('"'))
+            .unwrap_or(argument);
+        if argument.is_empty() {
+            match &self.base {
+                Some(base) => writeln!(out, "{}", base.display())?,
+                None => writeln!(out, "the session has no base directory")?,
+            }
+            return Ok(());
+        }
+        match resolve_base(self.base.as_deref(), Path::new(argument)) {
+            Ok(base) => {
+                self.base = Some(base);
+                self.last = exit::SUCCESS;
+            }
+            Err(problem) => {
+                writeln!(err, "nurt: cd: {problem}")?;
+                self.last = exit::FAILURE;
+            }
+        }
+        Ok(())
     }
 
     fn finish(&mut self, handle: &ExecHandle, out: &mut dyn Write) -> io::Result<()> {
@@ -645,6 +777,11 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     let mut session =
         Session::new(&context.engine, context.out_style).with_interrupt(interrupt.clone());
     if banner_for(*terminal).is_some() {
+        // A person at a terminal works in a place, as in every other shell:
+        // the session starts in the directory the program was started from.
+        // Lines read from a file or a pipe keep the rule of the language,
+        // absolute paths or an explicit `base`.
+        session = session.with_base(std::env::current_dir().ok());
         writeln!(
             out,
             "{}",
@@ -731,6 +868,35 @@ mod tests {
         assert_eq!(recovery_causes(&problem), ["a", "b", "c", "d", "e"]);
         let plain = Error::new(ErrorCode::Io, "the journal directory cannot be read");
         assert!(recovery_causes(&plain).is_empty());
+    }
+
+    #[test]
+    fn the_prompt_names_the_base_directory_of_the_session() {
+        assert_eq!(prompt_text(None), "nurt");
+        assert_eq!(prompt_text(Some("/srv/app")), "nurt /srv/app");
+    }
+
+    #[test]
+    fn a_base_directory_is_resolved_without_dot_segments() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join("a/b")).unwrap();
+        std::fs::write(root.join("file"), b"x").unwrap();
+        assert_eq!(
+            resolve_base(Some(&root), Path::new("a/./b/..")),
+            Ok(root.join("a"))
+        );
+        assert_eq!(resolve_base(None, &root.join("a/b")), Ok(root.join("a/b")));
+        assert!(
+            resolve_base(Some(&root), Path::new("file"))
+                .unwrap_err()
+                .ends_with("is not a directory")
+        );
+        assert!(
+            resolve_base(None, Path::new("a"))
+                .unwrap_err()
+                .contains("the session has no base directory")
+        );
     }
 
     #[test]
