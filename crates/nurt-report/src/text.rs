@@ -14,7 +14,7 @@
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
 use nurt_contracts::record::Change;
-use nurt_contracts::report::{RecordsPage, Report, ReportStatus, Severity};
+use nurt_contracts::report::{Correction, RecordsPage, Report, ReportStatus, Severity};
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
@@ -34,22 +34,47 @@ const INDENT: &str = "  ";
 const OUTPUT_HEAD_LINES: usize = 10;
 const OUTPUT_TAIL_LINES: usize = 10;
 
-/// Renders a shaped report as text.
-pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
-    let report = &shaped.report;
-    let mut out = Lines::new();
-    if !report.corrections.is_empty() {
-        out.plain(format!("corrected: {}", report.corrections.len()));
+/// Rule of the correction that resolves a relative path against the call
+/// parameter `base`.
+const BASE_RESOLUTION_RULE: &str = "L23";
+
+/// Corrections that the text shows. The resolution of a relative path
+/// against `base` is what the caller asked for, and the records name
+/// absolute paths, so its corrections are shown in the detailed text only.
+fn shown_corrections(report: &Report, verbosity: Verbosity) -> Vec<&Correction> {
+    report
+        .corrections
+        .iter()
+        .filter(|correction| {
+            verbosity == Verbosity::Detailed || correction.rule != BASE_RESOLUTION_RULE
+        })
+        .collect()
+}
+
+/// Writes the corrections and the program that ran. The program is left out
+/// when the report has corrections and the text shows none of them.
+fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+    let shown = shown_corrections(report, verbosity);
+    if !shown.is_empty() {
+        out.plain(format!("corrected: {}", shown.len()));
     }
-    for correction in &report.corrections {
+    for correction in &shown {
         out.plain(format!(
             "{INDENT}{}",
             single_line(&correction_line(correction))
         ));
     }
-    if let Some(ran) = &report.ran {
+    let all_left_out = shown.is_empty() && !report.corrections.is_empty();
+    if let Some(ran) = report.ran.as_ref().filter(|_| !all_left_out) {
         out.plain(format!("ran: {ran}"));
     }
+}
+
+/// Renders a shaped report as text.
+pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
+    let report = &shaped.report;
+    let mut out = Lines::new();
+    corrections(&mut out, report, options.verbosity);
     header(&mut out, report);
     targets(&mut out, report);
     exec_block(&mut out, report, options);

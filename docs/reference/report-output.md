@@ -101,6 +101,16 @@ next cursor c_5d2e
 A line of `notable` has the code, the target, the count and the detail of the
 entry. An entry without a detail shows the standard message of its code.
 
+The block of corrections is the line `corrected: N`, one line per correction
+(`C1 L03  1:1  Remove → remove`) and the line `ran: <program>` with the
+program that ran. A correction that resolves a relative path against the call
+parameter `base` (rule `L23`) is what the caller asked for: at verbosity
+`normal` its line is not written, and `ran` is not written when the program
+has no other correction. The records and the targets of a change name
+absolute paths in every case, and a tree is relative to the directory that the
+caller named. Verbosity `detailed` and the formats `json`, `compact` and
+`markdown` show every correction and `ran`.
+
 A reading program writes the header `<kind>  matched N · shown N · next cursor
 C` and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns

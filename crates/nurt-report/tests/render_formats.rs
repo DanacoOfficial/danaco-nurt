@@ -20,7 +20,9 @@ mod common;
 use nurt_contracts::envelope::{OutputFormat, Verbosity};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
-use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, ReportStatus, Timing};
+use nurt_contracts::report::{
+    Correction, CorrectionClass, Notable, NotableEntry, RecordsPage, Report, ReportStatus, Timing,
+};
 use nurt_contracts::value::{Record, RecordKind, Size, Value};
 use nurt_report::{RenderOptions, render, respond};
 use serde_json::json;
@@ -96,6 +98,52 @@ fn text_of_a_corrected_program_follows_the_specified_layout() {
         text_of(&golden_report("ok-corrected")),
         fixture("ok-corrected")
     );
+}
+
+/// The correction that resolves the relative path `from` against `base`.
+fn resolution(id: &str, from: &str, to: &str) -> Correction {
+    Correction {
+        id: id.to_owned(),
+        rule: "L23".to_owned(),
+        class: CorrectionClass::Certain,
+        at: None,
+        from: from.to_owned(),
+        to: to.to_owned(),
+        kind: None,
+        alternatives: Vec::new(),
+    }
+}
+
+#[test]
+fn text_leaves_the_resolution_of_a_relative_path_out_and_the_detailed_text_shows_it() {
+    let plain = golden_report("ok-read");
+    let mut resolved = plain.clone();
+    resolved.corrections = vec![resolution("C1", "\"notes.txt\"", "\"/srv/app/notes.txt\"")];
+    resolved.ran = Some("read \"/srv/app/notes.txt\"".to_owned());
+    assert_eq!(text_of(&resolved), text_of(&plain));
+
+    let detailed = render(&resolved, &with_verbosity(Verbosity::Detailed));
+    assert!(
+        detailed.starts_with(
+            "corrected: 1\n  C1 L23    \"notes.txt\" \u{2192} \"/srv/app/notes.txt\"\n\
+             ran: read \"/srv/app/notes.txt\"\n"
+        ),
+        "{detailed}"
+    );
+    let document = render(&resolved, &options(OutputFormat::Json));
+    assert!(document.contains("\"L23\""), "{document}");
+    assert!(document.contains("\"ran\""), "{document}");
+}
+
+#[test]
+fn text_shows_the_other_corrections_of_a_program_and_what_ran() {
+    let mut report = golden_report("ok-corrected");
+    report.corrections.push(resolution(
+        "C2",
+        "\"build/old.log\"",
+        "\"/srv/app/build/old.log\"",
+    ));
+    assert_eq!(text_of(&report), fixture("ok-corrected"));
 }
 
 #[test]
