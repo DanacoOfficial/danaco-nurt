@@ -506,6 +506,13 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "more"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "next"
 group = "core"
 changes = "Nothing; the command only reads."

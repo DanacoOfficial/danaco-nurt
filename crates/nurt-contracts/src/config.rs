@@ -1706,6 +1706,10 @@ pub struct OutputConfig {
     /// Key `output.max_bytes`: bytes of text of one program output stream
     /// shown in a response; `0` is no limit. Default `4096`.
     pub max_bytes: u32,
+    /// Key `output.first_chars`: characters of the text of a response given
+    /// at once; a longer text is cut there, ends with a summary line and is
+    /// continued by `more`; `0` is no limit. Default `500`.
+    pub first_chars: u32,
     /// Key `output.spool_ttl`: lifetime of files with complete program output.
     /// Default `1h`.
     pub spool_ttl: DurationSetting,
@@ -1723,6 +1727,7 @@ impl Default for OutputConfig {
             head: 20,
             tail: 40,
             max_bytes: 4096,
+            first_chars: 500,
             spool_ttl: DurationSetting::from_secs(3600),
             results_dir: None,
         }

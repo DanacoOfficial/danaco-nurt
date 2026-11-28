@@ -40,12 +40,12 @@ use std::time::{Duration, Instant};
 use nurt_contracts::config::ContinuationConfig;
 use nurt_contracts::continuation::{
     Continuation, ContinuationRequest, ContinuationSource, ContinuationUnit, CutLine,
-    ResumeOverride, ResumeRunner,
+    ResumeOverride, ResumeRunner, TEXT_PART_FIELD,
 };
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::{Line, LineEnding};
-use nurt_contracts::value::{Path, Record};
+use nurt_contracts::value::{Path, Record, RecordKind, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::state::{read_optional, write_atomic};
@@ -94,9 +94,12 @@ pub struct NextQuery {
     pub all: bool,
     /// The lines of the last shown part that were cut, whole.
     pub full: bool,
+    /// The part is the input of further stages, so it must be records: a
+    /// kept text is passed over and the continuation that follows it is read.
+    pub records: bool,
 }
 
-/// A part read by `next`.
+/// A part read by `more`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NextPart {
     /// Records of the part.
@@ -104,6 +107,9 @@ pub struct NextPart {
     /// The state after the part; `remaining` 0 and no cut lines mean the part
     /// was the last one.
     pub continuation: Option<ContinuationRequest>,
+    /// The part of the text of a response, when the continuation keeps a
+    /// text; the response gives it as it is.
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -409,7 +415,7 @@ impl ContinuationStore {
         for _ in 0..FETCH_RETRIES {
             let guard = self.locked()?;
             self.sweep_inner(config, now);
-            let (meta, body) = self.find(query.id.as_deref(), session, now)?;
+            let (meta, body) = self.find_for(query, session, now)?;
             let Some((cursor, need)) = plan_fetch(&body, query) else {
                 return self.apply(&meta, body, query, None);
             };
@@ -424,7 +430,7 @@ impl ContinuationStore {
             let fetched = fetch(runner, &meta, cursor, need, body.part.max(1), query.all)?;
             let _guard = self.locked()?;
             self.sweep_inner(config, now);
-            let (meta, body) = self.find(query.id.as_deref(), session, now)?;
+            let (meta, body) = self.find_for(query, session, now)?;
             if body.version == version {
                 return self.apply(&meta, body, query, Some(fetched));
             }
@@ -561,6 +567,30 @@ impl ContinuationStore {
                     None => body.remaining = 0,
                 }
             }
+            ContinuationSource::Text { rest, after } => {
+                if full {
+                    return Err(Error::new(
+                        ErrorCode::InvalidValue,
+                        "this continuation has no cut lines to read whole",
+                    ));
+                }
+                let (part, consumed) = split_text(rest, take);
+                body.shown = body.shown.saturating_add(consumed);
+                body.remaining = count_signed(rest.chars().count());
+                let record =
+                    Record::new(RecordKind::Row).with(TEXT_PART_FIELD, Value::Text(part.clone()));
+                if rest.is_empty() {
+                    let follow = after.take();
+                    return Ok(self.text_end(meta, &body, record, part, follow));
+                }
+                body.version += 1;
+                let continuation = self.after(meta, &body);
+                return Ok(NextPart {
+                    records: vec![record],
+                    continuation,
+                    text: Some(part),
+                });
+            }
             ContinuationSource::Existing => {}
         }
         body.version += 1;
@@ -568,7 +598,57 @@ impl ContinuationStore {
         Ok(NextPart {
             records,
             continuation,
+            text: None,
         })
+    }
+
+    /// The last part of the text of a response: the continuation of the text
+    /// is removed, and the part names the continuation that a stage described
+    /// for the same response, when one is kept and has more to give.
+    fn text_end(
+        &self,
+        meta: &Meta,
+        body: &Body,
+        record: Record,
+        part: String,
+        follow: Option<String>,
+    ) -> NextPart {
+        self.backend
+            .remove(&format!("{}.{BODY_EXTENSION}", meta.id));
+        self.backend
+            .remove(&format!("{}.{META_EXTENSION}", meta.id));
+        let followed = follow.and_then(|id| self.described(&id, meta.session.as_deref()));
+        let continuation = followed.or_else(|| {
+            Some(ContinuationRequest {
+                id: Some(meta.id.clone()),
+                source: ContinuationSource::Existing,
+                unit: body.unit,
+                shown: body.shown,
+                remaining: 0,
+                cut_lines: 0,
+            })
+        });
+        NextPart {
+            records: vec![record],
+            continuation,
+            text: Some(part),
+        }
+    }
+
+    /// The state of the kept continuation `id` of `session`, when it has more
+    /// to give.
+    fn described(&self, id: &str, session: Option<&str>) -> Option<ContinuationRequest> {
+        let meta = self
+            .backend
+            .read(&format!("{id}.{META_EXTENSION}"))
+            .and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok())
+            .filter(|meta| meta.session.as_deref() == session)?;
+        let body = self
+            .backend
+            .read(&format!("{id}.{BODY_EXTENSION}"))
+            .and_then(|bytes| serde_json::from_slice::<Body>(&bytes).ok())?;
+        let request = Self::state_of(&meta, &body);
+        (request.remaining != 0 || request.cut_lines > 0).then_some(request)
     }
 
     /// Removes the continuations of `session`, as at the end of a session of
@@ -665,6 +745,12 @@ impl ContinuationStore {
 
     fn after(&self, meta: &Meta, body: &Body) -> Option<ContinuationRequest> {
         self.store(meta.clone(), body);
+        Some(Self::state_of(meta, body))
+    }
+
+    /// The description of a kept continuation as `more` gives it to the
+    /// engine.
+    fn state_of(meta: &Meta, body: &Body) -> ContinuationRequest {
         let cut = match &body.source {
             ContinuationSource::Lines { cut, next, .. } => {
                 count_of(cut.len() + next.iter().map(|range| range.cut.len()).sum::<usize>())
@@ -672,14 +758,41 @@ impl ContinuationStore {
             ContinuationSource::Records { cut, .. } => count_of(cut.len()),
             _ => 0,
         };
-        Some(ContinuationRequest {
+        ContinuationRequest {
             id: Some(meta.id.clone()),
             source: ContinuationSource::Existing,
             unit: body.unit,
             shown: body.shown,
             remaining: body.remaining,
             cut_lines: cut,
-        })
+        }
+    }
+
+    /// The continuation that `query` reads. A query whose part feeds further
+    /// stages passes over a kept text to the continuation that follows it.
+    fn find_for(
+        &self,
+        query: &NextQuery,
+        session: Option<&str>,
+        now: WallTime,
+    ) -> Result<(Meta, Body), Error> {
+        let (meta, body) = self.find(query.id.as_deref(), session, now)?;
+        if !query.records {
+            return Ok((meta, body));
+        }
+        match &body.source {
+            ContinuationSource::Text {
+                after: Some(id), ..
+            } => self.find(Some(id), session, now),
+            ContinuationSource::Text { after: None, .. } => Err(Error::new(
+                ErrorCode::InvalidValue,
+                "the rest of this result is text, not records",
+            )
+            .with_problem(
+                "`more` gives the text when it is the whole program, without further stages",
+            )),
+            _ => Ok((meta, body)),
+        }
     }
 
     fn find(
@@ -766,7 +879,7 @@ impl ContinuationStore {
             "no continuation is kept in this session",
         )
         .with_problem(
-            "`next` continues a response that ends with `more: next`; run a command first",
+            "`more` continues a response that ends with `more: more` or with a summary line; run a command first",
         )
     }
 
@@ -858,6 +971,31 @@ impl ContinuationStore {
 struct Fetched {
     records: Vec<Record>,
     next: Option<String>,
+}
+
+/// Takes the first part of `rest`: at most `take` characters, ending at the
+/// end of a line when a line ends within them. Returns the part without its
+/// line ending and the number of characters removed from `rest`, the line
+/// ending included.
+pub(crate) fn split_text(rest: &mut String, take: u64) -> (String, u64) {
+    let limit = usize::try_from(take).unwrap_or(usize::MAX);
+    let Some((end, _)) = rest.char_indices().nth(limit) else {
+        let part = std::mem::take(rest);
+        let consumed = count_of(part.chars().count());
+        return (part, consumed);
+    };
+    let (part_end, next_start) = if rest[end..].starts_with('\n') {
+        (end, end + 1)
+    } else {
+        match rest[..end].rfind('\n') {
+            Some(line_end) if line_end > 0 => (line_end, line_end + 1),
+            _ => (end, end),
+        }
+    };
+    let part = rest[..part_end].to_owned();
+    let consumed = count_of(rest[..next_start].chars().count());
+    rest.drain(..next_start);
+    (part, consumed)
 }
 
 /// The cursor to run the query again from and the units still needed, when
@@ -1140,6 +1278,195 @@ mod tests {
             ..NextQuery::default()
         };
         store.read(&query, None, None, &ContinuationConfig::default(), at(0))
+    }
+
+    fn text_request(rest: &str, shown: u64, after: Option<&str>) -> ContinuationRequest {
+        ContinuationRequest {
+            id: None,
+            source: ContinuationSource::Text {
+                rest: rest.to_owned(),
+                after: after.map(str::to_owned),
+            },
+            unit: ContinuationUnit::Chars,
+            shown,
+            remaining: count_signed(rest.chars().count()),
+            cut_lines: 0,
+        }
+    }
+
+    #[test]
+    fn a_part_of_a_text_ends_at_the_end_of_the_last_line_that_fits() {
+        let mut rest = "first line\nsecond line\nthird".to_owned();
+        assert_eq!(split_text(&mut rest, 15), ("first line".to_owned(), 11));
+        assert_eq!(rest, "second line\nthird");
+        assert_eq!(split_text(&mut rest, 11), ("second line".to_owned(), 12));
+        assert_eq!(split_text(&mut rest, 500), ("third".to_owned(), 5));
+        assert_eq!(rest, "");
+    }
+
+    #[test]
+    fn a_line_longer_than_the_part_is_cut_between_characters() {
+        let mut rest = "zażółć gęślą jaźń\nnext".to_owned();
+        assert_eq!(split_text(&mut rest, 6), ("zażółć".to_owned(), 6));
+        assert_eq!(rest, " gęślą jaźń\nnext");
+        let mut starts_with_line_end = "\nabcdef".to_owned();
+        assert_eq!(
+            split_text(&mut starts_with_line_end, 3),
+            ("\nab".to_owned(), 3)
+        );
+    }
+
+    #[test]
+    fn parts_of_a_kept_text_join_to_the_rest_and_the_last_part_removes_it() {
+        let store = ContinuationStore::new(None);
+        let config = ContinuationConfig::default();
+        let rest = "b\nc\nd\ne";
+        let kept = store
+            .register(
+                text_request(rest, 2, None),
+                &registration("read /f", 3),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        assert_eq!(
+            (kept.unit, kept.shown, kept.remaining),
+            (ContinuationUnit::Chars, 2, 7)
+        );
+        let mut texts = Vec::new();
+        loop {
+            let part = read(&store, "").unwrap();
+            texts.push(part.text.clone().expect("a part of the text"));
+            assert_eq!(
+                part.records[0].get(TEXT_PART_FIELD),
+                Some(&Value::Text(texts.last().unwrap().clone()))
+            );
+            let request = part.continuation.unwrap();
+            assert_eq!(request.unit, ContinuationUnit::Chars);
+            if request.remaining == 0 {
+                assert_eq!(request.shown, 9);
+                break;
+            }
+        }
+        assert_eq!(texts.join("\n"), rest);
+        assert!(store.is_empty());
+        assert_eq!(
+            read(&store, "").unwrap_err().code(),
+            ErrorCode::ContinuationExpired
+        );
+    }
+
+    #[test]
+    fn the_end_of_a_text_names_the_continuation_of_the_records_of_the_same_response() {
+        let store = ContinuationStore::new(None);
+        let config = ContinuationConfig::default();
+        let records = store
+            .register(
+                records_request(51, 130, 50),
+                &registration("list /d", 50),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let text = store
+            .register(
+                text_request("tail", 500, Some(&records.id)),
+                &registration("list /d", 500),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        assert_eq!((records.id.as_str(), text.id.as_str()), ("c1", "c2"));
+        let all = NextQuery {
+            all: true,
+            ..NextQuery::default()
+        };
+        let last = store.read(&all, None, None, &config, at(0)).unwrap();
+        assert_eq!(last.text.as_deref(), Some("tail"));
+        let request = last.continuation.unwrap();
+        assert_eq!(request.id.as_deref(), Some("c1"));
+        assert_eq!(
+            (request.unit, request.remaining),
+            (ContinuationUnit::Records, 80)
+        );
+        let page = read(&store, "").unwrap();
+        assert_eq!(page.text, None);
+        assert_eq!(page.records.len(), 50);
+    }
+
+    #[test]
+    fn a_part_for_further_stages_passes_over_the_text_to_the_records() {
+        let store = ContinuationStore::new(None);
+        let config = ContinuationConfig::default();
+        let records = store
+            .register(
+                records_request(51, 130, 50),
+                &registration("list /d", 50),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let _ = store
+            .register(
+                text_request("rest of the text", 500, Some(&records.id)),
+                &registration("list /d", 500),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let piped = NextQuery {
+            records: true,
+            ..NextQuery::default()
+        };
+        let page = store.read(&piped, None, None, &config, at(0)).unwrap();
+        assert_eq!(page.text, None);
+        assert_eq!(page.records.len(), 50);
+        assert_eq!(
+            store.len(),
+            2,
+            "the text stays for a call that stands alone"
+        );
+    }
+
+    #[test]
+    fn a_part_for_further_stages_is_refused_when_only_text_is_left() {
+        let store = ContinuationStore::new(None);
+        let config = ContinuationConfig::default();
+        let _ = store
+            .register(
+                text_request("rest", 4, None),
+                &registration("read /f", 4),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let piped = NextQuery {
+            records: true,
+            ..NextQuery::default()
+        };
+        let error = store.read(&piped, None, None, &config, at(0)).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(store.len(), 1);
+    }
+
+    #[test]
+    fn a_text_has_no_cut_lines_to_read_whole() {
+        let store = ContinuationStore::new(None);
+        let config = ContinuationConfig::default();
+        let _ = store
+            .register(
+                text_request("rest", 4, None),
+                &registration("read /f", 4),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let full = NextQuery {
+            full: true,
+            ..NextQuery::default()
+        };
+        let error = store.read(&full, None, None, &config, at(0)).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
     #[test]

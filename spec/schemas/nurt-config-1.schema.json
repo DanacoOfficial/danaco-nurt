@@ -758,6 +758,13 @@
           "minimum": 0,
           "default": 4096
         },
+        "first_chars": {
+          "description": "Key `output.first_chars`: characters of the text of a response given\nat once; a longer text is cut there, ends with a summary line and is\ncontinued by `more`; `0` is no limit. Default `500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 500
+        },
         "spool_ttl": {
           "description": "Key `output.spool_ttl`: lifetime of files with complete program output.\nDefault `1h`.",
           "$ref": "#/$defs/DurationSetting",
@@ -1844,6 +1851,7 @@
         "head": 20,
         "tail": 40,
         "max_bytes": 4096,
+        "first_chars": 500,
         "spool_ttl": "1h",
         "results_dir": null
       }

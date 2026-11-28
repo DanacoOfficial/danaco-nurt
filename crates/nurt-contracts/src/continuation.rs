@@ -11,12 +11,15 @@
 
 //! Continuation of shortened results.
 //!
-//! A response that leaves out lines, records or bytes carries the field
-//! `continuation` ([`Continuation`]) and its text ends with `more: next`.
-//! The command `next` returns the next part. Stages that shorten their own
-//! output describe what remains with a [`ContinuationRequest`] given to the
-//! [`ContinuationSink`] of the execution; the engine keeps the remainder and
-//! assigns the identifier.
+//! A response that leaves out lines, records, bytes or characters carries the
+//! field `continuation` ([`Continuation`]) and its text ends with `more: more`.
+//! The command `more` returns the next part; `next` is the same command under
+//! its earlier name. Stages that shorten their own output describe what
+//! remains with a [`ContinuationRequest`] given to the [`ContinuationSink`] of
+//! the execution; the engine keeps the remainder and assigns the identifier.
+//! The engine itself shortens the text of a response that is longer than
+//! `output.first_chars` and keeps the rest as a continuation of the unit
+//! `chars`.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -27,7 +30,13 @@ use crate::error::Result;
 use crate::value::Record;
 
 /// Name of the command that reads the next part.
+pub const MORE_COMMAND: &str = "more";
+
+/// Earlier name of [`MORE_COMMAND`], kept as the same command.
 pub const NEXT_COMMAND: &str = "next";
+
+/// Name of the field of the record that carries a part of a response text.
+pub const TEXT_PART_FIELD: &str = "text";
 
 /// Unit of the parts of a continuation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -39,6 +48,8 @@ pub enum ContinuationUnit {
     Records,
     /// Bytes of content.
     Bytes,
+    /// Characters of the text of a response.
+    Chars,
 }
 
 impl ContinuationUnit {
@@ -49,6 +60,7 @@ impl ContinuationUnit {
             Self::Lines => "lines",
             Self::Records => "records",
             Self::Bytes => "bytes",
+            Self::Chars => "chars",
         }
     }
 }
@@ -68,9 +80,9 @@ impl ContinuationUnit {
 ///     cut_lines: 0,
 ///     older: false,
 /// };
-/// assert_eq!(continuation.more_text(), "more: next");
+/// assert_eq!(continuation.more_text(), "more: more");
 /// let older = Continuation { older: true, ..continuation };
-/// assert_eq!(older.more_text(), "more: next c1");
+/// assert_eq!(older.more_text(), "more: more c1");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Continuation {
@@ -100,15 +112,15 @@ impl Continuation {
         self.remaining != 0 || self.cut_lines > 0
     }
 
-    /// The hint that ends the one-line text of a response: `more: next` for
-    /// the latest continuation, `more: next cN` for an older one. A last
+    /// The hint that ends the one-line text of a response: `more: more` for
+    /// the latest continuation, `more: more cN` for an older one. A last
     /// part (`remaining` 0, no cut lines) has no hint; see [`Self::has_more`].
     #[must_use]
     pub fn more_text(&self) -> String {
         if self.older {
-            format!("more: {NEXT_COMMAND} {}", self.id)
+            format!("more: {MORE_COMMAND} {}", self.id)
         } else {
-            format!("more: {NEXT_COMMAND}")
+            format!("more: {MORE_COMMAND}")
         }
     }
 }
@@ -179,7 +191,17 @@ pub enum ContinuationSource {
         /// Cursor of the query at the time of the response.
         cursor: String,
     },
-    /// A continuation that already exists and that `next` advanced.
+    /// The rest of the text of a response that the engine shortened to
+    /// `output.first_chars`.
+    Text {
+        /// The characters not yet given.
+        rest: String,
+        /// Identifier of the continuation of the same response that a stage
+        /// described; `more` reads it when the text is exhausted.
+        #[serde(default)]
+        after: Option<String>,
+    },
+    /// A continuation that already exists and that `more` advanced.
     Existing,
 }
 
@@ -203,6 +225,17 @@ pub struct ContinuationRequest {
     pub cut_lines: u64,
 }
 
+/// What `more` read, told to the engine that writes the response.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MoreRead {
+    /// A part of the text of an earlier response; the response gives it as
+    /// it is.
+    pub text: Option<String>,
+    /// The call asked for everything that is left, so the engine does not
+    /// shorten its response.
+    pub all: bool,
+}
+
 /// Collects the continuations that the stages of one execution describe.
 ///
 /// The engine adds one sink to the extensions of every execution and keeps
@@ -210,6 +243,7 @@ pub struct ContinuationRequest {
 #[derive(Debug, Default)]
 pub struct ContinuationSink {
     requests: Mutex<Vec<ContinuationRequest>>,
+    read: Mutex<Option<MoreRead>>,
 }
 
 impl ContinuationSink {
@@ -228,6 +262,20 @@ impl ContinuationSink {
     #[must_use]
     pub fn take(&self) -> Vec<ContinuationRequest> {
         std::mem::take(&mut *self.lock())
+    }
+
+    /// Records what `more` read in this execution.
+    pub fn set_read(&self, read: MoreRead) {
+        *self.read.lock().unwrap_or_else(PoisonError::into_inner) = Some(read);
+    }
+
+    /// Takes what `more` read in this execution, when it ran.
+    #[must_use]
+    pub fn take_read(&self) -> Option<MoreRead> {
+        self.read
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<ContinuationRequest>> {

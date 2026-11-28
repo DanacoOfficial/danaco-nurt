@@ -1,7 +1,7 @@
 ---
 command: next
 group: core
-summary: Read the next part of a shortened result.
+summary: Earlier name of `more`, which reads the next part of a shortened result.
 since: 0.1.1
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -25,11 +25,13 @@ next [<id>] [<count>] [name: value]...
 
 ## Description
 
-`next` returns the next part of a result that an earlier response shortened.
+`next` is the earlier name of `more`: both names run the same command, and the
+hint of a shortened response names `more`. `next` returns the next part of a
+result that an earlier response shortened.
 The first response of a command stays short; one more call returns the next
 part, then the next, until the end. A response that leaves lines, records,
 bytes or the end of long lines out carries the field `continuation` and its
-text ends with the hint "more: next".
+text ends with the hint "more: more".
 
 | Field of `continuation` | Meaning |
 |---|---|
@@ -39,8 +41,8 @@ text ends with the hint "more: next".
 | `remaining` | units not yet given; `-1` when not known in advance |
 | `cut_lines` | lines of the shown part that were shortened |
 
-The hint is "more: next" when the continuation is the latest one and
-"more: next c3" otherwise. The call forms are:
+The hint is "more: more" when the continuation is the latest one and
+"more: more c3" otherwise. The call forms are:
 
 | Call | Short form | Result |
 |---|---|---|
