@@ -62,7 +62,7 @@ arguments = ["[--from a|b|c|json]", "[--to json|cbor|a|b|c]", "<input | ->"]
 [[subcommand]]
 name = "schema"
 description = "Print a published JSON Schema or the tool definition."
-arguments = ["ast|bound|report|request|config|tool", "[--format F]", "[--language en|pl]", "[--groups G]", "[--detail minimal|full]"]
+arguments = ["ast|bound|report|request|config|tool", "[--format F]", "[--language en|pl]", "[--groups G]"]
 
 [[subcommand]]
 name = "catalog"
@@ -97,7 +97,7 @@ arguments = ["--stdio | --socket <path>", "[--framing ndjson|content-length]", "
 [[subcommand]]
 name = "mcp"
 description = "Serve the tool interface of the Model Context Protocol."
-arguments = ["[--stdio | --http <address>]", "[--tools minimal|full]"]
+arguments = ["[--stdio | --http <address>]"]
 
 [[subcommand]]
 name = "lsp"

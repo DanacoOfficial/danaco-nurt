@@ -33,7 +33,6 @@ use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use crate::ToolSet;
 use crate::backend::{Backend, BackendInfo, CallError, CheckOutcome, DescribeSubject, HelpQuery};
 use crate::events::{ChannelSink, Forwarder, LogThreshold};
 use crate::resources::{NurtResource, fixed_resources, resource_templates};
@@ -116,18 +115,16 @@ pub(crate) struct NurtServer<B> {
     shared: Arc<Shared<B>>,
     session: Option<String>,
     threshold: LogThreshold,
-    tools: ToolSet,
 }
 
 impl<B: Backend> NurtServer<B> {
     /// Creates a handler; `session` is the engine session used by calls
-    /// that do not name one, and `tools` the tools it lists and accepts.
-    pub(crate) fn new(shared: Arc<Shared<B>>, session: Option<String>, tools: ToolSet) -> Self {
+    /// that do not name one.
+    pub(crate) fn new(shared: Arc<Shared<B>>, session: Option<String>) -> Self {
         Self {
             shared,
             session,
             threshold: LogThreshold::new(),
-            tools,
         }
     }
 
@@ -326,25 +323,16 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let minimal = self.tools == ToolSet::Minimal;
-        let subject = if minimal {
-            DescribeSubject::Minimal
-        } else {
-            DescribeSubject::Core
-        };
         let core = self
             .shared
-            .call(move |backend| backend.describe(&subject))
+            .call(|backend| backend.describe(&DescribeSubject::Core))
             .await?
             .map_err(|error| {
                 ErrorData::internal_error(format!("core description unavailable: {error}"), None)
             })?;
         let revision = self.shared.call(|backend| backend.catalog_rev()).await?;
-        let run = run_tool(&core, revision.as_deref(), minimal)
+        let run = run_tool(&core, revision.as_deref())
             .map_err(|message| ErrorData::internal_error(message, None))?;
-        if minimal {
-            return Ok(ListToolsResult::with_all_items(vec![run]));
-        }
         Ok(ListToolsResult::with_all_items(vec![
             run,
             help_tool(),
@@ -357,21 +345,10 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let full = self.tools == ToolSet::Full;
         let result = match request.name.as_ref() {
             RUN_TOOL => self.run_program(request.arguments, context).await?,
-            HELP_TOOL if full => self.read_help(request.arguments).await?,
-            CHECK_TOOL if full => self.check_program(request.arguments, &context).await?,
-            other if !full => {
-                return Err(ErrorData::invalid_params(
-                    format!(
-                        "unknown tool `{other}`; the available tool is {RUN_TOOL}: help is the \
-                         command `help` of a program, a check without a run is the argument \
-                         `preview`"
-                    ),
-                    None,
-                ));
-            }
+            HELP_TOOL => self.read_help(request.arguments).await?,
+            CHECK_TOOL => self.check_program(request.arguments, &context).await?,
             other => {
                 return Err(ErrorData::invalid_params(
                     format!(

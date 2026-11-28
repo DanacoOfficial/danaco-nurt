@@ -53,9 +53,7 @@ const HELP_DESCRIPTION: &str = "Returns built-in help of Danaco Nurt as plain te
 a group of commands, an error code, a domain guide, the syntax or the corrections. Reading help \
 is optional; the `nurt` tool accepts programs without it.";
 
-/// Builds the `nurt` tool with a description layer of the engine: the
-/// minimal layer and the arguments `program`, `base` and `preview` when
-/// `minimal` is set, else the core layer and every call parameter.
+/// Builds the `nurt` tool with the core description layer of the engine.
 ///
 /// The program of a call may change files and run external programs, so
 /// the tool is annotated as destructive, not idempotent and open-world. A
@@ -64,12 +62,8 @@ is optional; the `nurt` tool accepts programs without it.";
 pub(crate) fn run_tool(
     core_description: &str,
     catalog_version: Option<&str>,
-    minimal: bool,
 ) -> Result<Tool, String> {
     let mut options = RenderOptions::new(core_description);
-    if minimal {
-        options = options.with_arguments(nurt_tooldef::MINIMAL_ARGUMENTS);
-    }
     if let Some(version) = catalog_version {
         options = options.with_catalog_version(version);
     }
@@ -256,12 +250,7 @@ mod tests {
 
     #[test]
     fn run_tool_matches_the_mcp_definition() {
-        let tool = run_tool(
-            "Runs programs of the Nurt language.",
-            Some("sha256:ab"),
-            false,
-        )
-        .unwrap();
+        let tool = run_tool("Runs programs of the Nurt language.", Some("sha256:ab")).unwrap();
         let expected = nurt_tooldef::definition(
             ToolFormat::Mcp,
             &RenderOptions::new("Runs programs of the Nurt language.")
@@ -288,7 +277,7 @@ mod tests {
 
     #[test]
     fn run_tool_rejects_an_empty_description() {
-        let error = run_tool("  ", None, false).unwrap_err();
+        let error = run_tool("  ", None).unwrap_err();
         assert!(error.starts_with("tool definition: "), "{error}");
     }
 

@@ -12,14 +12,14 @@
 //! Model Context Protocol server of Danaco Nurt.
 //!
 //! The server lets any MCP client, such as the host of an AI agent, run
-//! programs of the Nurt language. It exposes one tool or three tools, as
-//! [`ToolSet`] selects, and a set of read-only resources:
+//! programs of the Nurt language. It exposes three tools and a set of
+//! read-only resources:
 //!
 //! | Name | Kind | Content |
 //! |---|---|---|
-//! | `nurt` | tool | runs a program; with [`ToolSet::Minimal`] the definition has the minimal description and the arguments `program`, `base` and `preview`, with [`ToolSet::Full`] the core description and the request `nurt-request/1` with the options at the top level; a call accepts every argument of the request with either set |
-//! | `nurt_help` | tool, [`ToolSet::Full`] only | returns built-in help as text |
-//! | `nurt_check` | tool, [`ToolSet::Full`] only | checks a program without running it and returns the check document `nurt-check/1` |
+//! | `nurt` | tool | runs a program; the input schema is the request `nurt-request/1` with the options at the top level |
+//! | `nurt_help` | tool | returns built-in help as text |
+//! | `nurt_check` | tool | checks a program without running it and returns the check document `nurt-check/1` |
 //! | `nurt://help/{topic}` | resource | built-in help of a topic |
 //! | `nurt://schema/{name}` | resource | published JSON schemas |
 //! | `nurt://describe/core`, `nurt://describe/group/{name}` | resource | description layers for models |
@@ -89,25 +89,6 @@ pub struct McpOptions {
     /// Engine session used by calls that do not name one; `None` leaves the
     /// choice to the engine.
     pub session: Option<String>,
-    /// Tools that the server lists and accepts.
-    pub tools: ToolSet,
-}
-
-/// Tools of the server.
-///
-/// The definitions of the listed tools are loaded into the context of the
-/// client model at every start, so their length is a standing cost.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum ToolSet {
-    /// One tool, `nurt`, with the minimal description and the arguments
-    /// `program`, `base` and `preview`. Help is the command `help` of a
-    /// program, and a check without a run is the argument `preview`.
-    #[default]
-    Minimal,
-    /// The tools `nurt`, `nurt_help` and `nurt_check`; `nurt` has the whole
-    /// core description and every call parameter.
-    Full,
 }
 
 impl McpOptions {
@@ -121,13 +102,6 @@ impl McpOptions {
     #[must_use]
     pub fn with_session(mut self, session: impl Into<String>) -> Self {
         self.session = Some(session.into());
-        self
-    }
-
-    /// Returns the options with the given tool set.
-    #[must_use]
-    pub fn with_tools(mut self, tools: ToolSet) -> Self {
-        self.tools = tools;
         self
     }
 }
@@ -176,7 +150,7 @@ where
     R: AsyncRead + Send + Unpin + 'static,
     W: AsyncWrite + Send + Unpin + 'static,
 {
-    let server = NurtServer::new(Shared::new(backend), options.session, options.tools);
+    let server = NurtServer::new(Shared::new(backend), options.session);
     match server.serve((reader, writer)).await {
         Ok(running) => running
             .waiting()

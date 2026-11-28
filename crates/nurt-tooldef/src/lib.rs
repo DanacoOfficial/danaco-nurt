@@ -51,7 +51,7 @@ use serde_json::{Map, Value};
 pub use crate::arguments::request_from_arguments;
 pub use crate::error::ToolDefError;
 pub use crate::format::ToolFormat;
-pub use crate::options::{CORE_GROUP, GroupSelection, MINIMAL_ARGUMENTS, RenderOptions};
+pub use crate::options::{CORE_GROUP, GroupSelection, RenderOptions};
 
 /// Name of the tool in every format.
 pub const TOOL_NAME: &str = "nurt";
@@ -120,59 +120,8 @@ pub fn definition(format: ToolFormat, options: &RenderOptions) -> Result<Value, 
     if format == ToolFormat::JsonSchema {
         schema.insert("$schema".to_owned(), Value::from(JSON_SCHEMA_DIALECT));
     }
-    let mut schema = rules::adapt(schema, rules::profile(format))?;
-    if let Some(kept) = options.arguments() {
-        keep_arguments(&mut schema, kept);
-    }
-    Ok(wrap(
-        format,
-        description,
-        Value::Object(schema),
-        options.catalog_version(),
-    ))
-}
-
-/// Arguments that give the input of a call; exactly one of them is given.
-const INPUT_ARGUMENTS: [&str; 4] = ["program", "ast", "cursor", "accept"];
-
-/// Description of an input schema whose only input argument is `program`.
-const PROGRAM_ONLY: &str = "Give `program`.";
-
-/// Leaves only the arguments `kept` in an adapted input schema. When
-/// `program` is the only input argument left, it is required and the note
-/// about the choice of one input gives way to [`PROGRAM_ONLY`].
-fn keep_arguments(schema: &mut Map<String, Value>, kept: &[String]) {
-    let is_kept = |name: &str| kept.iter().any(|kept| kept == name);
-    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
-        properties.retain(|name, _| is_kept(name));
-    }
-    let mut required: Vec<Value> = schema
-        .get("required")
-        .and_then(Value::as_array)
-        .map(|names| {
-            names
-                .iter()
-                .filter(|name| name.as_str().is_some_and(is_kept))
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default();
-    let inputs: Vec<&str> = INPUT_ARGUMENTS
-        .iter()
-        .copied()
-        .filter(|name| is_kept(name))
-        .collect();
-    if inputs == ["program"] {
-        schema.insert("description".to_owned(), Value::from(PROGRAM_ONLY));
-        if !required.iter().any(|name| name == "program") {
-            required.insert(0, Value::from("program"));
-        }
-    }
-    if required.is_empty() {
-        schema.remove("required");
-    } else {
-        schema.insert("required".to_owned(), Value::Array(required));
-    }
+    let schema = Value::Object(rules::adapt(schema, rules::profile(format))?);
+    Ok(wrap(format, description, schema, options.catalog_version()))
 }
 
 fn wrap(

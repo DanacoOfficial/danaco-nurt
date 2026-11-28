@@ -245,12 +245,12 @@ Syntax:
 
 ```
 nurt schema ast|bound|report|request|config|tool [--json | --format json|text]
-nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...] [--detail minimal|full]
+nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...]
 ```
 
-`nurt schema tool` without options prints the published schema `nurt-tool/1`, the schema of the neutral definition. With at least one option other than `--json`, `--format json` or `--format text` it prints the definition of the tool, rendered from the description texts and the revision of the command catalog of the installed engine: `--format` selects the platform (`anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` or `json-schema`; default `json-schema`), `--language` the language of the description (default `en`), `--groups` the command groups described besides the core group (default `core`) and `--detail` how much the definition describes (`minimal`: a description of at most 1,200 characters and the arguments `program`, `base` and `preview`; `full`: the whole core description and every call parameter; default `minimal`). The formats, the arguments of the tool and the rules per platform are in [Tool definition](../integrators/tool-definition.md).
+`nurt schema tool` without options prints the published schema `nurt-tool/1`, the schema of the neutral definition. With at least one option other than `--json`, `--format json` or `--format text` it prints the definition of the tool, rendered from the description texts and the revision of the command catalog of the installed engine: `--format` selects the platform (`anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` or `json-schema`; default `json-schema`), `--language` the language of the description (default `en`) and `--groups` the command groups described besides the core group (default `core`). The formats, the arguments of the tool and the rules per platform are in [Tool definition](../integrators/tool-definition.md).
 
-Errors: an unknown name, format, language, group or detail is `E_UNKNOWN_VALUE` with the known values; an unknown option or a missing value is a usage error. With `--json` or `--format json` an unknown name is written as a JSON document on the standard output, as described in "Output and colour".
+Errors: an unknown name, format, language or group is `E_UNKNOWN_VALUE` with the known values; an unknown option or a missing value is a usage error. With `--json` or `--format json` an unknown name is written as a JSON document on the standard output, as described in "Output and colour".
 
 Examples:
 
@@ -377,10 +377,8 @@ Serves the tool interface of the Model Context Protocol.
 Syntax:
 
 ```
-nurt mcp [--stdio | --http <address>] [--tools minimal|full]
+nurt mcp [--stdio | --http <address>]
 ```
-
-`--tools` selects the tools that the server lists. With `minimal`, the default, the server lists one tool, `nurt`, with the minimal description and the arguments `program`, `base` and `preview`: help is the command `help` of a program, and a check without a run is the argument `preview`. With `full` the server lists `nurt`, `nurt_help` and `nurt_check`, and `nurt` carries the whole core description and every call parameter. The definition of `nurt` equals the output of `nurt schema tool --format mcp` with the same detail. An unknown value of `--tools` is a usage error.
 
 Without the component in the build the command ends with exit code 3.
 

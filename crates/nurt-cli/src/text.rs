@@ -147,7 +147,6 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
             "[--format F]",
             "[--language en|pl]",
             "[--groups G]",
-            "[--detail minimal|full]",
         ],
     ),
     (
@@ -183,7 +182,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
     (
         "mcp",
         "Serve the tool interface of the Model Context Protocol.",
-        &["[--stdio | --http <address>]", "[--tools minimal|full]"],
+        &["[--stdio | --http <address>]"],
     ),
     ("lsp", "Serve the language protocol for editors.", &[]),
     (

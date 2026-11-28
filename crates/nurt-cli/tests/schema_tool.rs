@@ -220,7 +220,7 @@ fn the_documented_syntax_lists_the_options_the_program_accepts() {
         .split_whitespace()
         .filter_map(|word| word.trim_start_matches('[').strip_prefix("--"))
         .collect();
-    assert_eq!(options, ["format", "language", "groups", "detail"]);
+    assert_eq!(options, ["format", "language", "groups"]);
     assert!(
         CLI_REFERENCE.contains(line),
         "docs/cli/nurt.md lacks `{line}`"
@@ -241,7 +241,7 @@ fn the_documented_syntax_lists_the_options_the_program_accepts() {
 #[test]
 fn the_documented_examples_run_and_print_a_definition() {
     let examples: Vec<&str> = code_lines(section(TOOL_DEFINITION, "Examples"));
-    assert_eq!(examples.len(), 4, "{examples:?}");
+    assert_eq!(examples.len(), 3, "{examples:?}");
     for example in examples {
         let args: Vec<&str> = example.split_whitespace().skip(1).collect();
         assert_eq!(&args[..2], ["schema", "tool"], "{example}");
@@ -258,17 +258,13 @@ fn the_documented_examples_run_and_print_a_definition() {
 }
 
 #[test]
-fn defaults_are_documented_json_schema_english_the_core_group_and_the_minimal_detail() {
+fn defaults_are_documented_json_schema_english_and_the_core_group() {
     let by_default = definition(&["schema", "tool", "--format", "json-schema"]);
     assert_eq!(
         definition(&["schema", "tool", "--language", "en", "--groups", "core"]),
         by_default
     );
     assert_eq!(definition(&["schema", "tool", "--groups=core"]), by_default);
-    assert_eq!(
-        definition(&["schema", "tool", "--detail", "minimal"]),
-        by_default
-    );
     assert!(
         by_default["catalog_version"]
             .as_str()
@@ -279,66 +275,10 @@ fn defaults_are_documented_json_schema_english_the_core_group_and_the_minimal_de
         by_default["input_schema"]["$schema"],
         "https://json-schema.org/draft/2020-12/schema"
     );
-    let full = definition(&["schema", "tool", "--detail", "full"]);
     assert_eq!(
-        full["input_schema"]["properties"]["language"]["default"],
+        by_default["input_schema"]["properties"]["language"]["default"],
         "en"
     );
-}
-
-#[test]
-fn the_minimal_detail_has_three_arguments_and_a_description_within_the_limit() {
-    for (name, _) in documented_formats() {
-        let minimal = definition(&["schema", "tool", "--format", &name]);
-        let full = definition(&["schema", "tool", "--format", &name, "--detail", "full"]);
-        let schema_of = |value: &Value| {
-            let tool = value.get("function").unwrap_or(value).clone();
-            ["input_schema", "inputSchema", "parameters"]
-                .iter()
-                .find_map(|member| tool.get(*member).cloned())
-                .unwrap_or_else(|| panic!("format {name} has no input schema"))
-        };
-        let arguments = |value: &Value| -> BTreeSet<String> {
-            schema_of(value)["properties"]
-                .as_object()
-                .unwrap()
-                .keys()
-                .cloned()
-                .collect()
-        };
-        let expected: BTreeSet<String> = ["program", "base", "preview"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
-        assert_eq!(arguments(&minimal), expected, "format {name}");
-        assert!(arguments(&full).len() > 10, "format {name}");
-        let minimal_schema = schema_of(&minimal);
-        let required: Vec<&str> = minimal_schema["required"]
-            .as_array()
-            .map(|names| names.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
-        assert!(
-            required.iter().all(|name| expected.contains(*name)),
-            "format {name}: {required:?}"
-        );
-
-        let description = |value: &Value| {
-            let tool = value.get("function").unwrap_or(value);
-            tool["description"].as_str().unwrap().to_owned()
-        };
-        let short = description(&minimal).chars().count();
-        assert!(short <= 1200, "format {name}: {short} characters");
-        assert!(
-            description(&full).chars().count() > 4 * short,
-            "format {name}"
-        );
-        let whole = stdout(&nurt(&["schema", "tool", "--format", &name]));
-        let compact = serde_json::to_string(&serde_json::from_str::<Value>(&whole).unwrap())
-            .unwrap()
-            .chars()
-            .count();
-        assert!(compact <= 1800, "format {name}: {compact} characters");
-    }
 }
 
 #[test]
@@ -356,7 +296,7 @@ fn the_language_and_the_groups_change_the_description() {
     assert!(git.starts_with(&core) && git.len() > core.len());
     assert!(all.starts_with(&core) && all.len() > git.len());
     assert!(!core.trim_start().starts_with('{'), "{core}");
-    let polish_schema = definition(&["schema", "tool", "--language", "pl", "--detail", "full"]);
+    let polish_schema = definition(&["schema", "tool", "--language", "pl"]);
     assert_eq!(
         polish_schema["input_schema"]["properties"]["language"]["default"],
         "pl"
@@ -375,7 +315,6 @@ fn an_unknown_value_names_the_accepted_ones() {
         (["schema", "tool", "--format", "claude"], "anthropic"),
         (["schema", "tool", "--language", "de"], "pl"),
         (["schema", "tool", "--groups", "nosuch"], "git"),
-        (["schema", "tool", "--detail", "short"], "minimal"),
     ] {
         let output = nurt(&args);
         assert_eq!(output.status.code(), Some(1), "{args:?}");

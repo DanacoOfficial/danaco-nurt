@@ -14,7 +14,7 @@
 ## Syntax
 
 ```
-nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...] [--detail minimal|full]
+nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...]
 ```
 
 `nurt schema tool` without options prints the published schema `nurt-tool/1` (the schema of the `json-schema` format below), like every other name of `nurt schema`. With at least one option it prints the definition of the tool; an option that is not given takes its default. The description texts and the catalog version come from the installed engine.
@@ -26,11 +26,10 @@ nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<grou
 | `--format` | enum | `json-schema` | output format, see below |
 | `--language` | `en`, `pl` | `en` | language of the description; also the default of the `language` argument |
 | `--groups` | text | `core` | command groups described in addition to the core group |
-| `--detail` | `minimal`, `full` | `minimal` | how much the definition describes, see "Detail" |
 
-The value follows the option as a separate argument or after `=`. An unknown format, language, group or detail is the error `E_UNKNOWN_VALUE` with the accepted values; an unknown option or a missing value is a usage error (exit code 2).
+The value follows the option as a separate argument or after `=`. An unknown format, language or group is the error `E_UNKNOWN_VALUE` with the accepted values; an unknown option or a missing value is a usage error (exit code 2).
 
-The Rust crate `nurt-tooldef` produces the same output: `render(ToolFormat, &RenderOptions)`. The crate takes the description as text and describes every argument unless `RenderOptions::with_arguments` selects some: the output of `--detail minimal` is the minimal description layer of the engine with `with_arguments(MINIMAL_ARGUMENTS)`, the output of `--detail full` the core layer without a selection. The output is deterministic for the same inputs.
+The Rust crate `nurt-tooldef` produces the same output: `render(ToolFormat, &RenderOptions)`. The output is deterministic for the same inputs.
 
 ## Result
 
@@ -47,7 +46,7 @@ One JSON object: the element of the tool list of the platform.
 | `mcp` | Model Context Protocol | element of `tools/list`: `{name, description, inputSchema, _meta}` |
 | `json-schema` | any | `{name, description, input_schema, catalog_version}`; the input schema is JSON Schema 2020-12 |
 
-The tool name is `nurt` in every format. With `--detail full` the arguments are the inputs and the call options of `nurt-request/1`:
+The tool name is `nurt` in every format. The arguments are the inputs and the call options of `nurt-request/1`:
 
 | Argument | Type | Meaning |
 |---|---|---|
@@ -58,17 +57,6 @@ The tool name is `nurt` in every format. With `--detail full` the arguments are 
 | `preview`, `base`, `limit`, `fields`, `format`, `verbosity`, `diff`, `diff_context`, `max_chars`, `save_to`, `timeout`, `session`, `language`, `script` | as in `nurt-request/1` | call options |
 
 Exactly one of `program`, `ast`, `cursor` and `accept` is given. The envelope fields `nurt` (format version) and `variant` (notation variant, detected by the console) are not arguments.
-
-## Detail
-
-The definition is loaded into the context of the model with every request, so its length is a cost of every call.
-
-| Detail | Description | Arguments |
-|---|---|---|
-| `minimal` | the form of a program, the names of the core commands and of the groups, three example programs and the way to read more; at most 1,200 characters | `program` (required), `base`, `preview` |
-| `full` | the whole core description of the language | every argument of the table above |
-
-With `minimal` the model reads the signature and the rules of one command on request: `help "NAME"` is a program, and an error about the form of a call carries the signature of the command in `details.usage`, written in the text of the response as the line `usage` (for example `usage first COUNT*`). The command `more` reads the next part of a shortened result, so `cursor` is not needed. An `E_AMBIGUOUS` error lists ready programs, so `accept` is not needed. The console accepts every argument of `nurt-request/1` in a call with either detail; the detail changes what the definition states, not what a call may carry.
 
 ## Rules per platform
 
@@ -88,7 +76,7 @@ A host that receives arguments in a strict format or in `gemini` removes `null` 
 
 ## Description and command groups
 
-The description holds the minimal or the core description of the language, as `--detail` selects, then the description of every selected group. The core group is always present. Other groups are loaded on demand:
+The description holds the core description of the language, then the description of every selected group. The core group is always present. Other groups are loaded on demand:
 
 1. Start with `--groups core`.
 2. When the model needs a group, for example after `help group: "git"` or after `E_UNKNOWN_COMMAND` with a command of an optional group, render the definition again with the group added (`--groups git`), or append the text of `describe` for the group to the context.
@@ -100,7 +88,6 @@ The description holds the minimal or the core description of the language, as `-
 
 ```sh
 nurt schema tool --format anthropic
-nurt schema tool --format anthropic --detail full
 nurt schema tool --format openai-responses-strict --groups core,git
 nurt schema tool --format mcp --language pl --groups all
 ```

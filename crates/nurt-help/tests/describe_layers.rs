@@ -19,7 +19,7 @@ mod common;
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::ErrorCode;
 use nurt_help::describe::{
-    self, CORE_TOKENS_EN, CORE_TOKENS_PL, Description, Layer, Length, MINIMAL_CHARS, TARGET_LENGTHS,
+    self, CORE_TOKENS_EN, CORE_TOKENS_PL, Description, Layer, Length, TARGET_LENGTHS,
 };
 use nurt_help::tokens::TokenCounter;
 
@@ -70,90 +70,6 @@ fn core_layers_reach_each_target_length_in_both_languages() {
                 description.tokens
             );
         }
-    }
-}
-
-#[test]
-fn minimal_layer_fits_its_limit_in_both_languages() {
-    for language in [Language::En, Language::Pl] {
-        let description = layer(Layer::Minimal, "", language, Length::Default);
-        let length = description.text.chars().count();
-        assert!(length <= MINIMAL_CHARS, "{language:?}: {length} characters");
-        assert!(
-            length >= MINIMAL_CHARS / 2,
-            "{language:?}: {length} characters"
-        );
-        assert_eq!(
-            description,
-            layer(Layer::Minimal, "", language, Length::Tokens(4000)),
-            "{language:?}: the minimal layer has one length"
-        );
-    }
-    let english = layer(Layer::Minimal, "", Language::En, Length::Default);
-    let core = core(Language::En, Length::Default);
-    assert!(
-        english.tokens * 4 < core.tokens,
-        "{} tokens",
-        english.tokens
-    );
-    assert_ne!(
-        english.text,
-        layer(Layer::Minimal, "", Language::Pl, Length::Default).text
-    );
-}
-
-#[test]
-fn minimal_layer_names_every_core_command_and_every_group() {
-    let catalog = common::catalog();
-    let text = layer(Layer::Minimal, "", Language::En, Length::Default).text;
-    let commands = text
-        .lines()
-        .find(|line| line.starts_with("Commands: "))
-        .unwrap();
-    let listed: Vec<&str> = commands
-        .trim_start_matches("Commands: ")
-        .trim_end_matches('.')
-        .split_whitespace()
-        .filter(|word| *word != "|")
-        .collect();
-    for command in catalog.core_commands() {
-        let earlier_name = command.name == "next";
-        assert_eq!(
-            listed.contains(&command.name.as_str()),
-            !earlier_name,
-            "{}",
-            command.name
-        );
-    }
-    let groups = text
-        .lines()
-        .find(|line| line.starts_with("Groups: "))
-        .unwrap();
-    for file in catalog.groups().filter(|file| file.group != "core") {
-        assert!(
-            groups
-                .split_whitespace()
-                .any(|word| word.trim_end_matches('.') == file.group),
-            "{}",
-            file.group
-        );
-    }
-}
-
-#[test]
-fn minimal_layer_tells_how_to_read_more() {
-    for (language, name) in [(Language::En, "NAME"), (Language::Pl, "NAZWA")] {
-        let text = layer(Layer::Minimal, "", language, Length::Default).text;
-        assert!(text.contains(&format!("`help \"{name}\"`")), "{text}");
-        assert!(
-            text.contains(&format!("`help group: \"{name}\"`")),
-            "{text}"
-        );
-        assert!(
-            text.contains("`more`") && text.contains("`more all`"),
-            "{text}"
-        );
-        assert!(text.contains("`base`") && text.contains("`undo`"), "{text}");
     }
 }
 

@@ -42,7 +42,7 @@ use nurt_contracts::stage::{
 };
 use nurt_mcp::{
     Backend, BackendInfo, CallError, CheckOutcome, DescribeSubject, HelpQuery, McpError,
-    McpOptions, SchemaName, ToolSet, serve_io,
+    McpOptions, SchemaName, serve_io,
 };
 use serde_json::{Value, json};
 use tokio::io::{
@@ -55,9 +55,6 @@ pub(crate) const ENGINE_VERSION: &str = "1.4.0";
 
 /// Core description returned by the mock engine.
 pub(crate) const CORE_DESCRIPTION: &str = "Runs programs of the Nurt language.";
-
-/// Minimal description returned by the mock engine.
-pub(crate) const MINIMAL_DESCRIPTION: &str = "Runs a Nurt program.";
 
 /// Longest wait of a test for a message or a scripted condition.
 pub(crate) const WAIT: Duration = Duration::from_secs(10);
@@ -278,7 +275,6 @@ impl Backend for MockBackend {
     fn describe(&self, subject: &DescribeSubject) -> Result<String, CallError> {
         match subject {
             DescribeSubject::Core => Ok(CORE_DESCRIPTION.to_owned()),
-            DescribeSubject::Minimal => Ok(MINIMAL_DESCRIPTION.to_owned()),
             DescribeSubject::Group(name) if name == "git" => {
                 Ok("Group git: repository commands.".to_owned())
             }
@@ -328,14 +324,7 @@ pub(crate) struct Client {
 }
 
 impl Client {
-    /// Starts a server with the three tools `nurt`, `nurt_help` and
-    /// `nurt_check`.
     pub(crate) fn start(backend: Arc<MockBackend>) -> Self {
-        Self::start_with(backend, McpOptions::new().with_tools(ToolSet::Full))
-    }
-
-    /// Starts a server with the default options: the tool `nurt` alone.
-    pub(crate) fn start_minimal(backend: Arc<MockBackend>) -> Self {
         Self::start_with(backend, McpOptions::new())
     }
 
