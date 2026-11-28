@@ -1060,6 +1060,134 @@ fn text_of_a_search_shows_the_position_and_the_matched_text() {
     );
 }
 
+fn content_row(text: &str) -> Record {
+    Record::new(RecordKind::Content)
+        .with("path", Value::Path("/srv/app/notes.txt".to_owned()))
+        .with("text", Value::Text(text.to_owned()))
+        .with("lines", Value::Int(1))
+        .with("size", Value::Size(Size::from_bytes(6)))
+        .with(
+            "etag",
+            Value::Text("6-18ec42bd3c9baf39-905-204cb2-0-sha256:4fdbc441".to_owned()),
+        )
+        .with("encoding", Value::Text("utf-8".to_owned()))
+        .with("bom", Value::Bool(false))
+        .with("line_ending", Value::Enum("lf".to_owned()))
+        .with("total_lines", Value::Int(1))
+}
+
+#[test]
+fn text_of_a_read_shows_the_content_and_leaves_the_description_of_the_file_out() {
+    let report = read_report("read", RecordKind::Content, vec![content_row("alpha\n")]);
+    let text = text_of(&report);
+    assert_eq!(table_columns(&text), ["path", "text", "lines", "size"]);
+    assert!(text.contains("alpha\\n"), "{text}");
+    assert!(!text.contains("sha256"), "{text}");
+    let detailed = RenderOptions {
+        verbosity: Verbosity::Detailed,
+        ..RenderOptions::default()
+    };
+    assert!(table_columns(&render(&report, &detailed)).contains(&"etag".to_owned()));
+    let named = RenderOptions {
+        fields: Some(vec!["text".to_owned(), "etag".to_owned()]),
+        ..RenderOptions::default()
+    };
+    assert_eq!(table_columns(&render(&report, &named)), ["text", "etag"]);
+}
+
+#[test]
+fn a_content_without_text_keeps_all_its_fields() {
+    let row = Record::new(RecordKind::Content)
+        .with("path", Value::Path("/srv/app/logo.png".to_owned()))
+        .with("mime", Value::Text("image/png".to_owned()))
+        .with("width", Value::Int(64))
+        .with("height", Value::Int(64));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        ["path", "mime", "width", "height"]
+    );
+}
+
+#[test]
+fn the_lines_of_one_file_name_its_path_once_above_the_table() {
+    let rows = (1..=3)
+        .map(|no| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path("/srv/app/notes.txt".to_owned()))
+                .with("no", Value::Int(no))
+                .with("text", Value::Text(format!("line {no}")))
+                .with("line_ending", Value::Enum("lf".to_owned()))
+                .with("etag", Value::Text("24f-18ec444a2990e0cd".to_owned()))
+                .with("start", Value::Int(no * 7))
+                .with("end", Value::Int(no * 7 + 6))
+                .with("encoding", Value::Text("utf-8".to_owned()))
+        })
+        .collect();
+    let report = read_report("lines", RecordKind::Line, rows);
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "path  /srv/app/notes.txt");
+    assert_eq!(
+        lines[2].split_whitespace().collect::<Vec<_>>(),
+        ["no", "text"]
+    );
+    assert_eq!(lines[3], "1   line 1");
+    assert_eq!(text.matches("/srv/app/notes.txt").count(), 1);
+    assert_eq!(lines.len(), 6, "{text}");
+}
+
+#[test]
+fn rows_of_several_files_keep_the_path_column() {
+    let rows = ["/srv/a.txt", "/srv/b.txt"]
+        .into_iter()
+        .map(|path| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path(path.to_owned()))
+                .with("no", Value::Int(1))
+                .with("text", Value::Text("x".to_owned()))
+        })
+        .collect();
+    let report = read_report("lines", RecordKind::Line, rows);
+    assert_eq!(table_columns(&text_of(&report)), ["path", "no", "text"]);
+}
+
+#[test]
+fn a_long_cell_does_not_widen_the_header_and_the_other_rows() {
+    let long = "x".repeat(300);
+    let rows = vec![content_row(&long), {
+        let mut row = content_row("short");
+        row.set("path", Value::Path("/srv/app/other.txt".to_owned()));
+        row
+    }];
+    let report = read_report("read", RecordKind::Content, rows);
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(lines[1].chars().count() < 80, "{}", lines[1]);
+    assert!(lines[2].contains(&long));
+    assert!(lines[3].chars().count() < 80, "{}", lines[3]);
+}
+
+#[test]
+fn text_of_a_document_key_shows_the_key_and_its_value() {
+    let row = Record::new(RecordKind::Item)
+        .with("path", Value::Path("/srv/app/settings.json".to_owned()))
+        .with("format", Value::Text("json".to_owned()))
+        .with("key", Value::Text("server.port".to_owned()))
+        .with("value", Value::Int(8080))
+        .with("value_type", Value::Text("int".to_owned()))
+        .with("etag", Value::Text("30-18ec444a29a02308".to_owned()))
+        .with("line", Value::Int(1))
+        .with("column", Value::Int(21))
+        .with("start", Value::Int(20))
+        .with("end", Value::Int(24));
+    let report = read_report("read", RecordKind::Item, vec![row]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        ["path", "key", "value", "value_type", "line"]
+    );
+}
+
 fn response_row() -> Record {
     Record::new(RecordKind::Response)
         .with("url", Value::Text("https://example.com/a".to_owned()))

@@ -17,6 +17,11 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 const ELLIPSIS: char = '\u{2026}';
 const COLUMN_GAP: &str = "  ";
 const RESET: &str = "\u{1b}[0m";
+/// Widest column that the cells of a table are padded to. A longer cell is
+/// written whole and does not widen the other rows, so that one long value
+/// (a path, the text of a file) does not fill the header and the short rows
+/// with spaces.
+const PAD_LIMIT: usize = 32;
 
 /// Style of a whole line, written as an ANSI color when colors are on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,7 +83,9 @@ impl Lines {
     /// Appends the rows of a table with aligned columns, each row indented.
     ///
     /// A cell is written on one line: line breaks and control characters are
-    /// written as escape sequences, so that one row stays one line.
+    /// written as escape sequences, so that one row stays one line. Columns
+    /// are aligned up to [`PAD_LIMIT`] columns of width; a cell wider than
+    /// that moves the rest of its own row only.
     pub(crate) fn table(&mut self, indent: &str, rows: &[Vec<String>]) {
         let rows: Vec<Vec<String>> = rows
             .iter()
@@ -88,7 +95,7 @@ impl Lines {
         let mut widths = vec![0; columns];
         for row in &rows {
             for (index, cell) in row.iter().enumerate() {
-                widths[index] = widths[index].max(cell.width());
+                widths[index] = widths[index].max(cell.width()).min(PAD_LIMIT);
             }
         }
         for row in &rows {
@@ -97,7 +104,7 @@ impl Lines {
             for (index, cell) in row.iter().enumerate().take(last + 1) {
                 text.push_str(cell);
                 if index < last {
-                    text.push_str(&" ".repeat(widths[index] - cell.width()));
+                    text.push_str(&" ".repeat(widths[index].saturating_sub(cell.width())));
                     text.push_str(COLUMN_GAP);
                 }
             }
