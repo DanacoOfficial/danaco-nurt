@@ -158,7 +158,10 @@ On a terminal the session offers a history kept in the state directory, completi
 | `jobs` | List the jobs. |
 | `fg [id]` | Wait for a job and show its result; the newest job without `id`. |
 | `kill [id]` | Cancel a job; the newest job without `id`. |
+| `cd [directory]` | Make a directory the base directory of the session; without a directory, write the base directory. |
 | `exit`, `quit` | End the session. |
+
+On a terminal the session has a base directory: the directory from which the program was started. The prompt shows it, `nurt /srv/app>`, and every program typed in the session runs with it as the call parameter `base`, so a relative path such as `list "."` or `read "src/main.rs"` is resolved against it. `cd` changes it; a relative directory is taken below the present one, and `.` and `..` are resolved. The base directory is a state of the session only: the language has no current directory, the journal records absolute paths, and a call outside a session (`nurt 'list "."'`, a script, the MCP server) still needs an absolute path or `base`. Input that is not a terminal has no base directory until `cd` gives one.
 
 Ctrl-C while a program runs cancels it and returns to the prompt; the program reports `E_CANCELLED` and the session continues. Ctrl-C at the prompt discards the line; Ctrl-D ends the session. The exit code is that of the last program that ran.
 
