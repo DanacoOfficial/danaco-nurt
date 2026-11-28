@@ -119,6 +119,10 @@ impl Binder<'_> {
         match expr {
             Expr::Ref(reference) => return Ok(BoundExpr::Ref(self.reference(reference)?)),
             Expr::Null { .. } => return Ok(BoundExpr::Null),
+            // A text written for a list is the one element of the list, and
+            // its escapes are read at the place of the element type: a text
+            // for `list<path>` is read as a path, not as a text.
+            Expr::Text { .. } if matches!(ty, ParamType::List(_)) => {}
             Expr::Text { span, .. } => match self.escape_reading(*span, ty) {
                 Ok(Some(fix)) => return self.escaped(fix, *span, place),
                 Ok(None) => {}
