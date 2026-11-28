@@ -30,18 +30,22 @@ The first response of a command stays short; one more call returns the next
 part, then the next, until the end.
 
 The text of a response is given in parts of `output.first_chars` characters
-(500). A longer text is cut at the end of the last line that fits, when that
-line ends in the second half of the part, and else between two characters; it
-ends with a summary line:
+(500). A text of up to a part and half of it (750 characters) is given whole:
+a cut would add the summary line and one more call. A longer text is cut at
+the end of the last line that fits in the part, when that line ends in the
+second half of the part, and else between two characters; it ends with a
+summary line:
 
 ```text
-[292 of 547 chars, 2 of 3 lines; next part: more, the rest: more all]
+[466 of 1025 chars, 12 of 26 lines; next part: more, the rest: more all]
 ```
 
-`more` gives the next part of that text and `more all` the whole rest; the
-last part has no summary line. The limit applies to the formats `text`,
-`markdown` and `compact`; the format `json` gives the report whole. With
-`output.first_chars = 0` the text is never cut.
+`more` gives the next part of that text, or the whole rest when the rest has
+up to a part and half of it, and `more all` the whole rest; the last part has
+no summary line. A count given to the call (`more 200`) is the length of the
+part. The limit applies to the formats `text`, `markdown` and `compact`; the
+format `json` gives the report whole. With `output.first_chars = 0` the text
+is never cut.
 
 A response that leaves lines, records, bytes or the end of long lines out
 carries the field `continuation` and its text ends with the hint

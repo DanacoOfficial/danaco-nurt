@@ -574,6 +574,12 @@ impl ContinuationStore {
                         "this continuation has no cut lines to read whole",
                     ));
                 }
+                let fits = count_of(rest.chars().count()) <= whole_limit(take);
+                let take = if query.count.is_none() && fits {
+                    u64::MAX
+                } else {
+                    take
+                };
                 let (part, consumed) = split_text(rest, take);
                 body.shown = body.shown.saturating_add(consumed);
                 body.remaining = count_signed(rest.chars().count());
@@ -971,6 +977,14 @@ impl ContinuationStore {
 struct Fetched {
     records: Vec<Record>,
     next: Option<String>,
+}
+
+/// Most characters of a text that are given whole where a part has `part`
+/// characters: the part and half of it. A text or a rest that is a little
+/// longer than a part costs less whole than cut, because the cut adds the
+/// summary line and one more call.
+pub(crate) fn whole_limit(part: u64) -> u64 {
+    part.saturating_add(part / 2)
 }
 
 /// Takes the first part of `rest`: at most `take` characters, ending at the
@@ -1373,6 +1387,64 @@ mod tests {
             read(&store, "").unwrap_err().code(),
             ErrorCode::ContinuationExpired
         );
+    }
+
+    #[test]
+    fn a_rest_up_to_a_part_and_half_of_it_is_given_whole() {
+        assert_eq!(whole_limit(500), 750);
+        assert_eq!(whole_limit(3), 4);
+        assert_eq!(whole_limit(u64::MAX), u64::MAX);
+
+        let config = ContinuationConfig::default();
+        let within = "0123456789\nabcd";
+        let store = ContinuationStore::new(None);
+        store
+            .register(
+                text_request(within, 0, None),
+                &registration("read /f", 10),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let part = read(&store, "").unwrap();
+        assert_eq!(part.text.as_deref(), Some(within));
+        assert_eq!(part.continuation.unwrap().remaining, 0);
+        assert!(store.is_empty());
+
+        let longer = "0123456789\nabcde";
+        let store = ContinuationStore::new(None);
+        store
+            .register(
+                text_request(longer, 0, None),
+                &registration("read /f", 10),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let part = read(&store, "").unwrap();
+        assert_eq!(part.text.as_deref(), Some("0123456789"));
+        assert_eq!(part.continuation.unwrap().remaining, 5);
+    }
+
+    #[test]
+    fn a_count_given_to_the_call_is_the_length_of_the_part() {
+        let store = ContinuationStore::new(None);
+        let config = ContinuationConfig::default();
+        store
+            .register(
+                text_request("0123456789\nabcd", 0, None),
+                &registration("read /f", 10),
+                &config,
+                at(0),
+            )
+            .unwrap();
+        let query = NextQuery {
+            count: Some(10),
+            ..NextQuery::default()
+        };
+        let part = store.read(&query, None, None, &config, at(0)).unwrap();
+        assert_eq!(part.text.as_deref(), Some("0123456789"));
+        assert_eq!(part.continuation.unwrap().remaining, 4);
     }
 
     #[test]

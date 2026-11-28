@@ -75,7 +75,9 @@ use serde_json::{Value as Json, json};
 
 use crate::candidates::CandidateStore;
 use crate::config::{ConfigLoader, ConfigSources, LoadedConfig};
-use crate::continuation::{ContinuationStore, NotKept, Registration, SessionKey, split_text};
+use crate::continuation::{
+    ContinuationStore, NotKept, Registration, SessionKey, split_text, whole_limit,
+};
 use crate::cursor::{CursorStore, ProgramRef};
 use crate::elevated::Early;
 use crate::elevation::{Mark, Setup};
@@ -1652,9 +1654,11 @@ impl Engine {
     }
 
     /// Cuts the text of a response that is longer than `output.first_chars`
-    /// at the end of the last line that fits, keeps the rest for `more` and
-    /// ends the text with the summary line. The format `json` has no text and
-    /// stays whole, and so does a text whose rest cannot be kept.
+    /// and half of it at the end of the last line that fits in
+    /// `output.first_chars`, keeps the rest for `more` and ends the text with
+    /// the summary line. A text up to that length is given whole. The format
+    /// `json` has no text and stays whole, and so does a text whose rest
+    /// cannot be kept.
     fn shorten(
         &self,
         mut response: Response,
@@ -1667,7 +1671,7 @@ impl Engine {
             return response;
         };
         let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
-        if first == 0 || total <= first {
+        if first == 0 || total <= whole_limit(first) {
             return response;
         }
         let lines = rendered.text.lines().count();
