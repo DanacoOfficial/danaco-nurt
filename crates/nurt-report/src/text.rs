@@ -15,7 +15,7 @@ use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{RecordsPage, Report, ReportStatus, Severity};
-use nurt_contracts::value::{Record, RecordKind};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, change_marker,
@@ -380,6 +380,27 @@ fn shared_path(rows: &[Record], names: &[&str]) -> Option<String> {
     shared.then_some(first)
 }
 
+/// Name of the only field of a record that holds one value, such as the
+/// answer of `help`.
+const VALUE_COLUMN: &str = "value";
+
+/// The text of a table that is one row with the one column
+/// [`VALUE_COLUMN`] holding a text. Such a text is written as its own lines,
+/// without the column name: a text of several lines in one table cell would
+/// be one long line with escape sequences in place of the line breaks.
+fn single_text<'a>(rows: &'a [Record], names: &[&str]) -> Option<&'a str> {
+    let [row] = rows else {
+        return None;
+    };
+    if names != [VALUE_COLUMN] {
+        return None;
+    }
+    match row.get(VALUE_COLUMN) {
+        Some(Value::Text(text)) => Some(text.as_str()),
+        _ => None,
+    }
+}
+
 fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
@@ -417,6 +438,12 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         if !kept.is_empty() {
             names = kept;
         }
+    }
+    if let Some(text) = single_text(&page.rows, &names) {
+        for line in text.lines() {
+            out.plain(visible_controls(line));
+        }
+        return;
     }
     if let Some(path) = shared_path(&page.rows, &names) {
         out.plain(single_line(&format!("{SHARED_COLUMN}  {path}")));
