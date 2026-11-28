@@ -170,6 +170,34 @@ fn text_and_summary(response: &nurt_contracts::envelope::Response) -> (String, O
 
 const WHOLE_TEXT: &str = "[output]\nfirst_chars = 0\n";
 
+/// Reads the rest of a kept text with `more`, part by part, where `left`
+/// characters are left. A part that is not the last has at most `part`
+/// characters, and a rest of up to `whole` characters is given whole.
+fn rest_of_the_text(engine: &Engine, mut left: i64, part: usize, whole: i64) -> Vec<String> {
+    let mut parts = Vec::new();
+    for _ in 0..100 {
+        let response = engine.run(&Request::program("more"));
+        assert_eq!(response.report.error, None);
+        let (body, summary) = text_and_summary(&response);
+        if left <= whole {
+            assert_eq!(summary, None, "a rest of {left} characters is given whole");
+        } else {
+            assert!(body.chars().count() <= part, "{body}");
+        }
+        parts.push(body);
+        if summary.is_none() {
+            break;
+        }
+        left = response
+            .report
+            .continuation
+            .as_ref()
+            .expect("a continuation")
+            .remaining;
+    }
+    parts
+}
+
 #[test]
 fn parts_of_a_query_cut_twice_join_without_gap_or_overlap_while_events_arrive() {
     let events = Arc::new(Mutex::new((1..=230).rev().collect::<Vec<i64>>()));
@@ -226,17 +254,30 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
     );
 
     let mut parts = vec![head];
-    for _ in 0..100 {
-        let part = engine.run(&Request::program("more"));
-        assert_eq!(part.report.error, None);
-        let (body, summary) = text_and_summary(&part);
-        assert!(body.chars().count() <= 30, "{body}");
-        parts.push(body);
-        if summary.is_none() {
-            break;
-        }
-    }
+    parts.extend(rest_of_the_text(&engine, continuation.remaining, 30, 45));
     assert_eq!(parts.join("\n"), whole_text);
+}
+
+#[test]
+fn a_text_up_to_the_first_part_and_half_of_it_is_given_whole() {
+    let events = Arc::new(Mutex::new((1..=40).rev().collect::<Vec<i64>>()));
+    let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
+    let (whole_text, _) = text_and_summary(&whole);
+    let total = whole_text.chars().count();
+    let fits = (total * 2).div_ceil(3);
+    assert!(fits + fits / 2 >= total && fits < total);
+
+    let at_the_limit = engine_of(&events, &format!("[output]\nfirst_chars = {fits}\n"))
+        .run(&Request::program("find /data"));
+    assert_eq!(at_the_limit.report.continuation, None);
+    assert_eq!(text_and_summary(&at_the_limit), (whole_text, None));
+
+    let part = fits - 1;
+    let over_the_limit = engine_of(&events, &format!("[output]\nfirst_chars = {part}\n"))
+        .run(&Request::program("find /data"));
+    let (head, summary) = text_and_summary(&over_the_limit);
+    assert!(head.chars().count() <= part, "{head}");
+    assert!(summary.is_some(), "a longer text is cut at the first part");
 }
 
 #[test]
@@ -245,7 +286,7 @@ fn more_all_gives_the_whole_rest_of_a_text_at_once() {
     let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
     let (whole_text, _) = text_and_summary(&whole);
 
-    let engine = engine_of(&events, "[output]\nfirst_chars = 100\n");
+    let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
     let first = engine.run(&Request::program("find /data"));
     let (head, _) = text_and_summary(&first);
     let rest = engine.run(&Request::program("more all"));
