@@ -12,14 +12,14 @@
 //! Model Context Protocol server of Danaco Nurt.
 //!
 //! The server lets any MCP client, such as the host of an AI agent, run
-//! programs of the Nurt language. It exposes three tools and a set of
-//! read-only resources:
+//! programs of the Nurt language. It exposes one tool or three tools, as
+//! [`ToolSet`] selects, and a set of read-only resources:
 //!
 //! | Name | Kind | Content |
 //! |---|---|---|
-//! | `nurt` | tool | runs a program; the input schema is the request `nurt-request/1` with the options at the top level |
-//! | `nurt_help` | tool | returns built-in help as text |
-//! | `nurt_check` | tool | checks a program without running it and returns the check document `nurt-check/1` |
+//! | `nurt` | tool | runs a program; with [`ToolSet::Minimal`] the definition has the minimal description and the arguments `program`, `base` and `preview`, with [`ToolSet::Full`] the core description and the request `nurt-request/1` with the options at the top level; a call accepts every argument of the request with either set |
+//! | `nurt_help` | tool, [`ToolSet::Full`] only | returns built-in help as text |
+//! | `nurt_check` | tool, [`ToolSet::Full`] only | checks a program without running it and returns the check document `nurt-check/1` |
 //! | `nurt://help/{topic}` | resource | built-in help of a topic |
 //! | `nurt://schema/{name}` | resource | published JSON schemas |
 //! | `nurt://describe/core`, `nurt://describe/group/{name}` | resource | description layers for models |

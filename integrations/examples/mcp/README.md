@@ -25,7 +25,7 @@ The `stdio` configurations start the server as a child process of the client. Fo
 nurt mcp --http 127.0.0.1:8765
 ```
 
-The definition of the tool listed by the server equals `nurt schema tool --format mcp`.
+The definition of the tool listed by the server equals `nurt schema tool --format mcp`. The server lists the tool `nurt` alone, with the minimal description; add `"--tools", "full"` to the arguments of the server to list `nurt_help` and `nurt_check` as well and to give `nurt` the whole core description.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
