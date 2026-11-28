@@ -114,7 +114,6 @@ impl Backend for Engine {
     fn describe(&self, subject: &DescribeSubject) -> Result<String, CallError> {
         let name = match subject {
             DescribeSubject::Core => "core",
-            DescribeSubject::Minimal => "minimal",
             DescribeSubject::Group(name) => name.as_str(),
         };
         let description =

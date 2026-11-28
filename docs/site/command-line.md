@@ -26,12 +26,12 @@ nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
 nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] <input>
 nurt schema ast|bound|report|request|config|tool
-nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...] [--detail minimal|full]
+nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...]
 nurt catalog [command | group]
 nurt help [topic]
 nurt history|undo|redo [arguments]
 nurt serve --stdio
-nurt mcp [--stdio | --http <address>] [--tools minimal|full]
+nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
 nurt service install|uninstall|start|stop|status|run

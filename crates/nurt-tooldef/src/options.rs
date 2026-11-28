@@ -136,13 +136,7 @@ pub struct RenderOptions {
     language: Language,
     catalog_version: Option<String>,
     max_description_chars: Option<usize>,
-    arguments: Option<Vec<String>>,
 }
-
-/// Arguments of the minimal tool definition: the program, the directory for
-/// relative paths and the preview. The other call parameters keep their
-/// defaults from the configuration.
-pub const MINIMAL_ARGUMENTS: [&str; 3] = ["program", "base", "preview"];
 
 impl RenderOptions {
     /// Creates options with the description of the core group, English,
@@ -156,29 +150,7 @@ impl RenderOptions {
             language: Language::En,
             catalog_version: None,
             max_description_chars: None,
-            arguments: None,
         }
-    }
-
-    /// Keeps only the named arguments in the input schema of the tool, for
-    /// a definition that costs little context. The server still accepts the
-    /// other call parameters; they are only not described. Without this
-    /// selection the schema has every call parameter.
-    #[must_use]
-    pub fn with_arguments<I, S>(mut self, names: I) -> Self
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
-    {
-        self.arguments = Some(names.into_iter().map(Into::into).collect());
-        self
-    }
-
-    /// Returns the arguments kept in the input schema, when a selection was
-    /// made.
-    #[must_use]
-    pub fn arguments(&self) -> Option<&[String]> {
-        self.arguments.as_deref()
     }
 
     /// Sets the longest description, in characters, that the target platform

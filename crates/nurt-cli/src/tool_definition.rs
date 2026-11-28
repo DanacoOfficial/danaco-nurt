@@ -26,25 +26,7 @@ use serde_json::{Value as Json, json};
 use crate::app::CliError;
 
 /// Options of `schema tool`.
-pub(crate) const FLAGS: &[&str] = &["--format", "--language", "--groups", "--detail"];
-
-/// Name of the minimal layer of the description in the engine.
-const MINIMAL_LAYER: &str = "minimal";
-
-/// How much the tool definition describes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Detail {
-    /// The shortest description and the arguments `program`, `base` and
-    /// `preview`; the rest is read on request with `help`.
-    Minimal,
-    /// The whole core description and every call parameter.
-    Full,
-}
-
-impl Detail {
-    /// Values of the option `--detail`.
-    const ALL: [(&'static str, Self); 2] = [("minimal", Self::Minimal), ("full", Self::Full)];
-}
+pub(crate) const FLAGS: &[&str] = &["--format", "--language", "--groups"];
 
 /// Group that the core description of the language covers.
 const CORE_GROUP: &str = nurt_tooldef::CORE_GROUP;
@@ -55,15 +37,13 @@ pub(crate) struct ToolOptions {
     pub(crate) format: ToolFormat,
     pub(crate) language: Language,
     pub(crate) groups: GroupSelection,
-    pub(crate) detail: Detail,
 }
 
 impl ToolOptions {
     /// Parses the options that follow `schema tool`: `--format <format>`
     /// (default `json-schema`), `--language en|pl` (default `en`) and
-    /// `--groups core|all|<group>,<group>...` (default `core`) and
-    /// `--detail minimal|full` (default `minimal`). The value follows the
-    /// option as a separate argument or after `=`.
+    /// `--groups core|all|<group>,<group>...` (default `core`). The value
+    /// follows the option as a separate argument or after `=`.
     ///
     /// # Errors
     ///
@@ -75,7 +55,6 @@ impl ToolOptions {
             format: ToolFormat::JsonSchema,
             language: Language::En,
             groups: GroupSelection::Core,
-            detail: Detail::Minimal,
         };
         let mut words = args.iter();
         while let Some(word) = words.next() {
@@ -101,7 +80,6 @@ impl ToolOptions {
             match name {
                 "--format" => options.format = parse_format(&value)?,
                 "--language" => options.language = parse_language(&value)?,
-                "--detail" => options.detail = parse_detail(&value)?,
                 _ => options.groups = parse_groups(&value)?,
             }
         }
@@ -129,14 +107,6 @@ fn parse_language(value: &str) -> Result<Language, CliError> {
         })
 }
 
-fn parse_detail(value: &str) -> Result<Detail, CliError> {
-    Detail::ALL
-        .iter()
-        .find(|(name, _)| *name == value)
-        .map(|(_, detail)| *detail)
-        .ok_or_else(|| unknown_value("detail", value, Detail::ALL.iter().map(|(name, _)| *name)))
-}
-
 fn parse_groups(value: &str) -> Result<GroupSelection, CliError> {
     value.parse().map_err(|error: ToolDefError| {
         CliError::from(Error::new(ErrorCode::UnknownValue, error.to_string()).with_found(value))
@@ -162,15 +132,7 @@ fn unknown_value<'a>(what: &str, found: &str, known: impl Iterator<Item = &'a st
 /// `E_UNKNOWN_VALUE` for a group that is not in the catalog, and a failure
 /// for a definition that cannot be built.
 pub(crate) fn render(engine: &Engine, options: &ToolOptions) -> Result<String, CliError> {
-    let core = match options.detail {
-        Detail::Minimal => MINIMAL_LAYER,
-        Detail::Full => CORE_GROUP,
-    };
-    let mut render = RenderOptions::new(description(engine, core, options.language)?);
-    if options.detail == Detail::Minimal {
-        render = render.with_arguments(nurt_tooldef::MINIMAL_ARGUMENTS);
-    }
-    let mut render = render
+    let mut render = RenderOptions::new(description(engine, CORE_GROUP, options.language)?)
         .with_language(options.language)
         .with_groups(options.groups.clone())
         .with_catalog_version(engine.catalog_rev());

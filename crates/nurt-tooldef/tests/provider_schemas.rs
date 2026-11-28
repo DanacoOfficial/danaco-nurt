@@ -39,7 +39,6 @@ fn variants() -> Vec<RenderOptions> {
         RenderOptions::new(common::CORE_TEXT)
             .with_group_description("git", common::GIT_TEXT)
             .with_groups(GroupSelection::Only(vec!["git".into()])),
-        common::options().with_arguments(nurt_tooldef::MINIMAL_ARGUMENTS),
     ]
 }
 
@@ -195,58 +194,6 @@ fn published_schema_rejects_known_invalid_definitions() {
             "nurt-tool/1 accepts {instance}"
         );
     }
-}
-
-#[test]
-fn selected_arguments_are_the_only_ones_in_every_format() {
-    let minimal = common::options().with_arguments(nurt_tooldef::MINIMAL_ARGUMENTS);
-    for format in ToolFormat::ALL {
-        let whole = definition(*format, &common::options()).unwrap();
-        let short = definition(*format, &minimal).unwrap();
-        let schema = input_schema(*format, &short);
-        let mut arguments: Vec<&str> = schema["properties"]
-            .as_object()
-            .unwrap()
-            .keys()
-            .map(String::as_str)
-            .collect();
-        arguments.sort_unstable();
-        assert_eq!(arguments, ["base", "preview", "program"], "{format}");
-        for name in arguments {
-            assert_eq!(
-                schema["properties"][name],
-                input_schema(*format, &whole)["properties"][name],
-                "{format}: {name}"
-            );
-        }
-        let required: Vec<&str> = schema["required"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(Value::as_str)
-            .collect();
-        if common::is_strict(*format) {
-            assert_eq!(required.len(), 3, "{format}: {required:?}");
-        } else {
-            assert_eq!(required, ["program"], "{format}");
-        }
-        assert_eq!(
-            schema["description"], "Give `program`.",
-            "{format}: one input is left, so the choice of one input is not described"
-        );
-        let length = |value: &Value| serde_json::to_string(value).unwrap().len();
-        assert!(length(&short) * 3 < length(&whole), "{format}");
-    }
-}
-
-#[test]
-fn a_selection_with_two_inputs_keeps_the_note_on_the_choice() {
-    let options = common::options().with_arguments(["program", "cursor", "base"]);
-    let definition = definition(ToolFormat::Anthropic, &options).unwrap();
-    let schema = &definition["input_schema"];
-    assert_eq!(schema["properties"].as_object().unwrap().len(), 3);
-    assert!(schema["description"].is_string(), "{schema}");
-    assert!(schema.get("required").is_none(), "{schema}");
 }
 
 #[test]

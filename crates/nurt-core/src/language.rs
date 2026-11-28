@@ -193,7 +193,6 @@ impl Frontend for LanguageFrontend {
         let catalog = self.help_catalog()?;
         let (kind, name) = match subject {
             "" | "core" => (Layer::Core, ""),
-            "minimal" => (Layer::Minimal, ""),
             name if catalog.group(name).is_some() => (Layer::Group, name),
             name => (Layer::Reference, name),
         };
