@@ -16,8 +16,8 @@
 
 mod common;
 
-use common::{CORE_DESCRIPTION, Client, MockBackend};
-use nurt_mcp::McpOptions;
+use common::{CORE_DESCRIPTION, Client, MINIMAL_DESCRIPTION, MockBackend};
+use nurt_mcp::{McpOptions, ToolSet};
 use nurt_tooldef::{RenderOptions, ToolFormat};
 use serde_json::{Value, json};
 
@@ -182,6 +182,68 @@ async fn unknown_tool_is_a_protocol_error() {
         response["error"]["message"],
         "unknown tool `bash`; available tools: nurt, nurt_help, nurt_check"
     );
+}
+
+#[tokio::test]
+async fn default_tool_set_lists_one_tool_with_three_arguments() {
+    let mut client = Client::start_minimal(MockBackend::new());
+    client.initialize().await;
+    let (response, _) = client.call(1, "tools/list", json!({})).await;
+    let tools = response["result"]["tools"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(tools.len(), 1, "{response}");
+    assert_eq!(tools[0]["name"], "nurt");
+    assert_eq!(tools[0]["description"], MINIMAL_DESCRIPTION);
+
+    let expected = nurt_tooldef::definition(
+        ToolFormat::Mcp,
+        &RenderOptions::new(MINIMAL_DESCRIPTION).with_arguments(nurt_tooldef::MINIMAL_ARGUMENTS),
+    )
+    .unwrap();
+    assert_eq!(tools[0]["inputSchema"], expected["inputSchema"]);
+    let mut arguments: Vec<&str> = tools[0]["inputSchema"]["properties"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    arguments.sort_unstable();
+    assert_eq!(arguments, ["base", "preview", "program"]);
+}
+
+#[tokio::test]
+async fn default_tool_set_runs_programs_and_keeps_every_call_parameter() {
+    let mut client = Client::start_minimal(MockBackend::new());
+    client.initialize().await;
+    let (response, _) = client.tool(1, "nurt", json!({"program": "ok"})).await;
+    assert_eq!(text(&response), "ok");
+    assert_eq!(response["result"]["isError"], false);
+
+    let (response, _) = client
+        .tool(2, "nurt", json!({"program": "ok", "format": "json"}))
+        .await;
+    let rendered: Value = serde_json::from_str(text(&response)).unwrap();
+    assert_eq!(rendered, response["result"]["structuredContent"]);
+}
+
+#[tokio::test]
+async fn default_tool_set_names_the_replacement_of_the_other_tools() {
+    let mut client = Client::start_minimal(MockBackend::new());
+    client.initialize().await;
+    for (id, name) in [(1, "nurt_help"), (2, "nurt_check"), (3, "bash")] {
+        let (response, _) = client.tool(id, name, json!({"program": "ok"})).await;
+        assert_eq!(response["error"]["code"], -32602, "{name}");
+        assert_eq!(
+            response["error"]["message"],
+            format!(
+                "unknown tool `{name}`; the available tool is nurt: help is the command `help` \
+                 of a program, a check without a run is the argument `preview`"
+            ),
+            "{name}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -579,7 +641,12 @@ async fn uris_that_name_no_resource_are_not_found() {
 
 #[tokio::test]
 async fn check_tool_takes_a_candidate_and_the_default_session() {
-    let mut client = Client::start_with(MockBackend::new(), McpOptions::new().with_session("s9"));
+    let mut client = Client::start_with(
+        MockBackend::new(),
+        McpOptions::new()
+            .with_session("s9")
+            .with_tools(ToolSet::Full),
+    );
     client.initialize().await;
     let (response, _) = client.tool(1, "nurt_check", json!({"accept": "c1"})).await;
     let document = &response["result"]["structuredContent"];

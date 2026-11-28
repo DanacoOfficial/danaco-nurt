@@ -55,6 +55,7 @@ use rmcp::transport::streamable_http_server::{
 };
 use tokio::net::TcpListener;
 
+use crate::ToolSet;
 use crate::backend::Backend;
 use crate::error::McpError;
 use crate::server::{NurtServer, Shared};
@@ -101,6 +102,8 @@ pub struct McpHttpOptions {
     /// Token that every request must carry as `Authorization: Bearer
     /// <token>`; `None` disables the check.
     pub bearer_token: Option<String>,
+    /// Tools that the server lists and accepts.
+    pub tools: ToolSet,
 }
 
 impl std::fmt::Debug for McpHttpOptions {
@@ -114,6 +117,7 @@ impl std::fmt::Debug for McpHttpOptions {
                 "bearer_token",
                 &self.bearer_token.as_ref().map(|_| "<redacted>"),
             )
+            .field("tools", &self.tools)
             .finish()
     }
 }
@@ -129,7 +133,15 @@ impl McpHttpOptions {
             allowed_hosts: Vec::new(),
             allowed_origins: Vec::new(),
             bearer_token: None,
+            tools: ToolSet::default(),
         }
+    }
+
+    /// Returns the options with the given tool set.
+    #[must_use]
+    pub fn with_tools(mut self, tools: ToolSet) -> Self {
+        self.tools = tools;
+        self
     }
 
     /// Returns the options with another listening address.
@@ -287,11 +299,12 @@ pub async fn serve_http_listener<B: Backend>(
     let address = listener.local_addr()?;
     options.validate(address)?;
     let shared = Shared::new(backend);
+    let tools = options.tools;
     let mut sessions = LocalSessionManager::default();
     sessions.session_config.keep_alive = Some(SESSION_IDLE_TIMEOUT);
     let sessions = Arc::new(sessions);
     let service = StreamableHttpService::new(
-        move || Ok(NurtServer::new(Arc::clone(&shared), None)),
+        move || Ok(NurtServer::new(Arc::clone(&shared), None, tools)),
         Arc::clone(&sessions),
         options.transport_config(address),
     );
@@ -381,7 +394,7 @@ fn same_token(given: &[u8], expected: &[u8]) -> bool {
 mod tests {
     use std::net::SocketAddr;
 
-    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, same_token};
+    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, non_empty_token, same_token};
 
     #[test]
     fn tokens_match_only_when_equal() {

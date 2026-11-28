@@ -201,8 +201,12 @@ pub struct HelpQuery {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DescribeSubject {
-    /// The core layer, used as the description of the `nurt` tool.
+    /// The core layer, used as the description of the `nurt` tool in the
+    /// full tool set.
     Core,
+    /// The minimal layer, used as the description of the `nurt` tool when it
+    /// is the only tool.
+    Minimal,
     /// The layer of one group of commands.
     Group(String),
 }

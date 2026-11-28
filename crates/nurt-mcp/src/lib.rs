@@ -89,6 +89,25 @@ pub struct McpOptions {
     /// Engine session used by calls that do not name one; `None` leaves the
     /// choice to the engine.
     pub session: Option<String>,
+    /// Tools that the server lists and accepts.
+    pub tools: ToolSet,
+}
+
+/// Tools of the server.
+///
+/// The definitions of the listed tools are loaded into the context of the
+/// client model at every start, so their length is a standing cost.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum ToolSet {
+    /// One tool, `nurt`, with the minimal description and the arguments
+    /// `program`, `base` and `preview`. Help is the command `help` of a
+    /// program, and a check without a run is the argument `preview`.
+    #[default]
+    Minimal,
+    /// The tools `nurt`, `nurt_help` and `nurt_check`; `nurt` has the whole
+    /// core description and every call parameter.
+    Full,
 }
 
 impl McpOptions {
@@ -102,6 +121,13 @@ impl McpOptions {
     #[must_use]
     pub fn with_session(mut self, session: impl Into<String>) -> Self {
         self.session = Some(session.into());
+        self
+    }
+
+    /// Returns the options with the given tool set.
+    #[must_use]
+    pub fn with_tools(mut self, tools: ToolSet) -> Self {
+        self.tools = tools;
         self
     }
 }
@@ -150,7 +176,7 @@ where
     R: AsyncRead + Send + Unpin + 'static,
     W: AsyncWrite + Send + Unpin + 'static,
 {
-    let server = NurtServer::new(Shared::new(backend), options.session);
+    let server = NurtServer::new(Shared::new(backend), options.session, options.tools);
     match server.serve((reader, writer)).await {
         Ok(running) => running
             .waiting()
