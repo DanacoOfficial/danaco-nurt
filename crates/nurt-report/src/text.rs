@@ -426,6 +426,52 @@ fn single_text<'a>(rows: &'a [Record], names: &[&str]) -> Option<&'a str> {
     }
 }
 
+/// Kind of the report of a program whose source is `read`. The caller of such
+/// a program named the file, so the text does not repeat its path.
+const READ_KIND: &str = "read";
+
+/// Name of the field of a content that holds what was read.
+const TEXT_COLUMN: &str = "text";
+
+/// Line written after a content that does not end with a line ending.
+const NO_LINE_ENDING: &str = "[no line ending at the end]";
+
+/// Line written in place of a content of no characters.
+const EMPTY_CONTENT: &str = "[empty]";
+
+/// The only row of a table of the record type `content` and its text. The
+/// content of one file is written as its own lines, without a table: the
+/// table would hold the whole content in one cell, with escape sequences in
+/// place of the line breaks, next to the path that the caller gave.
+fn single_content(page: &RecordsPage) -> Option<(&Record, &str)> {
+    let [row] = page.rows.as_slice() else {
+        return None;
+    };
+    if page.record_type != RecordKind::Content {
+        return None;
+    }
+    match row.get(TEXT_COLUMN) {
+        Some(Value::Text(text)) => Some((row, text.as_str())),
+        _ => None,
+    }
+}
+
+/// Writes a content as its lines. A content of no characters and a content
+/// without a line ending at its end are marked, because the lines alone show
+/// neither.
+fn content_lines(out: &mut Lines, text: &str) {
+    if text.is_empty() {
+        out.plain(EMPTY_CONTENT);
+        return;
+    }
+    for line in text.lines() {
+        out.plain(visible_controls(line));
+    }
+    if !text.ends_with(['\n', '\r']) {
+        out.plain(NO_LINE_ENDING);
+    }
+}
+
 /// Most columns of a table of one row. One record with more fields is
 /// written as one line per field: its table would be two long lines, the
 /// names and the values, and the first part of a shortened response would
@@ -491,6 +537,18 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         if !kept.is_empty() {
             names = kept;
         }
+    }
+    if narrowed && let Some((row, text)) = single_content(page) {
+        if report.kind != READ_KIND
+            && let Some(path) = row.get(SHARED_COLUMN)
+        {
+            out.plain(single_line(&format!(
+                "{SHARED_COLUMN}  {}",
+                value_text(path)
+            )));
+        }
+        content_lines(out, text);
+        return;
     }
     if let Some(text) = single_text(&page.rows, &names) {
         for line in text.lines() {

@@ -115,10 +115,15 @@ A reading program writes the header `<kind>  matched N · shown N · next cursor
 C` and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns
 only; verbosity `detailed` or the option `fields` shows the others, and the
-JSON form always holds all fields. The table of `content` (`read`) has the
-columns `path`, `text`, `lines` and `size`, the table of `line` (`lines`)
-`path`, `no` and `text`, and the table of `item` (a document key) `path`,
-`key`, `value`, `value_type` and `line`, under the same rule. A path that all
+JSON form always holds all fields. The table of `content` (`read` of several
+files) has the columns `path`, `text`, `lines` and `size`, the table of `line`
+(`lines`) `path`, `no` and `text`, and the table of `item` (a document key)
+`path`, `key`, `value`, `value_type` and `line`, under the same rule. One
+record `content` with a text (`read` of one file) is written as the lines of
+that text, without a table: a content that does not end with a line ending is
+followed by the line `[no line ending at the end]`, a content of no characters
+is the line `[empty]`, and the line `path  <path>` stands above the content
+when the source of the program is not `read`. A path that all
 rows share is written once above the table as `path  <path>`. Columns are
 aligned up to 32 characters of width; a longer cell is written whole. One
 record with more than eight fields to show, such as the result of `info` for
@@ -203,7 +208,8 @@ them apart.
 
 The text of a file shown by `read` is one value like any other: in a table it
 is written on one line with `\n` for each line break, and the format `json`
-keeps the lines.
+keeps the lines. The format `text` writes the content of one file as its
+lines, with the tab kept and every other control character escaped.
 
 ## Paths that are not valid Unicode
 

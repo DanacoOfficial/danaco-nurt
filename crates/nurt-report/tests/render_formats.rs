@@ -1210,10 +1210,15 @@ fn content_row(text: &str) -> Record {
 
 #[test]
 fn text_of_a_read_shows_the_content_and_leaves_the_description_of_the_file_out() {
-    let report = read_report("read", RecordKind::Content, vec![content_row("alpha\n")]);
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("alpha\nbeta\n")],
+    );
     let text = text_of(&report);
-    assert_eq!(table_columns(&text), ["path", "text", "lines", "size"]);
-    assert!(text.contains("alpha\\n"), "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1..], ["alpha", "beta"], "{text}");
+    assert!(!text.contains("/srv/app/notes.txt"), "{text}");
     assert!(!text.contains("sha256"), "{text}");
     let detailed = RenderOptions {
         verbosity: Verbosity::Detailed,
@@ -1238,6 +1243,57 @@ fn a_content_without_text_keeps_all_its_fields() {
     assert_eq!(
         table_columns(&text_of(&report)),
         ["path", "mime", "width", "height"]
+    );
+}
+
+/// The lines of the text of a report after its first line.
+fn body_lines(report: &Report) -> Vec<String> {
+    text_of(report).lines().skip(1).map(str::to_owned).collect()
+}
+
+#[test]
+fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() {
+    let open = read_report("read", RecordKind::Content, vec![content_row("no end")]);
+    assert_eq!(body_lines(&open), ["no end", "[no line ending at the end]"]);
+    let empty = read_report("read", RecordKind::Content, vec![content_row("")]);
+    assert_eq!(body_lines(&empty), ["[empty]"]);
+    let windows = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("one\r\ntwo\r\n")],
+    );
+    assert_eq!(body_lines(&windows), ["one", "two"]);
+}
+
+#[test]
+fn the_lines_of_a_content_keep_tabs_and_show_the_other_control_characters() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("a\tb\nc\u{1b}[0m\n\nlast\n")],
+    );
+    assert_eq!(body_lines(&report), ["a\tb", "c\\u{1b}[0m", "", "last"]);
+}
+
+#[test]
+fn a_content_read_by_a_later_stage_names_its_path_above_the_lines() {
+    let report = read_report("find", RecordKind::Content, vec![content_row("alpha\n")]);
+    assert_eq!(body_lines(&report), ["path  /srv/app/notes.txt", "alpha"]);
+}
+
+#[test]
+fn the_contents_of_two_files_stay_a_table() {
+    let rows = vec![content_row("alpha\n"), {
+        let mut row = content_row("beta\n");
+        row.set("path", Value::Path("/srv/app/other.txt".to_owned()));
+        row
+    }];
+    let report = read_report("read", RecordKind::Content, rows);
+    let text = text_of(&report);
+    assert_eq!(table_columns(&text), ["path", "text", "lines", "size"]);
+    assert!(
+        text.contains("alpha\\n") && text.contains("beta\\n"),
+        "{text}"
     );
 }
 
