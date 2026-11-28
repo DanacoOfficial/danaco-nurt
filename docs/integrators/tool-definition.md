@@ -30,7 +30,7 @@ nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<grou
 
 The value follows the option as a separate argument or after `=`. An unknown format, language, group or detail is the error `E_UNKNOWN_VALUE` with the accepted values; an unknown option or a missing value is a usage error (exit code 2).
 
-The Rust crate `nurt-tooldef` produces the same output: `render(ToolFormat, &RenderOptions)`. The output is deterministic for the same inputs.
+The Rust crate `nurt-tooldef` produces the same output: `render(ToolFormat, &RenderOptions)`. The crate takes the description as text and describes every argument unless `RenderOptions::with_arguments` selects some: the output of `--detail minimal` is the minimal description layer of the engine with `with_arguments(MINIMAL_ARGUMENTS)`, the output of `--detail full` the core layer without a selection. The output is deterministic for the same inputs.
 
 ## Result
 
@@ -68,7 +68,7 @@ The definition is loaded into the context of the model with every request, so it
 | `minimal` | the form of a program, the names of the core commands and of the groups, three example programs and the way to read more; at most 1,200 characters | `program` (required), `base`, `preview` |
 | `full` | the whole core description of the language | every argument of the table above |
 
-With `minimal` the model reads the signature and the rules of one command on request: `help "NAME"` is a program, and an error names the form that was expected. The command `more` reads the next part of a shortened result, so `cursor` is not needed. An `E_AMBIGUOUS` error lists ready programs, so `accept` is not needed. The console accepts every argument of `nurt-request/1` in a call with either detail; the detail changes what the definition states, not what a call may carry.
+With `minimal` the model reads the signature and the rules of one command on request: `help "NAME"` is a program, and an error about the form of a call carries the signature of the command in `details.usage`, written in the text of the response as the line `usage` (for example `usage first COUNT*`). The command `more` reads the next part of a shortened result, so `cursor` is not needed. An `E_AMBIGUOUS` error lists ready programs, so `accept` is not needed. The console accepts every argument of `nurt-request/1` in a call with either detail; the detail changes what the definition states, not what a call may carry.
 
 ## Rules per platform
 

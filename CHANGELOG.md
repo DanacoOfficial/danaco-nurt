@@ -49,6 +49,15 @@ their own version numbers, described in the specification.
   `McpHttpOptions::with_tools`; `nurt-tooldef` has
   `RenderOptions::with_arguments` and `MINIMAL_ARGUMENTS`; `nurt-help` has
   the description layer `Layer::Minimal`.
+- An error about the form of the call of a command (`E_UNKNOWN_PARAM`,
+  `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`,
+  `E_ARITY`, `E_INVALID_VALUE`) that names the command as its help topic
+  carries the signature of the command in `details.usage`. The text of the
+  response writes it as the line `usage` after the line `help`, for example
+  `usage first COUNT*`. A caller sees the form of the command without a
+  further call of `help`. The named parameters have their defaults or values
+  when the line has at most 300 characters, else their names alone; the
+  longest signature, that of `search`, has 304 characters.
 
 ### Changed
 
@@ -63,6 +72,11 @@ their own version numbers, described in the specification.
 - The answer of `help` and every other result that is one text value is
   written in the format `text` as the lines of that text, without the column
   name `value` and without `\n` in place of the line breaks.
+- One record with more than eight fields to show, such as the result of
+  `info` for one file, is written in the format `text` as one line per field
+  (`size  13b`) instead of a table of two long lines. The first part of the
+  shortened response of `info` held the row of the 25 field names and no
+  value; it holds the values now.
 - The text of a response in the formats `text`, `markdown` and `compact` is
   given in parts. A text longer than `output.first_chars` characters is cut at
   the end of the last line that fits, when that line ends in the second half
@@ -93,6 +107,25 @@ their own version numbers, described in the specification.
 - The hint of a response that leaves lines or records out names `more`:
   "more: more" instead of "more: next".
 - The field `unit` of `continuation` has the further value `chars`.
+
+### Fixed
+
+- A Windows path in quotes for a parameter that takes a list of paths. A
+  text with backslashes in a place of a path (`"C:\proj\a.txt"`) is read as
+  that path and the correction is shown. This held for a parameter of the
+  type `path` only: `list "C:\proj"` ran, and `read "C:\proj\a.txt"` was the
+  error `E_ESCAPE`, because `path` of `read` is `list<path>`. The catalog has
+  31 parameters of that type, 11 of them in the group `core` (`read`,
+  `search`, `info` and others). A text written for a list is its one
+  element, and its escapes are now read at the place of the element type.
+  A program that changes something still gets `E_AMBIGUOUS` with the
+  corrected program.
+- A path written with backslashes that starts with `..\` is read as a
+  Windows path, as one that starts with a drive letter, `\\` or `.\` already
+  was: `read "..\a.txt"` runs as `read r"..\a.txt"` and the correction is
+  shown, where it was the error `E_ESCAPE` before. A session on Windows shows
+  its base directory with backslashes, so such a path is the form a user
+  types.
 
 ## [0.1.2] - 2026-11-28
 
