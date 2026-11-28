@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.3, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

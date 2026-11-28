@@ -6,7 +6,7 @@
 // Responsibility:   Invocations of the command line on an engine with a front end of recorded trees and virtual components.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invocations of the command line on an engine with a front end of recorded

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.3, 2026-11-29 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -42,9 +42,9 @@ Exit code: 0 without a `FAIL`, 1 with at least one `FAIL`, 2 for a usage error. 
 ## build-release.sh
 
 ```sh
-tools/release/build-release.sh 0.1.2 /tmp/release-0.1.2
-tools/release/build-release.sh 0.1.2 /tmp/release-0.1.2 --sign /path/to/gnupg-home KEYID
-tools/release/build-release.sh 0.1.2 /tmp/release-0.1.2 --codesign /path/to/codesign.p12 /path/to/password-file
+tools/release/build-release.sh 0.1.3 /tmp/release-0.1.3
+tools/release/build-release.sh 0.1.3 /tmp/release-0.1.3 --sign /path/to/gnupg-home KEYID
+tools/release/build-release.sh 0.1.3 /tmp/release-0.1.3 --codesign /path/to/codesign.p12 /path/to/password-file
 ```
 
 Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `nurt-docgen man`, `completions` and `site`; `packaging/release/pack.py` for each target; for each Windows target the setup wizard (below); `checksums.txt`; with `--sign` a detached armored signature `checksums.txt.asc` and `gpg --verify`; then, for the target of the host only, `nurt version` and `nurt doctor` from the unpacked archive of the program and `examples/c/hello.c` built (flags from `pkg-config`) and run against the unpacked archive of the library. On an x86_64 Linux host with a glibc target the static musl library `libnurt.a` of `x86_64-unknown-linux-musl` is checked as well (`pkg-config --static`, `-static`, C compiler `$CC_x86_64_unknown_linux_musl` or `packaging/release/zig-cc-musl.sh`).
@@ -76,7 +76,7 @@ cargo xwin build --release --locked \
 
 The build runs with the directory `packaging/release/msvc-clang` first in `PATH` like the other Windows targets and with the same `CARGO_TARGET_DIR`; the wizard has its own `Cargo.lock` and is excluded from the workspace. `build.rs` embeds the archive and stops when its SHA-256 sum differs from `NURT_SETUP_PAYLOAD_SHA256`, so the archive listed in `checksums.txt` and the archive inside the wizard are the same file. The resource compiler is `NURT_RC`, or `llvm-rc` or `rc` from `PATH`; when none is set, the script uses the `llvm-rc` next to the clang of `NURT_MSVC_CLANG`.
 
-The version of the package `nurt-setup` in `packaging/windows-installer/Cargo.toml` must equal `<version>`; the script stops before the build when it does not. When the version of a release is raised, these files change together: `Cargo.toml` of the workspace (and its `Cargo.lock`), `packaging/windows-installer/Cargo.toml` and `packaging/windows-installer/Cargo.lock`, and the attribute `version` of `assemblyIdentity` in `packaging/windows-installer/setup.manifest`, which is written as four numbers (`0.1.2.0`). The version information of `setup.rc.in` is filled from the version of the package by `build.rs`.
+The version of the package `nurt-setup` in `packaging/windows-installer/Cargo.toml` must equal `<version>`; the script stops before the build when it does not. When the version of a release is raised, these files change together: `Cargo.toml` of the workspace (and its `Cargo.lock`), `packaging/windows-installer/Cargo.toml` and `packaging/windows-installer/Cargo.lock`, and the attribute `version` of `assemblyIdentity` in `packaging/windows-installer/setup.manifest`, which is written as four numbers (`0.1.3.0`). The version information of `setup.rc.in` is filled from the version of the package by `build.rs`.
 
 `--no-setup` builds the Windows archives without the wizards; `--no-windows` skips every Windows target. The files `nurt-*-setup.exe` are listed in `checksums.txt` together with the archives, before `checksums.txt` is signed with GnuPG.
 
@@ -95,7 +95,7 @@ The signature uses SHA-256, the name "Danaco Nurt" and the address of the projec
 ## clean-linux-check.sh
 
 ```sh
-tools/release/clean-linux-check.sh /tmp/release-0.1.2/nurt-0.1.2-x86_64-unknown-linux-gnu.tar.gz
+tools/release/clean-linux-check.sh /tmp/release-0.1.3/nurt-0.1.3-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 The archive is mounted read-only into a container of `debian:stable-slim` (glibc archive) or `alpine:latest` (musl archive; checked as well when it lies next to the glibc archive). The container has no network. It unpacks the archive, runs `nurt version` and `nurt doctor`, overwrites a file, runs `undo` and compares the file with its original content. `NURT_CONTAINER_ENGINE` selects `docker` or `podman`; without it the first engine that answers `info` is used (rootless `podman` without subordinate user identifiers cannot unpack the images). The images must be present or pullable by the engine.
