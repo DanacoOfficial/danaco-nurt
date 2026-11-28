@@ -1149,14 +1149,14 @@ fn continued(older: bool) -> Report {
 fn the_text_of_a_shortened_read_ends_with_the_hint_of_the_latest_continuation() {
     let text = render(&continued(false), &RenderOptions::default());
     let first = text.lines().next().unwrap();
-    assert!(first.ends_with("shown 2 \u{b7} more: next"), "{first}");
+    assert!(first.ends_with("shown 2 \u{b7} more: more"), "{first}");
 }
 
 #[test]
 fn the_hint_names_the_identifier_when_a_newer_continuation_exists() {
     let text = render(&continued(true), &RenderOptions::default());
     assert!(
-        text.lines().next().unwrap().ends_with("more: next c3"),
+        text.lines().next().unwrap().ends_with("more: more c3"),
         "{text}"
     );
 }
@@ -1166,7 +1166,7 @@ fn a_response_without_records_ends_with_the_hint_on_its_own_line() {
     let mut report = Report::new(ReportStatus::Ok, "run");
     report.continuation = continued(false).continuation;
     let text = render(&report, &RenderOptions::default());
-    assert_eq!(text.lines().last(), Some("more: next"), "{text}");
+    assert_eq!(text.lines().last(), Some("more: more"), "{text}");
 }
 
 #[test]
@@ -1176,9 +1176,9 @@ fn compact_and_markdown_write_the_continuation_and_the_hint() {
         compact.contains("continuation id=c3 unit=records shown=2 remaining=146 cut_lines=0"),
         "{compact}"
     );
-    assert_eq!(compact.lines().last(), Some("more: next"));
+    assert_eq!(compact.lines().last(), Some("more: more"));
     let markdown = render(&continued(true), &options(OutputFormat::Markdown));
-    assert!(markdown.ends_with("more: next c3"), "{markdown}");
+    assert!(markdown.ends_with("more: more c3"), "{markdown}");
 }
 
 #[test]

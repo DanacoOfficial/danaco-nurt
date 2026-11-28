@@ -18,8 +18,10 @@
 
 use std::sync::Arc;
 
-use nurt_contracts::bound::BoundExpr;
-use nurt_contracts::continuation::{ContinuationSink, ResumeRunner};
+use nurt_contracts::bound::{BoundDocument, BoundExpr, BoundStatement};
+use nurt_contracts::continuation::{
+    ContinuationSink, MORE_COMMAND, MoreRead, NEXT_COMMAND, ResumeRunner,
+};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Evaluation, FieldInfo};
 use nurt_contracts::stage::{
@@ -172,17 +174,20 @@ impl ReadStage for Describe {
 fn args_type_error() -> Error {
     Error::new(
         ErrorCode::InvalidValue,
-        "`id` of `next` takes a continuation identifier, a count, `all` or `full`",
+        "`id` of `more` takes a continuation identifier, a count, `all` or `full`",
     )
 }
 
-/// `next`: the next part of a shortened result.
+/// `more` and its earlier name `next`: the next part of a shortened result.
 ///
-/// The positional identifier accepts `cN`, a count (`next 200`) and the
+/// The positional identifier accepts `cN`, a count (`more 200`) and the
 /// words `all` and `full`, so that the short forms work before the language
 /// writes a bare boolean parameter as `true`.
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct Next;
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Next {
+    /// Name under which the stage is registered.
+    command: &'static str,
+}
 
 fn next_query(args: &BoundArgs) -> Result<NextQuery> {
     let mut query = NextQuery {
@@ -250,9 +255,21 @@ fn apply_word(query: &mut NextQuery, word: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether the program of the execution is this one call without further
+/// stages, so that its response is the part itself. A program that is not
+/// known to the execution counts as such a call.
+fn stands_alone(ctx: &ExecCtx) -> bool {
+    ctx.extensions().get::<BoundDocument>().is_none_or(|bound| {
+        match bound.program.statements.as_slice() {
+            [BoundStatement::Pipeline(pipeline)] => pipeline.stages.is_empty(),
+            _ => false,
+        }
+    })
+}
+
 impl StageImpl for Next {
     fn descriptor(&self) -> StageDescriptor {
-        source("next")
+        source(self.command)
     }
 
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
@@ -272,7 +289,8 @@ impl ReadStage for Next {
         _input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
-        let query = next_query(args)?;
+        let mut query = next_query(args)?;
+        query.records = !stands_alone(ctx);
         let store = ctx.extensions().get::<ContinuationStore>().ok_or_else(|| {
             Error::new(
                 ErrorCode::ContinuationExpired,
@@ -291,17 +309,20 @@ impl ReadStage for Next {
             &ctx.config().continuation,
             ctx.clock().now(),
         )?;
-        if let (Some(request), Some(sink)) = (
-            part.continuation,
-            ctx.extensions().get::<ContinuationSink>(),
-        ) {
-            sink.push(request);
+        if let Some(sink) = ctx.extensions().get::<ContinuationSink>() {
+            sink.set_read(MoreRead {
+                text: part.text,
+                all: query.all,
+            });
+            if let Some(request) = part.continuation {
+                sink.push(request);
+            }
         }
         Ok(output(part.records))
     }
 }
 
-/// Registers `evaluate`, `help`, `describe` and `next`.
+/// Registers `evaluate`, `help`, `describe`, `more` and `next`.
 ///
 /// # Errors
 ///
@@ -310,7 +331,12 @@ pub(crate) fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(Evaluate))?;
     registrar.register(Arc::new(HelpStage::embedded()))?;
     registrar.register(Arc::new(Describe))?;
-    registrar.register(Arc::new(Next))
+    registrar.register(Arc::new(Next {
+        command: MORE_COMMAND,
+    }))?;
+    registrar.register(Arc::new(Next {
+        command: NEXT_COMMAND,
+    }))
 }
 
 #[cfg(test)]

@@ -406,7 +406,10 @@ fn read_of_a_key_uses_the_document_service() {
     let document = home.path().join("settings.json");
     std::fs::write(&document, "{\"server\": {\"port\": 8080}}\n").unwrap();
     let program = format!("read {} key: \"server.port\"", quoted(&document));
-    let output = nurt(&[program.as_str()], "");
+    let output = whole_text_command(&[program.as_str()], home.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let text = stdout(&output);
     assert!(text.contains("8080"), "{text}");
@@ -513,6 +516,16 @@ fn command(args: &[&str], home: &std::path::Path) -> Command {
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"));
+    command
+}
+
+/// [`command`] with a configuration that gives the text of a response whole
+/// (`output.first_chars = 0`), for the tests that read the whole text view.
+fn whole_text_command(args: &[&str], home: &std::path::Path) -> Command {
+    let config = home.join("whole-text.toml");
+    std::fs::write(&config, "[output]\nfirst_chars = 0\n").unwrap();
+    let mut command = command(args, home);
+    command.env("NURT_CONFIG", config);
     command
 }
 
@@ -876,6 +889,13 @@ fn a_tree_a_multi_line_text_and_a_name_with_a_line_break_keep_the_text_view_whol
     std::fs::write(work.path().join("multi.txt"), b"one\ntwo\nthree\n").unwrap();
     std::fs::write(work.path().join("we\nird.txt"), b"n").unwrap();
 
+    let program_in = |home: &std::path::Path, options: &[&str], program: &str| {
+        whole_text_command(options, home)
+            .arg(program)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
     let found = stdout(&program_in(
         home.path(),
         &[],

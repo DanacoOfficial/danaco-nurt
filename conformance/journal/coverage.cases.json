@@ -7230,6 +7230,57 @@
       ]
     },
     {
+      "id": "journal/coverage/more",
+      "kind": "journal",
+      "class": "optional:journal",
+      "summary": "The command more only reads and creates no journal entry.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "long.txt",
+            "type": "file",
+            "content_utf8": "x\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "lines \"long.txt\"",
+          "expect": {
+            "report": {
+              "status": "ok"
+            }
+          },
+          "absent": [
+            "/report/op"
+          ]
+        },
+        {
+          "program": "more",
+          "expect": {
+            "report": {
+              "status": "ok"
+            }
+          },
+          "absent": [
+            "/report/op"
+          ]
+        },
+        {
+          "program": "undo",
+          "expect": {
+            "report": {
+              "status": "failed",
+              "error": {
+                "code": "E_JOURNAL_NOOP"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        }
+      ]
+    },
+    {
       "id": "journal/coverage/next",
       "kind": "journal",
       "class": "optional:journal",

@@ -75,7 +75,7 @@ use serde_json::{Value as Json, json};
 
 use crate::candidates::CandidateStore;
 use crate::config::{ConfigLoader, ConfigSources, LoadedConfig};
-use crate::continuation::{ContinuationStore, NotKept, Registration, SessionKey};
+use crate::continuation::{ContinuationStore, NotKept, Registration, SessionKey, split_text};
 use crate::cursor::{CursorStore, ProgramRef};
 use crate::elevated::Early;
 use crate::elevation::{Mark, Setup};
@@ -90,8 +90,8 @@ use crate::session::{SessionId, Sessions};
 use crate::state::{StateArea, StateDir, write_atomic};
 use crate::system::{SystemClock, SystemHost};
 use nurt_contracts::continuation::{
-    ContinuationRequest, ContinuationSink, ContinuationSource, ContinuationUnit, CutLine,
-    ResumeOverride, ResumeRunner, ResumedPart,
+    Continuation, ContinuationRequest, ContinuationSink, ContinuationSource, ContinuationUnit,
+    CutLine, MoreRead, ResumeOverride, ResumeRunner, ResumedPart,
 };
 
 /// Report kind of a request that fails the envelope rules before any program
@@ -1503,6 +1503,7 @@ impl Engine {
                 Err(_) => {}
             }
         }
+        let read = sink.and_then(ContinuationSink::take_read);
         let advanced = sink.is_some_and(|sink| {
             let requests = sink.take();
             let existing = requests
@@ -1578,13 +1579,105 @@ impl Engine {
                 .cursors
                 .first_page(report, limit, program, self.now());
         }
-        if advanced {
+        let response = if advanced {
             let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
             let mut options = prepared.options.clone();
             options.limit = Some(options.limit().max(u32::try_from(rows).unwrap_or(u32::MAX)));
-            return respond_with(&report, &options);
+            respond_with(&report, &options)
+        } else {
+            respond_with(&report, &prepared.options)
+        };
+        self.fit_text(response, read, prepared, program)
+    }
+
+    /// Gives the text of a response in parts. A part of an earlier text that
+    /// `more` read is written as it is, with the summary line while more is
+    /// left; the response of `more all` is not shortened; the text of every
+    /// other response is shortened to `output.first_chars`.
+    fn fit_text(
+        &self,
+        mut response: Response,
+        read: Option<MoreRead>,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+    ) -> Response {
+        match read {
+            Some(MoreRead {
+                text: Some(part), ..
+            }) => {
+                if let Some(rendered) = response.rendered.as_mut() {
+                    let left = response
+                        .report
+                        .continuation
+                        .as_ref()
+                        .filter(|continuation| continuation.has_more());
+                    rendered.text = match left {
+                        Some(continuation) => {
+                            format!("{part}\n{}", part_summary(continuation, None))
+                        }
+                        None => part,
+                    };
+                }
+                response
+            }
+            Some(MoreRead { all: true, .. }) => response,
+            _ => self.shorten(response, prepared, program),
         }
-        respond_with(&report, &prepared.options)
+    }
+
+    /// Cuts the text of a response that is longer than `output.first_chars`
+    /// at the end of the last line that fits, keeps the rest for `more` and
+    /// ends the text with the summary line. The format `json` has no text and
+    /// stays whole, and so does a text whose rest cannot be kept.
+    fn shorten(
+        &self,
+        mut response: Response,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+    ) -> Response {
+        let config = prepared.config.config();
+        let first = u64::from(config.output.first_chars);
+        let Some(rendered) = response.rendered.as_mut() else {
+            return response;
+        };
+        let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
+        if first == 0 || total <= first {
+            return response;
+        }
+        let lines = rendered.text.lines().count();
+        let mut rest = rendered.text.clone();
+        let (head, consumed) = split_text(&mut rest, first);
+        let after = response
+            .report
+            .continuation
+            .as_ref()
+            .filter(|continuation| continuation.has_more())
+            .map(|continuation| continuation.id.clone());
+        let request = ContinuationRequest {
+            id: None,
+            source: ContinuationSource::Text { rest, after },
+            unit: ContinuationUnit::Chars,
+            shown: consumed,
+            remaining: i64::try_from(total.saturating_sub(consumed)).unwrap_or(i64::MAX),
+            cut_lines: 0,
+        };
+        let registration = Registration {
+            program: program.and_then(|program| program.text.clone()),
+            session: self.continuation_session(prepared),
+            part: first,
+            options: serde_json::to_value(&prepared.options).ok(),
+        };
+        if let Ok(continuation) = self.inner.continuations.register(
+            request,
+            &registration,
+            &config.continuation,
+            self.now(),
+        ) {
+            let summary = part_summary(&continuation, Some((head.lines().count(), lines)));
+            rendered.text = format!("{head}\n{summary}");
+            response.report.continuation = Some(continuation);
+        }
+        response
     }
 
     /// File that receives the full result: `save_to`, else a new file in
@@ -2330,6 +2423,29 @@ fn failure(
     builder
         .build()
         .unwrap_or_else(|_| failed_report(&program.kind, error))
+}
+
+/// The line that ends a part of the text of a response: the characters given
+/// so far out of all, the lines of the first part when `lines` gives them, and
+/// the calls that read the next part and the whole rest. A part that ends the
+/// text while a continuation of another unit is left names only that call.
+fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> String {
+    let more = continuation.more_text();
+    let call = more.strip_prefix("more: ").unwrap_or(&more);
+    if continuation.unit != ContinuationUnit::Chars {
+        return format!("[end of this text; {more}]");
+    }
+    let total = continuation
+        .shown
+        .saturating_add(u64::try_from(continuation.remaining).unwrap_or(0));
+    let counted = match lines {
+        Some((shown, all)) => format!(
+            "{} of {total} chars, {shown} of {all} lines",
+            continuation.shown
+        ),
+        None => format!("{} of {total} chars", continuation.shown),
+    };
+    format!("[{counted}; next part: {call}, the rest: {call} all]")
 }
 
 /// Response with the result rendered for the options of the request; the
