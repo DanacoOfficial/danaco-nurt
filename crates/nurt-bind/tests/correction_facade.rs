@@ -345,6 +345,35 @@ fn reads_a_windows_path_with_unknown_escapes_as_written() {
 }
 
 #[test]
+fn reads_a_windows_path_as_written_where_the_parameter_is_a_list_of_paths() {
+    let windows = BindContext::new(Os::Windows);
+    let outcome = corrected_with("read \"C:\\proj\\a.txt\"", &Config::default(), &windows).unwrap();
+    assert_eq!(rules(&outcome), ["L24", "L19"]);
+    assert_eq!(outcome.canonical, "read \"C:/proj/a.txt\"");
+
+    let two = corrected_with(
+        "read \"C:\\proj\\a.txt\" \"C:\\temp\\new.txt\"",
+        &Config::default(),
+        &windows,
+    )
+    .unwrap();
+    assert_eq!(two.canonical, "read \"C:/proj/a.txt\" \"C:/temp/new.txt\"");
+
+    let error = corrected_with("read \"src\\q.txt\"", &Config::default(), &windows).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Escape);
+    assert_eq!(error.data().fix, ["read r\"src\\q.txt\""]);
+}
+
+#[test]
+fn reads_a_path_that_starts_with_the_parent_directory_as_a_windows_path() {
+    let windows = BindContext::new(Os::Windows).with_base("C:/proj/sub");
+    let outcome = corrected_with("read \"..\\a.txt\"", &Config::default(), &windows).unwrap();
+    let found = rules(&outcome);
+    assert_eq!(found[..2], ["L24", "L19"], "{found:?}");
+    assert_eq!(outcome.canonical, "read \"C:/proj/a.txt\"");
+}
+
+#[test]
 fn offers_the_path_of_a_changing_program_with_escapes_instead_of_applying_it() {
     let windows = BindContext::new(Os::Windows);
     let error = corrected_with(
