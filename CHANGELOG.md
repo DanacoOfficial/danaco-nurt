@@ -20,6 +20,53 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- `more` reads the next part of a shortened result: `more`, `more 200`
+  (a part of 200 units), `more all` (the whole rest) and `more c3` (the
+  continuation `c3`). `next` stays as the earlier name of the same command.
+  The catalog has 178 commands, 35 of them in the group `core`.
+- Key `output.first_chars` (default `500`): characters of the text of a
+  response given at once; `0` is no limit.
+- Interactive session: the session on a terminal has a base directory, the
+  directory from which the program was started. The prompt shows it
+  (`nurt /srv/app>`), and every program typed in the session runs with it as
+  the call parameter `base`, so relative paths work as in other shells. The
+  session word `cd` changes it; `cd` alone writes it. The language still has
+  no current directory: the journal records absolute paths, and a call outside
+  a session needs an absolute path or `base`.
+
+### Changed
+
+- The text of a response in the formats `text`, `markdown` and `compact` is
+  given in parts. A text longer than `output.first_chars` characters is cut at
+  the end of the last line that fits and ends with a summary line, for example
+  `[292 of 547 chars, 2 of 3 lines; next part: more, the rest: more all]`.
+  `more` gives the next part and `more all` the whole rest. When the response
+  also left lines or records out, `more` gives them after the text. The format
+  `json` gives the report whole. A call of `more` that is followed by further
+  stages (`more |> filter ...`) reads records and passes over the rest of a
+  text.
+- The text of `read`, `lines` and of a document key shows what was read
+  first. The table of `read` has the columns `path`, `text`, `lines` and
+  `size`, the table of `lines` the columns `path`, `no` and `text`, and the
+  table of a document key `path`, `key`, `value`, `value_type` and `line`.
+  The fields that describe the file (`etag`, `encoding`, `bom`,
+  `line_ending`, byte ranges) appear with `verbosity: detailed`, when
+  `fields` names them, and in the format `json`. A record without `text` or
+  `value` (an image, a binary file) keeps all its fields. Measured on a file
+  below a directory path of 80 characters: `read` of a file of 6 bytes 533 to
+  189 characters, `read` of 40 lines 1790 to 842, `lines` of 40 lines 7329 to
+  885, a document key 578 to 226.
+- A path that all rows of a table share is written once above the table
+  (`path  /srv/app/notes.txt`) instead of in every row.
+- The columns of a table are aligned up to 32 characters of width. A longer
+  cell is written whole and no longer widens the header and the other rows
+  with spaces.
+- The hint of a response that leaves lines or records out names `more`:
+  "more: more" instead of "more: next".
+- The field `unit` of `continuation` has the further value `chars`.
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
