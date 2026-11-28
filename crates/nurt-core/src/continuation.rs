@@ -1310,9 +1310,9 @@ mod tests {
 
     #[test]
     fn a_line_longer_than_the_part_is_cut_between_characters() {
-        let mut rest = "zażółć gęślą jaźń\nnext".to_owned();
-        assert_eq!(split_text(&mut rest, 6), ("zażółć".to_owned(), 6));
-        assert_eq!(rest, " gęślą jaźń\nnext");
+        let mut rest = "αβγδεζ ηθικλ μνξο\nnext".to_owned();
+        assert_eq!(split_text(&mut rest, 6), ("αβγδεζ".to_owned(), 6));
+        assert_eq!(rest, " ηθικλ μνξο\nnext");
         let mut starts_with_line_end = "\nabcdef".to_owned();
         assert_eq!(
             split_text(&mut starts_with_line_end, 3),
