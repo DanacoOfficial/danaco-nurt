@@ -192,7 +192,7 @@ impl RpcClient {
     }
 
     /// Returns the description of a subject: the core layer (`subject`
-    /// absent), the layer `minimal` or one group.
+    /// absent) or one group.
     ///
     /// The call is `describe` of the serve protocol: the parameters are
     /// `{subject?, language?}` and the text is `description.text` of the

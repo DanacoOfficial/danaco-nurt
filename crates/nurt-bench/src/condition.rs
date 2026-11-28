@@ -98,87 +98,9 @@ impl FromStr for Condition {
     }
 }
 
-/// Description of Danaco Nurt that the model gets with the tool in the
-/// Danaco Nurt conditions.
-///
-/// The protocol states the description of the core. The minimal description
-/// is a setting of a trial outside the protocol: the model reads the
-/// commands with `help` during the run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum Description {
-    /// The description of the core, as the protocol states.
-    #[default]
-    Core,
-    /// The minimal description.
-    Minimal,
-}
-
-impl Description {
-    /// Both descriptions.
-    pub const ALL: [Self; 2] = [Self::Core, Self::Minimal];
-
-    /// Name of the description as written on the command line.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Core => "core",
-            Self::Minimal => "minimal",
-        }
-    }
-
-    /// Subject of the call `describe` of the server: absent for the core.
-    ///
-    /// ```
-    /// use nurt_bench::condition::Description;
-    ///
-    /// assert_eq!(Description::Core.subject(), None);
-    /// assert_eq!(Description::Minimal.subject(), Some("minimal"));
-    /// ```
-    #[must_use]
-    pub const fn subject(self) -> Option<&'static str> {
-        match self {
-            Self::Core => None,
-            Self::Minimal => Some("minimal"),
-        }
-    }
-}
-
-impl fmt::Display for Description {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-impl FromStr for Description {
-    type Err = BenchError;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|description| description.as_str() == text)
-            .ok_or_else(|| {
-                BenchError::Argument(format!("unknown description {text:?}; use core or minimal"))
-            })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parses_every_description_from_its_name() {
-        for description in Description::ALL {
-            assert_eq!(
-                description.as_str().parse::<Description>().unwrap(),
-                description
-            );
-            assert_eq!(description.to_string(), description.as_str());
-        }
-        assert_eq!(Description::default(), Description::Core);
-        let error = "full".parse::<Description>().unwrap_err();
-        assert!(error.to_string().contains("unknown description"));
-    }
 
     #[test]
     fn parses_every_condition_from_its_name() {

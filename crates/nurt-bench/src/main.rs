@@ -19,7 +19,6 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use nurt_bench::analyze;
-use nurt_bench::condition::Description;
 use nurt_bench::dataset;
 use nurt_bench::model::ModelSpec;
 use nurt_bench::oracle::{CommandOracle, DEFAULT_ORACLE_COMMAND};
@@ -91,10 +90,6 @@ struct RunArgs {
     /// Command that starts the server, for the Danaco Nurt conditions.
     #[arg(long)]
     nurt: Option<String>,
-    /// Description given with the tool in the Danaco Nurt conditions: core
-    /// or minimal. The protocol states core; minimal is for trials.
-    #[arg(long, default_value_t = Description::Core)]
-    description: Description,
     /// Run only tasks whose identifier contains the text or matches the
     /// pattern with `*`; repeatable.
     #[arg(long)]
@@ -215,7 +210,6 @@ fn run(args: RunArgs) -> Result<bool> {
     let settings = RunSettings {
         protocol: Protocol::load(&args.protocol)?,
         condition: args.condition,
-        description: args.description,
         model: ModelSpec::from_argument(&args.model)?,
         seeds: (1..=args.seeds).collect(),
         out: args.out,
