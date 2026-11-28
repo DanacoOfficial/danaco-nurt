@@ -401,6 +401,34 @@ fn single_text<'a>(rows: &'a [Record], names: &[&str]) -> Option<&'a str> {
     }
 }
 
+/// Most columns of a table of one row. One record with more fields is
+/// written as one line per field: its table would be two long lines, the
+/// names and the values, and the first part of a shortened response would
+/// hold the names alone.
+const RECORD_TABLE_COLUMNS: usize = 8;
+
+/// The fields of the only row as pairs of name and value, when the row has
+/// more than [`RECORD_TABLE_COLUMNS`] fields to show.
+fn single_record(rows: &[Record], names: &[&str]) -> Option<Vec<Vec<String>>> {
+    let [row] = rows else {
+        return None;
+    };
+    if names.len() <= RECORD_TABLE_COLUMNS {
+        return None;
+    }
+    Some(
+        names
+            .iter()
+            .map(|name| {
+                vec![
+                    (*name).to_owned(),
+                    row.get(name).map(value_text).unwrap_or_default(),
+                ]
+            })
+            .collect(),
+    )
+}
+
 fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
@@ -443,6 +471,10 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         for line in text.lines() {
             out.plain(visible_controls(line));
         }
+        return;
+    }
+    if let Some(fields) = single_record(&page.rows, &names) {
+        out.table("", &fields);
         return;
     }
     if let Some(path) = shared_path(&page.rows, &names) {
