@@ -45,24 +45,62 @@ impl Transport {
     }
 }
 
+/// Tools that the server lists, the value of `--tools`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tools {
+    /// The tool `nurt` alone, with the minimal description.
+    #[default]
+    Minimal,
+    /// The tools `nurt`, `nurt_help` and `nurt_check`, with the whole core
+    /// description.
+    Full,
+}
+
+impl Tools {
+    /// Values of the option `--tools`.
+    const ALL: [(&'static str, Self); 2] = [("minimal", Self::Minimal), ("full", Self::Full)];
+
+    fn parse(value: &str) -> Result<Self, CliError> {
+        Self::ALL
+            .iter()
+            .find(|(name, _)| *name == value)
+            .map(|(_, tools)| *tools)
+            .ok_or_else(|| {
+                CliError::Usage(format!(
+                    "unknown value `{value}` of `--tools`; known: minimal, full"
+                ))
+            })
+    }
+}
+
 /// Arguments of `mcp`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arguments {
     /// How the server is attached to its client.
     pub transport: Transport,
+    /// Tools that the server lists.
+    pub tools: Tools,
 }
 
 /// Parses the arguments of `mcp`.
 ///
 /// # Errors
 ///
-/// Returns a usage error for an unknown argument, a second transport or a
-/// missing address.
+/// Returns a usage error for an unknown argument, a second transport, a
+/// missing address or an unknown value of `--tools`.
 pub fn parse(args: &[String]) -> Result<Arguments, CliError> {
     let mut transport = None;
+    let mut tools = Tools::default();
     let mut words = args.iter();
     while let Some(word) = words.next() {
         let chosen = match word.as_str() {
+            "--tools" => {
+                let value = words
+                    .next()
+                    .ok_or_else(|| CliError::Usage("`--tools` needs a value".to_owned()))?;
+                tools = Tools::parse(value)?;
+                continue;
+            }
             "--stdio" => Transport::Stdio,
             "--http" => {
                 let address = words
@@ -85,6 +123,7 @@ pub fn parse(args: &[String]) -> Result<Arguments, CliError> {
     }
     Ok(Arguments {
         transport: transport.unwrap_or(Transport::Stdio),
+        tools,
     })
 }
 
@@ -110,11 +149,20 @@ pub fn start(args: &[String], source: &dyn EngineSource) -> Result<ExitCode, Cli
 fn connect(engine: &Arc<Engine>, arguments: &Arguments) -> Result<ExitCode, CliError> {
     match &arguments.transport {
         Transport::Stdio => {
-            nurt_mcp::serve_stdio(Arc::clone(engine), nurt_mcp::McpOptions::new())
+            let options = nurt_mcp::McpOptions::new().with_tools(tool_set(arguments.tools));
+            nurt_mcp::serve_stdio(Arc::clone(engine), options)
                 .map_err(|error| CliError::Failure(format!("the mcp server stopped: {error}")))?;
             Ok(ExitCode::SUCCESS)
         }
-        Transport::Http(address) => serve_http(engine, address, &arguments.transport),
+        Transport::Http(address) => serve_http(engine, address, arguments),
+    }
+}
+
+#[cfg(feature = "mcp")]
+fn tool_set(tools: Tools) -> nurt_mcp::ToolSet {
+    match tools {
+        Tools::Minimal => nurt_mcp::ToolSet::Minimal,
+        Tools::Full => nurt_mcp::ToolSet::Full,
     }
 }
 
@@ -122,14 +170,16 @@ fn connect(engine: &Arc<Engine>, arguments: &Arguments) -> Result<ExitCode, CliE
 fn serve_http(
     engine: &Arc<Engine>,
     address: &str,
-    _transport: &Transport,
+    arguments: &Arguments,
 ) -> Result<ExitCode, CliError> {
     let address: std::net::SocketAddr = address.parse().map_err(|_| {
         CliError::Usage(format!(
             "`{address}` is not a socket address; use `<ip>:<port>`"
         ))
     })?;
-    let options = nurt_mcp::McpHttpOptions::new(0).with_address(address);
+    let options = nurt_mcp::McpHttpOptions::new(0)
+        .with_address(address)
+        .with_tools(tool_set(arguments.tools));
     nurt_mcp::serve_http(Arc::clone(engine), options)
         .map_err(|error| CliError::Failure(format!("the mcp server stopped: {error}")))?;
     Ok(ExitCode::SUCCESS)
@@ -139,9 +189,9 @@ fn serve_http(
 fn serve_http(
     _engine: &Arc<Engine>,
     _address: &str,
-    transport: &Transport,
+    arguments: &Arguments,
 ) -> Result<ExitCode, CliError> {
-    Err(super::unavailable(transport.form()))
+    Err(super::unavailable(arguments.transport.form()))
 }
 
 #[cfg(not(feature = "mcp"))]
@@ -186,6 +236,23 @@ mod tests {
             Err(CliError::Usage(_))
         ));
         assert!(matches!(parse(&words("--tcp")), Err(CliError::Usage(_))));
+    }
+
+    #[test]
+    fn one_tool_is_the_default_and_the_full_set_is_an_option() {
+        assert_eq!(parse(&[]).unwrap().tools, Tools::Minimal);
+        assert_eq!(
+            parse(&words("--tools minimal")).unwrap().tools,
+            Tools::Minimal
+        );
+        let full = parse(&words("--stdio --tools full")).unwrap();
+        assert_eq!(full.tools, Tools::Full);
+        assert_eq!(full.transport, Transport::Stdio);
+        assert!(matches!(parse(&words("--tools")), Err(CliError::Usage(_))));
+        assert!(matches!(
+            parse(&words("--tools three")),
+            Err(CliError::Usage(_))
+        ));
     }
 }
 
