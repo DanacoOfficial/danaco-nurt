@@ -54,8 +54,8 @@ const MINIMAL_HEAD: (&str, &str) = (
 
 /// Form of a program in the minimal layer.
 const MINIMAL_FORM: (&str, &str) = (
-    "Program: source |> stage |> stage. Arguments: positional first, then `name: value`. A path is quoted and absolute (\"/app\", \"C:/app\"); relative only with the call parameter `base`. No $, cd, ;, &&, || or -flags. At most one changing stage, the last; `undo` reverses it.",
-    "Program: źródło |> etap |> etap. Argumenty: najpierw pozycyjne, potem `name: value`. Ścieżka jest w cudzysłowie i bezwzględna (\"/app\", \"C:/app\"); względna tylko z parametrem wywołania `base`. Nie ma $, cd, ;, &&, || ani -flag. Najwyżej jeden etap zmieniający, ostatni; `undo` go cofa.",
+    "Program: source |> stage |> stage. Arguments: positional first, then `name: value`. A path is quoted and absolute (\"/app\", \"C:/app\"); relative only when the call, not a command, has the argument `base`. No $, cd, ;, &&, || or -flags. At most one changing stage, the last; `undo` reverses it.",
+    "Program: źródło |> etap |> etap. Argumenty: najpierw pozycyjne, potem `name: value`. Ścieżka jest w cudzysłowie i bezwzględna (\"/app\", \"C:/app\"); względna tylko wtedy, gdy wywołanie, a nie polecenie, ma argument `base`. Nie ma $, cd, ;, &&, || ani -flag. Najwyżej jeden etap zmieniający, ostatni; `undo` go cofa.",
 );
 
 /// Labels of the lists of the minimal layer: commands, groups, examples.
@@ -66,11 +66,13 @@ const MINIMAL_LABELS: [(&str, &str); 3] = [
 ];
 
 /// Programs of the minimal layer, written in variant A: a reading pipeline,
-/// a read of a part of a file and a change with a check before it.
-const MINIMAL_EXAMPLES: [&str; 3] = [
+/// a read of a part of a file, a change with a check before it and a write,
+/// which shows the parameter `mode` that `write` requires.
+const MINIMAL_EXAMPLES: [&str; 4] = [
     r#"find "/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: desc |> first 20"#,
     r#"read "/app/main.go" lines: 10..40"#,
     r#"search /oldName\(/ "/app" |> assert paths: 12 |> replace "newName(""#,
+    r#"write "/app/a.txt" "text" mode: create"#,
 ];
 
 /// Last sentences of the minimal layer: where the rest is.

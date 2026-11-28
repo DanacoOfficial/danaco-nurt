@@ -118,7 +118,7 @@ fn minimal_examples_are_valid_programs_and_denote_the_same_in_each_variant() {
         .skip(1)
         .collect();
     let (_, programs) = lines.split_last().unwrap();
-    assert_eq!(programs.len(), 3, "{text}");
+    assert_eq!(programs.len(), 4, "{text}");
     for program in programs {
         for variant in [Variant::B, Variant::C] {
             let converted = convert_program(&catalog, program, variant).unwrap();
