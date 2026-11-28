@@ -20,7 +20,7 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 use crate::agent::{AgentSetup, run_agent};
-use crate::condition::Condition;
+use crate::condition::{Condition, Description};
 use crate::error::{BenchError, Result};
 use crate::model::{ModelClient, ModelSpec, RunKey, ToolSpec};
 use crate::oracle::{Observation, Oracle};
@@ -63,6 +63,8 @@ pub struct RunSettings {
     pub protocol: Protocol,
     /// Condition of every run of the series.
     pub condition: Condition,
+    /// Description given with the tool in the Danaco Nurt conditions.
+    pub description: Description,
     /// Model.
     pub model: ModelSpec,
     /// Seeds; every task runs once per seed.
@@ -269,7 +271,7 @@ impl<'a> Runner<'a> {
                     .launcher
                     .ok_or_else(|| BenchError::Argument("no server command".to_owned()))?;
                 let mut client = launcher.launch(scratch)?;
-                let description = client.describe(None)?;
+                let description = client.describe(self.settings.description.subject())?;
                 let executor = NurtTool::new(
                     client,
                     root,
