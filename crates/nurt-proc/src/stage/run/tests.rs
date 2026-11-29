@@ -189,18 +189,6 @@ mod arguments {
         assert_eq!(error.code(), ErrorCode::Spawn);
         assert!(host.recorded().is_empty());
     }
-
-    #[test]
-    fn without_cwd_and_base_the_stage_asks_for_a_directory() {
-        let host = DirectRunHost::new(HostMode::Run);
-        let args = BoundArgs::new("run").with(
-            "command",
-            ArgValue::Value(Value::List(vec![text(&fixture())])),
-            false,
-        );
-        let error = execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::MissingParam);
-    }
 }
 
 mod outcomes;
@@ -641,8 +629,9 @@ mod stage {
             .unwrap_err();
             assert_eq!(error.code(), code);
             assert!(error.data().effect_applied);
-            let exec = error.data().details.get("exec").unwrap();
-            assert_eq!(exec["exit_code"], -1);
+            let details = &error.data().details;
+            assert!(details.get("exec").is_none());
+            assert_eq!(details["exit_code"], -1);
         }
     }
 

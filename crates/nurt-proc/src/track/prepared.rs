@@ -172,8 +172,11 @@ impl State {
         (summary, entries, bytes)
     }
 
-    /// Note of the directories in which changes are detected.
-    fn scope_note(&self, foreign: u64) -> NotableEntry {
+    /// Note of the directories in which changes are detected, with the
+    /// number of directories that could not be read and the number of those
+    /// on other file systems. Both counts are part of this one note, so that
+    /// a scan of a large directory does not add a warning of its own.
+    fn scope_note(&self, foreign: u64, denied: u64) -> NotableEntry {
         let watched: Vec<String> = self
             .watch
             .iter()
@@ -187,6 +190,9 @@ impl State {
             detail.push_str(&format!(
                 "; {foreign} directories on other file systems were not entered"
             ));
+        }
+        if denied > 0 {
+            detail.push_str(&format!("; {denied} unreadable directories were skipped"));
         }
         NotableEntry {
             detail: Some(detail),
@@ -203,18 +209,12 @@ impl State {
     ) -> Vec<NotableEntry> {
         let mut notes = Vec::new();
         if tracking != Tracking::None {
-            notes.push(self.scope_note(foreign));
+            notes.push(self.scope_note(foreign, denied));
         }
         if ignored > 0 {
             notes.push(NotableEntry {
                 count: Some(ignored),
                 ..NotableEntry::new(Notable::Ignored)
-            });
-        }
-        if denied > 0 {
-            notes.push(NotableEntry {
-                count: Some(denied),
-                ..NotableEntry::new(Notable::PermissionDeniedSkipped)
             });
         }
         notes
