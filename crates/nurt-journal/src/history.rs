@@ -680,6 +680,11 @@ where
     if query.deleted_only && !entry.has_deletion() {
         return false;
     }
+    if let Some(session) = query.session.as_ref()
+        && entry.session.as_ref() != Some(session)
+    {
+        return false;
+    }
     path_key.is_none_or(|key| touches(store, entry, key))
 }
 
@@ -792,7 +797,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::{EntryState, HistoryQuery, OpId, OpState, PinRequest};
+    use nurt_contracts::journal::{EntryState, HistoryQuery, OpId, OpState, PinRequest, SessionId};
 
     use super::{DEFAULT_LIMIT, details_with as details, history_with as history};
     use crate::pin::pin_with as pin;
@@ -802,6 +807,34 @@ mod tests {
         HistoryQuery::default()
     }
 
+    #[test]
+    fn history_filters_by_session() {
+        let journal = TestJournal::new();
+        journal
+            .op(Some("agent-a"))
+            .create("/home/user/a", b"x")
+            .commit();
+        journal
+            .op(Some("agent-b"))
+            .create("/home/user/b", b"x")
+            .commit();
+        journal
+            .op(Some("agent-a"))
+            .create("/home/user/c", b"x")
+            .commit();
+        let records = history(
+            &journal,
+            &HistoryQuery {
+                session: Some(SessionId("agent-a".to_owned())),
+                ..query()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            records.iter().map(|r| OpId(r.id)).collect::<Vec<_>>(),
+            [OpId(3), OpId(1)]
+        );
+    }
     #[test]
     fn history_lists_newest_first_with_default_limit() {
         let journal = TestJournal::new();

@@ -1284,6 +1284,9 @@ pub struct HistoryQuery {
     /// Entries containing deletions only.
     #[serde(default)]
     pub deleted_only: bool,
+    /// Operations of this session; `None` lists every session.
+    #[serde(default)]
+    pub session: Option<SessionId>,
 }
 
 /// One item of `history details: true`.

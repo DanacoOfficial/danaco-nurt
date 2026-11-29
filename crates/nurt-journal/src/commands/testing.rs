@@ -522,6 +522,7 @@ fn scalar_sample(scalar: ScalarType) -> Value {
         }
         ScalarType::Size => Value::Size(Size::from_bytes(GIB)),
         ScalarType::Percent => Value::Text("10%".to_owned()),
+        ScalarType::Text => Value::Text("sample".to_owned()),
         other => panic!("no sample value of type {other}"),
     }
 }

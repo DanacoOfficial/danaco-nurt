@@ -209,6 +209,14 @@ impl<'a> Params<'a> {
         }
     }
 
+    fn text(&self, name: &str) -> Result<Option<String>> {
+        match self.value(name)? {
+            None => Ok(None),
+            Some(Value::Text(text)) => Ok(Some(text.clone())),
+            Some(_) => Err(self.type_error(name, "text")),
+        }
+    }
+
     fn paths(&self, name: &str) -> Result<Option<Vec<String>>> {
         let items = match self.value(name)? {
             None => return Ok(None),
