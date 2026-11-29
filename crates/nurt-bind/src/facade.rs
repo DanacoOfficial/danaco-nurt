@@ -22,15 +22,16 @@
 //! A text that the reading rejects is read once more with the unquoted paths
 //! of the places of type `path` written as texts (see the `bare` module): the
 //! lexer cannot tell `/tmp` or `/tmp/a*.txt` from a regular expression, but
-//! the place can. The retry is silent, and positions of the corrections then
-//! refer to the text with the paths quoted. A text that still does not read
-//! reports the first error.
+//! the place can. The retry is silent, and positions of the corrections and of
+//! the errors then refer to the text with the paths quoted. A text that still
+//! does not read reports the error of the retry, which is the error of the
+//! rest of the program and not of a path.
 
 use nurt_contracts::ast::{
     AstDocument, Expr, Head, Pipeline, Ref, Stage as SurfaceStage, Statement,
 };
 use nurt_contracts::bound::{BoundDocument, BoundHead, BoundPipeline, BoundStatement, Phase};
-use nurt_contracts::config::Config;
+use nurt_contracts::config::{Config, SyntaxConfig};
 use nurt_contracts::error::{At, Candidate as ErrorCandidate, Error, ErrorCode, Stage};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::report::TextPosition;
@@ -138,21 +139,11 @@ pub fn bind_with_correction(
         context.base.as_deref(),
     ) {
         Ok(read) => read,
-        Err(error) => {
-            let retried = config.correction.enabled.then(|| {
-                let quoted = quote_path_places(text, variant, catalog)?;
-                front_for_binding(
-                    &quoted,
-                    &syntax,
-                    &config.correction,
-                    tables,
-                    &view,
-                    context.base.as_deref(),
-                )
-                .ok()
-            });
-            retried.flatten().ok_or(error)?
+        Err(error) if config.correction.enabled => {
+            read_with_paths_quoted(text, &syntax, config, tables, &view, &context, catalog)
+                .unwrap_or(Err(error))?
         }
+        Err(error) => return Err(error),
     };
     if !config.correction.enabled {
         let context = context.with_corr_rev(UNCORRECTED_REV);
@@ -212,6 +203,42 @@ pub fn bind_with_correction(
         corrections,
         canonical,
     })
+}
+
+/// Reads a text that the first reading rejected once more, with the unquoted
+/// paths of the places of type `path` written as texts.
+///
+/// The first reading quotes only the paths that rule `L21` would not; when it
+/// fails too, the paths that `L21` quotes are written as texts as well, so
+/// that the error is the one of the rest of the program and not the one of a
+/// path that the strict reading reports first. `None` when the text has no
+/// unquoted path in a place of type `path`.
+fn read_with_paths_quoted(
+    text: &str,
+    syntax: &SyntaxConfig,
+    config: &Config,
+    tables: &Tables,
+    view: &CommandView<'_>,
+    context: &BindContext,
+    catalog: &Catalog,
+) -> Option<Result<Front, Error>> {
+    let variant = syntax.variant;
+    let read = |quoted: &str| {
+        front_for_binding(
+            quoted,
+            syntax,
+            &config.correction,
+            tables,
+            view,
+            context.base.as_deref(),
+        )
+    };
+    let narrow = quote_path_places(text, variant, catalog, false).map(|quoted| read(&quoted));
+    if matches!(narrow, Some(Ok(_))) {
+        return narrow;
+    }
+    let wide = quote_path_places(text, variant, catalog, true).map(|quoted| read(&quoted));
+    wide.or(narrow)
 }
 
 /// Keeps the candidates of an `E_AMBIGUOUS` error in the store and gives

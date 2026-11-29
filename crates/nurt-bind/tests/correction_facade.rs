@@ -163,6 +163,12 @@ fn keeps_the_diagnostic_of_a_regular_expression_place() {
 }
 
 #[test]
+fn reports_the_error_of_the_rest_of_the_program_not_of_its_path() {
+    let error = corrected("write /tmp/a/b.md \"x\\ny\"\nmode: create").unwrap_err();
+    assert_ne!(error.code(), ErrorCode::Lexical, "{error:?}");
+}
+
+#[test]
 fn does_not_quote_an_unquoted_path_when_correction_is_disabled() {
     let mut config = Config::default();
     config.correction.enabled = false;
