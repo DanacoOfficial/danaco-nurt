@@ -133,6 +133,50 @@ fn asks_before_reading_a_regular_expression_as_a_path_in_a_change() {
 }
 
 #[test]
+fn accepts_an_unquoted_path_in_a_path_place() {
+    for (written, canonical) in [
+        ("info /tmp", "info \"/tmp\""),
+        ("info /tmp/a*.txt", "info \"/tmp/a*.txt\""),
+        ("info /home/u/f[1].txt", "info \"/home/u/f[1].txt\""),
+        ("list /srv", "list \"/srv\""),
+    ] {
+        let outcome = corrected(written).unwrap();
+        assert_eq!(outcome.canonical, canonical, "{written}");
+    }
+}
+
+#[test]
+fn keeps_the_rule_that_quotes_a_path_of_several_segments() {
+    let outcome = corrected("info /srv/app/a.md").unwrap();
+    assert_eq!(rules(&outcome), ["L21"]);
+    assert_eq!(outcome.canonical, "info \"/srv/app/a.md\"");
+}
+
+#[test]
+fn keeps_the_diagnostic_of_a_regular_expression_place() {
+    let error = corrected("search /tmp \"/etc/hostname\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Lexical);
+    let error = corrected("search /a.*b/z \"/etc/hostname\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Lexical);
+    let outcome = corrected("search /danaco/ \"/etc/hostname\"").unwrap();
+    assert!(outcome.corrections.is_empty());
+}
+
+#[test]
+fn reports_the_error_of_the_rest_of_the_program_not_of_its_path() {
+    let error = corrected("write /tmp/a/b.md \"x\\ny\"\nmode: create").unwrap_err();
+    assert_ne!(error.code(), ErrorCode::Lexical, "{error:?}");
+}
+
+#[test]
+fn does_not_quote_an_unquoted_path_when_correction_is_disabled() {
+    let mut config = Config::default();
+    config.correction.enabled = false;
+    let error = corrected_with("info /tmp", &config, &linux()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Lexical);
+}
+
+#[test]
 fn reports_a_changing_command_two_edits_away_as_unknown() {
     let error = corrected("decomprse \"/srv/app/a.gz\"").unwrap_err();
     assert_eq!(error.code(), ErrorCode::UnknownCommand);

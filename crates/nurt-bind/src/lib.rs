@@ -27,6 +27,7 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod bare;
 mod binder;
 mod cast;
 mod catalog;
