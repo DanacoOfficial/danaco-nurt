@@ -59,6 +59,12 @@ Lines count from 1 and end at a line feed; a carriage return before the line
 feed belongs to the line ending. `search` counts lines the same way. The text
 of the record keeps the original line endings.
 
+`line_numbers: true` prefixes every line of `text` with its number in the
+file, also for the lines of `lines`, `last`, `around`, `symbol` and `section`,
+and so the numbers can be given to `lines`, `insert` and `edit`. It is `false`
+by default because the prefix changes `text`, which `replace` and the other
+changing commands match against the file.
+
 A call takes at most one selector:
 
 | Selector | Result |
