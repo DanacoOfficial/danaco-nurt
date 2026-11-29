@@ -65,8 +65,14 @@ Accounts with separate state directories number their operations locally. The
 exclusive creation of the marker `pending/<N>` decides who owns a number. A
 transaction that loses that claim (the marker or an entry of the number
 already exists) takes a new number and tries again, at most eight times, while
-it has no part open yet; only then is the journal given up for the operation
-and the target marked irreversible with `journal_error`.
+it has no part open yet; only then is the journal given up for the operation.
+The previous content is then kept by the cascade of preservation paths
+(another place on the volume, the state directory, another volume, the result,
+a file next to the result, memory) and, when a file holds it, named by the
+entry. Only when no path accepts it is the target marked irreversible with
+`journal_error` or `no_space_for_copy`, and the `detail` of the marker carries
+the complete alert: that the operation cannot be undone, why, and every path
+that was tried.
 
 ## 3. Transaction protocol
 

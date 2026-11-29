@@ -556,6 +556,9 @@ impl RetentionStore for CtxStore<'_> {
         let layout = self.journal(volume)?;
         let reaped = layout.reaped(op)?;
         let scope = scope(op, ScopePurpose::Reclaim);
+        if let Ok(recorded) = manifest::read_manifest(self.fs(), &reaped.manifest()?) {
+            crate::rescue::release_entry(self.fs(), &scope, &recorded);
+        }
         match self
             .fs()
             .remove_tree(&scope, reaped.dir(), REMOVE_PARALLELISM)
@@ -882,6 +885,7 @@ mod tests {
                 },
                 space: None,
                 startup: OnceLock::new(),
+                rescue: crate::rescue::Rescue::default(),
             }
         }
 

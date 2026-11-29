@@ -39,6 +39,7 @@ use nurt_crashfs::crash::CrashFs;
 use nurt_crashfs::oracle::{Change, OpOutcome, TreeSnapshot, Violation, check_history};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, SeededFailpoints};
 use nurt_journal::layout::{self, BLOBS_DIR, DIR_NAME, JournalLayout, OPS_DIR, REAP_DIR};
+use nurt_journal::rescue::RESCUE_DIR;
 use nurt_journal::store::{EntryCatalog, HeldItem, Journal};
 
 use crate::journal::{STATE_DIR, journal, journal_dir};
@@ -348,7 +349,11 @@ pub fn user_tree(fs: &dyn Fs) -> Result<TreeSnapshot, Violation> {
     Ok(TreeSnapshot::capture(
         fs,
         &volume_root(),
-        &[Path::new(DIR_NAME), Path::new(STATE_DIR)],
+        &[
+            Path::new(DIR_NAME),
+            Path::new(STATE_DIR),
+            Path::new(RESCUE_DIR),
+        ],
     )?)
 }
 
