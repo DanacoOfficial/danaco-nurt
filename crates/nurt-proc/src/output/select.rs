@@ -691,7 +691,7 @@ fn plan(snapshot: &Snapshot, view: &OutputView, mode: Mode, stream: OutputStream
     let hidden = view.show == ShowMode::None
         || (matches!(mode, Mode::Whole { .. }) && view.quiet_on_success && !failed);
     let shown = match mode {
-        Mode::Whole { .. } => shows(snapshot, view.show, stream, failed),
+        Mode::Whole { .. } => shows(snapshot, view.show, stream),
         Mode::Since { .. } => {
             snapshot.merged
                 || !matches!(
@@ -720,16 +720,15 @@ fn plan(snapshot: &Snapshot, view: &OutputView, mode: Mode, stream: OutputStream
 }
 
 /// Whether `show` includes `stream`. Merged output has one stream, shown
-/// as standard output.
-fn shows(snapshot: &Snapshot, show: ShowMode, stream: OutputStream, failed: bool) -> bool {
+/// as standard output. `auto` and `summary` show standard error next to
+/// standard output also after a success, because the diagnostics of a
+/// program are written there.
+fn shows(snapshot: &Snapshot, show: ShowMode, stream: OutputStream) -> bool {
     if snapshot.merged {
         return true;
     }
     match show {
-        ShowMode::Auto | ShowMode::Summary => {
-            stream == OutputStream::Stdout || failed || snapshot.counters[0].bytes == 0
-        }
-        ShowMode::Both | ShowMode::Errors => true,
+        ShowMode::Auto | ShowMode::Summary | ShowMode::Both | ShowMode::Errors => true,
         ShowMode::Stdout => stream == OutputStream::Stdout,
         ShowMode::Stderr => stream == OutputStream::Stderr,
         ShowMode::None => false,

@@ -1676,8 +1676,8 @@ summary = "Program and arguments; the first element is the program."
 [[command.param]]
 name = "cwd"
 type = "path"
-required = true
 default_from = "base"
+default_note = "the call parameter base, otherwise the current directory of the process"
 summary = "Working directory of the program."
 
 [[command.param]]

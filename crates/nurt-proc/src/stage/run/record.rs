@@ -245,15 +245,45 @@ pub(crate) fn limit_error(
         ),
         _ => return None,
     };
+    let error = Error::new(code, message)
+        .with_effect_applied(true)
+        .with_detail("reason", serde_json::Value::from(reason));
     Some(
-        Error::new(code, message)
-            .with_effect_applied(true)
-            .with_detail("reason", serde_json::Value::from(reason))
-            .with_detail(
-                "exec",
-                serde_json::to_value(exec).unwrap_or(serde_json::Value::Null),
-            ),
+        exec_details(exec)
+            .into_iter()
+            .fold(error, |error, (name, value)| error.with_detail(name, value)),
     )
+}
+
+/// Fields of the `exec` record that an error of an ended run carries, one
+/// detail each, so that the error stays short and structured. The output
+/// stays in the spool files; the record of the run lists them.
+const EXEC_DETAIL_FIELDS: [&str; 11] = [
+    "command",
+    "cwd",
+    "pid",
+    "exit_code",
+    "elapsed",
+    "timed_out",
+    "stalled",
+    "stdout_bytes",
+    "stderr_bytes",
+    "stdout_lines",
+    "stderr_lines",
+];
+
+/// Details of an error of an ended run: the scalar facts of `exec` and, for a
+/// run over input records, the number of batches.
+fn exec_details(exec: &Exec) -> Vec<(&'static str, serde_json::Value)> {
+    let record = serde_json::to_value(exec).unwrap_or(serde_json::Value::Null);
+    let mut details: Vec<(&'static str, serde_json::Value)> = EXEC_DETAIL_FIELDS
+        .iter()
+        .filter_map(|name| record.get(*name).map(|value| (*name, value.clone())))
+        .collect();
+    if let Some(batches) = record.get("batches").and_then(serde_json::Value::as_array) {
+        details.push(("batches", serde_json::Value::from(batches.len())));
+    }
+    details
 }
 
 fn limit_text(limit: Option<Duration>) -> String {

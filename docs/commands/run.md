@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-run <command> cwd: <path> [name: value]...
+run <command> [cwd: <path>] [name: value]...
 ```
 
 ## Description
@@ -29,6 +29,12 @@ run <command> cwd: <path> [name: value]...
 takes part: the arguments reach the program exactly as written, and shell
 syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
 a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+
+`cwd` is the working directory of the program. Without `cwd` the program runs
+in the call parameter `base`, and without `base` in the current directory of
+the console process; only a process without a usable current directory fails,
+with `E_MISSING_PARAM`. A relative `cwd` is taken against `base`, and without
+`base` it fails with `E_PATH_RELATIVE`.
 
 The first element of `command` names the program. A name with a directory,
 such as `./tool` or `/usr/bin/tool`, is taken relative to `cwd`. Any other name
@@ -88,8 +94,13 @@ output; the end has precedence over the beginning. `quiet_on_success` and
 from the end, the lines left out between them and the lines removed by the
 filters.
 
+Standard error is shown next to standard output with every `show` mode except
+`stdout` and `none`, also after a run that exits with 0, because the
+diagnostics of a program are written there; `shown.stderr` reports how many of
+its lines the text holds, and `stderr_file` holds all of them.
+
 With `show: auto` and without `head`, `tail` and `filter`, a run that exits
-with 0 returns the last 5 lines of its output and the field `digest`, one line
+with 0 returns the last 5 lines of each stream and the field `digest`, one line
 with the exit code, the time, and the lines and bytes of output (for a known
 tool also its counters, for example `cargo: 0 errors, 3 warnings`). A failed
 run returns the full budget.
@@ -135,8 +146,10 @@ longer than 3 s. The program then runs without detection and the report
 carries a `detection_scope` note that gives the reason and says what to do:
 name the directories the program changes in `watch`, or use
 `track_changes: scan`. A tracked run carries a `detection_scope` note that
-names the watched directories and the directories of other file systems that
-were not entered. The scans before and after the program end at cancellation
+names the watched directories, the directories of other file systems that
+were not entered and the number of directories that could not be read for lack
+of permission; the count is part of this note and a scan of a directory such as
+`/tmp` adds no warning of its own. The scans before and after the program end at cancellation
 and at `timeout`; a scan before the program that reaches `timeout` fails the
 run with `E_TIMEOUT` and one that is cancelled with `E_CANCELLED`. The scan
 after the program may exceed `timeout` by up to 5 s, so that the changes of a
@@ -149,8 +162,14 @@ An exit code other than zero is a result, not an error: the status is `ok`,
 `|> assert exit_code: 0` to fail on it. A program that the console ends
 because of `timeout` or `idle_timeout` fails with `E_TIMEOUT`, one ended by
 `max_cpu` or `max_memory` with `E_LIMIT`, and one ended by cancellation with
-`E_CANCELLED`; the error carries the `exec` record in `details.exec` and
-`effect_applied: true`, because the changes made until then remain.
+`E_CANCELLED`. The error is short and structured: `effect_applied: true`,
+because the changes made until then remain, and flat details without a nested
+record and without output text: `reason` (`timeout`, `idle`, `memory`, `cpu` or
+`cancel`), `command`, `cwd`, `pid`, `exit_code` (`-1`), `elapsed` (milliseconds),
+`timed_out`, `stalled`, `stdout_bytes`, `stderr_bytes`, `stdout_lines` and
+`stderr_lines`; for a run over input records also `batches`, the number of
+batches. The output of the program stays in the spool files of the
+run.
 
 With input records, the `path` of every `entry` or `match` record becomes an
 argument after `command`. Without `batch` one process runs per record; with
@@ -194,7 +213,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `command` | `list<text>` | required | Program and arguments; the first element is the program. |
-| `cwd` | `path` | required | Working directory of the program. |
+| `cwd` | `path` | the call parameter `base`, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
 | `stdin` | `text \| path` | none | Text or file given on standard input; the input is empty otherwise. |
@@ -300,11 +319,11 @@ exit 1  3000 lines  more: next
 | `E_PROGRAM_NOT_FOUND` | The program is not in `PATH` or the named file does not exist; `candidates` lists up to five similar names of the search path. | Accept a candidate, give the full path, or add the directory to `PATH` in `env`. |
 | `E_SPAWN` | The program could not be started: the working directory is missing or not a directory, the file is a directory or has no execute permission, or the format is unknown. | Give an existing `cwd`; grant execute permission or start the file through its interpreter. |
 | `E_ARG` | An argument or variable cannot be passed without changing its meaning: a NUL character, a line break in an argument of a batch file, `=` in a variable name. | Use the `fix`, which passes the text on standard input. |
-| `E_MISSING_PARAM` | Neither `cwd` nor `base` is given. | Add `cwd`. |
+| `E_MISSING_PARAM` | Neither `cwd` nor `base` is given and the console process has no current directory. | Add `cwd`. |
 | `E_PATH_RELATIVE` | `cwd` is relative and `base` is not given. | Give an absolute `cwd`. |
 | `E_INVALID_VALUE` | `batch` or `parallel` is below 1, or `batch` is used with a `command` computed per record. | Give a count of 1 or more; remove `batch`. |
 | `E_NOT_FOUND` | The `stdin` file does not exist. | Give an existing file or a text. |
-| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; `details.exec` holds the record. | Raise the limit or start the program with `background: true`. |
+| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |
 
