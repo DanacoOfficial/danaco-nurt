@@ -356,10 +356,19 @@ pub enum TargetAction {
 /// A mismatch yields `E_STALE` and rolls the transaction back. The check is
 /// made by the journal atomically with the change, without a window between
 /// check and switch.
+///
+/// A stage that did not read the target declares [`Expect::Unchecked`]. That
+/// is a deliberate overwrite and not a safe default: the executor replaces it
+/// with the state observed when the effect was planned, unless the
+/// [`ConflictPolicy`] of the call is [`ConflictPolicy::Force`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Expect {
-    /// No check (the stage did not read the target).
+    /// No check: whatever the target holds at the time of the change is
+    /// overwritten (the stage did not read the target). Under
+    /// [`ConflictPolicy::Detect`] the executor still compares the target with
+    /// the state seen at planning; only [`ConflictPolicy::Force`] leaves it
+    /// unchecked.
     #[default]
     Unchecked,
     /// The target must not exist.
@@ -368,6 +377,96 @@ pub enum Expect {
     Etag(Etag),
     /// The content must have this hash.
     Hash(ContentHash),
+}
+
+/// What the executor does with a target that was declared with
+/// [`Expect::Unchecked`] and was seen at planning.
+///
+/// The policy is read from the extensions of the execution context
+/// (`ExecCtx::extensions`) and, when none is set there, from the environment
+/// variable [`CONFLICT_POLICY_ENV`]. Without either, [`ConflictPolicy::Detect`]
+/// applies.
+///
+/// ```
+/// use nurt_contracts::journal::ConflictPolicy;
+///
+/// assert_eq!(ConflictPolicy::default(), ConflictPolicy::Detect);
+/// assert_eq!(ConflictPolicy::parse("force"), Some(ConflictPolicy::Force));
+/// assert_eq!(ConflictPolicy::parse(" Detect "), Some(ConflictPolicy::Detect));
+/// assert_eq!(ConflictPolicy::parse("maybe"), None);
+/// assert!(ConflictPolicy::Force.is_force());
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConflictPolicy {
+    /// Refuse to overwrite a target that differs from the state seen at
+    /// planning: the change fails with `E_STALE` and nothing is written.
+    #[default]
+    Detect,
+    /// Overwrite the target whatever it holds at the time of the change.
+    Force,
+}
+
+/// Name of the environment variable that selects the [`ConflictPolicy`] when
+/// the execution context does not carry one: `force` or `detect`.
+pub const CONFLICT_POLICY_ENV: &str = "NURT_CONFLICT";
+
+impl ConflictPolicy {
+    /// Policy named by `text` (`detect` or `force`, ignoring case and
+    /// surrounding white space); `None` for any other text.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "detect" => Some(Self::Detect),
+            "force" => Some(Self::Force),
+            _ => None,
+        }
+    }
+
+    /// Whether targets are overwritten without a comparison.
+    #[must_use]
+    pub fn is_force(self) -> bool {
+        self == Self::Force
+    }
+}
+
+/// `E_STALE` for targets that changed after the state recorded for them,
+/// naming every such target and how to overwrite deliberately.
+///
+/// `paths` are the targets in the text form of the report; the error lists
+/// all of them in the detail `paths` and sets the problem `conflict`.
+///
+/// ```
+/// use nurt_contracts::error::ErrorCode;
+/// use nurt_contracts::journal::conflict_error;
+///
+/// let error = conflict_error(&["/srv/a.txt".to_owned()]);
+/// assert_eq!(error.code(), ErrorCode::Stale);
+/// assert!(error.to_string().contains("NURT_CONFLICT=force"));
+/// ```
+#[must_use]
+pub fn conflict_error(paths: &[String]) -> Error {
+    Error::new(
+        ErrorCode::Stale,
+        format!(
+            "{} changed after the operation was planned, so it was not overwritten: {}; \
+             read the content again and repeat the command, or overwrite deliberately \
+             with the conflict policy `force` ({CONFLICT_POLICY_ENV}=force)",
+            if paths.len() == 1 {
+                "1 target".to_owned()
+            } else {
+                format!("{} targets", paths.len())
+            },
+            paths.join(", ")
+        ),
+    )
+    .with_problem("conflict")
+    .with_found(paths.join(", "))
+    .with_detail("paths", serde_json::json!(paths))
+    .with_detail(
+        "override",
+        serde_json::json!(format!("{CONFLICT_POLICY_ENV}=force")),
+    )
 }
 
 /// Declaration of one target.
