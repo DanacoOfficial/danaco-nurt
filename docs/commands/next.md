@@ -30,7 +30,8 @@ The first response of a command stays short; one more call returns the next
 part, then the next, until the end.
 
 The text of a response is given in parts of `output.first_chars` characters
-(500). A text of up to a part and half of it (750 characters) is given whole:
+(100000 by default). A text of up to a part and half of it (150000
+characters) is given whole:
 a cut would add the summary line and one more call. A longer text is cut at
 the end of the last line that fits in the part, when that line ends in the
 second half of the part, and else between two characters; it ends with a
@@ -50,7 +51,10 @@ is never cut.
 Only the text of a reading program that selected nothing is bulk data and is
 given in parts. The text is given whole, whatever `output.first_chars` says,
 when the call asked for it: a `read` with `lines`, `last`, `around`, `symbol`,
-`section` or `cell`, or any call with the call parameter `max_chars`. The text
+`section` or `cell`, or any call with the call parameter `max_chars` (`0`
+means no limit) or `save_to`. A `read` with the call parameter `limit` gives
+at most that many lines below the header line and keeps the rest for `next`.
+The text
 of the report of a program that changed something, of a `run`, `job`, `test`,
 `analysis` or `git` result and of an error is given whole as well.
 

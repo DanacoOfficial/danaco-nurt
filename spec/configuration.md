@@ -266,7 +266,7 @@ behaviour in the meaning column applies.
 | `output.head` | integer | `20` | first lines of program output shown in a response |
 | `output.tail` | integer | `40` | last lines of program output shown in a response |
 | `output.max_bytes` | integer | `4096` | bytes of text of one program output stream shown in a response; `0` is no limit |
-| `output.first_chars` | integer | `500` | characters of a part of the text of a response; a text longer than a part and half of it is cut at the part, ends with a summary line and is continued by `next`; `0` is no limit |
+| `output.first_chars` | integer | `100000` | characters of a part of the text of a response; a text longer than a part and half of it is cut at the part, ends with a summary line and is continued by `next`; `0` is no limit |
 | `output.spool_ttl` | duration | `1h` | lifetime of files with complete program output |
 | `output.results_dir` | path | none: `results` in the state directory | directory of complete results saved to files |
 

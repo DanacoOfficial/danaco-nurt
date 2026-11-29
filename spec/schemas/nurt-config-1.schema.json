@@ -759,11 +759,11 @@
           "default": 4096
         },
         "first_chars": {
-          "description": "Key `output.first_chars`: characters of a part of the text of a\nresponse; a text longer than a part and half of it is cut at the part,\nends with a summary line and is continued by `next`; `0` is no limit.\nDefault `500`.",
+          "description": "Key `output.first_chars`: characters of a part of the text of a\nresponse; a text longer than a part and half of it is cut at the part,\nends with a summary line and is continued by `next`; `0` is no limit.\nDefault `100000`.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0,
-          "default": 500
+          "default": 100000
         },
         "spool_ttl": {
           "description": "Key `output.spool_ttl`: lifetime of files with complete program output.\nDefault `1h`.",
@@ -1851,7 +1851,7 @@
         "head": 20,
         "tail": 40,
         "max_bytes": 4096,
-        "first_chars": 500,
+        "first_chars": 100000,
         "spool_ttl": "1h",
         "results_dir": null
       }
