@@ -104,6 +104,12 @@ jobs:
         run: dotnet test Danaco.Nurt.sln -c Release --logger "console;verbosity=normal"
 
   pack:
+    # Packing a release needs the native assets of every runtime identifier of the
+    # package. The releases up to 0.1.3 carry no macOS archives and the linux-musl
+    # archive holds only a static library, so the packing of a release fails there.
+    # It runs for a release only when the repository variable NURT_NATIVE_BINDINGS
+    # is "true", which is set once the release archives are complete.
+    if: github.event_name != 'release' || vars.NURT_NATIVE_BINDINGS == 'true'
     needs: [version, test]
     runs-on: ubuntu-latest
     env:
