@@ -43,12 +43,15 @@ const LET_HEAD_TOKENS: usize = 3;
 /// as texts.
 ///
 /// A path that rule `L21` quotes on its own (`/srv/app/src`) is left to that
-/// rule. Returns `None` for variant `B`, when no token qualifies and when the
-/// text cannot be read.
+/// rule unless `with_quotable` is set; the reading that reports an error for
+/// another part of the program sets it, so that the path is not the error.
+/// Returns `None` for variant `B`, when no token qualifies and when the text
+/// cannot be read.
 pub(crate) fn quote_path_places(
     text: &str,
     variant: SyntaxVariant,
     catalog: &Catalog,
+    with_quotable: bool,
 ) -> Option<String> {
     if variant == SyntaxVariant::B {
         return None;
@@ -72,7 +75,7 @@ pub(crate) fn quote_path_places(
             column: token.span.column,
             length: None,
         };
-        if quote_bare_path(written, at).is_some() {
+        if !with_quotable && quote_bare_path(written, at).is_some() {
             continue;
         }
         if in_path_place(&tokens, index, text, catalog) {
@@ -344,7 +347,7 @@ mod tests {
     }
 
     fn quoted_places(text: &str) -> Option<String> {
-        quote_path_places(text, SyntaxVariant::A, &catalog())
+        quote_path_places(text, SyntaxVariant::A, &catalog(), false)
     }
 
     #[test]
@@ -361,8 +364,12 @@ mod tests {
     }
 
     #[test]
-    fn leaves_a_quotable_path_to_the_rule() {
+    fn leaves_a_quotable_path_to_the_rule_unless_asked() {
         assert!(quoted_places("info /srv/app/a.md").is_none());
+        assert_eq!(
+            quote_path_places("info /srv/app/a.md", SyntaxVariant::A, &catalog(), true).as_deref(),
+            Some("info \"/srv/app/a.md\"")
+        );
     }
 
     #[test]
@@ -373,6 +380,6 @@ mod tests {
 
     #[test]
     fn needs_variant_a_or_c() {
-        assert!(quote_path_places("info(/tmp)", SyntaxVariant::B, &catalog()).is_none());
+        assert!(quote_path_places("info(/tmp)", SyntaxVariant::B, &catalog(), true).is_none());
     }
 }
