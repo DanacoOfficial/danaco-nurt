@@ -146,8 +146,10 @@ longer than 3 s. The program then runs without detection and the report
 carries a `detection_scope` note that gives the reason and says what to do:
 name the directories the program changes in `watch`, or use
 `track_changes: scan`. A tracked run carries a `detection_scope` note that
-names the watched directories and the directories of other file systems that
-were not entered. The scans before and after the program end at cancellation
+names the watched directories, the directories of other file systems that
+were not entered and the number of directories that could not be read for lack
+of permission; the count is part of this note and a scan of a directory such as
+`/tmp` adds no warning of its own. The scans before and after the program end at cancellation
 and at `timeout`; a scan before the program that reaches `timeout` fails the
 run with `E_TIMEOUT` and one that is cancelled with `E_CANCELLED`. The scan
 after the program may exceed `timeout` by up to 5 s, so that the changes of a
