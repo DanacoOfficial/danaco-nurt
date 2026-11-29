@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-bench::rpc
+// Responsibility:   Client of `nurt serve`: JSON-RPC 2.0 `nurt-rpc/1`, one message per line.
+// Dependencies:     nurt_contracts, serde_json
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Client of `nurt serve`: JSON-RPC 2.0 `nurt-rpc/1`, one message per line.
 //!
 //! The runner, the variant generator and the pair generator talk to Danaco
@@ -183,20 +191,25 @@ impl RpcClient {
         }
     }
 
-    /// Returns a description layer: the core (`name` absent) or one group.
+    /// Returns the description of a subject: the core layer (`subject`
+    /// absent) or one group.
+    ///
+    /// The call is `describe` of the serve protocol: the parameters are
+    /// `{subject?, language?}` and the text is `description.text` of the
+    /// result.
     ///
     /// # Errors
     ///
     /// Returns [`BenchError::Serve`] when the call fails or returns no text.
-    pub fn describe(&mut self, group: Option<&str>) -> Result<String> {
-        let params = match group {
-            Some(name) => json!({"layer": "group", "name": name, "language": "en"}),
-            None => json!({"layer": "core", "language": "en"}),
+    pub fn describe(&mut self, subject: Option<&str>) -> Result<String> {
+        let params = match subject {
+            Some(name) => json!({"subject": name, "language": "en"}),
+            None => json!({"language": "en"}),
         };
         let result = self.call("describe", params, CALL_TIMEOUT)?;
         result
-            .as_str()
-            .or_else(|| result.get("text").and_then(Value::as_str))
+            .pointer("/description/text")
+            .and_then(Value::as_str)
             .map(str::to_owned)
             .ok_or_else(|| BenchError::Serve("describe returned no text".to_owned()))
     }
@@ -383,8 +396,13 @@ mod tests {
 
     fn handler() -> Arc<testing::Handler> {
         Arc::new(|method: &str, params: &Value| match method {
-            "describe" if params["layer"] == "core" => Ok(json!({"text": "core description"})),
-            "describe" => Ok(json!(format!("group {}", params["name"].as_str().unwrap()))),
+            "describe" => {
+                let text = match params["subject"].as_str() {
+                    Some(subject) => format!("group {subject}"),
+                    None => "core description".to_owned(),
+                };
+                Ok(json!({"description": {"text": text, "tokens": 2, "estimate": true}}))
+            }
             "check" => Ok(json!({"program": params["program"]})),
             "slow" => {
                 thread::sleep(Duration::from_millis(300));
@@ -502,3 +520,7 @@ mod tests {
         assert!(missing.launch(scratch.path()).is_err());
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

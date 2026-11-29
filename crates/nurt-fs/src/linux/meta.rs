@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-fs::linux::meta
+// Responsibility:   Metadata of entries: `statx`, extended attributes, inode flags and the transfer of complete metadata to another entry.
+// Dependencies:     nurt_contracts, rustix, tempfile
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Metadata of entries: `statx`, extended attributes, inode flags and the
 //! transfer of complete metadata to another entry.
 //!
@@ -45,7 +53,7 @@ const PRIVILEGED_XATTR_PREFIXES: &[&[u8]] = &[b"security.capability", b"trusted.
 const BLOCKING_FLAGS: IFlags = IFlags::IMMUTABLE.union(IFlags::APPEND);
 
 /// Basic metadata of `path` relative to `dir`.
-pub(super) fn stat_at(
+pub(crate) fn stat_at(
     dir: BorrowedFd<'_>,
     path: &Path,
     follow: Follow,
@@ -66,7 +74,7 @@ pub(super) fn stat_at(
 }
 
 /// Basic metadata of an open file.
-pub(super) fn stat_fd(fd: BorrowedFd<'_>, op: &str, report: &Path) -> FsResult<FileMeta> {
+pub(crate) fn stat_fd(fd: BorrowedFd<'_>, op: &str, report: &Path) -> FsResult<FileMeta> {
     match retry(|| rustix::fs::statx(fd, "", AtFlags::EMPTY_PATH, STATX_MASK)) {
         Ok(stat) => Ok(meta_from_statx(&stat)),
         Err(Errno::NOSYS) => retry(|| rustix::fs::fstat(fd))
@@ -501,6 +509,32 @@ impl Transfer<'_> {
 
 /// Applies a metadata change requested by a command; the first refused
 /// element fails the call.
+pub(crate) fn set_meta_fd(
+    fd: BorrowedFd<'_>,
+    change: &nurt_contracts::fs::MetaChange,
+    report: &Path,
+) -> FsResult<()> {
+    set_meta(Target::Fd(fd), change, report)
+}
+
+/// Transfers complete metadata to an open file or directory and lists the
+/// elements that could not be transferred.
+pub(crate) fn restore_meta_fd(
+    fd: BorrowedFd<'_>,
+    meta: &ExtendedMeta,
+    report: &Path,
+) -> FsResult<MetaTransferReport> {
+    Transfer {
+        target: Target::Fd(fd),
+        flags_fd: Some(fd),
+        symlink: false,
+        report,
+    }
+    .apply(meta)
+}
+
+/// Applies a metadata change requested by a command; the first refused
+/// element fails the call.
 pub(super) fn set_meta(
     target: Target<'_>,
     change: &nurt_contracts::fs::MetaChange,
@@ -783,3 +817,7 @@ mod tests {
         assert_eq!(kind_from_mode(0o020_644), FileKind::Special);
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

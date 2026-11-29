@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-journal::retention::expiry
+// Responsibility:   Expiry passes and removal order.
+// Dependencies:     nurt_contracts, nurt_fs, serde_json
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Expiry passes and removal order.
 //!
 //! An entry expires when any limit is exceeded:
@@ -28,7 +36,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve};
 use nurt_contracts::env::ClockStamp;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::AbsPath;
+use nurt_contracts::fs::{AbsPath, FileLock};
 use nurt_contracts::journal::{
     EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, JournalNotable, OpId, PurgeOutcome,
     PurgeRequest, PurgeSelector, SweepReport,
@@ -98,6 +106,9 @@ pub(crate) struct ExpiryInput<'a> {
     pub(crate) max_size_total: Option<u64>,
     /// Entry ages at the moment of the plan.
     pub(crate) ages: AgeEvaluator<'a>,
+    /// Account that runs the call; only its entries (and entries without an
+    /// account) are expired.
+    pub(crate) account: Option<&'a str>,
 }
 
 /// Parts of every entry, by number.
@@ -117,6 +128,17 @@ fn groups(entries: &[EntryFacts]) -> Groups<'_> {
     grouped(entries.iter().filter(|part| !part.rolled_back))
 }
 
+/// Whether the entry belongs to `account`: it was made by it or before the
+/// account was recorded. Without a known account every entry is own.
+fn is_own(parts: &[&EntryFacts], account: Option<&str>) -> bool {
+    let Some(account) = account else {
+        return true;
+    };
+    parts
+        .iter()
+        .all(|part| part.account.as_deref().is_none_or(|owner| owner == account))
+}
+
 /// Whether limits may expire the entry: every part is expirable and none
 /// is pinned.
 fn removable(parts: &[&EntryFacts]) -> bool {
@@ -128,10 +150,15 @@ fn removable(parts: &[&EntryFacts]) -> bool {
 /// Entries to expire, in removal order.
 pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
     let groups = groups(input.entries);
+    let own: Groups<'_> = groups
+        .iter()
+        .filter(|(_, parts)| is_own(parts, input.account))
+        .map(|(op, parts)| (*op, parts.clone()))
+        .collect();
     let mut plan = Vec::new();
     let mut taken = BTreeSet::new();
     let distances = Distances::new(input.steps, input.count_undo_as_op);
-    for (op, parts) in &groups {
+    for (op, parts) in &own {
         if !removable(parts) {
             continue;
         }
@@ -152,12 +179,12 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
             let victim = |part: &EntryFacts| {
                 &part.volume == volume && !(keep_oversize && part.bytes_held > budget)
             };
-            evict(&groups, &mut held, &mut taken, &mut plan, over, victim);
+            evict(&own, &mut held, &mut taken, &mut plan, over, victim);
         }
     }
     if let Some(total) = input.max_size_total {
         let over = |held: &BTreeMap<AbsPath, u64>| held.values().sum::<u64>() > total;
-        evict(&groups, &mut held, &mut taken, &mut plan, over, |_| true);
+        evict(&own, &mut held, &mut taken, &mut plan, over, |_| true);
     }
     plan
 }
@@ -239,6 +266,8 @@ pub(crate) struct Snapshot {
     pub(crate) volumes: Vec<VolumeFacts>,
     /// Entry parts of every volume.
     pub(crate) entries: Vec<EntryFacts>,
+    /// Account that runs the call, when the store tells it.
+    pub(crate) account: Option<String>,
     /// Committed entries of the account.
     pub(crate) steps: Vec<StepMark>,
 }
@@ -271,6 +300,7 @@ impl Snapshot {
             volumes,
             entries,
             steps: store.steps()?,
+            account: store.account_id(),
         })
     }
 
@@ -320,6 +350,7 @@ impl Snapshot {
                 ByteLimit::Unlimited => None,
             },
             ages: AgeEvaluator::new(&self.age, &self.now),
+            account: self.account.as_deref(),
         })
     }
 
@@ -333,12 +364,36 @@ impl Snapshot {
         store: &dyn RetentionStore,
         plan: &[ExpiredEntry],
     ) -> Result<u64> {
+        Ok(self.reclaim(store, plan, Busy::Fail)?.bytes)
+    }
+
+    /// Expires the planned entries that no other holder keeps locked and
+    /// records the clock observation. An entry whose lock is held is left
+    /// for a later pass and named in the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when an entry cannot be reclaimed.
+    pub(crate) fn execute_free(
+        &mut self,
+        store: &dyn RetentionStore,
+        plan: &[ExpiredEntry],
+    ) -> Result<Reclaimed> {
+        self.reclaim(store, plan, Busy::Skip)
+    }
+
+    fn reclaim(
+        &mut self,
+        store: &dyn RetentionStore,
+        plan: &[ExpiredEntry],
+        busy: Busy,
+    ) -> Result<Reclaimed> {
         let history_keep = self.resolved.config.journal.history_keep;
         discard_rolled_back(store, &self.entries, history_keep)?;
-        let bytes = execute(store, &self.entries, plan, history_keep)?;
+        let reclaimed = execute(store, &self.entries, plan, history_keep, busy)?;
         self.age.observe(&self.now);
         store.write_file(Area::State, AGE_STATE_FILE, &self.age.encode()?)?;
-        Ok(bytes)
+        Ok(reclaimed)
     }
 }
 
@@ -378,30 +433,83 @@ pub(crate) fn select_volumes<'a>(
         })
 }
 
+/// What a reclaim does with an entry whose lock another holder keeps beyond
+/// the lock timeout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Busy {
+    /// The reclaim ends with `E_IN_USE`.
+    Fail,
+    /// The entry is left for a later pass.
+    Skip,
+}
+
+/// Result of a reclaim.
+#[derive(Debug, Default)]
+pub(crate) struct Reclaimed {
+    /// Logical bytes released.
+    pub(crate) bytes: u64,
+    /// Entries left alone because another holder kept their lock.
+    pub(crate) skipped: BTreeSet<OpId>,
+}
+
+/// Takes the lock of every part of an entry; `None` when another holder
+/// keeps one of the locks beyond the lock timeout and `busy` allows the
+/// entry to be skipped.
+fn lock_parts(
+    store: &dyn RetentionStore,
+    parts: &[&EntryFacts],
+    busy: Busy,
+) -> Result<Option<Vec<Box<dyn FileLock>>>> {
+    let mut locks = Vec::with_capacity(parts.len());
+    for part in parts {
+        match store.lock_entry(&part.volume, part.op) {
+            Ok(lock) => locks.push(lock),
+            Err(error) if busy == Busy::Skip && error.code() == ErrorCode::InUse => {
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(Some(locks))
+}
+
 /// Reclaims the planned entries: every part is moved to `reap/`, then
 /// tombstones are written and the data is removed. Returns the logical
-/// bytes released.
+/// bytes released and the entries skipped under [`Busy::Skip`].
 fn execute(
     store: &dyn RetentionStore,
     entries: &[EntryFacts],
     plan: &[ExpiredEntry],
     history_keep: u32,
-) -> Result<u64> {
+    busy: Busy,
+) -> Result<Reclaimed> {
     let groups = grouped(entries.iter());
     let mut bytes: u64 = 0;
+    let mut skipped = BTreeSet::new();
     let mut touched = BTreeSet::new();
     for expired in plan {
         let parts = groups
             .get(&expired.op)
             .map(Vec::as_slice)
             .unwrap_or_default();
-        let mut locks = Vec::with_capacity(parts.len());
+        // A holder of the lock of a part is reclaiming the entry or still
+        // uses it: the entry is left to that holder or to a later pass.
+        let Some(locks) = lock_parts(store, parts, busy)? else {
+            skipped.insert(expired.op);
+            continue;
+        };
+        let mut moved = Vec::with_capacity(parts.len());
         for part in parts {
-            locks.push(store.lock_entry(&part.volume, part.op)?);
-            store.begin_reap(&part.volume, part.op, expired.reason)?;
+            match store.begin_reap(&part.volume, part.op, expired.reason) {
+                Ok(()) => moved.push(part),
+                // Another process reclaimed the entry after the plan was made:
+                // nothing is left to do for this part.
+                Err(error) if error.code() == ErrorCode::JournalNoop => continue,
+                Err(error) => return Err(error),
+            }
             store.hit(FailPoint::ReclaimMoved)?;
         }
-        for part in parts {
+        for part in moved {
             finish(store, part, expired.reason)?;
             bytes = bytes.saturating_add(part.bytes_held);
             touched.insert(&part.volume);
@@ -411,7 +519,7 @@ fn execute(
     for volume in touched {
         tomb::prune(store, volume, history_keep)?;
     }
-    Ok(bytes)
+    Ok(Reclaimed { bytes, skipped })
 }
 
 /// Removes what entries rolled back before their commit left behind. They
@@ -433,7 +541,7 @@ fn discard_rolled_back(
     if plan.is_empty() {
         return Ok(());
     }
-    execute(store, entries, &plan, history_keep)?;
+    execute(store, entries, &plan, history_keep, Busy::Skip)?;
     Ok(())
 }
 
@@ -453,9 +561,13 @@ fn finish(store: &dyn RetentionStore, part: &EntryFacts, reason: ExpiryReason) -
 pub(crate) fn sweep_store(store: &dyn RetentionStore) -> Result<SweepReport> {
     let mut snapshot = Snapshot::load(store)?;
     let limits = snapshot.limits();
-    let expired = snapshot.plan(&limits);
-    let bytes = snapshot.execute(store, &expired)?;
-    Ok(SweepReport { expired, bytes })
+    let mut expired = snapshot.plan(&limits);
+    let reclaimed = snapshot.execute_free(store, &expired)?;
+    expired.retain(|entry| !reclaimed.skipped.contains(&entry.op));
+    Ok(SweepReport {
+        expired,
+        bytes: reclaimed.bytes,
+    })
 }
 
 /// Releases the selected entries immediately, pinned entries included.
@@ -728,7 +840,7 @@ pub(crate) fn admit_size(
             })
             .collect();
         let history_keep = resolve_config(&store)?.config.journal.history_keep;
-        execute(&store, &entries, &plan, history_keep)?;
+        execute(&store, &entries, &plan, history_keep, Busy::Fail)?;
     }
     Ok(admission)
 }
@@ -800,6 +912,37 @@ mod tests {
                 .is_some()
         );
         assert!(sweep_store(&store).unwrap().expired.is_empty());
+    }
+
+    #[test]
+    fn the_sweep_leaves_an_entry_whose_lock_another_process_holds() {
+        let store = store();
+        store.commit("/home", 1..=32);
+        store.set_clock(40);
+        store.hold_lock(OpId(1));
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(expired(&report), [(2, ExpiryReason::Ops)]);
+        assert_eq!(report.bytes, MIB);
+        assert_eq!(store.live("/home")[0], 1);
+        assert!(
+            tomb::read(&store, &mount("/home"), OpId(1))
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_purge_of_an_entry_whose_lock_is_held_ends_with_in_use() {
+        let store = store();
+        store.commit("/home", 1..=3);
+        store.hold_lock(OpId(2));
+        let request = PurgeRequest {
+            volume: None,
+            selector: PurgeSelector::Ids(vec![OpId(2)]),
+        };
+        let error = purge_store(&store, &request).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InUse);
+        assert!(store.live("/home").contains(&2));
     }
 
     #[test]
@@ -976,6 +1119,69 @@ mod tests {
                 },
             ]
         );
+    }
+
+    fn owned(op: u64, account: &str) -> EntryFacts {
+        let mut facts = entry(op, "/home");
+        facts.account = Some(account.to_owned());
+        facts
+    }
+
+    #[test]
+    fn the_step_limit_of_one_account_does_not_expire_the_entries_of_another() {
+        let store = store();
+        store.set_account("a");
+        store.layer(ConfigLevel::User, json!({ "journal": { "max_ops": 1 } }));
+        store.add(owned(1, "b"), StepKind::Operation);
+        store.add(owned(2, "a"), StepKind::Operation);
+        store.add(owned(3, "a"), StepKind::Operation);
+        store.add(entry(4, "/home"), StepKind::Operation);
+        store.add(owned(5, "a"), StepKind::Operation);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(
+            expired(&report),
+            [
+                (2, ExpiryReason::Ops),
+                (3, ExpiryReason::Ops),
+                (4, ExpiryReason::Ops)
+            ]
+        );
+        assert_eq!(store.live("/home"), [1, 5]);
+    }
+
+    #[test]
+    fn the_age_limit_of_one_account_does_not_expire_the_entries_of_another() {
+        let store = store();
+        store.set_account("a");
+        store.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "max_ops": "unlimited", "max_age": "1h" } }),
+        );
+        store.add(owned(1, "b"), StepKind::Operation);
+        store.add(owned(2, "a"), StepKind::Operation);
+        store.set_clock(7200);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(expired(&report), [(2, ExpiryReason::Time)]);
+        assert_eq!(store.live("/home"), [1]);
+    }
+
+    #[test]
+    fn the_shared_size_budget_evicts_only_entries_of_the_account() {
+        let store = store();
+        store.set_account("a");
+        store.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "max_ops": "unlimited", "max_size": "1gib" } }),
+        );
+        let mut foreign = sized(1, "/home", GIB);
+        foreign.account = Some("b".to_owned());
+        store.add(foreign, StepKind::Operation);
+        let mut own = sized(2, "/home", GIB);
+        own.account = Some("a".to_owned());
+        store.add(own, StepKind::Operation);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(expired(&report), [(2, ExpiryReason::Size)]);
+        assert_eq!(store.live("/home"), [1]);
     }
 
     #[test]
@@ -1475,3 +1681,7 @@ mod tests {
         assert_eq!(sweep_store(&store).unwrap_err().code(), ErrorCode::Config);
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

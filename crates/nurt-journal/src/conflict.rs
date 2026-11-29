@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-journal::conflict
+// Responsibility:   Undo check: comparison of the current state of items with the journal.
+// Dependencies:     nurt_contracts, nurt_testkit, serde_json
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Undo check: comparison of the current state of items with the journal.
 //!
 //! Before an undo or redo writes anything, every item of the plan is compared
@@ -555,6 +563,16 @@ pub(crate) fn partial_error(
     }
 }
 
+/// `E_IO` for an undo or redo that the journal cannot record: the journal did
+/// not start, or it assigned no entry to the restoring operation.
+pub(crate) fn unrecorded_error() -> Error {
+    Error::new(
+        ErrorCode::Io,
+        "the journal is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
+    )
+    .with_problem("journal_unavailable")
+}
+
 /// `E_ROLLBACK_FAILED` listing the items that were not restored.
 pub(crate) fn rollback_failed_error(failed: &[TargetPath]) -> Error {
     Error::new(
@@ -873,7 +891,7 @@ mod tests {
     fn addresses_are_shown_to_the_language_as_paths_and_provider_keys() {
         assert_eq!(
             display_path(&TargetPath::Fs(abs("/home/użytkownik/zażółć.txt"))),
-            "/home/użytkownik/zażółć.txt"
+            nurt_testkit::paths::abs("/home/użytkownik/zażółć.txt")
         );
         let key = |segments: &[&str], value: Option<&str>| {
             TargetPath::Provider(ProviderKey {
@@ -1104,3 +1122,7 @@ mod tests {
         });
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

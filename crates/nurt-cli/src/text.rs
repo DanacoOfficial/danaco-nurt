@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-cli::text
+// Responsibility:   Fixed texts of the program: version lines, banner and help introduction.
+// Dependencies:     nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Fixed texts of the program: version lines, banner and help introduction.
 //!
 //! The version comes from the package metadata. The commit and the date of
@@ -58,6 +66,8 @@ pub fn usage() -> String {
          \x20 exec, script, repl, check, fmt, ast, schema, catalog, help,\n\
          \x20 history, undo, redo, serve, mcp, lsp, migrate, service, journal,\n\
          \x20 ext, doctor, version\n\n\
+         Program file:\n\
+         \x20 nurt run <FILE.nurt> [name: value | flag ...]\n\n\
          Options of a program:\n\
          \x20 --variant a|b|c       notation variant of the program\n\
          \x20 --preview             compute the effect without applying it\n\
@@ -66,6 +76,8 @@ pub fn usage() -> String {
          \x20 --limit N             records per page\n\
          \x20 --cursor C            read a further page of an earlier result\n\
          \x20 --verbosity V         quiet, normal or detailed\n\
+         \x20 --privilege P         account, elevated or auto\n\
+         \x20 --as-user NAME        run as another account (Linux and macOS)\n\
          \x20 -V, --version         print the version\n\
          \x20 -h, --help            print this help",
         product::help_summary()
@@ -85,6 +97,8 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
             "[--limit N]",
             "[--cursor C]",
             "[--verbosity V]",
+            "[--privilege P]",
+            "[--as-user NAME]",
             "<program>",
         ],
     ),
@@ -97,6 +111,8 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
             "[--json | --format F]",
             "[--limit N]",
             "[--verbosity V]",
+            "[--privilege P]",
+            "[--as-user NAME]",
         ],
     ),
     ("repl", "Start an interactive session.", &[]),
@@ -189,6 +205,40 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
     ),
 ];
 
+const NOT_UTF16: &str = "the file is not valid UTF-16";
+const NOT_TEXT: &str = "the file is neither UTF-8 nor UTF-16 with a byte order mark";
+
+/// The text of a file: UTF-8, or UTF-16 with a byte order mark, which is how
+/// Windows PowerShell and the redirection of its output write a file.
+///
+/// # Errors
+///
+/// Returns the reason when the bytes are neither of the two.
+pub fn decode_file(bytes: &[u8]) -> Result<String, String> {
+    let utf16 = |pairs: &[u8], big_endian: bool| {
+        let units: Vec<u16> = pairs
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| {
+                if big_endian {
+                    u16::from_be_bytes(*pair)
+                } else {
+                    u16::from_le_bytes(*pair)
+                }
+            })
+            .collect();
+        String::from_utf16(&units).map_err(|_| NOT_UTF16.to_owned())
+    };
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, false),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, true),
+        _ => std::str::from_utf8(bytes)
+            .map(str::to_owned)
+            .map_err(|_| NOT_TEXT.to_owned()),
+    }
+}
+
 /// Output of `nurt <subcommand> --help`; `None` for a name that is not a
 /// subcommand.
 #[must_use]
@@ -261,8 +311,10 @@ mod tests {
     #[test]
     fn banner_carries_the_version_and_a_hint() {
         let banner = banner();
-        assert!(banner.contains(&format!("Danaco Nurt {VERSION}")));
-        assert!(banner.ends_with("Type 'help' to get started."));
+        assert!(banner.contains("Danaco Nurt"));
+        assert!(banner.contains(&format!("nurt {VERSION}")));
+        assert!(banner.contains("Type 'help' to get started."));
+        assert!(banner.contains("All rights reserved."));
     }
 
     #[test]
@@ -273,15 +325,33 @@ mod tests {
     }
 
     #[test]
+    fn a_file_is_read_as_utf8_or_as_utf16_with_a_byte_order_mark() {
+        assert_eq!(decode_file(b"echo 1\n").unwrap(), "echo 1\n");
+        let little: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain("a\u{105}".encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        assert_eq!(decode_file(&little).unwrap(), "a\u{105}");
+        let big: Vec<u8> = [0xFE, 0xFF]
+            .into_iter()
+            .chain("a\u{105}".encode_utf16().flat_map(u16::to_be_bytes))
+            .collect();
+        assert_eq!(decode_file(&big).unwrap(), "a\u{105}");
+        assert_eq!(decode_file(&[0x61, 0x00, 0xFF]), Err(NOT_TEXT.to_owned()));
+        assert_eq!(
+            decode_file(&[0xFF, 0xFE, 0x00, 0xD8]),
+            Err(NOT_UTF16.to_owned())
+        );
+    }
+
+    #[test]
     fn product_lines_are_ascii() {
-        for text in [
-            short_version(),
-            full_version(),
-            banner(),
-            help_intro(),
-            usage(),
-        ] {
+        for text in [short_version(), full_version(), help_intro(), usage()] {
             assert!(text.is_ascii());
         }
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

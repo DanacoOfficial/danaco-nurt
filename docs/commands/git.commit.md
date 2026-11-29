@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/git.commit.md -->
+<!-- Responsibility:   Documents git.commit. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.commit
 
@@ -135,7 +142,7 @@ commit short_id: 3f2a9c1 subject: "feat: add the parser" refs: [main]
 Commit two files only, leaving other staged changes in the index.
 
 ```nurt example
-git.commit "/home/user/repo" message: "fix: handle empty input" paths: ["src/parse.rs", "tests/parse.rs"]
+git.commit "/home/user/repo" message: "fix: handle empty input" paths: ["/home/user/repo/src/parse.rs", "/home/user/repo/tests/parse.rs"]
 ```
 
 Add a co-author trailer to the staged changes and skip the hooks.
@@ -171,3 +178,7 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 ## Related
 
 `git.status`, `git.stage`, `git.review`, `git.log`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

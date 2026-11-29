@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/git.log.md -->
+<!-- Responsibility:   Documents git.log. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.log
 
@@ -126,13 +133,21 @@ git.log "/home/user/repo" path: "/home/user/repo/src/io.rs" follow: true pickaxe
 Count the commits of the last 30 days per Conventional Commits type.
 
 ```nurt example
-git.log "/home/user/repo" since: now - 30d count: 1000 group_by: type
+git.log "/home/user/repo" since: ago(30d) count: 1000 group_by: type
 ```
 
 List the history of one function.
 
 ```nurt example
 git.log "/home/user/repo" path: "/home/user/repo/src/lib.rs" symbol: "parse_header"
+```
+
+A response that leaves records out ends with the hint "more: next" and carries the field
+`continuation`; the command `next` returns the next part without running the
+command again.
+
+```text
+matched 900  shown 50  more: next
 ```
 
 ## Errors
@@ -154,3 +169,7 @@ git.log "/home/user/repo" path: "/home/user/repo/src/lib.rs" symbol: "parse_head
 ## Related
 
 `git.show`, `git.blame`, `git.diff`, `git.branch`, `git.tag`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

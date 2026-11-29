@@ -5,6 +5,13 @@ title: Files and directories
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/cookbook/files-and-directories.md -->
+<!-- Responsibility:   Documents Files and directories. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Files and directories
 
 ## Remove a directory
@@ -184,7 +191,7 @@ du -h --max-depth=2 /home/user/app
 Compute the hash of every file of a directory and keep the groups that share a hash.
 
 ```nurt example
-find "/home/user/photos" |> hash |> group by: sha256
+find "/home/user/photos" |> hash |> group by: hash
 ```
 
 ```text expected
@@ -284,7 +291,7 @@ find /home/user/app/src -type f -mtime -1
 Find the files whose path resembles a name.
 
 ```nurt example
-find "/home/user/app" fuzzy: "readme" exclude_preset: ["vcs", "deps"]
+find "/home/user/app" fuzzy: "readme" exclude_preset: [vcs, deps]
 ```
 
 ```text expected
@@ -442,3 +449,7 @@ hunk
 ```bash
 diff -w -U 1 /home/user/a.txt /home/user/b.txt
 ```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

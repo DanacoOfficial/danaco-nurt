@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-cli::doctor
+// Responsibility:   The `doctor` subcommand: a table of checks of the installation.
+// Dependencies:     comfy_table, nurt_contracts, nurt_core
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! The `doctor` subcommand: a table of checks of the installation.
 
 use comfy_table::{Table, presets};
@@ -150,7 +158,18 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
             info.services.join(", ")
         },
     ));
-    checks.push(component("journal", engine.space(None).map(|_| ())));
+    checks.push(match engine.journal_problem() {
+        Some(problem) => {
+            let mut detail = format!("the journal did not start: {problem}");
+            let causes = crate::repl::recovery_causes(problem);
+            if !causes.is_empty() {
+                detail.push_str("; causes: ");
+                detail.push_str(&causes.join("; "));
+            }
+            check("journal", Verdict::Unavailable, detail)
+        }
+        None => component("journal", engine.space(None).map(|_| ())),
+    });
     checks.push(component(
         "language front end",
         engine.describe("core", None).map(|_| ()),
@@ -288,3 +307,7 @@ mod tests {
         );
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,14 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           bench/protocol/PROTOCOL.md -->
+<!-- Responsibility:   Documents nurt-bench protocol. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # nurt-bench protocol
 
 Protocol version 1.0.0. This document defines how `nurt-bench` compares
@@ -99,10 +107,11 @@ A tool result longer than `max_tool_output_chars` of
 [`protocol.toml`](protocol.toml) keeps its first and last halves and names
 the number of omitted characters. The limit is the same in every condition.
 
-In the condition `nurt-groups` every program is first sent to `check`. For
-each group named in the result that was not shown before, the description
-returned by `describe` is appended to the tool result after the line
-`[description of the group <name>]`.
+In the condition `nurt-groups` every program is first sent to `check`. The
+result holds the bound tree; a stage of a command outside the core is named
+`<group>.<command>`. For each such group that was not shown before, the
+description returned by `describe` is appended to the tool result after the
+line `[description of the group <name>]`.
 
 ## 4. Execution of a task
 
@@ -352,3 +361,7 @@ The protocol version is `version` of [`protocol.toml`](protocol.toml) and is
 recorded in every run. A change of the system message, of a tool definition,
 of the limits or of the analysis methods changes the version; results of
 different versions are not pooled.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

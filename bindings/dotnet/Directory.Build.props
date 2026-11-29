@@ -1,3 +1,14 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           bindings/dotnet/Directory.Build.props -->
+<!-- Responsibility:   Source file bindings/dotnet/Directory.Build.props. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 <Project>
   <PropertyGroup>
     <LangVersion>12.0</LangVersion>
@@ -12,10 +23,14 @@
     <Company>Danaco Holding Group Sp. z o.o.</Company>
     <Product>Danaco Nurt</Product>
     <Copyright>Copyright 2026 Danaco Holding Group Sp. z o.o.</Copyright>
-    <Version Condition="'$(Version)' == ''">0.1.1</Version>
+    <Version Condition="'$(Version)' == ''">0.1.3</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

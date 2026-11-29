@@ -1,13 +1,21 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-report::text
+// Responsibility:   Renderer of the text format.
+// Dependencies:     nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Renderer of the text format.
 
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
 use nurt_contracts::record::Change;
-use nurt_contracts::report::{RecordsPage, Report, ReportStatus, Severity};
-use nurt_contracts::value::{Record, RecordKind};
+use nurt_contracts::report::{Correction, RecordsPage, Report, ReportStatus, Severity};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, change_marker,
@@ -26,22 +34,47 @@ const INDENT: &str = "  ";
 const OUTPUT_HEAD_LINES: usize = 10;
 const OUTPUT_TAIL_LINES: usize = 10;
 
-/// Renders a shaped report as text.
-pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
-    let report = &shaped.report;
-    let mut out = Lines::new();
-    if !report.corrections.is_empty() {
-        out.plain(format!("corrected: {}", report.corrections.len()));
+/// Rule of the correction that resolves a relative path against the call
+/// parameter `base`.
+const BASE_RESOLUTION_RULE: &str = "L23";
+
+/// Corrections that the text shows. The resolution of a relative path
+/// against `base` is what the caller asked for, and the records name
+/// absolute paths, so its corrections are shown in the detailed text only.
+fn shown_corrections(report: &Report, verbosity: Verbosity) -> Vec<&Correction> {
+    report
+        .corrections
+        .iter()
+        .filter(|correction| {
+            verbosity == Verbosity::Detailed || correction.rule != BASE_RESOLUTION_RULE
+        })
+        .collect()
+}
+
+/// Writes the corrections and the program that ran. The program is left out
+/// when the report has corrections and the text shows none of them.
+fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+    let shown = shown_corrections(report, verbosity);
+    if !shown.is_empty() {
+        out.plain(format!("corrected: {}", shown.len()));
     }
-    for correction in &report.corrections {
+    for correction in &shown {
         out.plain(format!(
             "{INDENT}{}",
             single_line(&correction_line(correction))
         ));
     }
-    if let Some(ran) = &report.ran {
+    let all_left_out = shown.is_empty() && !report.corrections.is_empty();
+    if let Some(ran) = report.ran.as_ref().filter(|_| !all_left_out) {
         out.plain(format!("ran: {ran}"));
     }
+}
+
+/// Renders a shaped report as text.
+pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
+    let report = &shaped.report;
+    let mut out = Lines::new();
+    corrections(&mut out, report, options.verbosity);
     header(&mut out, report);
     targets(&mut out, report);
     exec_block(&mut out, report, options);
@@ -68,6 +101,11 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         && let Some(cursor) = &report.next_cursor
     {
         out.plain(single_line(&format!("next cursor {cursor}")));
+    }
+    if report.records.is_none()
+        && let Some(continuation) = report.continuation.as_ref().filter(|c| c.has_more())
+    {
+        out.plain(continuation.more_text());
     }
     if let Some(path) = &report.result_file {
         out.plain(single_line(&format!("result file {path}")));
@@ -129,8 +167,13 @@ fn read_summary(page: &RecordsPage, report: &Report) -> String {
         parts.push(format!("matched {}", format_count(matched)));
     }
     parts.push(format!("shown {}", format_count(page.rows.len() as u64)));
-    if let Some(cursor) = &report.next_cursor {
+    if report.continuation.is_none()
+        && let Some(cursor) = &report.next_cursor
+    {
         parts.push(format!("next cursor {cursor}"));
+    }
+    if let Some(continuation) = report.continuation.as_ref().filter(|c| c.has_more()) {
+        parts.push(continuation.more_text());
     }
     parts.join(SEPARATOR)
 }
@@ -314,6 +357,11 @@ fn job_block(out: &mut Lines, report: &Report) {
 /// Columns of the table of a record type in the text view, in order. The
 /// other fields of the records stay in the JSON form and appear in the text
 /// with verbosity `detailed` or when the request names the `fields`.
+///
+/// The content of a file, its lines and the items of a document show what
+/// was read: the fields that describe the file (`etag`, `encoding`, `bom`,
+/// `line_ending`, byte ranges) are left to those two requests, because they
+/// are several times longer than a short content.
 fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
     match kind {
         RecordKind::Operation => Some(&[
@@ -321,8 +369,135 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         ]),
         RecordKind::Match => Some(&["path", "no", "column", "text", "count"]),
         RecordKind::Response => Some(&["url", "status", "bytes", "content_type", "elapsed"]),
+        RecordKind::Content => Some(&["path", "text", "lines", "size"]),
+        RecordKind::Line => Some(&["path", "no", "text"]),
+        RecordKind::Item => Some(&["path", "key", "value", "value_type", "line"]),
         _ => None,
     }
+}
+
+/// Field that every row must have for the default columns of its record type
+/// to apply. A record of the type without it (the content of an image or of
+/// a binary file has no `text`) keeps all its fields.
+fn required_column(kind: RecordKind) -> Option<&'static str> {
+    match kind {
+        RecordKind::Content | RecordKind::Line => Some("text"),
+        RecordKind::Item => Some("value"),
+        _ => None,
+    }
+}
+
+/// Name of the column that is written once above a table when all its rows
+/// have the same value in it.
+const SHARED_COLUMN: &str = "path";
+
+/// The value of [`SHARED_COLUMN`] when the table has it, has other columns
+/// and at least two rows, and every row holds the same value in it.
+fn shared_path(rows: &[Record], names: &[&str]) -> Option<String> {
+    if rows.len() < 2 || names.len() < 2 || !names.contains(&SHARED_COLUMN) {
+        return None;
+    }
+    let first = rows.first()?.get(SHARED_COLUMN).map(value_text)?;
+    let shared = !first.is_empty()
+        && rows
+            .iter()
+            .all(|row| row.get(SHARED_COLUMN).map(value_text).as_deref() == Some(first.as_str()));
+    shared.then_some(first)
+}
+
+/// Name of the only field of a record that holds one value, such as the
+/// answer of `help`.
+const VALUE_COLUMN: &str = "value";
+
+/// The text of a table that is one row with the one column
+/// [`VALUE_COLUMN`] holding a text. Such a text is written as its own lines,
+/// without the column name: a text of several lines in one table cell would
+/// be one long line with escape sequences in place of the line breaks.
+fn single_text<'a>(rows: &'a [Record], names: &[&str]) -> Option<&'a str> {
+    let [row] = rows else {
+        return None;
+    };
+    if names != [VALUE_COLUMN] {
+        return None;
+    }
+    match row.get(VALUE_COLUMN) {
+        Some(Value::Text(text)) => Some(text.as_str()),
+        _ => None,
+    }
+}
+
+/// Kind of the report of a program whose source is `read`. The caller of such
+/// a program named the file, so the text does not repeat its path.
+const READ_KIND: &str = "read";
+
+/// Name of the field of a content that holds what was read.
+const TEXT_COLUMN: &str = "text";
+
+/// Line written after a content that does not end with a line ending.
+const NO_LINE_ENDING: &str = "[no line ending at the end]";
+
+/// Line written in place of a content of no characters.
+const EMPTY_CONTENT: &str = "[empty]";
+
+/// The only row of a table of the record type `content` and its text. The
+/// content of one file is written as its own lines, without a table: the
+/// table would hold the whole content in one cell, with escape sequences in
+/// place of the line breaks, next to the path that the caller gave.
+fn single_content(page: &RecordsPage) -> Option<(&Record, &str)> {
+    let [row] = page.rows.as_slice() else {
+        return None;
+    };
+    if page.record_type != RecordKind::Content {
+        return None;
+    }
+    match row.get(TEXT_COLUMN) {
+        Some(Value::Text(text)) => Some((row, text.as_str())),
+        _ => None,
+    }
+}
+
+/// Writes a content as its lines. A content of no characters and a content
+/// without a line ending at its end are marked, because the lines alone show
+/// neither.
+fn content_lines(out: &mut Lines, text: &str) {
+    if text.is_empty() {
+        out.plain(EMPTY_CONTENT);
+        return;
+    }
+    for line in text.lines() {
+        out.plain(visible_controls(line));
+    }
+    if !text.ends_with(['\n', '\r']) {
+        out.plain(NO_LINE_ENDING);
+    }
+}
+
+/// Most columns of a table of one row. One record with more fields is
+/// written as one line per field: its table would be two long lines, the
+/// names and the values, and the first part of a shortened response would
+/// hold the names alone.
+const RECORD_TABLE_COLUMNS: usize = 8;
+
+/// The fields of the only row as pairs of name and value, when the row has
+/// more than [`RECORD_TABLE_COLUMNS`] fields to show.
+fn single_record(rows: &[Record], names: &[&str]) -> Option<Vec<Vec<String>>> {
+    let [row] = rows else {
+        return None;
+    };
+    if names.len() <= RECORD_TABLE_COLUMNS {
+        return None;
+    }
+    Some(
+        names
+            .iter()
+            .map(|name| {
+                vec![
+                    (*name).to_owned(),
+                    row.get(name).map(value_text).unwrap_or_default(),
+                ]
+            })
+            .collect(),
+    )
 }
 
 fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
@@ -349,7 +524,10 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
             }
         }
     }
-    let narrowed = options.fields.is_none() && options.verbosity != Verbosity::Detailed;
+    let narrowed = options.fields.is_none()
+        && options.verbosity != Verbosity::Detailed
+        && required_column(page.record_type)
+            .is_none_or(|column| page.rows.iter().all(|row| row.get(column).is_some()));
     if narrowed && let Some(columns) = default_columns(page.record_type) {
         let kept: Vec<&str> = columns
             .iter()
@@ -359,6 +537,32 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         if !kept.is_empty() {
             names = kept;
         }
+    }
+    if narrowed && let Some((row, text)) = single_content(page) {
+        if report.kind != READ_KIND
+            && let Some(path) = row.get(SHARED_COLUMN)
+        {
+            out.plain(single_line(&format!(
+                "{SHARED_COLUMN}  {}",
+                value_text(path)
+            )));
+        }
+        content_lines(out, text);
+        return;
+    }
+    if let Some(text) = single_text(&page.rows, &names) {
+        for line in text.lines() {
+            out.plain(visible_controls(line));
+        }
+        return;
+    }
+    if let Some(fields) = single_record(&page.rows, &names) {
+        out.table("", &fields);
+        return;
+    }
+    if let Some(path) = shared_path(&page.rows, &names) {
+        out.plain(single_line(&format!("{SHARED_COLUMN}  {path}")));
+        names.retain(|name| *name != SHARED_COLUMN);
     }
     let mut table = vec![
         names
@@ -505,3 +709,7 @@ fn error_lines(out: &mut Lines, error: &Error, indent: &str, label: &str) {
         error_lines(out, cause, &format!("{indent}{INDENT}"), "cause");
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

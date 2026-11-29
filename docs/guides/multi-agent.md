@@ -6,6 +6,13 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/guides/multi-agent.md -->
+<!-- Responsibility:   Documents multi-agent. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # multi-agent
 
@@ -22,7 +29,7 @@ info "/srv/app/config.toml"
 The parameter `if_match` makes the check explicit: the change is applied only when the file has the given `etag`. `write`, `replace`, `insert`, `edit`, `set` and `patch` accept it. Without `if_match` the check uses the state that the same call read.
 
 ```nurt
-write "/srv/app/config.toml" "mode = 1\n" if_match: "a41f9c"
+write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "a41f9c"
 ```
 
 ## Stale content
@@ -44,3 +51,7 @@ The call parameter `session` names the session of a call. The journal records th
 ```nurt
 history limit: 20
 ```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

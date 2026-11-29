@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/git.merge.md -->
+<!-- Responsibility:   Documents git.merge. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.merge
 
@@ -114,7 +121,7 @@ git.merge "/home/user/project" branch: "release/1.4" fast_forward: never message
 Conclude a merge after the conflicts were resolved and staged.
 
 ```nurt example
-git.stage "/home/user/project" action: add paths: ["src/main.rs"]
+git.stage "/home/user/project" action: add paths: ["/home/user/project/src/main.rs"]
 git.merge "/home/user/project" action: continue
 ```
 
@@ -140,3 +147,7 @@ git.merge "/home/user/project" action: abort
 
 `git.status`, `git.stage`, `git.commit`, `git.rebase`, `git.pull`,
 `git.stash`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

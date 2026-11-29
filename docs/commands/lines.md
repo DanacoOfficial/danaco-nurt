@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/lines.md -->
+<!-- Responsibility:   Documents lines. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # lines
 
@@ -25,6 +32,13 @@ encodings such as Windows-1250 are decoded. The stage form reads the files of
 input `entry` records and the text of input `content` records; directory
 entries are passed over, and binary files are skipped and counted (notable
 `binary_skipped`).
+
+The text of the response has the columns `no` and `text`, with the path of
+the file once above the table (`path  /srv/app/notes.txt`); lines of several
+files keep the column `path`. The other fields of a `line` record
+(`line_ending`, `etag`, `start`, `end`, `encoding`) are part of the record in
+the format `json` and appear in the text with `verbosity: detailed` or when
+the call parameter `fields` names them.
 
 A line ends at a line feed, which may be preceded by a carriage return; a
 text with carriage returns and no line feed is split at the carriage
@@ -71,29 +85,37 @@ out for `content` records that hold a range of lines.
 Show the second and third line of a file.
 
 ```nurt example
-lines "notes.txt" 2..3
+lines "/home/user/app/notes.txt" 2..3
 ```
 
 ```text expected
-notes.txt:2: beta
-notes.txt:3: gamma
+/home/user/app/notes.txt:2: beta
+/home/user/app/notes.txt:3: gamma
 ```
 
 Split the lines read by `read`, keeping the line numbers of the file.
 
 ```nurt example
-read "notes.txt" lines: 3..4 |> lines
+read "/home/user/app/notes.txt" lines: 3..4 |> lines
 ```
 
 ```text expected
-notes.txt:3: gamma
-notes.txt:4: delta
+/home/user/app/notes.txt:3: gamma
+/home/user/app/notes.txt:4: delta
 ```
 
 Show the first line of every text file found.
 
 ```nurt example
-find "." glob: "*.txt" |> lines 1
+find "/home/user/app" glob: "*.txt" |> lines 1
+```
+
+A response that leaves lines out ends with the hint "more: next" and carries the field
+`continuation`; the command `next` returns the next part without running the
+command again.
+
+```text
+shown 50  more: next
 ```
 
 ## Errors
@@ -112,3 +134,7 @@ find "." glob: "*.txt" |> lines 1
 ## Related
 
 `read`, `search`, `replace`, `insert`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-space::measure
+// Responsibility:   Free space measurement.
+// Dependencies:     nurt_contracts, nurt_fs
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Free space measurement.
 //!
 //! Free space `F` is what ordinary programs see: the bytes available to the
@@ -163,44 +171,6 @@ pub(crate) mod testing {
         }
     }
 
-    /// Clock backed by the real monotonic clock, for timing measurements.
-    #[derive(Debug)]
-    pub(crate) struct RealClock {
-        origin: std::time::Instant,
-    }
-
-    impl RealClock {
-        pub(crate) fn new() -> Self {
-            Self {
-                origin: std::time::Instant::now(),
-            }
-        }
-    }
-
-    impl Clock for RealClock {
-        fn now(&self) -> WallTime {
-            WallTime(i128::try_from(self.origin.elapsed().as_nanos()).unwrap_or(i128::MAX))
-        }
-
-        fn monotonic(&self) -> Duration {
-            self.origin.elapsed()
-        }
-
-        fn stamp(&self) -> ClockStamp {
-            ClockStamp {
-                wall: self.now(),
-                boot: BootId("test".to_owned()),
-                since_boot_with_suspend: self.monotonic(),
-                since_boot_active: self.monotonic(),
-            }
-        }
-
-        fn sleep(&self, duration: Duration, _cancel: &CancelToken) -> Result<(), CancelReason> {
-            std::thread::sleep(duration);
-            Ok(())
-        }
-    }
-
     /// Fault registry that applies one action at one point.
     #[derive(Debug)]
     pub(crate) struct OneFault {
@@ -266,7 +236,7 @@ pub(crate) mod testing {
     }
 
     pub(crate) fn path(text: &str) -> AbsPath {
-        AbsPath::new(Path::new("/").join(text)).expect("absolute test path")
+        AbsPath::for_test(&format!("/{text}"))
     }
 
     pub(crate) fn volume_id() -> VolumeId {
@@ -627,11 +597,7 @@ pub(crate) mod testing {
                     state.nodes.insert(new, node);
                 }
             }
-            state.log.push(format!(
-                "rename {} {}",
-                from.as_path().display(),
-                to.as_path().display()
-            ));
+            state.log.push(format!("rename {} {}", from, to));
             Ok(())
         }
 
@@ -673,9 +639,7 @@ pub(crate) mod testing {
                 Some(node) => {
                     state.nodes.remove(path.as_path());
                     self.release(&mut state, node.size);
-                    state
-                        .log
-                        .push(format!("remove_file {}", path.as_path().display()));
+                    state.log.push(format!("remove_file {}", path));
                     drop(state);
                     self.charge_file();
                     Ok(())
@@ -722,9 +686,7 @@ pub(crate) mod testing {
                 }
             }
             state.tree_parallelism.push(parallelism);
-            state
-                .log
-                .push(format!("remove_tree {}", path.as_path().display()));
+            state.log.push(format!("remove_tree {}", path));
             drop(state);
             for _ in 0..removed.files {
                 self.charge_file();
@@ -784,9 +746,7 @@ pub(crate) mod testing {
         }
 
         fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
-            self.state()
-                .log
-                .push(format!("sync_dir {}", dir.as_path().display()));
+            self.state().log.push(format!("sync_dir {}", dir));
             Ok(())
         }
 
@@ -995,3 +955,7 @@ mod tests {
         assert!(result.is_err());
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,14 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           packaging/tests/support.py
+# Responsibility:   Script support.py.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.2, 2026-11-28
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
 """Shared helpers of the packaging tests.
 
 The tests use a mock release artifact: a directory laid out like a release
@@ -20,6 +28,15 @@ from pathlib import Path
 PACKAGING = Path(__file__).resolve().parent.parent
 VERSION = "0.1.0"
 PRODUCT_SOURCE = PACKAGING.parent / "crates" / "nurt-contracts" / "src" / "product.rs"
+
+# Header fields of a workflow that name the path of the file itself. The copies
+# of a workflow in packaging/ci and .github/workflows differ in these fields only.
+PATH_FIELDS = ("# Module:", "# Responsibility:")
+
+
+def without_path_fields(text):
+    """Return the lines of a workflow without the header fields that name its own path."""
+    return [line for line in text.splitlines() if not line.startswith(PATH_FIELDS)]
 
 MOCK_EXECUTABLE = """#!/bin/sh
 if [ "$1" = version ]; then
@@ -156,3 +173,7 @@ def clean_environment(**extra):
     env = {key: value for key, value in os.environ.items() if not key.startswith("NURT_")}
     env.update(extra)
     return env
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

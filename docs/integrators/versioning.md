@@ -1,6 +1,14 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/integrators/versioning.md -->
+<!-- Responsibility:   Documents Versions and compatibility. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # Versions and compatibility
 
 | Item | Version form | Rule |
@@ -26,14 +34,18 @@ The first request of a session is `initialize`; the result lists the protocol, t
 ```json
 {
   "protocol": "nurt-rpc/1",
-  "version": "1.0.0",
+  "version": "0.1.3",
   "abi": 65536,
-  "language": "1.0",
-  "ast": "1.0",
+  "language": null,
+  "ast": "1.1",
   "report": "1.0",
-  "catalog_rev": "1.0",
+  "catalog_rev": null,
   "features": ["events", "preview"],
   "groups": ["core"],
-  "limits": {"max_inflight": 4, "max_message_bytes": 16777216}
+  "limits": {"max_inflight": 16, "max_message_bytes": 16777216}
 }
 ```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

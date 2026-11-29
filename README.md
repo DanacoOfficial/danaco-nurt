@@ -1,6 +1,18 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           README.md -->
+<!-- Responsibility:   Documents Danaco Nurt. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/svg/lockup-horizontal-color-dark.svg">
+  <img src="branding/svg/lockup-horizontal-color-light.svg" alt="Danaco Nurt" width="360">
+</picture>
 
 # Danaco Nurt
 
@@ -15,12 +27,15 @@ structured report of its effects.
 
 ## Status
 
-Version 0.1.0 is the first release. The language front end, the engine, the
-command catalog, the undo journal, the command line program, the Model Context
-Protocol server, the language server and the C interface are implemented and
-work together. The release is not stable: the language, the syntax tree, the
-command catalog, the report format and the library interfaces may change
-between 0.x versions. The known limitations are listed in the
+The current version is 0.1.3; the first release was 0.1.0. The language front
+end, the engine, the command catalog, the undo journal, the command line
+program, the Model Context Protocol server, the language server and the C
+interface are implemented and work together. Release 0.1.3 provides archives
+for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
+aarch64); there is no macOS archive, and macOS is built from source. The
+release is not stable: the language, the syntax tree, the command catalog, the
+report format and the library interfaces may change between 0.x versions. The
+changes of each release and the known issues are listed in the
 [changelog](CHANGELOG.md).
 
 ## Design
@@ -68,7 +83,7 @@ Requirements:
 Build:
 
 ```sh
-git clone https://github.com/DanacoOfficial/nurt.git
+git clone https://github.com/DanacoOfficial/danaco-nurt.git
 cd nurt
 cargo build --release --locked
 ```
@@ -113,3 +128,7 @@ customary description of the origin of the product; see
 [docs/conventions/naming.md](docs/conventions/naming.md).
 
 Copyright 2026 Danaco Holding Group Sp. z o.o.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

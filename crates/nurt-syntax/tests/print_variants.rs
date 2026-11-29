@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-syntax/tests/print_variants.rs
+// Responsibility:   Printing of the reference tasks in variants B and C and naming of positional arguments.
+// Dependencies:     nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Printing of the reference tasks in variants B and C and naming of
 //! positional arguments.
 //!
@@ -82,7 +90,12 @@ impl PositionalNames for TaskCatalog {
 }
 
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    Path::new(
+        std::env::var("CARGO_MANIFEST_DIR")
+            .as_deref()
+            .unwrap_or(env!("CARGO_MANIFEST_DIR")),
+    )
+    .join("../..")
 }
 
 /// Golden files of the reference tasks named `task-NN-name<suffix>`, where
@@ -459,6 +472,32 @@ fn naming_reaches_let_values_and_nested_expressions() {
 }
 
 #[test]
+fn naming_reaches_the_conditions_and_sources_of_constructs() {
+    let text = concat!(
+        "when (find \"/srv\" |> first 1).count > 0 {\n",
+        "    find \"/srv/a\" |> first 2\n",
+        "}\n",
+        "while (find \"/srv\" |> first 3).count > 0 {\n",
+        "    find \"/srv/b\" |> first 4\n",
+        "}\n",
+        "each (find \"/srv\" |> first 5) as item {\n",
+        "    find \"/srv/c\" |> first 6\n",
+        "}\n",
+    );
+    let document =
+        parse::parse(text, Variant::A, &ParseOptions::default()).expect("variant A text parses");
+    let named = print::name_positional(&document, &TaskCatalog).expect("every argument is named");
+    let printed = print::try_print(&named, Variant::C).expect("the named tree prints");
+    for count in 1..=6 {
+        assert!(
+            printed.contains(&format!("first count={count}")),
+            "{count}: {printed}"
+        );
+    }
+    assert_eq!(printed.matches("find path=").count(), 6, "{printed}");
+}
+
+#[test]
 fn naming_reports_nesting_beyond_the_limit() {
     let mut value = Expr::Int { v: 1, span: None };
     for _ in 0..=MAX_NESTING_DEPTH {
@@ -746,3 +785,7 @@ fn surplus_arguments_without_a_repeated_parameter_have_no_name() {
         "{error:?}"
     );
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

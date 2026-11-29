@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-fs::macos::sys
+// Responsibility:   System calls of the macOS back end.
+// Dependencies:     backend, nurt_contracts, rustix
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! System calls of the macOS back end.
 
 mod backend;
@@ -98,6 +106,48 @@ fn retry_io<T>(mut call: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     }
 }
 
+/// Basic metadata of the entry `name` of the directory `dir`; a symbolic link
+/// in the last component is reported, not followed.
+pub(crate) fn entry_meta(
+    dir: std::os::fd::BorrowedFd<'_>,
+    name: &std::ffi::OsStr,
+    op: &str,
+    report: &Path,
+) -> FsResult<nurt_contracts::fs::FileMeta> {
+    retry(|| rustix::fs::statat(dir, name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW))
+        .map(|stat| metadata::file_meta(&stat))
+        .map_err(|errno| sys_error(errno, ErrnoContext::Plain, op, report))
+}
+
+/// Basic metadata of an open entry.
+pub(crate) fn fd_meta(
+    fd: std::os::fd::BorrowedFd<'_>,
+    op: &str,
+    report: &Path,
+) -> FsResult<nurt_contracts::fs::FileMeta> {
+    metadata::stat_fd(fd, op, report).map(|stat| metadata::file_meta(&stat))
+}
+
+/// Applies a metadata change to an open file or directory; the first refused
+/// element fails the call.
+pub(crate) fn set_meta_file(
+    file: &std::fs::File,
+    change: &nurt_contracts::fs::MetaChange,
+    report: &Path,
+) -> FsResult<()> {
+    metadata::apply_change(file, change, report)
+}
+
+/// Applies complete metadata to an open file or directory and reports every
+/// element that could not be applied.
+pub(crate) fn restore_meta_file(
+    file: &std::fs::File,
+    meta: &nurt_contracts::fs::ExtendedMeta,
+    report: &Path,
+) -> FsResult<nurt_contracts::fs::MetaTransferReport> {
+    metadata::apply_extended(file, meta, report)
+}
+
 fn sys_error(errno: Errno, context: ErrnoContext, op: &str, path: &Path) -> FsError {
     errno_error(errno.raw_os_error(), context, op, Some(path))
 }
@@ -116,3 +166,7 @@ fn c_path(path: &Path, op: &str) -> FsResult<CString> {
     CString::new(path.as_os_str().as_bytes())
         .map_err(|_| FsError::new(FsErrorKind::InvalidPath, op, Some(path)))
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

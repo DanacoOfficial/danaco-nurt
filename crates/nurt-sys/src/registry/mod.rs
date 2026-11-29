@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-sys::registry
+// Responsibility:   Windows registry provider.
+// Dependencies:     nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Windows registry provider.
 //!
 //! The provider serves paths of the form `registry:/<root>/<key>/…/<name>`:
@@ -558,10 +566,18 @@ impl RegistryProvider {
         Ok(None)
     }
 
+    /// Creates the keys of the path that do not exist.
+    ///
+    /// A key that exists is left alone: creating it again would ask its
+    /// parent for the right to create subkeys, which the account may lack on
+    /// a key it only passes through.
     fn ensure_keys(&self, key: &KeyPath) -> FsResult<()> {
         for depth in 1..=key.keys().len() {
-            self.api
-                .create_key(self.view, &key.prefix(depth), "", false)?;
+            let prefix = key.prefix(depth);
+            if matches!(self.key_exists(&prefix), Ok(true)) {
+                continue;
+            }
+            self.api.create_key(self.view, &prefix, "", false)?;
         }
         Ok(())
     }
@@ -898,3 +914,7 @@ fn fs_error(kind: FsErrorKind, op: &str, path: &str) -> FsError {
 fn not_found(op: &str, path: &str) -> FsError {
     fs_error(FsErrorKind::NotFound, op, path)
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-net/tests/http_request.rs
+// Responsibility:   Tests of `http.request` against a test server on the loopback interface.
+// Dependencies:     flate2, http_server, indexmap, nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Tests of `http.request` against a test server on the loopback interface.
 //!
 //! No test reaches a host outside the loopback interface: names resolve
@@ -508,7 +516,12 @@ fn count_of(value: usize) -> u64 {
 }
 
 fn catalog_spec() -> StageSpec {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../catalog/network.toml");
+    let path = format!(
+        "{}/../../catalog/network.toml",
+        std::env::var("CARGO_MANIFEST_DIR")
+            .as_deref()
+            .unwrap_or(env!("CARGO_MANIFEST_DIR"))
+    );
     let mut file: CatalogFile = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     file.resolve_groups();
     file.command(COMMAND).unwrap().clone()
@@ -1127,21 +1140,29 @@ fn tf_21_timeout_and_cancellation() {
     assert!(started.elapsed() < Duration::from_secs(4));
 
     let stalled = TestServer::start(|_: &Request| {
-        Reply::body(200, "text/plain", vec![b'x'; 64 * 1024]).stalled(16, Duration::from_secs(5))
+        Reply::body(200, "text/plain", vec![b'x'; 64 * 1024]).stalled(16, Duration::from_secs(30))
     });
     let cancel = CancelToken::new();
     let harness = Harness::with(Setup {
         cancel: Some(cancel.clone()),
         ..Setup::default()
     });
-    let stopper = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(300));
-        cancel.cancel(CancelReason::Requested);
+    // The cancellation starts 300 ms after the server received the request,
+    // not after a fixed time from the start, so that a slow connection set-up
+    // on a loaded runner cannot cancel the transfer before it begins.
+    let error = thread::scope(|scope| {
+        scope.spawn(|| {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while stalled.request_count() == 0 && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(10));
+            }
+            thread::sleep(Duration::from_millis(300));
+            cancel.cancel(CancelReason::Requested);
+        });
+        harness.fail(&[("url", text(&stalled.url("/")))])
     });
-    let error = harness.fail(&[("url", text(&stalled.url("/")))]);
-    stopper.join().unwrap();
     assert_eq!(error.code(), ErrorCode::Cancelled);
-    assert!(stalled.wait_aborted(1, Duration::from_secs(3)));
+    assert!(stalled.wait_aborted(1, Duration::from_secs(20)));
 }
 
 #[test]
@@ -1314,7 +1335,8 @@ fn tf_29_binary_body_is_saved_not_decoded() {
     let error = harness.fail(&[("url", url.clone()), ("as", text("text"))]);
     assert_eq!(error.code(), ErrorCode::Binary);
     let target = harness.state.path().join("x.png");
-    let target_text = target.to_str().unwrap().to_owned();
+    // The language form of the path, as the response names it.
+    let target_text = target.to_str().unwrap().replace('\\', "/");
     let mut tx = FileTx::default();
     let applied = harness
         .apply(
@@ -1589,7 +1611,8 @@ fn request_save_via_mutation_tx() {
     let harness = Harness::new();
     let target = harness.state.path().join("page.txt");
     std::fs::write(&target, "old").unwrap();
-    let target_text = target.to_str().unwrap().to_owned();
+    // The language form of the path, as the response names it.
+    let target_text = target.to_str().unwrap().replace('\\', "/");
     let values = [
         ("url", text(&server.url("/page"))),
         ("save", Value::Path(target_text.clone())),
@@ -1640,3 +1663,7 @@ fn request_post_irreversible_network() {
     assert_eq!(received.method, "POST");
     assert_eq!(received.header("content-type"), Some("application/json"));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -5,6 +5,13 @@ title: Running programs and background jobs
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/cookbook/running-programs.md -->
+<!-- Responsibility:   Documents Running programs and background jobs. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Running programs and background jobs
 
 ## Run a program in a directory
@@ -196,7 +203,7 @@ test_run
 Run a program with the content of a file as its standard input.
 
 ```nurt example
-run ["sort", "-u"] stdin: "/home/user/app/names.txt"
+run ["sort", "-u"] stdin: "/home/user/app/names.txt" cwd: "/home/user/app"
 ```
 
 ```text expected
@@ -240,7 +247,7 @@ make 2>&1 | grep -E -C 2 'warning|error'
 Run a program without the environment of the session and with one variable.
 
 ```nurt example
-run ["env"] inherit_env: none env: {"LANG": "C"}
+run ["env"] inherit_env: none env: {"LANG": "C"} cwd: "/home/user/app"
 ```
 
 ```text expected
@@ -272,7 +279,7 @@ nice -n 19 make -j4
 Run an image optimizer on every PNG file, four at a time, 8 files per call.
 
 ```nurt example
-find "/home/user/app/img" glob: "**/*.png" |> run ["optipng", "-o2"] parallel: 4 batch: 8
+find "/home/user/app/img" glob: "**/*.png" |> run ["optipng", "-o2"] parallel: 4 batch: 8 cwd: "/home/user/app/img"
 ```
 
 ```text expected
@@ -342,3 +349,7 @@ jobs "j1" |> stop signal: interrupt grace: 10s
 ```text expected
 j1
 ```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

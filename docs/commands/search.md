@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/search.md -->
+<!-- Responsibility:   Documents search. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
 
@@ -162,44 +169,52 @@ the text with verbosity `detailed` or when the request names them in
 Find literal text in the files of a directory.
 
 ```nurt example
-search "fn main" "src"
+search "fn main" "/home/user/app/src"
 ```
 
 ```text expected
-src/main.rs:1:1: fn main() {
+/home/user/app/src/main.rs:1:1: fn main() {
 ```
 
 Show the names captured by a regular expression, one record per match.
 
 ```nurt example
-search /fn (?<name>\w+)/ "src" only_matching: true
+search /fn (?<name>\w+)/ "/home/user/app/src" only_matching: true
 ```
 
 ```text expected
-src/lib.rs:1:5: fn run
-src/main.rs:1:1: fn main
+/home/user/app/src/lib.rs:1:5: fn run
+/home/user/app/src/main.rs:1:1: fn main
 ```
 
 Search a log without regard to case, with one line of context.
 
 ```nurt example
-search "warning" "logs" case_sensitive: false context: 1
+search "warning" "/home/user/app/logs" case_sensitive: false context: 1
 ```
 
 ```text expected
-logs/app.log:2:1: WARNING: disk almost full
+/home/user/app/logs/app.log:2:1: WARNING: disk almost full
 ```
 
 Count the matches of each pattern of a list per file.
 
 ```nurt example
-search ["run", "main"] "src" output: counts
+search ["run", "main"] "/home/user/app/src" output: counts
 ```
 
 List the files with matches, the files with the most matches first.
 
 ```nurt example
-search /\brun\b|\bmain\b/ "." output: files sort: count
+search /\brun\b|\bmain\b/ "/home/user/app" output: files sort: count
+```
+
+A response that leaves records out ends with the hint "more: next" and carries the field
+`continuation`; the command `next` returns the next part without running the
+command again.
+
+```text
+matched 212  shown 50  more: next
 ```
 
 ## Errors
@@ -222,3 +237,7 @@ search /\brun\b|\bmain\b/ "." output: files sort: count
 ## Related
 
 `find`, `read`, `lines`, `replace`, `help skill: "text-editing"`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

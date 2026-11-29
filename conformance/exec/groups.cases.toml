@@ -57,7 +57,7 @@ expect = { report = { status = "ok", kind = "sql", records = { type = "row", mat
 [[case]]
 id = "exec/documents/sql/write-without-flag"
 kind = "exec"
-summary = "sql that changes data without write true fails with E_SQL and changes nothing."
+summary = "sql that changes data without write opens the database for writing and changes it."
 fs_before = { entries = [] }
 
 [[case.step]]
@@ -65,7 +65,58 @@ program = 'sql "app.db" "create table t(x)" write: true'
 
 [[case.step]]
 program = 'sql "app.db" "insert into t values (1)"'
+expect = { report = { status = "ok", kind = "sql", changes = [{ rows_changed = 1 }] } }
+
+[[case.step]]
+program = 'sql "app.db" "select x from t"'
+expect = { report = { status = "ok", kind = "sql", records = { type = "row", matched = 1 } } }
+
+[[case]]
+id = "exec/documents/sql/write-false-stays-read-only"
+kind = "exec"
+summary = "sql with write false keeps the call read-only: a changing statement fails with E_SQL and changes nothing."
+fs_before = { entries = [] }
+
+[[case.step]]
+program = 'sql "app.db" "create table t(x)" write: true'
+
+[[case.step]]
+program = 'sql "app.db" "insert into t values (1)" write: false'
 expect = { report = { status = "failed", error = { code = "E_SQL" } } }
+
+[[case]]
+id = "exec/documents/sql/rollback-statement"
+kind = "exec"
+summary = "A ROLLBACK statement ends the call with E_ROLLED_BACK and changes nothing."
+fs_before = { entries = [] }
+
+[[case.step]]
+program = 'sql "app.db" "create table t(x)" write: true'
+
+[[case.step]]
+program = 'sql "app.db" "insert into t values (1); rollback"'
+expect = { report = { status = "failed", error = { code = "E_ROLLED_BACK" } } }
+
+[[case.step]]
+program = 'sql "app.db" "select x from t"'
+expect = { report = { status = "ok", kind = "sql", records = { type = "row", matched = 0 } } }
+
+[[case]]
+id = "exec/documents/sql/transaction-statements"
+kind = "exec"
+summary = "BEGIN and COMMIT merge with the transaction of the call."
+fs_before = { entries = [] }
+
+[[case.step]]
+program = 'sql "app.db" "create table t(x)" write: true'
+
+[[case.step]]
+program = 'sql "app.db" "begin; insert into t values (1); insert into t values (2); commit"'
+expect = { report = { status = "ok", kind = "sql" } }
+
+[[case.step]]
+program = 'sql "app.db" "select x from t"'
+expect = { report = { status = "ok", kind = "sql", records = { type = "row", matched = 2 } } }
 
 [[case]]
 id = "exec/documents/sql/named-params"
@@ -632,11 +683,11 @@ fs_before = { entries = [] }
 program = 'run ["sh", "-c", "sleep 30"] cwd: "${base}" background: true'
 
 [[case.step]]
-program = 'jobs "${step1/report/job/id}" |> suspend'
+program = 'jobs "${step1/report/job/fields/id/v}" |> suspend'
 expect = { report = { status = "ok", kind = "suspend", irreversible = [{ reason = "process_state_changed" }] } }
 
 [[case.step]]
-program = 'jobs "${step1/report/job/id}"'
+program = 'jobs "${step1/report/job/fields/id/v}"'
 expect = { report = { records = { rows = [{ kind = "job", fields = { state = { t = "enum", v = "suspended" } } }] } } }
 
 [[case]]
@@ -650,14 +701,14 @@ fs_before = { entries = [] }
 program = 'run ["sh", "-c", "sleep 30"] cwd: "${base}" background: true'
 
 [[case.step]]
-program = 'jobs "${step1/report/job/id}" |> resume'
+program = 'jobs "${step1/report/job/fields/id/v}" |> resume'
 expect = { report = { status = "failed", error = { code = "E_JOB_STATE" } } }
 
 [[case.step]]
-program = 'jobs "${step1/report/job/id}" |> suspend'
+program = 'jobs "${step1/report/job/fields/id/v}" |> suspend'
 
 [[case.step]]
-program = 'jobs "${step1/report/job/id}" |> resume'
+program = 'jobs "${step1/report/job/fields/id/v}" |> resume'
 expect = { report = { status = "ok", kind = "resume" } }
 
 [[case]]

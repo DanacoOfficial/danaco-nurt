@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-sys::package::tests
+// Responsibility:   Tests of the package stages with a directory root and recording mocks.
+// Dependencies:     nurt_contracts, nurt_programs
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Tests of the package stages with a directory root and recording mocks.
 
 use std::ffi::OsString;
@@ -635,6 +643,27 @@ fn failed_manager_run_reports_stage_failed_with_stderr_tail() {
 }
 
 #[test]
+fn failed_manager_run_reports_the_standard_output_when_the_standard_error_is_empty() {
+    let call = Invocation {
+        program: "winget".to_owned(),
+        args: Vec::new(),
+        env: Vec::new(),
+    };
+    let outcome = ProgramOutcome {
+        exit_code: Some(1),
+        stdout: b"No package found matching input criteria.\r\n".to_vec(),
+        stderr: b"\r\n".to_vec(),
+        ..ProgramOutcome::default()
+    };
+    let error = call_failure(&call, &outcome);
+    assert_eq!(error.code(), ErrorCode::StageFailed);
+    assert_eq!(
+        error.data().message,
+        "winget exited with code 1: No package found matching input criteria."
+    );
+}
+
+#[test]
 fn missing_program_at_apply_is_external_missing() {
     let dir = apt_root(STATUS, &[]);
     let process = Arc::new(RecordingProcess {
@@ -746,3 +775,7 @@ fn catalog_signatures_match_frozen() {
     let upgrade = catalog.command("package.upgrade").expect("upgrade");
     assert!(upgrade.param("names").is_some_and(|p| !p.required));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

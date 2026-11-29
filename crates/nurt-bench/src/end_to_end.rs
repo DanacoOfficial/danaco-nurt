@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-bench::end_to_end
+// Responsibility:   Complete series without network.
+// Dependencies:     serde_json
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Complete series without network: 20 tasks under the bash condition and
 //! the Danaco Nurt condition, with the mock model, an in-process server,
 //! a test oracle, the analysis and the replay of a recorded run.
@@ -82,8 +90,14 @@ impl Oracle for TextOracle {
 /// programs starting with `amb` end with `E_AMBIGUOUS`.
 fn write_server() -> Arc<Handler> {
     Arc::new(|method: &str, params: &Value| match method {
-        "describe" => Ok(json!({"text": "Danaco Nurt core description."})),
-        "check" => Ok(json!({"bound": {}, "groups": ["core"]})),
+        "describe" => {
+            let text = match params["subject"].as_str() {
+                Some(subject) => format!("Danaco Nurt {subject} description."),
+                None => "Danaco Nurt core description.".to_owned(),
+            };
+            Ok(json!({"description": {"text": text}}))
+        }
+        "check" => Ok(json!({"bound": {}, "diagnostics": []})),
         "run" => {
             let program = params["program"].as_str().unwrap_or_default();
             if program.starts_with("amb") {
@@ -309,3 +323,7 @@ fn check_analysis(base: &Path) {
         assert!(base.join("results").join(file).is_file(), "{file}");
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

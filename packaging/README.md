@@ -1,6 +1,14 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           packaging/README.md -->
+<!-- Responsibility:   Documents Packaging. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # Packaging
 
 Danaco Nurt is a command shell and language where every change can be undone. This directory holds its package definitions and installers.
@@ -12,6 +20,7 @@ Danaco Nurt is a command shell and language where every change can be undone. Th
 | Debian, Ubuntu | `apt install nurt` (repository setup below) |
 | Fedora, RHEL | `dnf install nurt` |
 | macOS, Linux | `brew install DanacoOfficial/tap/nurt` |
+| Windows | `nurt-<version>-<target>-setup.exe` (setup wizard, section "Windows setup wizard" below) |
 | Windows | `winget install Danaco.Nurt` |
 | Windows | `scoop install nurt` |
 | Windows | `choco install nurt` |
@@ -27,7 +36,7 @@ Install the public signing key and the source definition, then install the packa
 ```sh
 sudo install -d /etc/apt/keyrings
 sudo curl -fsSL https://nurt.danaco-group.pl/danaco-nurt.asc -o /etc/apt/keyrings/danaco-nurt.asc
-sudo curl -fsSL https://raw.githubusercontent.com/DanacoOfficial/nurt/main/packaging/apt-repo/nurt.sources \
+sudo curl -fsSL https://raw.githubusercontent.com/DanacoOfficial/danaco-nurt/main/packaging/apt-repo/nurt.sources \
     -o /etc/apt/sources.list.d/nurt.sources
 sudo apt update
 sudo apt install nurt
@@ -44,7 +53,7 @@ The `Signed-By` field of `nurt.sources` restricts the key to this repository.
 | `--version VERSION` | `NURT_VERSION` | latest release |
 | `--bin-dir DIR` | `NURT_INSTALL_DIR` | `$HOME/.local/bin` |
 | `--public-key FILE\|URL` | `NURT_PUBLIC_KEY` | none |
-| | `NURT_RELEASES_URL` | `https://github.com/DanacoOfficial/nurt/releases` |
+| | `NURT_RELEASES_URL` | `https://github.com/DanacoOfficial/danaco-nurt/releases` |
 
 `install.ps1` takes `NURT_VERSION`, `NURT_INSTALL_DIR` (default `%LOCALAPPDATA%\Programs\Nurt\bin`), `NURT_NO_PATH_UPDATE` and `NURT_RELEASES_URL` from the environment, verifies the SHA-256 digest and adds the directory to the user `PATH`.
 
@@ -58,6 +67,7 @@ The release job publishes the archives of every target and `checksums.txt` in th
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `nurt-<version>-<target>.tar.gz` | `install.sh` (preferred), the container images, the GitHub Action `setup-nurt` and the dev container feature; optional, a release without them is installed from the glibc archives by `install.sh` only |
 | `x86_64-apple-darwin`, `aarch64-apple-darwin` | `nurt-<version>-<target>.tar.gz`, `nurt-lib-<version>-<target>.tar.gz` | `install.sh`, Homebrew |
 | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `nurt-<version>-<target>.zip`, `nurt-lib-<version>-<target>.zip` | winget, Scoop, Chocolatey, `install.ps1` |
+| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `nurt-<version>-<target>-setup.exe` | direct download; embeds the program archive of the same target |
 | source | `nurt-<version>-source.tar.gz` | Homebrew core formula |
 
 The placeholder `@SHA256:lib-<target>@` of `render.py` reads the digest of the library archive of a target.
@@ -81,12 +91,13 @@ The library archive contains the directory `nurt-lib-<version>-<target>/` with:
 | `nurt.h`, `nurt.pc` | C header and pkg-config file; `nurt.pc` defines `prefix`, `libdir` and `includedir` on separate lines | yes |
 | `LICENSE`, `NOTICE` | license texts | yes |
 
-The library is not packed for musl targets.
+On musl targets (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`) the library archive holds the static library instead: `--library` points to `libnurt_ffi.a`, which `pack.py` packs as `libnurt.a` next to `nurt.h`, `nurt.pc`, `LICENSE` and `NOTICE`. In `nurt.pc` of a musl archive `Libs:` is `-L${libdir} -lnurt` and `Libs.private:` lists the system libraries of a static link, so that `pkg-config --static --libs nurt` is enough to link a C program (`examples/c/hello.c` is the example; `tools/release/build-release.sh` builds and runs it). On musl the library is static (`libnurt.a`) and must not be linked into one program with another static library written in Rust.
 
-The musl archive is built with the target `x86_64-unknown-linux-musl` (`rustup target add x86_64-unknown-linux-musl`) and a C compiler for it. Without `musl-gcc`, `zig cc` works when the C compiler and the linker are set apart:
+The musl archive is built with the target `x86_64-unknown-linux-musl` (`rustup target add x86_64-unknown-linux-musl`) and `zig cc` as the C compiler of the target. The job `musl` of the workflow `release.yml` (the copy `packaging/ci/release.yml`) does exactly this and uploads the archive as the artifact `musl-archive`. The C compiler and the linker are set apart: the compiler is the script `packaging/release/zig-cc-musl.sh`, which runs `zig cc -target x86_64-linux-musl` (the executable of zig is taken from `ZIG`, `zig` by default) and drops the option `--target=...` that the `cc` crate adds; the linker is the default `cc`:
 
 ```sh
-export CC_x86_64_unknown_linux_musl=<script that runs: zig cc -target x86_64-linux-musl, without the option --target=...>
+rustup target add x86_64-unknown-linux-musl
+export CC_x86_64_unknown_linux_musl="$PWD/packaging/release/zig-cc-musl.sh"
 export CFLAGS_x86_64_unknown_linux_musl="-fno-sanitize=undefined"
 cargo build --release --target x86_64-unknown-linux-musl -p nurt-cli
 python3 -I packaging/release/pack.py --root . --version <version> --target x86_64-unknown-linux-musl \
@@ -98,6 +109,20 @@ The linker stays the default `cc`: `zig cc` as the linker adds a second C runtim
 `build-deb.sh` takes the library archive with `--lib-artifact`; `nurt.spec.in` lists it as `Source1`.
 
 Windows archives hold their files at the top level: the program archive `nurt.exe`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `completions/` and `doc/`; the library archive `nurt.dll`, `nurt.h`, `LICENSE` and `NOTICE`. The packages only deliver the service files; `nurt service install` installs the service.
+
+### Windows setup wizard
+
+`nurt-<version>-<target>-setup.exe` is built by `tools/release/build-release.sh` after the Windows program archive of the same target is packed. The wizard (`windows-installer/`) embeds that archive and its SHA-256 sum: the script passes the archive in `NURT_SETUP_PAYLOAD` and the sum computed by `sha256sum` in `NURT_SETUP_PAYLOAD_SHA256`, and the build stops when the file and the sum differ. The version of the package `nurt-setup` in `windows-installer/Cargo.toml` must equal the version of the release.
+
+The release directory then holds, for each Windows target:
+
+| File | Content | Listed in `checksums.txt` |
+|---|---|---|
+| `nurt-<version>-<target>.zip` | program archive (the same bytes that the wizard embeds) | yes |
+| `nurt-lib-<version>-<target>.zip` | library archive | yes |
+| `nurt-<version>-<target>-setup.exe` | setup wizard | yes |
+
+`checksums.txt` is written after every file exists, so the sums of the archives and of the setup files describe the files as they are published, and `checksums.txt.asc` signs all of them. With `--codesign` the script signs `nurt.exe` with Authenticode before the archive is packed and the setup file after it is built; the archive is never modified after its sum is computed. The manifests of winget, Scoop and Chocolatey keep the program archive (`.zip`) as their installer; `install.ps1` takes the same archive. The description of the steps, the switches, the journal and the signing is in `windows-installer/README.md`.
 
 ## Dependency check
 
@@ -112,6 +137,7 @@ Windows archives hold their files at the top level: the program archive `nurt.ex
 | `rpm/` | `nurt.spec.in` for `nurt`, `libnurt`, `libnurt-devel` |
 | `apt-repo/` | `mkrepo.py`, `nurt.sources` |
 | `homebrew/` | `nurt.rb.in` (release archives), `core/nurt.rb.in` (source build) |
+| `windows-installer/` | the Windows setup wizard (Rust, egui), own `Cargo.lock`, outside the workspace |
 | `winget/` | manifests, schema version 1.6.0 |
 | `scoop/` | `nurt.json.in` with `checkver` and `autoupdate` |
 | `chocolatey/` | `nurt.nuspec.in`, `tools/chocolateyinstall.ps1.in` |
@@ -173,3 +199,7 @@ The workflows in `ci/` are installed as `.github/workflows/packaging.yml` and `.
 | `TAP_PUSH_TOKEN` | push access to `DanacoOfficial/homebrew-tap` and `DanacoOfficial/scoop-bucket` |
 | `WINGET_PUBLISH_TOKEN` | pull requests to the winget package repository |
 | `CHOCOLATEY_API_KEY` | push to the Chocolatey community repository |
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
