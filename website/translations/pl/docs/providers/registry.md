@@ -64,8 +64,8 @@ ostatniego zapisu do klucza i `size` równym 0. Klucz będący dowiązaniem symb
 ## Zapis {#writing}
 
 `write "registry:/…" "<value>" mode: <mode> value_type: <type>` ustawia wartość
-i tworzy brakujące klucze. `mode` jest wymagane, tak jak dla plików, i ma wartość `create`
-(wartość nie może istnieć) lub `overwrite`. Wartość jest parametrem tekstowym
+i tworzy brakujące klucze. `mode` ma wartość `create` (domyślnie: wartość nie może istnieć) lub
+`overwrite`, tak jak dla plików. Wartość jest parametrem tekstowym
 `write`; bez `value_type` jest zapisywana jako `string`. Liczby są zapisywane
 jako tekst i konwertowane na dany typ.
 
