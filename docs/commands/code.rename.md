@@ -59,7 +59,12 @@ analysis), `root`, `files`, `total`, `alarms` and `leftovers`.
 
 Execution writes every file in one journal operation, together with the file
 creations, renames and deletions requested by the server. A file changed
-after it was read fails with `E_STALE` before anything is written. After the
+after it was read fails with `E_STALE` before anything is written, and a
+file the plan did not read is never changed without that check. All problems
+found before the first change (a path that is invalid or too long, an
+existing target, a missing or read-only file, a directory that is missing or
+not writable) are reported together in one error whose detail `problems`
+lists them. After the
 change, syntax errors and language server errors of every written file are
 compared with the errors before the change; a new error restores every file
 and fails with `E_ROLLED_BACK`. With `check_references`, occurrences of the
@@ -141,7 +146,7 @@ code.symbols "loadConfig" path: ["/srv/app/src"] kind: method match: exact |> co
 | `E_UNSUPPORTED_LANGUAGE` | No grammar for the file and no server. | Give `language` or install the server. |
 | `E_EXTERNAL_MISSING` | `source: lsp` and no server for the language. | Install the server or use `source: syntax`. |
 | `E_EXTERNAL_FAILED` | `source: lsp` and the server failed. | See the message of the server. |
-| `E_STALE` | A file changed after the plan. | Run the rename again. |
+| `E_STALE` | A file changed after the plan, or the plan did not read a file it would change. | Run the rename again. |
 | `E_ROLLED_BACK` | The rename introduced a new error; every file was restored. | Review the reported error. |
 | `E_LIMIT` | More than 500 files would change, or a file exceeds `code.file_bytes_max`. | Narrow `paths` or raise the limit. |
 
