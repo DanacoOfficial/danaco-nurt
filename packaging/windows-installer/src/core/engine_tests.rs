@@ -11,8 +11,10 @@
 
 //! Tests of the engine.
 //!
-//! The tests change the real registry of the user (`HKCU`), so they run one at a time. Every
-//! test works in its own folder below the temporary directory and puts back what it changed.
+//! The tests never change the registry of the account: in a test build both scopes of the
+//! registry module are keys of a private tree below `HKCU\Software\DanacoNurtInstallerTests`,
+//! which each test removes when its fixture is dropped. The tests still run one at a time, because
+//! they share that tree. Every test works in its own folder below the temporary directory.
 
 #![allow(
     clippy::unwrap_used,
@@ -61,6 +63,7 @@ impl Fixture {
         let base =
             std::env::temp_dir().join(format!("nurt-setup-test-{}-{number}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
+        registry::discard_test_hive();
         let user = UserPaths {
             profile: base.join("user"),
             appdata: base.join("user\\AppData\\Roaming"),
@@ -161,6 +164,7 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         self.allow_writes();
         let _ = fs::remove_dir_all(&self.base);
+        registry::discard_test_hive();
     }
 }
 

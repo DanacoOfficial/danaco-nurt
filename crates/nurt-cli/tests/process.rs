@@ -531,6 +531,35 @@ fn session_reads_programs_from_a_pipe() {
     assert!(!stderr(&output).contains("E_UNSUPPORTED"));
 }
 
+#[test]
+fn session_from_a_pipe_resolves_relative_paths_against_the_current_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("marker.txt"), "x\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let mut child = command(&["repl"], home.path())
+        .current_dir(dir.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"find \"marker.txt\"\nexit\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(!stdout(&output).contains("E_PATH_RELATIVE"));
+    assert!(!stderr(&output).contains("E_PATH_RELATIVE"));
+    assert!(
+        stdout(&output).contains("marker.txt"),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// Command of the executable with the state and configuration directories
 /// in `home` and without the variables of the configuration.
 fn command(args: &[&str], home: &std::path::Path) -> Command {
