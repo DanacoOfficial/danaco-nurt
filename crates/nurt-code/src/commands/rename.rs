@@ -2148,12 +2148,28 @@ impl Target {
         change
     }
 
+    /// State the journal must find before the change. A target the plan did
+    /// not read has no known state, and the rename does not overwrite it
+    /// blindly: it fails with `E_STALE` instead of declaring
+    /// [`Expect::Unchecked`].
+    fn expectation(&self) -> Result<Expect> {
+        match (&self.action, &self.etag) {
+            (TargetKind::Rename { .. }, Some((_, etag))) => Ok(Expect::Etag(etag.clone())),
+            (_, Some((path, etag))) if *path == self.path => Ok(Expect::Etag(etag.clone())),
+            (TargetKind::Create, _) => Ok(Expect::Absent),
+            _ => Err(Error::new(
+                ErrorCode::Stale,
+                format!(
+                    "{} was not read when the rename was planned, so it is not changed without a check; run `code.rename` again",
+                    self.path.display()
+                ),
+            )
+            .with_found(self.path.display().to_string())),
+        }
+    }
+
     fn spec(&self) -> Result<TargetSpec> {
-        let expect = match &self.etag {
-            Some((path, etag)) if *path == self.path => Expect::Etag(etag.clone()),
-            _ if self.action == TargetKind::Create => Expect::Absent,
-            _ => Expect::Unchecked,
-        };
+        let expect = self.expectation()?;
         let (path, action) = match &self.action {
             TargetKind::Modify => (&self.path, TargetAction::Modify),
             TargetKind::Create => (&self.path, TargetAction::Create),
@@ -2165,10 +2181,6 @@ impl Target {
                     replace: *replace,
                 },
             ),
-        };
-        let expect = match (&self.action, &self.etag) {
-            (TargetKind::Rename { .. }, Some((_, etag))) => Expect::Etag(etag.clone()),
-            _ => expect,
         };
         Ok(TargetSpec {
             path: TargetPath::Fs(AbsPath::new(path.clone())?),
@@ -2402,6 +2414,82 @@ fn new_problems(before: &[Problem], after: &[Problem], from: &str, to: &str) -> 
         }
     }
     new
+}
+
+#[cfg(test)]
+mod tests {
+    use nurt_contracts::fs::FileId;
+
+    use super::*;
+
+    fn etag() -> Etag {
+        Etag {
+            size: 3,
+            modified_ns: 7,
+            file_id: FileId {
+                volume: 1,
+                low: 2,
+                high: 0,
+            },
+            hash: None,
+        }
+    }
+
+    fn abs(text: &str) -> PathBuf {
+        AbsPath::for_test(text).as_path().to_path_buf()
+    }
+
+    fn target(path: &str, action: TargetKind, etag: Option<(&str, Etag)>) -> Target {
+        Target {
+            path: abs(path),
+            action,
+            etag: etag.map(|(path, etag)| (abs(path), etag)),
+            base: Base::Empty,
+            edits: Vec::new(),
+            language: None,
+        }
+    }
+
+    #[test]
+    fn modified_file_is_declared_with_its_planned_tag() {
+        let spec = target("/w/a.rs", TargetKind::Modify, Some(("/w/a.rs", etag())))
+            .spec()
+            .unwrap();
+        assert_eq!(spec.expect, Expect::Etag(etag()));
+    }
+
+    #[test]
+    fn created_file_must_not_exist() {
+        let spec = target("/w/new.rs", TargetKind::Create, None)
+            .spec()
+            .unwrap();
+        assert_eq!(spec.expect, Expect::Absent);
+    }
+
+    #[test]
+    fn renamed_file_is_declared_with_the_tag_of_its_source() {
+        let kind = TargetKind::Rename {
+            from: abs("/w/old.rs"),
+            replace: false,
+        };
+        let spec = target("/w/new.rs", kind, Some(("/w/old.rs", etag())))
+            .spec()
+            .unwrap();
+        assert_eq!(spec.expect, Expect::Etag(etag()));
+    }
+
+    #[test]
+    fn target_that_was_not_read_is_refused_and_never_unchecked() {
+        let unread = [
+            target("/w/a.rs", TargetKind::Modify, None),
+            target("/w/a.rs", TargetKind::Delete, None),
+            target("/w/a.rs", TargetKind::Modify, Some(("/w/other.rs", etag()))),
+        ];
+        for target in unread {
+            let error = target.spec().unwrap_err();
+            assert_eq!(error.code(), ErrorCode::Stale);
+        }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
