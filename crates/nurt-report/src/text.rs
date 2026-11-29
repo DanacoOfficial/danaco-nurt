@@ -18,10 +18,10 @@ use nurt_contracts::report::{Correction, RecordsPage, Report, ReportStatus, Seve
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
-    SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, change_marker,
-    correction_line, error_facts, error_head, field_millis, field_str, field_texts, field_u64,
-    header_parts, hunk_location, irreversible_parts, json_array, marker_counts, notable_parts,
-    record_text, targets_parts, timing_parts, value_text,
+    SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
+    change_marker, correction_line, error_facts, error_head, field_millis, field_str, field_texts,
+    field_u64, header_parts, hunk_location, irreversible_parts, is_cosmetic, json_array,
+    marker_counts, notable_parts, record_text, targets_parts, timing_parts, value_text,
 };
 use crate::lines::{Lines, Style, single_line, visible_controls};
 use crate::options::RenderOptions;
@@ -40,13 +40,16 @@ const BASE_RESOLUTION_RULE: &str = "L23";
 
 /// Corrections that the text shows. The resolution of a relative path
 /// against `base` is what the caller asked for, and the records name
-/// absolute paths, so its corrections are shown in the detailed text only.
+/// absolute paths, so its corrections are shown in the detailed text only. A
+/// cosmetic correction (see [`is_cosmetic`]) changed nothing that the caller
+/// meant and is shown in the detailed text only as well.
 fn shown_corrections(report: &Report, verbosity: Verbosity) -> Vec<&Correction> {
     report
         .corrections
         .iter()
         .filter(|correction| {
-            verbosity == Verbosity::Detailed || correction.rule != BASE_RESOLUTION_RULE
+            verbosity == Verbosity::Detailed
+                || (correction.rule != BASE_RESOLUTION_RULE && !is_cosmetic(correction))
         })
         .collect()
 }
@@ -59,10 +62,12 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
         out.plain(format!("corrected: {}", shown.len()));
     }
     for correction in &shown {
-        out.plain(format!(
-            "{INDENT}{}",
-            single_line(&correction_line(correction))
-        ));
+        let line = if verbosity == Verbosity::Detailed {
+            correction_line(correction)
+        } else {
+            brief_correction_line(correction)
+        };
+        out.plain(format!("{INDENT}{}", single_line(&line)));
     }
     let all_left_out = shown.is_empty() && !report.corrections.is_empty();
     if let Some(ran) = report.ran.as_ref().filter(|_| !all_left_out) {
