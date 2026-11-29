@@ -28,8 +28,33 @@ their own version numbers, described in the specification.
 - The identity guidelines in `branding/guidelines/`: edition 0.1.1 of the
   production identity 1.0.0 and the earlier edition 0.1.0, with the scripts
   and the sources that write both PDFs byte for byte.
+- The release workflow builds the macOS archives `nurt-<version>-<target>.tar.gz`
+  and `nurt-lib-<version>-<target>.tar.gz` from the tag and adds them to
+  `checksums.txt`.
+- `next` is accepted as the last instruction of a script and gives the kept
+  text of the preceding terminal.
+- A path in a place of type `path` may be written without quotes.
+- `insert … in` accepts a list of paths.
+- `rename` takes `on_missing` and walks a directory when it is given one.
+- `history` takes the filter `agent`, which lists the operations of one
+  session; a session identifies an agent.
+- A previous content that the journal cannot keep in its own place is kept by a
+  cascade of other places. When no place accepts it, the report carries a
+  complete alert in the `detail` of the marker `irreversible`.
 
 ### Fixed
+
+- A selected or explicitly sized text, such as a read of an explicit range, is
+  given whole and no longer cut to `output.first_chars`. The records of the
+  effect, of errors and of diagnostics are not shortened, and finite listings
+  (`disks`, `processes`, `jobs`, `info`, `help`) are given whole; only the
+  readers of bulk content are paginated.
+- Corrections that changed nothing no longer appear in the report.
+- A session started from a pipe starts in the current directory.
+- The installer tests no longer read the account registry of the machine they
+  run on.
+- `rename` reports an error when no target matches, and walks a directory.
+- A bind error now reports the error of the program, not of its path.
 
 - An operation no longer runs without its journal entry when another state
   directory that shares the journal of the volume takes the same operation
@@ -71,6 +96,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The parameter `mode` of `write` is optional and defaults to `create`, which
+  fails when the file exists, so `write "a.txt" "x"` without `mode` never
+  replaces content. Programs that relied on the missing parameter to get
+  `E_MISSING_PARAM` need another command.
 - The jobs that publish packages of the bindings and of the integrations run
   only when the release can supply what they need: `pack` of the .NET
   binding and `package` of the Java binding need `NURT_NATIVE_BINDINGS` set to
