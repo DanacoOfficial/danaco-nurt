@@ -1,0 +1,165 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/*
+ * Module:           website.src.styles.print
+ * Responsibility:   Print style: black text on white, no navigation, visible link addresses in the body.
+ * Dependencies:     none.
+ */
+
+@media print {
+  :root,
+  :root[data-theme] {
+    --bg: #ffffff;
+    --bg-raised: #ffffff;
+    --bg-soft: #ffffff;
+    --bg-code: #f3f3f3;
+    --text: #000000;
+    --text-muted: #222222;
+    --text-faint: #444444;
+    --line: #bbbbbb;
+    --line-strong: #888888;
+    --link: #000000;
+    --bg-sunken: #ffffff;
+    --accent-strong: var(--brand-gold-deep);
+    --accent-text: var(--brand-gold-text);
+    --mark-back: var(--brand-ink);
+    --mark-forward: var(--brand-gold-deep);
+    --name-company: #222222;
+    --name-product: #000000;
+    --pipe: #0a7ea4;
+    --success: #17703f;
+    --warning: #8a5d0a;
+    --danger: #a3261c;
+    color-scheme: light;
+  }
+
+  body {
+    font-size: 11pt;
+    display: block;
+  }
+
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .docs-sidebar,
+  .docs-page__sidebar,
+  .docs-page__menu-button,
+  .docs-page__toc,
+  .page-shell__nav,
+  .page-shell__toc,
+  .toc,
+  .pager,
+  .cta-band,
+  .language-switch,
+  .theme-toggle,
+  .copy-button,
+  .hero__visual,
+  .mark-scene,
+  canvas {
+    display: none !important;
+  }
+
+  /* The page is one column of text: the columns of the screen layout would leave the paper half empty. */
+  .docs-page,
+  .page-shell {
+    display: block !important;
+  }
+
+  .docs-page__main .prose,
+  .page-shell__main .prose {
+    max-width: none;
+  }
+
+  /* Code is printed in black on a light ground: the colours of the dark code block are written for a dark ground and do not print without it. */
+  pre,
+  pre *,
+  .terminal,
+  .terminal *,
+  .session,
+  .session * {
+    background: transparent !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  pre {
+    border: 1px solid var(--line-strong) !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* An element that enters as it scrolls into view is printed whether or not it was seen on the screen. */
+  .motion :is(
+      .section__head,
+      .page-header__title,
+      .page-header__lead,
+      .card,
+      .stat,
+      .how__point,
+      .terminal,
+      .session,
+      .timeline > li,
+      .step,
+      .callout,
+      .downloads__item,
+      .figure,
+      .cta-band__inner,
+      .prose > h2,
+      .prose > table,
+      .prose > .code-block
+    ),
+  .motion .hero__copy > * {
+    opacity: 1 !important;
+    translate: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* An area of the dark theme is printed as the rest of the page: black text on white. */
+  .theme-dark {
+    --bg: #ffffff;
+    --bg-raised: #ffffff;
+    --bg-soft: #ffffff;
+    --text: #000000;
+    --text-muted: #222222;
+    --text-faint: #444444;
+    --line: #bbbbbb;
+    --line-strong: #888888;
+    --accent-text: #000000;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Every panel of the feature tour is printed, one below the other. */
+  .tour .tour__panel {
+    grid-area: auto !important;
+    position: static !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    animation: none !important;
+    margin-block-end: var(--space-6);
+    break-inside: avoid;
+  }
+
+  .tour__tabs {
+    display: none !important;
+  }
+
+  .prose a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+
+  pre,
+  table,
+  figure {
+    break-inside: avoid;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}
