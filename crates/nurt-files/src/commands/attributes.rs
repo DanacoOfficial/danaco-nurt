@@ -113,6 +113,8 @@ const FLAG_CREATED_UNSUPPORTED: &str = "created_unsupported";
 
 /// Separator of the elements and flags in a notable detail.
 const LIST_SEPARATOR: &str = ", ";
+/// Sign between the value before and the value after in a notable detail.
+const ARROW: &str = "\u{2192}";
 
 /// Stage of `attributes`.
 pub(crate) struct Attributes;
@@ -439,7 +441,7 @@ struct PlanState {
 struct Draft {
     change: MetaChange,
     flags: Vec<&'static str>,
-    elements: Vec<&'static str>,
+    elements: Vec<String>,
 }
 
 struct Planner<'a> {
@@ -618,11 +620,13 @@ impl Planner<'_> {
                 } else {
                     draft.change.clear_windows_attributes |= WINDOWS_READONLY;
                 }
-                draft.elements.push(READONLY);
+                draft.elements.push(READONLY.to_owned());
             }
         } else if wanted != bits {
             draft.change.mode = Some(wanted);
-            draft.elements.push(MODE);
+            draft
+                .elements
+                .push(format!("{MODE} {bits:04o} {ARROW} {wanted:04o}"));
         }
     }
 
@@ -637,7 +641,7 @@ impl Planner<'_> {
                 } else {
                     draft.change.clear_windows_attributes |= WINDOWS_HIDDEN;
                 }
-                draft.elements.push(HIDDEN);
+                draft.elements.push(HIDDEN.to_owned());
             }
             return;
         }
@@ -655,13 +659,13 @@ impl Planner<'_> {
             && modified != current.modified_ns
         {
             draft.change.modified_ns = Some(modified);
-            draft.elements.push(MODIFIED);
+            draft.elements.push(MODIFIED.to_owned());
         }
         if let Some(accessed) = settings.accessed
             && current.accessed_ns != Some(accessed)
         {
             draft.change.accessed_ns = Some(accessed);
-            draft.elements.push(ACCESSED);
+            draft.elements.push(ACCESSED.to_owned());
         }
         if let Some(created) = settings.created
             && current.created_ns != Some(created)
@@ -670,7 +674,7 @@ impl Planner<'_> {
                 draft.flags.push(FLAG_CREATED_UNSUPPORTED);
             } else {
                 draft.change.created_ns = Some(created);
-                draft.elements.push(CREATED);
+                draft.elements.push(CREATED.to_owned());
             }
         }
     }
@@ -695,7 +699,7 @@ impl Planner<'_> {
                     .with_detail("path", Json::from(path.to_language_string())));
                 }
                 draft.change.uid = Some(uid);
-                draft.elements.push(OWNER);
+                draft.elements.push(before_after(OWNER, current.uid, uid));
             }
         }
         if let Some(group) = &self.settings.group {
@@ -705,7 +709,7 @@ impl Planner<'_> {
                 .ok_or_else(|| unknown_account(GROUP, group))?;
             if current.gid != Some(gid) {
                 draft.change.gid = Some(gid);
-                draft.elements.push(GROUP);
+                draft.elements.push(before_after(GROUP, current.gid, gid));
             }
         }
         Ok(())
@@ -744,7 +748,7 @@ impl Planner<'_> {
                     name: ACCESS_XATTR.into(),
                     value: encoded,
                 });
-                draft.elements.push(ACL);
+                draft.elements.push(ACL.to_owned());
             }
         }
         let mut changed = false;
@@ -765,7 +769,7 @@ impl Planner<'_> {
             }
         }
         if changed {
-            draft.elements.push(XATTRS);
+            draft.elements.push(XATTRS.to_owned());
         }
         Ok(())
     }
@@ -803,6 +807,15 @@ impl Planner<'_> {
         plan.with_state(PlanState {
             targets: self.planned,
         })
+    }
+}
+
+/// Element of a notable detail that names an account identifier before and
+/// after the change; an entry without the identifier is written as `-`.
+fn before_after(name: &str, before: Option<u32>, after: u32) -> String {
+    match before {
+        Some(before) => format!("{name} {before} {ARROW} {after}"),
+        None => format!("{name} - {ARROW} {after}"),
     }
 }
 
@@ -967,6 +980,19 @@ mod tests {
                 .calls()
                 .iter()
                 .any(|call| matches!(call, JournalCall::Apply { .. }))
+        );
+    }
+
+    #[test]
+    fn the_note_of_a_mode_change_gives_the_mode_before_and_after() {
+        let test = TestContext::with_host(TestHost::linux());
+        file(&test, "/data/a.txt");
+        let call = args(&["/data/a.txt"], &[(MODE, text("0600"))]);
+        let outcome = run(&test, &call, StageInput::none()).unwrap();
+        assert_eq!(meta(&test, "/data/a.txt").mode & PERMISSION_BITS, 0o600);
+        assert_eq!(
+            outcome.notable[0].detail.as_deref(),
+            Some("mode 0644 \u{2192} 0600")
         );
     }
 
