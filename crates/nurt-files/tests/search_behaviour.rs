@@ -145,6 +145,26 @@ fn literal_hits_report_file_offsets_and_columns() {
 }
 
 #[test]
+fn a_match_record_holds_the_whole_line_and_the_matched_text() {
+    let test = tree(&[("/t/a.txt", b"let x = 1; // TODO: fix the loop\n")]);
+    let whole = found(&test.ctx(), text("TODO"), "/t", vec![]);
+    assert_eq!(whole.len(), 1);
+    assert_eq!(whole[0].line, "let x = 1; // TODO: fix the loop");
+    assert_eq!(whole[0].text, "TODO");
+    assert_eq!((whole[0].no, whole[0].column), (1, 15));
+    assert_eq!((whole[0].start, whole[0].end), (14, 18));
+
+    let only = found(
+        &test.ctx(),
+        text("TODO"),
+        "/t",
+        vec![("only_matching", Value::Bool(true))],
+    );
+    assert_eq!(only[0].line, "TODO");
+    assert_eq!(only[0].text, "TODO");
+}
+
+#[test]
 fn whole_word_respects_unicode_letters() {
     let test = tree(&[("/t/a.txt", "\u{17c}abc abc\n".as_bytes())]);
     let found = found(
