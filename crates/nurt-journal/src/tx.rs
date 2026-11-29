@@ -689,7 +689,9 @@ impl<'a> Tx<'a> {
         // Another process can still take the number between that check and
         // the creation of the marker, because accounts with separate state
         // directories share the journal of a volume and the marker is the
-        // only exclusive claim. The loser takes a new number and tries again.
+        // only exclusive claim. The loser takes a new number and tries again:
+        // it finds the marker, or it cannot take the lock of the entry, which
+        // the winner holds for the whole operation.
         let mut lost_races = 0;
         loop {
             if self.parts.is_empty() && self.named_in(&JournalLayout::new(dir.clone()), op) {
@@ -706,7 +708,7 @@ impl<'a> Tx<'a> {
                 }
                 Err(Fault::Halt) => return Err(Located::Halt),
                 Err(Fault::Fs(error))
-                    if error.kind == FsErrorKind::Exists
+                    if lost_number_race(&error)
                         && self.parts.is_empty()
                         && lost_races < MAX_NUMBER_RACES =>
                 {
@@ -1004,6 +1006,14 @@ fn fill_entry_tmp(
 enum Located {
     Skip(Irreversible),
     Halt,
+}
+
+/// Whether opening a part failed because another process already claimed the
+/// number in a shared journal: the marker of the number exists, or the lock of
+/// its entry stays held longer than the lock timeout.
+fn lost_number_race(error: &FsError) -> bool {
+    error.kind == FsErrorKind::Exists
+        || (error.kind == FsErrorKind::InUse && error.op == "lock_exclusive")
 }
 
 fn rollback_failed(failed: &[TargetPath], cause: Error) -> Error {
@@ -5784,6 +5794,27 @@ mod tests {
         ops.sort();
         ops.dedup();
         assert_eq!(ops.len(), total);
+    }
+
+    #[test]
+    fn a_number_whose_entry_lock_another_process_holds_is_replaced() {
+        let env = Env::new();
+        let a = env.file("vol-a/a.txt", b"old");
+        let first = env.overwrite(&a, b"one").op.unwrap();
+        let taken = OpId(first.0 + 1);
+        let held = env
+            .ctx
+            .fs
+            .lock_exclusive(
+                &env.layout(0).entry_lock(taken).unwrap(),
+                std::time::Duration::ZERO,
+            )
+            .unwrap();
+        let handle = env.overwrite(&a, b"two");
+        drop(held);
+        assert!(handle.irreversible.is_empty(), "{handle:?}");
+        assert_ne!(handle.op, Some(taken));
+        assert_eq!(env.read(&a), b"two");
     }
 
     #[test]
