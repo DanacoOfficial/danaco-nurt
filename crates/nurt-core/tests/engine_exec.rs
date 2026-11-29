@@ -311,6 +311,17 @@ fn program_with_effects_fails_without_journal() {
 }
 
 #[test]
+fn failed_program_does_not_report_the_planned_changes_as_done() {
+    let response = engine_without_journal().run(&Request::program("find /data |> remove"));
+    response.validate().unwrap();
+    let report = &response.report;
+    assert_eq!(report.status, ReportStatus::Failed);
+    assert!(report.op.is_none());
+    assert!(report.changes.is_empty(), "{:?}", report.changes);
+    assert!(report.summary.is_none(), "{:?}", report.summary);
+}
+
+#[test]
 fn started_requests_deliver_the_events_of_the_executor_once() {
     let world = world();
     let events = Arc::new(Collect::default());
