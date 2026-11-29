@@ -72,6 +72,14 @@ A call takes at most one selector:
 | `key` | `item` records of the values at a key path of a structured document, expanded to `depth` levels |
 | `cell` | one cell of a notebook, by index from 0 or by identifier |
 
+A selector that the call names returns its result whole. The text of a `read`
+with `lines`, `around`, `symbol`, `section`, `cell` or `last` is not shortened
+to the first part of about 500 characters that `output.first_chars` sets, and
+neither is the text of a `read` with `max_chars`. Only a bulk read, a read of
+a file without a selector, is given in parts; `next` returns the rest. A line
+of a selected result is cut only by `max_line`. For the limits of the text of
+a response, see `next`.
+
 The record has `range` for one span of lines and `ranges` for none or
 several. `total_lines` is the number of lines of the file and `lines` the
 number of lines in `text`.
