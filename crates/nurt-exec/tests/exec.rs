@@ -1120,6 +1120,60 @@ fn script_runs_each_operation_as_a_transaction_of_its_own() {
 }
 
 #[test]
+fn script_outcome_lists_operations_in_source_order_with_effects_of_their_own() {
+    let world = World::new();
+    let files = [
+        world.file("a.txt"),
+        world.file("b.txt"),
+        world.file("c.txt"),
+    ];
+    let env = world.env(vec![
+        Arc::new(Source::default()),
+        Arc::new(Writer::default()),
+    ]);
+    let program = plan(
+        files
+            .iter()
+            .enumerate()
+            .map(|(index, file)| {
+                operation(
+                    u32::try_from(index).unwrap(),
+                    vec![list(&[file]), stage(WRITE, Phase::Mutate, Vec::new())],
+                )
+            })
+            .collect(),
+    );
+    let outcome = Executor::new().run(&program, &env);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    let indexes: Vec<u32> = outcome
+        .operations
+        .iter()
+        .map(|operation| operation.index)
+        .collect();
+    assert_eq!(indexes, [0, 1, 2]);
+    let mut ops = Vec::new();
+    for (operation, file) in outcome.operations.iter().zip(&files) {
+        let effect = operation.effect.as_ref().unwrap();
+        assert!(effect.applied);
+        let paths: Vec<&str> = effect
+            .changes
+            .iter()
+            .map(|facts| facts.change.path.as_str())
+            .collect();
+        assert_eq!(paths, [nurt_testkit::paths::abs(file).as_str()]);
+        ops.push(effect.handle.as_ref().unwrap().op.unwrap().0);
+    }
+    assert!(ops.windows(2).all(|pair| pair[0] < pair[1]), "{ops:?}");
+    let committed: Vec<_> = world
+        .journal
+        .transactions()
+        .iter()
+        .map(|transaction| transaction.applied.len())
+        .collect();
+    assert_eq!(committed, [1, 1, 1]);
+}
+
+#[test]
 fn script_stops_at_the_first_error() {
     let world = World::new();
     let files = [world.file("a.txt"), world.file("b.txt")];

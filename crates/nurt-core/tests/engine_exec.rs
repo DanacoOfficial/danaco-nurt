@@ -111,6 +111,99 @@ fn script_with_two_pipelines_reports_each_pipeline_with_its_own_kind() {
     assert!(exists(&world, "/data/a.log"));
 }
 
+fn size_filter_stage(size: i64) -> serde_json::Value {
+    json!({
+        "t": "stage", "name": "filter", "effect": "read", "phase": "transform",
+        "args": [{"name": "condition", "value": {
+            "t": "bin", "op": "==",
+            "l": {"t": "field", "name": "size"},
+            "r": {"t": "int", "v": size}
+        }}]
+    })
+}
+
+#[test]
+fn script_with_changing_pipelines_keeps_source_order_and_operations_apart() {
+    const SCRIPT: &str = "removes in a script";
+    let pipelines: Vec<_> = FILES
+        .iter()
+        .map(|(_, size)| {
+            json!({"t": "pipeline", "head": find_stage(),
+                   "stages": [size_filter_stage(*size), remove_stage()]})
+        })
+        .collect();
+    let bound: BoundDocument = serde_json::from_value(json!({
+        "nurt": "1.0", "bound": "1.0", "catalog_rev": "cat-1", "corr_rev": "corr-1",
+        "program": {"statements": pipelines}
+    }))
+    .unwrap();
+    let world = world_with(Programs::default().with(SCRIPT, bound));
+    let options = RequestOptions {
+        script: Some(true),
+        ..RequestOptions::default()
+    };
+    let response = world
+        .engine
+        .run(&Request::program(SCRIPT).with_options(options));
+    response.validate().unwrap();
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        response.report.error
+    );
+
+    assert_eq!(response.reports.len(), FILES.len());
+    let mut ops = Vec::new();
+    for (report, (path, _)) in response.reports.iter().zip(FILES) {
+        assert_eq!(report.kind, "remove");
+        let paths: Vec<&str> = report
+            .changes
+            .iter()
+            .map(|change| change.path.as_str())
+            .collect();
+        assert_eq!(paths.len(), 1, "{paths:?}");
+        assert!(paths[0].ends_with(path), "{paths:?} for {path}");
+        ops.push(
+            report
+                .op
+                .expect("every pipeline has an operation of its own"),
+        );
+    }
+    assert!(ops.windows(2).all(|pair| pair[0] < pair[1]), "{ops:?}");
+
+    assert!(
+        response.report.changes.is_empty(),
+        "the report of the script holds no change of a single pipeline"
+    );
+    assert!(
+        response.report.op.is_none(),
+        "the report of the script holds no operation of a single pipeline"
+    );
+
+    let text = response.rendered.as_ref().unwrap().text.as_str();
+    let places: Vec<usize> = ["a.log", "b.log", "c.log"]
+        .iter()
+        .map(|name| {
+            text.find(name)
+                .unwrap_or_else(|| panic!("{name} in {text}"))
+        })
+        .collect();
+    assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{text}");
+    for op in &ops {
+        assert_eq!(text.matches(&format!("op {op}")).count(), 1, "{text}");
+    }
+}
+
+#[test]
+fn program_with_one_pipeline_keeps_its_changes_and_operation_in_the_report() {
+    let world = world();
+    let response = run(&world, "find /data |> remove", false);
+    assert!(response.reports.is_empty());
+    assert_eq!(response.report.changes.len(), 3);
+    assert!(response.report.op.is_some());
+}
+
 #[test]
 fn program_with_one_pipeline_has_no_pipeline_reports() {
     let world = world();
