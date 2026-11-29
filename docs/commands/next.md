@@ -47,6 +47,13 @@ part. The limit applies to the formats `text`, `markdown` and `compact`; the
 format `json` gives the report whole. With `output.first_chars = 0` the text
 is never cut.
 
+Only the text of a reading program that selected nothing is bulk data and is
+given in parts. The text is given whole, whatever `output.first_chars` says,
+when the call asked for it: a `read` with `lines`, `last`, `around`, `symbol`,
+`section` or `cell`, or any call with the call parameter `max_chars`. The text
+of the report of a program that changed something, of a `run`, `job`, `test`,
+`analysis` or `git` result and of an error is given whole as well.
+
 A response that leaves lines, records, bytes or the end of long lines out
 carries the field `continuation` and its text ends with the hint
 "more: next". When the text of such a response is cut as well, `next` first

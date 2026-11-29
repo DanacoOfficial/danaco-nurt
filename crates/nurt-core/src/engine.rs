@@ -565,6 +565,9 @@ impl FileStamp {
 pub(crate) struct Prepared {
     pub(crate) config: Arc<LoadedConfig>,
     pub(crate) options: RequestOptions,
+    /// Whether the request itself gave `max_chars`, the length of text that
+    /// the caller wants, rather than the default applying.
+    pub(crate) asked_max_chars: bool,
     pub(crate) session: Option<SessionId>,
     pub(crate) timeout: Duration,
     pub(crate) elevation: Option<Mark>,
@@ -1620,8 +1623,9 @@ impl Engine {
 
     /// Gives the text of a response in parts. A part of an earlier text that
     /// `next` read is written as it is, with the summary line while more is
-    /// left; the response of `next all` is not shortened; the text of every
-    /// other response is shortened to `output.first_chars`.
+    /// left; the response of `next all` is not shortened; a response that
+    /// [`gives_whole_text`] is not shortened either; the text of every other
+    /// response is shortened to `output.first_chars`.
     fn fit_text(
         &self,
         mut response: Response,
@@ -1649,6 +1653,7 @@ impl Engine {
                 response
             }
             Some(MoreRead { all: true, .. }) => response,
+            _ if gives_whole_text(&response.report, prepared.asked_max_chars, program) => response,
             _ => self.shorten(response, prepared, program),
         }
     }
@@ -1808,6 +1813,7 @@ impl Engine {
         Ok(Prepared {
             config,
             options,
+            asked_max_chars: request.options.max_chars.is_some(),
             session,
             timeout,
             elevation: None,
@@ -2455,6 +2461,47 @@ fn failure(
         .unwrap_or_else(|_| failed_report(&program.kind, error))
 }
 
+/// Parameters of `read` that select a part of a file; a call that names one
+/// asks for exactly that part.
+const READ_SELECTORS: [&str; 6] = ["lines", "last", "around", "symbol", "section", "cell"];
+
+/// Whether the program text names a selector of `read` as a parameter.
+fn names_read_selector(text: &str) -> bool {
+    READ_SELECTORS.iter().any(|name| {
+        text.match_indices(name).any(|(start, _)| {
+            let before = text[..start].chars().next_back();
+            let after = text[start + name.len()..].trim_start();
+            before.is_none_or(|c| !c.is_alphanumeric() && c != '_' && c != '-')
+                && after.starts_with(':')
+        })
+    })
+}
+
+/// Whether the text of a response is given whole, whatever
+/// `output.first_chars` says. Only the text of a reading program that no one
+/// asked for in particular is bulk data and is given in parts: the text of
+/// an effect report, of a `run`, `job`, `test`, `analysis` or `git` result
+/// and of an error is what a caller needs whole, and so is a part of a file
+/// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
+/// `cell`) or a length that the call gave with `max_chars`.
+fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&ProgramRef>) -> bool {
+    let diagnostic = [
+        &report.exec,
+        &report.job,
+        &report.test,
+        &report.analysis,
+        &report.git,
+    ]
+    .iter()
+    .any(|record| record.is_some());
+    let effect = report.op.is_some() || !report.changes.is_empty();
+    let selected = report.kind == "read"
+        && program
+            .and_then(|program| program.text.as_deref())
+            .is_some_and(names_read_selector);
+    asked_max_chars || diagnostic || effect || report.error.is_some() || selected
+}
+
 /// The line that ends a part of the text of a response: the characters given
 /// so far out of all, the lines of the first part when `lines` gives them, and
 /// the calls that read the next part and the whole rest. A part that ends the
@@ -3059,6 +3106,48 @@ mod tests {
             effect_kind_of(&nurt_testkit::fixtures::empty_program()),
             None
         );
+    }
+
+    #[test]
+    fn a_selector_of_read_is_a_parameter_and_not_a_part_of_a_word() {
+        for text in [
+            "read \"/a/f\" lines: [10..20]",
+            "read \"/a/f\" last: 20",
+            "read \"/a/f\" around: /todo/ context: 2",
+            "read \"/a/f\" symbol: \"Server.start\"",
+            "read \"/a/f\" section : \"Intro\"",
+        ] {
+            assert!(names_read_selector(text), "{text}");
+        }
+        for text in [
+            "read \"/a/f\"",
+            "read \"/a/lines.txt\"",
+            "read \"/a/f\" view: outline",
+            "read \"/a/f\" first_lines: 3",
+        ] {
+            assert!(!names_read_selector(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_a_reading_program_that_selected_nothing_is_given_in_parts() {
+        let with = |text: &str| Some(ProgramRef::of(&text, Some(text.to_owned())));
+        let read = Report::new(ReportStatus::Ok, "read");
+        let whole = |report: &Report, asked: bool, text: &str| {
+            gives_whole_text(report, asked, with(text).as_ref())
+        };
+        assert!(!whole(&read, false, "read \"/a/f\""));
+        assert!(whole(&read, false, "read \"/a/f\" lines: [1..40]"));
+        let find = Report::new(ReportStatus::Ok, "find");
+        assert!(!whole(&find, false, "find \"/a\" lines: 3"));
+        assert!(whole(&find, true, "find \"/a\""));
+        assert!(gives_whole_text(&find, true, None));
+        let mut effect = Report::new(ReportStatus::Ok, "replace");
+        effect.op = Some(7);
+        assert!(whole(&effect, false, "replace /a/ \"b\""));
+        let mut run = Report::new(ReportStatus::Ok, "run");
+        run.exec = Some(Record::new(RecordKind::Exec));
+        assert!(whole(&run, false, "run [\"make\"]"));
     }
 }
 
