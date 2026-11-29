@@ -43,8 +43,8 @@ branch `release-X.Y.Z` before review.
 
 ## Protected and unprotected branches
 
-The ruleset `Ochrona main i wydań` of the GitHub organization DanacoOfficial
-protects the default branch and every branch `release-*` (and `release/*`) in
+The organization ruleset of DanacoOfficial protects the default branch and
+every branch `release-*` (and `release/*`) in
 every repository of the organization: a change arrives only by a pull request,
 without required approvals. The ruleset `Ochrona main` of this repository
 applies to the same branches and adds the required checks. On a protected
