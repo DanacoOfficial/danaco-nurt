@@ -2484,6 +2484,26 @@ fn names_read_selector(text: &str) -> bool {
 /// and of an error is what a caller needs whole, and so is a part of a file
 /// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
 /// `cell`) or a length that the call gave with `max_chars`.
+/// Source commands whose text grows without bound with the data they read:
+/// file content, directory trees, match lists, logs and large text diffs.
+/// Only the text of these is given in parts. The text of every other command
+/// is finite and is given whole, so a listing such as `disks`, `processes`,
+/// `jobs`, `ports`, `info` or `help` is never cut to `output.first_chars`.
+const BULK_READ_KINDS: [&str; 12] = [
+    "read",
+    "lines",
+    "find",
+    "list",
+    "search",
+    "logs",
+    "diff",
+    "http.request",
+    "code.references",
+    "code.symbols",
+    "code.outline",
+    "code.call_hierarchy",
+];
+
 fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&ProgramRef>) -> bool {
     let diagnostic = [
         &report.exec,
@@ -2499,7 +2519,8 @@ fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&Pro
         && program
             .and_then(|program| program.text.as_deref())
             .is_some_and(names_read_selector);
-    asked_max_chars || diagnostic || effect || report.error.is_some() || selected
+    let bulk = BULK_READ_KINDS.contains(&report.kind.as_str());
+    asked_max_chars || diagnostic || effect || report.error.is_some() || selected || !bulk
 }
 
 /// The line that ends a part of the text of a response: the characters given
@@ -3148,6 +3169,32 @@ mod tests {
         let mut run = Report::new(ReportStatus::Ok, "run");
         run.exec = Some(Record::new(RecordKind::Exec));
         assert!(whole(&run, false, "run [\"make\"]"));
+    }
+
+    #[test]
+    fn a_finite_listing_is_given_whole_and_a_bulk_reader_in_parts() {
+        for kind in [
+            "disks",
+            "processes",
+            "jobs",
+            "ports",
+            "info",
+            "help",
+            "history",
+        ] {
+            let report = Report::new(ReportStatus::Ok, kind);
+            assert!(
+                gives_whole_text(&report, false, None),
+                "{kind} is a finite listing and is given whole"
+            );
+        }
+        for kind in ["read", "lines", "find", "list", "search", "logs", "diff"] {
+            let report = Report::new(ReportStatus::Ok, kind);
+            assert!(
+                !gives_whole_text(&report, false, None),
+                "{kind} reads bulk data and is given in parts"
+            );
+        }
     }
 }
 
