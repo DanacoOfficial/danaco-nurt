@@ -57,7 +57,12 @@ and `\w` also match non-ASCII digits and letters, and the flags `g`, `u`
 and `y` do not exist.
 
 Every matching line is one `match` record with the position of its first
-match. With `only_matching` every match is one record and `line` holds the
+match. `line` holds the whole matching line and `text` the matched text, the
+span `start` to `end` at `column` of the line; a later `replace` or `insert`
+uses `text` and the position to find the match again. The default table of a
+result shows `path`, `no`, `column`, `text` and `count`; the whole line is
+the field `line` of the record, which is part of the record in the format
+`json`. With `only_matching` every match is one record and `line` holds the
 matched text. `start` and `end` count bytes from the start of the file as
 stored, also in files that are not UTF-8; `column` counts characters from 1.
 With `multiline` a match may cross line breaks and reports `end_line` and
