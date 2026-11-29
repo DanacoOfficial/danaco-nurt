@@ -1233,7 +1233,7 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
 }
 
 #[test]
-fn text_of_a_search_shows_the_position_and_the_matched_text() {
+fn text_of_a_search_shows_the_position_and_the_whole_line() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
         .with("no", Value::Int(12))
@@ -1246,7 +1246,7 @@ fn text_of_a_search_shows_the_position_and_the_matched_text() {
     let report = read_report("search", RecordKind::Match, vec![row]);
     assert_eq!(
         table_columns(&text_of(&report)),
-        ["path", "no", "column", "text"]
+        ["path", "no", "column", "line"]
     );
 }
 
@@ -1446,14 +1446,14 @@ fn response_row() -> Record {
 }
 
 #[test]
-fn text_of_a_response_does_not_print_the_body() {
+fn text_of_a_response_prints_the_body() {
     let report = read_report("http.request", RecordKind::Response, vec![response_row()]);
     let text = text_of(&report);
     assert_eq!(
         table_columns(&text),
-        ["url", "status", "bytes", "content_type", "elapsed"]
+        ["url", "status", "bytes", "content_type", "elapsed", "body"]
     );
-    assert!(!text.contains("BODYTEXT"), "{text}");
+    assert!(text.contains("BODYTEXT of the page"), "{text}");
 }
 
 #[test]
