@@ -673,24 +673,35 @@ fn the_fields_option_keeps_the_named_fields_in_the_given_order() {
 }
 
 #[test]
-fn the_max_chars_option_shortens_text_fields_and_marks_the_record() {
-    let mut report = Report::new(ReportStatus::Ok, "run");
-    let exec = Record::new(RecordKind::Exec)
-        .with("stdout", Value::Text("0123456789abcdef".to_owned()))
-        .with("exit_code", Value::Int(0));
-    report.exec = Some(exec);
+fn the_max_chars_option_shortens_bulk_record_fields_but_not_diagnostics() {
+    // Bulk reading-program rows are shortened and marked.
+    let row = Record::new(RecordKind::Entry)
+        .with("path", Value::Path("/srv/app/a.txt".to_owned()))
+        .with("note", Value::Text("0123456789abcdef".to_owned()));
+    let report = read_report("find", RecordKind::Entry, vec![row]);
     let options = RenderOptions {
         max_chars: 10,
         ..RenderOptions::default()
     };
     let response = respond(&report, &options);
-    let exec = response.report.exec.as_ref().unwrap();
+    let rows = &response.report.records.as_ref().unwrap().rows;
     assert_eq!(
-        exec.get("stdout"),
+        rows[0].get("note"),
         Some(&Value::Text("0123456789".to_owned()))
     );
-    assert_eq!(exec.get("truncated"), Some(&Value::Bool(true)));
-    assert!(response.rendered.unwrap().text.contains("    0123456789"));
+    assert_eq!(rows[0].get("truncated"), Some(&Value::Bool(true)));
+
+    // A diagnostic record (exec) is never shortened, whatever max_chars says.
+    let mut run = Report::new(ReportStatus::Ok, "run");
+    run.exec = Some(
+        Record::new(RecordKind::Exec).with("stdout", Value::Text("0123456789abcdef".to_owned())),
+    );
+    let exec = respond(&run, &options).report.exec.unwrap();
+    assert_eq!(
+        exec.get("stdout"),
+        Some(&Value::Text("0123456789abcdef".to_owned()))
+    );
+    assert_eq!(exec.get("truncated"), None);
 }
 
 #[test]
