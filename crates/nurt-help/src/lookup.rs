@@ -68,8 +68,15 @@ pub(crate) fn nearest(name: &str, candidates: &[String], limit: usize) -> Vec<St
         .collect()
 }
 
+/// Detail of an unknown-name error that names the kind of the thing looked
+/// up (`command`, `group`, `guide`, `help topic`, ...), so that a translation
+/// can say what is unknown instead of repeating the generic meaning of the
+/// code.
+pub(crate) const SUBJECT_DETAIL: &str = "subject";
+
 /// Error for a name that is not known: `E_UNKNOWN_NAME` with the nearest
-/// names in `expected`.
+/// names in `expected` and the kind of the name in the detail
+/// [`SUBJECT_DETAIL`].
 pub(crate) fn unknown(what: &str, name: &str, candidates: &[String]) -> Error {
     let expected = nearest(name, candidates, MAX_EXPECTED);
     Error::new(
@@ -78,6 +85,7 @@ pub(crate) fn unknown(what: &str, name: &str, candidates: &[String]) -> Error {
     )
     .with_found(name)
     .with_expected(serde_json::json!(expected))
+    .with_detail(SUBJECT_DETAIL, serde_json::json!(what))
 }
 
 #[cfg(test)]
@@ -124,6 +132,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::UnknownName);
         assert_eq!(error.expected, Some(serde_json::json!(["documents"])));
         assert_eq!(error.found.as_deref(), Some("documnts"));
+        assert_eq!(error.details[SUBJECT_DETAIL], serde_json::json!("group"));
     }
 }
 
