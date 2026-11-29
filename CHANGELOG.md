@@ -49,6 +49,12 @@ their own version numbers, described in the specification.
 - The workflow `bindings-python.yml` compared the docstring of
   `src/nurt/_version.py` with the tag of the release, so the job `wheels`
   failed for release 0.1.3. It reads `__version__`.
+- `docs/architecture/crate-graph.md` listed `nurt-programs`, `nurt-tooldef`,
+  `nurt-docgen`, `nurt-crashfs` and `nurt` as reserved crates that are not in
+  the workspace, and left them, `nurt-node`, `nurt-git-difftest` and
+  `jaq-json` out of the table of layers. The page now agrees with
+  `tables/crate-graph.toml`. The PowerShell guide no longer says that the
+  elevation service arrives in 0.1.2.
 
 ### Security
 
