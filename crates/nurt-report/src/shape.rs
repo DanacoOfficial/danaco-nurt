@@ -12,7 +12,7 @@
 //! Reduction of a report to the level of detail that a call asked for.
 
 use nurt_contracts::envelope::{DiffMode, Verbosity};
-use nurt_contracts::report::{RecordsPage, Report};
+use nurt_contracts::report::{RecordsPage, Report, Severity};
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::options::RenderOptions;
@@ -90,6 +90,9 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
             report.diff.clear();
             report.bulk = None;
             report.timing = None;
+            report
+                .notable
+                .retain(|entry| entry.severity != Severity::Info);
         }
         Verbosity::Detailed => limit_changes(&mut report, options.limit, &mut omitted),
         _ => {

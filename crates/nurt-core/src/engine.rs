@@ -2316,7 +2316,7 @@ fn pipeline_report(
     } else {
         ReportBuilder::reading(ctx, program.kind.clone(), status)
     };
-    builder = add_operation(builder, operation, Some(index));
+    builder = add_operation(builder, operation, Some(index), status);
     if let Some(error) = error {
         builder = builder.error(error);
     }
@@ -2385,7 +2385,7 @@ fn report_of(
         builder = if several {
             add_shared_operation(builder, operation)
         } else {
-            add_operation(builder, operation, last)
+            add_operation(builder, operation, last, status)
         };
     }
     if !parts.is_empty() {
@@ -2426,10 +2426,14 @@ fn add_shared_operation<'c>(
     }
 }
 
+/// Adds an operation to the report. The changes of an effect that was not
+/// applied are a plan: a preview lists them, and a failed program does not,
+/// because the rollback left none of them behind.
 fn add_operation<'c>(
     mut builder: ReportBuilder<'c>,
     operation: OperationOutcome,
     last: Option<u32>,
+    status: ReportStatus,
 ) -> ReportBuilder<'c> {
     let OperationOutcome {
         index,
@@ -2442,10 +2446,12 @@ fn add_operation<'c>(
     let is_last = last == Some(index);
     let mut skip: &[RecordKind] = &[];
     if let Some(effect) = effect {
+        let undone = status == ReportStatus::Failed && !effect.applied;
         builder = builder
             .notes(effect.notable)
-            .irreversible_entries(effect.irreversible)
-            .changes(effect.changes.into_iter().map(|facts| {
+            .irreversible_entries(effect.irreversible);
+        if !undone {
+            builder = builder.changes(effect.changes.into_iter().map(|facts| {
                 let target =
                     TargetChange::observed(facts.change, facts.entry, facts.replaced_existing);
                 match facts.inside {
@@ -2453,6 +2459,7 @@ fn add_operation<'c>(
                     None => target,
                 }
             }));
+        }
         if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
             builder = builder.op(op.0);
         }

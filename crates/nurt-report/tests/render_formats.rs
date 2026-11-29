@@ -247,6 +247,27 @@ fn quiet_level_keeps_summary_and_notable_effects_only() {
 }
 
 #[test]
+fn quiet_level_leaves_out_the_notes_of_the_severity_info() {
+    let mut report = Report::new(ReportStatus::Ok, "run");
+    report
+        .notable
+        .push(NotableEntry::new(Notable::DetectionScope));
+    report.notable.push(NotableEntry::new(Notable::SystemPath));
+    let quiet = render(&report, &with_verbosity(Verbosity::Quiet));
+    assert!(!quiet.contains("detection_scope"), "{quiet}");
+    assert!(quiet.contains("system_path"), "{quiet}");
+    let normal = render(&report, &with_verbosity(Verbosity::Normal));
+    assert!(normal.contains("detection_scope"), "{normal}");
+
+    let mut only_info = Report::new(ReportStatus::Ok, "run");
+    only_info
+        .notable
+        .push(NotableEntry::new(Notable::DetectionScope));
+    let quiet = render(&only_info, &with_verbosity(Verbosity::Quiet));
+    assert!(!quiet.contains("notable"), "{quiet}");
+}
+
+#[test]
 fn normal_level_shows_changes_and_differences_without_timing() {
     let text = render(
         &replacement_with_timing(),
