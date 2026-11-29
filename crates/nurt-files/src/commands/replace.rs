@@ -60,7 +60,7 @@ use super::edit::{
 };
 use super::validate::{self, Validate};
 use crate::common::etag::{Observed, check_if_match};
-use crate::common::notable::{at_path, counted};
+use crate::common::notable::{at_path, counted, replaced_without_expect};
 use crate::common::params::{self, EncodingParam, IfMatch, OnMissing};
 use crate::common::path::{path_list_arg_for_change, record_path};
 use crate::common::text::{TextFile, read_text};
@@ -1227,6 +1227,9 @@ impl<'o> Run<'o> {
             self.notable
                 .push(counted(Notable::BinarySkipped, self.binary_skipped));
         }
+        if options.expect.is_none() {
+            self.note_unchecked_count();
+        }
         if self.references_count > 0 {
             self.notable.push(NotableEntry {
                 count: Some(self.references_count),
@@ -1235,6 +1238,25 @@ impl<'o> Run<'o> {
             });
         }
         effect_plan(ctx, COMMAND, options.validate, self.edits, self.notable)
+    }
+
+    /// Notes that several replacements were made although `expect` did not
+    /// require their number: the call replaces every match by default.
+    fn note_unchecked_count(&mut self) {
+        let changed: Vec<&FileEdit> = self
+            .edits
+            .iter()
+            .filter(|edit| edit.text != edit.file.text)
+            .collect();
+        let total: u64 = changed.iter().filter_map(|edit| edit.replacements).sum();
+        if total > 1 {
+            let path = match changed.as_slice() {
+                [only] => Some(&only.file.path),
+                _ => None,
+            };
+            let entry = replaced_without_expect(path, total, count_u64(changed.len()));
+            self.notable.push(entry);
+        }
     }
 
     fn no_match(&self) -> Error {
@@ -1527,6 +1549,52 @@ mod tests {
 
     fn with_grammar() -> TestContext {
         TestContext::new().with_services(Services::new().with_code(Arc::new(WordCode)))
+    }
+
+    #[test]
+    fn several_replacements_without_expect_are_stated_and_noted() {
+        let (test, path) = with_file("/data/a.txt", b"foo bar foo\n");
+        let open = args(text("foo"), "X", &[in_paths(&[&path])]);
+        let planned = plan(&test, &open, StageInput::none()).unwrap();
+        assert_eq!(planned.changes[0].replacements, Some(2));
+        let noted = planned
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::ManyPerFile)
+            .expect("a note for several replacements without `expect`");
+        assert_eq!(noted.count, Some(2));
+        assert_eq!(noted.path.as_deref(), Some("/data/a.txt"));
+        assert!(noted.detail.as_deref().unwrap().contains("expect: 1"));
+
+        let one = args(text("bar"), "X", &[in_paths(&[&path])]);
+        let single = plan(&test, &one, StageInput::none()).unwrap();
+        assert!(
+            single
+                .notable
+                .iter()
+                .all(|entry| entry.code != Notable::ManyPerFile)
+        );
+
+        let checked = args(
+            text("foo"),
+            "X",
+            &[in_paths(&[&path]), (EXPECT, Value::Int(2))],
+        );
+        let required = plan(&test, &checked, StageInput::none()).unwrap();
+        assert!(
+            required
+                .notable
+                .iter()
+                .all(|entry| entry.code != Notable::ManyPerFile)
+        );
+        let wrong = args(
+            text("foo"),
+            "X",
+            &[in_paths(&[&path]), (EXPECT, Value::Int(1))],
+        );
+        let error = run(&test, &wrong).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Assert);
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"foo bar foo\n");
     }
 
     #[test]
