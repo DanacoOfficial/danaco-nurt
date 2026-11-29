@@ -13,7 +13,7 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-write [<path>] [<text>] mode: <enum(create|overwrite|append|prepend)> (path: <path> | files: <list<map<any>>>) [name: value]...
+write [<path>] [<text>] (path: <path> | files: <list<map<any>>>) [name: value]...
 ```
 
 ## Opis {#description}
@@ -24,7 +24,8 @@ zawartość wskazana przez `from`, bajty `data` lub rekordy wejściowe. `size`
 obcina lub rozszerza plik bez zawartości; `data` z `offset` zapisuje bajty w
 miejscu.
 
-`mode` nie ma wartości domyślnej. `create` kończy się błędem `E_EXISTS`, gdy
+`mode` ma wartość `create`, gdy nie został podany, więc wywołanie bez `mode`
+nigdy nie zastępuje zawartości. `create` kończy się błędem `E_EXISTS`, gdy
 plik istnieje; `overwrite` zastępuje zawartość; `append` dodaje tekst na
 końcu; `prepend` dodaje go na początku. Każdy tryb tworzy brakujący plik.
 
@@ -51,7 +52,8 @@ zapisuje jeden wiersz na rekord, pole `text`, gdy rekord je ma, w przeciwnym
 razie rekord jako zwięzły JSON. `yaml` i `toml` wymagają grupy documents.
 
 Ścieżka `registry:/` zapisuje wartość rejestru w systemie Windows, typu
-`value_type` (domyślnie `string`); `mode` to `create` lub `overwrite`.
+`value_type` (domyślnie `string`); `mode` to `create` (wartość domyślna) lub
+`overwrite`.
 
 Tekst zapisany do pliku znanego formatu jest sprawdzany po zapisie: format
 dokumentu z grupy documents, w przeciwnym razie język z grupy code. Liczą się
@@ -73,7 +75,7 @@ Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `e
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `mode` | `enum(create\|overwrite\|append\|prepend)` | wymagany | Tryb zapisu; nie ma wartości domyślnej. |
+| `mode` | `enum(create\|overwrite\|append\|prepend)` | `create` | Tryb zapisu; `create` kończy się błędem, gdy plik istnieje, więc wywołanie bez `mode` nigdy nie zastępuje zawartości. |
 | `path` | `path` | jeden z `target` | Plik do zapisu. |
 | `text` | `text` | brak | Tekst do zapisu. |
 | `from` | `pipeline \| stream<any> \| path` | brak | Potok, nazwany wynik lub plik, którego zawartość jest zapisywana. |
@@ -145,8 +147,8 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_MISSING_PARAM` | brak `mode` albo brak zarówno `path`, jak i `files` | podaj `mode: create`, `overwrite`, `append` lub `prepend` |
-| `E_EXISTS` | `mode: create`, a plik istnieje | użyj `mode: overwrite` lub `mode: append` |
+| `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` | podaj `path` albo `files` |
+| `E_EXISTS` | `mode: create`, podany lub domyślny, a plik istnieje | użyj `mode: overwrite` lub `mode: append` |
 | `E_PARAM_CONFLICT` | dwa źródła zawartości, `path` z `files` albo `offset` bez `data` | podaj jedno źródło zawartości |
 | `E_ENCODING` | znak, którego kodowanie pliku nie może przedstawić | najpierw przekonwertuj plik do UTF-8 za pomocą `convert` albo podaj `encoding` |
 | `E_STALE` | plik zmienił się po odczytaniu jego etagu lub po planie | odczytaj plik ponownie i użyj nowego etagu |
