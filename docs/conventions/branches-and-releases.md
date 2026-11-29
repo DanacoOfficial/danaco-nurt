@@ -58,7 +58,9 @@ branch of this repository:
   up to date with its base.
 
 The ruleset does not block the deletion of a protected branch, the rewrite
-of its history, or a merge with unresolved review threads.
+of its history, or a merge with unresolved review threads. The creation of a
+protected branch (a new `release-X.Y.Z` from `main`) does not wait for the
+required checks.
 
 Every other branch is unprotected: work branches, trial changes,
 experimental features and parallel fixes that are not bound to the order of
