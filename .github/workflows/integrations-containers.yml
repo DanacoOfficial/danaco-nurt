@@ -12,7 +12,10 @@
 name: containers
 
 on:
-  pull_request:
+  # Pull requests do not run this workflow, so their checks finish in seconds;
+  # it runs after a merge into main or a release branch.
+  push:
+    branches: [main, "release-*"]
     paths:
       - integrations/containers/**
   release:
@@ -61,7 +64,7 @@ jobs:
 
   publish:
     name: Build and publish
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

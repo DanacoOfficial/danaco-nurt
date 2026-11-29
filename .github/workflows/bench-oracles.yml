@@ -12,12 +12,10 @@
 name: bench-oracles
 
 on:
+  # Pull requests do not run this workflow, so their checks finish in seconds;
+  # it runs after a merge into main or a release branch.
   push:
-    paths:
-      - "bench/tasks/**"
-      - "bench/oracles/**"
-      - "bench/fixtures/**"
-  pull_request:
+    branches: [main, "release-*"]
     paths:
       - "bench/tasks/**"
       - "bench/oracles/**"
