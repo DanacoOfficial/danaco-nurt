@@ -463,19 +463,156 @@ fn single_content(page: &RecordsPage) -> Option<(&Record, &str)> {
     }
 }
 
-/// Writes a content as its lines. A content of no characters and a content
-/// without a line ending at its end are marked, because the lines alone show
-/// neither.
-fn content_lines(out: &mut Lines, text: &str) {
+/// Name of the field of a content with the number of the file line its text
+/// starts at, when the record has it.
+const FIRST_LINE_COLUMN: &str = "first_line";
+
+/// Names of the fields of a content with the range of lines of its text: one
+/// range, or the ranges of a request of several.
+const RANGE_COLUMN: &str = "range";
+const RANGES_COLUMN: &str = "ranges";
+
+/// Name of the field of a content with the view that produced its text.
+const VIEW_COLUMN: &str = "view";
+
+/// Name of the field of a content with the cells of a notebook.
+const CELLS_COLUMN: &str = "cells";
+
+/// Views whose text is not a run of lines of the file, so that the numbers
+/// of the gutter would not be the numbers of the file lines.
+const NON_LINE_VIEWS: [&str; 3] = ["outline", "symbols", "header"];
+
+/// Separator between the number of a line and the line.
+const GUTTER_SEPARATOR: &str = "  ";
+
+/// First line of the range value of a field: the start of a range, or of the
+/// first range of a list of them.
+fn range_start(value: &Value) -> Option<i64> {
+    match value {
+        Value::Range(range) => range.start(),
+        Value::List(ranges) => ranges.first().and_then(range_start),
+        _ => None,
+    }
+}
+
+/// The number the text of a content starts at: its field `first_line`, else
+/// the start of its `range` or of the first of its `ranges`, else 1 for the
+/// whole file. A value that is not a positive integer gives 1.
+fn first_line_number(row: &Record) -> u64 {
+    let first = match row.get(FIRST_LINE_COLUMN) {
+        Some(Value::Int(first)) => Some(*first),
+        _ => [RANGE_COLUMN, RANGES_COLUMN]
+            .iter()
+            .find_map(|name| row.get(name).and_then(range_start)),
+    };
+    first
+        .filter(|first| *first >= 1)
+        .map_or(1, i64::unsigned_abs)
+}
+
+/// The numbers of the `count` lines of the text of a content. The lines of
+/// the field `ranges` of several ranges keep the numbers of their ranges, in
+/// the order of the ranges; when the ranges do not hold `count` lines, and for
+/// every other content, the numbers run on from [`first_line_number`].
+fn line_numbers(row: &Record, count: usize) -> Vec<u64> {
+    if !matches!(row.get(FIRST_LINE_COLUMN), Some(Value::Int(_)))
+        && let Some(Value::List(ranges)) = row.get(RANGES_COLUMN)
+    {
+        let numbers: Vec<u64> = ranges
+            .iter()
+            .filter_map(|value| match value {
+                Value::Range(range) => Some((range.start()?, range.end()?)),
+                _ => None,
+            })
+            .filter(|(start, end)| *start >= 1 && start <= end)
+            .flat_map(|(start, end)| start.unsigned_abs()..=end.unsigned_abs())
+            .take(count + 1)
+            .collect();
+        if numbers.len() == count {
+            return numbers;
+        }
+    }
+    let first = first_line_number(row);
+    (first..).take(count).collect()
+}
+
+/// Whether every line of the text starts with its number and the separator
+/// of the gutter, as with `line_numbers: true`, the first line having the
+/// number `first`. Such a text gets no second gutter.
+fn carries_numbers(text: &str, first: u64) -> bool {
+    let mut lines = text.lines().peekable();
+    let Some(head) = lines.peek() else {
+        return false;
+    };
+    let number = |line: &str| {
+        let (digits, _) = line.trim_start().split_once(GUTTER_SEPARATOR)?;
+        digits.parse::<u64>().ok()
+    };
+    number(head) == Some(first) && lines.all(|line| number(line).is_some())
+}
+
+/// Whether the text of a content is shown with a gutter of line numbers: not
+/// for the outline, the symbols or the header of a file, nor for the cells of
+/// a notebook, whose text is not a run of the lines of the file.
+fn has_gutter(row: &Record) -> bool {
+    if row.get(CELLS_COLUMN).is_some() {
+        return false;
+    }
+    match row.get(VIEW_COLUMN) {
+        Some(Value::Text(view) | Value::Enum(view)) => !NON_LINE_VIEWS.contains(&view.as_str()),
+        _ => true,
+    }
+}
+
+/// Writes a content as its lines. With `numbers` the lines are written with
+/// a gutter of their numbers, right-aligned to the widest; the text of the
+/// record is not changed. A content of no characters and a content without a
+/// line ending at its end are marked, because the lines alone show neither.
+fn content_lines(out: &mut Lines, text: &str, numbers: Option<&[u64]>) {
     if text.is_empty() {
         out.plain(EMPTY_CONTENT);
         return;
     }
-    for line in text.lines() {
-        out.plain(visible_controls(line));
+    let width = numbers
+        .and_then(|numbers| numbers.iter().max())
+        .map_or(0, |last| last.to_string().len());
+    for (index, line) in text.lines().enumerate() {
+        let line = visible_controls(line);
+        match numbers.and_then(|numbers| numbers.get(index)) {
+            Some(number) if line.is_empty() => out.plain(format!("{number:>width$}")),
+            Some(number) => out.plain(format!("{number:>width$}{GUTTER_SEPARATOR}{line}")),
+            None => out.plain(line),
+        }
     }
     if !text.ends_with(['\n', '\r']) {
         out.plain(NO_LINE_ENDING);
+    }
+}
+
+/// Name of the field of a response that holds the body.
+const BODY_COLUMN: &str = "body";
+
+/// Writes the body of a response as a block of its lines, below the table of
+/// the other fields: a body of several lines in one table cell would be one
+/// long line with escape sequences in place of the line breaks.
+fn body_lines(out: &mut Lines, body: Option<&str>) {
+    for line in body.unwrap_or_default().lines() {
+        out.plain(visible_controls(line));
+    }
+}
+
+/// The body of the only row of a table of the record type `response`, when
+/// the table has the column [`BODY_COLUMN`] and the body is a text.
+fn single_body<'a>(page: &'a RecordsPage, names: &[&str]) -> Option<&'a str> {
+    let [row] = page.rows.as_slice() else {
+        return None;
+    };
+    if page.record_type != RecordKind::Response || !names.contains(&BODY_COLUMN) {
+        return None;
+    }
+    match row.get(BODY_COLUMN) {
+        Some(Value::Text(body)) => Some(body.as_str()),
+        _ => None,
     }
 }
 
@@ -546,16 +683,12 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         }
     }
     if narrowed && let Some((row, text)) = single_content(page) {
-        if report.kind != READ_KIND
-            && let Some(path) = row.get(SHARED_COLUMN)
-        {
-            out.plain(single_line(&format!(
-                "{SHARED_COLUMN}  {}",
-                value_text(path)
-            )));
-        }
-        content_lines(out, text);
+        content_block(out, report, row, text);
         return;
+    }
+    let body = single_body(page, &names);
+    if body.is_some() {
+        names.retain(|name| *name != BODY_COLUMN);
     }
     if let Some(text) = single_text(&page.rows, &names) {
         for line in text.lines() {
@@ -565,27 +698,48 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     }
     if let Some(fields) = single_record(&page.rows, &names) {
         out.table("", &fields);
+        body_lines(out, body);
         return;
     }
     if let Some(path) = shared_path(&page.rows, &names) {
         out.plain(single_line(&format!("{SHARED_COLUMN}  {path}")));
         names.retain(|name| *name != SHARED_COLUMN);
     }
-    let mut table = vec![
-        names
-            .iter()
-            .map(|name| (*name).to_owned())
-            .collect::<Vec<_>>(),
-    ];
-    for row in &page.rows {
-        table.push(
+    if !names.is_empty() {
+        let mut table = vec![
             names
                 .iter()
-                .map(|name| row.get(name).map(value_text).unwrap_or_default())
-                .collect(),
-        );
+                .map(|name| (*name).to_owned())
+                .collect::<Vec<_>>(),
+        ];
+        for row in &page.rows {
+            table.push(
+                names
+                    .iter()
+                    .map(|name| row.get(name).map(value_text).unwrap_or_default())
+                    .collect(),
+            );
+        }
+        out.table("", &table);
     }
-    out.table("", &table);
+    body_lines(out, body);
+}
+
+/// Writes the only content of a report: its path above the lines when the
+/// report is not that of `read`, then its lines, with a gutter of their
+/// numbers unless the text is not a run of the lines of the file.
+fn content_block(out: &mut Lines, report: &Report, row: &Record, text: &str) {
+    if report.kind != READ_KIND
+        && let Some(path) = row.get(SHARED_COLUMN)
+    {
+        out.plain(single_line(&format!(
+            "{SHARED_COLUMN}  {}",
+            value_text(path)
+        )));
+    }
+    let numbers = line_numbers(row, text.lines().count());
+    let gutter = has_gutter(row) && !carries_numbers(text, numbers.first().copied().unwrap_or(1));
+    content_lines(out, text, gutter.then_some(numbers.as_slice()));
 }
 
 fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity) {
