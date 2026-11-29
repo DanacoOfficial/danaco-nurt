@@ -17,7 +17,7 @@ use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
     StageInput, StageOutput, StaticInfo,
 };
-use nurt_contracts::value::Record;
+use nurt_contracts::value::{Record, Value};
 
 use super::args::{count, duration, flag, pattern, word};
 use crate::iface::{Components, OutputView, ShowMode};
@@ -54,6 +54,7 @@ impl StageImpl for Jobs {
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         view(args)?;
         state_filter(args)?;
+        flag(args, "all_sessions")?;
         Ok(StaticInfo {
             waits: duration(args, "wait")?.is_some_and(|wait| !wait.is_zero()),
             ..StaticInfo::default()
@@ -73,13 +74,15 @@ impl ReadStage for Jobs {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let store = JobStore::open(ctx, &self.components)?;
+        let session = session_scope(args, ctx)?;
         let Some(id) = word(args, "id")? else {
             let wanted = state_filter(args)?;
             let records: Vec<Record> = store
                 .list()?
                 .into_iter()
                 .filter(|job| wanted.is_none_or(|state| job.state == state))
-                .map(Record::from)
+                .filter(|job| in_scope(session.as_deref(), job.session.as_deref()))
+                .map(job_record)
                 .collect();
             return Ok(StageOutput::records(RecordStream::from_records(records)));
         };
@@ -87,6 +90,9 @@ impl ReadStage for Jobs {
             Some(limit) if !limit.is_zero() => store.wait(id, limit)?,
             _ => store.get(id)?,
         };
+        if !in_scope(session.as_deref(), file.record.session.as_deref()) {
+            return Err(other_session(id));
+        }
         let output_view = output_view(args)?;
         let (job, header): (Job, Option<Record>) = match view(args)? {
             View::Status => (store.status(&file)?, None),
@@ -96,12 +102,49 @@ impl ReadStage for Jobs {
             ),
             View::Result => store.result(&file, &output_view)?,
         };
-        let output = StageOutput::records(RecordStream::once(Record::from(job)));
+        let output = StageOutput::records(RecordStream::once(job_record(job)));
         Ok(match header {
             Some(header) => output.with_header(header),
             None => output,
         })
     }
+}
+
+/// Record of a job; the field `label` is always present, `null` for a job
+/// without a label, so that `select label` works on every job.
+fn job_record(job: Job) -> Record {
+    let mut record = Record::from(job);
+    if record.get("label").is_none() {
+        record.set("label", Value::Null);
+    }
+    record
+}
+
+/// Session whose jobs are shown: the session of the request, or every
+/// session with `all_sessions`.
+///
+/// A request without a session has no session to select by and sees every
+/// job, as `history` does.
+fn session_scope(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<String>> {
+    if flag(args, "all_sessions")? {
+        return Ok(None);
+    }
+    Ok(ctx.options().session.clone())
+}
+
+/// Whether a job started by `owner` is shown in the session `scope`.
+fn in_scope(scope: Option<&str>, owner: Option<&str>) -> bool {
+    scope.is_none_or(|session| owner == Some(session))
+}
+
+/// Error for a job of another session: it is not shown without
+/// `all_sessions`, and its command line stays hidden.
+fn other_session(id: &str) -> Error {
+    Error::new(
+        ErrorCode::UnknownJob,
+        format!("job `{id}` belongs to another session; pass `all_sessions: true` to show it"),
+    )
+    .with_found(id)
 }
 
 fn view(args: &BoundArgs) -> Result<View> {

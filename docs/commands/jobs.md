@@ -31,9 +31,22 @@ the state directory. A program that is still running after the `wait` of its
 command continues in the background; `jobs` reads its state, its output and
 its final result.
 
-Without `id` the command lists all jobs: running and suspended jobs first,
-then finished jobs, each group in the order of the identifiers. `state`
-selects jobs in one state.
+Without `id` the command lists the jobs of the session that makes the call:
+running and suspended jobs first, then finished jobs, each group in the order
+of the identifiers. `state` selects jobs in one state.
+
+The job table is shared by all sessions of the account, and the command line
+of a job can hold sensitive text, so the jobs of other sessions are not
+shown by default. `all_sessions: true` lists the jobs of every session. The
+field `session` of each record shows the session that started the job; a job
+started without a session is shown only with `all_sessions: true`. A call with
+`id` for a job of another session fails with `E_UNKNOWN_JOB` and does not
+reveal the job; add `all_sessions: true` to read it. A request that carries no
+session identifier has nothing to select by and lists every job, as `history`
+does.
+
+The field `label` is present in every job record, `null` for a job started
+without a label, so `select label` works on any list of jobs.
 
 With `id` the command returns one job record, filled according to `view`:
 
@@ -76,6 +89,12 @@ the first job is deleted. Each removed job yields one `effect` record with
 A removed identifier is not reused, and a later reference to it fails with
 `E_UNKNOWN_JOB`.
 
+`stop`, `suspend` and `resume` on `job` records report each job they acted on
+as one target with a change of the action `state`, `path` `job:<id>`, and
+`before` and `after` holding the job state, for example `running` and
+`stopped`. The report of `jobs "j7" |> stop` therefore says `targets 1` and
+does not say `nothing_matched`.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |
@@ -91,6 +110,7 @@ A removed identifier is not reused, and a later reference to it fails with
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
 | `dedupe` | `bool` | `false` | Collapse repeated identical output lines. |
+| `all_sessions` | `bool` | `false` | Show the jobs of every session; by default only the jobs of the current session are shown. |
 
 ## Input and output
 
@@ -121,6 +141,12 @@ jobs state: running
 j7  running  cargo build
 ```
 
+List the jobs of every session, with their labels.
+
+```nurt example
+jobs all_sessions: true |> select label
+```
+
 Read the output of job `j7` written after an earlier read.
 
 ```nurt example
@@ -144,6 +170,7 @@ jobs state: exited |> remove
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_UNKNOWN_JOB` | No job has the identifier. | Use one of the identifiers in `candidates`. |
+| `E_UNKNOWN_JOB` | The job belongs to another session. | Add `all_sessions: true`. |
 | `E_JOB_STATE` | `view: result` on a job that still runs. | Add `wait:` or read `view: status`. |
 | `E_JOB_STATE` | `remove` on a job that is running or suspended. | End the job with `stop`, then remove it. |
 | `E_CONFIG` | The engine has no state directory. | Configure the state directory of the engine. |

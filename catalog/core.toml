@@ -1926,6 +1926,12 @@ type = "bool"
 default = "false"
 summary = "Collapse repeated identical output lines."
 
+[[command.param]]
+name = "all_sessions"
+type = "bool"
+default = "false"
+summary = "Show the jobs of every session; by default only the jobs of the current session are shown."
+
 [[command]]
 name = "stop"
 category = "run"
