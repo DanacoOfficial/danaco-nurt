@@ -837,9 +837,9 @@ summary = "Text to write."
 [[command.param]]
 name = "mode"
 type = "enum(create|overwrite|append|prepend)"
-required = true
+default = "create"
 values = ["create", "overwrite", "append", "prepend"]
-summary = "Write mode; there is no default."
+summary = "Write mode; create fails when the file exists, so a call without mode never replaces content."
 
 [[command.param]]
 name = "from"
