@@ -164,7 +164,7 @@ ends with `failed` and the error `E_TIMEOUT`, `E_LIMIT` or `E_CANCELLED`.
 
 | Level | Content |
 |---|---|
-| `quiet` | `status`, `op`, `targets`, `summary`, `notable`, `irreversible`; no changes and no differences |
+| `quiet` | `status`, `op`, `targets`, `summary`, `notable` without the entries of the severity `info`, `irreversible`; no changes and no differences |
 | `normal` (default) | `summary`, changes up to `limit` (default 50), a sample of differences up to `report.diff_max_hunks` (20) hunks and `report.diff_max_lines` (200) lines, `bulk` for bulk operations |
 | `detailed` | all changes and differences, paged through the cursor, and `timing` |
 
