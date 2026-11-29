@@ -43,8 +43,12 @@ branch `release-X.Y.Z` before review.
 
 ## Protected and unprotected branches
 
-The ruleset `Ochrona main` of the GitHub repository protects `main` and every
-branch `release-*` (and `release/*`). On a protected branch:
+The ruleset `Ochrona main i wydań` of the GitHub organization DanacoOfficial
+protects the default branch and every branch `release-*` (and `release/*`) in
+every repository of the organization: a change arrives only by a pull request,
+without required approvals. The ruleset `Ochrona main` of this repository
+applies to the same branches and adds the required checks. On a protected
+branch of this repository:
 
 - a change arrives only by a pull request; a direct push is rejected;
 - a pull request is merged only after the required checks of continuous
