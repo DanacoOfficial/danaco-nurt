@@ -1617,7 +1617,13 @@ impl Engine {
         } else {
             respond_with(&report, &prepared.options)
         };
-        attach_pipelines(&mut response, pipelines, &prepared.options);
+        let mut pipelines = pipelines.to_vec();
+        if !prepared.options.preview() {
+            for pipeline in &mut pipelines {
+                self.keep_inverse(pipeline);
+            }
+        }
+        attach_pipelines(&mut response, &pipelines, &prepared.options);
         self.fit_text(response, read, prepared, program)
     }
 
@@ -2275,15 +2281,23 @@ fn pipeline_kinds(bound: &BoundDocument) -> Vec<ProgramKind> {
 }
 
 /// Attaches the reports of the pipelines of a script to the response and
-/// appends their rendered text to the text of the program.
+/// puts their rendered text before the text of the program, so that the text
+/// reads in the order of the pipelines in the source and the part that
+/// concerns the program as a whole comes last.
 fn attach_pipelines(response: &mut Response, pipelines: &[Report], options: &RequestOptions) {
+    let mut blocks: Vec<String> = Vec::new();
     for report in pipelines {
         let part = respond_with(report, options);
-        if let (Some(rendered), Some(extra)) = (response.rendered.as_mut(), part.rendered) {
-            rendered.text.push('\n');
-            rendered.text.push_str(&extra.text);
+        if let Some(extra) = part.rendered {
+            blocks.push(extra.text);
         }
         response.reports.push(part.report);
+    }
+    if let Some(rendered) = response.rendered.as_mut()
+        && !blocks.is_empty()
+    {
+        blocks.push(std::mem::take(&mut rendered.text));
+        rendered.text = blocks.join("\n");
     }
 }
 
@@ -2368,7 +2382,11 @@ fn report_of(
         .flat_map(|construct| construct.parts.clone())
         .collect();
     for operation in operations {
-        builder = add_operation(builder, operation, last);
+        builder = if several {
+            add_shared_operation(builder, operation)
+        } else {
+            add_operation(builder, operation, last)
+        };
     }
     if !parts.is_empty() {
         builder = builder.parts(parts);
@@ -2386,6 +2404,26 @@ fn report_of(
         )
     })?;
     Ok((report, pipelines))
+}
+
+/// Adds to the report of a script with several pipelines what belongs to the
+/// program as a whole: the notable and irreversible effects of the
+/// operations. The changes, the operation number and the records belong to
+/// the report of their own pipeline and are not repeated here.
+fn add_shared_operation<'c>(
+    builder: ReportBuilder<'c>,
+    operation: OperationOutcome,
+) -> ReportBuilder<'c> {
+    let OperationOutcome {
+        effect, notable, ..
+    } = operation;
+    let builder = builder.notes(notable);
+    match effect {
+        Some(effect) => builder
+            .notes(effect.notable)
+            .irreversible_entries(effect.irreversible),
+        None => builder,
+    }
 }
 
 fn add_operation<'c>(
