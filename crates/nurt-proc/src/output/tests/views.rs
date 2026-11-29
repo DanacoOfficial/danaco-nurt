@@ -42,14 +42,14 @@ fn long_failure() -> String {
 }
 
 #[test]
-fn output_show_auto_returns_stdout_after_success() {
+fn output_show_auto_returns_stdout_and_stderr_after_success() {
     let bench = Bench::new();
     let store = bench.finished("auto-ok", b"one\ntwo\n", b"note\n");
     let out = store.render(&view(), Some(0)).unwrap();
     assert_eq!(out.stdout, "one\ntwo");
-    assert_eq!(out.stderr, "");
+    assert_eq!(out.stderr, "note");
     assert_eq!(out.shown.stdout, shown(2, 0, 0, 0));
-    assert_eq!(out.shown.stderr, None);
+    assert_eq!(out.shown.stderr, shown(1, 0, 0, 0));
     assert_eq!((out.stdout_bytes, out.stderr_bytes), (8, 5));
     assert_eq!((out.stdout_lines, out.stderr_lines), (2, 1));
     assert_eq!(out.decoded_as, "utf-8");
