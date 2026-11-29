@@ -45,7 +45,18 @@ whose ranges overlap are rejected before anything is written.
 
 `whitespace` and `on_missing` of the command apply to the replacements
 without their own value. `expect` of the command applies to every
-replacement without its own `expect`. A replacement that matches nothing
+replacement without its own `expect`.
+
+A replacement that has no `expect` of its own, none from the command and no
+`occurrence` requires exactly one match, as `expect: 1` does. When the
+pattern matches several times the call fails with `E_ASSERT`, changes nothing
+and lists the places of the matches and two ready fixes: the same replacement
+with `expect: N`, where N is the number of matches found, and the same
+replacement with `occurrence: 1`. `expect: N` replaces N matches, and
+`occurrence` replaces the one match it names. With `on_missing: skip`, a
+replacement without matches is still accepted.
+
+A replacement that matches nothing
 with `on_missing: skip` is reported as `nothing_matched` with its number. A
 list of changes that leaves the text as it was writes nothing and is
 reported as `unchanged`.
@@ -59,7 +70,7 @@ replaced lines take the line endings of the file.
 |---|---|---|---|
 | `path` | `path` | required | File to change. |
 | `changes` | `list<map<any>>` | required | Changes: replace and with, insert with line and position, or delete_lines. |
-| `expect` | `range` | none | Expected number of replacements of each change. |
+| `expect` | `range` | none | Expected number of replacements of each change; a change without expect or occurrence needs exactly one match. |
 | `if_match` | `text` | none | Expected etag of the file. |
 | `whitespace` | `enum(exact\|trailing\|indent\|normalize)` | `normalize` | Tolerance of whitespace differences. |
 | `on_missing` | `enum(skip\|error)` | `skip` | Behaviour when a change matches nothing. |
@@ -125,7 +136,7 @@ edit "/home/user/app/Cargo.toml" changes: [{replace: /version = "(\d+)\.(\d+)\.\
 | `E_INVALID_VALUE` | a change has no or several kinds, an unknown key, or overlaps another change | correct the change or merge the overlapping changes |
 | `E_OUT_OF_RANGE` | a line lies outside the file, or a replacement with `on_missing: error` names an occurrence above the number of its matches | give a line from 1 to the number of lines, or a smaller `occurrence` |
 | `E_MISSING_PARAM` | a replacement has no `with`, or an insertion before or after a line has no `line` | add the key, or use `position: start` or `end` |
-| `E_ASSERT` | the number of matches of a replacement is outside `expect` | extend the pattern, set `occurrence` or change `expect` |
+| `E_ASSERT` | the number of matches of a replacement is outside `expect`, or is not one when the replacement has neither `expect` nor `occurrence` | extend the pattern, set `occurrence`, or set `expect` to the number of matches to replace them all |
 | `E_NO_MATCH` | a replacement matches nothing and `on_missing` is `error` | read the current text and give an existing fragment |
 | `E_REGEX` | a regular expression or a template is not valid | correct the pattern or the template |
 | `E_STALE` | the file changed since it was read, or does not have the `if_match` tag | read the file again and repeat the edit |

@@ -291,7 +291,14 @@ impl Settings {
             .if_match
             .as_ref()
             .and_then(|tags| tags.expected(&original.path));
-        check_if_match(&original.path, &original.observed, expected)
+        match &original.file {
+            Some(file) => check_if_match(
+                &original.path,
+                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                expected,
+            ),
+            None => check_if_match(&original.path, &original.observed, expected),
+        }
     }
 }
 

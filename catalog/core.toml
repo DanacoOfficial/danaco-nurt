@@ -1190,7 +1190,7 @@ summary = "Changes: replace and with, insert with line and position, or delete_l
 [[command.param]]
 name = "expect"
 type = "range"
-summary = "Expected number of replacements of each change."
+summary = "Expected number of replacements of each change; a change without expect or occurrence needs exactly one match."
 
 [[command.param]]
 name = "if_match"
