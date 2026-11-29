@@ -35,6 +35,9 @@ pub mod manifest;
 pub(crate) mod overwrite;
 pub(crate) mod pin;
 pub(crate) mod recovery;
+pub mod rescue;
+#[cfg(test)]
+mod rescue_tests;
 pub(crate) mod retention;
 pub mod salvage;
 pub(crate) mod seq;
@@ -48,6 +51,7 @@ pub(crate) mod undo;
 pub mod volumes;
 
 pub use commands::register;
+pub use rescue::RescuedItem;
 pub use retention::resolve::ConfiguredLimits;
 pub use store::{Journal, JournalBuilder};
 

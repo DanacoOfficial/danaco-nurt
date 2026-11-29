@@ -292,6 +292,9 @@ pub(crate) struct JournalCtx {
     /// transaction. A failed recovery degrades preservation of every target
     /// to `none` with the reason `journal_error`; it never fails an operation.
     pub(crate) startup: OnceLock<std::result::Result<RecoveryReport, Error>>,
+    /// Cascade of preservation paths that keeps previous content the journal
+    /// of the volume of a target could not keep.
+    pub(crate) rescue: crate::rescue::Rescue,
 }
 
 impl JournalCtx {
@@ -401,6 +404,7 @@ impl JournalBuilder {
                 },
                 space: None,
                 startup: OnceLock::new(),
+                rescue: crate::rescue::Rescue::default(),
             },
         }
     }
@@ -472,6 +476,29 @@ impl JournalBuilder {
         self
     }
 
+    /// Sets the directory next to the result of the operations, in which the
+    /// cascade of preservation paths keeps previous content that the volume
+    /// of the target, the state directory and the other volumes cannot hold.
+    /// Without it that path of the cascade is skipped.
+    #[must_use]
+    pub fn rescue_result_dir(mut self, dir: AbsPath) -> Self {
+        self.ctx.rescue.result_dir = Some(dir);
+        self
+    }
+
+    /// Sets the sizes up to which the last paths of the cascade of
+    /// preservation paths take previous content: files up to `inline_max`
+    /// bytes travel in the notable effect of the result, files up to
+    /// `item_max` bytes, `total_max` bytes together, are held in memory. `0`
+    /// disables a path.
+    #[must_use]
+    pub fn rescue_limits(mut self, inline_max: u64, item_max: u64, total_max: u64) -> Self {
+        let result_dir = self.ctx.rescue.result_dir.take();
+        self.ctx.rescue = crate::rescue::Rescue::with_limits(inline_max, item_max, total_max);
+        self.ctx.rescue.result_dir = result_dir;
+        self
+    }
+
     /// Builds the journal.
     ///
     /// No journal file is read or written here; crash recovery runs before
@@ -530,6 +557,24 @@ impl Journal {
     /// Fails with `E_IO` when the session file cannot be removed.
     pub fn end_session(&self, session: &SessionId) -> Result<()> {
         retention::limits::end_session(&self.ctx, session)
+    }
+
+    /// Previous content of targets that is held in the memory of the process,
+    /// the last path of the cascade of preservation paths, oldest first.
+    ///
+    /// Content lands there only when no file could hold it; the notable effect
+    /// `previous_content_relocated` of the operation names it as
+    /// `memory:<id>`.
+    #[must_use]
+    pub fn rescued_in_memory(&self) -> Vec<crate::rescue::RescuedItem> {
+        self.ctx.rescue.held()
+    }
+
+    /// Takes the content `id` out of the memory of the process, so that the
+    /// caller can write it back to the target.
+    #[must_use]
+    pub fn take_rescued(&self, id: u64) -> Option<crate::rescue::RescuedItem> {
+        self.ctx.rescue.take(id)
     }
 
     /// Runs crash recovery once per process; the result is kept for every
@@ -2043,6 +2088,7 @@ pub(crate) mod test_support {
                 },
                 space: None,
                 startup: OnceLock::new(),
+                rescue: crate::rescue::Rescue::default(),
             }
         }
 

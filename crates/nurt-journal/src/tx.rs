@@ -72,6 +72,7 @@ use crate::manifest::{
     PartRef, StateRecord, TargetRecord, TargetRole,
 };
 use crate::overwrite::{self, Exchange, Plan, Switch};
+use crate::rescue;
 use crate::retention::expiry::{self, BudgetAdmission};
 use crate::seq;
 use crate::store::{self, Fault, JournalCtx, JournalLocation};
@@ -90,6 +91,10 @@ const REMOVE_WORKERS: usize = 1;
 /// durable together: the flushes of the new content and of the directories
 /// run once before the commit instead of once per target.
 const BATCH_MIN_TARGETS: usize = 64;
+
+/// Rounds in which the prepared manifests of the parts of a `preserve` call are
+/// written: the cascade of preservation paths can open a part in a round.
+const MAX_PREPARE_ROUNDS: usize = 4;
 
 /// Number of targets of one `preserve` call from which the previous content of
 /// small files is kept in the manifest instead of in a block per file.
@@ -180,6 +185,11 @@ struct Dest {
     cross: bool,
     moved: bool,
     created: bool,
+    /// Previous content of the destination kept by the cascade of
+    /// preservation paths before the destination was replaced.
+    rescued: Option<rescue::Kept>,
+    /// Paths of the cascade that did not accept the destination.
+    attempts: Vec<rescue::Attempt>,
 }
 
 /// One declared target.
@@ -202,6 +212,14 @@ struct Target {
     restored: bool,
     /// The previous content is kept in the manifest.
     inline: bool,
+    /// Previous content kept by the cascade of preservation paths, after the
+    /// journal of the volume of the target could not keep it.
+    rescued: Option<rescue::Kept>,
+    /// The manifest of the entry names the rescued content, so that undo
+    /// brings it back.
+    adopted: bool,
+    /// Paths of the cascade that did not accept the content.
+    attempts: Vec<rescue::Attempt>,
 }
 
 impl Target {
@@ -214,6 +232,7 @@ impl Target {
     }
 
     fn degrade(&mut self, reason: Irreversible) {
+        self.adopted = false;
         self.record.before.store = PreserveMode::None;
         self.record.before.blob = None;
         self.record.before.inline = None;
@@ -226,6 +245,17 @@ impl Target {
         self.path
             .as_ref()
             .ok_or_else(|| misuse("the mutation needs a file system target"))
+    }
+
+    /// Complete message of the alert of the irreversible marker `reason` of
+    /// the target.
+    fn alert(&self, reason: Irreversible) -> String {
+        alert_text(
+            &record_path(&self.spec.path),
+            reason,
+            self.rescued.as_ref(),
+            &self.attempts,
+        )
     }
 
     /// Irreversible reason of the target, or else of the existing
@@ -284,6 +314,9 @@ pub(crate) struct Tx<'a> {
     /// Numbers of targets declared when each open savepoint was set, the
     /// innermost last.
     savepoints: Vec<usize>,
+    /// A crash was injected while the cascade of preservation paths opened a
+    /// part; the transaction stops at the next check.
+    halt_pending: bool,
 }
 
 /// Changes of a transaction whose flush is deferred to one flush of all of
@@ -358,6 +391,21 @@ fn stale(path: &AbsPath) -> Error {
 
 fn target_error(index: TargetIndex, error: FsError) -> Error {
     Error::from(error).with_detail("target", serde_json::Value::from(index.0))
+}
+
+/// Complete message of the alert of an irreversible marker: where the
+/// previous content was kept when the cascade of preservation paths kept it,
+/// otherwise why nothing could keep it.
+fn alert_text(
+    path: &str,
+    reason: Irreversible,
+    rescued: Option<&rescue::Kept>,
+    attempts: &[rescue::Attempt],
+) -> String {
+    match rescued {
+        Some(kept) => rescue::alert_kept(path, reason, kept),
+        None => rescue::alert_lost(path, reason, attempts),
+    }
 }
 
 fn record_path(path: &TargetPath) -> String {
@@ -525,6 +573,7 @@ impl<'a> Tx<'a> {
             unsynced: Unsynced::default(),
             incremental: false,
             savepoints: Vec::new(),
+            halt_pending: false,
         }
     }
 
@@ -893,24 +942,38 @@ impl<'a> Tx<'a> {
     /// Writes the prepared manifest of every part touched by the targets in
     /// `range`; a part that cannot be written degrades its new targets.
     fn prepare_parts(&mut self, range: std::ops::Range<usize>) -> std::result::Result<(), Fault> {
-        let mut touched: Vec<usize> = self.targets[range.clone()]
-            .iter()
-            .flat_map(|t| [t.part, t.dest.as_ref().and_then(|d| d.part)])
-            .flatten()
-            .collect();
-        if !touched.is_empty() {
-            touched.extend(0..self.parts.len());
-        }
-        touched.sort_unstable();
-        touched.dedup();
-        for part in touched {
-            if self.parts[part].broken {
-                continue;
+        for _ in 0..MAX_PREPARE_ROUNDS {
+            let mut touched: Vec<usize> = self.targets[range.clone()]
+                .iter()
+                .flat_map(|t| [t.part, t.dest.as_ref().and_then(|d| d.part)])
+                .flatten()
+                .collect();
+            if !touched.is_empty() {
+                touched.extend(0..self.parts.len());
             }
-            match self.write_prepared(part) {
-                Ok(()) => {}
-                Err(Fault::Halt) => return Err(Fault::Halt),
-                Err(Fault::Fs(_)) => self.break_part(part, range.clone()),
+            touched.sort_unstable();
+            touched.dedup();
+            for part in touched {
+                if self.parts[part].broken {
+                    continue;
+                }
+                match self.write_prepared(part) {
+                    Ok(()) => {}
+                    Err(Fault::Halt) => return Err(Fault::Halt),
+                    Err(Fault::Fs(_)) => self.break_part(part, range.clone()),
+                }
+            }
+            // The cascade of preservation paths can open a part for a target
+            // whose own part failed; that part is prepared in another round.
+            let unprepared = (0..self.parts.len()).any(|part| {
+                !self.parts[part].broken
+                    && !self.parts[part].prepared
+                    && self.targets[range.clone()]
+                        .iter()
+                        .any(|target| target.part == Some(part))
+            });
+            if !unprepared {
+                break;
             }
         }
         Ok(())
@@ -918,11 +981,23 @@ impl<'a> Tx<'a> {
 
     fn break_part(&mut self, part: usize, range: std::ops::Range<usize>) {
         self.parts[part].broken = true;
-        for target in &mut self.targets[range] {
+        for position in range {
+            let target = &self.targets[position];
             if target.part == Some(part) && target.mode().is_preserved() {
-                target.degrade(Irreversible::JournalError);
+                if target.adopted {
+                    // The part that was to name the rescued content failed;
+                    // another part may name it.
+                    self.disown(position);
+                    self.adopt(position);
+                } else {
+                    self.lose(position, Irreversible::JournalError);
+                }
             }
-            if let Some(dest) = target.dest.as_mut().filter(|d| d.part == Some(part)) {
+            if let Some(dest) = self.targets[position]
+                .dest
+                .as_mut()
+                .filter(|d| d.part == Some(part))
+            {
                 dest.record.before.store = PreserveMode::None;
                 dest.record.irreversible = Some(Irreversible::JournalError);
             }
@@ -1195,6 +1270,9 @@ impl Tx<'_> {
             observed: false,
             restored: false,
             inline: false,
+            rescued: None,
+            adopted: false,
+            attempts: Vec::new(),
         };
         if let TargetAction::Rename { to, replace } = &spec.action {
             let existing = match fs.metadata(to, Follow::NoFollow) {
@@ -1234,6 +1312,8 @@ impl Tx<'_> {
                 cross: false,
                 moved: false,
                 created: false,
+                rescued: None,
+                attempts: Vec::new(),
             });
         }
         if target.path.is_some() {
@@ -1252,7 +1332,7 @@ impl Tx<'_> {
         let volume = match self.volume_of(position, &path) {
             Ok(volume) => volume,
             Err(_) => {
-                self.targets[position].degrade(Irreversible::JournalError);
+                self.lose(position, Irreversible::JournalError);
                 return Ok(());
             }
         };
@@ -1265,7 +1345,7 @@ impl Tx<'_> {
             Ok(part) => part,
             Err(Located::Halt) => return Err(Fault::Halt),
             Err(Located::Skip(reason)) => {
-                self.targets[position].degrade(reason);
+                self.lose(position, reason);
                 return Ok(());
             }
         };
@@ -1459,7 +1539,7 @@ impl Tx<'_> {
                 self.note_oversize(op_size, &limits);
             }
             for &position in positions {
-                self.targets[position].degrade(reason);
+                self.lose(position, reason);
             }
         }
     }
@@ -1528,7 +1608,7 @@ impl Tx<'_> {
                 }
             }
             Err(Located::Halt) => return Err(Fault::Halt),
-            Err(Located::Skip(reason)) => self.targets[position].degrade(reason),
+            Err(Located::Skip(reason)) => self.lose(position, reason),
         }
         let dest_part = match (&dest_volume, cross) {
             (Some(dest), true) => self.part_for(dest),
@@ -1618,7 +1698,7 @@ impl Tx<'_> {
                     } else {
                         Irreversible::JournalError
                     };
-                    self.targets[position].degrade(reason);
+                    self.lose(position, reason);
                     self.targets[position].record.before.meta = None;
                 }
             }
@@ -1628,6 +1708,10 @@ impl Tx<'_> {
     }
 
     fn preserve_one(&mut self, position: usize) -> std::result::Result<(), Fault> {
+        if self.targets[position].adopted {
+            // The cascade of preservation paths already keeps the content.
+            return Ok(());
+        }
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.journal_scope();
@@ -1757,14 +1841,14 @@ impl Tx<'_> {
             .sum();
         for position in range.clone() {
             let planned = if let Some(reason) = self.unavailable.filter(|_| self.op.is_none()) {
-                self.targets[position].degrade(reason);
+                self.lose(position, reason);
                 Ok(())
             } else if self.targets[position].path.is_some() {
                 self.plan_target(position, op_size)
             } else {
                 self.plan_provider(position)
             };
-            if planned.is_err() {
+            if planned.is_err() || self.halt_pending {
                 return Err(self.halt());
             }
         }
@@ -1790,7 +1874,8 @@ impl Tx<'_> {
                 let inline = range
                     .clone()
                     .any(|position| self.targets[position].record.before.inline.is_some());
-                if degraded || inline {
+                let adopted = range.clone().any(|position| self.targets[position].adopted);
+                if degraded || inline || adopted {
                     self.prepare_parts(range.clone())
                 } else {
                     Ok(())
@@ -1799,14 +1884,17 @@ impl Tx<'_> {
         match steps {
             Ok(()) => {}
             Err(Fault::Halt) => return Err(self.halt()),
-            Err(Fault::Fs(error)) => {
-                for target in &mut self.targets[range.clone()] {
+            Err(Fault::Fs(_)) => {
+                for position in range.clone() {
+                    let target = &self.targets[position];
                     if target.mode().is_preserved() && target.part.is_some() {
-                        target.degrade(Irreversible::JournalError);
+                        self.lose(position, Irreversible::JournalError);
                     }
                 }
-                let _ = error;
             }
+        }
+        if self.halt_pending {
+            return Err(self.halt());
         }
         Ok(self.targets[range]
             .iter()
@@ -1849,7 +1937,7 @@ impl Tx<'_> {
             }
             Err(Located::Halt) => Err(Fault::Halt),
             Err(Located::Skip(reason)) => {
-                self.targets[position].degrade(reason);
+                self.lose_provider(position, reason);
                 Ok(())
             }
         }
@@ -2267,7 +2355,7 @@ impl Tx<'_> {
         let index = self.targets[position].index();
         let target = &self.targets[position];
         let blob_path = match (target.part, &target.record.before.blob) {
-            (Some(part), Some(_)) => self.parts[part]
+            (Some(part), Some(_)) if !target.adopted => self.parts[part]
                 .entry
                 .blob(BlobId::new(index, BlobRole::Previous))
                 .ok(),
@@ -2344,11 +2432,12 @@ impl Tx<'_> {
                         record.bytes_held = size;
                     }
                     Err(error) => {
-                        self.targets[position].degrade(if error.kind == FsErrorKind::NoSpace {
+                        let reason = if error.kind == FsErrorKind::NoSpace {
                             Irreversible::NoSpaceForCopy
                         } else {
                             Irreversible::JournalError
-                        })
+                        };
+                        self.lose(position, reason);
                     }
                 }
             }
@@ -2500,7 +2589,7 @@ impl Tx<'_> {
                             if error.kind != FsErrorKind::NoSpace {
                                 return Err(journal_kept_nothing(index, error));
                             }
-                            self.targets[position].degrade(Irreversible::NoSpaceForCopy);
+                            self.lose(position, Irreversible::NoSpaceForCopy);
                         }
                     }
                 }
@@ -2631,6 +2720,9 @@ impl Tx<'_> {
                     .blob(BlobId::new(index, BlobRole::Destination))
                     .ok()
             });
+        if blob_path.is_none() {
+            self.rescue_dest(position);
+        }
         // A destination that the journal should keep is never removed: when
         // it cannot be moved into the entry, the operation fails and is
         // rolled back with the destination in place. Only a destination on a
@@ -2679,6 +2771,267 @@ impl Tx<'_> {
             }
         }
         Ok(())
+    }
+}
+
+/// Cascade of preservation paths (see [`rescue`]).
+impl Tx<'_> {
+    /// Changes the target without the journal of its volume, after the journal
+    /// failed or refused to keep its previous content: the target is marked
+    /// irreversible and, when the failure is one that another place may
+    /// overcome, the previous content is kept at the first path of the cascade
+    /// that accepts it. Only when no path accepts it the target stays without
+    /// any copy; its alert then says so and names every path that was tried.
+    fn lose(&mut self, position: usize, reason: Irreversible) {
+        self.targets[position].degrade(reason);
+        if rescue::cascades(reason) {
+            self.rescue_target(position, reason);
+        }
+    }
+
+    /// As [`Tx::lose`] for a target that is a key of a provider: its previous
+    /// value is kept as a file of the cascade.
+    fn lose_provider(&mut self, position: usize, reason: Irreversible) {
+        self.targets[position].degrade(reason);
+        let Some(snapshot) = self.targets[position].snapshot.clone() else {
+            return;
+        };
+        if !rescue::cascades(reason) {
+            return;
+        }
+        let Ok(bytes) = serde_json::to_vec(&snapshot) else {
+            return;
+        };
+        let index = self.targets[position].index();
+        let op = self.op.unwrap_or(OpId(0));
+        let label = record_path(&self.targets[position].spec.path);
+        match rescue::keep_bytes(self.ctx, op, index, &label, &bytes) {
+            Ok(kept) => self.keep_note(position, kept, None),
+            Err(attempts) => self.targets[position].attempts = attempts,
+        }
+    }
+
+    /// Keeps the previous content of a file system target.
+    fn rescue_target(&mut self, position: usize, reason: Irreversible) {
+        let target = &self.targets[position];
+        let keeps_content = matches!(
+            target.spec.action,
+            TargetAction::Modify
+                | TargetAction::Truncate
+                | TargetAction::Append
+                | TargetAction::Delete
+                | TargetAction::Replace
+                | TargetAction::ExternalWrite
+        );
+        let Some(path) = target.path.clone() else {
+            return;
+        };
+        if target.rescued.is_some() || !target.record.before.exists || !keeps_content {
+            return;
+        }
+        let volume = self.volume_of(position, &path).ok();
+        let index = self.targets[position].index();
+        let subject = rescue::Subject {
+            op: self.op.unwrap_or(OpId(0)),
+            index,
+            path: &path,
+            volume: volume.as_ref(),
+            space_short: reason == Irreversible::NoSpaceForCopy,
+        };
+        match rescue::keep(self.ctx, &subject) {
+            Ok(kept) => {
+                if self.targets[position].old_meta.is_none() {
+                    self.targets[position].old_meta =
+                        self.ctx.fs.extended_metadata(&path, Follow::NoFollow).ok();
+                }
+                self.keep_note(position, kept, Some(path));
+            }
+            Err(attempts) => self.targets[position].attempts = attempts,
+        }
+    }
+
+    /// Records content kept by the cascade and, when a journal entry can name
+    /// it, makes the entry name it. `path` is the file system path of the
+    /// target.
+    fn keep_note(&mut self, position: usize, kept: rescue::Kept, path: Option<AbsPath>) {
+        let note = JournalNotable::PreviousContentRelocated {
+            path: self.targets[position].spec.path.clone(),
+            site: kept.site,
+            location: kept.location(),
+            size: kept.size,
+            content_hex: kept.content_hex.clone(),
+        };
+        let target = &mut self.targets[position];
+        target.record.notable.push(note);
+        target.rescued = Some(kept);
+        if path.is_some() {
+            self.adopt(position);
+        }
+    }
+
+    /// Makes the manifest of the entry name the file that holds the previous
+    /// content of the target, so that `undo` and the recovery after a crash
+    /// find it like content kept by the journal itself. Returns whether the
+    /// entry names it; when it cannot, the target keeps its irreversible
+    /// marker and its alert tells where the content is.
+    fn adopt(&mut self, position: usize) -> bool {
+        let Some(kept) = self.targets[position]
+            .rescued
+            .clone()
+            .filter(rescue::Kept::nameable)
+        else {
+            return false;
+        };
+        let Some(file) = kept.file.clone() else {
+            return false;
+        };
+        if self.op.is_none() {
+            return false;
+        }
+        let part = match self.targets[position]
+            .part
+            .filter(|part| !self.parts[*part].broken)
+        {
+            Some(part) => Some(part),
+            None => self.state_part(),
+        };
+        let Some(part) = part else {
+            return false;
+        };
+        let target = &mut self.targets[position];
+        let in_place = target.plan.as_ref().map_or_else(
+            || target.record.before.links.unwrap_or(1) > 1,
+            |plan| plan.in_place,
+        );
+        if matches!(
+            target.spec.action,
+            TargetAction::Modify | TargetAction::Truncate
+        ) {
+            target.plan = Some(Plan {
+                exchange: Vec::new(),
+                clone: false,
+                in_place,
+            });
+            target.record.in_place = in_place;
+        }
+        target.part = Some(part);
+        target.adopted = true;
+        target.inline = false;
+        target.record.irreversible = None;
+        target.record.before.store = PreserveMode::Copy;
+        target.record.before.blob = Some(rescue::external_name(&file));
+        target.record.before.meta = None;
+        target.record.before.inline = None;
+        // The content lies outside the journal directory and outside its
+        // budget; the notable effect of the target records its size.
+        target.record.bytes_held = 0;
+        let late = self.phase == Phase::Applying || self.parts[part].prepared;
+        if late {
+            match self.write_prepared(part) {
+                Ok(()) => {}
+                Err(Fault::Halt) => {
+                    self.halt_pending = true;
+                    return false;
+                }
+                Err(Fault::Fs(_)) => {
+                    self.parts[part].broken = true;
+                    self.targets[position].degrade(Irreversible::JournalError);
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Part of the journal on the volume of the state directory of the
+    /// account, which names rescued content when the volume of the target
+    /// cannot hold a journal entry.
+    fn state_part(&mut self) -> Option<usize> {
+        let volume = self.ctx.fs.volume(self.ctx.state.root()).ok()?;
+        match self.part_for(&volume) {
+            Ok(part) if !self.parts[part].broken => Some(part),
+            Err(Located::Halt) => {
+                self.halt_pending = true;
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// Withdraws the naming of rescued content by the entry.
+    fn disown(&mut self, position: usize) {
+        self.targets[position].adopted = false;
+    }
+
+    /// Keeps the content of the destination of a rename that is about to be
+    /// replaced on a volume without a journal part. The content is kept in a
+    /// file and the alert of the destination names it; the entry cannot name
+    /// it, so `undo` does not bring it back.
+    fn rescue_dest(&mut self, position: usize) {
+        let Some(dest) = self.targets[position].dest.as_ref() else {
+            return;
+        };
+        if dest.rescued.is_some() || !dest.attempts.is_empty() || !dest.record.before.exists {
+            return;
+        }
+        let reason = dest
+            .record
+            .irreversible
+            .unwrap_or(Irreversible::JournalError);
+        if !rescue::cascades(reason) {
+            return;
+        }
+        let path = dest.path.clone();
+        let volume = self.ctx.fs.volume(&path).ok();
+        let subject = rescue::Subject {
+            op: self.op.unwrap_or(OpId(0)),
+            index: self.targets[position].index(),
+            path: &path,
+            volume: volume.as_ref(),
+            space_short: reason == Irreversible::NoSpaceForCopy,
+        };
+        match rescue::keep(self.ctx, &subject) {
+            Ok(kept) => {
+                let note = JournalNotable::PreviousContentRelocated {
+                    path: TargetPath::Fs(path),
+                    site: kept.site,
+                    location: kept.location(),
+                    size: kept.size,
+                    content_hex: kept.content_hex.clone(),
+                };
+                self.targets[position].record.notable.push(note);
+                if let Some(dest) = self.targets[position].dest.as_mut() {
+                    dest.rescued = Some(kept);
+                }
+            }
+            Err(attempts) => {
+                if let Some(dest) = self.targets[position].dest.as_mut() {
+                    dest.attempts = attempts;
+                }
+            }
+        }
+    }
+
+    /// Removes the content that the cascade kept for the targets of a
+    /// transaction that is rolled back, or for targets that did not change.
+    fn release_rescued(&self, positions: impl Iterator<Item = usize>) {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.journal_scope();
+        for position in positions {
+            let target = &self.targets[position];
+            let kept = target
+                .rescued
+                .iter()
+                .chain(target.dest.as_ref().and_then(|dest| dest.rescued.as_ref()));
+            for kept in kept {
+                if let Some(id) = kept.memory {
+                    let _ = self.ctx.rescue.take(id);
+                }
+                if let Some(file) = &kept.file {
+                    rescue::release(fs, &scope, &[rescue::external_name(file)]);
+                }
+            }
+        }
     }
 }
 
@@ -2771,6 +3124,7 @@ impl Tx<'_> {
             }
         }
         if failed.is_empty() {
+            self.release_rescued(0..self.targets.len());
             for part in 0..self.parts.len() {
                 self.close_part(part, Some(StateRecord::undone(cause)));
             }
@@ -2819,6 +3173,43 @@ impl Tx<'_> {
         self.parts[part].lock = None;
     }
 
+    /// Puts back content that the cascade of preservation paths kept in a
+    /// file outside the entry: a file is written into the existing file or a
+    /// new one, a tree is copied.
+    fn restore_adopted(&self, position: usize, path: &AbsPath) -> FsResult<()> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        let target = &self.targets[position];
+        let kept = target
+            .rescued
+            .as_ref()
+            .and_then(|kept| kept.file.clone())
+            .ok_or_else(|| FsError::new(FsErrorKind::Unsupported, "restore", None))?;
+        let kept_is_file = fs.metadata(&kept, Follow::NoFollow)?.kind == FileKind::File;
+        match fs.metadata(path, Follow::NoFollow) {
+            Ok(current) if current.kind == FileKind::File && kept_is_file => {
+                let mut handle = fs.open_in_place(&scope, path)?;
+                handle.set_length(0)?;
+                blob::stream_copy(fs, &kept, handle.as_mut(), None)?;
+                handle.sync(Durability::Full)?;
+            }
+            Ok(_) => {
+                blob::remove_entry(fs, &scope, path)?;
+                blob::copy_entry(fs, &scope, &kept, path)?;
+                blob::sync_tree(fs, &scope, path)?;
+            }
+            Err(error) if error.kind == FsErrorKind::NotFound => {
+                blob::copy_entry(fs, &scope, &kept, path)?;
+                blob::sync_tree(fs, &scope, path)?;
+            }
+            Err(error) => return Err(error),
+        }
+        match &target.old_meta {
+            Some(meta) => fs.restore_meta(&scope, path, meta).map(|_| ()),
+            None => Ok(()),
+        }
+    }
+
     fn restore(&mut self, position: usize) -> FsResult<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
@@ -2858,6 +3249,9 @@ impl Tx<'_> {
             return provider.restore(&scope, snapshot);
         }
         let path = target.path.clone().ok_or_else(unsupported)?;
+        if target.adopted {
+            return self.restore_adopted(position, &path);
+        }
         match target.mode() {
             PreserveMode::Exchange | PreserveMode::ReplaceBackup | PreserveMode::Hardlink => {
                 let blob = blob_path(BlobRole::Previous, target.part)?;
@@ -3012,6 +3406,7 @@ impl Tx<'_> {
             })
             .map(|(position, _)| position)
             .collect();
+        self.release_rescued(dropped.iter().copied());
         for position in &dropped {
             if let (Some(part), Some(_)) = (
                 self.targets[*position].part,
@@ -3190,9 +3585,10 @@ impl Tx<'_> {
     fn abandon(&mut self, part: usize) {
         self.parts[part].digest = None;
         self.close_part(part, None);
-        for target in &mut self.targets {
+        for position in 0..self.targets.len() {
+            let target = &self.targets[position];
             if target.part == Some(part) && target.record.irreversible.is_none() {
-                target.degrade(Irreversible::JournalError);
+                self.targets[position].degrade(Irreversible::JournalError);
             }
         }
     }
@@ -3217,6 +3613,7 @@ impl Tx<'_> {
                 irreversible.push(IrreversibleEntry {
                     path: Some(record_path(&target.spec.path)),
                     raw_path: conflict::raw_path(&target.spec.path),
+                    detail: Some(target.alert(reason)),
                     ..IrreversibleEntry::new(reason)
                 });
             }
@@ -3226,6 +3623,12 @@ impl Tx<'_> {
                 irreversible.push(IrreversibleEntry {
                     path: Some(dest.path.to_string()),
                     raw_path: dest.path.raw_bytes(),
+                    detail: Some(alert_text(
+                        &dest.path.to_string(),
+                        reason,
+                        dest.rescued.as_ref(),
+                        &dest.attempts,
+                    )),
                     ..IrreversibleEntry::new(reason)
                 });
             }
@@ -3274,6 +3677,11 @@ impl Tx<'_> {
                 self.irreversible.push(IrreversibleEntry {
                     path: Some(change.path.to_string()),
                     raw_path: change.path.raw_bytes(),
+                    detail: Some(rescue::alert_lost(
+                        &change.path.to_string(),
+                        Irreversible::PreviousContentNotKept,
+                        &[],
+                    )),
                     ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
                 });
                 continue;
@@ -3445,7 +3853,9 @@ mod tests {
     use nurt_contracts::bound::{BoundDocument, BoundProgram};
     use nurt_contracts::config::{OverwriteStrategy, SizeSetting};
     use nurt_contracts::fs::{Fs, MetaChange, ProviderKey, ProviderScheme, ProviderValue};
-    use nurt_contracts::journal::{EntryState, ExternalChangeKind, InactiveReason, OpKind};
+    use nurt_contracts::journal::{
+        EntryState, ExternalChangeKind, InactiveReason, OpKind, RescueSite,
+    };
     use nurt_fs::failpoint::{FailAction, FailPlan, FailRule, NoFailpoints, SeededFailpoints};
 
     use super::*;
@@ -4321,9 +4731,23 @@ mod tests {
         tx.preserve(&[spec(&dir, TargetAction::Delete)]).unwrap();
         tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
         let handle = tx.commit().unwrap();
+        // The journal had no space for the copy; the tree went to the other
+        // volume and the entry names it.
+        assert_eq!(handle.targets[0].irreversible, None);
+        assert_eq!(handle.targets[0].mode, PreserveMode::Copy);
+        let [
+            JournalNotable::PreviousContentRelocated {
+                site: RescueSite::OtherVolume,
+                location: Some(location),
+                ..
+            },
+        ] = handle.notable.as_slice()
+        else {
+            panic!("{:?}", handle.notable);
+        };
         assert_eq!(
-            handle.targets[0].irreversible,
-            Some(Irreversible::NoSpaceForCopy)
+            std::fs::read(std::path::Path::new(location).join("f")).unwrap(),
+            b"lower"
         );
         assert!(!env.fixture.exists(&dir));
     }
@@ -5130,19 +5554,40 @@ mod tests {
             env.overwrite(&a, b"A").targets[0].irreversible,
             Some(Irreversible::JournalInactive)
         );
-        for reason in [
-            Irreversible::NoSpaceForCopy,
-            Irreversible::JournalInactive,
-            Irreversible::NetworkVolume,
-        ] {
+        for reason in [Irreversible::JournalInactive, Irreversible::NetworkVolume] {
             let env = Env::new();
             *env.fixture.admission.decision.lock().unwrap() = AdmissionDecision::Skip { reason };
             let a = env.file("vol-a/a.txt", b"a");
-            assert_eq!(
-                env.overwrite(&a, b"A").targets[0].irreversible,
-                Some(reason)
-            );
+            let handle = env.overwrite(&a, b"A");
+            assert_eq!(handle.targets[0].irreversible, Some(reason));
+            let alert = handle.irreversible[0].detail.as_deref().unwrap();
+            assert!(alert.contains("without any possibility of undo"), "{alert}");
+            assert!(alert.contains("not a failure of the journal"), "{alert}");
         }
+    }
+
+    /// A refusal for lack of space is overcome by the cascade of preservation
+    /// paths: the previous content goes to another volume and the entry names
+    /// it.
+    #[test]
+    fn a_refusal_for_lack_of_space_is_overcome_by_another_volume() {
+        let env = Env::new();
+        *env.fixture.admission.decision.lock().unwrap() = AdmissionDecision::Skip {
+            reason: Irreversible::NoSpaceForCopy,
+        };
+        let a = env.file("vol-a/a.txt", b"a");
+        let handle = env.overwrite(&a, b"A");
+        assert_eq!(handle.targets[0].irreversible, None);
+        assert_eq!(handle.targets[0].mode, PreserveMode::Copy);
+        assert!(handle.irreversible.is_empty(), "{handle:?}");
+        assert!(matches!(
+            handle.notable.as_slice(),
+            [JournalNotable::PreviousContentRelocated {
+                site: RescueSite::OtherVolume,
+                ..
+            }]
+        ));
+        assert_eq!(env.read(&a), b"A");
     }
 
     #[test]
