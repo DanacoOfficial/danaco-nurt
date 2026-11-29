@@ -12,6 +12,7 @@
 //! Arguments and static checks of the job commands, and the values the
 //! commands pass on to output capture and to the running process.
 
+use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::spec::StageSpec;
 use nurt_contracts::stage::{CheckCtx, StaticInfo};
 
@@ -504,6 +505,202 @@ fn a_retry_of_a_command_with_an_external_effect_is_irreversible() {
         outcome.irreversible[0].detail.as_deref(),
         Some("git push, npm publish")
     );
+}
+
+/// Context of the call of the session `session` over the state directory
+/// `dir`.
+fn session_context(dir: &Path, session: Option<&str>) -> ExecCtx {
+    let (plain, _) = context(dir);
+    ExecCtx::builder(
+        Arc::new(SystemClock {
+            origin: Instant::now(),
+        }),
+        Arc::new(TestHost {
+            info: plain.host().info().clone(),
+        }),
+    )
+    .state_dir(dir.to_path_buf())
+    .config(Arc::new(Config::default()))
+    .options(Arc::new(RequestOptions {
+        session: session.map(str::to_owned),
+        ..RequestOptions::default()
+    }))
+    .build()
+}
+
+/// Jobs of the sessions `mine` and `theirs` over one state directory, both
+/// finished.
+fn jobs_of_two_sessions(dir: &Path, components: &Components) -> (Job, Job) {
+    let (ctx, _) = context(dir);
+    let mut own = request(dir, 0, 0, 1);
+    own.session = Some("mine".to_owned());
+    let mut foreign = request(dir, 0, 0, 1);
+    foreign.session = Some("theirs".to_owned());
+    foreign.command = vec!["gh".to_owned(), "pr".to_owned(), "--body".to_owned()];
+    let own = background(&ctx, components, own);
+    let foreign = background(&ctx, components, foreign);
+    wait_finished(dir, &own.id);
+    wait_finished(dir, &foreign.id);
+    (own, foreign)
+}
+
+fn ids(jobs: &[Job]) -> Vec<&str> {
+    jobs.iter().map(|job| job.id.as_str()).collect()
+}
+
+#[test]
+fn jobs_lists_only_the_jobs_of_the_current_session_by_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let components = components();
+    let (own, foreign) = jobs_of_two_sessions(dir.path(), &components);
+    let ctx = session_context(dir.path(), Some("mine"));
+    let (jobs, _) = read_jobs(&components, &ctx, &BoundArgs::new("jobs")).unwrap();
+    assert_eq!(ids(&jobs), vec![own.id.as_str()]);
+    assert!(
+        jobs.iter()
+            .all(|job| job.command != foreign.command && job.session.as_deref() == Some("mine"))
+    );
+}
+
+#[test]
+fn all_sessions_lists_the_jobs_of_every_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let components = components();
+    let (own, foreign) = jobs_of_two_sessions(dir.path(), &components);
+    let ctx = session_context(dir.path(), Some("mine"));
+    let all =
+        BoundArgs::new("jobs").with("all_sessions", ArgValue::Value(Value::Bool(true)), false);
+    let (jobs, _) = read_jobs(&components, &ctx, &all).unwrap();
+    assert_eq!(ids(&jobs), vec![own.id.as_str(), foreign.id.as_str()]);
+    let off =
+        BoundArgs::new("jobs").with("all_sessions", ArgValue::Value(Value::Bool(false)), false);
+    let (jobs, _) = read_jobs(&components, &ctx, &off).unwrap();
+    assert_eq!(ids(&jobs), vec![own.id.as_str()]);
+    let other = session_context(dir.path(), Some("theirs"));
+    let (jobs, _) = read_jobs(&components, &other, &BoundArgs::new("jobs")).unwrap();
+    assert_eq!(ids(&jobs), vec![foreign.id.as_str()]);
+}
+
+#[test]
+fn a_request_without_a_session_lists_every_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let components = components();
+    let (own, foreign) = jobs_of_two_sessions(dir.path(), &components);
+    let ctx = session_context(dir.path(), None);
+    let (jobs, _) = read_jobs(&components, &ctx, &BoundArgs::new("jobs")).unwrap();
+    assert_eq!(ids(&jobs), vec![own.id.as_str(), foreign.id.as_str()]);
+}
+
+#[test]
+fn a_job_started_without_a_session_is_listed_only_with_all_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let components = components();
+    let (plain, _) = context(dir.path());
+    let mut sessionless = request(dir.path(), 0, 0, 0);
+    sessionless.session = None;
+    let job = background(&plain, &components, sessionless);
+    wait_finished(dir.path(), &job.id);
+    let ctx = session_context(dir.path(), Some("mine"));
+    let (jobs, _) = read_jobs(&components, &ctx, &BoundArgs::new("jobs")).unwrap();
+    assert!(jobs.is_empty());
+    let all =
+        BoundArgs::new("jobs").with("all_sessions", ArgValue::Value(Value::Bool(true)), false);
+    let (jobs, _) = read_jobs(&components, &ctx, &all).unwrap();
+    assert_eq!(ids(&jobs), vec![job.id.as_str()]);
+}
+
+#[test]
+fn a_job_of_another_session_is_not_read_by_identifier_without_all_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let components = components();
+    let (_, foreign) = jobs_of_two_sessions(dir.path(), &components);
+    let ctx = session_context(dir.path(), Some("mine"));
+    let by_id = BoundArgs::new("jobs").with("id", text(&foreign.id), false);
+    let error = read_jobs(&components, &ctx, &by_id).unwrap_err();
+    assert_eq!(error.code, ErrorCode::UnknownJob);
+    assert!(!error.to_string().contains("--body"));
+    let all = by_id.with("all_sessions", ArgValue::Value(Value::Bool(true)), false);
+    let (jobs, _) = read_jobs(&components, &ctx, &all).unwrap();
+    assert_eq!(jobs[0].id, foreign.id);
+    assert_eq!(jobs[0].command, foreign.command);
+}
+
+#[test]
+fn all_sessions_must_be_a_boolean() {
+    let args = BoundArgs::new("jobs").with("all_sessions", text("yes"), false);
+    assert_eq!(check("jobs", &args).unwrap_err().code, ErrorCode::Type);
+}
+
+/// Records of the stage `jobs` as the next stage receives them.
+fn job_records(components: &Components, ctx: &ExecCtx, args: &BoundArgs) -> Vec<Record> {
+    let jobs = stage(components, "jobs");
+    let output = jobs
+        .as_read()
+        .unwrap()
+        .execute(args, StageInput::none(), ctx)
+        .unwrap();
+    let records: Vec<Record> = StageInput::from(output)
+        .into_records()
+        .unwrap()
+        .map(|record| record.unwrap())
+        .collect();
+    records
+}
+
+#[test]
+fn every_job_record_has_the_field_label() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, _) = context(dir.path());
+    let components = components();
+    let labelled = background(&ctx, &components, request(dir.path(), 0, 0, 0));
+    let mut unlabelled = request(dir.path(), 0, 0, 0);
+    unlabelled.label = None;
+    let unlabelled = background(&ctx, &components, unlabelled);
+    wait_finished(dir.path(), &labelled.id);
+    wait_finished(dir.path(), &unlabelled.id);
+    let records = job_records(&components, &ctx, &BoundArgs::new("jobs"));
+    assert_eq!(records.len(), 2);
+    let labels: Vec<Option<&Value>> = records.iter().map(|record| record.get("label")).collect();
+    assert_eq!(
+        labels,
+        vec![Some(&Value::Text("build".to_owned())), Some(&Value::Null)]
+    );
+    let by_id = BoundArgs::new("jobs").with("id", text(&unlabelled.id), false);
+    let records = job_records(&components, &ctx, &by_id);
+    assert_eq!(records[0].get("label"), Some(&Value::Null));
+    let (jobs, _) = read_jobs(&components, &ctx, &by_id).unwrap();
+    assert_eq!(jobs[0].label, None);
+}
+
+#[test]
+fn stopping_a_job_reports_it_as_one_target_with_a_state_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, _) = context(dir.path());
+    let control = Arc::new(StopRecorder::default());
+    let components = Components {
+        control: Arc::clone(&control) as Arc<dyn ProcessControl>,
+        spool: Arc::new(FileSpool),
+        tracker: Arc::new(FakeTracker),
+    };
+    let job = background(&ctx, &components, request(dir.path(), 10_000, 0, 0));
+    let stop = stage(&components, "stop");
+    let input = StageInput::records(RecordStream::from_records(vec![Record::from(job.clone())]));
+    let args = BoundArgs::new("stop");
+    let plan = stop.as_effect().unwrap().plan(&args, input, &ctx).unwrap();
+    assert_eq!(plan.changes.len(), 1);
+    assert_eq!(plan.changes[0].path.as_str(), format!("job:{}", job.id));
+    assert_eq!(plan.changes[0].action, ChangeAction::State);
+    assert_eq!(plan.changes[0].before.as_deref(), Some("running"));
+    assert_eq!(plan.changes[0].after.as_deref(), Some("stopped"));
+    let (records, outcome, _) =
+        effect_on(&components, &ctx, "stop", &args, vec![job.clone()]).unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(outcome.changes.len(), 1);
+    assert_eq!(outcome.changes[0].path.as_str(), format!("job:{}", job.id));
+    assert_eq!(outcome.changes[0].action, ChangeAction::State);
+    assert_eq!(outcome.changes[0].before.as_deref(), Some("running"));
+    assert_eq!(outcome.changes[0].after.as_deref(), Some("stopped"));
+    assert_eq!(outcome.irreversible.len(), 1);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
