@@ -33,7 +33,7 @@ use nurt_contracts::stage::{BoundArgs, ExecCtx, RecordStream, StageInput, StageO
 use nurt_contracts::value::{Record, RecordKind, Value};
 use serde_json::Value as Json;
 
-use crate::common::etag::{Observed, check_if_match, observe, parse_etag};
+use crate::common::etag::{Observed, check_if_match_hashed, observe, parse_etag};
 use crate::common::mutation::{applied_change, planned_change};
 use crate::common::notable::at_path;
 use crate::common::path::{
@@ -263,7 +263,7 @@ impl Source {
     /// read, and with the errors of the file system.
     pub(crate) fn observe(&self, fs: &dyn Fs) -> Result<Observed> {
         let observed = observe(fs, &self.path)?;
-        check_if_match(&self.path, &observed, self.expected.as_ref())?;
+        check_if_match_hashed(fs, &self.path, &observed, self.expected.as_ref())?;
         Ok(observed)
     }
 

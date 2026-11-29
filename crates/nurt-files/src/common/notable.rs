@@ -43,6 +43,31 @@ pub fn counted(code: Notable, count: u64) -> NotableEntry {
     }
 }
 
+/// Entry for replacements made without `expect`: the number of replacements
+/// is stated and `expect` is named as the way to require a count.
+///
+/// `path` is the file when the replacements were made in one file, `files`
+/// the number of files changed. The entry uses [`Notable::ManyPerFile`], the
+/// code of the report for a count of replacements worth noticing.
+#[must_use]
+pub fn replaced_without_expect(path: Option<&AbsPath>, count: u64, files: u64) -> NotableEntry {
+    let place = if files > 1 {
+        format!("{count} replacements in {files} files")
+    } else {
+        format!("{count} replacements")
+    };
+    NotableEntry {
+        count: Some(count),
+        detail: Some(format!(
+            "{place} and `expect` was not given: set `expect: 1` to require a single match"
+        )),
+        ..path.map_or_else(
+            || NotableEntry::new(Notable::ManyPerFile),
+            |path| at_path(Notable::ManyPerFile, path),
+        )
+    }
+}
+
 /// Entries for a text file written in its original form: an encoding other
 /// than UTF-8 ([`Notable::EncodingPreserved`]), line endings other than `lf`
 /// ([`Notable::LineEndingPreserved`]) and mixed line endings

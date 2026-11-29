@@ -55,7 +55,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Instant, Record, RecordKind, Value};
 use serde_json::Value as Json;
 
-use crate::common::etag::{check_if_match, observe, parse_etag};
+use crate::common::etag::{check_if_match_hashed, observe, parse_etag};
 use crate::common::mutation::{apply_changes, fs_target, planned_change};
 use crate::common::notable::{at_path, counted};
 use crate::common::path::{path_list_arg_for_change, record_path};
@@ -470,7 +470,7 @@ impl Planner<'_> {
             )
             .with_detail("path", Json::from(root.path.to_language_string())));
         };
-        check_if_match(&root.path, &observed, root.expected.as_ref())?;
+        check_if_match_hashed(self.fs, &root.path, &observed, root.expected.as_ref())?;
         if !self.plan_entry(&root.path, meta)? {
             let flags = self.unchanged_flags(&root.path, meta).unwrap_or_default();
             self.notable.push(NotableEntry {
