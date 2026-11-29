@@ -13,6 +13,8 @@
 
 Scripts that build, check and verify a release. They run from any directory and locate the repository from their own path.
 
+The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after continuous integration passes for it.
+
 | Script | Purpose |
 |---|---|
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |

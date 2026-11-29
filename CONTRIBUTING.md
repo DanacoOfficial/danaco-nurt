@@ -197,6 +197,11 @@ cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
 ## Pull requests
 
 - Keep a pull request focused on one change; split unrelated changes.
+- The base of a pull request is the open branch `release-X.Y.Z` of the next
+  release. `main` equals the current release and receives a change only
+  through the merge of a release, as
+  [docs/conventions/branches-and-releases.md](docs/conventions/branches-and-releases.md)
+  describes.
 - The description states the motivation, the change and the tests; the pull
   request template lists the required items.
 - Add or update tests and documentation together with the code. User-visible
