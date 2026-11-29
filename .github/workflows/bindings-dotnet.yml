@@ -13,9 +13,9 @@ name: dotnet-binding
 
 on:
   # Pull requests do not run this workflow, so their checks finish in seconds;
-  # it runs after a merge into main or a release branch.
+  # it runs after a merge into main.
   push:
-    branches: [main, "release-*"]
+    branches: [main]
     paths:
       - "bindings/dotnet/**"
       - "crates/nurt-ffi/**"

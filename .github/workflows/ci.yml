@@ -12,8 +12,10 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # The build and the tests run in full only when a branch is merged to main
+  # (merge_group), on the nightly schedule and on manual dispatch. There is no
+  # push trigger for main: a merge is validated in the queue before it lands,
+  # and a quick fix merged directly to main does not rebuild the product.
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -31,8 +33,8 @@ concurrency:
 env:
   # A pull request runs only the checks that finish in seconds; the jobs that
   # build, test or scan the whole repository report without work there and run
-  # in full in the merge queue (merge_group), on main, on schedule and on manual
-  # dispatch.
+  # in full in the merge queue (merge_group) when a branch is merged to main, on
+  # the nightly schedule and on manual dispatch.
   FULL_BUILD: ${{ github.event_name != 'pull_request' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
