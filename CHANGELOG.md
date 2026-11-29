@@ -42,6 +42,47 @@ their own version numbers, described in the specification.
   the marker of the number. State directories share the journal of a volume
   when accounts of the system work on one volume, or when processes of one
   account run with different `state.dir` or `XDG_STATE_HOME`.
+- The workflow `integrations-containers.yml` no longer stops at the check of
+  `checksums.txt`: the check listed the `nurt-lib-<version>-*-musl` archives,
+  which the job does not download, and the images of release 0.1.3 were not
+  published. The check takes the lines of `nurt-<version>-*` only.
+- The workflow `bindings-python.yml` compared the docstring of
+  `src/nurt/_version.py` with the tag of the release, so the job `wheels`
+  failed for release 0.1.3. It reads `__version__`.
+
+### Security
+
+- The setup wizard for Windows checks the job file of the elevated worker.
+  For an installation for all users the wizard writes `job.json` to a folder
+  below the temporary folder of the user, which every process of the user can
+  write to, and the worker with administrator rights read it without a check.
+  The wizard now passes the SHA-256 sum of the file in `--job-sha256`; the
+  worker reads the file once, compares the sum of the bytes it read and parses
+  those bytes. A different file, a missing sum or a sum that is not 64
+  hexadecimal digits end the worker with exit code 1 before it changes
+  anything. Releases up to 0.1.3 do not check the file. `nurt elevated-exec`
+  reads its request from the standard input and not from a file.
+
+### Changed
+
+- The jobs that publish packages of the bindings and of the integrations run
+  only when the release can supply what they need: `pack` of the .NET
+  binding and `package` of the Java binding need `NURT_NATIVE_BINDINGS` set to
+  `true` (the releases carry no macOS archive, and the musl library archive has
+  no shared library), and `publish` of the VS Code extension needs
+  `VSCODE_PUBLISH` set to `true` (the marketplace tokens were rejected in
+  0.1.1 to 0.1.3). A skipped job leaves no failed run of the release. The
+  table of the states is in `packaging/README.md`.
+
+### Known issues
+
+- Release 0.1.4 was not made; the version after 0.1.3 is 0.1.5.
+- No macOS archive is published yet. The packages of the .NET and Java
+  bindings and the VS Code extension are not published until the conditions
+  in `Changed` hold; the wheels of the Python binding are built as a workflow
+  artifact and are not uploaded to a package index.
+- No workflow runs the unit tests of the setup wizard for Windows. Only the
+  tests of its job seal run, on Linux, in the workflow `packaging.yml`.
 
 ## [0.1.3] - 2026-11-29
 
@@ -162,11 +203,18 @@ their own version numbers, described in the specification.
 - No macOS archive is published for this release. The code for macOS passes
   `cargo check` and the tests of the continuous integration on the macOS runner.
 - The known issues of release 0.1.2 apply to this release.
-- Two state directories that share the journal of a volume can make a change
-  without a journal entry: when both take the same operation number at the
-  same moment and the other operation lasts longer than the lock timeout of
-  5 s, the change is reported as `irreversible: JournalError` and cannot be
-  undone. Releases 0.1.1 and 0.1.2 behave the same. The fix is listed under
+- Journal entry race (releases 0.1.1, 0.1.2 and 0.1.3). Two processes whose
+  state directories share the journal of one volume can take the same
+  operation number at the same moment. The process that loses waits for the
+  lock of the entry, which the other process holds until its operation ends;
+  when that takes longer than the lock timeout of 5 s, the loser makes the
+  change without a journal entry and reports it as `irreversible:
+  JournalError`. That change has no entry in `history` and `undo` cannot
+  reverse it. State directories share the journal of a volume when accounts
+  of the system work on one volume, or when processes of one account run with
+  different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
+  share one state directory, are not affected. The report of the affected
+  operation names the loss, so a caller sees it. Fixed in 0.1.5; see
   [Unreleased].
 
 ## [0.1.2] - 2026-11-28
@@ -607,6 +655,9 @@ their own version numbers, described in the specification.
   heartbeat of the space service counts from the start of the process, so two
   programs that run at the same time can find the service stopped and keep
   no previous content for a change.
+- The journal entry race described under release 0.1.3 applies to this
+  release: a change can be made without a journal entry when two state
+  directories share the journal of a volume. Fixed in 0.1.5.
 
 ## [0.1.1] - 2026-11-27
 
@@ -911,6 +962,9 @@ their own version numbers, described in the specification.
 
 - No macOS archive is built; the code for macOS passes `cargo check` for
   `x86_64-apple-darwin` and `aarch64-apple-darwin`, but it is not run.
+- The journal entry race described under release 0.1.3 applies to this
+  release: a change can be made without a journal entry when two state
+  directories share the journal of a volume. Fixed in 0.1.5.
 
 ## [0.1.0] - 2026-11-22
 

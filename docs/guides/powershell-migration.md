@@ -44,7 +44,7 @@ A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Sof
 
 ## Elevation
 
-`Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated, and the service backend arrives in 0.1.2.
+`Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated. The elevation service (backend `broker`) is not part of release 0.1.3, so a console that is not elevated cannot run a stage with `privilege: elevated` on Windows and the call ends with `E_PRIVILEGE`.
 
 ## Common parameters
 
