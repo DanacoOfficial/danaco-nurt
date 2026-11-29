@@ -472,6 +472,49 @@ pub(crate) fn correction_line(correction: &Correction) -> String {
     )
 }
 
+/// Longest written side of a correction in the brief line, in characters.
+const BRIEF_SIDE_CHARS: usize = 60;
+
+/// Text without surrounding white space and one pair of surrounding quotes.
+fn bare(text: &str) -> &str {
+    let text = text.trim();
+    for quote in ['"', '\''] {
+        if let Some(inner) = text
+            .strip_prefix(quote)
+            .and_then(|inner| inner.strip_suffix(quote))
+        {
+            return inner.trim();
+        }
+    }
+    text
+}
+
+/// Whether a correction changed nothing that the caller meant: the text after
+/// the correction is the text as written, up to white space and quotes around
+/// it. Such a correction stays in the report; the text formats do not mention
+/// it unless the verbosity is `detailed`.
+pub(crate) fn is_cosmetic(correction: &Correction) -> bool {
+    bare(&correction.from) == bare(&correction.to)
+}
+
+/// Shortens one side of a correction to [`BRIEF_SIDE_CHARS`] characters.
+fn brief_side(text: &str) -> String {
+    match text.char_indices().nth(BRIEF_SIDE_CHARS) {
+        Some((end, _)) => format!("{}{ELLIPSIS}", &text[..end]),
+        None => text.to_owned(),
+    }
+}
+
+/// Writes a correction as [`correction_line`] does, with a side that is longer
+/// than [`BRIEF_SIDE_CHARS`] characters shortened, so that a corrected
+/// program is not written twice: it stands in `ran`.
+pub(crate) fn brief_correction_line(correction: &Correction) -> String {
+    let mut brief = correction.clone();
+    brief.from = brief_side(&correction.from);
+    brief.to = brief_side(&correction.to);
+    correction_line(&brief)
+}
+
 /// Labelled statements about an error, in the order of display.
 pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
     let mut facts = Vec::new();

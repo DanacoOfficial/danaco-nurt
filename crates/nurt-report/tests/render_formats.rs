@@ -146,6 +146,53 @@ fn text_shows_the_other_corrections_of_a_program_and_what_ran() {
     assert_eq!(text_of(&report), fixture("ok-corrected"));
 }
 
+/// A correction of the rule `rule` that rewrote `from` to `to`.
+fn rewrite(rule: &str, from: &str, to: &str) -> Correction {
+    Correction {
+        rule: rule.to_owned(),
+        ..resolution("C1", from, to)
+    }
+}
+
+#[test]
+fn text_is_silent_about_a_correction_that_changed_nothing_the_caller_meant() {
+    let plain = golden_report("ok-read");
+    let mut quoted = plain.clone();
+    quoted.corrections = vec![rewrite(
+        "L21",
+        "/srv/app/notes.txt",
+        "\"/srv/app/notes.txt\"",
+    )];
+    quoted.ran = Some("read \"/srv/app/notes.txt\"".to_owned());
+    assert_eq!(text_of(&quoted), text_of(&plain));
+
+    let detailed = render(&quoted, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.starts_with("corrected: 1\n"), "{detailed}");
+    let document = render(&quoted, &options(OutputFormat::Json));
+    assert!(document.contains("\"L21\""), "{document}");
+    assert!(document.contains("\"ran\""), "{document}");
+}
+
+#[test]
+fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
+    let mut report = golden_report("ok-read");
+    report.corrections = vec![rewrite("L03", "Remove", "remove")];
+    assert!(text_of(&report).starts_with("corrected: 1\n  C1 L03    Remove \u{2192} remove\n"));
+
+    let from = format!("find {}", "a".repeat(200));
+    let to = format!("find {}", "b".repeat(200));
+    report.corrections = vec![rewrite("B13", &from, &to)];
+    let brief = text_of(&report);
+    let line = brief.lines().nth(1).unwrap();
+    assert!(line.chars().count() < 160, "{line}");
+    assert!(line.contains('\u{2026}'), "{line}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(
+        detailed.contains(&from) && detailed.contains(&to),
+        "{detailed}"
+    );
+}
+
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [

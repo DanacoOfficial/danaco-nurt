@@ -280,6 +280,21 @@ fn a_text_up_to_the_first_part_and_half_of_it_is_given_whole() {
 }
 
 #[test]
+fn a_text_whose_length_the_call_gave_with_max_chars_is_never_cut_into_parts() {
+    let events = Arc::new(Mutex::new((1..=40).rev().collect::<Vec<i64>>()));
+    let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
+    let (whole_text, _) = text_and_summary(&whole);
+
+    let engine = engine_of(&events, "[output]\nfirst_chars = 30\n");
+    let mut asked = Request::program("find /data");
+    asked.options.max_chars = Some(1000);
+    let response = engine.run(&asked);
+    assert_eq!(response.report.error, None);
+    assert_eq!(response.report.continuation, None);
+    assert_eq!(text_and_summary(&response), (whole_text, None));
+}
+
+#[test]
 fn next_all_gives_the_whole_rest_of_a_text_at_once() {
     let events = Arc::new(Mutex::new((1..=40).rev().collect::<Vec<i64>>()));
     let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
