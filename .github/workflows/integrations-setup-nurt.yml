@@ -12,11 +12,10 @@
 name: setup-nurt
 
 on:
-  pull_request:
-    paths:
-      - integrations/setup-nurt/**
+  # Pull requests do not run this workflow, so their checks finish in seconds;
+  # it runs after a merge into main or a release branch.
   push:
-    branches: [main]
+    branches: [main, "release-*"]
     paths:
       - integrations/setup-nurt/**
   workflow_dispatch:
