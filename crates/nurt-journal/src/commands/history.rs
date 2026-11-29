@@ -14,7 +14,7 @@
 
 use nurt_contracts::error::Result;
 use nurt_contracts::journal::{
-    HistoryQuery, ItemDetail, JournalStore, OpId, OpState, OperationRecord, TargetAction,
+    HistoryQuery, ItemDetail, JournalStore, OpId, OpState, OperationRecord, SessionId, TargetAction,
 };
 use nurt_contracts::record::OperationItem;
 use nurt_contracts::stage::{
@@ -52,6 +52,7 @@ pub(super) struct HistoryArgs {
     path: Option<String>,
     deleted: bool,
     details: bool,
+    session: Option<String>,
 }
 
 /// Reads the arguments of `history`.
@@ -79,6 +80,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<HistoryArgs> {
         path: params.path("path")?,
         deleted: params.flag("deleted")?,
         details: params.flag("details")?,
+        session: params.text("agent")?,
     })
 }
 
@@ -146,6 +148,7 @@ impl ReadStage for History {
             since: parsed.since,
             path: super::resolve_opt(ctx, parsed.path.as_deref())?,
             deleted_only: parsed.deleted,
+            session: parsed.session.clone().map(SessionId),
         };
         let operations = store.history(&query)?;
         if parsed.details
