@@ -13,16 +13,21 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-insert <text> in: <path> [name: value]...
+insert <text> in: <list<path>> [name: value]...
 line|match|node|entry |> insert <text> [name: value]...
 ```
 
 ## Opis {#description}
 
-`insert` dodaje wiersze do plików tekstowych. Postać źródłowa wstawia do pliku
-`in`: przed lub po `line` z `position: before` lub `after` oraz na początku lub
-końcu pliku z `position: start` lub `end`. Bez `line` wartość `before` wstawia
-na początku, a `after` na końcu pliku.
+`insert` dodaje wiersze do plików tekstowych. Postać źródłowa wstawia do plików
+wymienionych w `in`, tak jak przyjmuje je `replace`: jedna ścieżka albo lista
+ścieżek, każdy plik raz. To samo miejsce dotyczy każdego pliku: przed lub po
+`line` z `position: before` lub `after` oraz na początku lub końcu pliku z
+`position: start` lub `end`. `position` ma wartość `after`, gdy go pominięto, a
+`line` można pominąć: bez niego `before` wstawia na początku, a `after` na
+końcu pliku, więc `insert "text" in: "/a/f"` dopisuje wiersz. Pliki są
+planowane, zanim którykolwiek zostanie zapisany: `line` poza jednym z plików
+kończy się błędem `E_OUT_OF_RANGE` i nie zmienia żadnego z nich.
 
 Postać etapu wstawia przy każdym rekordzie wejściowym. Rekord `line` lub `match`
 wskazuje swój wiersz, a `before` lub `after` umieszcza tekst przed lub po tym
@@ -45,7 +50,7 @@ Wiersz poza plikiem kończy się błędem `E_OUT_OF_RANGE` i niczego nie zmienia
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `text` | `text` | wymagany | Tekst do wstawienia. |
-| `in` | `path` | wymagany | Plik w postaci źródłowej. |
+| `in` | `list<path>` | wymagany | Pliki w postaci źródłowej. |
 | `line` | `int` | brak | Numer wiersza w postaci źródłowej. |
 | `position` | `enum(before\|after\|start\|end)` | `after` | Miejsce tekstu względem wiersza, dopasowania lub pliku. |
 | `ensure_newline` | `bool` | `false` | Kończy wstawiany tekst zakończeniem wiersza. |
