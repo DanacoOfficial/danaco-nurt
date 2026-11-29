@@ -18,6 +18,13 @@
 //! the surface tree, checks the correction invariants, and applies the
 //! budget and the policy of the correction classes before the program may
 //! run.
+//!
+//! A text that the reading rejects is read once more with the unquoted paths
+//! of the places of type `path` written as texts (see the `bare` module): the
+//! lexer cannot tell `/tmp` or `/tmp/a*.txt` from a regular expression, but
+//! the place can. The retry is silent, and positions of the corrections then
+//! refer to the text with the paths quoted. A text that still does not read
+//! reports the first error.
 
 use nurt_contracts::ast::{
     AstDocument, Expr, Head, Pipeline, Ref, Stage as SurfaceStage, Statement,
@@ -43,6 +50,7 @@ use nurt_correct::tables::Tables;
 use nurt_syntax::hash::ast_hash;
 use nurt_syntax::print::try_print;
 
+use crate::bare::quote_path_places;
 use crate::binder::{bind_corrected, bind_document};
 use crate::cast::expr_span;
 use crate::catalog::Catalog;
@@ -121,14 +129,31 @@ pub fn bind_with_correction(
     if context.base.is_none() {
         context.base.clone_from(&config.scope.base);
     }
-    let read = front_for_binding(
+    let read = match front_for_binding(
         text,
         &syntax,
         &config.correction,
         tables,
         &view,
         context.base.as_deref(),
-    )?;
+    ) {
+        Ok(read) => read,
+        Err(error) => {
+            let retried = config.correction.enabled.then(|| {
+                let quoted = quote_path_places(text, variant, catalog)?;
+                front_for_binding(
+                    &quoted,
+                    &syntax,
+                    &config.correction,
+                    tables,
+                    &view,
+                    context.base.as_deref(),
+                )
+                .ok()
+            });
+            retried.flatten().ok_or(error)?
+        }
+    };
     if !config.correction.enabled {
         let context = context.with_corr_rev(UNCORRECTED_REV);
         let bound = bind_document(&read.document, catalog, &context).map_err(Error::from)?;
