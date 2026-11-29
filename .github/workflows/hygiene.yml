@@ -25,6 +25,13 @@ concurrency:
   group: hygiene-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # A pull request runs only the checks that finish in seconds; the jobs that
+  # build, test or scan the whole repository report without work there and run
+  # in full in the merge queue (merge_group), on main, on schedule and on manual
+  # dispatch.
+  FULL_BUILD: ${{ github.event_name != 'pull_request' }}
+
 defaults:
   run:
     shell: bash
@@ -35,10 +42,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "This job runs in full in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Check content
+        if: env.FULL_BUILD == 'true'
         env:
           # Deployment-specific patterns are kept in the repository variable
           # NURT_HYGIENE_PATTERNS and are never written to the repository.
@@ -46,10 +58,10 @@ jobs:
           NURT_HYGIENE_REQUIRE_EXTERNAL: ${{ github.event_name == 'pull_request' && '0' || '1' }}
         run: bash tools/ci/repo-hygiene.sh --only content
       - name: Check language and style
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_BUILD == 'true' }}
         run: bash tools/ci/repo-hygiene.sh --only style
       - name: Check file headers
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FULL_BUILD == 'true' }}
         run: bash tools/ci/repo-hygiene.sh --only headers
 
   shell:
