@@ -34,6 +34,7 @@ use serde_json::json;
 
 use crate::flow::at_step;
 use crate::grouped::Effect;
+use crate::guard::GuardTx;
 use crate::outcome::{ChangeFacts, ResultData};
 
 /// Text that replaces the value of a secret parameter in the program stored
@@ -205,7 +206,11 @@ pub(crate) fn apply_effect(
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
     let mut tx = journal.begin(request);
-    let outcome = match effect.apply(args, plan, tx.as_mut(), ctx) {
+    let applied = {
+        let mut guard = GuardTx::new(tx.as_mut(), ctx, &plan.changes);
+        effect.apply(args, plan, &mut guard, ctx)
+    };
+    let outcome = match applied {
         Ok(outcome) => outcome,
         Err(error) => return Err(roll_back(tx, error, ctx)),
     };
@@ -243,6 +248,7 @@ pub(crate) fn apply_effect_in(
     tx: &mut dyn MutationTx,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
+    let mut guard = GuardTx::new(tx, ctx, &plan.changes);
     let EffectOutcome {
         output,
         changes,
@@ -250,7 +256,7 @@ pub(crate) fn apply_effect_in(
         irreversible,
         detached,
     } = effect
-        .apply(args, plan, tx, ctx)
+        .apply(args, plan, &mut guard, ctx)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
     let records = ResultData::collect(output.into(), ctx.limits().max_records)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
