@@ -65,6 +65,13 @@ and so the numbers can be given to `lines`, `insert` and `edit`. It is `false`
 by default because the prefix changes `text`, which `replace` and the other
 changing commands match against the file.
 
+The text report of `read` shows the lines of a text with a gutter of their
+numbers, without changing the `text` of the record: the numbers start at the
+first line of `range`, and at 1 for a whole file; the lines of `ranges` keep
+the numbers of their ranges. The outline, the symbols, the header and the cells
+of a notebook are shown without the gutter, and so is a text that carries its
+numbers already because of `line_numbers: true`.
+
 A call takes at most one selector:
 
 | Selector | Result |
