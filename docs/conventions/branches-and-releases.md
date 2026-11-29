@@ -41,6 +41,26 @@ A pull request whose base is `main` and that is not the merge of a release
 (an update proposed by Dependabot, for example) is retargeted to the open
 branch `release-X.Y.Z` before review.
 
+## Protected and unprotected branches
+
+The ruleset `Ochrona main` of the GitHub repository protects `main` and every
+branch `release-*` (and `release/*`). On a protected branch:
+
+- a change arrives only by a pull request; a direct push is rejected;
+- a pull request is merged only after the required checks of continuous
+  integration pass (Format, Clippy and Test on Linux, macOS and Windows,
+  Documentation, Dependency policy, Repository content, Shell scripts,
+  Workflow files, Commit messages and sign-off), and only when the branch is
+  up to date with its base.
+
+The ruleset does not block the deletion of a protected branch, the rewrite
+of its history, or a merge with unresolved review threads.
+
+Every other branch is unprotected: work branches, trial changes,
+experimental features and parallel fixes that are not bound to the order of
+a later merge. A push, a rewrite of history and a deletion are allowed on
+them without a pull request and without checks.
+
 ## Order of a release
 
 1. The branch `release-X.Y.Z` is created from `main`. `X.Y.Z` follows
@@ -50,8 +70,8 @@ branch `release-X.Y.Z` before review.
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
    continuous integration on Linux, macOS and Windows.
-3. When the work is complete, the release commit is added to
-   `release-X.Y.Z`: the version in `Cargo.toml` and the other version fields,
+3. When the work is complete, the release commit is merged into
+   `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
 4. The full local check and continuous integration pass for the head of
@@ -78,6 +98,13 @@ published without the merge into `main`.
 A defect of the current release is fixed by the same order with the next
 PATCH version: a branch `fix/<topic>`, the branch `release-X.Y.(Z+1)`, the
 release commit, the tag, the merge into `main` and the GitHub Release.
+
+A fix that does not wait for the open release (out of order) goes from its
+unprotected branch `fix/<topic>` to `main` by a pull request with the same
+required checks. The pull request contains the release commit of the next
+PATCH version, and its merge is published as that release in the same step,
+so that `main` stays equal to the current release. The open branch
+`release-X.Y.Z` then takes `main` by a merge and continues unchanged.
 
 A published tag and a published release are not changed. A defect found
 after publication is listed under `### Known issues` of the section of the
