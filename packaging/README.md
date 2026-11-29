@@ -200,6 +200,21 @@ The workflows in `ci/` are installed as `.github/workflows/packaging.yml` and `.
 | `WINGET_PUBLISH_TOKEN` | pull requests to the winget package repository |
 | `CHOCOLATEY_API_KEY` | push to the Chocolatey community repository |
 
+## Workflows of the bindings and integrations on a release
+
+Six workflows other than `release.yml` start when a GitHub release is published (`release: published`). The table gives the state of each publication job and the repository variable that enables a disabled job. A variable that is not set counts as not `true`, so a disabled job is skipped and the run of the release shows no failed job.
+
+| Workflow | Job | State | Enabled by | Cause of the earlier failure |
+|---|---|---|---|---|
+| `integrations-containers.yml` | `publish` | enabled | none | the check of `checksums.txt` also listed the `nurt-lib-*` musl archives, which the job does not download; the check now takes the lines of `nurt-<version>-*` only |
+| `integrations-devcontainer.yml` | `publish` | enabled | none | none since 0.1.2 |
+| `bindings-python.yml` | `wheels` | enabled; builds wheels as a workflow artifact and does not upload them to a package index | none | the version check read the first quoted text of `_version.py`, which is its docstring, and compared it with the tag; it now reads `__version__` |
+| `bindings-dotnet.yml` | `pack` | disabled for a release | `NURT_NATIVE_BINDINGS` is `true` | the package needs `nurt` and `libnurt` for each of its runtime identifiers; the release archives have no macOS archive, and the `linux-musl-x64` library archive holds only a static library (`libnurt_ffi.a`) |
+| `bindings-java.yml` | `package` | disabled | `NURT_NATIVE_BINDINGS` is `true` | the bundle needs the archives of `x86_64-apple-darwin` and `aarch64-apple-darwin`, which a release does not carry |
+| `integrations-vscode.yml` | `publish` | disabled | `VSCODE_PUBLISH` is `true` | `vsce` ended with "Personal Access Token verification has failed" in 0.1.1, 0.1.2 and 0.1.3; the secrets `VSCE_PAT` and `OVSX_PAT` need renewal |
+
+The tests, the `package` job of the VS Code extension and the `pack` job of the .NET binding for a push or a manual run are not affected. Set `NURT_NATIVE_BINDINGS` after a release carries the macOS archives and a shared library for every runtime identifier of the .NET package; set `VSCODE_PUBLISH` after the two tokens are valid. The workflow `bindings-dotnet.yml` also runs on `workflow_dispatch` with a tag, which ignores the variable.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
