@@ -1115,9 +1115,9 @@ summary = "Text to insert."
 
 [[command.param]]
 name = "in"
-type = "path"
+type = "list<path>"
 required = true
-summary = "File in the source form."
+summary = "Files in the source form."
 
 [[command.param]]
 name = "line"
