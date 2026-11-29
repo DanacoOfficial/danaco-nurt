@@ -1115,9 +1115,9 @@ summary = "Text to insert."
 
 [[command.param]]
 name = "in"
-type = "path"
+type = "list<path>"
 required = true
-summary = "File in the source form."
+summary = "Files in the source form."
 
 [[command.param]]
 name = "line"
@@ -1407,7 +1407,7 @@ required_groups = ["replacement"]
 name = "path"
 type = "path"
 required = true
-summary = "Entry to rename in the source form."
+summary = "Entry to rename in the source form; with pattern and with, a directory stands for the files it holds."
 
 [[command.param]]
 name = "pattern"
@@ -1442,6 +1442,37 @@ type = "bool"
 default = "false"
 summary = "Report references to the old names left after the change."
 
+[[command.param]]
+name = "on_missing"
+type = "enum(skip|error)"
+default = "error"
+values = ["skip", "error"]
+summary = "Behaviour when no target matches: fail with E_NO_MATCH, or report nothing_matched."
+
+[[command.param]]
+name = "glob"
+type = "glob | list<glob>"
+default = '"**"'
+summary = "Name patterns of the files in a directory of path."
+
+[[command.param]]
+name = "file_type"
+type = "list<text>"
+default = "[]"
+summary = "File types by extension of the files in a directory of path, such as go or ts."
+
+[[command.param]]
+name = "hidden"
+type = "bool"
+default = "true"
+summary = "Include hidden files of a directory of path."
+
+[[command.param]]
+name = "gitignore"
+type = "bool"
+default = "false"
+summary = "Apply the rules of .gitignore files in a directory of path."
+
 [[command.form]]
 name = "source"
 input = ["none"]
@@ -1455,7 +1486,7 @@ name = "stage"
 input = ["entry"]
 positional = ["pattern", "with"]
 required = ["replacement"]
-params = ["pattern", "with", "to", "on_conflict", "check_references"]
+params = ["pattern", "with", "to", "on_conflict", "check_references", "on_missing"]
 summary = "Rename the input entries."
 
 [[command]]
