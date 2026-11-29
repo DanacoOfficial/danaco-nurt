@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-write [<path>] [<text>] mode: <enum(create|overwrite|append|prepend)> (path: <path> | files: <list<map<any>>>) [name: value]...
+write [<path>] [<text>] (path: <path> | files: <list<map<any>>>) [name: value]...
 ```
 
 ## Description
@@ -31,7 +31,8 @@ content named by `from`, the bytes of `data`, or the input records. `size`
 truncates or extends the file without content; `data` with `offset` writes
 bytes in place.
 
-`mode` has no default. `create` fails with `E_EXISTS` when the file exists;
+`mode` is `create` when it is not given, so a call without `mode` never
+replaces content. `create` fails with `E_EXISTS` when the file exists;
 `overwrite` replaces the content; `append` adds the text at the end;
 `prepend` adds it at the start. Every mode creates a missing file.
 
@@ -70,7 +71,8 @@ line per record, the `text` field when the record has one, otherwise the
 record as compact JSON. `yaml` and `toml` need the documents group.
 
 A `registry:/` path writes a registry value on Windows, of the type
-`value_type` (`string` by default); `mode` is `create` or `overwrite`.
+`value_type` (`string` by default); `mode` is `create` (the default) or
+`overwrite`.
 
 Text written to a file of a known format is checked after the write: a
 document format of the documents group, otherwise a language of the code
@@ -92,9 +94,9 @@ With `privilege: auto` the stage runs with the account and is repeated once with
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `mode` | `enum(create\|overwrite\|append\|prepend)` | required | Write mode; there is no default. |
 | `path` | `path` | one of `target` | File to write. |
 | `text` | `text` | none | Text to write. |
+| `mode` | `enum(create\|overwrite\|append\|prepend)` | `create` | Write mode; create fails when the file exists, so a call without mode never replaces content. |
 | `from` | `pipeline \| stream<any> \| path` | none | Pipeline, named result or file whose content is written. |
 | `encoding` | `text` | `"auto"` | Text encoding; auto keeps the encoding of an existing file. |
 | `line_ending` | `enum(lf\|crlf\|cr\|keep)` | `keep` | Line endings of the written text. |
@@ -154,6 +156,17 @@ Replace a file that uses CRLF line endings; the new text keeps them:
 write "/home/user/app/config.ini" "[main]\nport = 8080\n" mode: overwrite
 ```
 
+Write text that contains quotation marks without escaping them, as raw text
+(`r#"…"#`), and let the default mode `create` apply:
+
+```nurt example
+write "/home/user/app/settings.json" r#"{"debug": false}"#
+```
+
+```text expected
++ /home/user/app/settings.json
+```
+
 Write two files in one transaction; the missing directory `docs` is created:
 
 ```nurt example
@@ -164,8 +177,8 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_MISSING_PARAM` | `mode`, or both `path` and `files`, are missing | give `mode: create`, `overwrite`, `append` or `prepend` |
-| `E_EXISTS` | `mode: create` and the file exists | use `mode: overwrite` or `mode: append` |
+| `E_MISSING_PARAM` | both `path` and `files` are missing | give the file to write |
+| `E_EXISTS` | `mode: create`, given or by default, and the file exists | add `mode: overwrite` or `mode: append` |
 | `E_PARAM_CONFLICT` | two sources of content, `path` with `files`, or `offset` without `data` | give one source of content |
 | `E_ENCODING` | a character the encoding of the file cannot represent | `convert` the file to UTF-8 first, or give `encoding` |
 | `E_STALE` | the file changed after its etag was read, or after the plan, also when it is overwritten with `mode: overwrite` | read the file again and use the new etag, or overwrite deliberately with `NURT_CONFLICT=force` |
