@@ -40,6 +40,7 @@ Two identical chevrons on a grid of 96 x 96 units. The left chevron is silver an
 | `print/` | print specification (`print-spec.pdf`), print colour values and print geometry values; Pantone numbers are candidates until the first print |
 | `terminal/` | reference drawings of the start banner in half blocks and in ASCII, with ANSI colour samples |
 | `tokens.css`, `identity.json` | colour tokens and decided values |
+| `guidelines/` | the identity guidelines, editions 0.1.1 (current) and 0.1.0, and the scripts and sources that write them; see `guidelines/README.md` |
 
 ## Rules of use
 
