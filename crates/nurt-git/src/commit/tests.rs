@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-git::commit::tests
+// Responsibility:   Files and links of the fixture, without the object store, which keeps written objects after undo.
+// Dependencies:     bstr, nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -297,6 +304,60 @@ fn paths_that_match_nothing_are_rejected() {
     let error = commit(&fixture, &request).unwrap_err();
     assert_eq!(error.code(), ErrorCode::NotFound);
     assert_eq!(error.data().problem.as_deref(), Some("path_not_found"));
+}
+
+/// Size that the index holds for the stage 0 entry of `path`.
+fn index_size(fixture: &Fixture, path: &str) -> u32 {
+    let ctx = context(None);
+    let repo = GitRepo::open(fixture.path(), &ctx).unwrap();
+    let index = repo.read_index().unwrap();
+    index
+        .state
+        .entry_by_path(BStr::new(path))
+        .unwrap()
+        .stat
+        .size
+}
+
+#[test]
+fn a_file_changed_in_the_second_of_the_index_write_is_marked_when_other_paths_are_committed() {
+    let fixture = with_identity(RepoBuilder::new().config("core.trustctime", "false"))
+        .worktree_file("kept.txt", "1\n")
+        .worktree_file("same.txt", "s\n")
+        .worktree_file("other.txt", "a\n")
+        .build();
+    commit(&fixture, &CommitRequest::new("first", Selection::All)).unwrap();
+    assert_eq!(index_size(&fixture, "kept.txt"), 2);
+
+    // The change keeps the size, and the file and the index keep the time of
+    // the entry: by its statistics the file is unchanged, and only the age of
+    // the index tells a reader to compare the content.
+    let kept = fixture.path().join("kept.txt");
+    let written = std::fs::metadata(&kept).unwrap().modified().unwrap();
+    std::fs::write(&kept, "2\n").unwrap();
+    for path in [kept, fixture.git_dir().join("index")] {
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(written).unwrap();
+    }
+    std::fs::write(fixture.path().join("other.txt"), "b\n").unwrap();
+
+    let request = CommitRequest::new("second", Selection::Paths(vec!["other.txt".to_owned()]));
+    let outcome = commit(&fixture, &request).unwrap();
+    assert_eq!(
+        tree_paths(&fixture, outcome.id),
+        vec![
+            ("kept.txt".to_owned(), "1\n".to_owned()),
+            ("other.txt".to_owned(), "b\n".to_owned()),
+            ("same.txt".to_owned(), "s\n".to_owned()),
+        ]
+    );
+    assert_eq!(
+        index_size(&fixture, "kept.txt"),
+        0,
+        "the changed file is compared by content from now on"
+    );
+    assert_eq!(index_size(&fixture, "same.txt"), 2);
+    assert_eq!(index_size(&fixture, "other.txt"), 2);
 }
 
 #[test]
@@ -1221,7 +1282,8 @@ fn all_leaves_out_a_socket_and_refuses_a_tracked_path_taken_by_one() {
     assert_eq!(error.data().problem.as_deref(), Some("special_file"));
 }
 
-#[cfg(unix)]
+// APFS rejects a name that is not valid UTF-8, so the setup cannot be made there.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn all_follows_files_whose_names_are_not_unicode() {
     use std::os::unix::ffi::OsStrExt;
@@ -1243,3 +1305,7 @@ fn all_follows_files_whose_names_are_not_unicode() {
         assert_eq!(repo.find_object(entry.id).unwrap().data.as_slice(), content);
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

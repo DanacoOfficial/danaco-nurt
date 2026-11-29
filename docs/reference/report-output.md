@@ -1,6 +1,14 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/reference/report-output.md -->
+<!-- Responsibility:   Documents Report output. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # Report output
 
 The result of a program is the report `nurt-report/1`. The crate `nurt-report`
@@ -47,7 +55,10 @@ stay in the changes.
 - Changes beyond `limit` are counted, not listed. `targets.listed` is set to
   the number of listed changes.
 - Rows of a reading program beyond `limit` are counted, not listed. The cursor
-  of the next page is `next_cursor`, set by the engine.
+  of the next page is `next_cursor`, set by the engine. The field
+  `continuation` (`id`, `unit`, `shown`, `remaining`, `cut_lines`) names the
+  kept remainder and the text of the response ends with `more: next`; the
+  command `next` reads the next part from it.
 - Differences are limited as given under Verbosity.
 
 ## Field shortening
@@ -90,11 +101,36 @@ next cursor c_5d2e
 A line of `notable` has the code, the target, the count and the detail of the
 entry. An entry without a detail shows the standard message of its code.
 
+The block of corrections is the line `corrected: N`, one line per correction
+(`C1 L03  1:1  Remove → remove`) and the line `ran: <program>` with the
+program that ran. A correction that resolves a relative path against the call
+parameter `base` (rule `L23`) is what the caller asked for: at verbosity
+`normal` its line is not written, and `ran` is not written when the program
+has no other correction. The records and the targets of a change name
+absolute paths in every case, and a tree is relative to the directory that the
+caller named. Verbosity `detailed` and the formats `json`, `compact` and
+`markdown` show every correction and `ran`.
+
 A reading program writes the header `<kind>  matched N · shown N · next cursor
 C` and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns
 only; verbosity `detailed` or the option `fields` shows the others, and the
-JSON form always holds all fields. A failed program without an operation number
+JSON form always holds all fields. The table of `content` (`read` of several
+files) has the columns `path`, `text`, `lines` and `size`, the table of `line`
+(`lines`) `path`, `no` and `text`, and the table of `item` (a document key)
+`path`, `key`, `value`, `value_type` and `line`, under the same rule. One
+record `content` with a text (`read` of one file) is written as the lines of
+that text, without a table: a content that does not end with a line ending is
+followed by the line `[no line ending at the end]`, a content of no characters
+is the line `[empty]`, and the line `path  <path>` stands above the content
+when the source of the program is not `read`. A path that all
+rows share is written once above the table as `path  <path>`. Columns are
+aligned up to 32 characters of width; a longer cell is written whole. One
+record with more than eight fields to show, such as the result of `info` for
+one file, is written as one line per field, `<name>  <value>`, so that the
+first part of a shortened response holds values and not the row of names. A
+result that is one text value, such as the answer of `help`, is written as
+the lines of that text. A failed program without an operation number
 starts with the line `error <code>`. A report with status `ok` and an error
 (failure after the effect) writes the effect first and the error block with
 the line `effect applied` after it.
@@ -172,7 +208,8 @@ them apart.
 
 The text of a file shown by `read` is one value like any other: in a table it
 is written on one line with `\n` for each line break, and the format `json`
-keeps the lines.
+keeps the lines. The format `text` writes the content of one file as its
+lines, with the tab kept and every other control character escaped.
 
 ## Paths that are not valid Unicode
 
@@ -206,3 +243,7 @@ The error of a report is written with the fields `code`, `at`, `fix`, `help`,
 `expected`, `actual`, `sample`, `candidates`, `next_steps` and `cause`. Every
 code of the error enumeration produces a report that validates against
 `nurt-report/1` and renders in all four formats.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

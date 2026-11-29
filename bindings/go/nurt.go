@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           bindings/go/nurt.go
+// Responsibility:   Source file bindings/go/nurt.go.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
 
@@ -12,7 +19,7 @@ import (
 
 // Version is the version of this module. It equals the version of the nurt
 // release the module is published with.
-const Version = "0.1.1"
+const Version = "0.1.3"
 
 // Backend selects how the client reaches Danaco Nurt.
 type Backend string
@@ -304,3 +311,7 @@ func variantOrDefault(v Variant) Variant {
 	}
 	return v
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

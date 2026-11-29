@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-help/tests/variants.rs
+// Responsibility:   Examples of the help and the description layers in the syntax variants.
+// Dependencies:     nurt_contracts, nurt_syntax
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Examples of the help and the description layers in the syntax variants.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -51,7 +59,9 @@ fn guide_programs(text: &str) -> Vec<String> {
     let mut current: Option<Vec<&str>> = None;
     for line in text.lines() {
         match current.take() {
-            Some(program) if line.starts_with("```") => programs.push(program.join("\n")),
+            Some(program) if line.starts_with("```") => {
+                programs.push(program.join("\n"));
+            }
             Some(mut program) => {
                 program.push(line);
                 current = Some(program);
@@ -61,6 +71,23 @@ fn guide_programs(text: &str) -> Vec<String> {
         }
     }
     programs
+}
+
+#[test]
+fn a_bare_boolean_parameter_inside_a_construct_is_named_in_variant_c() {
+    let catalog = common::catalog();
+    let program = concat!(
+        "steps {\n",
+        "    sysctl.set \"net.ipv4.ip_forward\" \"1\" persistent privilege: elevated\n",
+        "}",
+    );
+    let converted = convert_program(&catalog, program, Variant::C).unwrap();
+    assert!(converted.contains("persistent=true"), "{converted}");
+    assert!(
+        converted.contains("key=\"net.ipv4.ip_forward\" value=\"1\""),
+        "{converted}"
+    );
+    assert_same_program(program, &converted, Variant::C);
 }
 
 #[test]
@@ -264,3 +291,7 @@ fn overview_and_guides_follow_the_variant() {
             .contains("find(\"/srv/app\", glob: \"**/*.tmp\")\n|> remove()")
     );
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

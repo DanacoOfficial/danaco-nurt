@@ -1,12 +1,19 @@
 ---
 command: start
-group: admin
+group: administration
 summary: Start the input services.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/start.md -->
+<!-- Responsibility:   Documents start. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # start
 
@@ -31,8 +38,16 @@ Each input service is read before the action. A service that already runs is
 not passed to the manager; its effect record has `before` equal to `after` and
 the notable code `unchanged`. For every other service the operation is marked
 irreversible with `service_changed` before the manager is asked to act, so the
-effect is reported even when the wait fails. Services are processed in input
+effect is reported even when the wait fails. When the change completes, the
+engine keeps the inverse operation and drops the marker from the report.
+Services are processed in input
 order; an error stops the processing of the remaining services.
+
+**Privilege.** System units need the administrator: write `privilege: elevated` on the stage. `undo` of the entry stops the services that the command started.
+
+```nurt
+services name: "nginx" |> start privilege: elevated
+```
 
 ## Parameters
 
@@ -56,8 +71,9 @@ Each `effect` record holds `kind: "start"`, `target` (`service:<name>`),
 |---|---|
 | Category | `run` |
 | Effect | `external` |
-| Reversibility | `irreversible` |
+| Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
+| Reversibility conditions | Undo runs the inverse operation: stop for a service that was stopped before; a service whose state before no command restores stays irreversible. |
 | External use | `system_program`: `launchctl`; On macOS services are started through the launchctl component of the operating system. |
 
 ## Examples
@@ -95,5 +111,9 @@ services name: "postgresql" |> start wait: 1m
 ## Related
 
 `services` produces the input records. `restart` restarts services and `stop`
-stops them. `logs unit:` shows why a service failed. The `admin` group page
+stops them. `logs unit:` shows why a service failed. The `administration` group page
 lists the other commands of the group.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-cli/tests/session.rs
+// Responsibility:   Invocations of the command line on an engine with a front end of recorded trees and virtual components.
+// Dependencies:     nurt_contracts, nurt_core, nurt_testkit
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Invocations of the command line on an engine with a front end of recorded
 //! trees and virtual components.
 
@@ -352,15 +360,19 @@ fn banner_is_printed_only_on_an_interactive_terminal() {
     let version = env!("CARGO_PKG_VERSION");
     let banner = banner_for(interactive).expect("an interactive terminal gets the banner");
     assert!(
-        banner.starts_with(" _   _  _   _  ____   _____\n"),
+        banner.starts_with("           \u{2584}\u{2588}\u{2588}\n"),
         "{banner}"
     );
-    assert!(
-        banner.ends_with(&format!(
-            "\n\nDanaco Nurt {version}\nCopyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved.\nType 'help' to get started."
-        )),
-        "{banner}"
-    );
+    for text in [
+        "Danaco Nurt",
+        "Command shell and language where every change can be undone",
+        &format!("nurt {version}"),
+        "Type 'help' to get started.",
+        "Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved.",
+    ] {
+        assert!(banner.contains(text), "{text}");
+    }
+    assert!(banner.ends_with("\u{2588}\u{2588}\u{2580}"), "{banner}");
     let script = Terminal {
         stdin: false,
         stdout: true,
@@ -415,6 +427,117 @@ impl LineSource for Scripted {
     }
 }
 
+/// Lines given in order, with the base directory that the session showed
+/// before each of them was read.
+struct Located {
+    lines: Vec<String>,
+    shown: Vec<Option<String>>,
+    base: Option<String>,
+}
+
+impl Located {
+    fn new(lines: &[&str]) -> Self {
+        Self {
+            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+            shown: Vec::new(),
+            base: None,
+        }
+    }
+}
+
+impl LineSource for Located {
+    fn read_line(&mut self) -> Input {
+        self.shown.push(self.base.clone());
+        if self.lines.is_empty() {
+            Input::End
+        } else {
+            Input::Line(self.lines.remove(0))
+        }
+    }
+
+    fn show_base(&mut self, base: Option<&str>) {
+        self.base = base.map(str::to_owned);
+    }
+}
+
+#[test]
+fn the_session_shows_its_base_directory_before_every_line_and_cd_changes_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    std::fs::create_dir_all(root.join("a/b")).unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session =
+        Session::new(&engine, nurt_cli::output::Style::plain()).with_base(Some(root.clone()));
+    let mut lines = Located::new(&["cd a/b", "cd ..", "cd \"./b\"", "cd"]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut lines, &mut out, &mut err).unwrap();
+    let shown = |path: PathBuf| Some(path.display().to_string());
+    assert_eq!(
+        lines.shown,
+        vec![
+            shown(root.clone()),
+            shown(root.join("a/b")),
+            shown(root.join("a")),
+            shown(root.join("a/b")),
+            shown(root.join("a/b")),
+        ]
+    );
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        format!("{}\n", root.join("a/b").display())
+    );
+    assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
+    assert_eq!(session.base(), Some(root.join("a/b").as_path()));
+    assert_eq!(session.last_exit_code(), exit::SUCCESS);
+}
+
+#[test]
+fn cd_to_a_missing_directory_keeps_the_base_directory_and_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session =
+        Session::new(&engine, nurt_cli::output::Style::plain()).with_base(Some(root.clone()));
+    let mut lines = Located::new(&["cd missing"]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut lines, &mut out, &mut err).unwrap();
+    assert!(out.is_empty());
+    let message = String::from_utf8(err).unwrap();
+    assert!(
+        message.starts_with("nurt: cd: `") && message.ends_with("` is not a directory\n"),
+        "{message}"
+    );
+    assert_eq!(session.base(), Some(root.as_path()));
+    assert_eq!(session.last_exit_code(), exit::FAILURE);
+}
+
+#[test]
+fn a_session_without_a_base_directory_takes_only_an_absolute_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session = Session::new(&engine, nurt_cli::output::Style::plain());
+    assert_eq!(session.base(), None);
+    let absolute = format!("cd {}", root.display());
+    let mut lines = Located::new(&["cd", "cd relative", absolute.as_str()]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut lines, &mut out, &mut err).unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "the session has no base directory\n"
+    );
+    assert!(
+        String::from_utf8(err)
+            .unwrap()
+            .contains("is relative and the session has no base directory"),
+    );
+    assert_eq!(lines.shown[..3], [None, None, None]);
+    assert_eq!(session.base(), Some(root.as_path()));
+}
+
 #[test]
 fn interrupted_lines_do_not_end_the_session() {
     let temp = tempfile::tempdir().unwrap();
@@ -430,6 +553,70 @@ fn interrupted_lines_do_not_end_the_session() {
     assert!(out.is_empty());
     assert_eq!(session.last_exit_code(), 0);
     assert_eq!(lines.0.len(), 1);
+}
+
+struct Failing;
+
+impl LineSource for Failing {
+    fn read_line(&mut self) -> Input {
+        Input::End
+    }
+
+    fn failure(&self) -> Option<String> {
+        Some("the terminal size cannot be read".to_owned())
+    }
+}
+
+#[test]
+fn a_failure_of_the_line_source_is_reported_on_the_error_output() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session = Session::new(&engine, nurt_cli::output::Style::plain());
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session.run(&mut Failing, &mut out, &mut err).unwrap();
+    assert!(out.is_empty());
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "nurt: the line editor stopped: the terminal size cannot be read\n"
+    );
+}
+
+#[test]
+fn a_session_goes_on_with_plain_input_when_the_line_editor_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session = Session::new(&engine, nurt_cli::output::Style::plain());
+    let mut plain = Scripted(vec![
+        Input::Line("help".to_owned()),
+        Input::Line("exit".to_owned()),
+        Input::Line("help".to_owned()),
+    ]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session
+        .run_with_plain_input(&mut Failing, &mut plain, &mut out, &mut err)
+        .unwrap();
+    assert!(!out.is_empty());
+    assert_eq!(plain.0.len(), 1);
+    let err = String::from_utf8(err).unwrap();
+    let stopped = "nurt: the line editor stopped: the terminal size cannot be read\n";
+    assert!(err.starts_with(stopped));
+    assert!(err.contains("the session continues without the line editor"));
+}
+
+#[test]
+fn plain_input_is_not_read_when_the_line_editor_ends_without_a_failure() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = source(&temp).open().unwrap();
+    let mut session = Session::new(&engine, nurt_cli::output::Style::plain());
+    let mut editor = Scripted(vec![Input::Line("exit".to_owned())]);
+    let mut plain = Scripted(vec![Input::Line("help".to_owned())]);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    session
+        .run_with_plain_input(&mut editor, &mut plain, &mut out, &mut err)
+        .unwrap();
+    assert!(out.is_empty());
+    assert!(err.is_empty());
+    assert_eq!(plain.0.len(), 1);
 }
 
 #[test]
@@ -791,3 +978,7 @@ fn editor_lines_are_created_for_an_engine_catalog() {
     let _ = EditorLines::without_history(&vocabulary);
     assert!(EditorLines::new(&vocabulary, temp.path().join("history.txt")).is_ok());
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

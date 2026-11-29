@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/code.outline.md -->
+<!-- Responsibility:   Documents code.outline. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.outline
 
@@ -57,19 +64,19 @@ Local variables declared inside functions are not part of an outline.
 Outline a file.
 
 ```nurt example
-code.outline "src/server.py"
+code.outline "/home/user/app/src/server.py"
 ```
 
 List the top-level symbols only.
 
 ```nurt example
-code.outline "src/lib.rs" depth: 0
+code.outline "/home/user/app/src/lib.rs" depth: 0
 ```
 
 List the methods of one class.
 
 ```nurt example
-code.outline "src/Cart.java" |> filter container == "Cart" and kind == "method"
+code.outline "/home/user/app/src/Cart.java" |> filter container == "Cart" and kind == "method"
 ```
 
 ## Errors
@@ -87,3 +94,7 @@ code.outline "src/Cart.java" |> filter container == "Cart" and kind == "method"
 ## Related
 
 `code.symbols`, `read view: outline`, `code.languages`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

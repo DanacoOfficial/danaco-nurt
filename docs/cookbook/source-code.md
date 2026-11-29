@@ -5,6 +5,13 @@ title: Source code
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/cookbook/source-code.md -->
+<!-- Responsibility:   Documents Source code. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Source code
 
 ## Find the definition of a function
@@ -124,7 +131,7 @@ go
 Show the manifests, entry points and languages of a repository.
 
 ```nurt example
-code.profile "/home/user/app" sections: ["manifests", "languages"]
+code.profile "/home/user/app" sections: [manifests, languages]
 ```
 
 ```text expected
@@ -244,7 +251,7 @@ severity
 Show how a project is built, tested and started.
 
 ```nurt example
-code.profile "/home/user/app" sections: ["commands", "entry_points"]
+code.profile "/home/user/app" sections: [commands, entry_points]
 ```
 
 ```text expected
@@ -310,3 +317,7 @@ test.failed "r1" failures: 10 message_lines: 5
 ```text expected
 test_run
 ```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

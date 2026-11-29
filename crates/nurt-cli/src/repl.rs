@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-cli::repl
+// Responsibility:   The interactive session (`nurt repl`).
+// Dependencies:     crossterm, nurt_contracts, nurt_core, reedline, serde_json
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! The interactive session (`nurt repl`).
 //!
 //! On a terminal the session uses the line editor with a history file in the
@@ -15,13 +23,13 @@
 //! prompt; the session continues. At the prompt Ctrl-C discards the line.
 
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crossterm::cursor::SetCursorStyle;
-use nurt_contracts::envelope::{OutputFormat, Request};
+use nurt_contracts::envelope::{OutputFormat, Request, RequestOptions};
 use nurt_core::{DeliveredEvent, Engine, EventListener, ExecHandle};
 use reedline::{
     Color, ColumnarMenu, CompletionResult, CursorConfig, DefaultPrompt, DefaultPromptSegment,
@@ -32,6 +40,7 @@ use reedline::{
 
 use crate::EngineSource;
 use crate::app::{CliError, Context, Io, Terminal};
+use crate::banner;
 use crate::complete::{TokenKind, Vocabulary};
 use crate::exit;
 use crate::output::{self, Style as Palette};
@@ -48,6 +57,9 @@ const INTERRUPT_POLL: Duration = Duration::from_millis(50);
 const MENU_NAME: &str = "completion_menu";
 /// Prompt of the session.
 const PROMPT: &str = "nurt";
+/// Notice written when the session goes on without the line editor.
+const PLAIN_INPUT_NOTICE: &str = "nurt: the session continues without the line editor; \
+     type a program and press Enter, `exit` ends the session";
 
 /// One line read from the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +76,17 @@ pub enum Input {
 pub trait LineSource {
     /// Reads the next line.
     fn read_line(&mut self) -> Input;
+
+    /// The message of the failure that ended the input, or `None` when the
+    /// input ended in the regular way.
+    fn failure(&self) -> Option<String> {
+        None
+    }
+
+    /// Tells the source the base directory of the session before a line is
+    /// read. A line editor shows it in its prompt; a source without a prompt
+    /// does nothing.
+    fn show_base(&mut self, _base: Option<&str>) {}
 }
 
 /// Lines read from a stream without editing.
@@ -171,6 +194,9 @@ impl Highlighter for Coloured {
 pub struct EditorLines {
     editor: Reedline,
     prompt: BrandPrompt,
+    failure: Option<String>,
+    /// Base directory that the prompt shows.
+    shown_base: Option<String>,
 }
 
 impl EditorLines {
@@ -200,6 +226,8 @@ impl EditorLines {
         Self {
             editor: self.editor.with_ansi_colors(enabled),
             prompt: self.prompt,
+            failure: self.failure,
+            shown_base: self.shown_base,
         }
     }
 
@@ -234,11 +262,13 @@ impl EditorLines {
             editor,
             prompt: BrandPrompt {
                 inner: DefaultPrompt::new(
-                    DefaultPromptSegment::Basic(PROMPT.to_owned()),
+                    DefaultPromptSegment::Basic(prompt_text(None)),
                     DefaultPromptSegment::Empty,
                 ),
                 theme,
             },
+            failure: None,
+            shown_base: None,
         }
     }
 }
@@ -248,8 +278,36 @@ impl LineSource for EditorLines {
         match self.editor.read_line(&self.prompt) {
             Ok(Signal::Success(line)) => Input::Line(line),
             Ok(Signal::CtrlC(_)) => Input::Interrupted,
-            _ => Input::End,
+            Ok(_) => Input::End,
+            Err(error) => {
+                self.failure = Some(error.to_string());
+                Input::End
+            }
         }
+    }
+
+    fn failure(&self) -> Option<String> {
+        self.failure.clone()
+    }
+
+    fn show_base(&mut self, base: Option<&str>) {
+        if self.shown_base.as_deref() == base {
+            return;
+        }
+        self.shown_base = base.map(str::to_owned);
+        self.prompt.inner = DefaultPrompt::new(
+            DefaultPromptSegment::Basic(prompt_text(base)),
+            DefaultPromptSegment::Empty,
+        );
+    }
+}
+
+/// Text of the prompt before its indicator: the name of the program and,
+/// when the session has a base directory, that directory.
+fn prompt_text(base: Option<&str>) -> String {
+    match base {
+        Some(base) => format!("{PROMPT} {base}"),
+        None => PROMPT.to_owned(),
     }
 }
 
@@ -265,8 +323,13 @@ struct Job {
     handle: ExecHandle,
 }
 
-/// State of a session: the engine, the background jobs and the exit code of
-/// the last program.
+/// State of a session: the engine, the background jobs, the exit code of
+/// the last program and the base directory.
+///
+/// The base directory is the directory against which the session resolves
+/// the relative paths of the programs typed in it: every program runs with it
+/// as the call parameter `base`. It is a state of the session only; the
+/// language has no current directory, and the journal records absolute paths.
 pub struct Session<'a> {
     engine: &'a Engine,
     style: Palette,
@@ -274,11 +337,51 @@ pub struct Session<'a> {
     next_job: u32,
     last: u8,
     interrupt: Interrupt,
+    id: String,
+    base: Option<PathBuf>,
 }
 
 enum Flow {
     Continue,
     Exit,
+}
+
+/// The directory that `cd` makes the base directory: `target` itself when it
+/// is absolute, else `target` below `base`, without `.` and `..` segments.
+///
+/// # Errors
+///
+/// Returns the reason when a relative `target` has no base directory to
+/// start from or the result is not an existing directory.
+fn resolve_base(base: Option<&Path>, target: &Path) -> Result<PathBuf, String> {
+    let joined = if target.is_absolute() {
+        target.to_path_buf()
+    } else {
+        match base {
+            Some(base) => base.join(target),
+            None => {
+                return Err(format!(
+                    "`{}` is relative and the session has no base directory; give an absolute path",
+                    target.display()
+                ));
+            }
+        }
+    };
+    let mut resolved = PathBuf::new();
+    for component in joined.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            other => resolved.push(other),
+        }
+    }
+    if resolved.is_dir() {
+        Ok(resolved)
+    } else {
+        Err(format!("`{}` is not a directory", resolved.display()))
+    }
 }
 
 fn split_word(line: &str) -> (&str, &str) {
@@ -292,6 +395,14 @@ impl<'a> Session<'a> {
     /// Creates a session on `engine`; `style` colours the output.
     #[must_use]
     pub fn new(engine: &'a Engine, style: Palette) -> Self {
+        let id = format!(
+            "repl:{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_nanos())
+        );
+        engine.set_console(Some(id.clone()));
         Self {
             engine,
             style,
@@ -299,7 +410,23 @@ impl<'a> Session<'a> {
             next_job: 1,
             last: exit::SUCCESS,
             interrupt: Interrupt::new(),
+            id,
+            base: None,
         }
+    }
+
+    /// Starts the session with `base` as its base directory; a path that is
+    /// not absolute is left out.
+    #[must_use]
+    pub fn with_base(mut self, base: Option<PathBuf>) -> Self {
+        self.base = base.filter(|path| path.is_absolute());
+        self
+    }
+
+    /// Base directory of the session, when it has one.
+    #[must_use]
+    pub fn base(&self) -> Option<&Path> {
+        self.base.as_deref()
     }
 
     /// Uses `interrupt` as the event that cancels the program in the
@@ -308,6 +435,12 @@ impl<'a> Session<'a> {
     pub fn with_interrupt(mut self, interrupt: Interrupt) -> Self {
         self.interrupt = interrupt;
         self
+    }
+
+    /// Identifier of the session in the engine.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
     }
 
     /// Exit code of the last program that ran.
@@ -327,11 +460,52 @@ impl<'a> Session<'a> {
         out: &mut dyn Write,
         err: &mut dyn Write,
     ) -> io::Result<()> {
+        self.read_lines(lines, out, err)?;
+        self.cancel_all();
+        Ok(())
+    }
+
+    /// Reads and runs the lines of `editor` and, when the editor stops with a
+    /// failure, the lines of `plain`: a terminal that the line editor cannot
+    /// use still gets a session, without editing, completion and history.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of writing to the output.
+    pub fn run_with_plain_input(
+        &mut self,
+        editor: &mut dyn LineSource,
+        plain: &mut dyn LineSource,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<()> {
+        self.read_lines(editor, out, err)?;
+        if editor.failure().is_some() {
+            writeln!(err, "{PLAIN_INPUT_NOTICE}")?;
+            self.read_lines(plain, out, err)?;
+        }
+        self.cancel_all();
+        Ok(())
+    }
+
+    fn read_lines(
+        &mut self,
+        lines: &mut dyn LineSource,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<()> {
         loop {
+            let shown = self.base.as_ref().map(|base| base.display().to_string());
+            lines.show_base(shown.as_deref());
             let line = match lines.read_line() {
                 Input::Line(line) => line,
                 Input::Interrupted => continue,
-                Input::End => break,
+                Input::End => {
+                    if let Some(message) = lines.failure() {
+                        writeln!(err, "nurt: the line editor stopped: {message}")?;
+                    }
+                    break;
+                }
             };
             let line = line.trim();
             if line.is_empty() {
@@ -341,7 +515,6 @@ impl<'a> Session<'a> {
                 break;
             }
         }
-        self.cancel_all();
         Ok(())
     }
 
@@ -354,6 +527,9 @@ impl<'a> Session<'a> {
             "bg" => self.background(rest, out, err)?,
             "fg" => self.foreground(rest, out, err)?,
             "kill" => self.kill(rest, out, err)?,
+            "cd" if !rest.contains("&&") && !rest.contains(';') => {
+                self.change_base(rest, out, err)?;
+            }
             _ => {
                 let handle = self.start(line);
                 self.finish(&handle, out)?;
@@ -364,8 +540,47 @@ impl<'a> Session<'a> {
 
     fn start(&self, program: &str) -> ExecHandle {
         self.interrupt.take();
-        self.engine
-            .start(&Request::program(program), Arc::new(Discard))
+        let options = RequestOptions {
+            base: self.base.as_ref().map(|base| base.display().to_string()),
+            ..RequestOptions::default()
+        };
+        self.engine.start(
+            &Request::program(program).with_options(options),
+            Arc::new(Discard),
+        )
+    }
+
+    /// `cd`: without an argument writes the base directory of the session;
+    /// with a directory makes it the base directory. A relative argument is
+    /// resolved against the present base directory.
+    fn change_base(
+        &mut self,
+        argument: &str,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<()> {
+        let argument = argument
+            .strip_prefix('"')
+            .and_then(|rest| rest.strip_suffix('"'))
+            .unwrap_or(argument);
+        if argument.is_empty() {
+            match &self.base {
+                Some(base) => writeln!(out, "{}", base.display())?,
+                None => writeln!(out, "the session has no base directory")?,
+            }
+            return Ok(());
+        }
+        match resolve_base(self.base.as_deref(), Path::new(argument)) {
+            Ok(base) => {
+                self.base = Some(base);
+                self.last = exit::SUCCESS;
+            }
+            Err(problem) => {
+                writeln!(err, "nurt: cd: {problem}")?;
+                self.last = exit::FAILURE;
+            }
+        }
+        Ok(())
     }
 
     fn finish(&mut self, handle: &ExecHandle, out: &mut dyn Write) -> io::Result<()> {
@@ -472,37 +687,6 @@ impl<'a> Session<'a> {
     }
 }
 
-/// Number of columns of the banner art that are painted in silver.
-const SILVER_COLUMNS: usize = 14;
-
-/// Paints the drawing of the banner with the colours of the mark: the first
-/// two letters in silver, the last two in gold. Without colour the banner is
-/// returned unchanged.
-#[must_use]
-pub fn coloured_banner(banner: &str, enabled: bool, theme: Theme) -> String {
-    if !enabled {
-        return banner.to_owned();
-    }
-    let art_rows = nurt_contracts::product::BANNER_ART.len();
-    let (silver, gold) = (theme.silver_escape(), theme.gold_escape());
-    banner
-        .lines()
-        .enumerate()
-        .map(|(index, line)| {
-            if index >= art_rows {
-                return line.to_owned();
-            }
-            let split = line
-                .char_indices()
-                .nth(SILVER_COLUMNS)
-                .map_or(line.len(), |(at, _)| at);
-            let (left, right) = line.split_at(split);
-            format!("{silver}{left}{gold}{right}\x1b[0m")
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 /// The prompt of the session: the default prompt with the colours of the
 /// identity, the name in gold and the indicator in silver.
 struct BrandPrompt {
@@ -544,6 +728,27 @@ impl Prompt for BrandPrompt {
     }
 }
 
+/// Number of causes of a journal problem written below the banner.
+const SHOWN_CAUSES: usize = 5;
+
+/// Causes that the journal recorded for the entries it could not recover,
+/// the first [`SHOWN_CAUSES`] of them without repetitions.
+pub(crate) fn recovery_causes(problem: &nurt_contracts::error::Error) -> Vec<String> {
+    let mut causes: Vec<String> = problem
+        .data()
+        .details
+        .get("causes")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    causes.dedup();
+    causes.truncate(SHOWN_CAUSES);
+    causes
+}
+
 /// The banner of the session; scripts, pipes and protocol servers receive
 /// none, because the banner exists only on an interactive terminal.
 #[must_use]
@@ -571,14 +776,39 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     let interrupt = Interrupt::new();
     let mut session =
         Session::new(&context.engine, context.out_style).with_interrupt(interrupt.clone());
-    if let Some(banner) = banner_for(*terminal) {
+    if banner_for(*terminal).is_some() {
+        // A person at a terminal works in a place, as in every other shell:
+        // the session starts in the directory the program was started from.
+        // Lines read from a file or a pipe keep the rule of the language,
+        // absolute paths or an explicit `base`.
+        session = session.with_base(std::env::current_dir().ok());
         writeln!(
             out,
             "{}",
-            coloured_banner(&banner, context.out_style.is_enabled(), Theme::detect())
+            banner::session_banner(
+                text::VERSION,
+                &|name| std::env::var(name).ok(),
+                context.out_style.is_enabled(),
+                Theme::detect(),
+            )
         )?;
         if let Err(problem) = interrupt.install_handler() {
             let _ = writeln!(err, "nurt: Ctrl-C does not cancel programs: {problem}");
+        }
+        if let Some(problem) = context.engine.journal_problem() {
+            // The session runs, but nothing a change replaces is kept until
+            // the journal starts again, so the person is told at once.
+            let _ = writeln!(
+                err,
+                "nurt: the journal did not start, so changes cannot be undone: {problem}"
+            );
+            for cause in recovery_causes(problem) {
+                let _ = writeln!(err, "nurt: cause: {cause}");
+            }
+            let _ = writeln!(
+                err,
+                "nurt: `nurt journal salvage <volume>` lists the entries that need repair"
+            );
         }
         let vocabulary = Vocabulary::from_engine(&context.engine);
         let editor = match context.engine.state_dir() {
@@ -591,10 +821,11 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
             None => EditorLines::without_history(&vocabulary),
         };
         let mut editor = editor.with_colour(context.out_style.is_enabled());
-        session.run(&mut editor, *out, *err)?;
+        session.run_with_plain_input(&mut editor, &mut PlainLines::new(*input), *out, *err)?;
     } else {
         session.run(&mut PlainLines::new(*input), *out, *err)?;
     }
+    context.engine.end_session(Some(session.id()));
     Ok(session.last_exit_code())
 }
 
@@ -609,37 +840,6 @@ mod tests {
             "format": "nurt-catalog-result/1",
             "commands": [{"name": "find", "params": [{"name": "path"}]}]
         })])
-    }
-
-    #[test]
-    fn banner_art_is_painted_in_two_colours_and_the_text_is_not() {
-        let banner = nurt_contracts::product::banner("1.2.3");
-        let painted = coloured_banner(&banner, true, Theme::new(false));
-        let lines: Vec<&str> = painted.lines().collect();
-        assert!(
-            lines[0].starts_with("\x1b[38;5;251m _   _  _   _ \x1b[38;5;179m"),
-            "{}",
-            lines[0]
-        );
-        assert!(lines[0].ends_with("\x1b[0m"));
-        assert_eq!(lines[6], "Danaco Nurt 1.2.3");
-    }
-
-    #[test]
-    fn banner_art_has_the_exact_colours_of_the_mark_on_a_truecolor_terminal() {
-        let banner = nurt_contracts::product::banner("1.2.3");
-        let painted = coloured_banner(&banner, true, Theme::new(true));
-        let first = painted.lines().next().unwrap();
-        assert!(
-            first.starts_with("\x1b[38;2;195;200;206m _   _  _   _ \x1b[38;2;212;174;110m"),
-            "{first}"
-        );
-    }
-
-    #[test]
-    fn banner_is_unchanged_without_colour() {
-        let banner = nurt_contracts::product::banner("1.2.3");
-        assert_eq!(coloured_banner(&banner, false, Theme::new(true)), banner);
     }
 
     #[test]
@@ -661,6 +861,45 @@ mod tests {
     }
 
     #[test]
+    fn causes_of_a_journal_problem_are_listed_once_and_bounded() {
+        use nurt_contracts::error::{Error, ErrorCode};
+        let problem = Error::new(ErrorCode::Io, "entries could not be recovered")
+            .with_detail("causes", json!(["a", "a", "b", "c", "d", "e", "f"]));
+        assert_eq!(recovery_causes(&problem), ["a", "b", "c", "d", "e"]);
+        let plain = Error::new(ErrorCode::Io, "the journal directory cannot be read");
+        assert!(recovery_causes(&plain).is_empty());
+    }
+
+    #[test]
+    fn the_prompt_names_the_base_directory_of_the_session() {
+        assert_eq!(prompt_text(None), "nurt");
+        assert_eq!(prompt_text(Some("/srv/app")), "nurt /srv/app");
+    }
+
+    #[test]
+    fn a_base_directory_is_resolved_without_dot_segments() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join("a/b")).unwrap();
+        std::fs::write(root.join("file"), b"x").unwrap();
+        assert_eq!(
+            resolve_base(Some(&root), Path::new("a/./b/..")),
+            Ok(root.join("a"))
+        );
+        assert_eq!(resolve_base(None, &root.join("a/b")), Ok(root.join("a/b")));
+        assert!(
+            resolve_base(Some(&root), Path::new("file"))
+                .unwrap_err()
+                .ends_with("is not a directory")
+        );
+        assert!(
+            resolve_base(None, Path::new("a"))
+                .unwrap_err()
+                .contains("the session has no base directory")
+        );
+    }
+
+    #[test]
     fn a_line_is_split_at_its_first_white_space() {
         assert_eq!(split_word("find \"/srv\""), ("find", "\"/srv\""));
         assert_eq!(split_word("exit"), ("exit", ""));
@@ -668,29 +907,6 @@ mod tests {
         assert_eq!(split_word("bg\tfind \"/srv\""), ("bg", "find \"/srv\""));
         assert_eq!(split_word("pom\u{f3}c  \u{15b}"), ("pom\u{f3}c", "\u{15b}"));
         assert_eq!(split_word(""), ("", ""));
-    }
-
-    #[test]
-    fn banner_lines_shorter_than_the_silver_part_are_painted_whole() {
-        let theme = Theme::new(false);
-        let painted = coloured_banner("ab", true, theme);
-        assert_eq!(
-            painted,
-            format!("{}ab{}\x1b[0m", theme.silver_escape(), theme.gold_escape())
-        );
-    }
-
-    #[test]
-    fn banner_rows_below_the_art_are_not_painted() {
-        let rows = nurt_contracts::product::BANNER_ART.len();
-        let mut text = vec!["x"; rows].join("\n");
-        text.push_str("\nDanaco Nurt 1.0.0\n\u{142}");
-        let painted = coloured_banner(&text, true, Theme::new(true));
-        let lines: Vec<&str> = painted.lines().collect();
-        assert_eq!(lines.len(), rows + 2);
-        assert!(lines[0].starts_with("\x1b[38;2;"));
-        assert_eq!(lines[rows], "Danaco Nurt 1.0.0");
-        assert_eq!(lines[rows + 1], "\u{142}");
     }
 
     #[test]
@@ -748,3 +964,7 @@ mod tests {
         assert!(EditorLines::new(&vocabulary(), temp.path().to_path_buf()).is_err());
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

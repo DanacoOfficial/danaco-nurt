@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-bench::tool
+// Responsibility:   Tool executors: shell processes for bash and PowerShell, and `nurt serve` for Danaco Nurt.
+// Dependencies:     nurt_contracts, serde_json
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Tool executors: shell processes for bash and PowerShell, and `nurt
 //! serve` for Danaco Nurt.
 
@@ -238,14 +246,8 @@ impl NurtTool {
         let check = self
             .client
             .request("check", request, crate::rpc::CALL_TIMEOUT)?;
-        let used: Vec<String> = check["groups"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|group| group.as_str().or_else(|| group["name"].as_str()))
-            .filter(|group| *group != "core")
-            .map(str::to_owned)
-            .collect();
+        let mut used = BTreeSet::new();
+        groups_of(&check["bound"], &mut used);
         let mut loaded = Vec::new();
         for group in used {
             if self.loaded.insert(group.clone()) {
@@ -254,6 +256,33 @@ impl NurtTool {
             }
         }
         Ok(loaded)
+    }
+}
+
+/// Collects the groups of the commands of a bound tree. The check document
+/// of the server holds the bound tree; a stage of a command outside the core
+/// is named `<group>.<command>`, and a core command has no group in its name.
+fn groups_of(bound: &Value, found: &mut BTreeSet<String>) {
+    match bound {
+        Value::Object(fields) => {
+            let stage = fields.get("t").and_then(Value::as_str) == Some("stage");
+            let group = fields
+                .get("name")
+                .and_then(Value::as_str)
+                .and_then(|name| name.split_once('.'));
+            if let (true, Some((group, _))) = (stage, group) {
+                found.insert(group.to_owned());
+            }
+            for value in fields.values() {
+                groups_of(value, found);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                groups_of(item, found);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -409,10 +438,13 @@ mod tests {
 
     fn server() -> RpcClient {
         connect(Arc::new(|method: &str, params: &Value| match method {
-            "check" => Ok(json!({"groups": ["core", {"name": "git"}]})),
-            "describe" => {
-                Ok(json!({"text": format!("about {}", params["name"].as_str().unwrap())}))
-            }
+            "check" => Ok(
+                json!({"bound": {"statements": [{"head": {"t": "stage", "name": "find"},
+                "stages": [{"t": "stage", "name": "git.status"}]}]}}),
+            ),
+            "describe" => Ok(json!({"description": {
+                "text": format!("about {}", params["subject"].as_str().unwrap())
+            }})),
             "run" if params["program"] == "hang" => {
                 std::thread::sleep(Duration::from_millis(1500));
                 Ok(json!(null))
@@ -504,3 +536,7 @@ mod tests {
         assert!(outcome.timed_out && outcome.is_error);
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

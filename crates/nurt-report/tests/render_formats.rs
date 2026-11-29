@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-report/tests/render_formats.rs
+// Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
+// Dependencies:     common, nurt_contracts, serde_json, unicode_width
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Rendering of reports in the four formats, the levels of detail and the
 //! response envelope.
 
@@ -12,7 +20,9 @@ mod common;
 use nurt_contracts::envelope::{OutputFormat, Verbosity};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
-use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, ReportStatus, Timing};
+use nurt_contracts::report::{
+    Correction, CorrectionClass, Notable, NotableEntry, RecordsPage, Report, ReportStatus, Timing,
+};
 use nurt_contracts::value::{Record, RecordKind, Size, Value};
 use nurt_report::{RenderOptions, render, respond};
 use serde_json::json;
@@ -88,6 +98,52 @@ fn text_of_a_corrected_program_follows_the_specified_layout() {
         text_of(&golden_report("ok-corrected")),
         fixture("ok-corrected")
     );
+}
+
+/// The correction that resolves the relative path `from` against `base`.
+fn resolution(id: &str, from: &str, to: &str) -> Correction {
+    Correction {
+        id: id.to_owned(),
+        rule: "L23".to_owned(),
+        class: CorrectionClass::Certain,
+        at: None,
+        from: from.to_owned(),
+        to: to.to_owned(),
+        kind: None,
+        alternatives: Vec::new(),
+    }
+}
+
+#[test]
+fn text_leaves_the_resolution_of_a_relative_path_out_and_the_detailed_text_shows_it() {
+    let plain = golden_report("ok-read");
+    let mut resolved = plain.clone();
+    resolved.corrections = vec![resolution("C1", "\"notes.txt\"", "\"/srv/app/notes.txt\"")];
+    resolved.ran = Some("read \"/srv/app/notes.txt\"".to_owned());
+    assert_eq!(text_of(&resolved), text_of(&plain));
+
+    let detailed = render(&resolved, &with_verbosity(Verbosity::Detailed));
+    assert!(
+        detailed.starts_with(
+            "corrected: 1\n  C1 L23    \"notes.txt\" \u{2192} \"/srv/app/notes.txt\"\n\
+             ran: read \"/srv/app/notes.txt\"\n"
+        ),
+        "{detailed}"
+    );
+    let document = render(&resolved, &options(OutputFormat::Json));
+    assert!(document.contains("\"L23\""), "{document}");
+    assert!(document.contains("\"ran\""), "{document}");
+}
+
+#[test]
+fn text_shows_the_other_corrections_of_a_program_and_what_ran() {
+    let mut report = golden_report("ok-corrected");
+    report.corrections.push(resolution(
+        "C2",
+        "\"build/old.log\"",
+        "\"/srv/app/build/old.log\"",
+    ));
+    assert_eq!(text_of(&report), fixture("ok-corrected"));
 }
 
 #[test]
@@ -982,6 +1038,15 @@ fn table_columns(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Names of the fields of one record written as one line per field.
+fn field_names(text: &str) -> Vec<String> {
+    text.lines()
+        .skip(1)
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::to_owned)
+        .collect()
+}
+
 fn operation_row() -> Record {
     Record::new(RecordKind::Operation)
         .with("id", Value::Int(18))
@@ -1015,7 +1080,7 @@ fn the_history_shows_every_column_in_detailed_text_and_in_json() {
         verbosity: Verbosity::Detailed,
         ..RenderOptions::default()
     };
-    assert!(table_columns(&render(&report, &detailed)).contains(&"manifest_sha256".to_owned()));
+    assert!(field_names(&render(&report, &detailed)).contains(&"manifest_sha256".to_owned()));
     let json = RenderOptions {
         format: OutputFormat::Json,
         ..RenderOptions::default()
@@ -1035,6 +1100,81 @@ fn named_fields_override_the_default_columns() {
 }
 
 #[test]
+fn text_of_one_value_is_written_as_its_own_lines() {
+    let answer = "read — Read a file.\n  read PATH\n\tparams: lines\r";
+    let row = Record::new(RecordKind::Value).with("value", Value::Text(answer.to_owned()));
+    let report = read_report("help", RecordKind::Value, vec![row]);
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[1..],
+        ["read — Read a file.", "  read PATH", "\tparams: lines\\r"],
+        "{text}"
+    );
+
+    let number = Record::new(RecordKind::Value).with("value", Value::Int(42));
+    let report = read_report("evaluate", RecordKind::Value, vec![number]);
+    assert_eq!(text_of(&report).lines().nth(1), Some("value"));
+
+    let two =
+        |text: &str| Record::new(RecordKind::Value).with("value", Value::Text(text.to_owned()));
+    let report = read_report("evaluate", RecordKind::Value, vec![two("a\nb"), two("c")]);
+    let text = text_of(&report);
+    assert_eq!(
+        text.lines().skip(1).collect::<Vec<_>>(),
+        ["value", "a\\nb", "c"]
+    );
+}
+
+/// A record of the kind `entry` with `count` fields besides `path`.
+fn wide_record(path: &str, count: usize) -> Record {
+    let mut record = Record::new(RecordKind::Entry).with("path", Value::Path(path.to_owned()));
+    for index in 1..=count {
+        record = record.with(&format!("field{index}"), Value::Int(index as i64));
+    }
+    record.with("note", Value::Text(String::new()))
+}
+
+#[test]
+fn text_of_one_record_with_many_fields_has_one_line_per_field() {
+    let report = read_report(
+        "info",
+        RecordKind::Entry,
+        vec![wide_record("/srv/a.txt", 8)],
+    );
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 11, "{text}");
+    assert_eq!(lines[1], "path    /srv/a.txt");
+    assert_eq!(lines[2], "field1  1");
+    assert_eq!(lines[9], "field8  8");
+    assert_eq!(lines[10], "note");
+    let longest = lines.iter().map(|line| line.chars().count()).max().unwrap();
+    assert!(longest < 30, "{text}");
+}
+
+#[test]
+fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
+    let few = read_report(
+        "info",
+        RecordKind::Entry,
+        vec![wide_record("/srv/a.txt", 6)],
+    );
+    let text = text_of(&few);
+    assert_eq!(text.lines().count(), 3, "{text}");
+    assert_eq!(table_columns(&text).len(), 8);
+
+    let several = read_report(
+        "info",
+        RecordKind::Entry,
+        vec![wide_record("/srv/a.txt", 8), wide_record("/srv/b.txt", 8)],
+    );
+    let text = text_of(&several);
+    assert_eq!(text.lines().count(), 4, "{text}");
+    assert_eq!(table_columns(&text).len(), 10);
+}
+
+#[test]
 fn text_of_a_search_shows_the_position_and_the_matched_text() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
@@ -1049,6 +1189,190 @@ fn text_of_a_search_shows_the_position_and_the_matched_text() {
     assert_eq!(
         table_columns(&text_of(&report)),
         ["path", "no", "column", "text"]
+    );
+}
+
+fn content_row(text: &str) -> Record {
+    Record::new(RecordKind::Content)
+        .with("path", Value::Path("/srv/app/notes.txt".to_owned()))
+        .with("text", Value::Text(text.to_owned()))
+        .with("lines", Value::Int(1))
+        .with("size", Value::Size(Size::from_bytes(6)))
+        .with(
+            "etag",
+            Value::Text("6-18ec42bd3c9baf39-905-204cb2-0-sha256:4fdbc441".to_owned()),
+        )
+        .with("encoding", Value::Text("utf-8".to_owned()))
+        .with("bom", Value::Bool(false))
+        .with("line_ending", Value::Enum("lf".to_owned()))
+        .with("total_lines", Value::Int(1))
+}
+
+#[test]
+fn text_of_a_read_shows_the_content_and_leaves_the_description_of_the_file_out() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("alpha\nbeta\n")],
+    );
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1..], ["alpha", "beta"], "{text}");
+    assert!(!text.contains("/srv/app/notes.txt"), "{text}");
+    assert!(!text.contains("sha256"), "{text}");
+    let detailed = RenderOptions {
+        verbosity: Verbosity::Detailed,
+        ..RenderOptions::default()
+    };
+    assert!(field_names(&render(&report, &detailed)).contains(&"etag".to_owned()));
+    let named = RenderOptions {
+        fields: Some(vec!["text".to_owned(), "etag".to_owned()]),
+        ..RenderOptions::default()
+    };
+    assert_eq!(table_columns(&render(&report, &named)), ["text", "etag"]);
+}
+
+#[test]
+fn a_content_without_text_keeps_all_its_fields() {
+    let row = Record::new(RecordKind::Content)
+        .with("path", Value::Path("/srv/app/logo.png".to_owned()))
+        .with("mime", Value::Text("image/png".to_owned()))
+        .with("width", Value::Int(64))
+        .with("height", Value::Int(64));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        ["path", "mime", "width", "height"]
+    );
+}
+
+/// The lines of the text of a report after its first line.
+fn body_lines(report: &Report) -> Vec<String> {
+    text_of(report).lines().skip(1).map(str::to_owned).collect()
+}
+
+#[test]
+fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() {
+    let open = read_report("read", RecordKind::Content, vec![content_row("no end")]);
+    assert_eq!(body_lines(&open), ["no end", "[no line ending at the end]"]);
+    let empty = read_report("read", RecordKind::Content, vec![content_row("")]);
+    assert_eq!(body_lines(&empty), ["[empty]"]);
+    let windows = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("one\r\ntwo\r\n")],
+    );
+    assert_eq!(body_lines(&windows), ["one", "two"]);
+}
+
+#[test]
+fn the_lines_of_a_content_keep_tabs_and_show_the_other_control_characters() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("a\tb\nc\u{1b}[0m\n\nlast\n")],
+    );
+    assert_eq!(body_lines(&report), ["a\tb", "c\\u{1b}[0m", "", "last"]);
+}
+
+#[test]
+fn a_content_read_by_a_later_stage_names_its_path_above_the_lines() {
+    let report = read_report("find", RecordKind::Content, vec![content_row("alpha\n")]);
+    assert_eq!(body_lines(&report), ["path  /srv/app/notes.txt", "alpha"]);
+}
+
+#[test]
+fn the_contents_of_two_files_stay_a_table() {
+    let rows = vec![content_row("alpha\n"), {
+        let mut row = content_row("beta\n");
+        row.set("path", Value::Path("/srv/app/other.txt".to_owned()));
+        row
+    }];
+    let report = read_report("read", RecordKind::Content, rows);
+    let text = text_of(&report);
+    assert_eq!(table_columns(&text), ["path", "text", "lines", "size"]);
+    assert!(
+        text.contains("alpha\\n") && text.contains("beta\\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_lines_of_one_file_name_its_path_once_above_the_table() {
+    let rows = (1..=3)
+        .map(|no| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path("/srv/app/notes.txt".to_owned()))
+                .with("no", Value::Int(no))
+                .with("text", Value::Text(format!("line {no}")))
+                .with("line_ending", Value::Enum("lf".to_owned()))
+                .with("etag", Value::Text("24f-18ec444a2990e0cd".to_owned()))
+                .with("start", Value::Int(no * 7))
+                .with("end", Value::Int(no * 7 + 6))
+                .with("encoding", Value::Text("utf-8".to_owned()))
+        })
+        .collect();
+    let report = read_report("lines", RecordKind::Line, rows);
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "path  /srv/app/notes.txt");
+    assert_eq!(
+        lines[2].split_whitespace().collect::<Vec<_>>(),
+        ["no", "text"]
+    );
+    assert_eq!(lines[3], "1   line 1");
+    assert_eq!(text.matches("/srv/app/notes.txt").count(), 1);
+    assert_eq!(lines.len(), 6, "{text}");
+}
+
+#[test]
+fn rows_of_several_files_keep_the_path_column() {
+    let rows = ["/srv/a.txt", "/srv/b.txt"]
+        .into_iter()
+        .map(|path| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path(path.to_owned()))
+                .with("no", Value::Int(1))
+                .with("text", Value::Text("x".to_owned()))
+        })
+        .collect();
+    let report = read_report("lines", RecordKind::Line, rows);
+    assert_eq!(table_columns(&text_of(&report)), ["path", "no", "text"]);
+}
+
+#[test]
+fn a_long_cell_does_not_widen_the_header_and_the_other_rows() {
+    let long = "x".repeat(300);
+    let rows = vec![content_row(&long), {
+        let mut row = content_row("short");
+        row.set("path", Value::Path("/srv/app/other.txt".to_owned()));
+        row
+    }];
+    let report = read_report("read", RecordKind::Content, rows);
+    let text = text_of(&report);
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(lines[1].chars().count() < 80, "{}", lines[1]);
+    assert!(lines[2].contains(&long));
+    assert!(lines[3].chars().count() < 80, "{}", lines[3]);
+}
+
+#[test]
+fn text_of_a_document_key_shows_the_key_and_its_value() {
+    let row = Record::new(RecordKind::Item)
+        .with("path", Value::Path("/srv/app/settings.json".to_owned()))
+        .with("format", Value::Text("json".to_owned()))
+        .with("key", Value::Text("server.port".to_owned()))
+        .with("value", Value::Int(8080))
+        .with("value_type", Value::Text("int".to_owned()))
+        .with("etag", Value::Text("30-18ec444a29a02308".to_owned()))
+        .with("line", Value::Int(1))
+        .with("column", Value::Int(21))
+        .with("start", Value::Int(20))
+        .with("end", Value::Int(24));
+    let report = read_report("read", RecordKind::Item, vec![row]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        ["path", "key", "value", "value_type", "line"]
     );
 }
 
@@ -1123,3 +1447,66 @@ fn a_note_with_a_detail_keeps_its_own_text() {
     assert!(text.contains("detection_scope  changes outside /srv/app are not detected"));
     assert!(!text.contains("outside the watched directories"));
 }
+
+fn continued(older: bool) -> Report {
+    let mut report = golden_report("ok-read");
+    report.continuation = Some(nurt_contracts::continuation::Continuation {
+        id: "c3".to_owned(),
+        unit: nurt_contracts::continuation::ContinuationUnit::Records,
+        shown: 2,
+        remaining: 146,
+        cut_lines: 0,
+        older,
+    });
+    report
+}
+
+#[test]
+fn the_text_of_a_shortened_read_ends_with_the_hint_of_the_latest_continuation() {
+    let text = render(&continued(false), &RenderOptions::default());
+    let first = text.lines().next().unwrap();
+    assert!(first.ends_with("shown 2 \u{b7} more: next"), "{first}");
+}
+
+#[test]
+fn the_hint_names_the_identifier_when_a_newer_continuation_exists() {
+    let text = render(&continued(true), &RenderOptions::default());
+    assert!(
+        text.lines().next().unwrap().ends_with("more: next c3"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_response_without_records_ends_with_the_hint_on_its_own_line() {
+    let mut report = Report::new(ReportStatus::Ok, "run");
+    report.continuation = continued(false).continuation;
+    let text = render(&report, &RenderOptions::default());
+    assert_eq!(text.lines().last(), Some("more: next"), "{text}");
+}
+
+#[test]
+fn compact_and_markdown_write_the_continuation_and_the_hint() {
+    let compact = render(&continued(false), &options(OutputFormat::Compact));
+    assert!(
+        compact.contains("continuation id=c3 unit=records shown=2 remaining=146 cut_lines=0"),
+        "{compact}"
+    );
+    assert_eq!(compact.lines().last(), Some("more: next"));
+    let markdown = render(&continued(true), &options(OutputFormat::Markdown));
+    assert!(markdown.ends_with("more: next c3"), "{markdown}");
+}
+
+#[test]
+fn the_continuation_is_a_field_of_the_json_report_without_the_internal_flag() {
+    let json = render(&continued(true), &options(OutputFormat::Json));
+    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        value["continuation"],
+        json!({"id": "c3", "unit": "records", "shown": 2, "remaining": 146, "cut_lines": 0})
+    );
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

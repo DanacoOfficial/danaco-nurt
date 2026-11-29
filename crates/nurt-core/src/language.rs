@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-core::language
+// Responsibility:   Language front end assembled from the language crates.
+// Dependencies:     nurt_bind, nurt_catalog, nurt_contracts, nurt_correct, nurt_help, nurt_syntax, serde_json
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Language front end assembled from the language crates.
 //!
 //! [`LanguageFrontend`] implements [`Frontend`] over `nurt-syntax` (parsing and
@@ -21,9 +29,10 @@ use nurt_correct::tables::{Tables, load_embedded};
 use nurt_help::catalog::Catalog as HelpCatalog;
 use nurt_help::describe::{Layer, Length, layer};
 use nurt_help::help::{HelpQuery, TopicKind, render};
+use nurt_help::variant::CatalogNames;
 use nurt_syntax::fmt::convert;
 use nurt_syntax::parse::{ParseOptions, parse};
-use nurt_syntax::print::{PositionalNames, PrintError, name_positional, try_print};
+use nurt_syntax::print::{PrintError, name_positional, try_print};
 use serde_json::json;
 
 use crate::frontend::{Compiled, Corrected, Frontend, ast_hash};
@@ -80,20 +89,6 @@ impl LanguageFrontend {
     }
 }
 
-/// Names of the positional parameters of the commands, from the catalog of
-/// the help; variant C writes every argument with its name.
-struct CatalogNames<'a>(&'a HelpCatalog);
-
-impl PositionalNames for CatalogNames<'_> {
-    fn name(&self, command: &str, index: usize) -> Option<String> {
-        self.0
-            .command(command)?
-            .positional()
-            .get(index)
-            .map(|param| param.name.clone())
-    }
-}
-
 /// Error of printing a program: a notation the variant cannot express is a
 /// request the user can change, anything else is internal.
 fn print_error(error: PrintError) -> Error {
@@ -124,6 +119,16 @@ fn unquoted(topic: &str) -> &str {
 }
 
 impl Frontend for LanguageFrontend {
+    fn bind_params(
+        &self,
+        declared: &[nurt_contracts::bound::BoundParam],
+        given: Option<&serde_json::Map<String, serde_json::Value>>,
+        config: &Config,
+    ) -> Result<Vec<(String, nurt_contracts::bound::BoundExpr)>, Error> {
+        nurt_bind::bind_params(&self.bind_catalog, &bind_context(config), declared, given)
+            .map_err(nurt_bind::BindError::into_error)
+    }
+
     fn parse(
         &self,
         text: &str,
@@ -262,6 +267,29 @@ mod tests {
     }
 
     #[test]
+    fn format_to_variant_c_names_bare_flags_and_the_arguments_of_conditions() {
+        let frontend = LanguageFrontend::new().unwrap();
+        let config = Config::default();
+        let to_c = |text: &str| {
+            frontend
+                .format(
+                    text,
+                    Some(SyntaxVariant::A),
+                    Some(SyntaxVariant::C),
+                    &config,
+                )
+                .unwrap()
+        };
+        let flag = to_c("sysctl.set \"net.ipv4.ip_forward\" \"1\" persistent\n");
+        assert!(flag.contains("persistent=true"), "{flag}");
+        let preview = to_c("remove \"/srv/a\" preview\n");
+        assert!(preview.contains("preview=true"), "{preview}");
+        let condition = to_c("when (find \"/srv\" |> first 1).count > 0 {\n    info \"/srv\"\n}\n");
+        assert!(condition.contains("first count=1"), "{condition}");
+        assert!(condition.contains("find path=\"/srv\""), "{condition}");
+    }
+
+    #[test]
     fn help_answers_a_quoted_topic_with_the_embedded_documentation() {
         let frontend = LanguageFrontend::new().unwrap();
         let commands = frontend.help("\"commands\"", Language::En).unwrap();
@@ -323,3 +351,7 @@ mod tests {
         );
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

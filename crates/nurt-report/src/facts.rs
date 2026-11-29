@@ -1,10 +1,18 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-report::facts
+// Responsibility:   Statements about a report that the text, Markdown and compact renderers have in common.
+// Dependencies:     nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.3, 2026-11-29
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Statements about a report that the text, Markdown and compact renderers
 //! have in common.
 
-use nurt_contracts::error::Error;
+use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
     Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Report, ReportStatus, Summary,
@@ -141,6 +149,18 @@ pub(crate) fn header_parts(report: &Report) -> Vec<String> {
     parts.push(report.status.to_string());
     if report.bulk.is_some() {
         parts.push("(bulk)".to_owned());
+    }
+    if report.elevated {
+        let mut elevated = String::from("elevated");
+        if let Some(backend) = &report.backend {
+            elevated.push(' ');
+            elevated.push_str(backend);
+        }
+        if let Some(user) = &report.as_user {
+            elevated.push_str(" as ");
+            elevated.push_str(user);
+        }
+        parts.push(elevated);
     }
     parts
 }
@@ -470,6 +490,9 @@ pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
     for (label, value) in singles {
         facts.extend(value.iter().map(|value| (label.to_owned(), value.clone())));
     }
+    if let Some(usage) = error.details.get(USAGE_DETAIL) {
+        facts.push((USAGE_DETAIL.to_owned(), json_text(usage)));
+    }
     for (label, value) in [("expected", &error.expected), ("actual", &error.actual)] {
         facts.extend(
             value
@@ -514,7 +537,9 @@ fn guidance_facts(error: &Error) -> Vec<(String, String)> {
         facts.push(("effect".to_owned(), "applied".to_owned()));
     }
     for (name, value) in &error.details {
-        facts.push((format!("detail {name}"), json_text(value)));
+        if name != USAGE_DETAIL {
+            facts.push((format!("detail {name}"), json_text(value)));
+        }
     }
     facts
 }
@@ -642,4 +667,29 @@ mod tests {
             ["expected", "actual", "sample (1)", "next", "effect"]
         );
     }
+
+    #[test]
+    fn the_signature_of_a_call_error_follows_the_help_topic() {
+        let error = Error::new(ErrorCode::UnknownParam, "m")
+            .with_found("n")
+            .with_help("first")
+            .with_expected(serde_json::json!(["count"]))
+            .with_detail("path", serde_json::json!("/a"))
+            .with_detail(USAGE_DETAIL, serde_json::json!("first COUNT"));
+        assert_eq!(
+            error_facts(&error),
+            [
+                ("found", "n"),
+                ("help", "first"),
+                ("usage", "first COUNT"),
+                ("expected", "[\"count\"]"),
+                ("detail path", "/a"),
+            ]
+            .map(|(label, text)| (label.to_owned(), text.to_owned()))
+        );
+    }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

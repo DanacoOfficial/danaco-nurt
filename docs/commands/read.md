@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/read.md -->
+<!-- Responsibility:   Documents read. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # read
 
@@ -31,6 +38,22 @@ with `encoding`. Content that is not text in any supported encoding fails
 with `E_BINARY` unless `view: hex` is given. The `etag` field of the record
 carries the SHA-256 hash of the file bytes and can be passed to `if_match` of
 the changing commands.
+
+The text of the response shows what was read. The content of one file is
+written as its lines, below the header line and without a table or the path
+that the call named. A content that does not end with a line ending is
+followed by the line `[no line ending at the end]`, and a content of no
+characters is the line `[empty]`. When a later stage reads the file, as in
+`find "/app" glob: "**/notes.txt" |> read`, the line `path  <path>` stands
+above the content. The contents of several files are a table with the columns
+`path`, `text`, `lines` and `size`, and the table of a document key (`key`)
+has the columns `path`, `key`, `value`, `value_type` and `line`. The fields
+that describe the file (`path`, `lines`, `size`, `etag`, `encoding`, `bom`,
+`line_ending`, `total_lines`, byte ranges) are part of the record in the
+format `json` and appear in the text with `verbosity: detailed` or when the
+call parameter `fields` names them, for example `fields: ["text", "etag"]`.
+A record without `text` (an image, a binary file) is shown with all its
+fields.
 
 Lines count from 1 and end at a line feed; a carriage return before the line
 feed belongs to the line ending. `search` counts lines the same way. The text
@@ -321,6 +344,14 @@ read "/srv/site/logo.png" view: header
 image: {mime: image/png, width: 64, height: 32}
 ```
 
+A response that leaves lines out ends with the hint "more: next" and carries the field
+`continuation`; the command `next` returns the next part without running the
+command again.
+
+```text
+shown 50  more: next
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |
@@ -364,3 +395,7 @@ without a match gives empty text; neither is an error.
 `lines` produces one `line` record per line, `search` finds matches in many
 files, `info` reports metadata, `notebook.cells` lists notebook cells and
 `diff` compares two files.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

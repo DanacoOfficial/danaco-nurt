@@ -1,6 +1,14 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           conformance/README.md -->
+<!-- Responsibility:   Documents Danaco Nurt conformance suite. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # Danaco Nurt conformance suite
 
 The conformance suite checks that an implementation of the Nurt language
@@ -540,6 +548,13 @@ case with that identifier. Without it, the fake server loads the whole
 directory, and a request that matches calls of several cases is answered from
 the first of them in identifier order.
 
+The answers to the calls of the binding cases have the shape of the answers of
+the engine `nurt serve`. The result of `correct` holds the tree `ast` and, when
+the case states them, `ran` (the corrected program text) and `corrections`; it
+never holds a member `program`. The result of `info` holds `version`, `formats`
+and `features`. The result of `history` holds `operations`, and the result of
+`space` holds `volumes`.
+
 For a case that requires fixtures the runner also sets
 `NURT_CONFORMANCE_CASE_HTTP_BASE` to the address of the HTTP server and
 `NURT_CONFORMANCE_CASE_SECOND_VOLUME` to the directory on the second volume.
@@ -605,3 +620,7 @@ with `--filter` or `--kind` records the filters and never sets `conformant`.
 
 The terms of use of the name and mark "Danaco Nurt Compatible" are published
 separately.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

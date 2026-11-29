@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-programs::stages
+// Responsibility:   Stages of the `program` command group.
+// Dependencies:     nurt_contracts, sha2
+// Author:           Danaco Official
+// Version:          0.1.2, 2026-11-28
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 //! Stages of the `program` command group.
 //!
 //! | Command | Output |
@@ -13,8 +21,9 @@
 //! The commands work without configuration on the programs of the
 //! computer; external catalogs add entries. Warnings of providers are
 //! emitted as log events of level `warn`; they never fail a command.
-//! Fields beyond the `program_card`, `program_category` and
-//! `program_location` contracts are added to the dynamic records.
+//! Fields the stages add to the typed records one by one are declared, as
+//! optional fields, in the `program_card`, `program_category` and
+//! `program_location` contracts, so that the binder knows them.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -368,6 +377,7 @@ fn find(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Re
                     .map(|path| ValuePath::from(path.to_string_lossy().into_owned()))
                     .collect()
             }),
+            ..ProgramLocation::default()
         };
         let mut record = Record::from(location);
         if let Some((_, source)) = located {
@@ -1099,6 +1109,7 @@ fn category_record(
             .and_then(|category| category.description.as_ref().or(category.summary.as_ref()))
             .map(|text| pick(text, languages)),
         subcategories: (!subcategories.is_empty()).then(|| subcategories.clone()),
+        ..ProgramCategory::default()
     };
     let mut record = Record::from(typed);
     record.set(
@@ -1363,3 +1374,7 @@ fn list_categories(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Re
         })
         .collect())
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

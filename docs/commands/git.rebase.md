@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/git.rebase.md -->
+<!-- Responsibility:   Documents git.rebase. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.rebase
 
@@ -112,7 +119,7 @@ git.rebase "/home/user/project" onto: "origin/main"
 Continue a rebase after the conflicts were resolved and staged.
 
 ```nurt example
-git.stage "/home/user/project" action: add paths: ["src/main.rs"]
+git.stage "/home/user/project" action: add paths: ["/home/user/project/src/main.rs"]
 git.rebase "/home/user/project" action: continue
 ```
 
@@ -146,3 +153,7 @@ git.rebase "/home/user/project" action: abort
 
 `git.merge`, `git.pull`, `git.status`, `git.stage`, `git.stash`,
 `git.log`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

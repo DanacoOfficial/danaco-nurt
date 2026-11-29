@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/commands/git.diff.md -->
+<!-- Responsibility:   Documents git.diff. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
 
@@ -110,7 +117,7 @@ no longer matches is rejected.
 Show the unstaged changes of one file.
 
 ```nurt example
-git.diff "/home/user/repo" path: ["src/main.rs"]
+git.diff "/home/user/repo" path: ["/home/user/repo/src/main.rs"]
 ```
 
 ```text expected
@@ -132,7 +139,15 @@ git.diff "/home/user/repo" staged: true function_context: true ignore_whitespace
 Show the changes of one function since the previous commit.
 
 ```nurt example
-git.diff "/home/user/repo" from: "HEAD~1" path: ["src/parser.rs"] symbol: "parse_expr"
+git.diff "/home/user/repo" from: "HEAD~1" path: ["/home/user/repo/src/parser.rs"] symbol: "parse_expr"
+```
+
+A response that leaves records out ends with the hint "more: next" and carries the field
+`continuation`; the command `next` returns the next part without running the
+command again.
+
+```text
+matched 120  shown 50  more: next
 ```
 
 ## Errors
@@ -151,3 +166,7 @@ git.diff "/home/user/repo" from: "HEAD~1" path: ["src/parser.rs"] symbol: "parse
 ## Related
 
 `git.status`, `git.stage`, `git.show`, `git.review`, `git.checkpoint`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
