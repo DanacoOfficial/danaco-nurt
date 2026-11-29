@@ -34,6 +34,7 @@ The setup wizard is one executable, `nurt-<version>-<target>-setup.exe`, that ca
 | `src/main.rs` | entry point: selects the wizard, the silent mode, the worker or the uninstaller |
 | `src/core/` | engine without interface: `cli.rs` (switches), `engine.rs` (stages and undo), `journal.rs`, `registry.rs`, `payload.rs`, `requirements.rs`, `location.rs`, `paths.rs`, `silent.rs`, `app.rs` (elevation, background runs), `model.rs`, `error.rs`, `logfile.rs` |
 | `src/ui/` | the window: `chrome.rs` (rail and caption bar), `screens.rs`, `splash.rs`, `motion.rs`, `theme.rs`, `widgets.rs`, `shape.rs`, `draw.rs`, `mark.rs` |
+| `checks/jobseal/` | test harness that builds `src/core/jobseal.rs` (the seal of the job file) on any platform |
 | `src/shortcuts.rs`, `src/terminal.rs`, `src/textedit.rs`, `src/sys.rs` | shortcuts, Windows Terminal and PowerShell integration, text edits of `settings.json` and profiles, calls of the Windows API |
 
 ## Appearance
@@ -88,7 +89,7 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 
 Defaults of the silent mode: scope `user`, path added, documentation installed, Start menu shortcuts created, no desktop, Quick Launch, Windows Terminal or completion integration, and `nurt.toml` written when it does not exist.
 
-The switches `--elevated`, `--resume <file>`, `--worker <file>` and `--from-temp <dir>` are internal: the wizard uses them to hand work to the elevated copy and to run the uninstaller from the temporary folder.
+The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum>` and `--from-temp <dir>` are internal: the wizard uses them to hand work to the elevated copy and to run the uninstaller from the temporary folder.
 
 | Exit code | Meaning |
 |---|---|
@@ -133,7 +134,7 @@ For the scope `machine` the root is `%ProgramFiles%\Nurt`, the registry entries 
 
 ### Administrator rights
 
-The wizard itself runs with the rights of the user. For the scope `machine` it starts a second copy of itself with the elevation prompt of Windows (UAC) and hands it the job (`--worker`); the window keeps following the events of that copy. In silent mode the process relaunches itself elevated and waits for its exit code. A declined prompt ends with exit code 4. Programs that the wizard starts after the installation (Windows Terminal, the documentation) run with the rights of the user, not elevated.
+The wizard itself runs with the rights of the user. For the scope `machine` it starts a second copy of itself with the elevation prompt of Windows (UAC) and hands it the job (`--worker`); the window keeps following the events of that copy. The job file lies in a folder below the temporary folder of the user, which every process of that user can write to, so the elevated copy does not trust it: the wizard passes the SHA-256 sum of the bytes of the file in `--job-sha256`, and the elevated copy reads the file once, compares the sum of the bytes it read and parses those bytes. A file that differs from the sum, a missing sum and a sum that is not 64 hexadecimal digits end the worker with exit code 1 and a line in the log file, before the worker changes anything. `checks/jobseal/` compiles `src/core/jobseal.rs` on any platform so that `cargo test --locked --manifest-path packaging/windows-installer/checks/jobseal/Cargo.toml` runs its eight tests on Linux; the workflow `packaging.yml` runs them. In silent mode the process relaunches itself elevated and waits for its exit code. A declined prompt ends with exit code 4. Programs that the wizard starts after the installation (Windows Terminal, the documentation) run with the rights of the user, not elevated.
 
 ## Journal
 

@@ -34,6 +34,9 @@ mod error;
 #[path = "core/journal.rs"]
 mod journal;
 #[cfg(windows)]
+#[path = "core/jobseal.rs"]
+mod jobseal;
+#[cfg(windows)]
 #[path = "core/location.rs"]
 mod location;
 #[cfg(windows)]
@@ -110,7 +113,7 @@ fn main() {
         std::process::exit(0);
     }
     if let Some(job) = cli.worker.clone() {
-        std::process::exit(app::worker(&job));
+        std::process::exit(app::worker(&job, cli.job_sha256.as_deref()));
     }
 
     let mut startup = app::startup(cli);
