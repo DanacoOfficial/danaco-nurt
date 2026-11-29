@@ -65,9 +65,10 @@ impl Settings {
 ///
 /// # Errors
 ///
-/// Fails with `E_MISSING_PARAM` without `cwd` and `base`, `E_PATH_RELATIVE`
-/// for a relative `cwd` without `base`, `E_TYPE` and `E_INVALID_VALUE` for
-/// values the stage cannot use, and `E_NOT_FOUND` for a missing `stdin` file.
+/// Fails with `E_MISSING_PARAM` when neither `cwd` nor `base` is given and
+/// the process has no usable current directory, `E_PATH_RELATIVE` for a
+/// relative `cwd` without `base`, `E_TYPE` and `E_INVALID_VALUE` for values
+/// the stage cannot use, and `E_NOT_FOUND` for a missing `stdin` file.
 pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
     let config = ctx.config();
     let platform = Platform::of(ctx.host().info().os);
@@ -438,14 +439,26 @@ fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Result<PathBuf>
 fn working_directory(args: &BoundArgs, ctx: &ExecCtx) -> Result<PathBuf> {
     let base = ctx.options().base.as_deref().map(PathBuf::from);
     match args.eval("cwd", None, ctx)? {
-        Some(Value::Null) | None => base.ok_or_else(|| {
-            Error::new(
-                ErrorCode::MissingParam,
-                "`run` needs a working directory; give `cwd` or the call parameter `base`",
-            )
-        }),
+        Some(Value::Null) | None => match base {
+            Some(base) => Ok(base),
+            None => process_directory(),
+        },
         Some(value) => path_value("cwd", &value, base.as_deref()),
     }
+}
+
+/// Current directory of the process, the working directory of a `run` that
+/// has neither `cwd` nor `base`.
+fn process_directory() -> Result<PathBuf> {
+    std::env::current_dir()
+        .ok()
+        .filter(|dir| dir.is_absolute())
+        .ok_or_else(|| {
+            Error::new(
+                ErrorCode::MissingParam,
+                "`run` has no working directory: the process has no current directory; give `cwd` or the call parameter `base`",
+            )
+        })
 }
 
 fn environment(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<EnvVar>> {

@@ -445,10 +445,48 @@ fn a_run_the_console_ended_names_the_limit_in_its_error() {
         let data = error.data();
         assert!(data.message.contains(text), "{}", data.message);
         assert_eq!(data.details["reason"], reason);
-        let exec = &data.details["exec"];
-        assert_eq!(exec["timed_out"], by == KilledBy::Timeout, "{reason}");
-        assert_eq!(exec["stalled"], by == KilledBy::Idle, "{reason}");
+        assert_eq!(
+            data.details["timed_out"],
+            by == KilledBy::Timeout,
+            "{reason}"
+        );
+        assert_eq!(data.details["stalled"], by == KilledBy::Idle, "{reason}");
     }
+}
+
+/// `run` arguments without `cwd`.
+fn args_without_cwd() -> BoundArgs {
+    BoundArgs::new("run").with(
+        "command",
+        ArgValue::Value(Value::List(vec![text(&fixture()), text("print-cwd")])),
+        false,
+    )
+}
+
+#[test]
+fn without_cwd_and_base_the_run_uses_the_current_directory_of_the_process() {
+    let (request, _) = planned(&args_without_cwd(), &ctx(&[]));
+    let current = std::env::current_dir().unwrap();
+    assert_eq!(request.spawn.cwd, current);
+}
+
+#[test]
+fn without_cwd_the_base_of_the_call_is_the_working_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = RequestOptions {
+        base: Some(dir.path().to_string_lossy().into_owned()),
+        ..RequestOptions::default()
+    };
+    let ctx = context(TestHost::current(&[]), Config::default(), options);
+    let (request, _) = planned(&args_without_cwd(), &ctx);
+    assert_eq!(request.spawn.cwd, dir.path());
+}
+
+#[test]
+fn a_relative_cwd_without_base_is_still_rejected() {
+    let args =
+        args_without_cwd().with("cwd", ArgValue::Value(Value::Path("sub".to_owned())), false);
+    assert_eq!(rejected(&args, &ctx(&[])), ErrorCode::PathRelative);
 }
 
 #[test]
