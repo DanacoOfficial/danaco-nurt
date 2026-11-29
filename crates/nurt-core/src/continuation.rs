@@ -1392,6 +1392,7 @@ mod tests {
     #[test]
     fn a_rest_up_to_a_part_and_half_of_it_is_given_whole() {
         assert_eq!(whole_limit(500), 750);
+        assert_eq!(whole_limit(100_000), 150_000);
         assert_eq!(whole_limit(3), 4);
         assert_eq!(whole_limit(u64::MAX), u64::MAX);
 
