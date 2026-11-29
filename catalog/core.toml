@@ -2035,6 +2035,12 @@ name = "agent"
 type = "text"
 summary = "List only operations recorded by this session; a session identifies an agent."
 
+[[command.param]]
+name = "all_sessions"
+type = "bool"
+default = "false"
+summary = "List operations of every session; by default only the current session is listed."
+
 [[command]]
 name = "next"
 category = "source"
