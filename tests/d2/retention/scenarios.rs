@@ -27,8 +27,8 @@ use nurt_contracts::config::{
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::journal::{
     Expect, JournalNotable, LimitsRequest, LimitsScope, Mutation, MutationTx, OnConflict, OpId,
-    OpState, PreserveMode, RollbackReason, SessionId, TargetAction, TargetIndex, TargetPath,
-    TargetSpec, UndoSelector,
+    OpState, PreserveMode, RescueSite, RollbackReason, SessionId, TargetAction, TargetIndex,
+    TargetPath, TargetSpec, UndoSelector,
 };
 use nurt_contracts::report::Irreversible;
 
@@ -292,10 +292,26 @@ fn hard_space_threshold_releases_entries_without_failing_operations() {
     let held = remove_path(&fixture, &kept);
     fixture.seed_file("work/filler.bin", &vec![2; (40 * MIB) as usize]);
     let handle = large_write(&fixture, "big.bin", 60 * MIB);
-    assert_eq!(
-        handle.targets[0].irreversible,
-        Some(Irreversible::NoSpaceForCopy)
-    );
+    // The volume has no room for the copy of the previous content. The
+    // cascade of preservation paths keeps it elsewhere, never on the full
+    // volume; only when nothing accepts it the target is reported.
+    let relocated = handle.notable.iter().find_map(|notable| match notable {
+        JournalNotable::PreviousContentRelocated { site, .. } => Some(*site),
+        _ => None,
+    });
+    match (handle.targets[0].irreversible, relocated) {
+        (None, Some(site)) => assert_ne!(site, RescueSite::SameVolume),
+        (Some(Irreversible::NoSpaceForCopy), _) => assert!(
+            handle.irreversible[0]
+                .detail
+                .as_deref()
+                .is_some_and(|alert| alert.contains("without any possibility of undo")
+                    || alert.contains("`undo` cannot bring it back")),
+            "{:?}",
+            handle.irreversible
+        ),
+        other => panic!("the lost copy is neither relocated nor reported: {other:?}"),
+    }
     let status = fixture.status();
     assert!(matches!(
         state(&fixture, held),

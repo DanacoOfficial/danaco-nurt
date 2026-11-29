@@ -177,6 +177,7 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
         },
         space: None,
         startup: OnceLock::new(),
+        rescue: crate::rescue::Rescue::default(),
     };
     for op in 10..10 + empty_entries {
         fs.seed_dir(journal.entry(OpId(op)).expect("the entry has a path").dir())
