@@ -2208,6 +2208,11 @@ pub(crate) mod testkit {
             self.lock().now += i128::try_from(duration.as_nanos()).unwrap();
         }
 
+        /// Moves the clock back, so that later entries carry earlier times.
+        pub(crate) fn rewind(&self, duration: Duration) {
+            self.lock().now -= i128::try_from(duration.as_nanos()).unwrap();
+        }
+
         pub(crate) fn set_state(&self, op: OpId, state: EntryState) {
             self.lock().entries.get_mut(&op).unwrap().state = state;
         }
