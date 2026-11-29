@@ -41,6 +41,12 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 | List, map | brackets, braces | `["a", "b"]`, `{CI: "1"}` |
 | Boolean, null | `true`, `false`, `null` | `true` |
 
+**Raw text.** Text between `r#"` and `"#` is taken as written: quotation marks, backslashes and line breaks need no escape, and `\n` stays the two characters `\` and `n`. Use it for source code, JSON, regular expressions in text and any content that contains `"`. When the content contains `"#`, add a `#` to both delimiters (`r##"…"##`); `r"…"` without `#` ends at the first `"`.
+
+```nurt example
+write "/home/user/app/settings.json" r#"{"debug": false}"# mode: create
+```
+
 A size written with decimal units (`mb`) counts 1 000 000 bytes for `1mb`; a binary unit (`mib`) counts 1 048 576 bytes.
 
 ## Arguments

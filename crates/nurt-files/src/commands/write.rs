@@ -537,24 +537,10 @@ fn mode_param(args: &BoundArgs) -> Result<Option<Mode>> {
         .transpose()
 }
 
-fn required_mode(args: &BoundArgs, path: Option<&AbsPath>) -> Result<Mode> {
-    mode_param(args)?.ok_or_else(|| missing_mode(path))
-}
-
-fn missing_mode(path: Option<&AbsPath>) -> Error {
-    let error = Error::new(
-        ErrorCode::MissingParam,
-        "`write` needs `mode`: create, overwrite, append or prepend; there is no default",
-    );
-    let Some(path) = path else {
-        return error;
-    };
-    let path = path.to_language_string();
-    ["create", "overwrite", "append"]
-        .into_iter()
-        .fold(error, |error, mode| {
-            error.with_fix(format!("write \"{path}\" mode: {mode}"))
-        })
+/// The mode of the call; `create` when `mode` is not given, so that a write
+/// without `mode` never replaces existing content.
+fn mode_or_default(args: &BoundArgs) -> Result<Mode> {
+    Ok(mode_param(args)?.unwrap_or(Mode::Create))
 }
 
 /// Serialization of written records.
@@ -786,7 +772,7 @@ fn items(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<I
     match (path, files) {
         (Some(_), Some(_)) => Err(conflict(COMMAND, PATH, FILES)),
         (Some(path), None) => {
-            let mode = required_mode(args, Some(&path))?;
+            let mode = mode_or_default(args)?;
             let content = content(args, input, &path, ctx)?;
             Ok(vec![Item {
                 path,
@@ -1153,7 +1139,7 @@ fn batch(
     if !input.is_none() {
         return Err(input_conflict(FILES));
     }
-    let default = mode_param(args)?;
+    let default = mode_or_default(args)?;
     let Value::List(entries) = files else {
         return Err(type_error(
             COMMAND,
@@ -1175,7 +1161,7 @@ fn item_error(number: usize, problem: &str) -> Error {
     )
 }
 
-fn batch_item(number: usize, entry: &Value, default: Option<Mode>, ctx: &ExecCtx) -> Result<Item> {
+fn batch_item(number: usize, entry: &Value, default: Mode, ctx: &ExecCtx) -> Result<Item> {
     let fields = fields_of(entry).ok_or_else(|| item_error(number, "is not a map"))?;
     if let Some(name) = fields
         .keys()
@@ -1200,7 +1186,7 @@ fn batch_item(number: usize, entry: &Value, default: Option<Mode>, ctx: &ExecCtx
         Some(_) => return Err(item_error(number, "has a `text` that is not a text")),
     };
     let mode = match fields.get(MODE) {
-        None | Some(Value::Null) => default.ok_or_else(|| missing_mode(Some(&path)))?,
+        None | Some(Value::Null) => default,
         Some(Value::Enum(text) | Value::Text(text)) => Mode::parse(text)?,
         Some(_) => return Err(item_error(number, "has a `mode` that is not a mode")),
     };
@@ -1229,7 +1215,7 @@ enum Existing {
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
-        format!("`{path}` already exists: use `mode: overwrite` to replace it or `mode: append` to add to it"),
+        format!("`{path}` already exists: add `mode: overwrite` or `mode: append`"),
     )
     .with_detail("path", Json::from(path.to_language_string()))
 }
@@ -1815,7 +1801,7 @@ fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Resul
             format!("`{name}` cannot be used with a registry path"),
         ));
     }
-    let (action, expect) = match required_mode(args, None)? {
+    let (action, expect) = match mode_or_default(args)? {
         Mode::Create => (TargetAction::Create, Expect::Absent),
         Mode::Overwrite => (TargetAction::Modify, Expect::Unchecked),
         other => {
@@ -2076,17 +2062,28 @@ mod tests {
     }
 
     #[test]
-    fn missing_mode_fails_with_ready_programs() {
+    fn missing_mode_creates_a_new_file() {
         let test = data_dir();
         let given = set(
             set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
             TEXT,
             Value::Text("x".to_owned()),
         );
+        run(&test, &given).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"x");
+    }
+
+    #[test]
+    fn missing_mode_keeps_an_existing_file() {
+        let (test, path) = with_file("/data/a.txt", b"old");
+        let given = set(
+            set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
+            TEXT,
+            Value::Text("new".to_owned()),
+        );
         let error = run(&test, &given).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::MissingParam);
-        assert_eq!(error.fix.len(), 3);
-        assert!(error.fix[0].ends_with("mode: create"));
+        assert_eq!(error.code(), ErrorCode::Exists);
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"old");
     }
 
     #[test]
