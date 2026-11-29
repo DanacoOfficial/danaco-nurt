@@ -1228,8 +1228,9 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
         vec![wide_record("/srv/a.txt", 8), wide_record("/srv/b.txt", 8)],
     );
     let text = text_of(&several);
-    assert_eq!(text.lines().count(), 4, "{text}");
-    assert_eq!(table_columns(&text).len(), 10);
+    assert_eq!(text.lines().count(), 5, "{text}");
+    assert_eq!(text.lines().nth(1), Some("under  /srv"));
+    assert_eq!(text.lines().nth(2).unwrap().split_whitespace().count(), 10);
 }
 
 #[test]
@@ -1438,7 +1439,9 @@ fn the_contents_of_two_files_stay_a_table() {
     }];
     let report = read_report("read", RecordKind::Content, rows);
     let text = text_of(&report);
-    assert_eq!(table_columns(&text), ["path", "text", "lines", "size"]);
+    assert_eq!(text.lines().nth(1), Some("under  /srv/app"));
+    let columns: Vec<&str> = text.lines().nth(2).unwrap().split_whitespace().collect();
+    assert_eq!(columns, ["path", "text", "lines", "size"]);
     assert!(
         text.contains("alpha\\n") && text.contains("beta\\n"),
         "{text}"
@@ -1485,7 +1488,112 @@ fn rows_of_several_files_keep_the_path_column() {
         })
         .collect();
     let report = read_report("lines", RecordKind::Line, rows);
-    assert_eq!(table_columns(&text_of(&report)), ["path", "no", "text"]);
+    let text = text_of(&report);
+    assert_eq!(text.lines().nth(1), Some("under  /srv"));
+    let columns: Vec<&str> = text.lines().nth(2).unwrap().split_whitespace().collect();
+    assert_eq!(columns, ["path", "no", "text"]);
+}
+
+/// A report of the kind `find` whose rows are the entries at `paths`.
+fn path_rows_text(paths: &[&str]) -> String {
+    let rows = paths
+        .iter()
+        .map(|path| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path((*path).to_owned()))
+                .with("no", Value::Int(1))
+                .with("text", Value::Text("x".to_owned()))
+        })
+        .collect();
+    text_of(&read_report("find", RecordKind::Line, rows))
+}
+
+#[test]
+fn rows_under_a_common_directory_name_it_once_and_show_relative_paths() {
+    let text = path_rows_text(&[
+        "/srv/app/src/a.rs",
+        "/srv/app/src/deep/b.rs",
+        "/srv/app/src/c.rs",
+    ]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  /srv/app/src", "{text}");
+    assert_eq!(
+        lines[2].split_whitespace().collect::<Vec<_>>(),
+        ["path", "no", "text"]
+    );
+    assert!(lines[3].starts_with("a.rs"), "{text}");
+    assert!(lines[4].starts_with("deep/b.rs"), "{text}");
+    assert!(lines[5].starts_with("c.rs"), "{text}");
+    assert_eq!(text.matches("/srv/app/src").count(), 1, "{text}");
+}
+
+#[test]
+fn the_common_directory_is_cut_at_a_separator_and_not_inside_a_name() {
+    let text = path_rows_text(&["/srv/app/alpha.txt", "/srv/app/alpine.txt"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  /srv/app", "{text}");
+    assert!(lines[3].starts_with("alpha.txt"), "{text}");
+    assert!(lines[4].starts_with("alpine.txt"), "{text}");
+
+    let text = path_rows_text(&["/srv/app", "/srv/app/b.txt"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  /srv", "{text}");
+    assert!(lines[3].starts_with("app "), "{text}");
+    assert!(lines[4].starts_with("app/b.txt"), "{text}");
+}
+
+#[test]
+fn paths_of_different_roots_keep_their_full_paths() {
+    let text = path_rows_text(&["/srv/a.txt", "/var/b.txt"]);
+    assert!(!text.contains("under"), "{text}");
+    assert!(
+        text.contains("/srv/a.txt") && text.contains("/var/b.txt"),
+        "{text}"
+    );
+
+    let text = path_rows_text(&["/a.txt", "/b.txt"]);
+    assert!(!text.contains("under"), "{text}");
+    assert!(text.contains("/a.txt") && text.contains("/b.txt"), "{text}");
+}
+
+#[test]
+fn windows_paths_are_shortened_at_their_separators() {
+    let text = path_rows_text(&["C:\\logs\\a.log", "C:\\logs\\old\\b.log"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  C:\\logs", "{text}");
+    assert!(lines[3].starts_with("a.log"), "{text}");
+    assert!(lines[4].starts_with("old\\b.log"), "{text}");
+}
+
+#[test]
+fn one_row_keeps_its_full_path() {
+    let text = path_rows_text(&["/srv/app/src/a.rs"]);
+    assert!(!text.contains("under"), "{text}");
+    assert!(text.contains("/srv/app/src/a.rs"), "{text}");
+}
+
+#[test]
+fn the_records_keep_their_paths_when_the_display_is_shortened() {
+    let rows: Vec<Record> = ["/srv/app/a.txt", "/srv/app/b.txt"]
+        .into_iter()
+        .map(|path| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path(path.to_owned()))
+                .with("no", Value::Int(1))
+                .with("text", Value::Text("x".to_owned()))
+        })
+        .collect();
+    let report = read_report("find", RecordKind::Line, rows);
+    let text = text_of(&report);
+    assert!(text.contains("under  /srv/app"), "{text}");
+    let rows = &report.records.as_ref().unwrap().rows;
+    assert_eq!(
+        rows.iter().map(|row| row.get("path")).collect::<Vec<_>>(),
+        [
+            Some(&Value::Path("/srv/app/a.txt".to_owned())),
+            Some(&Value::Path("/srv/app/b.txt".to_owned())),
+        ]
+    );
 }
 
 #[test]
@@ -1499,9 +1607,10 @@ fn a_long_cell_does_not_widen_the_header_and_the_other_rows() {
     let report = read_report("read", RecordKind::Content, rows);
     let text = text_of(&report);
     let lines: Vec<&str> = text.lines().collect();
-    assert!(lines[1].chars().count() < 80, "{}", lines[1]);
-    assert!(lines[2].contains(&long));
-    assert!(lines[3].chars().count() < 80, "{}", lines[3]);
+    assert_eq!(lines[1], "under  /srv/app");
+    assert!(lines[2].chars().count() < 80, "{}", lines[2]);
+    assert!(lines[3].contains(&long));
+    assert!(lines[4].chars().count() < 80, "{}", lines[4]);
 }
 
 #[test]

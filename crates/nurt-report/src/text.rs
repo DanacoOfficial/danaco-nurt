@@ -398,18 +398,83 @@ fn required_column(kind: RecordKind) -> Option<&'static str> {
 /// have the same value in it.
 const SHARED_COLUMN: &str = "path";
 
-/// The value of [`SHARED_COLUMN`] when the table has it, has other columns
-/// and at least two rows, and every row holds the same value in it.
-fn shared_path(rows: &[Record], names: &[&str]) -> Option<String> {
+/// Label of the line that names the directory the paths of a table lie under.
+const UNDER_LABEL: &str = "under";
+
+/// What a table with the column [`SHARED_COLUMN`] has in common in it.
+enum SharedPath {
+    /// Every row holds this path.
+    Same(String),
+    /// Every path lies under this directory; `rest` holds the path of each
+    /// row relative to it, in the order of the rows.
+    Under {
+        directory: String,
+        rest: Vec<String>,
+    },
+}
+
+/// Whether a character separates the parts of a path.
+fn is_path_separator(character: char) -> bool {
+    character == '/' || character == '\\'
+}
+
+/// What the rows of a table that has the column [`SHARED_COLUMN`], other
+/// columns and at least two rows share in it: the one path of every row, or
+/// else the longest directory every path lies under. The display only is
+/// shortened; the records keep their paths.
+fn shared_path(rows: &[Record], names: &[&str]) -> Option<SharedPath> {
     if rows.len() < 2 || names.len() < 2 || !names.contains(&SHARED_COLUMN) {
         return None;
     }
     let first = rows.first()?.get(SHARED_COLUMN).map(value_text)?;
-    let shared = !first.is_empty()
+    let same = !first.is_empty()
         && rows
             .iter()
             .all(|row| row.get(SHARED_COLUMN).map(value_text).as_deref() == Some(first.as_str()));
-    shared.then_some(first)
+    if same {
+        return Some(SharedPath::Same(first));
+    }
+    let mut paths = Vec::with_capacity(rows.len());
+    for row in rows {
+        match row.get(SHARED_COLUMN)? {
+            Value::Path(text) | Value::Text(text) if !text.is_empty() => paths.push(text.as_str()),
+            _ => return None,
+        }
+    }
+    let (directory, rest) = common_directory(&paths)?;
+    Some(SharedPath::Under { directory, rest })
+}
+
+/// The longest directory that every path lies under, cut at a separator and
+/// never inside a name, with the path of each row relative to it. The
+/// directory is not the root alone, and no relative path is empty.
+fn common_directory(paths: &[&str]) -> Option<(String, Vec<String>)> {
+    let first = *paths.first()?;
+    let mut common = first.len();
+    for path in &paths[1..] {
+        let length = first
+            .char_indices()
+            .zip(path.chars())
+            .take_while(|((_, left), right)| left == right)
+            .last()
+            .map_or(0, |((index, character), _)| index + character.len_utf8());
+        common = common.min(length);
+    }
+    let mut end = common;
+    while let Some(position) = first[..end].rfind(is_path_separator) {
+        if position == 0 {
+            return None;
+        }
+        let rest: Vec<String> = paths
+            .iter()
+            .map(|path| path[position + 1..].to_owned())
+            .collect();
+        if rest.iter().all(|path| !path.is_empty()) {
+            return Some((first[..position].to_owned(), rest));
+        }
+        end = position;
+    }
+    None
 }
 
 /// Name of the only field of a record that holds one value, such as the
@@ -701,9 +766,17 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         body_lines(out, body);
         return;
     }
-    if let Some(path) = shared_path(&page.rows, &names) {
-        out.plain(single_line(&format!("{SHARED_COLUMN}  {path}")));
-        names.retain(|name| *name != SHARED_COLUMN);
+    let mut relative: Vec<String> = Vec::new();
+    match shared_path(&page.rows, &names) {
+        Some(SharedPath::Same(path)) => {
+            out.plain(single_line(&format!("{SHARED_COLUMN}  {path}")));
+            names.retain(|name| *name != SHARED_COLUMN);
+        }
+        Some(SharedPath::Under { directory, rest }) => {
+            out.plain(single_line(&format!("{UNDER_LABEL}  {directory}")));
+            relative = rest;
+        }
+        None => {}
     }
     if !names.is_empty() {
         let mut table = vec![
@@ -712,11 +785,14 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
                 .map(|name| (*name).to_owned())
                 .collect::<Vec<_>>(),
         ];
-        for row in &page.rows {
+        for (index, row) in page.rows.iter().enumerate() {
             table.push(
                 names
                     .iter()
-                    .map(|name| row.get(name).map(value_text).unwrap_or_default())
+                    .map(|name| match relative.get(index) {
+                        Some(path) if *name == SHARED_COLUMN => path.clone(),
+                        _ => row.get(name).map(value_text).unwrap_or_default(),
+                    })
                     .collect(),
             );
         }
