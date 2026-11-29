@@ -111,8 +111,9 @@ impl OutputFormat {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Verbosity {
-    /// Status, operation number, targets, summary, notable and irreversible
-    /// effects; no list of changes and no differences.
+    /// Status, operation number, targets, summary, notable effects above the
+    /// severity `info` and irreversible effects; no list of changes and no
+    /// differences.
     Quiet,
     /// Summary, changes up to the page limit, a sample of differences and the
     /// bulk summary of bulk operations.
