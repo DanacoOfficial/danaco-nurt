@@ -20,6 +20,15 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The website of Danaco Nurt (`website/`): the sources of
+  `nurt.danaco-group.pl` in English and Polish, its components and the Polish
+  translation of the documentation.
+- The identity guidelines in `branding/guidelines/`: edition 0.1.1 of the
+  production identity 1.0.0 and the earlier edition 0.1.0, with the scripts
+  and the sources that write both PDFs byte for byte.
+
 ### Fixed
 
 - An operation no longer runs without its journal entry when another state
