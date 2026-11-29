@@ -48,8 +48,10 @@ mod events;
 mod executor;
 mod flow;
 mod grouped;
+mod guard;
 mod outcome;
 mod parallel;
+mod preflight;
 mod runner;
 pub mod stages;
 
