@@ -229,6 +229,37 @@ fn polish_overview_translates_the_labels_only() {
 }
 
 #[test]
+fn polish_error_topic_keeps_english_meaning_and_fix_under_polish_labels() {
+    let query = HelpQuery::topic("E_ASSERT").with_language(Language::Pl);
+    let body = text(&query);
+    assert!(body.starts_with("E_ASSERT — an assertion does not hold"));
+    assert!(body.contains("\netap: 3 check"));
+    assert!(body.contains("\nnaprawa: "));
+    assert!(!body.contains("\nfix: "));
+}
+
+#[test]
+fn polish_unknown_topic_says_what_is_missing_and_keeps_the_english_message() {
+    let mut error = help::render(&HelpQuery::topic("remvoe"), &common::catalog()).unwrap_err();
+    nurt_help::translate::localize_error(&mut error, Language::Pl);
+    assert_eq!(error.code(), ErrorCode::UnknownName);
+    assert!(
+        error
+            .message
+            .starts_with("nie ma tematu pomocy o tej nazwie; znaleziono: `remvoe`"),
+        "{}",
+        error.message
+    );
+    let english = error.details[nurt_help::translate::MESSAGE_EN_DETAIL]
+        .as_str()
+        .unwrap();
+    assert!(
+        english.starts_with("no help topic named remvoe"),
+        "{english}"
+    );
+}
+
+#[test]
 fn topic_kinds_match_the_values_of_the_catalog_parameter() {
     let catalog = common::catalog();
     let spec = catalog.command("help").unwrap();

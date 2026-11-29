@@ -20,6 +20,16 @@
 //! The English `message` is kept in the detail `message_en` of the error and
 //! the English `detail` of a note follows the Polish text, so that no
 //! information is lost. A code without a Polish text keeps its English one.
+//!
+//! An unknown name found by a help or description lookup states the kind of
+//! the lookup in the detail `subject`; its Polish message then says what is
+//! missing (`nie ma tematu pomocy o tej nazwie`) instead of the generic text
+//! of the code, which speaks of a `let`.
+//!
+//! The help topics are not translated by this module. By convention the Polish
+//! help keeps the English names, meanings and fixes of the commands and the
+//! error codes under Polish labels, so that one text never mixes the two
+//! languages in its sentences; the Polish meanings above belong to reports.
 
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::{Error, ErrorCode};
@@ -410,9 +420,39 @@ pub fn irreversible_text(reason: Irreversible) -> Option<&'static str> {
     })
 }
 
+/// Polish genitive of the kind of a looked-up name, `None` for a kind
+/// without one. The kinds are those passed to `lookup::unknown`.
+fn subject_text(subject: &str) -> Option<&'static str> {
+    Some(match subject {
+        "command" => "polecenia",
+        "group" => "grupy",
+        "guide" => "przewodnika",
+        "syntax topic" => "tematu składni",
+        "corrections topic" => "tematu korekt",
+        "error code" => "kodu błędu",
+        "help topic" => "tematu pomocy",
+        _ => return None,
+    })
+}
+
+/// Polish meaning of an error: the text of its code, except that an unknown
+/// name that states the kind of the lookup says what is missing, since the
+/// text of the code speaks of a `let` of a program.
+fn meaning_of(error: &Error, code_meaning: &str) -> String {
+    let subject = error
+        .details
+        .get(crate::lookup::SUBJECT_DETAIL)
+        .and_then(Value::as_str)
+        .and_then(subject_text);
+    match (error.code(), subject) {
+        (ErrorCode::UnknownName, Some(subject)) => format!("nie ma {subject} o tej nazwie"),
+        _ => code_meaning.to_owned(),
+    }
+}
+
 /// Joins the parts of a translated message.
 fn compose(meaning: &str, error: &Error) -> String {
-    let mut parts = vec![meaning.to_owned()];
+    let mut parts = vec![meaning_of(error, meaning)];
     if let Some(found) = &error.found {
         parts.push(format!("znaleziono: `{found}`"));
     }
@@ -567,6 +607,40 @@ mod tests {
         let once = polish.clone();
         localize_error(&mut polish, Language::Pl);
         assert_eq!(polish, once);
+    }
+
+    #[test]
+    fn unknown_lookup_name_says_what_is_missing() {
+        for (subject, genitive) in [
+            ("command", "polecenia"),
+            ("group", "grupy"),
+            ("guide", "przewodnika"),
+            ("syntax topic", "tematu składni"),
+            ("corrections topic", "tematu korekt"),
+            ("error code", "kodu błędu"),
+            ("help topic", "tematu pomocy"),
+        ] {
+            let mut error = Error::new(ErrorCode::UnknownName, "no name")
+                .with_found("x")
+                .with_detail(crate::lookup::SUBJECT_DETAIL, Value::from(subject));
+            localize_error(&mut error, Language::Pl);
+            assert_eq!(
+                error.message,
+                format!("nie ma {genitive} o tej nazwie; znaleziono: `x`")
+            );
+            assert_eq!(error.details[MESSAGE_EN_DETAIL], Value::from("no name"));
+        }
+    }
+
+    #[test]
+    fn unknown_name_without_a_known_subject_keeps_the_text_of_the_code() {
+        let mut plain = Error::new(ErrorCode::UnknownName, "no such name");
+        localize_error(&mut plain, Language::Pl);
+        assert!(plain.message.starts_with("nazwa nie jest wynikiem"));
+        let mut other = Error::new(ErrorCode::UnknownName, "no such name")
+            .with_detail(crate::lookup::SUBJECT_DETAIL, Value::from("widget"));
+        localize_error(&mut other, Language::Pl);
+        assert!(other.message.starts_with("nazwa nie jest wynikiem"));
     }
 
     #[test]
