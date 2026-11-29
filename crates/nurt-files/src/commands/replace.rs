@@ -495,7 +495,7 @@ fn source_targets(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Target>> {
 
 /// Whether the extension of the file is one of `types`; every file matches
 /// an empty list.
-fn has_file_type(path: &AbsPath, types: &[String]) -> bool {
+pub(super) fn has_file_type(path: &AbsPath, types: &[String]) -> bool {
     if types.is_empty() {
         return true;
     }
