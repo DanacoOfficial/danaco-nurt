@@ -1999,6 +1999,11 @@ type = "bool"
 default = "false"
 summary = "Include the changes and differences of each operation."
 
+[[command.param]]
+name = "agent"
+type = "text"
+summary = "List only operations recorded by this session; a session identifies an agent."
+
 [[command]]
 name = "next"
 category = "source"
