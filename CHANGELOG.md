@@ -20,6 +20,20 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- An operation no longer runs without its journal entry when another state
+  directory that shares the journal of the volume takes the same operation
+  number at the same moment. The operation that lost the race waited for the
+  lock of the entry, which the other operation holds until it ends, and after
+  the lock timeout of 5 s made the change without the journal and reported it
+  as `irreversible: JournalError`. A lock of the entry that stays held now
+  counts as a number another process has claimed: the operation takes a new
+  number and tries again, up to eight times, as it already did when it found
+  the marker of the number. State directories share the journal of a volume
+  when accounts of the system work on one volume, or when processes of one
+  account run with different `state.dir` or `XDG_STATE_HOME`.
+
 ## [0.1.3] - 2026-11-29
 
 ### Added
@@ -126,12 +140,25 @@ their own version numbers, described in the specification.
   shown, where it was the error `E_ESCAPE` before. A session on Windows shows
   its base directory with backslashes, so such a path is the form a user
   types.
+- `nurt-bench run --condition nurt` starts a run with `nurt serve`. The
+  client sent `describe` with the parameters `layer` and `name`, which the
+  serve protocol refuses (`-32602`), and read the description where the
+  server does not give it; the condition `nurt-groups` loaded no description
+  of a group. The client sends `subject` and `language`, reads
+  `description.text`, and takes the groups of a program from the bound tree
+  of the check document.
 
 ### Known issues
 
 - No macOS archive is published for this release. The code for macOS passes
   `cargo check` and the tests of the continuous integration on the macOS runner.
 - The known issues of release 0.1.2 apply to this release.
+- Two state directories that share the journal of a volume can make a change
+  without a journal entry: when both take the same operation number at the
+  same moment and the other operation lasts longer than the lock timeout of
+  5 s, the change is reported as `irreversible: JournalError` and cannot be
+  undone. Releases 0.1.1 and 0.1.2 behave the same. The fix is listed under
+  [Unreleased].
 
 ## [0.1.2] - 2026-11-28
 
