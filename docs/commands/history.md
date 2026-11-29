@@ -46,6 +46,10 @@ comparing paths as the volume does (letter case and Unicode normalisation on
 case-insensitive volumes); expired operations keep no item list and never
 match `path` or `deleted`. Without `limit` at most 20 operations are listed.
 
+`agent` selects the operations of one session; a session identifies an
+agent, so a model can ask what a given agent changed, including after a
+compaction or a lost session.
+
 With `details: true` and `id`, an operation that is not in the journal or is
 still being recorded fails with `E_JOURNAL_NOOP` instead of an empty result.
 With `details: true` every listed record also carries `items`, the targets of
@@ -66,6 +70,7 @@ retention limits and the state of the journal are reported by
 | `before` | `int` | none | List only operations older than this one. |
 | `since` | `int` | none | List only operations newer than this one. |
 | `path` | `path` | none | List only operations that touched this file. |
+| `agent` | `text` | none | List only operations recorded by this session; a session identifies an agent. |
 | `deleted` | `bool` | `false` | List only operations that removed files. |
 | `details` | `bool` | `false` | Include the changes and differences of each operation. |
 
