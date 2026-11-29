@@ -46,6 +46,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run the packaging tests
         run: python3 -I -m unittest discover -s packaging/tests -p 'test_*.py' -v
+      - name: Test the job seal of the Windows setup wizard
+        run: cargo test --locked --manifest-path packaging/windows-installer/checks/jobseal/Cargo.toml
       - name: Install shellcheck
         run: sudo apt-get install -y --no-install-recommends shellcheck
       - name: Run shellcheck
