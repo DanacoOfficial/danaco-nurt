@@ -776,12 +776,11 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     let interrupt = Interrupt::new();
     let mut session =
         Session::new(&context.engine, context.out_style).with_interrupt(interrupt.clone());
+    // Every session works in a place, as in every other shell: it starts in
+    // the directory the program was started from, also when the lines come
+    // from a pipe or a file. An explicit `base` and absolute paths still win.
+    session = session.with_base(std::env::current_dir().ok());
     if banner_for(*terminal).is_some() {
-        // A person at a terminal works in a place, as in every other shell:
-        // the session starts in the directory the program was started from.
-        // Lines read from a file or a pipe keep the rule of the language,
-        // absolute paths or an explicit `base`.
-        session = session.with_base(std::env::current_dir().ok());
         writeln!(
             out,
             "{}",
