@@ -29,6 +29,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # A pull request runs only the checks that finish in seconds; the jobs that
+  # build, test or scan the whole repository report without work there and run
+  # in full in the merge queue (merge_group), on main, on schedule and on manual
+  # dispatch.
+  FULL_BUILD: ${{ github.event_name != 'pull_request' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   CARGO_NET_RETRY: "10"
@@ -62,12 +67,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "This job runs in full in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: rustup toolchain install && rustup show active-toolchain
       - name: Check formatting
+        if: env.FULL_BUILD == 'true'
         run: cargo fmt --all --check
 
   clippy:
@@ -79,14 +90,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install && rustup show active-toolchain
           echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
       - name: Cache dependencies and build output
+        if: env.FULL_BUILD == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -98,6 +115,7 @@ jobs:
           restore-keys: |
             clippy-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
       - name: Clippy
+        if: env.FULL_BUILD == 'true'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
@@ -109,14 +127,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install && rustup show active-toolchain
           echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
       - name: Cache dependencies and build output
+        if: env.FULL_BUILD == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -128,22 +152,25 @@ jobs:
           restore-keys: |
             test-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
       - name: Install the C compiler
-        if: runner.os == 'Linux'
+        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
         run: sudo apt-get install --yes --no-install-recommends clang
       - name: Check the C compiler
-        if: runner.os != 'Windows'
+        if: env.FULL_BUILD == 'true' && (runner.os != 'Windows')
         run: clang --version
       - name: Install cargo-nextest
+        if: env.FULL_BUILD == 'true'
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
         continue-on-error: true
         with:
           tool: cargo-nextest
       - name: Install mandoc
-        if: runner.os == 'Linux'
+        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
         run: sudo apt-get install -y --no-install-recommends mandoc
       - name: Build
+        if: env.FULL_BUILD == 'true'
         run: cargo build --workspace --all-targets --locked
       - name: Run tests
+        if: env.FULL_BUILD == 'true'
         env:
           # The scheduled (nightly) run generates the full number of cases of
           # the property tests; other runs use the small default.
@@ -158,12 +185,13 @@ jobs:
             cargo test --workspace --locked --no-fail-fast
           fi
       - name: Run documentation tests
+        if: env.FULL_BUILD == 'true'
         run: cargo test --workspace --doc --locked
       - name: Run the differential tests of the file commands
         # The tests compare the commands with the programs of the system and
         # skip a program that is not installed; the cargo feature is off in
         # the other steps.
-        if: runner.os == 'Linux'
+        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
         run: cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'
 
   coverage:
@@ -171,15 +199,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install
           rustup component add llvm-tools-preview
           echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
       - name: Cache dependencies and build output
+        if: env.FULL_BUILD == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -191,25 +225,30 @@ jobs:
           restore-keys: |
             coverage-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
       - name: Install the C compiler
+        if: env.FULL_BUILD == 'true'
         run: sudo apt-get install --yes --no-install-recommends clang
       - name: Check the C compiler
+        if: env.FULL_BUILD == 'true'
         run: clang --version
       - name: Install cargo-llvm-cov and cargo-nextest
+        if: env.FULL_BUILD == 'true'
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - name: Coverage of the critical crates
+        if: env.FULL_BUILD == 'true'
         run: |
           read -r -a crates <<< "${COVERAGE_CRITICAL_CRATES}"
           cargo llvm-cov nextest --locked --no-tests=warn "${crates[@]}" \
             --fail-under-lines "${COVERAGE_MIN_CRITICAL}"
       - name: Coverage of the workspace
+        if: env.FULL_BUILD == 'true'
         run: >-
           cargo llvm-cov nextest --workspace --locked --no-tests=fail
           --lcov --output-path lcov.info
           --fail-under-lines "${COVERAGE_MIN_WORKSPACE}"
       - name: Upload coverage report
-        if: always()
+        if: always() && env.FULL_BUILD == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-lcov
@@ -224,14 +263,20 @@ jobs:
     env:
       RUSTDOCFLAGS: "-D warnings"
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install && rustup show active-toolchain
           echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
       - name: Cache dependencies and build output
+        if: env.FULL_BUILD == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -243,6 +288,7 @@ jobs:
           restore-keys: |
             docs-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
       - name: Build documentation
+        if: env.FULL_BUILD == 'true'
         run: cargo doc --workspace --no-deps --locked
 
   deny:
@@ -250,18 +296,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "This job runs in full in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: rustup toolchain install && rustup show active-toolchain
       - name: Install cargo-deny
+        if: env.FULL_BUILD == 'true'
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
         with:
           tool: cargo-deny@0.22
       - name: Licenses, bans and sources
+        if: env.FULL_BUILD == 'true'
         run: cargo deny --locked check bans licenses sources
       - name: Security advisories
+        if: env.FULL_BUILD == 'true'
         run: cargo deny --locked check advisories
 
   cross-check:
@@ -277,15 +331,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install
           rustup target add "${{ matrix.target }}"
           echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
       - name: Cache dependencies and build output
+        if: env.FULL_BUILD == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -297,6 +357,7 @@ jobs:
           restore-keys: |
             cross-${{ matrix.target }}-rustc-${{ env.RUSTC_VERSION }}-
       - name: Check the contract crate
+        if: env.FULL_BUILD == 'true'
         run: cargo check -p nurt-contracts --all-targets --locked --target "${{ matrix.target }}"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
