@@ -29,9 +29,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # A pull request runs only the light checks; the jobs that build and test the
-  # workspace report without building and run in full in the merge queue
-  # (merge_group), on main, on schedule and on manual dispatch.
+  # A pull request runs only the checks that finish in seconds; the jobs that
+  # build, test or scan the whole repository report without work there and run
+  # in full in the merge queue (merge_group), on main, on schedule and on manual
+  # dispatch.
   FULL_BUILD: ${{ github.event_name != 'pull_request' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
@@ -66,12 +67,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "This job runs in full in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: rustup toolchain install && rustup show active-toolchain
       - name: Check formatting
+        if: env.FULL_BUILD == 'true'
         run: cargo fmt --all --check
 
   clippy:
@@ -289,18 +296,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "This job runs in full in the merge queue, on main and on schedule."
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
         with:
           persist-credentials: false
       - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
         run: rustup toolchain install && rustup show active-toolchain
       - name: Install cargo-deny
+        if: env.FULL_BUILD == 'true'
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
         with:
           tool: cargo-deny@0.22
       - name: Licenses, bans and sources
+        if: env.FULL_BUILD == 'true'
         run: cargo deny --locked check bans licenses sources
       - name: Security advisories
+        if: env.FULL_BUILD == 'true'
         run: cargo deny --locked check advisories
 
   cross-check:
