@@ -589,7 +589,12 @@ where
     };
     let ids = match query.id {
         Some(id) => vec![id],
-        None => store.entry_ids()?,
+        None => {
+            let mut ids = store.entry_ids()?;
+            ids.sort_unstable_by(|left, right| right.cmp(left));
+            ids.dedup();
+            ids
+        }
     };
     let pins = store.pins()?;
     let now = store.now();
@@ -835,6 +840,23 @@ mod tests {
             [OpId(3), OpId(1)]
         );
     }
+    #[test]
+    fn history_orders_by_id_whatever_the_wall_clock_says() {
+        let journal = TestJournal::new();
+        journal.op(None).create("/home/user/a", b"x").commit();
+        journal.advance(Duration::from_secs(3600));
+        journal.op(None).create("/home/user/b", b"x").commit();
+        journal.rewind(Duration::from_secs(7200));
+        journal.op(None).create("/home/user/c", b"x").commit();
+        let records = history(&journal, &query()).unwrap();
+        let times: Vec<_> = records.iter().map(|r| r.time).collect();
+        assert!(
+            times[0] < times[1],
+            "the clock must run backwards in this test"
+        );
+        assert_eq!(records.iter().map(|r| r.id).collect::<Vec<_>>(), [3, 2, 1]);
+    }
+
     #[test]
     fn history_lists_newest_first_with_default_limit() {
         let journal = TestJournal::new();

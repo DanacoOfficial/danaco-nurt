@@ -184,10 +184,10 @@ fn program() -> BoundDocument {
     )
 }
 
-fn begin(command: &str) -> BeginRequest {
+fn begin(command: &str, session: Option<&str>) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
-        session: Some(SessionId(SESSION.to_owned())),
+        session: session.map(|session| SessionId(session.to_owned())),
         program: program(),
         corrections: Vec::new(),
         bulk: false,
@@ -277,7 +277,12 @@ impl Env {
     /// Replaces the content of `target` as one journal operation of the
     /// session.
     pub(super) fn write(&self, target: &AbsPath, content: &[u8]) -> OpId {
-        let mut tx = self.journal.begin(begin("write"));
+        self.write_in(Some(SESSION), target, content)
+    }
+
+    /// As [`Env::write`], recorded for `session`.
+    pub(super) fn write_in(&self, session: Option<&str>, target: &AbsPath, content: &[u8]) -> OpId {
+        let mut tx = self.journal.begin(begin("write", session));
         apply_ops(
             tx.as_mut(),
             vec![FileOp::write(target.clone(), content.to_vec())],
@@ -380,7 +385,9 @@ pub(super) fn apply(
 ) -> Result<Done> {
     let effect = stage.as_effect().unwrap();
     let planned = effect.plan(args, StageInput::none(), ctx)?;
-    let mut tx: Box<dyn MutationTx + '_> = env.journal.begin(begin(&ctx.frame().command));
+    let mut tx: Box<dyn MutationTx + '_> = env
+        .journal
+        .begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;
     let done = Done {
         records: collect(outcome.output)?,
