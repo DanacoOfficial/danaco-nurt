@@ -31,7 +31,7 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 | Kind | Written as | Example |
 |---|---|---|
-| Text | double quotes, escapes `\n \t \\ \"` | `"/home/user/app"` |
+| Text | double quotes, escapes `\n \r \t \0 \\ \" \u{…}` | `"/home/user/app"` |
 | Raw text | `r"…"` or `r#"…"#` | `r#"import "fmt""#` |
 | Regular expression | between slashes, flags `i m s x` | `/oldName\(/i` |
 | Integer, number | digits, `_` allowed | `1_000`, `1.5` |

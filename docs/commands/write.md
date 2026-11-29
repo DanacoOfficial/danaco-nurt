@@ -40,9 +40,12 @@ A new file is UTF-8 without a byte order mark, with the line endings of the
 configuration key `text.new_file_line_ending` (`lf` by default). An existing
 file keeps its encoding, its byte order mark and its line endings, unless
 `encoding`, `bom` or `line_ending` give other values; text is appended in the
-encoding and line endings of the file. A character the encoding cannot
-represent fails with `E_ENCODING` at its line and column before anything is
-written, with a `convert` call as the fix.
+encoding and line endings of the file. Text that holds a carriage return (`\r`,
+as in `"a\r\nb"`) is written exactly as given, with the line endings it has:
+neither the configuration nor the line endings of the file change it. `line_ending`
+converts every line ending of the text in any case. A character the encoding
+cannot represent fails with `E_ENCODING` at its line and column before anything
+is written, with a `convert` call as the fix.
 
 A link in the last component of `path` is followed: the file it names is
 written and the link stays a link. A directory is never written. Missing

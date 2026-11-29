@@ -53,6 +53,13 @@ inserted as written. For input matches `$n` is `groups[n]` of the record
 are its `named` map. A literal pattern always
 inserts `with` as written.
 
+Without `expect` and `occurrence`, `replace` replaces every match. The
+number of replacements is part of the result: `replacements` in the summary
+and in the change of each file. When more than one match is replaced and
+`expect` is not given, the result carries the notable effect `many_per_file`
+with the number of replacements and the hint to set `expect`. Use `edit` when
+a replacement must hit exactly one place.
+
 `expect` counts the matches of all files before `occurrence` applies;
 `occurrence` keeps one match, counted from 1, in every file. When the count
 is outside `expect` nothing is changed and the error lists the first
