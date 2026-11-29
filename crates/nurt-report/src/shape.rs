@@ -52,10 +52,11 @@ pub struct Shaped {
 /// all differences and the timing.
 ///
 /// The diff modes `none` and `stat` remove the differences. The numbers of
-/// added and removed lines stay in the changes. Text fields of records longer
-/// than `max_chars` are shortened and the record gets `truncated: true`. The
-/// option `fields` keeps only the named fields of the rows of a reading
-/// program.
+/// added and removed lines stay in the changes. Text fields of the rows of a
+/// reading program longer than `max_chars` are shortened and the record gets
+/// `truncated: true`; the effect report, the `exec`, `job`, `test`, `analysis`
+/// and `git` records and the error are never shortened. The option `fields`
+/// keeps only the named fields of the rows of a reading program.
 ///
 /// # Examples
 ///
@@ -162,18 +163,10 @@ fn shorten_texts(report: &mut Report, max_chars: usize) {
     if max_chars == 0 {
         return;
     }
-    for record in [
-        report.exec.as_mut(),
-        report.job.as_mut(),
-        report.test.as_mut(),
-        report.analysis.as_mut(),
-        report.git.as_mut(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        shorten_record(record, max_chars);
-    }
+    // The effect report, the diagnostic records (exec, job, test, analysis, git)
+    // and the error are never shortened: a model needs them whole. Only the rows
+    // of a reading program are bulk data and may be shortened, with the truncated
+    // marker and the page continuation.
     if let Some(RecordsPage { header, rows, .. }) = report.records.as_mut() {
         for record in header.iter_mut().chain(rows.iter_mut()) {
             shorten_record(record, max_chars);
@@ -403,28 +396,28 @@ mod tests {
     }
 
     #[test]
-    fn shortens_texts_nested_in_lists_maps_and_records() {
+    fn shortens_texts_nested_in_lists_maps_and_records_of_a_read() {
         let mut inner = Record::new(RecordKind::Entry);
         inner.set("note", Value::Text("abcdef".to_owned()));
         let mut map = Fields::new();
         map.insert("k".to_owned(), Value::Text("abcdef".to_owned()));
-        let mut exec = Record::new(RecordKind::Exec);
-        exec.set("list", Value::List(vec![Value::Text("abcdef".to_owned())]));
-        exec.set("map", Value::Map(map));
-        exec.set("inner", Value::Record(inner));
-        let mut report = Report::new(ReportStatus::Ok, "run");
-        report.exec = Some(exec);
+        let mut row = Record::new(RecordKind::Entry);
+        row.set("list", Value::List(vec![Value::Text("abcdef".to_owned())]));
+        row.set("map", Value::Map(map));
+        row.set("inner", Value::Record(inner));
+        let report = read_report(vec![row]);
         let options = RenderOptions {
             max_chars: 2,
             ..RenderOptions::default()
         };
-        let exec = shape(&report, &options).report.exec.unwrap();
+        let page = shape(&report, &options).report.records.unwrap();
+        let row = &page.rows[0];
         assert_eq!(
-            exec.get("list"),
+            row.get("list"),
             Some(&Value::List(vec![Value::Text("ab".to_owned())]))
         );
-        assert_eq!(exec.get("truncated"), Some(&Value::Bool(true)));
-        let Some(Value::Record(inner)) = exec.get("inner") else {
+        assert_eq!(row.get("truncated"), Some(&Value::Bool(true)));
+        let Some(Value::Record(inner)) = row.get("inner") else {
             panic!("inner record missing");
         };
         assert_eq!(inner.get("truncated"), Some(&Value::Bool(true)));
@@ -435,16 +428,29 @@ mod tests {
         let mut inner = Record::new(RecordKind::Entry);
         inner.set("note", Value::Text("abcdef".to_owned()));
         inner.set("truncated", Value::Bool(true));
-        let mut exec = Record::new(RecordKind::Exec);
-        exec.set("inner", Value::Record(inner));
-        let mut report = Report::new(ReportStatus::Ok, "run");
-        report.exec = Some(exec);
+        let mut row = Record::new(RecordKind::Entry);
+        row.set("inner", Value::Record(inner));
+        let report = read_report(vec![row]);
         let options = RenderOptions {
             max_chars: 2,
             ..RenderOptions::default()
         };
+        let page = shape(&report, &options).report.records.unwrap();
+        assert_eq!(page.rows[0].get("truncated"), Some(&Value::Bool(true)));
+    }
+
+    #[test]
+    fn keeps_the_diagnostic_records_unshortened() {
+        let long = "0123456789abcdef".to_owned();
+        let mut report = Report::new(ReportStatus::Ok, "run");
+        report.exec = Some(Record::new(RecordKind::Exec).with("stdout", Value::Text(long.clone())));
+        let options = RenderOptions {
+            max_chars: 4,
+            ..RenderOptions::default()
+        };
         let exec = shape(&report, &options).report.exec.unwrap();
-        assert_eq!(exec.get("truncated"), Some(&Value::Bool(true)));
+        assert_eq!(exec.get("stdout"), Some(&Value::Text(long)));
+        assert_eq!(exec.get("truncated"), None);
     }
 
     #[test]
