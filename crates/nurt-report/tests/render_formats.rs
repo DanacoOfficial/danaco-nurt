@@ -23,7 +23,7 @@ use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
     Correction, CorrectionClass, Notable, NotableEntry, RecordsPage, Report, ReportStatus, Timing,
 };
-use nurt_contracts::value::{Record, RecordKind, Size, Value};
+use nurt_contracts::value::{Range, Record, RecordKind, Size, Value};
 use nurt_report::{RenderOptions, render, respond};
 use serde_json::json;
 use unicode_width::UnicodeWidthStr;
@@ -1275,7 +1275,7 @@ fn text_of_a_read_shows_the_content_and_leaves_the_description_of_the_file_out()
     );
     let text = text_of(&report);
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[1..], ["alpha", "beta"], "{text}");
+    assert_eq!(lines[1..], ["1  alpha", "2  beta"], "{text}");
     assert!(!text.contains("/srv/app/notes.txt"), "{text}");
     assert!(!text.contains("sha256"), "{text}");
     let detailed = RenderOptions {
@@ -1312,7 +1312,10 @@ fn body_lines(report: &Report) -> Vec<String> {
 #[test]
 fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() {
     let open = read_report("read", RecordKind::Content, vec![content_row("no end")]);
-    assert_eq!(body_lines(&open), ["no end", "[no line ending at the end]"]);
+    assert_eq!(
+        body_lines(&open),
+        ["1  no end", "[no line ending at the end]"]
+    );
     let empty = read_report("read", RecordKind::Content, vec![content_row("")]);
     assert_eq!(body_lines(&empty), ["[empty]"]);
     let windows = read_report(
@@ -1320,7 +1323,88 @@ fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() 
         RecordKind::Content,
         vec![content_row("one\r\ntwo\r\n")],
     );
-    assert_eq!(body_lines(&windows), ["one", "two"]);
+    assert_eq!(body_lines(&windows), ["1  one", "2  two"]);
+}
+
+fn numbered_row(text: &str, first_line: i64) -> Record {
+    content_row(text).with("first_line", Value::Int(first_line))
+}
+
+#[test]
+fn the_gutter_of_a_range_starts_at_its_first_line() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![numbered_row("eight\nnine\nten\n", 8)],
+    );
+    assert_eq!(body_lines(&report), [" 8  eight", " 9  nine", "10  ten"]);
+}
+
+#[test]
+fn the_gutter_leaves_the_text_of_the_record_as_it_was() {
+    let row = numbered_row("eight\nnine\n", 8);
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    let _ = text_of(&report);
+    let page = report.records.as_ref().expect("the report has records");
+    assert_eq!(
+        page.rows[0].get("text"),
+        Some(&Value::Text("eight\nnine\n".to_owned()))
+    );
+}
+
+#[test]
+fn an_empty_line_has_its_number_without_trailing_spaces() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![numbered_row("a\n\nb\n", 1)],
+    );
+    assert_eq!(body_lines(&report), ["1  a", "2", "3  b"]);
+}
+
+#[test]
+fn a_text_that_carries_its_numbers_gets_no_gutter() {
+    let row = numbered_row(" 9  nine\n10  ten\n", 9);
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), [" 9  nine", "10  ten"]);
+}
+
+fn range_value(start: i64, end: i64) -> Value {
+    Value::Range(Range::new(Some(start), Some(end)).expect("start is not after end"))
+}
+
+#[test]
+fn the_gutter_starts_at_the_range_of_the_content_without_a_first_line_field() {
+    let row = content_row("eight\nnine\n").with("range", range_value(8, 9));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["8  eight", "9  nine"]);
+    let several = content_row("five\nsix\none\n").with(
+        "ranges",
+        Value::List(vec![range_value(5, 6), range_value(1, 1)]),
+    );
+    let report = read_report("read", RecordKind::Content, vec![several]);
+    assert_eq!(body_lines(&report), ["5  five", "6  six", "1  one"]);
+}
+
+#[test]
+fn the_field_first_line_wins_over_the_range() {
+    let row = numbered_row("x\n", 40).with("range", range_value(8, 8));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["40  x"]);
+}
+
+#[test]
+fn the_cells_of_a_notebook_get_no_gutter() {
+    let row = content_row("cell one\ncell two\n").with("cells", Value::List(Vec::new()));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["cell one", "cell two"]);
+}
+
+#[test]
+fn the_outline_of_a_file_gets_no_gutter() {
+    let row = content_row("fn a()\n  fn b()\n").with("view", Value::Text("outline".to_owned()));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["fn a()", "  fn b()"]);
 }
 
 #[test]
@@ -1330,13 +1414,19 @@ fn the_lines_of_a_content_keep_tabs_and_show_the_other_control_characters() {
         RecordKind::Content,
         vec![content_row("a\tb\nc\u{1b}[0m\n\nlast\n")],
     );
-    assert_eq!(body_lines(&report), ["a\tb", "c\\u{1b}[0m", "", "last"]);
+    assert_eq!(
+        body_lines(&report),
+        ["1  a\tb", "2  c\\u{1b}[0m", "3", "4  last"]
+    );
 }
 
 #[test]
 fn a_content_read_by_a_later_stage_names_its_path_above_the_lines() {
     let report = read_report("find", RecordKind::Content, vec![content_row("alpha\n")]);
-    assert_eq!(body_lines(&report), ["path  /srv/app/notes.txt", "alpha"]);
+    assert_eq!(
+        body_lines(&report),
+        ["path  /srv/app/notes.txt", "1  alpha"]
+    );
 }
 
 #[test]
@@ -1451,9 +1541,37 @@ fn text_of_a_response_prints_the_body() {
     let text = text_of(&report);
     assert_eq!(
         table_columns(&text),
-        ["url", "status", "bytes", "content_type", "elapsed", "body"]
+        ["url", "status", "bytes", "content_type", "elapsed"]
     );
     assert!(text.contains("BODYTEXT of the page"), "{text}");
+}
+
+#[test]
+fn a_body_of_several_lines_is_a_block_below_the_metadata() {
+    let row = response_row().with(
+        "body",
+        Value::Text("<html>\n\t<p>one</p>\n</html>\n".to_owned()),
+    );
+    let report = read_report("http.request", RecordKind::Response, vec![row]);
+    let text = text_of(&report);
+    assert!(!text.contains("\\n"), "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[lines.len() - 3..],
+        ["<html>", "\t<p>one</p>", "</html>"]
+    );
+    assert!(lines[lines.len() - 4].contains("200"), "{text}");
+}
+
+#[test]
+fn a_response_without_a_body_keeps_its_table() {
+    let mut row = response_row();
+    row.remove("body");
+    let report = read_report("http.request", RecordKind::Response, vec![row]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        ["url", "status", "bytes", "content_type", "elapsed"]
+    );
 }
 
 #[test]
