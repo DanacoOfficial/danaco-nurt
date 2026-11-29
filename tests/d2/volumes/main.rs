@@ -47,7 +47,7 @@ use nurt_contracts::config::{SizeOrPercent, SizeSetting};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{
     Expect, InactiveReason, JournalNotable, Mutation, MutationTx, OpHandle, PreserveMode,
-    TargetAction, TargetIndex, TargetPath, TargetSpec,
+    RescueSite, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;
 
@@ -160,15 +160,34 @@ fn small_ext4_volume_without_space_for_copy_marks_overwrite_irreversible() {
         TargetAction::Modify,
         Mutation::WriteBytes(b"small".to_vec()),
     );
-    assert_eq!(
-        handle.targets[0].mode,
-        PreserveMode::None,
-        "a file with two names needs a copy"
-    );
-    assert_eq!(
-        handle.targets[0].irreversible,
-        Some(Irreversible::NoSpaceForCopy)
-    );
+    // A file with two names needs a copy, and the volume has no room for it.
+    assert_copy_is_relocated_or_reported(&handle);
+}
+
+/// The lost copy of a volume without space is either kept by the cascade of
+/// preservation paths, never on the full volume and named by the entry, or
+/// reported with a complete alert.
+fn assert_copy_is_relocated_or_reported(handle: &OpHandle) {
+    let relocated = handle.notable.iter().find_map(|notable| match notable {
+        JournalNotable::PreviousContentRelocated { site, .. } => Some(*site),
+        _ => None,
+    });
+    match (handle.targets[0].irreversible, relocated) {
+        (None, Some(site)) => {
+            assert_ne!(site, RescueSite::SameVolume);
+            assert_eq!(handle.targets[0].mode, PreserveMode::Copy);
+        }
+        (Some(Irreversible::NoSpaceForCopy), _) => {
+            assert_eq!(handle.targets[0].mode, PreserveMode::None);
+            let alert = handle.irreversible[0].detail.as_deref().unwrap_or_default();
+            assert!(
+                alert.contains("without any possibility of undo")
+                    || alert.contains("`undo` cannot bring it back"),
+                "{alert}"
+            );
+        }
+        other => panic!("the lost copy is neither relocated nor reported: {other:?}"),
+    }
 }
 
 /// Directory `lower` of the overlay mount, which comes from the lower layer.
@@ -257,11 +276,7 @@ fn overlay_without_space_for_copy_marks_removal_irreversible() {
         TargetAction::Delete,
         Mutation::Remove,
     );
-    assert_eq!(handle.targets[0].mode, PreserveMode::None);
-    assert_eq!(
-        handle.targets[0].irreversible,
-        Some(Irreversible::NoSpaceForCopy)
-    );
+    assert_copy_is_relocated_or_reported(&handle);
 }
 
 #[test]

@@ -592,13 +592,18 @@ impl EntryLayout {
     }
 
     /// Resolves a path recorded in a manifest relative to the entry
-    /// directory (`blobs/<id>.blob`).
+    /// directory (`blobs/<id>.blob`), or the recorded name
+    /// `rescue:<absolute path>` of content that the cascade of preservation
+    /// paths kept in a `.nurt-rescue` directory outside the entry.
     ///
     /// # Errors
     ///
     /// Fails with [`FsErrorKind::InvalidPath`] when the recorded path is not
     /// a blob path of the entry.
     pub fn resolve(&self, recorded: &str) -> FsResult<AbsPath> {
+        if let Some(kept) = crate::rescue::external_path(recorded) {
+            return Ok(kept);
+        }
         let invalid = || {
             nurt_contracts::fs::FsError::new(
                 FsErrorKind::InvalidPath,

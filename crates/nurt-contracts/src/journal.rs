@@ -245,7 +245,11 @@ pub enum PreserveMode {
     /// The old content was kept by a byte copy.
     Copy,
     /// The previous content was not kept; accompanied by an irreversible
-    /// marker.
+    /// marker whose `detail` is the complete alert. For a failure of the
+    /// journal the content is first offered to every site of the cascade of
+    /// preservation paths ([`RescueSite`]); the mode is `None` only when none
+    /// of them accepted it, or when the reason is a decision (configuration,
+    /// class of the volume, size limit) and not a failure.
     None,
     /// The target did not exist; undo removes it (into the undo entry).
     Created,
@@ -577,6 +581,112 @@ pub enum JournalNotable {
         /// Item.
         path: TargetPath,
     },
+    /// The previous content could not be kept by the journal of the volume of
+    /// the target and was kept at another place of the cascade of preservation
+    /// paths (see [`RescueSite`]).
+    PreviousContentRelocated {
+        /// Target whose previous content was relocated.
+        path: TargetPath,
+        /// Site that holds the content.
+        site: RescueSite,
+        /// Where the content is held: the path of the file, `memory:<id>` for
+        /// content held in the memory of the process, absent when the content
+        /// is carried in `content_hex`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        location: Option<String>,
+        /// Logical size of the content in bytes.
+        size: u64,
+        /// The content itself as lower-case hex, present for the site
+        /// [`RescueSite::ResultInline`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content_hex: Option<String>,
+    },
+}
+
+/// Site of the cascade of preservation paths that holds previous content the
+/// journal of the volume of the target could not keep.
+///
+/// Before an operation changes a target the journal tries the paths in the
+/// order of declaration, after the journal of the volume of the target
+/// (clone, copy, move, content in the manifest) has failed. Only when none of
+/// them succeeds the operation is carried out without preservation, with an
+/// irreversible marker and an explicit alert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum RescueSite {
+    /// Another place on the volume of the target.
+    SameVolume,
+    /// The state directory of the account.
+    StateDir,
+    /// Another volume that is available to the account.
+    OtherVolume,
+    /// The result of the operation, as content carried in the notable effect.
+    ResultInline,
+    /// A file next to the result of the operation.
+    ResultFile,
+    /// The memory of the process.
+    Memory,
+}
+
+impl RescueSite {
+    /// Every site, in the order of the cascade.
+    pub const ALL: &'static [Self] = &[
+        Self::SameVolume,
+        Self::StateDir,
+        Self::OtherVolume,
+        Self::ResultInline,
+        Self::ResultFile,
+        Self::Memory,
+    ];
+
+    /// Stable serialized name.
+    ///
+    /// ```
+    /// use nurt_contracts::journal::{JournalNotable, RescueSite, TargetPath};
+    /// use nurt_contracts::fs::AbsPath;
+    ///
+    /// for site in RescueSite::ALL {
+    ///     assert_eq!(serde_json::to_value(site).unwrap(), site.as_str());
+    /// }
+    /// assert!(RescueSite::OtherVolume.is_durable_file());
+    /// assert!(!RescueSite::ResultInline.is_durable_file());
+    /// assert!(!RescueSite::Memory.is_durable_file());
+    ///
+    /// let note = JournalNotable::PreviousContentRelocated {
+    ///     path: TargetPath::Fs(AbsPath::for_test("/a")),
+    ///     site: RescueSite::ResultInline,
+    ///     location: None,
+    ///     size: 3,
+    ///     content_hex: Some("6f6c64".to_owned()),
+    /// };
+    /// let value = serde_json::to_value(&note).unwrap();
+    /// assert_eq!(value["kind"], "previous_content_relocated");
+    /// assert_eq!(value["site"], "result_inline");
+    /// assert!(value.get("location").is_none());
+    /// assert_eq!(serde_json::from_value::<JournalNotable>(value).unwrap(), note);
+    /// ```
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SameVolume => "same_volume",
+            Self::StateDir => "state_dir",
+            Self::OtherVolume => "other_volume",
+            Self::ResultInline => "result_inline",
+            Self::ResultFile => "result_file",
+            Self::Memory => "memory",
+        }
+    }
+
+    /// Whether the content is held in a file that the manifest of the entry
+    /// can name, so that `undo` brings it back.
+    #[must_use]
+    pub fn is_durable_file(self) -> bool {
+        matches!(
+            self,
+            Self::SameVolume | Self::StateDir | Self::OtherVolume | Self::ResultFile
+        )
+    }
 }
 
 /// Result of preserving one target.
@@ -821,8 +931,13 @@ pub struct OpHandle {
 ///
 /// A transaction is driven by one thread at a time; `Sync` is required so
 /// that it can be referenced from the execution context. Methods fail only
-/// because of the targets or cancellation; journal failures degrade to
-/// [`PreserveMode::None`] with an irreversible marker. After a method fails
+/// because of the targets or cancellation. A journal failure never refuses
+/// or interrupts the operation: the previous content is kept at the first
+/// site of the cascade of preservation paths ([`RescueSite`]) that accepts
+/// it, and only when none does the target degrades to [`PreserveMode::None`]
+/// with an irreversible marker whose `detail` states, in full, that the
+/// operation cannot be undone, why, and which sites were tried. After a
+/// method fails
 /// the transaction is rolled back and every further call fails with
 /// `E_ROLLED_BACK`.
 ///

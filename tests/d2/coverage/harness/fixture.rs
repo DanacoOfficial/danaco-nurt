@@ -361,18 +361,20 @@ impl Fixture {
         self.volumes.exists(path)
     }
 
-    /// Snapshot of the working volume without the journal directory.
+    /// Snapshot of the working volume without the journal directory and the
+    /// directories of content kept by the cascade of preservation paths.
     pub(crate) fn snapshot(&self) -> TreeSnapshot {
         self.snapshot_of(0)
     }
 
-    /// Snapshot of volume `index` without the journal directory.
+    /// Snapshot of volume `index` without the journal directory and the
+    /// directories of content kept by the cascade of preservation paths.
     pub(crate) fn snapshot_of(&self, index: usize) -> TreeSnapshot {
         let journal_dir = services::journal_dir_name(&self.options.journal);
         TreeSnapshot::take(
             self.fs.as_ref(),
             self.volume(index),
-            &[journal_dir.as_str()],
+            &[journal_dir.as_str(), nurt_journal::rescue::RESCUE_DIR],
         )
     }
 

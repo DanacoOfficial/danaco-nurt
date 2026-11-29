@@ -2530,6 +2530,7 @@ mod pass_tests {
                 },
                 space: None,
                 startup: OnceLock::new(),
+                rescue: crate::rescue::Rescue::default(),
             };
             Self {
                 fs,

@@ -54,6 +54,24 @@ undo 18 on_conflict: include_later
 
 The defaults keep the last 30 operations and the operations of the last 30 minutes. The keys `journal.max_ops`, `journal.max_age` and `journal.max_size` change the limits; see [Configuration](configuration.md). An operation whose previous content was not preserved is reported as `irreversible` with the reason.
 
+## When the journal cannot keep the previous content
+
+A failure of the journal never refuses or interrupts an operation. Before the operation changes a target, Nurt keeps the previous content at the first of these places that accepts it:
+
+1. the journal of the volume of the target (clone, copy, move, or the manifest of the entry);
+2. another place on the same volume (`.nurt-rescue` next to the journal directory of the volume, then next to the target), skipped when the volume is out of space;
+3. the state directory of the account;
+4. another volume with a journal;
+5. the result of the operation, for files up to 64 KiB (the notable effect `previous_content_relocated` carries the content as hex);
+6. a file next to the result, when the host sets a result directory;
+7. the memory of the process (`memory:<id>` in the notable effect).
+
+Content kept in a file in places 2 to 4 is named by the journal entry, so `undo` brings it back like any other content, and the target is not irreversible. The file is removed when the entry expires or is purged, and when the operation is rolled back.
+
+Only when no place accepts the content does the operation run without any copy. The target keeps the marker `irreversible` and the report carries a complete alert in the `detail` of the marker: that the operation cannot be undone, why, and every place that was tried with its cause, for example `no space left`. Content that was kept in the result, in a file next to the result or in memory is outside any journal entry: the alert says where it is, and `undo` does not bring it back.
+
+A marker that comes from a decision (a disabled journal, a network volume, an operation larger than the limit of an entry, a special file) is not a failure of the journal. No other place is tried, and the alert says so.
+
 ## Crash safety
 
 An operation on many targets is one journal entry. After a power loss the recovery step rolls back an entry that was not committed.
