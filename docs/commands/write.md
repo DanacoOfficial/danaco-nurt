@@ -49,6 +49,19 @@ parent directories are created unless `parents` is `false`; each one is a
 target of its own. Content identical to the file is not written and is
 reported as `unchanged`.
 
+Before the first change, every target is checked once and all problems are
+reported together: a path with a name longer than 255 bytes (on Windows
+longer than 255 UTF-16 code units, or a path longer than 32767 code units, or
+a character Windows does not allow in a name), a target that exists or is
+missing, a directory where a file is expected, a parent directory that is
+missing or not writable, a read-only file, a file in use by another process
+(Windows) and a file that changed. The error carries the code of the most
+serious problem and lists every problem in its detail `problems`; nothing is
+changed. `mode: overwrite` does not overwrite a file that another process
+changed after the plan: the call fails with `E_STALE` and names the files.
+The environment variable `NURT_CONFLICT` set to `force` overwrites such
+files; `if_match` still compares with the etag it names.
+
 Input records are written in `format`; `auto` follows the extension of the
 file (`.json`, `.yaml`, `.yml`, `.toml`, `.csv`, `.tsv`), otherwise `text`.
 `json` writes an indented array of objects; `csv` and `tsv` write a header
@@ -155,7 +168,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 | `E_EXISTS` | `mode: create` and the file exists | use `mode: overwrite` or `mode: append` |
 | `E_PARAM_CONFLICT` | two sources of content, `path` with `files`, or `offset` without `data` | give one source of content |
 | `E_ENCODING` | a character the encoding of the file cannot represent | `convert` the file to UTF-8 first, or give `encoding` |
-| `E_STALE` | the file changed after its etag was read, or after the plan | read the file again and use the new etag |
+| `E_STALE` | the file changed after its etag was read, or after the plan, also when it is overwritten with `mode: overwrite` | read the file again and use the new etag, or overwrite deliberately with `NURT_CONFLICT=force` |
 | `E_NOT_FOUND` | a parent directory is missing and `parents` is `false`, or a link names a missing entry | set `parents: true` or create the target |
 | `E_INVALID_VALUE` | the path is a directory, `file_mode` is not octal, or `value_type` is given for a file | correct the value |
 | `E_ROLLED_BACK` | the written text adds a syntax error and `validate` is `reject` | correct the text or pass `validate: warn` |
