@@ -568,6 +568,12 @@ pub(crate) struct Prepared {
     /// Whether the request itself gave `max_chars`, the length of text that
     /// the caller wants, rather than the default applying.
     pub(crate) asked_max_chars: bool,
+    /// Whether the request itself gave `limit`, the largest number of lines
+    /// of a text that the caller wants, rather than the default applying.
+    pub(crate) asked_limit: bool,
+    /// Whether the request itself gave `save_to`: the caller then has the
+    /// full result in the file and the text is never cut into parts.
+    pub(crate) asked_save_to: bool,
     pub(crate) session: Option<SessionId>,
     pub(crate) timeout: Duration,
     pub(crate) elevation: Option<Mark>,
@@ -1513,7 +1519,10 @@ impl Engine {
                 ..Timing::default()
             });
         }
-        if has_items(&report)
+        // The file receives the report as it is here: whole, before the first
+        // page is cut and before the text is given in parts. A `save_to` of
+        // the call is written even when the report has no items.
+        if (has_items(&report) || prepared.asked_save_to)
             && let Some(path) = self.result_path(prepared)
         {
             match save_result(&path, &report) {
@@ -1659,9 +1668,60 @@ impl Engine {
                 response
             }
             Some(MoreRead { all: true, .. }) => response,
-            _ if gives_whole_text(&response.report, prepared.asked_max_chars, program) => response,
+            _ if self.cuts_lines(&response, prepared) => {
+                self.shorten_lines(response, prepared, program)
+            }
+            _ if gives_whole_text(
+                &response.report,
+                prepared.asked_max_chars || prepared.asked_save_to,
+                program,
+            ) =>
+            {
+                response
+            }
             _ => self.shorten(response, prepared, program),
         }
+    }
+
+    /// Whether the text of a `read` is longer than the `limit` that the call
+    /// gave: the header line and at most `limit` lines below it.
+    fn cuts_lines(&self, response: &Response, prepared: &Prepared) -> bool {
+        if !prepared.asked_limit
+            || response.report.kind != "read"
+            || response.report.error.is_some()
+        {
+            return false;
+        }
+        let limit = usize::try_from(prepared.options.limit()).unwrap_or(usize::MAX);
+        response
+            .rendered
+            .as_ref()
+            .is_some_and(|rendered| rendered.text.lines().count() > limit.saturating_add(1))
+    }
+
+    /// Cuts the text of a `read` after the header line and `limit` lines, and
+    /// keeps the rest for `next`; the text of the parts that follow is cut by
+    /// `output.first_chars`, or not at all when that key is `0`.
+    fn shorten_lines(
+        &self,
+        response: Response,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+    ) -> Response {
+        let keep = usize::try_from(prepared.options.limit())
+            .unwrap_or(usize::MAX)
+            .saturating_add(1);
+        let part = match u64::from(prepared.config.config().output.first_chars) {
+            0 => u64::MAX,
+            chars => chars,
+        };
+        self.cut_text(response, prepared, program, part, |text| {
+            let end = text
+                .match_indices('\n')
+                .map(|(index, _)| index)
+                .nth(keep.saturating_sub(1))?;
+            Some((text[..end].to_owned(), text[end + 1..].to_owned()))
+        })
     }
 
     /// Cuts the text of a response that is longer than `output.first_chars`
@@ -1672,22 +1732,47 @@ impl Engine {
     /// cannot be kept.
     fn shorten(
         &self,
-        mut response: Response,
+        response: Response,
         prepared: &Prepared,
         program: Option<&ProgramRef>,
     ) -> Response {
-        let config = prepared.config.config();
-        let first = u64::from(config.output.first_chars);
-        let Some(rendered) = response.rendered.as_mut() else {
+        let first = u64::from(prepared.config.config().output.first_chars);
+        let Some(rendered) = response.rendered.as_ref() else {
             return response;
         };
         let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
         if first == 0 || total <= whole_limit(first) {
             return response;
         }
+        self.cut_text(response, prepared, program, first, |text| {
+            let mut rest = text.to_owned();
+            let (head, _) = split_text(&mut rest, first);
+            Some((head, rest))
+        })
+    }
+
+    /// Cuts the text of a response in two with `split`, which returns the
+    /// part to give and the rest, and keeps the rest for `next` in parts of
+    /// `part` characters. The text is given whole when `split` finds nothing
+    /// to cut or the rest cannot be kept.
+    fn cut_text(
+        &self,
+        mut response: Response,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+        part: u64,
+        split: impl FnOnce(&str) -> Option<(String, String)>,
+    ) -> Response {
+        let config = prepared.config.config();
+        let Some(rendered) = response.rendered.as_mut() else {
+            return response;
+        };
+        let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
         let lines = rendered.text.lines().count();
-        let mut rest = rendered.text.clone();
-        let (head, consumed) = split_text(&mut rest, first);
+        let Some((head, rest)) = split(&rendered.text) else {
+            return response;
+        };
+        let consumed = total.saturating_sub(u64::try_from(rest.chars().count()).unwrap_or(0));
         let after = response
             .report
             .continuation
@@ -1705,7 +1790,7 @@ impl Engine {
         let registration = Registration {
             program: program.and_then(|program| program.text.clone()),
             session: self.continuation_session(prepared),
-            part: first,
+            part,
             options: serde_json::to_value(&prepared.options).ok(),
         };
         if let Ok(continuation) = self.inner.continuations.register(
@@ -1721,8 +1806,8 @@ impl Engine {
         response
     }
 
-    /// File that receives the full result: `save_to`, else a new file in
-    /// `output.results_dir` when that key is set.
+    /// File that receives the full, unshortened result: `save_to`, else a new
+    /// file in `output.results_dir` when that key is set.
     fn result_path(&self, prepared: &Prepared) -> Option<String> {
         if let Some(path) = &prepared.options.save_to {
             return Some(path.clone());
@@ -1820,6 +1905,8 @@ impl Engine {
             config,
             options,
             asked_max_chars: request.options.max_chars.is_some(),
+            asked_limit: request.options.limit.is_some(),
+            asked_save_to: request.options.save_to.is_some(),
             session,
             timeout,
             elevation: None,
@@ -3240,6 +3327,141 @@ mod tests {
                 "{kind} reads bulk data and is given in parts"
             );
         }
+    }
+
+    /// Response of a `read` of a whole file whose text has a header line and
+    /// `lines` lines of `width` characters each.
+    fn read_response(options: &RequestOptions, lines: usize, width: usize) -> Response {
+        let mut response = respond_with(&Report::new(ReportStatus::Ok, "read"), options);
+        let mut text = String::from("read  matched 1 · shown 1");
+        for number in 0..lines {
+            text.push('\n');
+            text.push_str(&format!("{number:0width$}"));
+        }
+        response.rendered.as_mut().expect("a text").text = text;
+        response
+    }
+
+    fn fitted(engine: &Engine, response: Response, request: &Request) -> Response {
+        let prepared = engine.prepare(request).unwrap();
+        let program = ProgramRef::of(&json!(["read"]), Some("read \"/a/f\"".to_owned()));
+        engine.fit_text(response, None, &prepared, Some(&program))
+    }
+
+    fn text_of(response: &Response) -> &str {
+        &response.rendered.as_ref().unwrap().text
+    }
+
+    #[test]
+    fn a_read_of_a_normal_file_is_given_whole_by_default() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        assert_eq!(
+            nurt_contracts::config::OutputConfig::default().first_chars,
+            100_000
+        );
+        let request = Request::program("read \"/a/f\"");
+        // 52 lines of 60 characters: 3 kB, six times the old first part.
+        let response = read_response(&request.options, 52, 60);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        assert!(given.report.continuation.is_none());
+        // 1500 lines of 100 characters: 150 kB, a file that is given in parts.
+        let response = read_response(&request.options, 1500, 100);
+        let given = fitted(&engine, response, &request);
+        let continuation = given.report.continuation.as_ref().expect("a continuation");
+        assert!(continuation.shown <= 100_000, "{}", continuation.shown);
+        assert!(text_of(&given).contains("next part: next"));
+    }
+
+    #[test]
+    fn an_explicit_max_chars_of_zero_gives_the_whole_text_of_a_huge_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.max_chars = Some(0);
+        let response = read_response(&request.options, 5000, 100);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        assert!(given.report.continuation.is_none());
+    }
+
+    #[test]
+    fn the_limit_of_a_read_is_the_most_lines_of_its_text() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.limit = Some(10);
+        let response = read_response(&request.options, 30, 20);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        let (head, summary) = text_of(&given).rsplit_once('\n').unwrap();
+        // The header line, ten lines and the summary line.
+        assert_eq!(head.lines().count(), 11);
+        assert_eq!(head, whole.lines().take(11).collect::<Vec<_>>().join("\n"));
+        assert!(summary.contains("11 of 31 lines"), "{summary}");
+        let continuation = given.report.continuation.as_ref().expect("a continuation");
+        assert_eq!(continuation.unit, ContinuationUnit::Chars);
+        let total = u64::try_from(whole.chars().count()).unwrap();
+        assert_eq!(
+            continuation.shown + u64::try_from(continuation.remaining).unwrap(),
+            total
+        );
+        // A limit that the call did not give does not cut the lines.
+        let plain = Request::program("read \"/a/f\"");
+        let response = read_response(&plain.options, 80, 20);
+        let given = fitted(&engine, response, &plain);
+        assert_eq!(text_of(&given).lines().count(), 81);
+        // Nor does a text that has no more lines than the limit.
+        let response = read_response(&request.options, 10, 20);
+        let given = fitted(&engine, response, &request);
+        assert!(given.report.continuation.is_none());
+        assert_eq!(text_of(&given).lines().count(), 11);
+    }
+
+    #[test]
+    fn a_text_is_not_cut_when_the_call_names_a_file_for_the_result() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.save_to = Some(temp.path().join("r.json").to_string_lossy().into_owned());
+        let response = read_response(&request.options, 5000, 100);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        assert!(given.report.continuation.is_none());
+    }
+
+    #[test]
+    fn a_save_to_of_the_call_is_written_even_without_items() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let file = temp.path().join("facts.json");
+        let mut request = Request::program("remove");
+        request.options.save_to = Some(file.to_string_lossy().into_owned());
+        let prepared = engine.prepare(&request).unwrap();
+        let response = engine.finish(removal(0), &prepared, None, Duration::ZERO);
+        assert_eq!(response.report.result_file.as_deref(), file.to_str());
+        let saved: Report = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(saved.kind, "remove");
+    }
+
+    #[test]
+    fn the_saved_result_is_whole_when_the_page_and_the_text_are_cut() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine_with("[output]\nfirst_chars = 30\n", &temp.path().join("state"));
+        let file = temp.path().join("all.json");
+        let mut request = Request::program("remove");
+        request.options.limit = Some(5);
+        request.options.save_to = Some(file.to_string_lossy().into_owned());
+        let prepared = engine.prepare(&request).unwrap();
+        let response = engine.finish(removal(40), &prepared, None, Duration::ZERO);
+        assert_eq!(response.report.result_file.as_deref(), file.to_str());
+        let saved: Report = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(saved.changes.len(), 40);
+        assert_eq!(saved.next_cursor, None);
     }
 }
 
