@@ -1132,6 +1132,8 @@ Effect of an operation on a repository.
 | `checkpoint` | text | no | Checkpoint created by the operation. |
 | `checkpoint_before` | text | no | Checkpoint saved before a restore or a switch. |
 | `state_token` | text | no | Hash of the repository state for the `expect_state` parameter of a later call. |
+| `next_step` | text | no | Command that continues the work after this operation. |
+| `conflicts_left` | int | no | Number of paths that still have conflicts after the operation. |
 
 #### GitCounts
 
@@ -1535,6 +1537,18 @@ Conflict left by a merge.
 | `base` | text | no | Object identifier of the base. |
 | `ours` | text | no | Object identifier of the current side. |
 | `theirs` | text | no | Object identifier of the other side. |
+| `hunks` | list<object [`GitConflictHunk`](#gitconflicthunk)> | no | Conflicting hunks of the file with their sides; present when `git.resolve` lists a file whose conflict markers can be read. |
+
+#### GitConflictHunk
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `number` | int | yes | Number of the hunk among the conflicts of the file, from 1. |
+| `start` | int | yes | Line of the opening marker, from 1. |
+| `end` | int | yes | Line of the closing marker, from 1. |
+| `ours` | text | yes | Content of the current side. |
+| `theirs` | text | yes | Content of the other side. |
+| `base` | text | no | Content of the common ancestor; present when the markers carry it. |
 
 ### git_trash_entry
 

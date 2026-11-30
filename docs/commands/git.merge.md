@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.merge. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.3, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.merge
@@ -49,6 +49,16 @@ holds stages 1, 2 and 3 of each conflicting path, and the state files
 written in the format of Git, so Git can conclude the merge as well. The
 call then fails with `E_GIT_CONFLICT` and `effect_applied: true`; the
 `effect.git` record lists the conflicts.
+
+A stopped merge is settled in three steps. `git.resolve action: list` reads
+the conflicts: for each file the hunks between the markers with the lines of
+the markers and the text of the sides `ours`, `theirs` and `base`.
+`git.resolve action: resolve` keeps a side per hunk, a side for the whole
+file or a text of your own, and stages the file when no hunk is left; one
+`undo` takes the resolution back. The report of the last resolution gives
+the number of conflicts that are left and the next call:
+`git.merge action: continue` when none is left. Editing the markers by hand
+and staging the file with `git.stage` leads to the same state.
 
 `action: continue` concludes a stopped merge with a commit of the index. It
 requires every conflict to be resolved and staged. The message is the
@@ -125,6 +135,16 @@ git.stage "/home/user/project" action: add paths: ["/home/user/project/src/main.
 git.merge "/home/user/project" action: continue
 ```
 
+Resolve the conflicts of a stopped merge without editing the markers: read
+the hunks, keep the current side of the first hunk and the other side of the
+second one, then conclude the merge.
+
+```nurt example
+git.resolve "/home/user/project" action: list
+git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": "ours", "2": "theirs"}
+git.merge "/home/user/project" action: continue
+```
+
 Abort a merge that stopped with conflicts.
 
 ```nurt example
@@ -135,7 +155,7 @@ git.merge "/home/user/project" action: abort
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_GIT_CONFLICT` | The merge stopped with conflicts (`effect_applied: true`), or the index has unresolved paths (`unmerged_paths`). | Resolve the files, stage them and run `action: continue`, or run `action: abort`. |
+| `E_GIT_CONFLICT` | The merge stopped with conflicts (`effect_applied: true`), or the index has unresolved paths (`unmerged_paths`). | List the conflicts with `git.resolve "<repo>" action: list`, resolve the files with `git.resolve` (or stage them), and run `action: continue`; or run `action: abort`. |
 | `E_GIT_DIRTY` | Staged changes (`staged_changes`), local changes (`local_changes`) or untracked files are in the way. | Commit or stash the changes: `git.stash "<repo>" action: push`. |
 | `E_GIT_IN_PROGRESS` | Another operation is in progress, or no merge is stopped for `continue` and `abort` (`no_merge_in_progress`). | Conclude or abort the operation in progress. |
 | `E_GIT_NON_FAST_FORWARD` | `fast_forward: only` and the histories diverged (`not_possible`), or the histories are unrelated (`unrelated_histories`). | Merge with `fast_forward: auto`, or rebase onto the branch. |
@@ -145,8 +165,8 @@ git.merge "/home/user/project" action: abort
 
 ## Related
 
-`git.status`, `git.stage`, `git.commit`, `git.rebase`, `git.pull`,
-`git.stash`, `undo`.
+`git.status`, `git.resolve`, `git.stage`, `git.commit`, `git.rebase`,
+`git.pull`, `git.stash`, `undo`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
