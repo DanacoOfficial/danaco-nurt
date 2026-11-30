@@ -102,10 +102,19 @@ summary = "Document to change."
 | `exclusive_group` | identyfikator | nie | parametry o tej samej nazwie grupy wzajemnie się wykluczają (sekcja 6) |
 | `waits` | bool | nie | wartość tego parametru większa od domyślnej albo wartość `forever` oznacza etap `waits: true` w drzewie powiązanym (`run wait:` powyżej `3s`, `jobs wait:` powyżej `0s`) |
 | `secret` | bool | nie | wartość jest poufna (poświadczenia w adresie lub nagłówku); jest maskowana w dzienniku, w raporcie i w drukowanym drzewie powiązanym |
+| `shape` | tabela `{ value, output }` | nie | z tą wartością parametru polecenie zwraca rekordy rodzajów z `output`, czyli podzbioru wyjścia polecenia (`git.show hunks` z `false` zwraca same rewizje); błąd dotyczący pola, które ma tylko ta postać, niesie jako `fix` program z parametrem ustawionym na `value` |
+| `report_default` | bool | nie | wartość domyślna tego parametru decyduje o skutku polecenia zmieniającego (`write mode`, `run cwd`, `copy on_conflict`); gdy wywołanie nie podaje parametru, raport tekstowy o szczegółowości `normal` nazywa go w wierszu `defaulted mode=create` |
 
 Domyślna wartość w postaci gołego słowa (`asc`, `auto`) jest jedną z `values`;
 słowo `all` jest też akceptowane dla parametrów, których typ zawiera `range`
 (cały zakres).
+
+Operację polecenia z kilkoma operacjami wybiera parametr `action: enum(…)`, a
+parametr `bool` o nazwie operacji, taki jak `create` w `git.switch` i `set`, jest
+flagą („twórz, gdy brakuje”), która nigdy nie wybiera operacji. Parametr, który
+wybierał operację swoją obecnością, zanim pojawiło się `action` (`create`,
+`rename`, `delete` i `purge` w `git.branch`, `delete` w `git.tag`), nadal jest
+przyjmowany, a jego streszczenie zaczyna się od „Previous form of action: …”.
 
 ## 2. Parametry wywołania nie są parametrami poleceń {#2-call-parameters-are-not-command-parameters}
 
@@ -125,6 +134,7 @@ polecenia i nigdy nie są wymieniane w plikach katalogu.
 | `diff` | `enum(none\|stat\|unified) = unified` | postać różnic w raporcie zmiany |
 | `diff_context` | `int = 3` | wiersze kontekstu różnic |
 | `max_chars` | `int = 0` (bez limitu) | limit pojedynczego pola tekstowego wyniku; skrócone pola niosą `truncated: true` |
+| `budget_chars` | `int = 0` (bez limitu) | limit tekstu całej odpowiedzi: dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się notatką wskazującą plik z pełnym wynikiem i kontynuację; `format: json` nie jest obcinany |
 | `save_to` | `path` | zapisanie pełnego wyniku do pliku (UTF-8) zamiast jego zwrócenia |
 | `timeout` | `duration = 120s` | limit czasu całego programu (`run timeout:` ogranicza jeden program) |
 | `session` | `text` | identyfikator sesji zapisywany w dzienniku |

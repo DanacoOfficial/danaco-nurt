@@ -165,6 +165,7 @@ proponuje usunięcie blokady jako poprawkę.
 | [`git.stash`](../commands/git.stash.md) | odłożenie zmian na bok |
 | [`git.merge`](../commands/git.merge.md) | scalenie historii |
 | [`git.rebase`](../commands/git.rebase.md) | odtworzenie rewizji |
+| [`git.resolve`](../commands/git.resolve.md) | konflikty zatrzymanego scalenia lub przebazowania |
 | [`git.push`](../commands/git.push.md) | wysłanie do zdalnego repozytorium |
 | [`git.pull`](../commands/git.pull.md) | pobranie i zintegrowanie |
 

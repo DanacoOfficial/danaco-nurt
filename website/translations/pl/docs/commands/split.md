@@ -29,6 +29,13 @@ otrzymują `null`. Bez `names` komórki mają nazwy `c1`, `c2` i tak dalej. Wier
 zachowuje `path` oraz numer wiersza `no` swojego wiersza. Etap jest leniwy i
 zachowuje nagłówek strumienia.
 
+Komórki są adresowane bezpośrednio w kolejnych etapach: `group role`,
+`select id role` i `filter role == "admin"` odczytują komórkę `role`, a zapis
+`cells.role` nadal działa. Gdy wiersz ma pole i komórkę o tej samej nazwie,
+pierwszeństwo ma pole; polami wiersza są `path`, `no` i `table`. Nazwa, która nie
+jest ani polem, ani komórką, kończy się błędem `E_UNKNOWN_FIELD`, a błąd wymienia
+pola razem z komórkami.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
@@ -69,6 +76,18 @@ Podział kolumn rozdzielonych białymi znakami:
 
 ```nurt example
 lines "/home/user/table.txt" |> split /\s+/ names: ["user", "shell"]
+```
+
+Zliczenie użytkowników każdej powłoki z odczytem kolumny po jej nazwie:
+
+```nurt example
+lines "/home/user/table.txt" |> split /\s+/ names: ["user", "shell"] |> group shell
+```
+
+Zachowanie dwóch nazwanych kolumn wierszy spełniających warunek:
+
+```nurt example
+lines "/home/user/data.csv" |> skip 1 |> split "," names: ["id", "name", "role"] |> filter role == "admin" |> select id name
 ```
 
 ## Błędy {#errors}

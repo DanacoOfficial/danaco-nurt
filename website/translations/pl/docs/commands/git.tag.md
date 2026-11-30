@@ -18,11 +18,19 @@ git.tag <repo> [name: value]...
 
 ## Opis {#description}
 
-Bez `name` i `delete` polecenie wyświetla znaczniki w kolejności
+`action` wybiera operację: `list` (domyślnie), `create` albo `delete`; `name` jest
+znacznikiem do utworzenia lub usunięcia. Bez `action` operację nadal wybierają
+poprzednie postaci: samo `name` tworzy znacznik, a `delete: "x"` usuwa go tak jak
+`action: delete name: "x"`. Wywołanie podające obie postaci jest przyjmowane, gdy
+znaczą to samo, a kończy się błędem `E_ARG` z problemem `param_conflict`, gdy
+wybierają różne działania albo wskazują różne znaczniki. `action: list` z `name`
+lub `delete` kończy się również błędem `param_conflict`.
+
+Z `action: list` polecenie wyświetla znaczniki w kolejności
 `git tag --list`. Znacznik opisany raportuje swojego autora znacznika, czas,
 komunikat i obiekt, na który wskazuje; znacznik lekki raportuje tylko swój cel.
 
-`name` tworzy `refs/tags/<name>` na `revision`. Bez `message` znacznik jest
+`action: create` (albo samo `name`) tworzy `refs/tags/<name>` na `revision`. Bez `message` znacznik jest
 lekki. Przy `message` najpierw zapisywany jest obiekt znacznika opisanego;
 komunikat jest czyszczony tak, jak czyści go `git tag -m` (usunięte końcowe białe
 znaki, zwinięte ciągi pustych wierszy, usunięte początkowe i końcowe puste
@@ -42,7 +50,7 @@ tworzony w procesie, a `gpg.ssh.program` i podobne klucze nie są uruchamiane.
 Znacznik podpisany wymaga komunikatu; znacznik bez komunikatu pozostaje lekki
 i niepodpisany.
 
-`delete` usuwa odwołanie znacznika, z jego pliku luźnego i z `packed-refs`;
+`action: delete` usuwa odwołanie znacznika, z jego pliku luźnego i z `packed-refs`;
 obiekt znacznika pozostaje w bazie obiektów.
 
 Dziennik odwołań znacznika jest zapisywany tylko wtedy, gdy `core.logAllRefUpdates`
@@ -54,11 +62,12 @@ z `git tag`.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
-| `name` | `text` | brak | Nazwa znacznika do utworzenia. |
+| `action` | `enum(list\|create\|delete)` | `list` | Operacja na znacznikach; bez action name tworzy znacznik, a poprzednia postać delete go usuwa. |
+| `name` | `text` | brak | Nazwa znacznika do utworzenia albo, z action: delete, do usunięcia. |
 | `revision` | `text` | `"HEAD"` | Rewizja, na którą wskazuje nowy znacznik. |
 | `message` | `text` | brak | Komunikat znacznika opisanego. |
 | `sign` | `bool` | ustawienie tag.gpgSign z konfiguracji repozytorium | Tworzy podpisany znacznik opisany kluczem podpisującym z konfiguracji repozytorium. |
-| `delete` | `text` | brak | Znacznik do usunięcia. |
+| `delete` | `text` | brak | Poprzednia postać action: delete z name; znacznik do usunięcia. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -79,8 +88,9 @@ z `git tag`.
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
-| `name` | `local` | `reversible` | Obowiązuje, gdy podano name; tworzy znacznik. |
-| `delete` | `local` | `reversible` | Obowiązuje, gdy podano delete. |
+| `create` | `local` | `reversible` | Obowiązuje z action: create. |
+| `name` | `local` | `reversible` | Obowiązuje, gdy podano name bez action; tworzy znacznik. |
+| `delete` | `local` | `reversible` | Obowiązuje z action: delete albo z poprzednią postacią delete. |
 
 ## Przykłady {#examples}
 
@@ -112,7 +122,19 @@ Utwórz podpisany znacznik opisany.
 git.tag "/home/user/repo" name: "v1.3.1" message: "Release 1.3.1" sign: true
 ```
 
+Utwórz znacznik z jawnym działaniem.
+
+```nurt example
+git.tag "/home/user/repo" action: create name: "build-418"
+```
+
 Usuń znacznik.
+
+```nurt example
+git.tag "/home/user/repo" action: delete name: "build-417"
+```
+
+Poprzednia postać tego samego usunięcia, nadal przyjmowana.
 
 ```nurt example
 git.tag "/home/user/repo" delete: "build-417"
@@ -122,13 +144,13 @@ git.tag "/home/user/repo" delete: "build-417"
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_GIT_REF` | Nazwa jest nieprawidłowa (`invalid_name`), znacznik istnieje (`exists`) albo nie istnieje (`missing`). | `git.tag "/home/user/repo" delete: "v1.3.0"` |
+| `E_GIT_REF` | Nazwa jest nieprawidłowa (`invalid_name`), znacznik istnieje (`exists`) albo nie istnieje (`missing`). | `git.tag "/home/user/repo" action: delete name: "v1.3.0"` |
 | `E_GIT_REVISION` | Nie można rozwiązać `revision`. | `git.log "/home/user/repo"` |
 | `E_GIT_SIGN` | Znacznik jest podpisywany, a klucz jest niedostępny (`signer_unavailable`) albo podpisywanie się nie powiodło. | Skonfiguruj `user.signingKey` albo przekaż `sign: false` |
-| `E_MISSING_PARAM` | `sign: true` bez `message` (`missing_message`). | Dodaj `message` |
+| `E_MISSING_PARAM` | `sign: true` bez `message` (`missing_message`) albo `action: create` lub `delete` bez `name` (`missing_name`). | Dodaj `message` albo `name` |
 | `E_GIT_LOCKED` | Istnieje blokada odwołania. | Zaczekaj na inny proces albo usuń nieaktualną blokadę |
 | `E_STALE` | Odwołanie zmieniło się między planowaniem a zapisem. | Uruchom polecenie ponownie |
-| `E_ARG` | Podano jednocześnie `name` i `delete` (`param_conflict`). | Przekaż jeden z nich |
+| `E_ARG` | Podano jednocześnie `name` i `delete` bez `action` albo `action` przeczy `name` lub `delete` (`param_conflict`). | Przekaż `action` z `name` |
 
 ## Powiązane {#related}
 

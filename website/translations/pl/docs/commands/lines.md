@@ -26,6 +26,12 @@ odczytuje pliki z rekordów wejściowych `entry` oraz tekst z rekordów
 wejściowych `content`; wpisy katalogów są pomijane, a pliki binarne są
 pomijane i zliczane (uwaga `binary_skipped`).
 
+Tekst odpowiedzi ma kolumny `no` i `text`, a ścieżka pliku jest podana raz nad
+tabelą (`path  /srv/app/notes.txt`); wiersze kilku plików zachowują kolumnę
+`path`. Pozostałe pola rekordu `line` (`line_ending`, `etag`, `start`, `end`,
+`encoding`) są częścią rekordu w formacie `json`, a w tekście pojawiają się przy
+`verbosity: detailed` albo gdy parametr wywołania `fields` je wymienia.
+
 Wiersz kończy się znakiem przesunięcia wiersza (line feed), który może być
 poprzedzony znakiem powrotu karetki; tekst ze znakami powrotu karetki i bez
 przesunięcia wiersza jest dzielony na znakach powrotu karetki. Ostatni wiersz

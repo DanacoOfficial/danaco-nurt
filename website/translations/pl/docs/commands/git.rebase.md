@@ -47,6 +47,16 @@ zawierają konflikty i krok (`done`, `total`). Rewizja, której wynik nadpisałb
 nieśledzony plik, zatrzymuje przebazowanie w ten sam sposób z błędem `E_GIT_DIRTY`
 (`untracked_overwritten`); rewizja pozostaje pierwsza na liście zadań.
 
+Zatrzymane przebazowanie jest rozstrzygane w kolejności: konflikt, odczyt,
+rozstrzygnięcie, kontynuacja. `git.resolve action: list` odczytuje konflikty
+zatrzymanej rewizji wraz z fragmentami między znacznikami, ich wierszami i
+tekstem obu stron (`ours` jest dotychczas odbudowaną gałęzią, `theirs`
+odtwarzaną rewizją). `git.resolve action: resolve` zachowuje jedną stronę dla
+fragmentu, jedną stronę dla całego pliku albo własny tekst i dodaje plik do
+indeksu, gdy nie zostaje żaden fragment. Raport ostatniego rozstrzygnięcia podaje
+liczbę pozostałych konfliktów i następne wywołanie, `git.rebase action: continue`,
+gdy żaden nie zostaje. Każde rozstrzygnięcie jest jednym krokiem `undo`.
+
 `action: continue` zatwierdza rozwiązany indeks z autorem i komunikatem
 zatrzymanej rewizji, bez sekcji `# Conflicts:`, i odtwarza pozostałe rewizje.
 Każdy konflikt musi być rozwiązany i dodany do indeksu, a drzewo robocze nie może
@@ -114,6 +124,15 @@ git.stage "/home/user/project" action: add paths: ["/home/user/project/src/main.
 git.rebase "/home/user/project" action: continue
 ```
 
+Rozstrzygnij konflikt zatrzymanego przebazowania bez edycji znaczników: odczytaj
+fragmenty, weź stronę odtwarzanej rewizji w całym pliku, a następnie kontynuuj.
+
+```nurt example
+git.resolve "/home/user/project" action: list
+git.resolve "/home/user/project" action: resolve path: "src/main.rs" take: theirs
+git.rebase "/home/user/project" action: continue
+```
+
 Odrzuć rewizję, na której zatrzymało się przebazowanie.
 
 ```nurt example
@@ -130,7 +149,7 @@ git.rebase "/home/user/project" action: abort
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_GIT_CONFLICT` | Przebazowanie zatrzymało się z konfliktami (`effect_applied: true`) albo indeks zawiera nierozwiązane ścieżki (`unmerged_paths`). | Rozwiąż pliki, dodaj je do indeksu i uruchom `action: continue` albo uruchom `action: skip` lub `action: abort`. |
+| `E_GIT_CONFLICT` | Przebazowanie zatrzymało się z konfliktami (`effect_applied: true`) albo indeks zawiera nierozwiązane ścieżki (`unmerged_paths`). | Wyświetl konflikty przez `git.resolve "<repo>" action: list`, rozwiąż pliki przez `git.resolve` (albo dodaj je do indeksu) i uruchom `action: continue` albo uruchom `action: skip` lub `action: abort`. |
 | `E_GIT_DIRTY` | Zmiany dodane do indeksu (`staged_changes`), zmiany niedodane (`unstaged_changes`) lub nieśledzone pliki stojące na drodze (`untracked_overwritten`); przy `effect_applied: true` przebazowanie zatrzymało się na rewizji. | Zatwierdź zmiany lub odłóż je w schowku: `git.stash "<repo>" action: push`; przenieś nieśledzone pliki. |
 | `E_GIT_IN_PROGRESS` | W toku jest inna operacja albo żadne przebazowanie nie jest zatrzymane dla `continue`, `skip` i `abort` (`no_rebase_in_progress`). | Zakończ lub przerwij operację w toku. |
 | `E_GIT_REVISION` | `onto` nie wskazuje żadnej rewizji. | Podaj istniejącą gałąź, znacznik lub rewizję. |
@@ -142,5 +161,5 @@ git.rebase "/home/user/project" action: abort
 
 ## Powiązane {#related}
 
-`git.merge`, `git.pull`, `git.status`, `git.stage`, `git.stash`,
-`git.log`, `undo`.
+`git.merge`, `git.pull`, `git.status`, `git.resolve`, `git.stage`,
+`git.stash`, `git.log`, `undo`.

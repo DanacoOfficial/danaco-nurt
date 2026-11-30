@@ -159,7 +159,10 @@ Na terminalu sesja oferuje historię przechowywaną w katalogu stanu, uzupełnia
 | `jobs` | Wymień zadania. |
 | `fg [id]` | Poczekaj na zadanie i pokaż jego wynik; najnowsze zadanie bez `id`. |
 | `kill [id]` | Anuluj zadanie; najnowsze zadanie bez `id`. |
+| `cd [directory]` | Ustaw katalog jako katalog bazowy sesji; bez katalogu wypisz katalog bazowy. |
 | `exit`, `quit` | Zakończ sesję. |
+
+Na terminalu sesja ma katalog bazowy: katalog, z którego uruchomiono program. Znak zachęty go pokazuje, `nurt /srv/app>`, a każdy program wpisany w sesji jest uruchamiany z nim jako parametrem wywołania `base`, więc ścieżka względna, taka jak `list "."` lub `read "src/main.rs"`, jest rozwiązywana względem niego. Tekst odpowiedzi nie wymienia tych rozwiązań jako poprawek; jego rekordy podają ścieżki bezwzględne. `cd` go zmienia; katalog względny jest brany poniżej bieżącego, a `.` i `..` są rozwiązywane. Katalog bazowy jest wyłącznie stanem sesji: język nie ma katalogu bieżącego, dziennik zapisuje ścieżki bezwzględne, a wywołanie poza sesją (`nurt 'list "."'`, skrypt, serwer MCP) nadal wymaga ścieżki bezwzględnej lub `base`. Wejście niebędące terminalem nie ma katalogu bazowego, dopóki `cd` go nie ustawi.
 
 Ctrl-C w trakcie działania programu anuluje go i wraca do znaku zachęty; program zgłasza `E_CANCELLED`, a sesja trwa dalej. Ctrl-C przy znaku zachęty odrzuca wiersz; Ctrl-D kończy sesję. Kodem wyjścia jest kod ostatnio uruchomionego programu.
 

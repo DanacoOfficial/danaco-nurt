@@ -99,6 +99,19 @@ search "fn main" "/home/user/app/src/main.rs" |> insert "// Entry point of the p
 ] }
 ```
 
+Wstaw wiersz przed wierszem 1 kilku plików w jednym wywołaniu:
+
+```nurt example
+insert "// Part of the parser." in: ["/home/user/app/src/a.rs", "/home/user/app/src/b.rs"] line: 1 position: before
+```
+
+```json fs-before
+{ "format": "nurt-fs-snapshot/1", "entries": [
+  { "path": "/home/user/app/src/a.rs", "type": "file", "content_utf8": "fn a() {}\n" },
+  { "path": "/home/user/app/src/b.rs", "type": "file", "content_utf8": "fn b() {}\n" }
+] }
+```
+
 Dopisz wiersz na końcu pliku:
 
 ```nurt example
@@ -129,7 +142,7 @@ find "/home/user/app/src" glob: "*.rs" |> insert "// Part of the parser." positi
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_OUT_OF_RANGE` | wiersz leży poza plikiem | podaj wiersz od 1 do liczby wierszy |
-| `E_MISSING_PARAM` | postać źródłowa nie ma `in` | wskaż plik parametrem `in` |
+| `E_MISSING_PARAM` | postać źródłowa nie ma `in` albo ma pustą listę | wskaż pliki parametrem `in` |
 | `E_STALE` | plik zmienił się od odczytu albo nie ma znacznika `if_match` | odczytaj plik ponownie i powtórz zmianę |
 | `E_BINARY` | plik jest binarny | wstawiaj tylko do plików tekstowych |
 | `E_ENCODING` | kodowanie pliku nie może przedstawić tekstu | najpierw przekonwertuj plik poleceniem `convert` |

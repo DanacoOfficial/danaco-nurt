@@ -45,6 +45,28 @@ Parametr wywołania `verbosity` wybiera `quiet`, `normal` lub `detailed`. `limit
 
 Operacja z 200 lub większą liczbą celów jest operacją masową. Opis pokazuje rozszerzenia, pierwszy i ostatni cel oraz nietypowe skutki, a pełna lista jest dostępna przez kursor.
 
+## Duże zmiany wymagają zatwierdzenia {#large-changes-need-approval}
+
+Program, który tylko czyta, zwraca swój wynik. Zmiana, która pozostaje poniżej progów, jest stosowana i zgłaszana. Zmiany, które razem osiągają `scope.approve_targets` celów (domyślnie 5000) lub `scope.approve_bytes` bajtów (domyślnie `10gib`) w jednym programie lub skrypcie, nie są stosowane: skutek, który doprowadza sumę do progu, zostaje zatrzymany, a raport ma stan `planned`, wymienia zaplanowane zmiany tego skutku tak jak podgląd i zawiera błąd `E_APPROVAL_REQUIRED` z problemem `approval_required`. Ten skutek niczego nie zmienia, a dziennik nie otrzymuje dla niego wpisu. Aby go zastosować, powtórz ten sam program z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `erase` nie podlega tej kontroli i prosi o własne potwierdzenie błędem `E_CONFIRM`.
+
+Rozmiar nie jest jedyną przyczyną zatwierdzenia. Nurt utrzymuje strefę wolną: projekt (`base` wywołania, katalog pliku `.nurt.toml`, `scope.project_roots` użytkownika), katalogi z `scope.free_dirs` i katalog tymczasowy hosta. Wewnątrz niej program działa bez zatwierdzenia poniżej progów. Zapis, usunięcie lub przeniesienie poza nią (katalog systemowy, katalog domowy poza projektem, inny wolumin), polecenie, któremu katalog przypisuje skutek zewnętrzny lub nieodwracalny (`git.push`, `journal.purge`, `package.install`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru. Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `needs approval (zone: approval): external effect; irreversible effect`, a jego `fix` powtarza ten sam program. `scope.zones = false` pozostawia tylko progi; plik projektu nie może zmienić `scope.zones` ani `scope.free_dirs`.
+
+Błąd mówi, jak powtórzyć program z zatwierdzeniem: ustaw dla wywołania zmienną środowiskową `NURT_APPROVE` na `1`. `0` dla któregokolwiek progu wyłącza tę kontrolę, a progi nie są kluczami pliku projektu, więc projekt nie może ich obniżyć. Wywołanie z `preview: true` nigdy nie jest zatrzymywane.
+
+Liczba obejmuje pliki i katalogi pod usuwanym katalogiem, gdy zmiana je zgłasza, a rozmiar celu jest większą z wartości jego rozmiaru przed zmianą i po niej. Kontrola obejmuje zmiany, które zapisuje dziennik; nie obejmuje działań, których `undo` nie może odwrócić.
+
+## Miejsce przed zapisem {#space-before-a-write}
+
+Przed pierwszą zmianą skutku Nurt sumuje bajty, które jego zmiany dodają na każdym woluminie, i porównuje sumę z wolnym miejscem woluminu, po uwzględnieniu limitu konta, gdy `space.quota_aware` ma wartość `true`. Zapis, który się nie mieści, kończy się błędem `E_NO_SPACE`, zanim cokolwiek się zmieni; błąd wskazuje wolumin i pierwszy cel oraz podaje liczby w `details`: `needed`, `available` i `missing`, w bajtach.
+
+Zapis, który się mieści, ale pozostawia mniej wolnego miejsca niż `space.warn_below` (domyślnie `1gib`; `0` wyłącza notatkę), jest stosowany, a raport zawiera notatkę `low_space` o wadze `warning`, która pozostaje przy szczegółowości `quiet`. Operację może zatrzymać tylko miejsce na sam zapis; miejsce na poprzednią zawartość w dzienniku nigdy jej nie zatrzymuje: bez niego operacja jest wykonywana i oznaczana jako nieodwracalna.
+
+Kontrola obejmuje polecenia, które znają rozmiar tego, co zapisują, zanim to zapiszą: `write`, `edit`, `patch`, `convert`, `copy` (nie klon blokowy), `move` między woluminami, `archive.extract` oraz polecenia notatników. `compress`, `decompress`, `archive.create`, `download` i `git.clone` zapisują ilość zależną od kompresji lub strony zdalnej, więc nie są sprawdzane.
+
+Suma liczy przyrost każdego pliku (rozmiar po zmianie minus rozmiar przed nią), więc nadpisanie pliku wymaga tylko różnicy, a usunięcie lub zmniejszenie pliku niczego nie dodaje. Polecenie, które nie deklaruje rozmiaru swojego wyniku, nie jest sprawdzane; zapis sam zgłasza wtedy pełny wolumin.
+
+Miejsce, którego [dziennik](journal.md) potrzebuje na zachowanie poprzedniej zawartości, nigdy nie powoduje odmowy. Gdy go brakuje, operacja jest wykonywana, a raport zawiera opisany tam alarm.
+
 ## Błędy {#errors}
 
 Błąd ma stały kod. [Kody błędów](../../spec/errors.md) wymieniają kody, etap zgłaszający każdy z nich oraz status interfejsu C.

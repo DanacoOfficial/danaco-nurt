@@ -44,6 +44,16 @@ zapisywane w formacie Git, więc Git również może zakończyć scalanie.
 Wywołanie kończy się wówczas błędem `E_GIT_CONFLICT` i `effect_applied: true`;
 rekord `effect.git` wymienia konflikty.
 
+Zatrzymane scalanie jest rozstrzygane w trzech krokach. `git.resolve action: list`
+odczytuje konflikty: dla każdego pliku fragmenty między znacznikami wraz z
+wierszami znaczników i tekstem stron `ours`, `theirs` i `base`.
+`git.resolve action: resolve` zachowuje jedną stronę dla fragmentu, jedną stronę
+dla całego pliku albo własny tekst i dodaje plik do poczekalni, gdy nie zostaje
+żaden fragment; jedno `undo` cofa rozstrzygnięcie. Raport ostatniego
+rozstrzygnięcia podaje liczbę pozostałych konfliktów i następne wywołanie:
+`git.merge action: continue`, gdy żaden nie zostaje. Ręczna edycja znaczników i
+dodanie pliku do poczekalni przez `git.stage` prowadzi do tego samego stanu.
+
 `action: continue` kończy zatrzymane scalanie rewizją z indeksu. Wymaga, aby
 każdy konflikt został rozwiązany i dodany do poczekalni. Komunikatem jest
 przygotowany `MERGE_MSG` bez wierszy komentarza albo `message`, gdy podano.
@@ -120,6 +130,16 @@ git.stage "/home/user/project" action: add paths: ["/home/user/project/src/main.
 git.merge "/home/user/project" action: continue
 ```
 
+Rozstrzygnięcie konfliktów zatrzymanego scalania bez edycji znaczników: odczytanie
+fragmentów, zachowanie bieżącej strony pierwszego fragmentu i drugiej strony
+drugiego fragmentu, a następnie zakończenie scalania.
+
+```nurt example
+git.resolve "/home/user/project" action: list
+git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": "ours", "2": "theirs"}
+git.merge "/home/user/project" action: continue
+```
+
 Przerwanie scalania, które zatrzymało się z konfliktami.
 
 ```nurt example
@@ -130,7 +150,7 @@ git.merge "/home/user/project" action: abort
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_GIT_CONFLICT` | Scalanie zatrzymało się z konfliktami (`effect_applied: true`) albo indeks ma nierozwiązane ścieżki (`unmerged_paths`). | Rozwiąż pliki, dodaj je do poczekalni i uruchom `action: continue` albo uruchom `action: abort`. |
+| `E_GIT_CONFLICT` | Scalanie zatrzymało się z konfliktami (`effect_applied: true`) albo indeks ma nierozwiązane ścieżki (`unmerged_paths`). | Wyświetl konflikty przez `git.resolve "<repo>" action: list`, rozwiąż pliki przez `git.resolve` (albo dodaj je do poczekalni) i uruchom `action: continue`; albo uruchom `action: abort`. |
 | `E_GIT_DIRTY` | Na drodze stoją zmiany w poczekalni (`staged_changes`), zmiany lokalne (`local_changes`) lub pliki nieśledzone. | Zapisz zmiany w rewizji lub odłóż je do schowka: `git.stash "<repo>" action: push`. |
 | `E_GIT_IN_PROGRESS` | Trwa inna operacja albo żadne scalanie nie jest zatrzymane dla `continue` i `abort` (`no_merge_in_progress`). | Zakończ lub przerwij trwającą operację. |
 | `E_GIT_NON_FAST_FORWARD` | `fast_forward: only`, a historie się rozeszły (`not_possible`), albo historie są niepowiązane (`unrelated_histories`). | Scal z `fast_forward: auto` albo wykonaj rebase na gałąź. |
@@ -140,5 +160,5 @@ git.merge "/home/user/project" action: abort
 
 ## Powiązane {#related}
 
-`git.status`, `git.stage`, `git.commit`, `git.rebase`, `git.pull`,
-`git.stash`, `undo`.
+`git.status`, `git.resolve`, `git.stage`, `git.commit`, `git.rebase`,
+`git.pull`, `git.stash`, `undo`.

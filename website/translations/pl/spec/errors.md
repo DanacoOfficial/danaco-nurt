@@ -35,8 +35,20 @@ Błąd jest składnikiem `error` raportu skutku. Składniki inne niż `code` i `
 | `candidates` | lista obiektów | Uszeregowane gotowe programy: `rank`, `ref` (identyfikator dla `accept`), `program`, `why`. |
 | `next_steps` | lista tekstów | Dalsze wywołania kończące zadanie, na przykład części podzielonego programu. |
 | `effect_applied` | bool | Skutek programu jest w świecie mimo błędu, jak po nieudanej asercji w etapie `5a` lub scaleniu z konfliktami; nieobecne, gdy fałsz. |
-| `details` | obiekt | Dane właściwe dla kodu, na przykład `path`, `os_error`, `holders` używanego pliku, `partial_read` nieudanego etapu, `released` elementy częściowego wpisu dziennika. |
-| `cause` | obiekt | Błąd, który spowodował ten błąd, w tej samej postaci. |
+| `details` | obiekt | Dane właściwe dla kodu, na przykład `path`, `os_error`, `holders` używanego pliku, `partial_read` nieudanego etapu, `released` elementy częściowego wpisu dziennika. Błąd dotyczący postaci wywołania polecenia (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`), którego `help` nazywa polecenie, zawiera `usage`: sygnaturę polecenia w jednym wierszu, z parametrami pozycyjnymi i każdym parametrem nazwanym. Parametry nazwane mają swoje wartości domyślne lub wartości (`order:asc|desc`), gdy wiersz ma co najwyżej 300 znaków, w przeciwnym razie same nazwy (`glob: mode:`). |
+| `cause` | obiekt | Błąd, który spowodował ten błąd, w tej samej postaci. `cause` błędu `E_ROLLED_BACK` jest całym błędem sprawdzenia, bez skracania: dla sprawdzenia, które uruchomiło program i sprawdziło jego kod zakończenia, jest to `E_ASSERT` z `details.exec`. |
+
+`details.exec` błędu `E_ASSERT` z warunkiem `exit_code`, gdy rekord, który zawiódł, jest wynikiem uruchomienia (`exec`): dowody niepowodzenia, aby nie było potrzebne drugie wywołanie.
+
+| Pole | Typ | Znaczenie |
+|---|---|---|
+| `command` | lista tekstów | Argumenty uruchomienia. |
+| `exit_code` | int lub null | Kod zakończenia uruchomienia; null dla uruchomienia zakończonego sygnałem lub limitem. |
+| `diagnostics` | obiekt | Tylko gdy wyjście pochodziło ze znanego narzędzia: `tool`, `errors`, `warnings` (liczby wszystkich) oraz `first`, pierwsze najwyżej 10 różnych błędów (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `tail` | lista tekstów | Ostatnie najwyżej 10 wierszy wyjścia (standardowe wyjście, a potem standardowe wyjście błędów), każdy najwyżej 200 znaków. |
+| `output_file` | tekst | Plik z całym wyjściem; nieobecny, gdy uruchomienie niczego nie zachowało. |
+
+Tekst raportu zapisuje je jako wiersze `exec <tool>: N errors, M warnings`, `exec error <file>:<line>:<col>  <code>  <message>` dla każdego wymienionego błędu (najwyżej 10), `exec tail <line>` dla każdego z ostatnich 5 wierszy, gdy nie rozpoznano narzędzia, oraz `exec full <file>`.
 
 ## Etapy {#stages}
 
@@ -166,11 +178,39 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_GIT_CONFIG` | 2, 4, 5 | `NURT_OK` | Konfiguracja repozytorium jest nieprawidłowa: wartości nie można sparsować lub brakuje wymaganego klucza. |
 | `E_INTERNAL` | 0, 1, 2, 3, 4, 5, 5a, 6, 7 | `NURT_E_INTERNAL` | Błąd wewnętrzny; raport jest kompletny do tego miejsca. |
 
+## Odmowy wskazują dalszą drogę {#refusals-carry-a-way-forward}
+
+Każda odmowa silnika zawiera `fix`, jeden lub więcej programów gotowych do ponownego wysłania, albo `expected`, wartości, które miejsce przyjmuje. Wywołujący nigdy nie potrzebuje drugiego wywołania, aby dowiedzieć się, jak kontynuować. Reguły, według których budowana jest dalsza droga, są stałe i nie używają szacowania:
+
+- `E_EXISTS`: `fix` zawiera ten sam program z `mode: overwrite` (`on_conflict: overwrite` dla polecenia, które ma ten parametr) oraz, dla `write`, program z `mode: append`.
+- `E_NOT_FOUND`: dla zapisu, którego katalogu nadrzędnego brakuje, `fix` zawiera ten sam program z `parents: true`. Dla ścieżki, której ostatni istniejący katalog zawiera wpis o podobnej nazwie, `fix` zawiera program z tym wpisem. Nazwa jest podobna, gdy jej odległość edycyjna od zapisanej wynosi najwyżej 2, przy porównaniu obu małymi literami; z kilku wpisów brany jest najbliższy, a wpisy w tej samej odległości są porządkowane według nazwy; wpis, którego odległość nie jest mniejsza niż długość zapisanej nazwy, nie jest oferowany. Gdy żaden wpis nie jest podobny, odmowa nie ma `fix` i podaje brakującą ścieżkę.
+- `E_MISSING_PARAM` dla wyliczenia: `fix` zawiera jeden program z najbezpieczniejszą wartością, a `expected` wymienia pozostałe wartości. Najbezpieczniejszą wartością jest ta, która tylko czyta, w przeciwnym razie ta, którą można cofnąć, w przeciwnym razie ta, którą można cofnąć, gdy poprzednia zawartość została zachowana, według `effects` polecenia w katalogu (wartość bez wpisu ma skutek polecenia); z równych wartości pierwsza jest ta, która nie nazywa operacji niszczącej (`delete`, `overwrite`, `replace`, `force`, `hard`, `reset`), a następnie pierwsza w kolejności katalogu.
+- `E_UNKNOWN_PARAM` dla opcji wywołania: parametr żądania (`limit`, `max_chars`, `save_to`, `cursor`, `format`, `verbosity`, `diff`, `diff_context`, `language`, `base`, `accept`) zapisany w programie, którego polecenie nie ma parametru o tej nazwie, jest odrzucany z komunikatem, że jest opcją wywołania; `details.call_option` go nazywa, a `fix` zawiera program bez niego.
+- `E_UNKNOWN_FIELD`: `expected` wymienia pola rekordów tego miejsca. Gdy parametr polecenia, które wytworzyło rekordy, wybiera inną postać rekordów, która ma to pole (`git.show` z `hunks: false` ma `subject`), `fix` zawiera program z tym parametrem, a `details.shape` nazywa parametr i jego wartość.
+
+Program z `fix` jest kompletny i w wariancie A, więc jest wysyłany bez zmian.
+
+## Parametry, które przyjęły wartość domyślną {#parameters-that-took-their-default}
+
+Program, który coś zmienia i nie podaje parametru, którego wartość domyślna decyduje o skutku, ma tę wartość zgłoszoną: raport tekstowy przy szczegółowości `normal` ma wiersz `defaulted mode=auto` dla `write` bez `mode` oraz `defaulted cwd=/srv/app` dla `run` bez `cwd`. Lista jest składnikiem `defaulted` raportu (`command`, `param`, `value`). Parametry tego rodzaju są w katalogu oznaczone `report_default`. Program, który tylko czyta, nie ma takiego wiersza, a szczegółowość `quiet` go pomija.
+
+## Błędy przed pierwszą zmianą: miejsce {#errors-before-the-first-change-space}
+
+Zanim otworzy się transakcja skutku, wykonawca sumuje dla każdego woluminu bajty, które dodają zaplanowane zmiany (`size_after` minus `size_before` zmiany, która tworzy, zmienia lub rozszerza plik; zmiana bez `size_after` niczego nie dodaje), i porównuje sumę z miejscem, które wolumin oferuje kontu (`available`, ograniczonym pozostałym limitem, gdy `space.quota_aware` ma wartość `true`). Gdy suma jest większa, odpowiedzią jest `E_NO_SPACE` w etapie 5, a nic nie jest zmieniane. `details` zawiera `volume` (punkt montażu), `path` (pierwszy cel na woluminie), `needed`, `available` i `missing` (`needed` − `available`), wszystkie rozmiary w bajtach. Zmiana nazwy pliku na inny wolumin (`move` między woluminami) dodaje jego `size_after` do woluminu docelowego. Wolumin, którego nie można zidentyfikować lub zmierzyć, nie zatrzymuje skutku. Kontrola odrzuca tylko zapis, który się nie mieści; miejsce, którego dziennik potrzebuje na zachowanie poprzedniej zawartości, nigdy nie jest powodem odmowy ani zatrzymania operacji (operacja, której poprzedniej zawartości nie można zachować, jest wykonywana i oznaczana jako nieodwracalna). Zapis, który się mieści, ale pozostawia mniej wolnego miejsca niż `space.warn_below`, jest stosowany, a raport zawiera notatkę `low_space`.
+
+Objęte są polecenia, które deklarują `size_after` w swoim planie: `write`, `edit`, `patch`, `convert`, `copy` (kopia, która zapisuje zawartość; klon blokowy nie deklaruje niczego), `move` między woluminami, `archive.extract` oraz polecenia notatników. Polecenie, którego rozmiaru wyjścia nie można ustalić przed zapisem, nie deklaruje niczego i nie jest sprawdzane: `compress`, `decompress`, `archive.create` (rozmiar zależy od kompresji), `download` (rozmiar jest znany po pobraniu) i `git.clone`.
+
+Wolne miejsce potrzebne dziennikowi na zachowanie poprzedniej zawartości nie jest powodem odmowy: operacja jest wykonywana, a raport zawiera alarm dziennika.
+
 ## Błędy poprawiania {#errors-of-the-correction}
 
 Błędnie zapisana nazwa polecenia, które zmienia system plików lub stan zdalny albo uruchamia program (`remvoe "/srv/a.txt"`), nigdy nie jest poprawiana samoczynnie. Odpowiedzią jest `E_AMBIGUOUS` w etapie 1; nic nie jest uruchamiane, a pierwszy z `candidates` jest programem z poprawnie zapisaną nazwą, gotowym do ponownego wysłania lub zaakceptowania przez `accept`. Błędnie zapisana nazwa polecenia, które tylko czyta, jest poprawiana, a program jest uruchamiany, podobnie jak nazwy zapisane inną wielkością liter lub synonimem.
 
-Tekst z sekwencją ucieczki, której język nie ma (`"\d+"`, `"C:\proj\data"`), jest odczytywany według swojego miejsca. W miejscu wyrażenia regularnego jest tym wyrażeniem (`search "\d+" "/srv"` działa jako `search /\d+/ "/srv"`), a tekst zapisany jako ścieżka systemu Windows (`"C:\temp\new"`) w miejscu ścieżki jest tą ścieżką z odwrotnymi ukośnikami jako separatorami. Te odczytania są prawdopodobne: w programie, który czyta, są stosowane i pokazywane, a w programie, który coś zmienia, odpowiedzią jest `E_AMBIGUOUS` z poprawionym programem. W każdym innym miejscu nieznana sekwencja ucieczki to `E_ESCAPE` w etapie 0, a `fix` wymienia cały program z tekstem zapisanym jako tekst surowy (`r"\d"`) oraz, dla ścieżki systemu Windows, z `/`.
+Gołe słowo w miejscu typu tekst (`help run`, reguła `L25`) jest odczytywane jako tekst z jego znaków. W programie, który tylko czyta, program jest uruchamiany, a raport nazywa poprawkę (`corrected: help "run"`). W programie, który coś zmienia, odpowiedzią jest `E_AMBIGUOUS` z poprawionym programem, jak dla każdej prawdopodobnej poprawki.
+
+Klucz `correction.auto_accept` (`none` lub `case_only`, domyślnie `none`) pozwala jednemu rodzajowi programu niejednoznacznego wykonać się bez `accept`. Z `case_only` błąd `E_AMBIGUOUS`, którego jedyny kandydat różni się od programu wyłącznie wielkością liter nazw poleceń i niczym więcej, jest wykonywany jako ten kandydat; raport nazywa poprawkę (reguła `L03`) i program, który został uruchomiony. Z `none` program nie jest uruchamiany, a kandydat jest oferowany jak dotąd.
+
+Tekst z sekwencją ucieczki, której język nie ma (`"\d+"`, `"C:\proj\data"`), jest odczytywany według swojego miejsca. W miejscu wyrażenia regularnego jest tym wyrażeniem (`search "\d+" "/srv"` działa jako `search /\d+/ "/srv"`), a tekst zapisany jako ścieżka systemu Windows (`"C:\temp\new"`) w miejscu ścieżki jest tą ścieżką z odwrotnymi ukośnikami jako separatorami. Tekst jest zapisany jako ścieżka systemu Windows, gdy zaczyna się od litery dysku i `:\`, od `\\`, od `.\` albo od `..\`; w hoście z systemem Windows każdy tekst w miejscu ścieżki, który zawiera odwrotny ukośnik, jest odczytywany w ten sposób, więc `read "src\a.txt"` nie wymaga podwojonych odwrotnych ukośników. Tekst, w którym wszystkie odwrotne ukośniki są poprawnymi sekwencjami ucieczki (`"C:\\proj\\a.txt"`), jest odczytywany jak dotąd, a `\u` niepołączone z `{` (`"C:\users"`) jest sekwencją ucieczki, której język nie ma, a nie błędną sekwencją Unicode; `\u{…}` z nieprawidłową wartością pozostaje wszędzie `E_ESCAPE`. Te odczytania są prawdopodobne: w programie, który czyta, są stosowane i pokazywane, a w programie, który coś zmienia, odpowiedzią jest `E_AMBIGUOUS` z poprawionym programem. W każdym innym miejscu nieznana sekwencja ucieczki to `E_ESCAPE` w etapie 0, a `fix` wymienia cały program z tekstem zapisanym jako tekst surowy (`r"\d"`) oraz, dla ścieżki systemu Windows, z `/`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
