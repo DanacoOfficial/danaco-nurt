@@ -25,7 +25,7 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::envelope::Privilege;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::kinds::Category;
+use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamSpec, ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
 
@@ -66,6 +66,7 @@ const REGEX_MODE: &str = "regex";
 
 /// Largest length of a chain of parameters whose default is another
 /// parameter.
+
 const MAX_DERIVATION_DEPTH: usize = 4;
 
 /// A bound stage with the facts the pipeline needs to assign its phase.
@@ -527,6 +528,7 @@ impl<'a> Binder<'a> {
         } else {
             format!("write `{}:`", param.name)
         };
+        let values = param.ty.enum_values();
         let mut error = BindError::new(
             ErrorCode::MissingParam,
             format!(
@@ -535,15 +537,23 @@ impl<'a> Binder<'a> {
             ),
         )
         .at(stage.span)
-        .expected(std::slice::from_ref(&param.name))
         .help(spec.name.clone());
-        for value in param.ty.enum_values().into_iter().take(EXPECTED_LIMIT) {
-            if let Some(program) = self.program_with(&param.name, value) {
-                error = error.fix(program);
-            }
+        let Some(safest) = safest_value(spec, &values) else {
+            return error.expected(std::slice::from_ref(&param.name));
+        };
+        let others: Vec<String> = values
+            .iter()
+            .filter(|value| **value != safest)
+            .take(EXPECTED_LIMIT)
+            .map(|value| (*value).to_owned())
+            .collect();
+        error = error.expected(&others);
+        if let Some(program) = self.program_with(&param.name, safest) {
+            error = error.fix(program);
         }
         error
     }
+
 }
 
 fn assign_named<'s>(
@@ -941,6 +951,57 @@ fn missing_group(stage: &Stage, spec: &StageSpec, group: &str, members: &[&str])
     .help(spec.name.clone())
 }
 
+/// Words that mark an enumeration value as one that destroys or replaces
+/// data; such a value is never the one a `fix` proposes while another exists.
+const DESTRUCTIVE_WORDS: [&str; 14] = [
+    "delete",
+    "remove",
+    "overwrite",
+    "replace",
+    "force",
+    "hard",
+    "yes",
+    "purge",
+    "reset",
+    "wipe",
+    "kill",
+    "destroy",
+    "drop",
+    "erase",
+];
+
+/// The value of an enumeration that a `fix` proposes: the one that changes
+/// nothing, or else the one that is least destructive.
+///
+/// The order is the risk that the catalog declares for the value (an entry of
+/// `effects` for the value, or the effect and reversibility of the command),
+/// then whether the value names a destructive operation, then the order of
+/// the values in the catalog.
+fn safest_value<'v>(spec: &StageSpec, values: &[&'v str]) -> Option<&'v str> {
+    values.iter().copied().min_by_key(|value| {
+        let destructive = DESTRUCTIVE_WORDS.iter().any(|word| value.contains(word));
+        (value_risk(spec, value), destructive)
+    })
+}
+
+/// Risk of an action of a command, from 0 for one that only reads to 3 for
+/// one that cannot be undone.
+fn value_risk(spec: &StageSpec, value: &str) -> u8 {
+    let (effect, reversibility) = spec
+        .effects
+        .iter()
+        .find(|action| action.action == value)
+        .map_or((spec.effect, spec.reversibility), |action| {
+            (action.effect, action.reversibility)
+        });
+    match (effect, reversibility) {
+        (EffectKind::Read, _) | (_, Reversibility::Read) => 0,
+        (_, Reversibility::Reversible) => 1,
+        (_, Reversibility::ReversibleIfPreserved) => 2,
+        _ => 3,
+    }
+}
+
 fn given_twice(spec: &StageSpec, name: &str, arg: &Arg) -> BindError {
     BindError::new(
         ErrorCode::Arity,
@@ -988,10 +1049,10 @@ fn unknown_param(spec: &StageSpec, accepted: &Accepted<'_>, name: &str, arg: &Ar
         format!("`{}` has no parameter `{name}`", spec.name)
     };
     BindError::new(ErrorCode::UnknownParam, message)
-    .at(arg.span)
-    .found(name.to_owned())
-    .expected(&accepted.nearest(name))
-    .help(spec.name.clone())
+        .at(arg.span)
+        .found(name.to_owned())
+        .expected(&accepted.nearest(name))
+        .help(spec.name.clone())
 }
 
 fn too_many(
