@@ -849,7 +849,9 @@ fn previews_the_remote_and_the_mode() {
     let plan = stage
         .plan(&scenario.args(&[]), StageInput::none(), &test_ctx())
         .unwrap();
-    assert_eq!(plan.irreversible[0].reason, Irreversible::RemoteRefUpdated);
+    // Whether the remote references change is known after the transfer only,
+    // so the plan does not mark the effect irreversible.
+    assert!(plan.irreversible.is_empty());
     let preview = Effect::try_from(plan.preview[0].clone()).unwrap();
     assert_eq!(preview.status, EffectStatus::Planned);
     assert_eq!(preview.action.as_deref(), Some("rebase"));

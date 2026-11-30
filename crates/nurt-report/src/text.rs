@@ -14,7 +14,9 @@
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
 use nurt_contracts::record::Change;
-use nurt_contracts::report::{Correction, RecordsPage, Report, ReportStatus, Severity, Verdict};
+use nurt_contracts::report::{
+    Correction, Notable, NotableEntry, RecordsPage, Report, ReportStatus, Severity, Verdict,
+};
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
@@ -109,10 +111,8 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         return out.finish(options.width, options.color);
     }
     let verdict = headline::verdict_of(report);
-    out.styled(
-        headline::line(report, options.verbosity == Verbosity::Quiet),
-        verdict_style(verdict),
-    );
+    let first = headline::line(report, options.verbosity == Verbosity::Quiet);
+    out.styled(first.clone(), verdict_style(verdict));
     cause(&mut out, report, verdict, options);
     job_block(&mut out, report, options);
     records(&mut out, report, options);
@@ -121,7 +121,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     bulk(&mut out, report);
     if options.verbosity != Verbosity::Quiet {
         exec_output(&mut out, report, &shaped.folded, options, base);
-        exec_place(&mut out, report);
+        exec_place(&mut out, report, options.verbosity);
     }
     corrections(&mut out, report, options.verbosity);
     defaults(&mut out, report, options.verbosity);
@@ -135,7 +135,8 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
             out.plain(format!("{label}  {}", single_line(&record_text(record))));
         }
     }
-    notable(&mut out, report, base);
+    let changed = !report.changes.is_empty() || !shaped.folded.is_empty();
+    notable(&mut out, report, base, options.verbosity, &first, changed);
     irreversible(&mut out, report, base);
     if let Some(path) = &report.result_file {
         out.plain(single_line(&format!("result file {path}")));
@@ -158,20 +159,18 @@ fn verdict_style(verdict: Verdict) -> Style {
 
 /// Writes the cause of a failure right below the first line: the error, or at
 /// the verbosity `quiet` the first errors or the last lines of a run that did
-/// not succeed. The error repeats nothing that the first line carries.
+/// not succeed. The first line of an `ERROR` states the code, the place, the
+/// message and the way out of the error, so the lines below it are the other
+/// facts of the error and its causes; the error of a `DECISION` keeps its own
+/// line, because the first line of a decision does not carry the message.
 fn cause(out: &mut Lines, report: &Report, verdict: Verdict, options: &RenderOptions) {
     if let Some(error) = &report.error {
-        let data = error.data();
-        let used = if verdict != Verdict::Error {
-            ""
-        } else if !data.fix.is_empty() {
-            "fix"
-        } else if !data.next_steps.is_empty() {
-            "next"
+        if verdict == Verdict::Error {
+            let (_, used) = headline::error_summary(error);
+            error_lines(out, error, "", false, &used);
         } else {
-            ""
-        };
-        error_lines(out, error, "", "error", used);
+            error_lines(out, error, "", true, &[]);
+        }
         return;
     }
     if options.verbosity != Verbosity::Quiet {
@@ -237,11 +236,20 @@ fn exec_output(
     run_changes(out, report, folded, exec, base);
 }
 
-/// Writes where a run happened and how much it wrote.
-fn exec_place(out: &mut Lines, report: &Report) {
+/// Writes where a run happened and how much it wrote. The place (`cwd`,
+/// `command`, `decoded`, `pid`) and the sizes of the streams are facts of the
+/// verbosity `detailed`; at `normal` the sizes are written only when the text
+/// leaves lines of the output out and no digest says how many there are.
+fn exec_place(out: &mut Lines, report: &Report, verbosity: Verbosity) {
     let Some(exec) = &report.exec else {
         return;
     };
+    if verbosity != Verbosity::Detailed {
+        if output_cut(exec, true) && digest_shown(exec, true).is_none() {
+            out.plain(sizes_line(exec));
+        }
+        return;
+    }
     let mut place = Vec::new();
     if let Some(cwd) = field_str(exec, "cwd") {
         place.push(format!("cwd {}", single_line(cwd)));
@@ -257,13 +265,16 @@ fn exec_place(out: &mut Lines, report: &Report) {
         place.push(format!("pid {pid}"));
     }
     out.plain(place.join("   "));
-    out.plain(
-        [
-            stream_summary(exec, "stdout", true),
-            stream_summary(exec, "stderr", false),
-        ]
-        .join(SEPARATOR),
-    );
+    out.plain(sizes_line(exec));
+}
+
+/// The line with the lines and the bytes of the two streams of a run.
+fn sizes_line(exec: &Record) -> String {
+    [
+        stream_summary(exec, "stdout", true),
+        stream_summary(exec, "stderr", false),
+    ]
+    .join(SEPARATOR)
 }
 
 /// How much of a stream of output the text shows.
@@ -279,35 +290,96 @@ enum Cut {
 
 /// Writes what a run (a record `exec`, or a record `job` of a finished job)
 /// has to tell below its first lines: the verdict of a known tool, that is
-/// the counters and the first errors, and the output. The output is cut to
-/// its last 5 lines when the record has a verdict, and with a run that
-/// succeeded and has a `digest` it is the digest and the file with the full
-/// output instead. A record without `diagnostics` and `digest` is written
-/// as it was before they existed. `trim` is false at the verbosity
-/// `detailed`, which cuts nothing.
+/// the counters and the first errors, and the output of each stream. The
+/// output is written whenever the record holds it; it is cut to its last 5
+/// lines when the record has a verdict (`diagnostics`, or a `digest` of a run
+/// that succeeded), else to its first and last 10 lines when it is longer than
+/// 20 lines. The line `digest` follows the output only when lines of it are
+/// left out. `trim` is false at the verbosity `detailed`, which cuts nothing.
 fn run_result(out: &mut Lines, record: &Record, trim: bool) {
-    let diagnostics = Diagnostics::of(record);
-    if let Some(found) = &diagnostics {
-        for line in verdict::lines(found, INDENT, MAX_ENTRIES) {
+    if let Some(found) = Diagnostics::of(record) {
+        for line in verdict::lines(&found, INDENT, MAX_ENTRIES) {
             out.plain(single_line(&line));
         }
     }
-    let digest = verdict::digest_of(record).filter(|_| trim && headline::succeeded(record));
-    if let Some(digest) = digest {
-        out.plain(single_line(&format!("digest {digest}")));
-        if let Some(file) = field_str(record, "output_file") {
-            out.plain(single_line(&format!("full: {file}")));
-        }
-        return;
+    let how = cut_of(record, trim);
+    let both = ["stdout", "stderr"]
+        .iter()
+        .all(|stream| field_str(record, stream).is_some_and(|text| !text.is_empty()));
+    for stream in ["stdout", "stderr"] {
+        output_block(out, record, stream, how, both);
     }
-    let cut = match (trim, diagnostics.is_some()) {
+    if let Some(digest) = digest_shown(record, trim) {
+        out.plain(single_line(&format!("digest {digest}")));
+    }
+}
+
+/// How much of the output of a record the text shows.
+fn cut_of(record: &Record, trim: bool) -> Cut {
+    let verdict = Diagnostics::of(record).is_some()
+        || (verdict::digest_of(record).is_some() && headline::succeeded(record));
+    match (trim, verdict) {
         (false, _) => Cut::Whole,
         (true, true) => Cut::Tail,
         (true, false) => Cut::HeadTail,
-    };
-    for stream in ["stdout", "stderr"] {
-        output_block(out, record, stream, cut);
     }
+}
+
+/// The digest of a run that succeeded, when the text leaves lines of its
+/// output out: it then says how much the run wrote. When the text shows all
+/// the output the digest says nothing that the first line and the output do
+/// not say.
+fn digest_shown(record: &Record, trim: bool) -> Option<&str> {
+    verdict::digest_of(record)
+        .filter(|_| trim && headline::succeeded(record) && output_cut(record, trim))
+}
+
+/// Lines of a stream that the run left out of its record: what `shown` says
+/// about the stream, else the lines that the stream counts and the record does
+/// not hold.
+fn left_out(record: &Record, stream: &str) -> u64 {
+    fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
+        match value {
+            Value::Map(fields) => fields.get(name),
+            Value::Record(record) => record.get(name),
+            _ => None,
+        }
+    }
+    let reported = record
+        .get("shown")
+        .and_then(|shown| member(shown, stream))
+        .and_then(|shown| member(shown, "omitted_lines"))
+        .and_then(Value::as_int);
+    if let Some(omitted) = reported {
+        return u64::try_from(omitted).unwrap_or(0);
+    }
+    let held = field_str(record, stream).map_or(0, |text| text.lines().count() as u64);
+    field_u64(record, &format!("{stream}_lines"))
+        .unwrap_or(0)
+        .saturating_sub(held)
+}
+
+/// Whether the text leaves lines of a stream out: the run left some out of its
+/// record, or the text cuts the lines that the record holds.
+fn stream_cut(record: &Record, stream: &str, how: Cut) -> bool {
+    let Some(text) = field_str(record, stream).filter(|text| !text.is_empty()) else {
+        return false;
+    };
+    let held = text.lines().count();
+    let by_text = match how {
+        Cut::Whole => false,
+        Cut::HeadTail => held > OUTPUT_HEAD_LINES + OUTPUT_TAIL_LINES,
+        Cut::Tail => held > TAIL_LINES,
+    };
+    by_text || left_out(record, stream) > 0
+}
+
+/// Whether the text leaves lines of the output of a run out.
+fn output_cut(record: &Record, trim: bool) -> bool {
+    let how = cut_of(record, trim);
+    ["stdout", "stderr"]
+        .iter()
+        .any(|stream| stream_cut(record, stream, how))
 }
 
 fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
@@ -320,36 +392,21 @@ fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
     text
 }
 
-fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut) {
+/// Writes the output of one stream: its lines, below a caption when the text
+/// leaves lines out (the caption then says how many are shown and where the
+/// rest is) or when the other stream has output too.
+fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut, both: bool) {
     let Some(text) = field_str(exec, stream).filter(|text| !text.is_empty()) else {
         return;
     };
     let lines: Vec<&str> = text.lines().collect();
-    let cut = match how {
+    let by_text = match how {
         Cut::Whole => false,
         Cut::HeadTail => lines.len() > OUTPUT_HEAD_LINES + OUTPUT_TAIL_LINES,
         Cut::Tail => lines.len() > TAIL_LINES,
     };
-    let mut caption = match (cut, how) {
-        (true, Cut::Tail) => format!("{stream} tail {TAIL_LINES}"),
-        (true, _) => format!("{stream} head {OUTPUT_HEAD_LINES} / tail {OUTPUT_TAIL_LINES}"),
-        (false, _) => stream.to_owned(),
-    };
-    let stdout_empty = field_str(exec, "stdout").is_none_or(str::is_empty);
-    if stream == "stdout" || stdout_empty {
-        let mut sources = Vec::new();
-        if let Some(file) = field_str(exec, "output_file") {
-            sources.push(format!("full: {file}"));
-        }
-        if let Some(cursor) = field_str(exec, "output_cursor") {
-            sources.push(format!("next page: cursor {cursor}"));
-        }
-        if !sources.is_empty() {
-            caption.push_str(&format!(" ({})", sources.join("; ")));
-        }
-    }
-    out.plain(format!("{INDENT}{caption}"));
-    let shown: Vec<&str> = match (cut, how) {
+    let cut = stream_cut(exec, stream, how);
+    let shown: Vec<&str> = match (by_text, how) {
         (true, Cut::Tail) => lines[lines.len() - TAIL_LINES..].to_vec(),
         (true, _) => {
             let mut kept = lines[..OUTPUT_HEAD_LINES].to_vec();
@@ -357,10 +414,42 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut) {
             kept.extend_from_slice(&lines[lines.len() - OUTPUT_TAIL_LINES..]);
             kept
         }
-        (false, _) => lines,
+        (false, _) => lines.clone(),
     };
-    for line in shown {
-        out.plain(format!("{INDENT}{INDENT}{line}"));
+    if cut || both {
+        let mut caption = match (by_text, how) {
+            (true, Cut::Tail) => format!("{stream} tail {TAIL_LINES}"),
+            (true, _) => format!("{stream} head {OUTPUT_HEAD_LINES} / tail {OUTPUT_TAIL_LINES}"),
+            (false, _) if cut => {
+                let total = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
+                format!(
+                    "{stream} last {} of {total} lines",
+                    format_count(lines.len() as u64)
+                )
+            }
+            (false, _) => stream.to_owned(),
+        };
+        let stdout_empty = field_str(exec, "stdout").is_none_or(str::is_empty);
+        if cut && (stream == "stdout" || stdout_empty) {
+            let mut sources = Vec::new();
+            if let Some(file) = field_str(exec, "output_file") {
+                sources.push(format!("full: {file}"));
+            }
+            if let Some(cursor) = field_str(exec, "output_cursor") {
+                sources.push(format!("next page: cursor {cursor}"));
+            }
+            if !sources.is_empty() {
+                caption.push_str(&format!(" ({})", sources.join("; ")));
+            }
+        }
+        out.plain(format!("{INDENT}{caption}"));
+        for line in shown {
+            out.plain(format!("{INDENT}{INDENT}{line}"));
+        }
+    } else {
+        for line in shown {
+            out.plain(format!("{INDENT}{line}"));
+        }
     }
 }
 
@@ -431,9 +520,13 @@ fn marker_row(change: &Change, base: Option<&str>) -> Vec<String> {
     ]
 }
 
-/// Whether a record carries a verdict: `diagnostics` or `digest`.
+/// Whether a record carries a verdict (`diagnostics` or `digest`) or the
+/// output of the program: what the text writes with [`run_result`].
 fn has_verdict(record: &Record) -> bool {
-    Diagnostics::of(record).is_some() || verdict::digest_of(record).is_some()
+    let output = ["stdout", "stderr"]
+        .iter()
+        .any(|stream| field_str(record, stream).is_some_and(|text| !text.is_empty()));
+    output || Diagnostics::of(record).is_some() || verdict::digest_of(record).is_some()
 }
 
 fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
@@ -830,8 +923,10 @@ fn single_record(rows: &[Record], names: &[&str]) -> Option<Vec<Vec<String>>> {
 /// other fields.
 const JOB_RESULT_FIELDS: [&str; 4] = [DIAGNOSTICS_FIELD, DIGEST_FIELD, "stdout", "stderr"];
 
-/// The only row of a page of records `job` when it carries a verdict, as
-/// `jobs "j1" view: result` returns a finished job.
+/// The only row of a page of records `job` when it carries a verdict or the
+/// output of the program, as `jobs "j1" view: result` returns a finished job.
+/// The text writes the output below the first line instead of in a cell of
+/// the table.
 fn job_with_verdict(page: &RecordsPage) -> Option<&Record> {
     let [row] = page.rows.as_slice() else {
         return None;
@@ -1117,12 +1212,33 @@ fn bulk(out: &mut Lines, report: &Report) {
     }
 }
 
-fn notable(out: &mut Lines, report: &Report, base: Option<&str>) {
-    if report.notable.is_empty() {
+/// Writes the block `notable`. At the verbosities `quiet` and `normal` an
+/// entry that the first line `first` says completely is left out (see
+/// [`headline::says_entry`]), and so is the note `detection_scope` of a run
+/// that changed nothing it could observe.
+fn notable(
+    out: &mut Lines,
+    report: &Report,
+    base: Option<&str>,
+    verbosity: Verbosity,
+    first: &str,
+    changed: bool,
+) {
+    let terse = verbosity != Verbosity::Detailed;
+    let entries: Vec<&NotableEntry> = report
+        .notable
+        .iter()
+        .filter(|entry| {
+            !(terse
+                && (headline::says_entry(first, entry)
+                    || (entry.code == Notable::DetectionScope && !changed)))
+        })
+        .collect();
+    if entries.is_empty() {
         return;
     }
     out.plain("notable");
-    for entry in &report.notable {
+    for entry in entries {
         let (mark, style) = match entry.severity {
             Severity::Alert => ("!!", Some(Style::Red)),
             Severity::Warning => ("!", Some(Style::Yellow)),
@@ -1163,23 +1279,28 @@ fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>) {
     }
 }
 
-/// Writes an error and its causes. The first fact named `used` is left out:
-/// the first line of the result carries it already.
-fn error_lines(out: &mut Lines, error: &Error, indent: &str, label: &str, used: &str) {
-    out.styled(
-        single_line(&format!("{indent}{label} {}", error_head(error).join("  "))),
-        Style::Red,
-    );
-    let mut skip = !used.is_empty();
+/// Writes an error and its causes. `head` writes the line `error <code> ...`
+/// of the error; without it the facts follow the first line of the result,
+/// which says the code and the message. The first fact of each name in `used`
+/// is left out: the first line carries it already. A cause has its own line.
+fn error_lines(out: &mut Lines, error: &Error, indent: &str, head: bool, used: &[&str]) {
+    if head {
+        let label = if indent.is_empty() { "error" } else { "cause" };
+        out.styled(
+            single_line(&format!("{indent}{label} {}", error_head(error).join("  "))),
+            Style::Red,
+        );
+    }
+    let mut left: Vec<&str> = used.to_vec();
     for (name, text) in error_facts(error) {
-        if skip && name == used {
-            skip = false;
+        if let Some(at) = left.iter().position(|used| *used == name) {
+            left.remove(at);
             continue;
         }
         out.plain(single_line(&format!("{indent}{INDENT}{name} {text}")));
     }
     if let Some(cause) = &error.cause {
-        error_lines(out, cause, &format!("{indent}{INDENT}"), "cause", "");
+        error_lines(out, cause, &format!("{indent}{INDENT}"), true, &[]);
     }
 }
 

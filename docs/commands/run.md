@@ -130,15 +130,22 @@ listed. Below the verdict the text keeps only the last 5 lines of each stream
 (caption `stdout tail 5`) with the file that holds the whole output. A record
 without `diagnostics` is written as before: the first 10 and the last 10 lines
 of an output longer than 20 lines. At verbosity `detailed` nothing is cut. A
-run that exits with 0 and has a `digest` writes the line `digest <text>` and
-the line `full: <file>` instead of the last lines. The formats `markdown` and
+run that exits with 0 and has a `digest` has the last 5 lines of each stream
+in its record, and the text writes them below the first line, as it writes
+any output; the line `digest <text>` follows them only when lines are left
+out, and the stream then has the caption `stdout last N of M lines (full:
+<file>; next page: cursor <c>)`. The file and the cursor are named only when
+lines are left out. The line with `cwd`, `command`, `decoded` and `pid`, and the
+line with the sizes of the streams belong to the verbosity `detailed`; at
+`normal` the sizes are written only when lines are left out and there is no
+`digest`. The formats `markdown` and
 `compact` write the same verdict; `compact` has the lines `diagnostics` and
 `diagnostic` after the line of the record. `jobs "jN" view: result` writes the
 verdict of a finished job in the same way when the record `job` carries
 `diagnostics` and `digest`; a job without them is written as before.
 
 Verbosity `quiet` writes a run as one line, for example
-`run  ok  exit_code 0  3.2s · cargo: 0 errors, 3 warnings · full: /spool/j2-stdout.txt`:
+`OK run · exit_code 0 · 3.2s · cargo: 0 errors, 3 warnings · full: /spool/j2-stdout.txt`:
 no `cwd` and `command`, no line `targets 0`, no output. A run that did not
 succeed adds below the line the first 3 errors of a known tool, or else the
 last 5 lines of the output.

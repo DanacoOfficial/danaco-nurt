@@ -234,7 +234,9 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
     let total = whole_text.chars().count();
     assert!(total > 100, "the text is too short for the test: {total}");
 
-    let engine = engine_of(&events, "[output]\nfirst_chars = 30\n");
+    // The first part is longer than the verdict line, so that every part ends
+    // at the end of a line and the parts join with the line ending.
+    let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
     let first = engine.run(&Request::program("find /data"));
     assert_eq!(first.report.error, None);
     let continuation = first.report.continuation.clone().expect("the text is cut");
@@ -245,7 +247,7 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
         total
     );
     let (head, summary) = text_and_summary(&first);
-    assert!(head.chars().count() <= 30, "{head}");
+    assert!(head.chars().count() <= 40, "{head}");
     let summary = summary.expect("a summary line");
     assert!(
         summary.contains(&format!("of {total} chars")) && summary.ends_with("the rest: next all]"),
@@ -253,7 +255,7 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
     );
 
     let mut parts = vec![head];
-    parts.extend(rest_of_the_text(&engine, continuation.remaining, 30, 45));
+    parts.extend(rest_of_the_text(&engine, continuation.remaining, 40, 60));
     assert_eq!(parts.join("\n"), whole_text);
 }
 

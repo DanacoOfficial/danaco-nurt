@@ -13,7 +13,7 @@
 
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
-use nurt_contracts::report::{RecordsPage, Report};
+use nurt_contracts::report::{RecordsPage, Report, Verdict};
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::lies_under;
@@ -41,7 +41,15 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         options.verbosity == Verbosity::Quiet,
     ));
     if let Some(error) = &report.error {
-        blocks.push(error_block(error, "error"));
+        // The first line of an `ERROR` says the code, the place, the message
+        // and the way out, so the block holds the other facts only.
+        let block = if headline::verdict_of(report) == Verdict::Error {
+            let (_, used) = headline::error_summary(error);
+            error_block(error, "error", false, &used)
+        } else {
+            error_block(error, "error", true, &[])
+        };
+        blocks.extend(block);
     }
     if !report.corrections.is_empty() {
         blocks.push(list(report.corrections.iter().map(correction_line)));
@@ -402,16 +410,38 @@ fn row_cells(row: &Record, names: &[&str]) -> Vec<String> {
         .collect()
 }
 
-fn error_block(error: &Error, label: &str) -> String {
-    let mut text = format!("**{label} {}**", error_head(error).join(" "));
+/// Writes an error and its causes. Without `head` the block has no line
+/// `error <code> ...`, because the first line of the result says the code and
+/// the message; the first fact of each name in `used` is left out for the same
+/// reason. Returns `None` when nothing is left to write.
+fn error_block(error: &Error, label: &str, head: bool, used: &[&str]) -> Option<String> {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut left: Vec<&str> = used.to_vec();
+    let mut facts = String::new();
     for (name, value) in error_facts(error) {
-        text.push_str(&format!("\n- {name}: {value}"));
+        if let Some(at) = left.iter().position(|used| *used == name) {
+            left.remove(at);
+            continue;
+        }
+        if !facts.is_empty() {
+            facts.push('\n');
+        }
+        facts.push_str(&format!("- {name}: {value}"));
+    }
+    if head {
+        let line = format!("**{label} {}**", error_head(error).join(" "));
+        blocks.push(if facts.is_empty() {
+            line
+        } else {
+            format!("{line}\n{facts}")
+        });
+    } else if !facts.is_empty() {
+        blocks.push(facts);
     }
     if let Some(cause) = &error.cause {
-        text.push_str("\n\n");
-        text.push_str(&error_block(cause, "cause"));
+        blocks.extend(error_block(cause, "cause", true, &[]));
     }
-    text
+    (!blocks.is_empty()).then(|| blocks.join("\n\n"))
 }
 
 #[cfg(test)]
