@@ -68,6 +68,57 @@ Gdy przebieg trwa nadal po `wait`, jest kontynuowany jako zadanie, a
 polecenie zwraca rekord `job`. Przebieg testów jest zapisywany po zakończeniu
 zadania.
 
+### Postęp i szacowany czas
+
+Długi przebieg pokazuje, co zrobił, bez wywołania `jobs` i bez surowego wyjścia.
+Gdy framework działa, polecenie czyta jego wyjście i liczy testy, które się
+zakończyły. Licznik jest emitowany jako zdarzenie postępu, najwyżej raz na 2
+sekundy i tylko gdy ukończony udział zmienił się o 5 procent lub więcej (albo,
+gdy udział nie jest znany, gdy zmienił się licznik). Serwer MCP przekazuje
+zdarzenie jako powiadomienie o postępie, którego komunikatem jest jeden wiersz:
+
+```text
+41/118 tests · 2 failed · elapsed 12s · est. 30s
+```
+
+Części, których nie można ustalić, są pomijane, więc pierwszy przebieg projektu
+ma postać `41 tests · elapsed 12s`. Liczniki pochodzą z wyjścia, które framework
+zapisuje w czasie działania:
+
+| Framework | Źródło liczników |
+|---|---|
+| `cargo` | wiersze wyników `test name ... ok`, `FAILED` i `ignored` programu testowego |
+| `go` | strumień zdarzeń `go test -json`; test z podtestami liczy swoje podtesty, a nie siebie |
+| `custom`, `npm` | punkty Test Anything Protocol na najpłytszym poziomie oraz wiersze oznaczone `(pass)`, `(fail)`, `(skip)` i `(todo)` |
+| `bun`, `vitest`, `jest`, `pytest` | brak: framework zapisuje raport po zakończeniu, więc wiersz zawiera tylko upłynięty czas i oszacowanie |
+
+Żaden program uruchamiający testy nie ogłasza liczby wszystkich testów przed
+startem. Sumą jest liczba testów ostatniego przebiegu tego samego klucza, który
+zakończył się powodzeniem; jest pomijana, gdy przebieg zakończył już więcej testów.
+
+Oszacowanie `est.` jest oczekiwanym całkowitym czasem przebiegu, wziętym z historii
+wcześniejszych przebiegów: medianą czasów ostatnich 5 przebiegów zakończonych
+powodzeniem z tym samym kluczem. Kluczem są polecenie (`test.run`), framework,
+katalog projektu i zakres: cały zestaw, albo skrót `targets` i `filter`, albo
+`rerun` dla `test.failed`, albo skrót polecenia z `command`. Pierwszy przebieg
+klucza nie ma oszacowania. Przebieg, który nie zakończył się powodzeniem, nie jest
+dodawany do historii. Historią jest plik `verify/progress.json` w katalogu stanu.
+Zawiera nazwy, czasy w milisekundach i liczbę testów ostatniego przebiegu, najwyżej
+64 klucze po 5 czasów każdy, i nigdy żadnego wyjścia; klucz używany najdawniej jest
+usuwany jako pierwszy.
+
+Rekord `job`, który polecenie zwraca po upływie `wait`, zawiera postęp: `progress`
+(`done`, `total`, `passed`, `failed`, `percent`, `estimate`) oraz `progress_line`,
+ten sam wiersz ze stanem na początku:
+
+```text
+running · 41/118 tests · elapsed 12s · est. 30s
+```
+
+`jobs "<id>"` pokazuje wiersz zadania, które nadal działa, z upłyniętym czasem z tej
+chwili i licznikami ostatniego zdarzenia postępu. Zadanie zakończone nie ma
+`progress_line`.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
@@ -143,4 +194,4 @@ test.run framework: go coverage: true |> select coverage
 
 ## Powiązane {#related}
 
-`test.failed`, `test.show`, `test.list`, `run`, `jobs`.
+`test.failed`, `test.show`, `test.list`, `project.check`, `run`, `jobs`.

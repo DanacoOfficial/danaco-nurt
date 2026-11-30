@@ -61,10 +61,18 @@ dokumentem JSON o tej samej zawartości. `help "commands"` wyświetla polecenia
 wszystkich grup; `help group: "<group>"` opisuje jedną grupę.
 
 Parametr wywołania `language: pl`, albo `output.language = "pl"`, gdy wywołanie
-go nie podaje, wybiera język polski dla stałych tekstów `help` i `describe`:
-wprowadzenia, nagłówków i etykiet. Parametr wywołania ma pierwszeństwo przed
-konfiguracją. Nazwy poleceń, parametry, pola rekordów, kody błędów, streszczenia
-poleceń i przewodniki pozostają po angielsku.
+go nie podaje, wybiera język polski dla `help`; parametr wywołania ma
+pierwszeństwo przed konfiguracją. Jedna odpowiedź jest zapisana w jednym języku.
+Temat, którego cały tekst istnieje po polsku, jest w całości odpowiadany po
+polsku: przegląd, `syntax`, `corrections` oraz tematy częściowe `pipelines`,
+`let`, `paths`, `records` i `lists`. Każdy inny temat (polecenie, grupa,
+przewodnik, kod błędu, `commands` albo wyszukiwanie) nie ma polskiego tekstu
+swoich opisów, parametrów, przykładów i przewodników, więc cała odpowiedź jest
+po angielsku, razem z etykietami i nagłówkami, i zaczyna się jednym polskim
+wierszem, `Ten temat jest dostępny tylko po angielsku.`; odpowiedź JSON zawiera
+ten sam tekst w składniku `notice` oraz `en` w składniku `language`. Nazwy
+poleceń, parametry, pola rekordów i kody błędów są takie same w obu językach.
+`describe` stosuje się do `language: pl` w swoich stałych tekstach.
 
 `language: pl` ustawia także komunikaty wyniku na język polski: `message` błędu
 to polskie znaczenie jego kodu, po którym następują `found`, `expected` i
