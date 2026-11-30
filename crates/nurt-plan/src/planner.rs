@@ -555,12 +555,19 @@ impl<'a> Planner<'a> {
                 },
                 construct.span,
             ),
-            BoundStatement::Steps(construct) => (
-                ConstructShape::Steps {
-                    body: self.block(&construct.body, state)?,
-                },
-                construct.span,
-            ),
+            BoundStatement::Steps(construct) => {
+                let body = self.block(&construct.body, state)?;
+                if let Some(verify) = &construct.verify {
+                    self.verify_stage(verify)?;
+                }
+                (
+                    ConstructShape::Steps {
+                        body,
+                        verify: construct.verify.clone(),
+                    },
+                    construct.span,
+                )
+            }
             BoundStatement::Define(construct) => {
                 state
                     .functions
@@ -649,7 +656,7 @@ impl<'a> Planner<'a> {
             .require_command(&stage.name)
             .map_err(|error| with_span(error.with_stage(ExecStep::Bind), stage.span))?;
         let check = if stage.phase == Phase::Verify {
-            Some(Box::new(self.verify_pipeline(stage)?))
+            self.verify_pipeline(stage)?.map(Box::new)
         } else {
             None
         };
@@ -663,23 +670,34 @@ impl<'a> Planner<'a> {
         })
     }
 
-    fn verify_pipeline(&self, stage: &BoundStage) -> Result<PipelinePlan> {
+    /// Plan of the check pipeline of a `verify` stage; `None` when the stage
+    /// has no `check`, which the executor replaces with the project check of
+    /// the changed files.
+    fn verify_pipeline(&self, stage: &BoundStage) -> Result<Option<PipelinePlan>> {
         let check = stage
             .args
             .iter()
-            .find(|arg| arg.name == VERIFY_CHECK)
+            .find(|arg| arg.name == VERIFY_CHECK && !arg.default)
             .map(|arg| &arg.value);
         match check {
-            Some(BoundExpr::Sub { p }) => self.pipeline(p, Role::Verify, &State::default()),
-            _ => Err(with_span(
+            Some(BoundExpr::Sub { p }) => self
+                .pipeline(p, Role::Verify, &State::default())
+                .map(Some),
+            None | Some(BoundExpr::Null) => Ok(None),
+            Some(_) => Err(with_span(
                 Error::new(
-                    ErrorCode::MissingParam,
-                    "`verify` needs a pipeline for `check`",
+                    ErrorCode::Type,
+                    "`verify` takes a pipeline in parentheses for `check`",
                 )
                 .with_stage(ExecStep::Bind),
                 stage.span,
             )),
         }
+    }
+
+    /// Validates the `verify` stage that ends a `steps` block.
+    fn verify_stage(&self, stage: &BoundStage) -> Result<PlannedStage> {
+        self.stage(stage, 0)
     }
 }
 
