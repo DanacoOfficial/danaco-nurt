@@ -375,7 +375,7 @@ scn_T20() {
   case "$OUT" in *elevated*sudo* | *sudo*elevated*) ;; *) fail "the report does not state the elevation and the backend" ;; esac
   number="$(op_number)"
   [ -n "$number" ] || fail "the report has no operation number"
-  n "undo $number"
+  n --approve "undo $number"
   [ "$RC" -eq 0 ] || fail "undo of the elevated entry ended with $RC"
   [ ! -e "$target" ] || { sudo -n rm -f "$target"; fail "undo did not remove the file"; }
   ok "elevated write through sudo, entry $number undone through the backend"
@@ -388,7 +388,7 @@ scn_T21() {
   n --approve "write \"$target\" text: \"a\" mode: overwrite privilege: elevated"
   [ "$RC" -eq 0 ] || fail "elevated write into Program Files ended with $RC"
   number="$(op_number)"
-  n "undo $number"
+  n --approve "undo $number"
   [ "$RC" -eq 0 ] || fail "undo of the elevated entry ended with $RC"
   [ ! -e "$target" ] || fail "undo did not remove the file"
   ok "elevated write into Program Files with the self backend, entry $number undone"
