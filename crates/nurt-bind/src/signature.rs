@@ -82,7 +82,6 @@ const CALL_OPTIONS: [&str; 11] = [
 
 /// Largest length of a chain of parameters whose default is another
 /// parameter.
-
 const MAX_DERIVATION_DEPTH: usize = 4;
 
 /// A bound stage with the facts the pipeline needs to assign its phase.
