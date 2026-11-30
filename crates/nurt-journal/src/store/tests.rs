@@ -48,6 +48,8 @@ const NOTES: &str = "/home/user/docs/notes.txt";
 const USER_CONFIG: &str = "/home/user/.config/nurt/config.toml";
 /// Just over the built-in age limit of 30 minutes.
 const PAST_AGE_LIMIT: Duration = Duration::from_secs(31 * 60);
+/// Review interval of the journals that repeat the expiry review rarely.
+const REVIEW_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Short lock wait, so that a held entry lock fails a second taker at once.
 const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
 
@@ -935,6 +937,89 @@ fn recover_leaves_an_overdue_entry_to_a_later_pass_while_its_lock_is_held() {
     assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
     let b = env.seed("/home/user/docs/b.txt", b"b");
     assert_eq!(write(&journal, &b, b"B").op, Some(OpId(2)));
+}
+
+/// Journal that repeats the expiry review of `recover` at most once per
+/// [`REVIEW_INTERVAL`].
+fn reviewing_journal(env: &Env) -> Journal {
+    env.builder()
+        .review_interval(REVIEW_INTERVAL)
+        .build()
+        .unwrap()
+}
+
+#[test]
+fn recover_does_not_repeat_the_review_within_the_review_interval() {
+    let env = Env::new(&json!({}));
+    let journal = reviewing_journal(&env);
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    assert!(journal.recover().unwrap().expired.is_empty());
+    assert!(env.exists(&path(STATE_DIR).join_name("review-stamp.json").unwrap()));
+
+    env.clock.advance(PAST_AGE_LIMIT);
+    assert!(journal.recover().unwrap().expired.is_empty());
+    assert_eq!(env.state(1), EntryState::Committed);
+
+    env.clock.advance(REVIEW_INTERVAL);
+    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    assert!(journal.recover().unwrap().expired.is_empty());
+}
+
+#[test]
+fn recover_repeats_the_review_after_an_operation_of_the_account() {
+    let env = Env::new(&json!({}));
+    let journal = reviewing_journal(&env);
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    journal.recover().unwrap();
+    env.clock.advance(PAST_AGE_LIMIT);
+    let b = env.seed("/home/user/docs/b.txt", b"b");
+    write(&journal, &b, b"B");
+    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+}
+
+#[test]
+fn recover_repeats_the_review_after_a_reboot() {
+    let env = Env::new(&json!({}));
+    let journal = reviewing_journal(&env);
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    journal.recover().unwrap();
+    env.clock.advance(PAST_AGE_LIMIT);
+    assert!(journal.recover().unwrap().expired.is_empty());
+    env.clock.reboot(Duration::from_secs(1));
+    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+}
+
+#[test]
+fn recover_reviews_at_every_call_without_a_review_interval() {
+    let env = Env::new(&json!({}));
+    let journal = env.journal();
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    assert!(journal.recover().unwrap().expired.is_empty());
+    env.clock.advance(PAST_AGE_LIMIT);
+    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    assert!(!env.exists(&path(STATE_DIR).join_name("review-stamp.json").unwrap()));
+}
+
+#[test]
+fn sweep_does_not_consult_the_review_interval() {
+    let env = Env::new(&json!({}));
+    let journal = reviewing_journal(&env);
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    journal.recover().unwrap();
+    env.clock.advance(PAST_AGE_LIMIT);
+    let swept: Vec<OpId> = journal
+        .sweep()
+        .unwrap()
+        .expired
+        .iter()
+        .map(|entry| entry.op)
+        .collect();
+    assert_eq!(ids(&swept), [1]);
 }
 
 #[test]
