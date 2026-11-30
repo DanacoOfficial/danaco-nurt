@@ -196,6 +196,16 @@ fn script_with_changing_pipelines_keeps_source_order_and_operations_apart() {
         let lines = text.lines().filter(|line| line.ends_with(&ending)).count();
         assert_eq!(lines, 1, "{text}");
     }
+    let verdicts = text
+        .lines()
+        .filter(|line| line.starts_with("OK ") || line.starts_with("ERROR "))
+        .count();
+    assert_eq!(
+        verdicts,
+        FILES.len(),
+        "every pipeline has one result and the program has none of its own: {text}"
+    );
+    assert!(!text.contains("nothing matched"), "{text}");
 }
 
 #[test]
