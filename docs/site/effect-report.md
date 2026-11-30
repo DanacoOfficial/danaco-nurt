@@ -47,7 +47,7 @@ An operation with 200 or more targets is a bulk operation. The description shows
 
 ## Large changes need approval
 
-A program that reads only returns its result. A change that stays below the thresholds is applied and reported. A change that reaches `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) is not applied: the report has the status `planned`, lists the planned changes as a preview does, and carries the error `E_LIMIT` with the problem `approval_required`. Nothing changes and the journal gets no entry.
+A program that reads only returns its result. A change that stays below the thresholds is applied and reported. Changes that together reach `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) in one program or script are not applied: the effect that brings the sum to a threshold is stopped, and the report has the status `planned`, lists its planned changes as a preview does, and carries the error `E_APPROVAL_REQUIRED` with the problem `approval_required`. That effect changes nothing and the journal gets no entry for it. Repeat the same program with the call option `approve: true` (command line `--approve`) to apply it; `erase` is not subject to this check and asks for its own confirmation with `E_CONFIRM`.
 
 The error says how to repeat the program with an approval: set the environment variable `NURT_APPROVE` to `1` for the call. `0` for either threshold turns that check off, and the thresholds are not keys of a project file, so a project cannot lower them. A call with `preview: true` is never stopped.
 
@@ -56,6 +56,10 @@ The count includes the files and directories below a removed directory when the 
 ## Space before a write
 
 Before the first change of an effect, Nurt adds up the bytes that its changes add on each volume and compares the sum with the free space of the volume, after the quota of the account when `space.quota_aware` is `true`. A write that does not fit ends with `E_NO_SPACE` before anything changes; the error names the volume and the first target and gives the numbers in `details`: `needed`, `available` and `missing`, in bytes.
+
+A write that fits but leaves less free space than `space.warn_below` (default `1gib`; `0` turns the note off) is applied, and the report carries the note `low_space` of the severity `warning`, which stays at the verbosity `quiet`. Only the space of the write itself can stop an operation; the space for the previous content in the journal never does: without it the operation runs and is marked irreversible.
+
+The check covers the commands that know the size of what they write before they write it: `write`, `edit`, `patch`, `convert`, `copy` (not a block clone), `move` between volumes, `archive.extract` and the notebook commands. `compress`, `decompress`, `archive.create`, `download` and `git.clone` write an amount that depends on the compression or on the remote side, so they are not checked.
 
 The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
 

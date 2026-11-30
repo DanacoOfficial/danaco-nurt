@@ -525,6 +525,11 @@
           ],
           "default": null
         },
+        "warn_below": {
+          "description": "Key `space.warn_below`: free space of the volume of a target below\nwhich a write is reported with the note `low_space`, measured after the\nwrite (size or percentage of capacity). `0` turns the note off.\nDefault `1gib`.",
+          "$ref": "#/$defs/SizeOrPercent",
+          "default": "1gib"
+        },
         "poll_ms": {
           "description": "Key `space.poll_ms`, variable `NURT_SPACE_POLL_MS`: period of free\nspace measurement in milliseconds. Default `250`.",
           "type": "integer",
@@ -1849,6 +1854,7 @@
         "reserve_max": "50gib",
         "soft": null,
         "margin": null,
+        "warn_below": "1gib",
         "poll_ms": 250,
         "poll_fast_ms": 50,
         "heartbeat_ms": 500,

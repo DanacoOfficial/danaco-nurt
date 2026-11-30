@@ -23,15 +23,16 @@ use std::time::{Duration, SystemTime};
 
 use nurt_contracts::config::Config;
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
+use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, DirEntry, ExtendedMeta, FileId, FileKind, FileMeta, Follow, Fs, FsError,
     FsErrorKind, FsResult, Holder, PathKey, ReadHandle, SpaceInfo, VolumeId, VolumeInfo,
 };
 use nurt_contracts::journal::{
-    AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind, Mutation,
-    MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport,
-    TargetIndex, TargetPath, TargetSpec,
+    AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind,
+    JournalStore, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved,
+    RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{ChangeAction, IrreversibleEntry};
@@ -267,6 +268,15 @@ impl Host for TestHost {
 
 /// Context with the disk file system, a virtual clock and `config`.
 pub(super) fn context(config: Config) -> (ExecCtx, Arc<VirtualClock>) {
+    context_with(config, None, None)
+}
+
+/// Context with a journal store and the session of the request.
+pub(super) fn context_with(
+    config: Config,
+    journal: Option<Arc<dyn JournalStore>>,
+    session: Option<&str>,
+) -> (ExecCtx, Arc<VirtualClock>) {
     let clock = Arc::new(VirtualClock::new());
     let host = TestHost(HostInfo {
         os: Os::Linux,
@@ -281,11 +291,17 @@ pub(super) fn context(config: Config) -> (ExecCtx, Arc<VirtualClock>) {
         locale: None,
         cpus: 2,
     });
-    let ctx = ExecCtx::builder(clock.clone(), Arc::new(host))
+    let mut builder = ExecCtx::builder(clock.clone(), Arc::new(host))
         .fs(Arc::new(DiskFs))
         .config(Arc::new(config))
-        .build();
-    (ctx, clock)
+        .options(Arc::new(RequestOptions {
+            session: session.map(str::to_owned),
+            ..RequestOptions::default()
+        }));
+    if let Some(journal) = journal {
+        builder = builder.journal(journal);
+    }
+    (builder.build(), clock)
 }
 
 /// Journal transaction that keeps declared files as byte copies.
@@ -493,10 +509,19 @@ impl Harness {
 
     /// Harness with `config`.
     pub(super) fn with_config(config: Config) -> Self {
+        Self::with_journal(config, None, None)
+    }
+
+    /// Harness with a journal store and the session of the request.
+    pub(super) fn with_journal(
+        config: Config,
+        journal: Option<Arc<dyn JournalStore>>,
+        session: Option<&str>,
+    ) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap().join("work");
         fs::create_dir(&root).unwrap();
-        let (ctx, clock) = context(config);
+        let (ctx, clock) = context_with(config, journal, session);
         Self {
             _dir: dir,
             root,
