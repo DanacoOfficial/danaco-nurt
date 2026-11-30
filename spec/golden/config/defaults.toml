@@ -62,6 +62,7 @@ heartbeat_max_age_ms = 2000
 sync_budget_ms = 1500
 settle_ms = 1000
 quota_aware = true
+volume_probe_ms = 1500
 
 [run]
 timeout = "2m"

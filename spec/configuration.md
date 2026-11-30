@@ -234,6 +234,7 @@ behaviour in the meaning column applies.
 | `space.sync_budget_ms` | integer | `1500` | budget of synchronous release before a write, in milliseconds |
 | `space.settle_ms` | integer | `1000` | wait for free space to grow after a release, in milliseconds |
 | `space.quota_aware` | boolean | `true` | take quotas of the account into account |
+| `space.volume_probe_ms` | integer | `1500` | time limit for asking the recorded volumes at start, in milliseconds; a volume that does not answer in time is skipped for the session |
 
 ### 7.6 `[run]`
 
