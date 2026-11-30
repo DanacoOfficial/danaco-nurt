@@ -77,9 +77,13 @@ below shape only the response, which is short by default. Each line is
 decoded (`output_encoding`), cleaned (terminal control sequences, carriage
 return redraws, which keep only the last state of the line, and trailing white
 space are removed), checked against `summary` and `progress`, collapsed with
-repeats when `dedupe` is set (the default: consecutive lines that are
-identical, or that differ only in numbers, versions or the names after a step
-word such as `Compiling`, become the first of them followed by ` (×N)`),
+repeats according to `dedupe` (`identical` by default: consecutive lines that
+are identical character for character become the first of them followed by
+` (×N)`; `numbers` also groups consecutive lines that differ only in numbers,
+versions or the names after a step word such as `Compiling`, and writes a
+group as its first line, ` … `, its last line and ` (×N)`, for example
+`item 1 … item 3 (×3)`; `off` keeps every line; `true` and `false` are read
+as `identical` and `off`),
 selected by `filter` with `context` lines around each match (or, for `show:
 errors` and for `show: auto` after a failure of output longer than 20 lines,
 by the built-in error line patterns with 2 lines of context), limited to the
@@ -254,7 +258,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `max_bytes` | `int` | `4096` | Bytes of output text returned in all streams together; 0 is no limit. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
-| `dedupe` | `bool` | `true` | Collapse repeated output lines, also lines that differ only in numbers. |
+| `dedupe` | `bool \| enum(off\|identical\|numbers)` | `identical` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `quiet_on_success` | `bool` | `false` | Return no output when the exit code is 0. |
 | `output_encoding` | `text` | `"auto"` | Encoding of the program output; auto detects it. |
 | `watch` | `list<path>` | none | Directories in which changes made by the program are detected. |

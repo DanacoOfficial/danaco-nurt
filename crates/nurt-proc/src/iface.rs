@@ -202,6 +202,47 @@ pub(crate) enum ShowMode {
     None,
 }
 
+/// Collapsing of consecutive output lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum DedupeMode {
+    /// Lines pass unchanged.
+    #[default]
+    Off,
+    /// Consecutive lines that are identical character for character are
+    /// collapsed.
+    Identical,
+    /// Consecutive lines that differ only in numbers are collapsed too; the
+    /// first and the last line of a group are kept.
+    Numbers,
+}
+
+impl DedupeMode {
+    /// The mode a word of the parameter `dedupe` names.
+    pub(crate) fn from_word(word: &str) -> Option<Self> {
+        match word {
+            "off" => Some(Self::Off),
+            "identical" => Some(Self::Identical),
+            "numbers" => Some(Self::Numbers),
+            _ => None,
+        }
+    }
+
+    /// The mode a boolean value of the parameter `dedupe` stands for: `true`
+    /// is `identical`, `false` is `off`.
+    pub(crate) fn from_flag(flag: bool) -> Self {
+        if flag { Self::Identical } else { Self::Off }
+    }
+
+    /// The word of the mode.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Identical => "identical",
+            Self::Numbers => "numbers",
+        }
+    }
+}
+
 /// What part of the captured output a response contains.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct OutputView {
@@ -215,8 +256,8 @@ pub(crate) struct OutputView {
     pub(crate) filter: Option<String>,
     /// Lines of context around selected lines.
     pub(crate) context: u32,
-    /// Repeated consecutive lines are collapsed.
-    pub(crate) dedupe: bool,
+    /// Collapsing of repeated consecutive lines.
+    pub(crate) dedupe: DedupeMode,
     /// Bytes of text one response may hold in all streams together; `0` is
     /// no limit.
     pub(crate) max_bytes: u32,
