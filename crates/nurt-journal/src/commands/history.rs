@@ -72,8 +72,12 @@ pub(super) fn parse(args: &BoundArgs) -> Result<HistoryArgs> {
                 ))
             })?,
     };
-    let session = params.text("agent")?;
-    let all_sessions = params.flag("all_sessions")?;
+    let session = if params.has("agent") {
+        params.text("agent")?
+    } else {
+        None
+    };
+    let all_sessions = params.has("all_sessions") && params.flag("all_sessions")?;
     if session.is_some() && all_sessions {
         return Err(params.invalid(
             "`agent` selects one session and `all_sessions` selects every session; give only one of them",
