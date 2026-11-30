@@ -187,7 +187,7 @@ JSON form carries the same word in the field `verdict`.
 
 | Verdict | When |
 |---|---|
-| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished |
+| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished; a list of findings (`git.review`) that holds a finding of the severity `error` |
 | `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation that stopped with conflicts to resolve |
 | `OK` | every other result |
 
@@ -202,25 +202,37 @@ The rest of the line is, in this order, where the result has it:
   the message. The error of a `DECISION` keeps its line `error <code> ...`,
   because the first line of a decision carries the amount and the way to
   decide, not the message;
-- for a request for a decision: the amount at stake (targets, files, bytes)
-  and the way to decide: `confirm: "<token>"` for `E_CONFIRM`,
-  `approve: NURT_APPROVE=1` for a refusal that waits for an approval,
-  `accept: <ref>` for the candidates of `E_AMBIGUOUS`, `next: preview: false`
-  for a plan;
+- for a request for a decision: the code of the error, the amount at stake
+  (targets, files, bytes), for an approval the reason that it is needed, and
+  the way to decide: `confirm: "<token>"` for `E_CONFIRM`, `next: approve:
+  true` for a refusal that waits for an approval, `accept: <ref>` for the
+  candidates of `E_AMBIGUOUS`, `next: preview: false` for a plan. The text of
+  an approval or a confirmation has no line of the error below the first line
+  (the zone, the limits and the repeated message are facts of the verbosity
+  `detailed`); a confirmation lists a sample of the paths that it would remove;
 - for a change: the counts of the effect (`2 repl`, `1 file`, `lines +7 −7`,
   `41.2kib → 41.3kib`, `3.4gib freed`), or `nothing matched` when the program
   had no targets;
 - for a run: `exit_code`, the time and the counters of a known tool; at the
-  verbosity `quiet` also `full: <file>`;
+  verbosity `quiet` also `full: <file>`; for a finished job (`jobs "<id>"`)
+  the word `job` and its identifier come first;
 - for a test run: the counters (`2 failed`, `116 passed`), the time and the
   identifier of the run; for an analysis the counters of its findings; for a
   repository operation the move of the head, the branch and the conflicts;
+- for an analysis that did not pass although it found no error: the checks
+  that did not end with the status `ok`, each as its name and its status
+  (`lint missing`);
+- for a list of findings (`git.review`): the counts of the errors and the
+  warnings (`2 errors · 1 warning`), or `no findings`; for a commit the short
+  identifier, the subject, the branch and the counts of files and lines;
 - for a read: `matched` and `shown`;
 - `warn: <codes>`: the codes of the notes of the severity `warning` or `alert`,
   so that a warning does not wait for the block `notable`;
 - `irreversible: <reasons>`: the reasons of the entries of `irreversible`;
 - `undo <op>` for a result that has an operation number and is not a request
-  for a decision; a run that changed no file has none;
+  for a decision; a run that changed no file has none, and neither has a
+  result whose irreversible effect names no path (a stopped job, a changed
+  remote) or names every target;
 - the call that reads on: `more: next` (section 2.1) or `next: cursor <c>`.
 
 Examples:
@@ -229,7 +241,10 @@ Examples:
 OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
-DECISION erase · 30 000 files · confirm: "<token>"
+DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+ERROR git.review · 2 errors · 1 warning
+OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
 ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
 ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 ```
@@ -242,17 +257,22 @@ counters and the facts of the call come last:
 1. the first line;
 2. the cause of a failure: the facts of the error that the first line does
    not say, or the first errors of a known tool and the tail of the output of
-   a run, or the tests of a test run that did not pass, each with its place
-   (`path:line:column`) and its message;
+   a run, or the tests of a test run that did not pass, each as
+   `path:line:column test: assertion` (a panic) or `path:line:column E0308
+   text` (a compiler error), the other lines of the message indented below;
 3. the content: the records of a read, the changes, the differences, the bulk
    summary and the output of a run (`stdout`, then `stderr` when it is not
    empty), as the record holds it: the last 5 lines of a run that exited with
-   0 and has a `digest` or `diagnostics`, the first and the last 10 lines of an
-   output longer than 20 lines otherwise, as the options `show`, `head`, `tail`
-   and `filter` selected. A stream that is not cut and is the only one with
-   output has no caption; a stream that is cut has the caption
-   `stdout last N of M lines (full: <file>; next page: cursor <c>)`, and the
-   file and the cursor are named only when lines are left out;
+   0 and has `diagnostics` or the counters of a known tool in its `digest`,
+   the first and the last 10 lines of an output longer than 20 lines
+   otherwise, as the options `show`, `head`, `tail` and `filter` selected. A
+   finished job shows its output in the same way, and no table of its
+   metadata, which the verbosity `detailed` gives. A stream that is not cut
+   and is the only one with output has no caption; a stream that is cut has
+   the caption `stdout last N of M lines (full: <file>)`, with the file that
+   holds the whole stream, and `next page: cursor <c>` only for a job that
+   still runs, because the output of a run that ended has no page after its
+   end;
 4. the facts about the call: `corrected`, `ran`, `defaulted`, `targets` (at
    the verbosity `detailed`), `notable`, `irreversible`, `result file` and
    `timing`. At the verbosity `detailed` also `cwd`, `command`, `decoded`, `pid`
@@ -262,7 +282,23 @@ counters and the facts of the call come last:
    repeat an entry that the first line says completely (the entry has no path,
    count or detail and the line names its code after `warn:` or says `nothing
    matched`), and the note `detection_scope` is written at `normal` only when
-   the run changed files that were observed.
+   the run changed files that were observed. The verbosity `quiet` leaves out
+   the notes of the severity `info`. The line `defaulted cwd=<directory>` is
+   written at `detailed` only when the directory is `base`. The details of an
+   error that repeat the fields of a run (`command`, `pid`, `exit_code`,
+   `elapsed` and the like) are written at `detailed` only.
+
+The header of a result of a test run, an analysis or a repository operation
+(the counters in the first line) is not written again below it at `quiet` and
+`normal`; a response that a recipe made has the line `recipe <name> (<scope>)`
+directly below the first line. A table has these columns at `quiet` and
+`normal`, and the other fields at `detailed` or when the call names `fields`:
+`jobs` `id, state, exit_code, elapsed, label`; `processes` `pid, name, user,
+memory`; `disks` `mount, total, free, type`; findings `path, line, severity,
+rule, message`; conflicts `path, kind, markers, hunks` (the hunks as `1: 2-6`);
+`info` without `name`, `stem`, `extension`, `parent`, `created` and
+`accessed`. The cells of a row of `parse` and `split` are columns of the
+table.
 
 The tests of a test run that passed or were skipped are counted in the first
 line and listed only at the verbosity `detailed` or when the page holds some of

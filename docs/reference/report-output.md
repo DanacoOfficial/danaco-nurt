@@ -72,7 +72,7 @@ the next step as a ready program or a call option. The parts are separated by
 | Verdict | Meaning |
 |---|---|
 | `OK` | the program finished; nothing waits for the caller |
-| `ERROR` | the answer carries an error that asks for no decision, a run did not end with the exit code 0, a test run failed or did not run, an analysis did not pass or a project check failed |
+| `ERROR` | the answer carries an error that asks for no decision, a run did not end with the exit code 0, a test run failed or did not run, an analysis did not pass, a project check failed or a review holds a finding of the severity `error` |
 | `DECISION` | a plan (`preview: true`), a refusal that waits for an approval (`E_CONFIRM`, `E_APPROVAL_REQUIRED`, `E_LIMIT` with `approval_required`), a choice among candidates (`E_AMBIGUOUS`) or a repository with conflicts to resolve |
 
 The three words are never translated. The JSON report has the same word in
@@ -85,8 +85,11 @@ OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
-DECISION erase · 30 000 files · confirm: "<token>"
+DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
 DECISION replace · 7 repl · 3 files · next: preview: false
+ERROR git.review · 2 errors · 1 warning
+OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
 ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
 ERROR run · exit_code 101 · cargo: 40 errors, 40 warnings
 ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
@@ -94,18 +97,32 @@ ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 
 `warn:` lists the codes of the notes of the severity `warning` and `alert`,
 `irreversible:` the reasons of the block `irreversible`, `undo <op>` the
-number of the operation. A reading program writes `matched` and `shown`, and
-the call that reads on (`next: cursor <c>`, `more: next`).
+number of the operation; a result that cannot be undone (a stopped job, a
+changed remote) has none. A reading program writes `matched` and `shown`, and
+the call that reads on (`next: cursor <c>`, `more: next`). A finished job
+starts with `job <id>`; a list of findings writes its counts of errors and
+warnings; an analysis that did not pass without an error names the checks that
+did not end with `ok`.
 
 The first line of an `ERROR` says the code, the place in the program, the
 message and the way out of the error, so that the lines below it hold only the
 other facts of the error and its causes and do not repeat the code or the
-message. A `DECISION` keeps the line `error <code> ...` below its first line.
+message. The first line of an approval or a confirmation says the code, the
+amount, the reason and the call option that gives the decision, and nothing
+follows it but a sample of the paths of an `erase` and the plan; the zone, the
+limits and the other details of the refusal belong to the verbosity
+`detailed`, as do the details of an error that repeat the fields of a run.
 
 What decides the next step comes directly below the line: the facts of the
 error, the first errors of a known tool, the tests of a test run that did not
-pass with `path:line:column` and the message of each, then the records, the
-changes and the output of a run. The facts about the call (`corrected`, `ran`,
+pass (`path:line:column test: assertion`, or `path:line:column E0308 text` for
+a build that failed, the other lines of the message below), then the records,
+the changes and the output of a run. A table of jobs has the columns `id`,
+`state`, `exit_code`, `elapsed` and `label`, a table of processes `pid`,
+`name`, `user` and `memory`, a table of disks `mount`, `total`, `free` and
+`type`, a table of findings `path`, `line`, `severity`, `rule` and `message`;
+the other columns belong to `detailed` or to `fields`. The cells of `parse` and
+`split` are columns. The facts about the call (`corrected`, `ran`,
 `defaulted`, `notable`, `irreversible`, `result file`, `timing`) come last;
 `cwd`, `command`, `decoded`, `pid` and the sizes of the streams belong to the
 verbosity `detailed`. The tests that passed or were skipped are in the
@@ -133,11 +150,13 @@ a known tool) is written with the verdict first: the counters (`cargo: 40
 errors, 40 warnings`), up to 10 lines `file:line:col  code  message`, a line
 `… N more errors` and the last 5 lines of the output with the file that holds
 all of it. The output of a run is always written as the record holds it: a run
-that exited with 0 and has a `digest` holds the last 5 lines of each stream,
-and the text writes them; a stream with lines left out has the caption
-`stdout last N of M lines (full: <file>; next page: cursor <c>)`, and the file
-and the cursor are named only then. The line `digest <text>` follows the
-output only when lines are left out. A record without these fields is written
+that exited with 0 and has the counters of a known tool holds the last 5 lines
+of each stream, and the text writes them; a stream with lines left out has the
+caption `stdout last N of M lines (full: <file>)`, and the file is named only
+then; a job that still runs adds `next page: cursor <c>`, a run that ended
+has no page after its end. The line `digest <text>` follows the output only when
+lines are left out. `jobs "<id>"` of a finished job writes its output below
+its first line and no table of its fields, which belong to `detailed`. A record without these fields is written
 as before; `markdown` and `compact` write the same verdict.
 
 At verbosity `quiet` the verdict is the first line alone, with `full: <file>`
