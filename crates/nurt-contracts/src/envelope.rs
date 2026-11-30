@@ -244,6 +244,12 @@ pub struct RequestOptions {
     /// Only compute targets and effect; change nothing. Default `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<bool>,
+    /// Approve a change that reaches `scope.approve_targets` or
+    /// `scope.approve_bytes`; without the approval such a change is planned
+    /// and not applied (`E_APPROVAL_REQUIRED`). `false` withholds the approval
+    /// even when the host grants one. Default: the host decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approve: Option<bool>,
     /// Absolute directory against which relative paths are resolved; it is
     /// not a current directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -316,6 +322,14 @@ impl RequestOptions {
     #[must_use]
     pub fn preview(&self) -> bool {
         self.preview.unwrap_or(false)
+    }
+
+    /// Whether the call approves a large change. `false` when the option is
+    /// absent; the field itself tells an absent option from an explicit
+    /// `false`.
+    #[must_use]
+    pub fn approve(&self) -> bool {
+        self.approve.unwrap_or(false)
     }
 
     /// Effective `limit`.

@@ -310,6 +310,7 @@ fn defaults_follow_the_envelope_and_the_configuration() {
     let ctx = h.engine.context(&Request::program(FIND)).unwrap();
     let expected = RequestOptions {
         preview: Some(false),
+        approve: None,
         base: Some("/srv/app".to_owned()),
         limit: Some(50),
         fields: None,

@@ -229,6 +229,13 @@ impl Request {
         self.option("preview", preview)
     }
 
+    /// Approve a change that reaches the approval thresholds
+    /// (`scope.approve_targets`, `scope.approve_bytes`).
+    #[must_use]
+    pub fn approve(self, approve: bool) -> Self {
+        self.option("approve", approve)
+    }
+
     /// Absolute directory against which relative paths are resolved.
     #[must_use]
     pub fn base(self, base: impl Into<String>) -> Self {
@@ -377,6 +384,7 @@ mod tests {
         let request = Request::program("find \"/srv/app\"")
             .variant(Variant::B)
             .preview(true)
+            .approve(true)
             .base("/srv/app")
             .limit(10)
             .fields(["path", "size"])
@@ -398,6 +406,7 @@ mod tests {
                 "variant": "b",
                 "options": {
                     "preview": true,
+                    "approve": true,
                     "base": "/srv/app",
                     "limit": 10,
                     "fields": ["path", "size"],

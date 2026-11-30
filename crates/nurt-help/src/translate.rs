@@ -132,6 +132,9 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         ErrorCode::Confirm => {
             "trwałe usunięcie wymaga żetonu z podglądu albo cele zmieniły się po wydaniu żetonu; nic nie zostało usunięte"
         }
+        ErrorCode::ApprovalRequired => {
+            "zmiana osiąga próg scope.approve_targets lub scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; plan został zwrócony, nic się nie zmieniło"
+        }
         ErrorCode::StageFailed => "etap zakończył się błędem",
         ErrorCode::RolledBack => "weryfikacja nie powiodła się, a skutek został wycofany",
         ErrorCode::RollbackFailed => {

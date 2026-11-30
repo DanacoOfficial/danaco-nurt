@@ -17,6 +17,7 @@ description = "Run a program given as arguments."
 arguments = [
   "[--variant a|b|c]",
   "[--preview]",
+  "[--approve]",
   "[--json | --format F]",
   "[--limit N]",
   "[--cursor C]",
@@ -32,6 +33,7 @@ description = "Run a script file, each pipeline as its own operation."
 arguments = [
   "<file | ->",
   "[--preview]",
+  "[--approve]",
   "[--json | --format F]",
   "[--limit N]",
   "[--verbosity V]",

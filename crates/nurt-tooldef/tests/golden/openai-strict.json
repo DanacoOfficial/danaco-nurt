@@ -42,6 +42,13 @@
           ],
           "description": "Only compute targets and effect; change nothing. Default: `false`."
         },
+        "approve": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Approve a change that reaches scope.approve_targets or scope.approve_bytes; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one."
+        },
         "base": {
           "type": [
             "string",
@@ -125,6 +132,14 @@
           "minimum": 0,
           "description": "Largest number of characters of a single text field; 0 means no limit. Default: `0`."
         },
+        "budget_chars": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Largest number of characters of the rendered text of the response; 0 means no limit. Default: `0`."
+        },
         "save_to": {
           "type": [
             "string",
@@ -193,6 +208,7 @@
         "cursor",
         "accept",
         "preview",
+        "approve",
         "base",
         "limit",
         "fields",
@@ -201,6 +217,7 @@
         "diff",
         "diff_context",
         "max_chars",
+        "budget_chars",
         "save_to",
         "timeout",
         "session",
