@@ -25,6 +25,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{SEPARATOR, count_parts, field_millis, field_str, field_u64, value_text};
 use crate::lines::single_line;
+use crate::tree;
 use crate::units::{format_count, format_duration, format_size, plural};
 use crate::verdict::{self, Diagnostics};
 
@@ -339,7 +340,7 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
         if let Some(matched) = page.matched {
             parts.push(format!("matched {}", format_count(matched)));
         }
-        parts.push(format!("shown {}", format_count(page.rows.len() as u64)));
+        parts.push(format!("shown {}", format_count(shown_entries(page))));
     } else {
         parts.extend(effect_parts(report));
     }
@@ -427,6 +428,18 @@ fn commit_parts(commit: &Record) -> Vec<String> {
         }
     }
     parts
+}
+
+/// Entries on a page of records. A tree also draws the directories that its
+/// rows pass through, so `shown` counts them and `matched` counts the hits.
+fn shown_entries(page: &RecordsPage) -> u64 {
+    let rows = page.rows.len();
+    let drawn = if page.record_type == RecordKind::Entry && tree::is_tree(&page.rows) {
+        tree::passed_through(&page.rows)
+    } else {
+        0
+    };
+    (rows + drawn) as u64
 }
 
 /// The state of a program that continues in the background.
