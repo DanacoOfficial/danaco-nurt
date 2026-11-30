@@ -29,6 +29,7 @@ use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde_json::json;
 
+use crate::approval;
 use crate::context::limit_context;
 use crate::effect::{
     AppliedEffect, ProgramSource, apply_effect, apply_effect_in, change_facts, target_text,
@@ -563,6 +564,15 @@ impl<'e> Execution<'e> {
             outcome.status = ReportStatus::Planned;
             outcome.result = ResultData::from_records(plan.preview);
             outcome.effect = Some(report);
+            return;
+        }
+        if let Some(error) = approval::required(&self.ctx, effect_stage.command(), &plan) {
+            // The plan is returned like a preview, with the error that tells
+            // how to approve it; nothing changes.
+            outcome.status = ReportStatus::Planned;
+            outcome.result = ResultData::from_records(plan.preview);
+            outcome.effect = Some(report);
+            outcome.error = Some(at_step(error, ExecStep::Apply));
             return;
         }
         if let Err(error) = self.ctx.checkpoint() {

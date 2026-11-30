@@ -140,7 +140,7 @@ fn refusal(need: &Need, available: u64) -> Error {
 
 /// A size for a message: the exact bytes and, from 1 KiB, the size in the
 /// largest binary unit that keeps the number at or above one.
-fn size_text(bytes: u64) -> String {
+pub(crate) fn size_text(bytes: u64) -> String {
     const UNITS: [(&str, u64); 4] = [
         ("TiB", 1 << 40),
         ("GiB", 1 << 30),
