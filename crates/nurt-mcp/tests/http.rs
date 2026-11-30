@@ -495,6 +495,116 @@ async fn sessions_are_independent() {
     );
 }
 
+/// Next job notification of a session stream, with its level and logger
+/// checked: the text.
+async fn next_job_notice(stream: &mut Reply) -> String {
+    let message = stream.next_message().await.unwrap();
+    assert_eq!(message["method"], "notifications/message");
+    assert_eq!(message["params"]["level"], "notice");
+    assert_eq!(message["params"]["logger"], "nurt.job");
+    message["params"]["data"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn job_notifications_reach_the_stream_of_the_session_that_started_the_job() {
+    let backend = MockBackend::notifying_jobs();
+    let server = Server::start(backend.clone(), McpHttpOptions::new(0)).await;
+    let first = server.initialize(&[]).await;
+    let second = server.initialize(&[]).await;
+    let mut first_stream = server
+        .send(
+            "GET",
+            &[(SESSION, first.as_str()), ("Accept", EVENT_STREAM)],
+            None,
+        )
+        .await;
+    let mut second_stream = server
+        .send(
+            "GET",
+            &[(SESSION, second.as_str()), ("Accept", EVENT_STREAM)],
+            None,
+        )
+        .await;
+    assert_eq!((first_stream.status, second_stream.status), (200, 200));
+
+    for (session, program) in [(&first, "job:a"), (&second, "job:b")] {
+        let reply = server
+            .post(&[(SESSION, session.as_str())], &call(2, program))
+            .await;
+        assert_eq!(reply.status, 200);
+        let messages = reply.messages().await;
+        assert!(
+            messages
+                .iter()
+                .all(|message| method(message) != "notifications/message"),
+            "{messages:?}"
+        );
+    }
+    assert_eq!(next_job_notice(&mut first_stream).await, "a started");
+    assert_eq!(next_job_notice(&mut second_stream).await, "b started");
+
+    backend.release_jobs();
+    assert_eq!(
+        next_job_notice(&mut first_stream).await,
+        "a failed · exit 101 · cargo 3 errors, 1 warnings"
+    );
+    assert_eq!(
+        next_job_notice(&mut second_stream).await,
+        "b failed · exit 101 · cargo 3 errors, 1 warnings"
+    );
+}
+
+#[tokio::test]
+async fn job_notifications_are_off_by_default_over_http() {
+    let backend = MockBackend::new();
+    let server = Server::start(backend.clone(), McpHttpOptions::new(0)).await;
+    let session = server.initialize(&[]).await;
+    let headers = [(SESSION, session.as_str())];
+    let messages = server
+        .post(&headers, &call(2, "job:a"))
+        .await
+        .messages()
+        .await;
+    assert_eq!(
+        messages.last().unwrap()["result"]["content"][0]["text"],
+        "ok"
+    );
+    backend.release_jobs();
+    assert!(backend.wait_jobs_finished(1).await);
+    let reply = server.post(&headers, &call(3, "ok")).await.messages().await;
+    assert!(
+        reply
+            .iter()
+            .all(|message| method(message) != "notifications/message"),
+        "{reply:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_job_that_ends_after_its_session_was_closed_is_harmless() {
+    let backend = MockBackend::notifying_jobs();
+    let server = Server::start(backend.clone(), McpHttpOptions::new(0)).await;
+    let session = server.initialize(&[]).await;
+    let headers = [(SESSION, session.as_str())];
+    let reply = server.post(&headers, &call(2, "job:a")).await;
+    assert_eq!(reply.status, 200);
+    reply.messages().await;
+
+    assert_eq!(server.send("DELETE", &headers, None).await.status, 202);
+    backend.release_jobs();
+    assert!(backend.wait_jobs_finished(1).await);
+    let other = server.initialize(&[]).await;
+    let messages = server
+        .post(&[(SESSION, other.as_str())], &call(2, "ok"))
+        .await
+        .messages()
+        .await;
+    assert_eq!(
+        messages.last().unwrap()["result"]["content"][0]["text"],
+        "ok"
+    );
+}
+
 #[tokio::test]
 async fn requests_without_a_known_session_are_rejected() {
     let server = Server::start(MockBackend::new(), McpHttpOptions::new(0)).await;
@@ -578,11 +688,11 @@ async fn malformed_requests_are_rejected() {
             None,
         )
         .await;
-    assert_eq!(reply.status, 415);
+    assert_eq!(reply.status, 400);
     let reply = server
         .post(&[(SESSION, session)], &json!([call(1, "ok")]))
         .await;
-    assert_eq!(reply.status, 415);
+    assert_eq!(reply.status, 400);
     let reply = server
         .post(
             &[(SESSION, session), ("Accept", "application/json")],

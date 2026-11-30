@@ -147,7 +147,7 @@ test.run framework: go coverage: true |> select coverage
 
 ## Related
 
-`test.failed`, `test.show`, `test.list`, `run`, `jobs`.
+`test.failed`, `test.show`, `test.list`, `project.check`, `run`, `jobs`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

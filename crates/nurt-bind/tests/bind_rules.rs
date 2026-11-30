@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -32,6 +32,13 @@ fn path(v: &str) -> BoundExpr {
     BoundExpr::Path { v: v.to_owned() }
 }
 
+/// The bound form of a `list<path>` parameter given one path.
+fn path_list(v: &str) -> BoundExpr {
+    BoundExpr::List {
+        items: vec![path(v)],
+    }
+}
+
 fn enumeration(v: &str) -> BoundExpr {
     BoundExpr::Enum { v: v.to_owned() }
 }
@@ -49,7 +56,7 @@ fn writes_every_parameter_in_signature_order() {
         .map(|param| param.name.as_str())
         .collect();
     assert_eq!(names, signature);
-    assert_eq!(arg(find, "path").value, path("/srv/app"));
+    assert_eq!(arg(find, "path").value, path_list("/srv/app"));
     assert!(!arg(find, "path").default);
     assert_eq!(
         arg(find, "glob").value,
@@ -232,7 +239,7 @@ fn relative_path_needs_base() {
     let tree = bind_with(&document, &linux().with_base("/srv/app")).unwrap();
     assert_eq!(
         arg(stages_of(&tree, 0)[0], "path").value,
-        path("/srv/app/src")
+        path_list("/srv/app/src")
     );
 }
 
@@ -242,7 +249,10 @@ fn drive_letter_is_foreign_on_linux() {
     assert_eq!(failed(&document).code(), ErrorCode::PathForeign);
     let windows = nurt_bind::BindContext::new(Os::Windows);
     let tree = bind_with(&document, &windows).unwrap();
-    assert_eq!(arg(stages_of(&tree, 0)[0], "path").value, path("C:/proj"));
+    assert_eq!(
+        arg(stages_of(&tree, 0)[0], "path").value,
+        path_list("C:/proj")
+    );
 }
 
 #[test]
@@ -252,7 +262,7 @@ fn home_directory_expands() {
     let tree = bind_with(&document, &linux().with_home("/home/user")).unwrap();
     assert_eq!(
         arg(stages_of(&tree, 0)[0], "path").value,
-        path("/home/user/notes")
+        path_list("/home/user/notes")
     );
 }
 
@@ -479,6 +489,23 @@ fn parameter_given_twice_is_rejected() {
         vec![],
     ));
     assert_eq!(error.code(), ErrorCode::Arity);
+}
+
+#[test]
+fn limit_written_as_a_parameter_names_the_call_option_and_gives_the_program_without_it() {
+    let error = failed(&parsed("find \"/srv\" limit: 5"));
+    assert_eq!(error.code(), ErrorCode::UnknownParam);
+    let message = error.error().message.clone();
+    assert!(message.contains("option of the call"), "{message}");
+    assert!(message.contains("|> first 5"), "{message}");
+    assert_eq!(error.error().fix, ["find \"/srv\""]);
+
+    let piped = failed(&parsed("find \"/srv\" limit: 5 |> sort size"));
+    assert_eq!(piped.error().fix, ["find \"/srv\"\n|> sort size"]);
+
+    let other = failed(&parsed("find \"/srv\" lmit: 5"));
+    assert_eq!(other.code(), ErrorCode::UnknownParam);
+    assert!(other.error().fix.is_empty());
 }
 
 #[test]
@@ -988,7 +1015,7 @@ fn privilege_and_as_user_are_call_parameters_of_every_stage() {
     assert_eq!(find.args[signature].name, "privilege");
     assert_eq!(find.call_parameter("privilege"), Some("elevated"));
     assert_eq!(find.call_parameter("as_user"), Some("deploy"));
-    assert_eq!(arg(find, "path").value, path("/var/log"));
+    assert_eq!(arg(find, "path").value, path_list("/var/log"));
 }
 
 #[test]

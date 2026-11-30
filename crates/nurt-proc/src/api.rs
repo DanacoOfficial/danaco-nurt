@@ -30,6 +30,7 @@ use crate::iface::{Components, RunHost};
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     let mut stages = crate::stage::run::stages();
     stages.extend(crate::stage::jobs::stages());
+    stages.extend(crate::stage::session::stages());
     stages
 }
 

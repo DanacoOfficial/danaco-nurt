@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of reports: targets, summary, operation number, listing, notable effects and irreversibility.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of reports: targets, summary, operation number, listing,
@@ -195,6 +195,31 @@ fn programs_with_a_process_effect_do_not_report_nothing_matched() {
             "{effect:?}"
         );
     }
+}
+
+#[test]
+fn a_command_without_a_list_of_targets_does_not_report_nothing_matched() {
+    let ctx = ctx();
+    for status in [ReportStatus::Ok, ReportStatus::Planned] {
+        let report = ReportBuilder::changing(&ctx, "stop", status)
+            .effect(EffectKind::External)
+            .lists_targets(false)
+            .build()
+            .unwrap();
+        assert!(report.notable.is_empty(), "{status:?}");
+        assert_eq!(report.targets, Some(Targets::default()));
+    }
+    // A command that selects targets keeps the note, and so does a builder
+    // that was not told otherwise.
+    let told = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .lists_targets(true)
+        .build()
+        .unwrap();
+    assert_eq!(told.notable[0].code, Notable::NothingMatched);
+    let untold = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .build()
+        .unwrap();
+    assert_eq!(untold.notable[0].code, Notable::NothingMatched);
 }
 
 #[test]

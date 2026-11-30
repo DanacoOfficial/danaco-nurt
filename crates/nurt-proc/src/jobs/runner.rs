@@ -358,7 +358,7 @@ impl JobRun {
             {
                 cancel.cancel(reason);
             } else {
-                self.check_wait(job);
+                self.check_wait(job, store);
             }
             let mut stopped = None;
             for (name, action) in control::pending(&self.table, &self.id) {
@@ -387,7 +387,7 @@ impl JobRun {
         }
     }
 
-    fn check_wait(&self, job: &mut Supervised) {
+    fn check_wait(&self, job: &mut Supervised, store: &dyn OutputStore) {
         if job.file.detached
             || !self
                 .launch
@@ -401,6 +401,18 @@ impl JobRun {
             self.log(&error.message);
         }
         let record = with_elapsed(&job.file.record, self.ctx.clock().now());
+        // The result of the move shows the beginning and the end of the output
+        // so far, within the budget of the run, and names its files.
+        let record = match store.render(&self.launch.request.view, None) {
+            Ok(output) => super::store::with_output(record, &output),
+            Err(error) => {
+                self.log(&format!(
+                    "output of job `{}` cannot be read: {}",
+                    self.id, error.message
+                ));
+                record
+            }
+        };
         self.waiter
             .settle(Ok(RunWait::Background(Box::new(record))));
     }
@@ -513,7 +525,7 @@ impl JobRun {
             op,
             job: file.detached.then(|| self.id.clone()),
         };
-        finish_job(&mut file.record, &result);
+        finish_job(&mut file.record, request, &result);
         file.result = Some(StoredResult(result.clone()));
         if file.detached {
             file.final_record = self.final_record(&result);

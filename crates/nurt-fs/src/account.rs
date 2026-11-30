@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -141,6 +141,53 @@ impl Drop for FsIdentity {
 pub fn as_account<T>(identity: &AccountIdentity, f: impl FnOnce() -> T) -> T {
     let _guard = FsIdentity::enter(identity.uid, identity.gid);
     f()
+}
+
+impl AccountIdentity {
+    fn owner(&self) -> Owner<'_> {
+        Owner {
+            uid: self.uid,
+            gid: self.gid,
+            state_dir: self.state_dir.as_path(),
+        }
+    }
+}
+
+/// Makes sure that the directories `names` exist directly below the state
+/// directory of the account and belong to the account, with the permission
+/// bits `0700`.
+///
+/// The state directory must exist, must not be a link and must belong to the
+/// account; a missing directory is created and given to the account, an
+/// existing one is checked without following a link.
+///
+/// # Errors
+///
+/// Fails with the error of the system call, for example `EPERM` for a
+/// directory that another user owns.
+pub fn ensure_state_dirs(identity: &AccountIdentity, names: &[&str]) -> std::io::Result<()> {
+    let owner = identity.owner();
+    let state = account_secure::open_dir(&owner, owner.state_dir)?;
+    for name in names {
+        account_secure::ensure_dir_in(&owner, &state, OsStr::new(name), 0o700)?;
+    }
+    Ok(())
+}
+
+/// Gives every entry below the state directory of the account that another
+/// user owns (for example a file that the elevated process wrote as the
+/// administrator) to the account, and returns how many entries were changed.
+///
+/// Links are given away and never followed, and a mount point is not entered.
+///
+/// # Errors
+///
+/// Fails when the state directory is not a directory of the account or when a
+/// system call fails.
+pub fn hand_over_state(identity: &AccountIdentity) -> std::io::Result<u64> {
+    let owner = identity.owner();
+    let state = account_secure::open_dir(&owner, owner.state_dir)?;
+    account_secure::hand_over_tree(&owner, &state)
 }
 
 /// Whether `path` lies in the state directory of the account or in a journal
@@ -1345,6 +1392,47 @@ mod tests {
         assert!(fs.create_new(&scope(), &through).is_err());
         assert!(fs.create_dir(&scope(), &through, 0o700).is_err());
         assert!(!outside.join("planted").exists());
+    }
+
+    #[test]
+    fn the_state_areas_are_ensured_and_nothing_is_handed_over_in_a_tree_of_the_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        let who = own_identity(&state);
+        ensure_state_dirs(&who, &["spool", "jobs"]).unwrap();
+        ensure_state_dirs(&who, &["spool", "jobs"]).unwrap();
+        std::fs::write(state.join("jobs/j1"), b"{}").unwrap();
+        assert!(state.join("spool").is_dir() && state.join("jobs").is_dir());
+        assert_eq!(hand_over_state(&who).unwrap(), 0);
+    }
+
+    #[test]
+    #[ignore = "needs root"]
+    fn what_the_administrator_wrote_below_the_state_directory_is_given_to_the_account() {
+        const ACCOUNT: u32 = 54_323;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let state = dir.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        chown(&state, ACCOUNT, ACCOUNT);
+        let who = AccountIdentity {
+            uid: ACCOUNT,
+            gid: ACCOUNT,
+            state_dir: AbsPath::new(&state).unwrap(),
+        };
+        ensure_state_dirs(&who, &["jobs"]).unwrap();
+        assert_eq!(std::fs::metadata(state.join("jobs")).unwrap().uid(), ACCOUNT);
+        let written = state.join("jobs/j1");
+        std::fs::write(&written, b"{}").unwrap();
+        let outside = dir.path().join("outside");
+        std::fs::write(&outside, b"kept").unwrap();
+        std::os::unix::fs::symlink(&outside, state.join("jobs/link")).unwrap();
+        assert_eq!(std::fs::metadata(&written).unwrap().uid(), 0);
+        assert_eq!(hand_over_state(&who).unwrap(), 2);
+        assert_eq!(std::fs::metadata(&written).unwrap().uid(), ACCOUNT);
+        assert_eq!(std::fs::metadata(&outside).unwrap().uid(), 0);
+        assert_eq!(hand_over_state(&who).unwrap(), 0);
     }
 
     #[test]

@@ -20,6 +20,7 @@
 mod argv;
 mod pattern;
 mod table;
+mod transient;
 
 use std::sync::OnceLock;
 
@@ -27,6 +28,8 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 
 use self::argv::{Invocation, invocations};
 use self::table::{Class, Rule, Tables};
+
+pub(crate) use self::transient::{Judgement, TransientRules};
 
 /// Rule of the effect table that matched a command line.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
