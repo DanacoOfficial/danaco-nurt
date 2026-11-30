@@ -47,6 +47,9 @@ public sealed class RunOptions
     /// <summary>Largest number of characters of a single text field; 0 means no limit (<c>max_chars</c>).</summary>
     public int? MaxChars { get; init; }
 
+    /// <summary>Largest number of characters of the rendered text of the response; 0 means no limit (<c>budget_chars</c>).</summary>
+    public int? BudgetChars { get; init; }
+
     /// <summary>Absolute path of a file that receives the full result instead of the response (<c>save_to</c>).</summary>
     public string? SaveTo { get; init; }
 

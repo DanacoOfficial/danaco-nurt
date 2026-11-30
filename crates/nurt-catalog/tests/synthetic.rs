@@ -455,7 +455,7 @@ fn summary_result_lists_groups_with_counts() {
     let registry = Registry::load_embedded().unwrap();
     let result = registry.catalog_json(&CatalogQuery::Summary).unwrap();
     assert_eq!(result["format"], CATALOG_RESULT_FORMAT);
-    assert_eq!(result["total"], 179);
+    assert_eq!(result["total"], 180);
     assert_eq!(result["groups"][0]["name"], "core");
     assert_eq!(result["groups"][0]["commands"], 36);
     assert_eq!(result["groups"][0]["origin"], "core");
@@ -470,7 +470,7 @@ fn group_result_lists_command_briefs() {
         .unwrap();
     assert_eq!(result["group"]["name"], "verify");
     let commands = result["commands"].as_array().unwrap();
-    assert_eq!(commands.len(), 8);
+    assert_eq!(commands.len(), 9);
     assert!(commands[0]["category"].is_string());
     assert!(commands[0].get("param").is_none());
 }

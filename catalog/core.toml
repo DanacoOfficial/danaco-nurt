@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.2, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -84,10 +84,10 @@ summary = "Find entries under a directory by name pattern and attributes."
 
 [[command.param]]
 name = "path"
-type = "path"
+type = "list<path>"
 position = 1
 required = true
-summary = "Directory to search."
+summary = "Directory or directories to search, in the order given."
 
 [[command.param]]
 name = "glob"

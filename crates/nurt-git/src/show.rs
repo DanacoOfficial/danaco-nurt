@@ -17,6 +17,10 @@
 //! as `git show` writes it. An annotated tag is shown as a `git_tag` record
 //! followed by the object it tags. With `file`, the content of one file at
 //! the revision is returned as a `content` record instead.
+//!
+//! `hunks: false` and `stat: true` return the `commit` records alone, with
+//! the changed files and their numbers of lines as details of the commit, so
+//! that `select subject` reads the metadata of every commit.
 
 use std::collections::BTreeMap;
 
@@ -113,6 +117,7 @@ struct Query {
     offset: Option<u64>,
     limit: Option<u64>,
     stat: bool,
+    hunks: bool,
     context: u32,
     exclude: Vec<BString>,
 }
@@ -128,6 +133,7 @@ impl Query {
         let offset = args::count(bound, "offset")?;
         let limit = args::count(bound, "limit")?;
         let stat = args::flag(bound, "stat")?;
+        let hunks = bound.bool("hunks")?.unwrap_or(true);
         let context = match args::count(bound, "context")? {
             None => DEFAULT_CONTEXT,
             Some(lines) => u32::try_from(lines).map_err(|_| {
@@ -177,6 +183,7 @@ impl Query {
             offset,
             limit,
             stat,
+            hunks,
             context,
         })
     }
@@ -197,7 +204,7 @@ fn run(repo: &OpenRepo, query: &Query, ctx: &ExecCtx) -> Result<Vec<Record>, Err
         filter: (!relative.is_empty()).then(|| PathFilter::new(relative)),
         exclude: query.exclude.clone(),
         context: query.context,
-        stat: query.stat,
+        stat: query.stat || !query.hunks,
         out: Vec::new(),
         excluded: 0,
     };
@@ -706,6 +713,27 @@ mod tests {
 
     fn content(records: &[Record]) -> Content {
         Content::try_from(records[0].clone()).unwrap()
+    }
+
+    #[test]
+    fn without_hunks_every_record_is_a_commit_whose_fields_can_be_selected() {
+        let fixture = linear();
+        let full = show(&fixture, &[("revision", text("HEAD"))]);
+        assert!(!hunks(&full).is_empty());
+        let only = show(
+            &fixture,
+            &[("revision", text("HEAD")), ("hunks", Value::Bool(false))],
+        );
+        assert_eq!(only.len(), 1);
+        assert!(hunks(&only).is_empty());
+        let subject = only[0].get("subject").and_then(Value::as_str);
+        assert_eq!(subject, Some("rename a"));
+        assert!(only[0].get("id").is_some() && only[0].get("parents").is_some());
+        let stat = show(
+            &fixture,
+            &[("revision", text("HEAD")), ("stat", Value::Bool(true))],
+        );
+        assert_eq!(only, stat);
     }
 
     /// History of three commits: `a.txt` added, a line changed, then the

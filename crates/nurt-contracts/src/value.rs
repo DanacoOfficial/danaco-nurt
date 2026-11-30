@@ -745,6 +745,10 @@ record_kinds! {
     GitEffect = "git_effect",
     /// Preserved copy of a deleted branch or stash entry (`git.branch`).
     GitTrashEntry = "git_trash_entry",
+    /// Verdict of a project check (`project.check`).
+    CheckRun = "check_run",
+    /// One step of a project check (`project.check`).
+    CheckStep = "check_step",
     /// Record of computed or source-defined fields without a fixed kind
     /// (`select` with computed fields, `parse`, `windows.cim`).
     Map = "map",

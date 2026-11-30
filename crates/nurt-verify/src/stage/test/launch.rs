@@ -17,13 +17,13 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Result};
-use nurt_contracts::record::TestResult;
+use nurt_contracts::record::{Job, TestResult};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
     EffectOutcome, EffectPlan, Event, ExecCtx, LogEvent, LogLevel, RecordStream, StageOutput,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
-use nurt_proc::{ToolOutcome, ToolRun, run_tool};
+use nurt_proc::{ToolOutcome, ToolResult, ToolRun, run_tool};
 use serde::{Deserialize, Serialize};
 
 use super::args::TOOL_KIND;
@@ -243,12 +243,30 @@ pub(super) fn preview(ctx: &ExecCtx, prepared: &Prepared) -> EffectPlan {
     plan.with_state(prepared.clone())
 }
 
-/// Starts the run and, when it ends within the waiting time, finishes it.
-pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOutcome<'a>> {
+/// Run that was started: finished within the waiting time, or continuing
+/// as a job.
+pub(super) enum Started {
+    /// The framework ended; the run is not finished yet.
+    Finished(Box<RunSpec>, Box<ToolResult>),
+    /// The framework continues in the background.
+    Background(Box<Job>),
+}
+
+/// Starts the run and waits for the framework up to `wait` (`None` waits
+/// until it ends).
+///
+/// `wrap` changes the data that a background job keeps for its finisher, for
+/// a caller that finishes the job together with other work.
+pub(super) fn start(
+    ctx: &ExecCtx,
+    prepared: &Prepared,
+    wait: Option<Duration>,
+    wrap: Option<&dyn Fn(serde_json::Value) -> serde_json::Value>,
+) -> Result<Started> {
     let store = verify_store();
     let run_id = store.next_id(ctx, EntryKind::TestRun)?;
     let request = &prepared.request;
-    let plan = command_for(ctx, &prepared, &run_id);
+    let plan = command_for(ctx, prepared, &run_id);
     fs::create_dir_all(reports_dir(ctx)).map_err(|failure| {
         Error::new(
             ErrorCode::Io,
@@ -301,6 +319,10 @@ pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOut
             format!("cannot encode the run: {failure}"),
         )
     })?;
+    let finish_data = match wrap {
+        Some(wrap) => wrap(finish_data),
+        None => finish_data,
+    };
     let tool = ToolRun {
         command: plan.argv,
         cwd: request.dir.clone(),
@@ -312,15 +334,23 @@ pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOut
         label: Some(format!("test {}", prepared.framework.name())),
         finish_data: Some(finish_data),
     };
-    let outcome = run_tool(ctx, tool, request.wait).map_err(missing_program)?;
-    match outcome {
-        ToolOutcome::Finished(result) => {
+    let outcome = run_tool(ctx, tool, wait).map_err(missing_program)?;
+    Ok(match outcome {
+        ToolOutcome::Finished(result) => Started::Finished(Box::new(spec), result),
+        ToolOutcome::Background(job) => Started::Background(job),
+    })
+}
+
+/// Starts the run and, when it ends within the waiting time, finishes it.
+pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOutcome<'a>> {
+    match start(ctx, &prepared, prepared.request.wait, None)? {
+        Started::Finished(spec, result) => {
             let finished = finish::finish(ctx, &spec, &result)?;
             let output = StageOutput::records(RecordStream::from_records(finished.items))
                 .with_header(finished.header);
             Ok(EffectOutcome::new(output))
         }
-        ToolOutcome::Background(job) => {
+        Started::Background(job) => {
             let output = StageOutput::records(RecordStream::once(Record::from(*job)));
             let mut outcome = EffectOutcome::new(output);
             outcome.detached = true;

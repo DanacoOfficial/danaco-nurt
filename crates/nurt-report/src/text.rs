@@ -83,6 +83,9 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
     let mut out = Lines::new();
+    if crate::check::render(&mut out, report) {
+        return out.finish(options.width, options.color);
+    }
     corrections(&mut out, report, options.verbosity);
     let quiet = options.verbosity == Verbosity::Quiet;
     let one_line = quiet && (quiet_exec(&mut out, report) || quiet_summary(&mut out, report));
