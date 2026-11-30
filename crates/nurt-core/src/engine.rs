@@ -1335,7 +1335,14 @@ impl Engine {
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
         let (mut report, pipelines) = report;
         self.add_refusal_fix(&mut report, &compiled, request, &prepared);
-        report.defaulted = self.defaulted_params(&compiled.bound);
+        // A default decided an effect that happened: a report of a failure or
+        // of a rollback names none.
+        if !matches!(
+            report.status,
+            ReportStatus::Failed | ReportStatus::RolledBack
+        ) {
+            report.defaulted = self.defaulted_params(&compiled.bound);
+        }
         self.finish_with(
             report,
             &prepared,

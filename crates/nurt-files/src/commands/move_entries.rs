@@ -235,9 +235,14 @@ impl Planner<'_> {
             Occupant::Other(_) if meta.kind == FileKind::Directory => {
                 return Err(kind_mismatch_error(&target));
             }
-            Occupant::Other(_) => match self.on_conflict {
+            Occupant::Other(existing) => match self.on_conflict {
                 OnConflict::Overwrite => {
                     self.summary.overwritten += 1;
+                    self.placer.note(
+                        Notable::OverwroteExisting,
+                        &target,
+                        Some(format!("replaced {} bytes", existing.size)),
+                    );
                     true
                 }
                 OnConflict::Skip => {
@@ -486,6 +491,21 @@ mod tests {
         assert_eq!(moved.summary("moved"), Some(1));
         assert!(test.fs().exists(&abs("/out/a.txt")));
         assert_journaled(&test);
+    }
+
+    #[test]
+    fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
+        let test = TestContext::new();
+        let source = file(&test, "/data/a.txt", b"new");
+        let target = file(&test, "/data/b.txt", b"older");
+        let run = run(&Move, &test, &to(args(&[&source]), &target), None).unwrap();
+        assert_eq!(run.codes(), [Notable::OverwroteExisting]);
+        let noted = run
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::OverwroteExisting)
+            .unwrap();
+        assert_eq!(noted.detail.as_deref(), Some("replaced 5 bytes"));
     }
 
     #[test]
