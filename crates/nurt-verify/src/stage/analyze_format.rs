@@ -28,6 +28,7 @@ use crate::analyze::execute::{run_captured, run_in_scratch};
 use crate::analyze::format::{SAMPLE_LINES_MAX, changed_lines};
 use crate::analyze::scope::{Scope, resolve};
 use crate::analyze::tools::{Tool, candidates, resolve_program};
+use crate::progress::Tracker;
 use crate::stage::analyze::{base_dir, bool_arg, count_arg, list_arg};
 
 /// Default number of changed lines shown per file.
@@ -115,7 +116,15 @@ fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<(Vec<Batch>,
 }
 
 /// Rewrites the files of the batches with their formatters.
-fn write_batches(ctx: &ExecCtx, dir: &Path, batches: &[Batch]) -> Result<()> {
+fn write_batches(
+    ctx: &ExecCtx,
+    dir: &Path,
+    batches: &[Batch],
+    tracker: Option<&Tracker>,
+) -> Result<()> {
+    if let Some(tracker) = tracker {
+        tracker.plan(batches.len());
+    }
     for batch in batches {
         let Some(arguments) = batch.tool.write_args(&batch.files) else {
             continue;
@@ -130,6 +139,9 @@ fn write_batches(ctx: &ExecCtx, dir: &Path, batches: &[Batch]) -> Result<()> {
                 format!("{} failed to format the files", batch.tool.name()),
             )
             .with_fix("analyze.check checks: [format]"));
+        }
+        if let Some(tracker) = tracker {
+            tracker.done(ctx, batch.tool.name());
         }
     }
     Ok(())
@@ -151,7 +163,7 @@ pub(crate) struct Formatted {
 /// Fails when a formatter cannot be run or fails to format.
 pub(crate) fn format_in_place(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<Formatted> {
     let (batches, tools) = plan_batches(ctx, dir, scope)?;
-    write_batches(ctx, dir, &batches)?;
+    write_batches(ctx, dir, &batches, None)?;
     Ok(Formatted {
         files: batches.into_iter().flat_map(|batch| batch.files).collect(),
         tools,
@@ -246,7 +258,16 @@ impl EffectStage for Format {
                 "the formatting plan is missing",
             ));
         };
-        write_batches(ctx, &planned.dir, &planned.batches)?;
+        let tracker = Tracker::start(
+            ctx,
+            "analyze.format",
+            "formatters",
+            "all",
+            &planned.dir.to_string_lossy(),
+        );
+        let written = write_batches(ctx, &planned.dir, &planned.batches, Some(&tracker));
+        tracker.finish(ctx, written.is_ok());
+        written?;
         let records: Vec<Record> = Vec::new();
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::new(
             records.into_iter().map(Ok),

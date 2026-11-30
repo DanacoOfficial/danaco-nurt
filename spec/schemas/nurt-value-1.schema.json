@@ -5394,7 +5394,65 @@
         },
         "line": {
           "type": "string",
-          "description": "Last progress line."
+          "description": "Last progress line. For a verification command (`test.run`,\n`analyze.check`, `analyze.format`, `project.check`) the line holds\nthe counts without times, for example `41/118 tests`, so that it\ndoes not age while the job runs."
+        },
+        "done": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Units finished (tests, checks or steps), for a verification command."
+        },
+        "total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Units in all, when known."
+        },
+        "passed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Tests that passed, for a test run."
+        },
+        "failed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Tests that failed, for a test run."
+        },
+        "estimate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Estimated total time of the run, from the history of earlier runs."
+        },
+        "begun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Start of the whole command when the program of the job is one step\nof it (`project.check`); the elapsed time shown with the line\ncounts from it, not from the start of the job."
         }
       },
       "required": [
@@ -5667,6 +5725,13 @@
             }
           ],
           "description": "Last progress."
+        },
+        "progress_line": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Progress of a running verification job as one line with its times,\nfor example `running · 41/118 tests · elapsed 12s · est. 30s`;\nabsent for other jobs and after the end."
         },
         "stdout": {
           "type": [

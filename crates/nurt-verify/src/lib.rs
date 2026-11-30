@@ -32,6 +32,7 @@ mod coverage;
 mod duplication;
 mod fingerprint;
 mod iface;
+mod progress;
 mod project;
 mod stage;
 mod store;
