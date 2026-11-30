@@ -164,7 +164,7 @@ ends with `failed` and the error `E_TIMEOUT`, `E_LIMIT` or `E_CANCELLED`.
 
 | Level | Content |
 |---|---|
-| `quiet` | `status`, `op`, `targets`, `summary`, `notable` without the entries of the severity `info`, `irreversible`; no changes and no differences |
+| `quiet` | the verdict as one line: a run (`exec`) is `run  ok  exit_code 0  3.2s · cargo: 0 errors, 3 warnings · full: <file>`, a successful change is `replace ok · 2 repl · 1 file · undo id: 19775`; no `cwd` and `command` of a run, no line `targets 0`, at most 3 notes of one code (the others are one note `+N`), an identical note once, no note `exit_nonzero` for a run (its line states the exit code), no entries of the severity `info`, `irreversible`; no changes and no differences. A run that did not succeed adds below its line the first 3 errors of a known tool, or else the last 5 lines of the output |
 | `normal` (default) | `summary`, changes up to `limit` (default 50), a sample of differences up to `report.diff_max_hunks` (20) hunks and `report.diff_max_lines` (200) lines, `bulk` for bulk operations |
 | `detailed` | all changes and differences, paged through the cursor, and `timing` |
 
@@ -379,6 +379,7 @@ below. Options of the call override the configuration.
 | `diff` | `none`, `stat` or `unified`, `unified` | form of differences |
 | `diff_context` | int, `3` | context lines of differences |
 | `max_chars` | int, `0` | largest number of characters of one text field; `0` means no limit; shortened fields are marked `truncated: true` |
+| `budget_chars` | int, `0` | largest number of characters of the rendered text of the response; `0` means no limit. A longer text is cut after the last line that fits and ends with a line `[cut to N of M chars; full: <file>; more: next]`, which names the file with the full result (`result_file`, or the output file of the run or job) or, without one, tells to raise the budget; the format `json` is never cut |
 | `save_to` | absolute path | file that receives the full result; the report gives `result_file` |
 | `timeout` | duration, `120s` | time limit of the whole program, for example `250ms`, `30s`, `5m`, `1h30m` or `7d` |
 | `session` | text | session identifier recorded in the journal |

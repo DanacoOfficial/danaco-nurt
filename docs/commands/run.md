@@ -117,6 +117,32 @@ hundreds of warnings. A shorter output is returned whole and has no
 `diagnostics`. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
+Verdict in the text. A record with `diagnostics` is written as the verdict
+first: a line with the counters (`cargo: 40 errors, 40 warnings`), then one
+line for each of the first at most 10 errors in the form
+`file:line:col  code  message`, with `(×N)` when the error was reported in
+several places, and a line `… N more errors` for the errors that are not
+listed. Below the verdict the text keeps only the last 5 lines of each stream
+(caption `stdout tail 5`) with the file that holds the whole output. A record
+without `diagnostics` is written as before: the first 10 and the last 10 lines
+of an output longer than 20 lines. At verbosity `detailed` nothing is cut. A
+run that exits with 0 and has a `digest` writes the line `digest <text>` and
+the line `full: <file>` instead of the last lines. The formats `markdown` and
+`compact` write the same verdict; `compact` has the lines `diagnostics` and
+`diagnostic` after the line of the record. `jobs "jN" view: result` writes the
+verdict of a finished job in the same way when the record `job` carries
+`diagnostics` and `digest`; a job without them is written as before.
+
+Verbosity `quiet` writes a run as one line, for example
+`run  ok  exit_code 0  3.2s · cargo: 0 errors, 3 warnings · full: /spool/j2-stdout.txt`:
+no `cwd` and `command`, no line `targets 0`, no output. A run that did not
+succeed adds below the line the first 3 errors of a known tool, or else the
+last 5 lines of the output.
+
+The call option `budget_chars` limits the text of the whole response; a longer
+text is cut after the last line that fits and ends with a line
+`[cut to N of M chars; full: <file>; more: next]`.
+
 When the response leaves lines out or cuts lines, the report carries the field
 `continuation` (`id`, `unit: lines`, `shown`, `remaining`, `cut_lines`) and the
 text ends with the hint "more: next". `next` returns the lines left out from the output
