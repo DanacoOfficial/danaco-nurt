@@ -592,6 +592,15 @@ impl ReadStage for Verify {
         input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
+        if matches!(
+            args.get(CHECK),
+            Some(ArgValue::Value(Value::Null) | ArgValue::Absent) | None
+        ) {
+            // Without `check` the executor runs the project check of the
+            // changed files; the stage passes the effect on.
+            let (records, description) = Parts::of(input, ctx)?.collect(ctx)?;
+            return Ok(description.output(records));
+        }
         let pipeline = check_pipeline(args)?;
         let runner = ctx.pipelines()?;
         let (records, description) = Parts::of(input, ctx)?.collect(ctx)?;
