@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_IO\nerror E_IO  stage 2  conformance case",
-  "markdown": "ERROR replace · E_IO\n\n**error E_IO stage 2 conformance case**",
-  "compact": "ERROR replace · E_IO\nreport kind=replace status=failed\nerror code=E_IO stage=2 message=\"conformance case\""
+  "text": "ERROR replace · E_IO · stage 2 · conformance case",
+  "markdown": "ERROR replace · E_IO · stage 2 · conformance case",
+  "compact": "ERROR replace · E_IO · stage 2 · conformance case\nreport kind=replace status=failed\nerror code=E_IO stage=2 message=\"conformance case\""
 }
