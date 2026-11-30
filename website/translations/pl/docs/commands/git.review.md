@@ -1,7 +1,7 @@
 ---
 command: git.review
 group: git
-summary: Sprawdza zmiany przed rewizją pod kątem znaczników konfliktu, błędów białych znaków, dużych lub binarnych plików, sekretów, brakujących testów i formatu tematu.
+summary: Sprawdza zmiany przed rewizją pod kątem znaczników konfliktu, błędów białych znaków, dużych lub binarnych plików, sekretów, znaczników niedokończonej pracy, brakujących testów i formatu tematu.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -42,8 +42,9 @@ akceptują `git.stage` oraz `git.restore`:
 
 | Kontrola | Reguła | Waga | Ustalenie |
 |---|---|---|---|
-| `secrets` | identyfikator reguły | reguły | Dodany wiersz pasuje do reguły usługi reguł przeglądu. Wartość nigdy nie jest raportowana. |
-| `conflict_markers` | `conflict_markers` | błąd | Dodany wiersz zaczyna się od `<<<<<<< ` lub `>>>>>>> `; jedno ustalenie na wiersz. |
+| `secrets` | identyfikator reguły | reguły | Dodany wiersz pasuje do reguły wbudowanej lub reguły usługi reguł przeglądu. Komunikat podaje pierwsze znaki wartości i jej długość, nigdy samą wartość. Zob. niżej. |
+| `work_markers` | `work_marker` | ostrzeżenie | Dodany wiersz zawiera jeden ze znaczników niedokończonej pracy (`T`+`ODO`, `F`+`IXME`, `X`+`XX`, `H`+`ACK`, wielkimi literami, jako całe słowa); jedno ustalenie na wiersz, znacznik jest nazwany. |
+| `conflict_markers` | `conflict_markers` | błąd | Dodany wiersz zaczyna się od siedmiu znaków `<` lub siedmiu znaków `>`, po których następuje spacja albo koniec wiersza; jedno ustalenie na wiersz. |
 | `whitespace` | `whitespace` | ostrzeżenie | Dodane wiersze kończą się spacjami lub tabulatorami; jedno ustalenie na plik z liczbą wystąpień. Pliki Markdown (`.md`, `.markdown`) są wyłączone z tej reguły. |
 | `whitespace` | `space_before_tab` | ostrzeżenie | Wcięcie dodanych wierszy zawiera spację przed tabulatorem; jedno ustalenie na plik. |
 | `whitespace` | `blank_at_eof` | ostrzeżenie | Zmiana dodaje puste wiersze na końcu pliku; wskazany wiersz jest pierwszym z nich. |
@@ -62,6 +63,24 @@ nazwa ma postać `test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`,
 `*Test.*` lub `*Tests.*`. Nazwą pliku źródłowego jest jego rdzeń; dla rdzeni
 `index`, `main`, `mod`, `lib`, `__init__`, `utils` i `common` jest to nazwa
 katalogu.
+
+Kontrole `secrets` i `work_markers` nie wymagają usługi: ich reguły są tabelą, która jest częścią programu, więc przegląd znajduje sekrety w zwykłej instalacji. Usługa reguł przeglądu, gdy silnik lub rozszerzenie ją rejestruje, dodaje swoje reguły do wbudowanych. Wbudowane reguły `secrets` to:
+
+| Reguła | Waga | Zgłasza |
+|---|---|---|
+| `private_key` | błąd | Pierwszy wiersz bloku klucza prywatnego (`-----BEGIN ... PRIVATE KEY-----`). |
+| `aws_access_key_id` | błąd | Identyfikator klucza dostępu AWS (`AKIA`, `ASIA` i pozostałe przedrostki, 20 znaków). |
+| `github_token` | błąd | Token GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`). |
+| `gitlab_token` | błąd | Osobisty token dostępu GitLab (`glpat-`). |
+| `slack_token` | błąd | Token Slack (`xoxb-`, `xoxp-` i pozostałe postacie). |
+| `stripe_live_key` | błąd | Klucz produkcyjny Stripe (`sk_live_`, `rk_live_`). |
+| `google_api_key` | błąd | Klucz API Google (`AIza` i 35 znaków). |
+| `npm_token` | błąd | Token dostępu npm (`npm_` i 36 znaków). |
+| `json_web_token` | ostrzeżenie | Token JSON Web Token z trzech części. |
+| `credentials_in_url` | ostrzeżenie | Adres URL, którego hasło ma co najmniej 8 znaków i entropię co najmniej 3,0 bita na znak. |
+| `secret_assignment` | ostrzeżenie | Nazwa zawierająca `password`, `secret`, `token`, `api_key`, `access_key`, `auth_token` lub `private_key`, której przypisano literał w cudzysłowie o długości co najmniej 12 znaków i entropii co najmniej 3,2 bita na znak. |
+
+Wartość, która zaczyna się od `$`, `<`, `%`, `{` lub `*` albo zawiera `example`, `changeme`, `placeholder`, `dummy`, `sample` lub `redacted`, jest symbolem zastępczym i nie jest zgłaszana. Komunikat ustalenia ma postać `... (value AKIA... (20 characters)); remove the value from the change`: do czterech znaków i nigdy więcej niż jedna czwarta wartości. Reguły są danymi w `crates/nurt-git/data/review-rules.toml`; plik `review-corpus.toml` obok niego zawiera wiersze, które każda reguła musi zgłosić, i wiersze, które musi pominąć, a test skrzynki je uruchamia.
 
 Reguły `subject` dotyczą pierwszego niepustego wiersza `message`:
 
@@ -86,7 +105,7 @@ Reguły `subject` dotyczą pierwszego niepustego wiersza `message`:
 | `base` | `text` | brak | Rewizja bazowa zakresu przeglądanego zamiast niezatwierdzonych zmian. |
 | `target` | `text` | brak | Rewizja końcowa zakresu. |
 | `message` | `text` | brak | Planowany komunikat rewizji do sprawdzenia. |
-| `checks` | `list<enum(conflict_markers\|whitespace\|large_files\|binary\|secrets\|subject\|tests\|debug_statements\|final_newline)>` | brak | Kontrole do uruchomienia; wszystkie, gdy pominięto. |
+| `checks` | `list<enum(conflict_markers\|whitespace\|large_files\|binary\|secrets\|work_markers\|subject\|tests\|debug_statements\|final_newline)>` | brak | Kontrole do uruchomienia; wszystkie, gdy pominięto. |
 | `subject_max` | `int` | `72` | Najdłuższy dozwolony wiersz tematu komunikatu rewizji, co najmniej 20. |
 | `conventional` | `bool` | `false` | Wymaga wiersza tematu zgodnego z Conventional Commits. |
 | `exclude` | `list<glob>` | `[]` | Ścieżki do pominięcia; raport zlicza pominięte pliki. |
@@ -117,6 +136,16 @@ git.review "/home/user/repo" scope: staged message: "feat(parser): add numbers" 
 ```text expected
 finding path: src/parse.rs kind: conflict_markers severity: error rule: conflict_markers line: 42 hunk: "src/parse.rs#2:9c41e0"
 finding path: src/parse.rs kind: whitespace severity: warning rule: whitespace line: 17 count: 3
+```
+
+Wyszukaj sekrety i pozostawione znaczniki konfliktu w zmianach w indeksie. Komunikat sekretu podaje tylko jego pierwsze znaki i długość.
+
+```nurt example
+git.review "/home/user/repo" scope: staged checks: [secrets, conflict_markers]
+```
+
+```text expected
+finding path: config/deploy.env kind: secrets severity: error rule: aws_access_key_id line: 3 hunk: "config/deploy.env#1:4d2a07"
 ```
 
 Sprawdź tylko białe znaki w zmianach drzewa roboczego pod `src`.
