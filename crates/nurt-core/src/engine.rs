@@ -1321,7 +1321,9 @@ impl Engine {
                 self.run_program(run)
             })
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
-        let (report, pipelines) = report;
+        let (mut report, pipelines) = report;
+        self.add_refusal_fix(&mut report, &compiled, request, &prepared);
+        report.defaulted = self.defaulted_params(&compiled.bound);
         self.finish_with(
             report,
             &prepared,
@@ -1913,13 +1915,20 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
-        self.inner
+        match self
+            .inner
             .frontend
             .compile(text, variant, &request_config(prepared))
-            .map_err(|mut error| {
+        {
+            Ok(compiled) => Ok(compiled),
+            Err(mut error) => {
+                if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
+                    return Ok(compiled);
+                }
                 self.offer(&mut error, prepared);
-                error
-            })
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn bind(
@@ -2342,7 +2351,10 @@ fn effect_kind_of(bound: &BoundDocument) -> Option<EffectKind> {
 
 /// Every pipeline of the statements in program order, those inside control
 /// constructs and function bodies included.
-fn nested_pipelines<'b>(statements: &'b [BoundStatement], found: &mut Vec<&'b BoundPipeline>) {
+pub(crate) fn nested_pipelines<'b>(
+    statements: &'b [BoundStatement],
+    found: &mut Vec<&'b BoundPipeline>,
+) {
     for statement in statements {
         match statement {
             BoundStatement::Pipeline(pipeline) => found.push(pipeline),

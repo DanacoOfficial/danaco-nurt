@@ -189,6 +189,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `correction.max_effect` | liczba całkowita | `4` | budżet poprawek programów, które coś zmieniają |
 | `correction.require_first_char` | wartość logiczna | `true` | rozmyte poprawianie nazw zachowuje pierwszy znak |
 | `correction.candidates_ttl` | czas trwania | `10m` | czas życia kandydatów, które można zaakceptować po programie niejednoznacznym |
+| `correction.auto_accept` | `none`, `case_only` | `none` | programy niejednoznaczne wykonywane bez `accept`; `case_only` wykonuje program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń, a raport podaje korektę |
 
 ### 7.3 `[scope]` {#73-scope}
 
