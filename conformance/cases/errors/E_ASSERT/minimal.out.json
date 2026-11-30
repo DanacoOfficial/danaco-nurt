@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_ASSERT\nerror E_ASSERT  stage 3  conformance case",
-  "markdown": "ERROR replace · E_ASSERT\n\n**error E_ASSERT stage 3 conformance case**",
-  "compact": "ERROR replace · E_ASSERT\nreport kind=replace status=failed\nerror code=E_ASSERT stage=3 message=\"conformance case\""
+  "text": "ERROR replace · E_ASSERT · stage 3 · conformance case",
+  "markdown": "ERROR replace · E_ASSERT · stage 3 · conformance case",
+  "compact": "ERROR replace · E_ASSERT · stage 3 · conformance case\nreport kind=replace status=failed\nerror code=E_ASSERT stage=3 message=\"conformance case\""
 }

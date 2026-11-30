@@ -295,6 +295,35 @@ fn a_verify_statement_ends_a_steps_block_and_a_script() {
 }
 
 #[test]
+fn a_script_that_ends_with_verify_is_recognised_after_its_params_and_functions() {
+    use nurt_contracts::ast::verified_script_head;
+
+    let steps = "write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite\n";
+    let head = |text: &str| verified_script_head(&parse_a(text).program.statements);
+    assert_eq!(head(&format!("{steps}verify\n")), Some(0));
+    assert_eq!(
+        head(&format!(
+            "params {{\n    dir: path\n}}\n{steps}verify (count)\n"
+        )),
+        Some(1)
+    );
+    assert_eq!(
+        head("write \"/a\" \"1\" mode: overwrite\nverify allow_incomplete: true\n"),
+        Some(0),
+        "one step is enough"
+    );
+    assert_eq!(head("verify\n"), None, "no step before it");
+    assert_eq!(head(steps), None, "no verify at the end");
+    assert_eq!(
+        head(
+            "write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite |> verify (count)\n"
+        ),
+        None,
+        "a verify that ends a pipeline checks that pipeline"
+    );
+}
+
+#[test]
 fn a_call_of_a_function_reads_in_every_variant() {
     for (variant, text) in [
         (Variant::A, "define f(a: int) {\n  find \"/a\"\n}\nf(1)\n"),

@@ -325,6 +325,12 @@ their own version numbers, described in the specification.
   and not the directory of the file. When no root is found the plan carries
   the note `rename_incomplete`, which names the directory searched and says
   to give `root` or `paths`.
+- `run` no longer reads the whole journal to find its newest entry when it
+  starts to watch for changes: the number comes from the names of the
+  entries. On a volume whose journal holds many entries of other accounts a
+  run took seconds for that alone.
+- An entry that expires or is reclaimed takes its lock file with it; every
+  such entry left one file in the `lock` directory of the journal for good.
 
 ### Security
 
@@ -370,6 +376,10 @@ their own version numbers, described in the specification.
   `VSCODE_PUBLISH` set to `true` (the marketplace tokens were rejected in
   0.1.1 to 0.1.3). A skipped job leaves no failed run of the release. The
   table of the states is in `packaging/README.md`.
+- The start of the engine no longer calibrates the cost model of the journal
+  volumes, which created and removed 2000 files on every start and so on
+  every call of the command line. A volume is calibrated once, before the
+  first reclaim of space on it.
 
 ### Known issues
 

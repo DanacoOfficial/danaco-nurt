@@ -247,8 +247,15 @@ fn a_script_that_ends_with_verify_is_one_transaction() {
             b = world.at("b.txt"),
         )
     };
-    let failed = world.run(&program("9"));
-    assert_eq!(failed.report.status, ReportStatus::RolledBack);
+    // The text is not a digit: the records of `lines` hold the path of the
+    // file, which can contain any digit.
+    let failed = world.run(&program("no such text"));
+    assert_eq!(
+        failed.report.status,
+        ReportStatus::RolledBack,
+        "{:?}",
+        failed.report.error
+    );
     assert_eq!(world.snapshot(), before);
     let passed = world.run(&program("1"));
     assert_ok(&passed);

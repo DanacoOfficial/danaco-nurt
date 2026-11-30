@@ -39,12 +39,7 @@ const SHARED_DIRECTORIES: [&str; 2] = ["/tmp", "/var/tmp"];
 /// empty.
 pub(super) fn journal_mark(ctx: &ExecCtx) -> Option<Option<OpId>> {
     let journal = ctx.journal()?;
-    let query = HistoryQuery {
-        limit: Some(1),
-        ..HistoryQuery::default()
-    };
-    let newest = journal.history(&query).ok()?;
-    Some(newest.first().map(|entry| OpId(entry.id)))
+    journal.newest_op().ok()
 }
 
 /// Paths that operations of other sessions changed after `mark`.

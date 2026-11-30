@@ -327,8 +327,12 @@ scn_T17() {
   plain_lines="$(printf '%s\n' "$OUT" | wc -l)"
   n "read \"$PWD/o.txt\""
   nl_lines="$(printf '%s\n' "$OUT" | wc -l)"
-  [ "$plain_lines" -eq "$nl_lines" ] || fail "multi-line content of read spreads over several lines of the table"
-  ok "tree with intermediate directories; names with a line feed and multi-line content keep the view"
+  [ "$((plain_lines - nl_lines))" -eq 2 ] || fail "read of three lines is not two lines longer than read of one line"
+  n "read \"$PWD/m.txt\""
+  for line in '1  l1' '2  l2' '3  l3'; do
+    printf '%s\n' "$OUT" | grep -qx "$line" || fail "read does not give the line \"$line\" with its number"
+  done
+  ok "tree with intermediate directories; a name with a line feed keeps the view; read numbers every line"
 }
 
 scn_T18() {
@@ -364,7 +368,7 @@ scn_T20() {
   command -v sudo > /dev/null 2>&1 || skip "needs sudo"
   sudo -n true > /dev/null 2>&1 || skip "needs sudo without a password"
   sudo -n rm -f "$target"
-  n "write \"$target\" text: \"a=1\\n\" mode: overwrite privilege: elevated"
+  n --approve "write \"$target\" text: \"a=1\\n\" mode: overwrite privilege: elevated"
   [ "$RC" -eq 0 ] || fail "elevated write ended with $RC"
   [ -f "$target" ] || fail "elevated write did not create the file"
   [ "$(stat -c %U "$target")" = "root" ] || fail "the file is not owned by root"
@@ -381,7 +385,7 @@ scn_T21() {
   local target number
   case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) ;; *) skip "needs Windows" ;; esac
   target="C:/Program Files/nurt-scenario-T21.txt"
-  n "write \"$target\" text: \"a\" mode: overwrite privilege: elevated"
+  n --approve "write \"$target\" text: \"a\" mode: overwrite privilege: elevated"
   [ "$RC" -eq 0 ] || fail "elevated write into Program Files ended with $RC"
   number="$(op_number)"
   n "undo $number"

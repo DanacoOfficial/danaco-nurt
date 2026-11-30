@@ -87,7 +87,7 @@ OK git.push · irreversible: remote_ref_updated
 OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
 DECISION erase · 30 000 files · confirm: "<token>"
 DECISION replace · 7 repl · 3 files · next: preview: false
-ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
 ERROR run · exit_code 101 · cargo: 40 errors, 40 warnings
 ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 ```
@@ -97,14 +97,26 @@ ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 number of the operation. A reading program writes `matched` and `shown`, and
 the call that reads on (`next: cursor <c>`, `more: next`).
 
-What decides the next step comes directly below the line: the error with its
-facts, the first errors of a known tool, the tests of a test run that did not
-pass with `path:line:column` and the message of each, then the records and the
-changes. The facts about the call (`corrected`, `ran`, `cwd`, `command`,
-`pid`, the sizes of the streams, `notable`, `irreversible`, `result file`,
-`timing`) come last. The tests that passed or were skipped are in the counters
-of the line; verbosity `detailed`, or a page that lists only some of the tests,
-shows them all.
+The first line of an `ERROR` says the code, the place in the program, the
+message and the way out of the error, so that the lines below it hold only the
+other facts of the error and its causes and do not repeat the code or the
+message. A `DECISION` keeps the line `error <code> ...` below its first line.
+
+What decides the next step comes directly below the line: the facts of the
+error, the first errors of a known tool, the tests of a test run that did not
+pass with `path:line:column` and the message of each, then the records, the
+changes and the output of a run. The facts about the call (`corrected`, `ran`,
+`defaulted`, `notable`, `irreversible`, `result file`, `timing`) come last;
+`cwd`, `command`, `decoded`, `pid` and the sizes of the streams belong to the
+verbosity `detailed`. The tests that passed or were skipped are in the
+counters of the line; verbosity `detailed`, or a page that lists only some of
+the tests, shows them all.
+
+The block `notable` does not repeat an entry that the first line says
+completely: an entry without a path, a count and a detail whose code the line
+names after `warn:`, and `nothing_matched` when the line says `nothing matched`.
+At `normal` the note `detection_scope` is written only when the run changed
+files that were observed.
 
 ## Paths relative to `base`
 
@@ -117,13 +129,16 @@ The JSON form keeps absolute paths.
 ## Verdict of a run
 
 A run, and a finished job, whose record carries `diagnostics` (the errors of
-a known tool) or a `digest` is written as a verdict instead of the raw output:
-the counters (`cargo: 40 errors, 40 warnings`), up to 10 lines
-`file:line:col  code  message`, a line `… N more errors` and the last 5 lines
-of the output with the file that holds all of it. A successful run with a
-`digest` writes the digest and `full: <file>` and no output. A record without
-these fields is written as before; `markdown` and `compact` write the same
-verdict.
+a known tool) is written with the verdict first: the counters (`cargo: 40
+errors, 40 warnings`), up to 10 lines `file:line:col  code  message`, a line
+`… N more errors` and the last 5 lines of the output with the file that holds
+all of it. The output of a run is always written as the record holds it: a run
+that exited with 0 and has a `digest` holds the last 5 lines of each stream,
+and the text writes them; a stream with lines left out has the caption
+`stdout last N of M lines (full: <file>; next page: cursor <c>)`, and the file
+and the cursor are named only then. The line `digest <text>` follows the
+output only when lines are left out. A record without these fields is written
+as before; `markdown` and `compact` write the same verdict.
 
 At verbosity `quiet` the verdict is the first line alone, with `full: <file>`
 for a run:

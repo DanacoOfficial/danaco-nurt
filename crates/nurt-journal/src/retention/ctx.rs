@@ -27,7 +27,7 @@ use nurt_contracts::env::ClockStamp;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Durability, FileLock, Follow, FsError, FsErrorKind, FsResult, FsWrite, RenameMode,
-    ScopePurpose,
+    ScopePurpose, TxScope,
 };
 use nurt_contracts::journal::{
     BeginRequest, Eligibility, EntryState, ExpiryReason, FileOp, InactiveReason, OpId, OpKind,
@@ -76,6 +76,17 @@ const UNDO_KINDS: [&str; 2] = ["undo", "redo"];
 pub(crate) struct CtxStore<'a>(pub(crate) &'a JournalCtx);
 
 impl CtxStore<'_> {
+    /// Removes the lock file of an entry whose data was removed. The caller
+    /// holds the lock; nothing is left for the lock to protect, and without
+    /// this every reclaimed entry would leave one file in `lock/` for good.
+    /// A failure is ignored: a file left behind is locked again by a later
+    /// holder and is harmless.
+    fn discard_entry_lock(&self, layout: &JournalLayout, scope: &TxScope, op: OpId) {
+        if let Ok(lock) = layout.entry_lock(op) {
+            let _ = self.fs().remove_file(scope, &lock);
+        }
+    }
+
     fn fs(&self) -> &dyn FsWrite {
         self.0.fs.as_ref()
     }
@@ -566,9 +577,13 @@ impl RetentionStore for CtxStore<'_> {
             .remove_tree(&scope, reaped.dir(), REMOVE_PARALLELISM)
         {
             Ok(_) => {}
-            Err(error) if error.kind == FsErrorKind::NotFound => return Ok(()),
+            Err(error) if error.kind == FsErrorKind::NotFound => {
+                self.discard_entry_lock(&layout, &scope, op);
+                return Ok(());
+            }
             Err(error) => return Err(error.into()),
         }
+        self.discard_entry_lock(&layout, &scope, op);
         Ok(self.fs().sync_dir(&scope, &layout.reap_dir()?)?)
     }
 
@@ -1092,9 +1107,14 @@ mod tests {
         assert_eq!(env.live(HOME).len(), 31);
         assert!(!env.exists(journal.reaped(OpId(1)).unwrap().dir()));
         drop(lock);
+        assert!(env.exists(&journal.entry_lock(OpId(1)).unwrap()));
         assert_eq!(
             sweep(&ctx).unwrap().expired,
             [expired(1, ExpiryReason::Ops)]
+        );
+        assert!(
+            !env.exists(&journal.entry_lock(OpId(1)).unwrap()),
+            "the lock file of a reclaimed entry is removed with it"
         );
     }
 

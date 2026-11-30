@@ -59,7 +59,10 @@ use serde::{Deserialize, Serialize};
 
 mod flow;
 
-pub use flow::{Branch, Define, Each, FLOW_KINDS, Jump, Param, Params, Repeat, Steps, When, While};
+pub use flow::{
+    Branch, Define, Each, FLOW_KINDS, Jump, Param, Params, Repeat, Steps, When, While,
+    is_block_verify, verified_script_head,
+};
 
 /// Name of the surface tree format.
 pub const AST_FORMAT: &str = "nurt-ast/1";

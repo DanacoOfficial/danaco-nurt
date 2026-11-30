@@ -150,13 +150,33 @@ fn the_detailed_text_cuts_nothing() {
 }
 
 #[test]
-fn a_successful_run_with_a_digest_shows_the_digest_instead_of_the_tail() {
+fn a_successful_run_with_a_digest_shows_the_tail_and_the_digest_when_lines_are_left_out() {
     let digest = "exit 0 in 3.2 s; 120 lines, 3000 bytes of output; cargo: 0 errors, 3 warnings";
     let exec = run_record(0, 120).with("digest", Value::Text(digest.to_owned()));
     let shown = text(&report_of(exec.clone()), Verbosity::Normal);
+    assert!(
+        shown.contains(&format!("stderr tail 5 (full: {SPOOL})")),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("    warning: line 116 of the output"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("    warning: line 120 of the output"),
+        "{shown}"
+    );
+    assert!(!shown.contains("line 115 of"), "{shown}");
     assert!(shown.contains(&format!("digest {digest}")), "{shown}");
-    assert!(shown.contains(&format!("full: {SPOOL}")), "{shown}");
-    assert!(!shown.contains("line 120 of"), "{shown}");
+    // The digest replaces the line with the sizes of the streams.
+    assert!(!shown.contains("stderr 120 lines"), "{shown}");
+    // A run that wrote only a few lines shows them, and a digest that adds
+    // nothing to the first line and the output is not written.
+    let few = run_record(0, 3).with("digest", Value::Text(digest.to_owned()));
+    let shown = text(&report_of(few), Verbosity::Normal);
+    assert!(shown.contains("  warning: line 1 of the output"), "{shown}");
+    assert!(shown.contains("  warning: line 3 of the output"), "{shown}");
+    assert!(!shown.contains("digest"), "{shown}");
     // A run without the digest keeps its output.
     let plain = text(&report_of(run_record(0, 3)), Verbosity::Normal);
     assert!(plain.contains("line 3 of the output"), "{plain}");
@@ -247,6 +267,19 @@ fn the_result_of_a_job_without_the_fields_is_written_as_before() {
 }
 
 #[test]
+fn the_output_of_a_finished_job_is_written_below_the_line_and_not_in_a_cell() {
+    let job = Record::new(RecordKind::Job)
+        .with("id", Value::Text("j7".to_owned()))
+        .with("state", Value::Enum("finished".to_owned()))
+        .with("exit_code", Value::Int(0))
+        .with("stdout", Value::Text("item 1\nitem 2\nitem 3".to_owned()))
+        .with("stdout_lines", Value::Int(3));
+    let shown = text(&job_result(job), Verbosity::Normal);
+    assert!(shown.contains("\n  item 1\n  item 2\n  item 3"), "{shown}");
+    assert!(!shown.contains("item 1\\nitem 2"), "{shown}");
+}
+
+#[test]
 fn the_job_of_a_report_with_a_verdict_is_written_below_its_line() {
     let mut report = Report::new(ReportStatus::Ok, "jobs");
     report.job = Some(job_record(true));
@@ -307,7 +340,9 @@ fn quiet_leaves_the_exit_note_to_the_line_of_the_run_and_the_normal_text_keeps_i
     );
     let normal = text(&report, Verbosity::Normal);
     assert!(normal.contains("exit_nonzero"), "{normal}");
-    assert!(normal.contains("cwd /srv/app"), "{normal}");
+    assert!(!normal.contains("cwd /srv/app"), "{normal}");
+    let detailed = text(&report, Verbosity::Detailed);
+    assert!(detailed.contains("cwd /srv/app"), "{detailed}");
 }
 
 #[test]

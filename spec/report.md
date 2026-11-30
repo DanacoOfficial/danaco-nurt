@@ -193,10 +193,15 @@ JSON form carries the same word in the field `verdict`.
 
 The rest of the line is, in this order, where the result has it:
 
-- for an error: the code, then the first `fix` of the error, else its first
-  next step, else its problem, the counters of a known tool in the evidence of
-  a run, and `effect applied`; the message and the other facts follow below
-  the line;
+- for an error: the code, the place in the program (`stage 3 at 1:50`), the
+  message, then the first `fix` of the error, else its first next step, else
+  its problem, the counters of a known tool in the evidence of a run, and
+  `effect applied`. The lines below the first line hold only the other facts
+  of the error (`found`, `expected`, `sample`, `candidate`, `detail`, the
+  causes); there is no second line `error <code> ...` that repeats the code and
+  the message. The error of a `DECISION` keeps its line `error <code> ...`,
+  because the first line of a decision carries the amount and the way to
+  decide, not the message;
 - for a request for a decision: the amount at stake (targets, files, bytes)
   and the way to decide: `confirm: "<token>"` for `E_CONFIRM`,
   `approve: NURT_APPROVE=1` for a refusal that waits for an approval,
@@ -225,7 +230,7 @@ OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 DECISION erase · 30 000 files · confirm: "<token>"
-ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
 ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 ```
 
@@ -235,15 +240,29 @@ The data that decides what to do next come directly below the first line; the
 counters and the facts of the call come last:
 
 1. the first line;
-2. the cause of a failure: the error with its message and facts, or the first
-   errors of a known tool and the tail of the output of a run, or the tests of
-   a test run that did not pass, each with its place (`path:line:column`) and
-   its message;
+2. the cause of a failure: the facts of the error that the first line does
+   not say, or the first errors of a known tool and the tail of the output of
+   a run, or the tests of a test run that did not pass, each with its place
+   (`path:line:column`) and its message;
 3. the content: the records of a read, the changes, the differences, the bulk
-   summary and the output of a run;
-4. the facts about the call: `corrected`, `ran`, `cwd`, `command`, `pid`, the
-   sizes of the streams, `targets` (at the verbosity `detailed`), `notable`,
-   `irreversible`, `result file` and `timing`.
+   summary and the output of a run (`stdout`, then `stderr` when it is not
+   empty), as the record holds it: the last 5 lines of a run that exited with
+   0 and has a `digest` or `diagnostics`, the first and the last 10 lines of an
+   output longer than 20 lines otherwise, as the options `show`, `head`, `tail`
+   and `filter` selected. A stream that is not cut and is the only one with
+   output has no caption; a stream that is cut has the caption
+   `stdout last N of M lines (full: <file>; next page: cursor <c>)`, and the
+   file and the cursor are named only when lines are left out;
+4. the facts about the call: `corrected`, `ran`, `defaulted`, `targets` (at
+   the verbosity `detailed`), `notable`, `irreversible`, `result file` and
+   `timing`. At the verbosity `detailed` also `cwd`, `command`, `decoded`, `pid`
+   and the sizes of the streams; at `normal` the sizes of the streams only when
+   lines of the output are left out. The line `digest` is written only when
+   lines are left out, and it replaces the sizes. The block `notable` does not
+   repeat an entry that the first line says completely (the entry has no path,
+   count or detail and the line names its code after `warn:` or says `nothing
+   matched`), and the note `detection_scope` is written at `normal` only when
+   the run changed files that were observed.
 
 The tests of a test run that passed or were skipped are counted in the first
 line and listed only at the verbosity `detailed` or when the page holds some of
