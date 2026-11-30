@@ -44,19 +44,80 @@ fn compile(pattern: &str) -> Regex {
     }
 }
 
+/// Files that mark a Python project besides the signs of its tests.
+const PYTHON_MARKERS: [&str; 1] = ["pyproject.toml"];
+
+/// Files that mark a script project besides the signs of its tests.
+const NODE_MARKERS: [&str; 2] = ["package.json", "tsconfig.json"];
+
+/// Kind of project of a directory, in the order of precedence of the
+/// detection that `test.run` and `project.check` share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum ProjectKind {
+    /// Script project (`package.json`, `tsconfig.json`, or script frameworks).
+    Node,
+    /// Python project (`pyproject.toml`, or signs of pytest tests).
+    Python,
+    /// Go module (`go.mod`).
+    Go,
+    /// Cargo package or workspace (`Cargo.toml`).
+    Cargo,
+}
+
+impl ProjectKind {
+    /// Every kind, in the order of precedence.
+    pub(crate) const ALL: [Self; 4] = [Self::Node, Self::Python, Self::Go, Self::Cargo];
+
+    /// Name of the kind, as written in the rule table and in records.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Node => "node",
+            Self::Python => "python",
+            Self::Go => "go",
+            Self::Cargo => "cargo",
+        }
+    }
+
+    /// Kind of a name; `None` for an unknown name.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    /// Test frameworks of this kind found in the directory.
+    fn frameworks(self, dir: &Path) -> Vec<Framework> {
+        match self {
+            Self::Node => node_frameworks(dir),
+            Self::Python if has_python_tests(dir) => vec![Framework::Pytest],
+            Self::Go if dir.join("go.mod").is_file() => vec![Framework::Go],
+            Self::Cargo if dir.join("Cargo.toml").is_file() => vec![Framework::Cargo],
+            Self::Python | Self::Go | Self::Cargo => Vec::new(),
+        }
+    }
+
+    /// Whether the directory holds a project of this kind.
+    fn marked(self, dir: &Path) -> bool {
+        match self {
+            Self::Node => has_any(dir, &NODE_MARKERS) || !self.frameworks(dir).is_empty(),
+            Self::Python => has_any(dir, &PYTHON_MARKERS) || !self.frameworks(dir).is_empty(),
+            Self::Go | Self::Cargo => !self.frameworks(dir).is_empty(),
+        }
+    }
+}
+
+/// Kinds of project found in the directory, in order of precedence.
+pub(crate) fn project_kinds(dir: &Path) -> Vec<ProjectKind> {
+    ProjectKind::ALL
+        .into_iter()
+        .filter(|kind| kind.marked(dir))
+        .collect()
+}
+
 /// Frameworks found in the directory, in order of precedence.
 pub(crate) fn detect(dir: &Path) -> Vec<Framework> {
-    let mut found = node_frameworks(dir);
-    if has_python_tests(dir) {
-        found.push(Framework::Pytest);
-    }
-    if dir.join("go.mod").is_file() {
-        found.push(Framework::Go);
-    }
-    if dir.join("Cargo.toml").is_file() {
-        found.push(Framework::Cargo);
-    }
-    found
+    ProjectKind::ALL
+        .into_iter()
+        .flat_map(|kind| kind.frameworks(dir))
+        .collect()
 }
 
 fn has_any(dir: &Path, names: &[&str]) -> bool {

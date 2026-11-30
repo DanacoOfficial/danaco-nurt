@@ -1,0 +1,114 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# Steps of `project.check` for each kind of project.
+#
+# Format `nurt-project-rules/1`:
+#
+# * `[[project]]` names a kind of project (`kind`: `node`, `python`, `go` or
+#   `cargo`, as detected by `test.run` from `package.json`, `pyproject.toml`,
+#   `go.mod` and `Cargo.toml`). The first kind of the detection order that is
+#   found in the directory is the project of the check.
+# * `[[project.step]]` is one step of the kind, in the order of the table.
+#   `name` is `format`, `build`, `lint` or `test`; the steps run in that
+#   order whatever the order of the table. `via` says how the step runs:
+#   `analyze_format` rewrites the files with the formatters of
+#   `analyze.format`, `analyze_check` runs the checks listed in `checks` of
+#   `analyze.check`, `test_run` runs `test.run`, and `command` runs `command`
+#   as a program and reads its diagnostics with `parser` (`rustc`, `go`, `tsc`
+#   or `generic`). `needs_script` names a script of `package.json` that the
+#   command runs; without that script the step is skipped.
+# * A step that the table does not list is not planned, unless `commands:` of
+#   the call gives a command for it.
+#
+# The table is read in full, in order, and holds no pattern that is learned:
+# the same directory gives the same plan.
+
+format = "nurt-project-rules/1"
+
+[[project]]
+kind = "node"
+
+[[project.step]]
+name = "format"
+via = "analyze_format"
+
+[[project.step]]
+name = "build"
+via = "command"
+command = ["npm", "run", "build", "--silent"]
+parser = "tsc"
+needs_script = "build"
+
+[[project.step]]
+name = "lint"
+via = "analyze_check"
+checks = ["types", "lint"]
+
+[[project.step]]
+name = "test"
+via = "test_run"
+
+[[project]]
+kind = "python"
+
+[[project.step]]
+name = "format"
+via = "analyze_format"
+
+[[project.step]]
+name = "lint"
+via = "analyze_check"
+checks = ["types", "lint"]
+
+[[project.step]]
+name = "test"
+via = "test_run"
+
+[[project]]
+kind = "go"
+
+[[project.step]]
+name = "format"
+via = "analyze_format"
+
+[[project.step]]
+name = "build"
+via = "command"
+command = ["go", "build", "./..."]
+parser = "go"
+
+[[project.step]]
+name = "lint"
+via = "analyze_check"
+checks = ["types", "lint"]
+
+[[project.step]]
+name = "test"
+via = "test_run"
+
+[[project]]
+kind = "cargo"
+
+[[project.step]]
+name = "format"
+via = "analyze_format"
+
+[[project.step]]
+name = "build"
+via = "command"
+command = ["cargo", "build", "--workspace", "--message-format=short"]
+parser = "rustc"
+
+[[project.step]]
+name = "lint"
+via = "analyze_check"
+checks = ["types", "lint"]
+
+[[project.step]]
+name = "test"
+via = "test_run"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

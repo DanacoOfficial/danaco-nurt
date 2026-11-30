@@ -11,17 +11,19 @@
 
 //! The `jobs` command: state, output and result of background jobs.
 
+use std::time::Duration;
+
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Job, JobState};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
     StageInput, StageOutput, StaticInfo,
 };
-use nurt_contracts::value::{Record, Value};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
 use super::args::{count, duration, flag, pattern, word};
 use crate::iface::{Components, DedupeMode, OutputView, ShowMode};
-use crate::jobs::JobStore;
+use crate::jobs::{JobStore, Until, duration_value};
 
 /// The `jobs` command.
 pub(crate) struct Jobs {
@@ -55,8 +57,11 @@ impl StageImpl for Jobs {
         view(args)?;
         state_filter(args)?;
         flag(args, "all_sessions")?;
+        let until = until(args)?;
+        pattern(args, "match")?;
+        check_wait_condition(args, until)?;
         Ok(StaticInfo {
-            waits: duration(args, "wait")?.is_some_and(|wait| !wait.is_zero()),
+            waits: until.is_some() || duration(args, "wait")?.is_some_and(|wait| !wait.is_zero()),
             ..StaticInfo::default()
         })
     }
@@ -75,17 +80,54 @@ impl ReadStage for Jobs {
     ) -> Result<StageOutput<'a>> {
         let store = JobStore::open(ctx, &self.components)?;
         let session = session_scope(args, ctx)?;
+        let own = ctx.options().session.as_deref();
         let Some(id) = word(args, "id")? else {
             let wanted = state_filter(args)?;
-            let records: Vec<Record> = store
+            let until = until(args)?;
+            check_wait_condition(args, until)?;
+            let jobs: Vec<Job> = store
                 .list()?
                 .into_iter()
-                .filter(|job| wanted.is_none_or(|state| job.state == state))
                 .filter(|job| in_scope(session.as_deref(), job.session.as_deref()))
-                .map(job_record)
                 .collect();
-            return Ok(StageOutput::records(RecordStream::from_records(records)));
+            let max_wait = ctx.config().run.max_wait.as_std();
+            let Some((until, requested)) = condition(args, until, max_wait)? else {
+                let records: Vec<Record> = jobs
+                    .into_iter()
+                    .filter(|job| wanted.is_none_or(|state| job.state == state))
+                    .map(|job| job_record(job, own))
+                    .collect();
+                return Ok(StageOutput::records(RecordStream::from_records(records)));
+            };
+            let watched: Vec<String> = jobs
+                .iter()
+                .filter(|job| crate::jobs::is_live(job.state))
+                .filter(|job| wanted.is_none_or(|state| job.state == state))
+                .map(|job| job.id.clone())
+                .collect();
+            let limit = requested.min(max_wait);
+            let waited =
+                store.wait_for(&watched, until, pattern(args, "match")?.as_deref(), limit)?;
+            let header = wait_header(&waited, until, requested, max_wait, watched.is_empty());
+            let mut records: Vec<Record> = waited
+                .jobs
+                .into_iter()
+                .map(|job| job_record(job, own))
+                .collect();
+            if waited.timed_out {
+                records.extend(waited.running.into_iter().map(|job| job_record(job, own)));
+            }
+            return Ok(
+                StageOutput::records(RecordStream::from_records(records)).with_header(header)
+            );
         };
+        if until(args)?.is_some() || pattern(args, "match")?.is_some() {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`until` and `match` wait for several jobs; remove `id`, or use `wait` to wait for one job",
+            )
+            .with_fix(format!("jobs \"{id}\" wait: 60s")));
+        }
         let file = match duration(args, "wait")? {
             Some(limit) if !limit.is_zero() => store.wait(id, limit)?,
             _ => store.get(id)?,
@@ -95,14 +137,17 @@ impl ReadStage for Jobs {
         }
         let output_view = output_view(args)?;
         let (job, header): (Job, Option<Record>) = match view(args)? {
-            View::Status => (store.status(&file)?, None),
+            View::Status => (
+                store.status(&file, count(args, "head")?, count(args, "tail")?)?,
+                None,
+            ),
             View::Output => (
                 store.output(&file, word(args, "since")?, &output_view)?,
                 None,
             ),
             View::Result => store.result(&file, &output_view)?,
         };
-        let output = StageOutput::records(RecordStream::once(job_record(job)));
+        let output = StageOutput::records(RecordStream::once(job_record(job, own)));
         Ok(match header {
             Some(header) => output.with_header(header),
             None => output,
@@ -110,9 +155,120 @@ impl ReadStage for Jobs {
     }
 }
 
+/// Waiting condition of a call without `id`: `None` for a plain list.
+///
+/// A positive `wait` without `until` waits for one job to end; `until`
+/// without `wait` waits up to `run.max_wait`.
+fn condition(
+    args: &BoundArgs,
+    until: Option<Until>,
+    max_wait: Duration,
+) -> Result<Option<(Until, Duration)>> {
+    let wait = duration(args, "wait")?.filter(|wait| !wait.is_zero());
+    Ok(match (until, wait) {
+        (Some(until), None) if args.is_defaulted("wait") || args.value("wait").is_none() => {
+            Some((until, max_wait))
+        }
+        (Some(until), wait) => wait.map(|wait| (until, wait)),
+        (None, Some(wait)) => Some((Until::AnyFinished, wait)),
+        (None, None) => None,
+    })
+}
+
+/// Header of the result of a wait for several jobs.
+fn wait_header(
+    waited: &crate::jobs::Waited,
+    until: Until,
+    requested: Duration,
+    max_wait: Duration,
+    nothing: bool,
+) -> Record {
+    let word = match until {
+        Until::AnyFinished => "any_finished",
+        Until::AllFinished => "all_finished",
+        Until::Output => "output",
+    };
+    // A job whose output matched can still run, so the jobs of the result are
+    // counted by their state.
+    let live = waited
+        .jobs
+        .iter()
+        .filter(|job| crate::jobs::is_live(job.state))
+        .count();
+    let ended = waited.jobs.len() - live;
+    let running = live + waited.running.len();
+    let count = |number: usize| Value::from(u64::try_from(number).unwrap_or(u64::MAX));
+    let mut header = Record::new(RecordKind::Map)
+        .with("until", Value::Enum(word.to_owned()))
+        .with("waited", Value::Duration(duration_value(waited.waited)))
+        .with("finished", count(ended))
+        .with("running", count(running));
+    let mut notes: Vec<String> = Vec::new();
+    if requested > max_wait {
+        notes.push(format!(
+            "`wait` was shortened to `run.max_wait` ({} s)",
+            max_wait.as_secs()
+        ));
+    }
+    if nothing {
+        notes.push("no running job in the scope; nothing to wait for".to_owned());
+    }
+    if waited.timed_out {
+        header = header.with("timed_out_wait", Value::Bool(true));
+        notes.push(
+            "still running after the wait; repeat the call to wait again or read one job with `jobs \"jN\"`"
+                .to_owned(),
+        );
+    }
+    if !notes.is_empty() {
+        header = header.with("note", Value::Text(notes.join("; ")));
+    }
+    header
+}
+
+/// Value of `until`, `None` when not given.
+fn until(args: &BoundArgs) -> Result<Option<Until>> {
+    match word(args, "until")? {
+        None => Ok(None),
+        Some("any_finished") => Ok(Some(Until::AnyFinished)),
+        Some("all_finished") => Ok(Some(Until::AllFinished)),
+        Some("output") => Ok(Some(Until::Output)),
+        Some(other) => Err(Error::new(
+            ErrorCode::InvalidValue,
+            "`jobs` accepts `any_finished`, `all_finished` or `output` for `until`",
+        )
+        .with_found(other)),
+    }
+}
+
+/// `match` needs `until: output`, and `until: output` needs `match`.
+fn check_wait_condition(args: &BoundArgs, until: Option<Until>) -> Result<()> {
+    let given = pattern(args, "match")?.is_some();
+    match (until, given) {
+        (Some(Until::Output), false) => Err(Error::new(
+            ErrorCode::MissingParam,
+            "`until: output` needs `match`, the pattern of the output line to wait for",
+        )),
+        (other, true) if other != Some(Until::Output) => Err(Error::new(
+            ErrorCode::InvalidValue,
+            "`match` is used only with `until: output`; add it or remove `match`",
+        )
+        .with_fix("add `until: output`")),
+        _ => Ok(()),
+    }
+}
+
 /// Record of a job; the field `label` is always present, `null` for a job
 /// without a label, so that `select label` works on every job.
-fn job_record(job: Job) -> Record {
+///
+/// The output files of a job that another session started are not named:
+/// a report of the session `own` points only to the files of its own jobs.
+fn job_record(mut job: Job, own: Option<&str>) -> Record {
+    if own.is_some_and(|session| job.session.as_deref() != Some(session)) {
+        job.output_file = None;
+        job.stdout_file = None;
+        job.stderr_file = None;
+    }
     let mut record = Record::from(job);
     if record.get("label").is_none() {
         record.set("label", Value::Null);

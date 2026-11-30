@@ -6,7 +6,7 @@
 // Responsibility:   The engine: one configured instance serving requests.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_exec, nurt_fs, nurt_help, nurt_lspclient, nurt_plan, nurt_proc, nurt_report, nurt_sys, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The engine: one configured instance serving requests.
@@ -341,7 +341,10 @@ impl EngineConfig {
     /// administrator, writes for it: the entries and the copies are created
     /// with the user and the group of the account below its state directory
     /// (Linux), while the targets are changed with the rights of the
-    /// process. The engine has no other state directory.
+    /// process. The engine uses the state directory of the account for
+    /// everything else it keeps (output, background jobs, results, the read
+    /// cache), so a request runs with the same state as the call that sent
+    /// it.
     #[must_use]
     pub fn with_account_journal(mut self, account: crate::elevation::AccountJournal) -> Self {
         self.account = Some(account);
@@ -539,6 +542,9 @@ pub(crate) struct Inner {
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
     pub(crate) inverses: Option<InverseLog>,
+    /// Account whose journal and state directory this process writes with the
+    /// rights of the administrator.
+    pub(crate) account: Option<crate::elevation::AccountJournal>,
 }
 
 /// The registry of the system on Windows; elsewhere there is none.
@@ -700,7 +706,10 @@ impl Engine {
         } else {
             None
         };
-        let state = root.map(StateDir::open).transpose()?;
+        let state = match &config.account {
+            Some(account) => Some(StateDir::open_for_account(account)?),
+            None => root.map(StateDir::open).transpose()?,
+        };
         let windows_registry = config.registry.or_else(system_registry);
         let mut journal_problem = None;
         let mut volumes = config.volumes;
@@ -802,6 +811,7 @@ impl Engine {
             results: AtomicU64::new(0),
             inverses,
             elevation: config.elevation,
+            account: config.account,
         };
         Ok(Self {
             inner: Arc::new(inner),
@@ -1946,9 +1956,19 @@ impl Engine {
         request
             .validate()
             .map_err(|error| envelope_error(&error, request))?;
-        let config = self.config_for(request.options.base.as_deref())?;
+        let mut config = self.config_for(request.options.base.as_deref())?;
         let session = self.session_for(&request.options, config.config())?;
-        let options = effective_options(&request.options, config.config(), session.as_ref());
+        // A call without `base` takes the base directory of the state of its
+        // session, kept by the command `session`.
+        let mut asked = request.options.clone();
+        if asked.base.is_none()
+            && let (Some(id), Some(state)) = (session.as_ref(), self.inner.state.as_ref())
+            && let Some(base) = nurt_proc::session_state::load(state.root(), id.as_str()).base
+        {
+            config = self.config_for(Some(&base))?;
+            asked.base = Some(base);
+        }
+        let options = effective_options(&asked, config.config(), session.as_ref());
         let timeout = options
             .timeout
             .as_deref()
@@ -2572,6 +2592,44 @@ fn add_shared_operation<'c>(
     }
 }
 
+/// Whether the effect of an operation has a list of targets, so that an
+/// empty list is worth a `nothing_matched`.
+///
+/// A command that selects targets lists them as changes, or states their
+/// number in its `effect` record. A command whose `effect` record states no
+/// number (`git.fetch`), or states a number above zero without changes
+/// (`suspend`, `stop`, `journal.purge`), acts on something that is not a list
+/// of paths or records it could have missed, and the report does not say that
+/// nothing matched. An operation without an `effect` record keeps the rule of
+/// the report: no changes, no targets.
+fn lists_targets(operation: &OperationOutcome) -> bool {
+    let Some(effect) = &operation.effect else {
+        return true;
+    };
+    targets_listed(
+        !effect.changes.is_empty(),
+        effect.preview.iter().chain(&operation.result.records),
+    )
+}
+
+/// [`lists_targets`] for an effect with or without changes and the records
+/// that describe it.
+fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Record>) -> bool {
+    if has_changes {
+        return true;
+    }
+    let mut stated = false;
+    let mut count: Option<u64> = None;
+    for record in records.filter(|record| record.kind == RecordKind::Effect) {
+        stated = true;
+        if let Some(Value::Int(number)) = record.get("targets") {
+            let number = u64::try_from(*number).unwrap_or(0);
+            count = Some(count.unwrap_or(0).saturating_add(number));
+        }
+    }
+    !stated || count == Some(0)
+}
+
 /// Adds an operation to the report. The changes of an effect that was not
 /// applied are a plan: a preview lists them, and a failed program does not,
 /// because the rollback left none of them behind.
@@ -2581,6 +2639,9 @@ fn add_operation<'c>(
     last: Option<u32>,
     status: ReportStatus,
 ) -> ReportBuilder<'c> {
+    if !lists_targets(&operation) {
+        builder = builder.lists_targets(false);
+    }
     let OperationOutcome {
         index,
         result,
@@ -3300,6 +3361,34 @@ mod tests {
         assert_eq!(effect_pipelines(&bound(vec![read(), read()])), 0);
         assert_eq!(effect_pipelines(&bound(vec![read(), change()])), 1);
         assert_eq!(effect_pipelines(&bound(vec![change(), change()])), 2);
+    }
+
+    #[test]
+    fn only_an_effect_that_selects_targets_can_match_nothing() {
+        let effect = |targets: Option<i64>| {
+            let record = Record::new(RecordKind::Effect)
+                .with("status", Value::Enum("ok".to_owned()))
+                .with("kind", Value::Text("stop".to_owned()));
+            match targets {
+                Some(count) => record.with("targets", Value::Int(count)),
+                None => record,
+            }
+        };
+        // A command with changes lists them.
+        assert!(targets_listed(true, [effect(None)].iter()));
+        // `suspend`, `stop`, `journal.purge`: targets stated, no changes.
+        assert!(!targets_listed(false, [effect(Some(1))].iter()));
+        assert!(!targets_listed(
+            false,
+            [effect(Some(3)), effect(Some(0))].iter()
+        ));
+        // `git.fetch`: an effect that states no number of targets.
+        assert!(!targets_listed(false, [effect(None)].iter()));
+        // A selection that selected nothing, and an effect without records.
+        assert!(targets_listed(false, [effect(Some(0))].iter()));
+        assert!(targets_listed(false, std::iter::empty()));
+        let other = Record::new(RecordKind::Job);
+        assert!(targets_listed(false, [other].iter()));
     }
 
     #[test]

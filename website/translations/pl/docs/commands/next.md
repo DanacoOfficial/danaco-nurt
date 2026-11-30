@@ -20,14 +20,46 @@ next [<id>] [<count>] [name: value]...
 
 `next` zwraca następną część wyniku, który wcześniejsza odpowiedź skróciła.
 Pierwsza odpowiedź polecenia pozostaje krótka; jedno kolejne wywołanie zwraca
-następną część, potem następną, aż do końca. Odpowiedź, która pomija wiersze,
-rekordy, bajty lub końce długich wierszy, zawiera pole `continuation`, a jej
-tekst kończy się wskazówką „more: next”.
+następną część, potem następną, aż do końca.
+
+Tekst odpowiedzi jest podawany w częściach po `output.first_chars` znaków
+(domyślnie 100000). Tekst do jednej części i połowy następnej (150000 znaków)
+jest podawany w całości: cięcie dodałoby wiersz podsumowania i jedno wywołanie
+więcej. Dłuższy tekst jest cięty na końcu ostatniego wiersza, który mieści się w
+części, gdy ten wiersz kończy się w drugiej połowie części, a w przeciwnym razie
+między dwoma znakami; kończy się wierszem podsumowania:
+
+```text
+[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]
+```
+
+`next` podaje następną część tego tekstu albo całą resztę, gdy reszta ma do
+jednej części i połowy następnej, a `next all` całą resztę; ostatnia część nie
+ma wiersza podsumowania. Liczba podana w wywołaniu (`next 200`) jest długością
+części. Limit dotyczy formatów `text`, `markdown` i `compact`; format `json`
+podaje raport w całości. Przy `output.first_chars = 0` tekst nigdy nie jest
+cięty.
+
+Tylko tekst polecenia odczytu, które niczego nie wybrało, jest danymi
+masowymi i jest podawany w częściach. Tekst jest podawany w całości,
+niezależnie od `output.first_chars`, gdy zażądało tego wywołanie: `read` z
+`lines`, `last`, `around`, `symbol`, `section` lub `cell` albo każde wywołanie
+z parametrem wywołania `max_chars` (`0` oznacza brak limitu) lub `save_to`.
+`read` z parametrem wywołania `limit` podaje najwyżej tyle wierszy poniżej
+wiersza nagłówka, a resztę zachowuje dla `next`. Tekst raportu programu, który
+coś zmienił, wyniku `run`, `job`, `test`, `analysis` lub `git` oraz błędu jest
+również podawany w całości.
+
+Odpowiedź, która pomija wiersze, rekordy, bajty lub końce długich wierszy,
+zawiera pole `continuation`, a jej tekst kończy się wskazówką „more: next”. Gdy
+tekst takiej odpowiedzi jest także cięty, `next` podaje najpierw resztę tekstu,
+a potem następne wiersze lub rekordy; ostatnia część tekstu kończy się wtedy
+`[end of this text; more: next]`.
 
 | Pole `continuation` | Znaczenie |
 |---|---|
 | `id` | krótki identyfikator, `c1`, `c2`, … w obrębie sesji konsoli |
-| `unit` | `lines`, `records` lub `bytes` |
+| `unit` | `chars`, `lines`, `records` lub `bytes` |
 | `shown` | jednostki w dotychczas udzielonych odpowiedziach |
 | `remaining` | jednostki jeszcze niezwrócone; `-1`, gdy nie są znane z góry |
 | `cut_lines` | wiersze pokazanej części, które zostały skrócone |
@@ -52,8 +84,9 @@ ważne i dają ten sam wynik.
 
 Część ma ten sam typ rekordu co pierwsza odpowiedź polecenia odczytu oraz typ
 rekordu `line` dla wyjścia `run`, więc potok może ją kontynuować:
-`next |> filter severity == "error"`. `next` nigdy nie oblicza wyniku
-ponownie. Odczytuje resztę ze źródła, które zachowała pierwsza odpowiedź:
+`next |> filter severity == "error"`. Wywołanie z dalszymi etapami odczytuje
+rekordy: pomija resztę tekstu i kończy się błędem `E_INVALID_VALUE`, gdy
+pozostał tylko tekst. `next` nigdy nie oblicza wyniku ponownie. Odczytuje resztę ze źródła, które zachowała pierwsza odpowiedź:
 
 | Polecenie | Źródło kontynuacji |
 |---|---|

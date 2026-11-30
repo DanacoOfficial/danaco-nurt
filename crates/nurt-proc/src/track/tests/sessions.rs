@@ -29,8 +29,8 @@ use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{
     BeginRequest, HistoryQuery, ItemDetail, JournalState, JournalStore, LimitsOutcome,
     LimitsRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest,
-    PreserveMode, PurgeOutcome, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
-    SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest, VolumeSpace,
+    PreserveMode, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
+    RollbackReason, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest, VolumeSpace,
 };
 
 use super::support::{Harness, RecordingTx};
@@ -140,6 +140,10 @@ impl JournalStore for FakeJournal {
 
     fn purge(&self, _request: &PurgeRequest) -> Result<PurgeOutcome> {
         Err(unused("purge"))
+    }
+
+    fn purge_plan(&self, _request: &PurgeRequest) -> Result<PurgePlan> {
+        Err(unused("purge_plan"))
     }
 
     fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {

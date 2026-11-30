@@ -1586,6 +1586,10 @@ pub struct JobFinished {
     pub output_file: Option<String>,
     /// Number of detected file changes.
     pub changes: u64,
+    /// One line with the verdict: state, exit code, the recognised tool and
+    /// its numbers of errors and warnings.
+    #[serde(default)]
+    pub summary: Option<String>,
 }
 
 /// Diagnostic message.

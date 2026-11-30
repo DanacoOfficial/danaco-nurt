@@ -91,7 +91,8 @@
         "signal": {"type": ["string", "null"]},
         "elapsed": {"description": "Duration in the form of nurt-value/1.", "x-nurt-volatile": true},
         "output_file": {"type": ["string", "null"], "x-nurt-volatile": true},
-        "changes": {"type": "integer", "minimum": 0}
+        "changes": {"type": "integer", "minimum": 0},
+        "summary": {"type": ["string", "null"], "x-nurt-volatile": true}
       }
     },
     "log": {

@@ -566,9 +566,9 @@
       "type": "object",
       "properties": {
         "timeout": {
-          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram. Default `120s`.",
+          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram; `0s` is no limit. Default `0s`.",
           "$ref": "#/$defs/DurationSetting",
-          "default": "2m"
+          "default": "0s"
         },
         "wait": {
           "description": "Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the\nforeground before a program continues in the background. Default `3s`.",
@@ -684,6 +684,11 @@
           "description": "Key `run.waits_threshold`: waiting time above which a program is listed\namong the waits of a checked program. Default `3s`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "3s"
+        },
+        "max_wait": {
+          "description": "Key `run.max_wait`: longest time one call of `jobs` waits for jobs\n(`wait` with `until`). A longer `wait` is shortened to it. Default\n`10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
         }
       }
     },
@@ -1737,6 +1742,17 @@
           "const": "auto"
         }
       ]
+    },
+    "McpConfig": {
+      "description": "Section `[mcp]`.",
+      "type": "object",
+      "properties": {
+        "notify_jobs": {
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   },
   "title": "Config",
@@ -1826,7 +1842,7 @@
       "description": "Programs started with `run`.",
       "$ref": "#/$defs/RunConfig",
       "default": {
-        "timeout": "2m",
+        "timeout": "0s",
         "wait": "3s",
         "idle_timeout": "1m",
         "kill_grace": "5s",
@@ -1861,7 +1877,8 @@
         "parallel": 1,
         "spool_max": "1gib",
         "supervisor": "auto",
-        "waits_threshold": "3s"
+        "waits_threshold": "3s",
+        "max_wait": "10m"
       }
     },
     "output": {
@@ -2122,6 +2139,13 @@
         "allowed": true,
         "backends": null,
         "group": null
+      }
+    },
+    "mcp": {
+      "description": "Model Context Protocol server.",
+      "$ref": "#/$defs/McpConfig",
+      "default": {
+        "notify_jobs": false
       }
     }
   }

@@ -131,6 +131,10 @@ type Options struct {
 	// MaxChars is the largest number of characters of a single text field;
 	// 0 keeps the default.
 	MaxChars int `json:"max_chars,omitempty"`
+	// BudgetChars is the largest number of characters of the rendered text of
+	// the response; a longer text is cut at the end of a line. 0 keeps the
+	// default, no limit.
+	BudgetChars int `json:"budget_chars,omitempty"`
 	// SaveTo is the absolute path of a file that receives the full result.
 	SaveTo string `json:"save_to,omitempty"`
 	// Timeout is the time limit of the whole program, with millisecond

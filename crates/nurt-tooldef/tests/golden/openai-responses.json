@@ -88,6 +88,12 @@
         "default": 0,
         "description": "Largest number of characters of a single text field; 0 means no limit."
       },
+      "budget_chars": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0,
+        "description": "Largest number of characters of the rendered text of the response; 0 means no limit."
+      },
       "save_to": {
         "type": "string",
         "description": "Absolute path of a file that receives the full result instead of the response."

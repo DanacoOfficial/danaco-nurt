@@ -6,7 +6,7 @@
 // Responsibility:   Binding of program text with notation correction.
 // Dependencies:     ScalarType, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of program text with notation correction.
@@ -287,6 +287,17 @@ pub fn offer_candidates<C: Clock>(mut error: Error, store: &mut Store<C>) -> Err
     error
 }
 
+/// Whether a correction is the only reading its place admits: a text with an
+/// unknown escape that a place of type `regex` (the right operand of `~`, a
+/// parameter that takes no text) reads as a regular expression. The text
+/// would fail with `E_TYPE` in that place, so no other reading exists and the
+/// correction is not left to the caller, whatever the kind of the program.
+fn is_sole_reading(applied: &Applied) -> bool {
+    applied.correction.rule == Rule::L24.rule_id()
+        && applied.alternatives.is_empty()
+        && matches!(&applied.edit.change, Change::Expr(Expr::Regex { .. }))
+}
+
 /// Fails with `E_ESCAPE` for the first text of the program that has an escape
 /// the language does not have and that no place read as written (`L24`).
 fn check_escapes(source: &str, applied: &[Applied]) -> Result<(), Error> {
@@ -454,7 +465,9 @@ impl Request<'_> {
                 } else {
                     general
                 };
-            if decide(correction.class, kind, &facts) == Decision::Ambiguous {
+            if decide(correction.class, kind, &facts) == Decision::Ambiguous
+                && !is_sole_reading(applied)
+            {
                 doubtful.push(correction);
             }
         }

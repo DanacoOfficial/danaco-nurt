@@ -34,8 +34,8 @@ use nurt_contracts::journal::{
     Applied, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId, Preserved,
     RollbackReason, RollbackReport, TargetIndex, TargetSpec,
 };
-use nurt_contracts::record::{Job, JobState, KilledBy, Signal};
-use nurt_contracts::report::IrreversibleEntry;
+use nurt_contracts::record::{Job, JobState, KilledBy, Signal, Tracking};
+use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{CancelReason, CancelToken, ExecCtx, OutputStream};
 
 use crate::iface::{
@@ -496,6 +496,9 @@ pub(crate) enum HostMode {
 pub(crate) struct DirectRunHost {
     pub(crate) mode: HostMode,
     pub(crate) requests: Mutex<Vec<(RunRequest, Option<Duration>)>>,
+    /// Report the runs as scanned for changes, with no change and the notes
+    /// `detection_scope` and `ignored`, as the change tracker does.
+    pub(crate) scanned: bool,
 }
 
 impl DirectRunHost {
@@ -503,7 +506,29 @@ impl DirectRunHost {
         Arc::new(Self {
             mode,
             requests: Mutex::new(Vec::new()),
+            scanned: false,
         })
+    }
+
+    /// Host whose runs report a scan that found no change.
+    pub(crate) fn scanned(mode: HostMode) -> Arc<Self> {
+        Arc::new(Self {
+            mode,
+            requests: Mutex::new(Vec::new()),
+            scanned: true,
+        })
+    }
+
+    fn finished(&self, request: &RunRequest) -> Result<RunResult> {
+        let mut result = run_direct(request)?.0;
+        if self.scanned {
+            result.track.tracking = Tracking::Scan;
+            result.track.notes = vec![
+                NotableEntry::new(Notable::DetectionScope),
+                NotableEntry::new(Notable::Ignored),
+            ];
+        }
+        Ok(result)
     }
 
     pub(crate) fn recorded(&self) -> Vec<(RunRequest, Option<Duration>)> {
@@ -529,9 +554,9 @@ impl RunHost for DirectRunHost {
                 label: request.label.clone(),
                 ..Job::default()
             }))),
-            HostMode::Run => Ok(RunWait::Finished(Box::new(run_direct(&request)?.0))),
+            HostMode::Run => Ok(RunWait::Finished(Box::new(self.finished(&request)?))),
             HostMode::KilledBy(by) => {
-                let (mut result, _) = run_direct(&request)?;
+                let mut result = self.finished(&request)?;
                 result.end.exit_code = None;
                 result.end.killed_by = Some(by);
                 Ok(RunWait::Finished(Box::new(result)))
