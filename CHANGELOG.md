@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The setting `mcp.notify_jobs` (default `false`): the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call to the
+  connection that started it as `notifications/message` with the logger
+  `nurt.job`, on stdio and on the HTTP session stream.
 - `project.check` formats, builds, lints and tests a project in one call and
   returns one verdict (`check_run` and `check_step` records): the two lines of
   a pass, or the failed step with its first diagnostics, the skipped steps, the
