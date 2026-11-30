@@ -370,6 +370,10 @@ their own version numbers, described in the specification.
   `VSCODE_PUBLISH` set to `true` (the marketplace tokens were rejected in
   0.1.1 to 0.1.3). A skipped job leaves no failed run of the release. The
   table of the states is in `packaging/README.md`.
+- The start of the engine no longer calibrates the cost model of the journal
+  volumes, which created and removed 2000 files on every start and so on
+  every call of the command line. A volume is calibrated once, before the
+  first reclaim of space on it.
 
 ### Known issues
 
