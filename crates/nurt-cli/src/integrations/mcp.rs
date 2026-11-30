@@ -100,7 +100,7 @@ pub fn start(args: &[String], source: &dyn EngineSource) -> Result<ExitCode, Cli
     if !super::is_connected("mcp") {
         return Err(super::unavailable(arguments.transport.form()));
     }
-    let engine = Arc::new(source.open()?);
+    let engine = Arc::new(source.open_resident()?);
     connect(&engine, &arguments)
 }
 

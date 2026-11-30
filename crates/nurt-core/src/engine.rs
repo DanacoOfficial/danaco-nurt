@@ -169,6 +169,7 @@ pub struct EngineConfig {
     use_state_dir: bool,
     elevation: Setup,
     volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
+    supervision: Option<nurt_proc::Supervision>,
 }
 
 impl fmt::Debug for EngineConfig {
@@ -207,6 +208,7 @@ impl EngineConfig {
             use_state_dir: true,
             elevation: Setup::default(),
             volumes: None,
+            supervision: None,
         }
     }
 
@@ -218,6 +220,17 @@ impl EngineConfig {
     #[must_use]
     pub fn with_volume_probe(mut self, probe: Arc<nurt_space::probe::VolumeProbe>) -> Self {
         self.volumes = Some(probe);
+        self
+    }
+
+    /// How runs that continue in the background are supervised. A process
+    /// that ends with its command, such as the command line, registers
+    /// [`nurt_proc::Supervision::Detached`]; without a registration the
+    /// threads of the process supervise the runs, which suits a process that
+    /// outlives its commands.
+    #[must_use]
+    pub fn with_supervision(mut self, supervision: nurt_proc::Supervision) -> Self {
+        self.supervision = Some(supervision);
         self
     }
 
@@ -523,6 +536,7 @@ pub(crate) struct Inner {
     /// session skips because they did not answer.
     pub(crate) volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
     pub(crate) registry_access: Option<Arc<dyn RegistryAccess>>,
+    pub(crate) supervision: Option<Arc<nurt_proc::Supervision>>,
     pub(crate) frontend: Arc<dyn Frontend>,
     pub(crate) services: Arc<Services>,
     pub(crate) registry: Arc<Registry>,
@@ -801,6 +815,7 @@ impl Engine {
             journal_problem,
             volumes,
             registry_access: windows_registry.map(|registry| registry as Arc<dyn RegistryAccess>),
+            supervision: config.supervision.map(Arc::new),
             frontend: config.frontend,
             services: Arc::new(services),
             registry,
@@ -1220,6 +1235,20 @@ impl Engine {
         Ok(self.build_context(&prepared, CancelToken::new()))
     }
 
+    /// Serves as the detached supervisor of the runs that continue in the
+    /// background, in the state directory of the engine, until no job has
+    /// run and no run has been requested for a minute. Returns at once when
+    /// another supervisor serves the directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the configuration, or `E_CONFIG` without a state
+    /// directory.
+    pub fn run_job_supervisor(&self) -> Result<(), Error> {
+        let ctx = self.context(&Request::program(""))?;
+        nurt_proc::run_supervisor(&ctx)
+    }
+
     fn execute(
         &self,
         request: &Request,
@@ -1525,6 +1554,9 @@ impl Engine {
             .with_timeout(prepared.timeout);
         if let Some(access) = &self.inner.registry_access {
             env = env.with_extension(Arc::clone(access));
+        }
+        if let Some(supervision) = &self.inner.supervision {
+            env = env.with_extension(Arc::clone(supervision));
         }
         env = env.with_extension(Arc::new(project_roots(prepared)));
         if let Some(mark) = &prepared.elevation {
@@ -2085,6 +2117,7 @@ impl Engine {
         let mut extensions = Extensions::new();
         extensions.insert::<ReadCache>(Arc::clone(&self.inner.read_cache));
         extensions.insert(Arc::new(self.recipe_locations(prepared)));
+        extensions.insert(Arc::new(nurt_verify::job_finishers()));
         extensions.insert::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         if let Some(registry) = &self.inner.registry_access {
             extensions.insert::<dyn RegistryAccess>(Arc::clone(registry));

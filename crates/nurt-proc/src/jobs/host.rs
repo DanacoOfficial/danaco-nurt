@@ -338,9 +338,22 @@ impl RunHost for DetachedHost {
     }
 }
 
+/// Starts the supervisor in a session of its own: it has no controlling
+/// terminal and its process group is not that of the caller, so a signal sent
+/// to the group of the command line does not reach it.
 #[cfg(unix)]
 fn detach(command: &mut Command) {
-    std::os::unix::process::CommandExt::process_group(command, 0);
+    use std::os::unix::process::CommandExt;
+    // SAFETY: the closure runs between fork and exec and calls `setsid`,
+    // which is async-signal-safe and touches no memory of the parent.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
 }
 
 #[cfg(windows)]
