@@ -130,7 +130,7 @@ Keep the current side in the first hunk and the other side in the second
 one. Nothing is left, so the report names the call that concludes the merge.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1": "ours", "2": "theirs"}
+git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1": ours, "2": theirs}
 ```
 
 ```text expected

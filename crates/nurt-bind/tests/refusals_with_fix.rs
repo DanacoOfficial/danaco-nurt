@@ -71,6 +71,36 @@ fn a_missing_type_offers_the_first_value_that_destroys_nothing() {
     assert!(expected_values(&error).contains(&"directory".to_owned()));
 }
 
+#[test]
+fn a_job_name_given_to_stop_offers_the_pipeline_that_reads_the_job() {
+    let error = corrected("stop \"j1\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["jobs \"j1\" |> stop"], "{error:?}");
+    assert!(!error.fix[0].contains('\n'), "a fix is one line");
+}
+
+#[test]
+fn a_text_for_an_enumeration_offers_the_bare_word() {
+    let error = corrected("write \"/home/user/a.txt\" \"x\" mode: \"overwrite\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].ends_with("mode: overwrite"),
+        "{}",
+        error.fix[0]
+    );
+}
+
+#[test]
+fn a_text_for_an_enumeration_in_a_map_offers_the_bare_word() {
+    let call =
+        "git.resolve \"/home/user/repo\" action: resolve path: \"/home/user/repo/a.rs\" hunks: ";
+    let error = corrected(&format!("{call}{{\"1\": \"ours\"}}")).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, [format!("{call}{{\"1\": ours}}")], "{error:?}");
+    assert!(corrected(&format!("{call}{{\"1\": ours, \"2\": theirs}}")).is_ok());
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

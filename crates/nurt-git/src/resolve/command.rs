@@ -248,7 +248,7 @@ fn request(args: &BoundArgs, root: &std::path::Path) -> Result<ResolveRequest> {
             return Err(Error::new(
                 ErrorCode::Type,
                 format!(
-                    "`{COMMAND}` expects a map of hunk numbers to sides for `hunks`, for example {{\"1\": \"ours\"}}"
+                    "`{COMMAND}` expects a map of hunk numbers to sides for `hunks`, for example {{\"1\": ours}}"
                 ),
             ));
         }

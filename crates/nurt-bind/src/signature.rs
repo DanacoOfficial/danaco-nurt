@@ -36,6 +36,9 @@ use crate::fields::{flow_field_types, flow_fields};
 use crate::literal::default_expr;
 use crate::phase::{effect_of, waits_of};
 
+/// Name of the record kind of the jobs of a session.
+const JOB_RECORD: &str = "job";
+
 /// Command that heads an expanded source form.
 const EXPANSION_HEAD: &str = "info";
 
@@ -164,6 +167,58 @@ impl<'a> Binder<'a> {
         Ok(bound)
     }
 
+    /// The pipeline that reads the job named by the one positional argument
+    /// of a stage that takes jobs as input and was written as a source:
+    /// `stop "j1"` becomes `jobs "j1" |> stop`. The source is the one command
+    /// of the catalog that reads `job` records; `None` for any other stage.
+    fn job_source_fix(&self, spec: &StageSpec, flow: &Flow, stage: &Stage) -> Option<String> {
+        let reads_jobs = |kinds: &[IoSpec]| {
+            kinds
+                .iter()
+                .any(|kind| matches!(kind, IoSpec::Record(name) if name == JOB_RECORD))
+        };
+        if !matches!(flow, Flow::Start | Flow::Open) || !reads_jobs(&spec.input) {
+            return None;
+        }
+        let (positional, named): (Vec<&Arg>, Vec<&Arg>) =
+            stage.args.iter().partition(|arg| arg.name.is_none());
+        let [identifier] = positional.as_slice() else {
+            return None;
+        };
+        let is_job = matches!(
+            &identifier.value,
+            Expr::Text { v, .. } if v.strip_prefix('j').is_some_and(|digits| {
+                !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit())
+            })
+        );
+        if !is_job {
+            return None;
+        }
+        let mut sources = self.catalog.commands().iter().filter(|command| {
+            command.category == Category::Source
+                && command.input == [IoSpec::None]
+                && reads_jobs(&command.output)
+        });
+        let source = sources.next()?;
+        if sources.next().is_some() {
+            return None;
+        }
+        let pipeline = nurt_contracts::ast::Pipeline {
+            head: nurt_contracts::ast::Head::Stage(Stage {
+                name: source.name.clone(),
+                args: vec![(*identifier).clone()],
+                span: None,
+            }),
+            stages: vec![Stage {
+                name: spec.name.clone(),
+                args: named.into_iter().cloned().collect(),
+                span: None,
+            }],
+            span: None,
+        };
+        crate::binder::print_pipeline(pipeline).map(|text| text.replace("\n|> ", " |> "))
+    }
+
     fn bind_signature(
         &mut self,
         stage: &Stage,
@@ -173,7 +228,13 @@ impl<'a> Binder<'a> {
         self.check_os(spec, stage)?;
         let (previewless, preview) = split_preview(stage, spec);
         let stage = previewless.as_ref().unwrap_or(stage);
-        let (input, form) = select(spec, flow).ok_or_else(|| input_error(spec, flow, stage))?;
+        let (input, form) = select(spec, flow).ok_or_else(|| {
+            let error = input_error(spec, flow, stage);
+            match self.job_source_fix(spec, flow, stage) {
+                Some(program) => error.fix(program),
+                None => error,
+            }
+        })?;
         let accepted = Accepted::new(spec, form);
         let collects_names = named_expression_param(spec).is_some();
         let corrected = self.correct_params(stage, spec, &accepted.names, collects_names);

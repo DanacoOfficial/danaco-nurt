@@ -25,7 +25,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, Stage, Statement};
+use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, Stage, Statement, Steps};
 use nurt_contracts::bound::BoundHead;
 use nurt_contracts::envelope::Request;
 use nurt_contracts::error::{Error, ErrorCode};
@@ -54,6 +54,27 @@ const APPEND: &str = "append";
 /// entry of a directory is offered for a path that does not exist.
 const MAX_NAME_DISTANCE: usize = 2;
 
+/// Most entries of a directory that a refusal lists as the accepted paths.
+const MAX_LISTED: usize = 8;
+
+/// The refusals that get a program or the accepted values here.
+const REFUSALS: [ErrorCode; 14] = [
+    ErrorCode::Exists,
+    ErrorCode::NotFound,
+    ErrorCode::UnknownField,
+    ErrorCode::Stale,
+    ErrorCode::Assert,
+    ErrorCode::NoMatch,
+    ErrorCode::Permission,
+    ErrorCode::GitNotRepository,
+    ErrorCode::ProgramNotFound,
+    ErrorCode::OneEffect,
+    ErrorCode::UnknownJob,
+    ErrorCode::JournalNoop,
+    ErrorCode::GitSign,
+    ErrorCode::InvalidValue,
+];
+
 impl Engine {
     /// Gives the `E_EXISTS`, `E_NOT_FOUND` or `E_UNKNOWN_FIELD` of the report
     /// that has no `fix` the programs that resolve it. The report stays as it
@@ -69,12 +90,13 @@ impl Engine {
             return;
         };
         let code = error.code();
-        let refusals = [
-            ErrorCode::Exists,
-            ErrorCode::NotFound,
-            ErrorCode::UnknownField,
-        ];
-        if !error.fix.is_empty() || !refusals.contains(&code) {
+        if code == ErrorCode::GitConflict {
+            if let Some(error) = report.error.as_mut() {
+                keep_one_fix(error);
+            }
+            return;
+        }
+        if !error.fix.is_empty() || !REFUSALS.contains(&code) {
             return;
         }
         let Some(text) = compiled.ran.clone().or_else(|| request.program.clone()) else {
@@ -112,14 +134,341 @@ impl Engine {
             }
             return;
         }
-        let fixes = if code == ErrorCode::Exists {
-            self.exists_fixes(&document, &report.kind)
-        } else {
-            self.missing_fixes(&document, &report.kind, error, base.as_deref())
-        };
+        let fixed = self.fixes_for(&document, &report.kind, error, base.as_deref());
         if let Some(error) = report.error.as_mut() {
-            error.fix.extend(fixes);
+            let written = request.program.as_deref().unwrap_or(&text);
+            fixed.apply(error, base.as_deref(), written);
         }
+    }
+
+    /// What resolves the refusal `error` of the command `command`: programs
+    /// to send again, or the values that are accepted.
+    fn fixes_for(
+        &self,
+        document: &AstDocument,
+        command: &str,
+        error: &Error,
+        base: Option<&str>,
+    ) -> Fixed {
+        let skip = self.skip_missing(document, command, error);
+        match error.code() {
+            ErrorCode::Exists => self.exists_fixes(document, command),
+            ErrorCode::NotFound => {
+                let found = self.missing_fixes(document, command, error, base);
+                if found.programs.is_empty() {
+                    skip.map(Fixed::program).unwrap_or(found)
+                } else {
+                    found
+                }
+            }
+            ErrorCode::NoMatch => skip.map(Fixed::program).unwrap_or_default(),
+            ErrorCode::Stale => self.stale_fixes(document, command, error),
+            ErrorCode::Assert => self.assert_fixes(document, command, error),
+            ErrorCode::Permission => self.elevated_fix(document, command),
+            ErrorCode::GitNotRepository => self.repository_fixes(document, command, error, base),
+            ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
+            ErrorCode::OneEffect => self.steps_fix(document),
+            ErrorCode::UnknownJob => self.job_fixes(document, error),
+            ErrorCode::JournalNoop => {
+                if error.message.contains("history") {
+                    Fixed::program("history".to_owned())
+                } else {
+                    Fixed::default()
+                }
+            }
+            ErrorCode::GitSign => self
+                .without_signing(document, command)
+                .map(Fixed::program)
+                .unwrap_or_default(),
+            ErrorCode::InvalidValue => self.invalid_value_fixes(document, command, error),
+            _ => Fixed::default(),
+        }
+    }
+
+    /// The program with `on_missing: skip`, when the command has that
+    /// parameter and the refusal names it.
+    fn skip_missing(&self, document: &AstDocument, command: &str, error: &Error) -> Option<String> {
+        if !error.message.contains("`on_missing: skip`") {
+            return None;
+        }
+        let spec = self.inner.registry.command(command)?;
+        let param = spec.param("on_missing")?;
+        if !param.ty.enum_values().contains(&"skip") {
+            return None;
+        }
+        self.edit_program(document, command, |stage| {
+            set_param(stage, "on_missing", ident("skip"));
+            true
+        })
+    }
+
+    /// The program that sends the call again after the file changed: with the
+    /// entity tag the refusal reports, when the call guards with one, and
+    /// as it is otherwise, because the plan reads the file again.
+    fn stale_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        let guarded = self
+            .inner
+            .registry
+            .command(command)
+            .is_some_and(|spec| spec.param("if_match").is_some());
+        let actual = error.actual.as_ref().and_then(serde_json::Value::as_str);
+        if let (true, Some(actual)) = (guarded, actual) {
+            let current = self.edit_program(document, command, |stage| {
+                let written = stage
+                    .args
+                    .iter()
+                    .any(|arg| arg.name.as_deref() == Some("if_match"));
+                if written {
+                    set_param(
+                        stage,
+                        "if_match",
+                        Expr::Text {
+                            v: actual.to_owned(),
+                            span: None,
+                        },
+                    );
+                }
+                written
+            });
+            if let Some(program) = current {
+                return Fixed::program(program);
+            }
+        }
+        self.print_program(document)
+            .map(Fixed::program)
+            .unwrap_or_default()
+    }
+
+    /// The `replace` with `expect` set to the number of replacements the
+    /// refusal found.
+    fn assert_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        let Some(actual) = error.actual.as_ref().and_then(serde_json::Value::as_i64) else {
+            return Fixed::default();
+        };
+        let has_expect = self
+            .inner
+            .registry
+            .command(command)
+            .is_some_and(|spec| spec.param("expect").is_some());
+        if command != "replace" || !has_expect || actual < 1 {
+            return Fixed::default();
+        }
+        self.edit_program(document, command, |stage| {
+            set_param(
+                stage,
+                "expect",
+                Expr::Int {
+                    v: actual,
+                    span: None,
+                },
+            );
+            true
+        })
+        .map(Fixed::program)
+        .unwrap_or_default()
+    }
+
+    /// The program that runs with `privilege: elevated`, for a refusal of
+    /// the system that elevation can lift.
+    fn elevated_fix(&self, document: &AstDocument, command: &str) -> Fixed {
+        self.edit_program(document, command, |stage| {
+            if stage
+                .args
+                .iter()
+                .any(|arg| arg.name.as_deref() == Some("privilege"))
+            {
+                return false;
+            }
+            set_param(stage, "privilege", ident("elevated"));
+            true
+        })
+        .map(Fixed::program)
+        .unwrap_or_default()
+    }
+
+    /// The program with the repository nearest to the path, or the program
+    /// that creates a repository there.
+    fn repository_fixes(
+        &self,
+        document: &AstDocument,
+        command: &str,
+        error: &Error,
+        base: Option<&str>,
+    ) -> Fixed {
+        let Some(path) = error
+            .details
+            .get("path")
+            .and_then(serde_json::Value::as_str)
+        else {
+            return Fixed::default();
+        };
+        let Some(fs) = self.inner.fs.as_deref() else {
+            return Fixed::default();
+        };
+        let mut candidates: Vec<PathBuf> = Path::new(path)
+            .ancestors()
+            .skip(1)
+            .filter(|ancestor| exists(fs, &ancestor.join(".git")))
+            .map(Path::to_path_buf)
+            .take(1)
+            .collect();
+        if candidates.is_empty() {
+            candidates = repositories_below(fs, Path::new(path));
+        }
+        match candidates.as_slice() {
+            [] => Fixed::program(format!(
+                "run [\"git\", \"init\"] cwd: {}",
+                quote(&display_path(path))
+            )),
+            [one] => {
+                let target = display_path(&one.to_string_lossy());
+                let program = self.edit_program(document, command, |stage| {
+                    stage.args.iter_mut().fold(false, |any, arg| {
+                        replace_path(&mut arg.value, path, &target, base) | any
+                    })
+                });
+                match program {
+                    Some(program) => Fixed::program(program),
+                    None => Fixed::expected(vec![target]),
+                }
+            }
+            several => Fixed::expected(
+                several
+                    .iter()
+                    .map(|repo| display_path(&repo.to_string_lossy()))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// The program with the program of PATH that is nearest to the name that
+    /// was not found.
+    fn program_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        let Some(name) = error.found.as_deref() else {
+            return Fixed::default();
+        };
+        let Some(fs) = self.inner.fs.as_deref() else {
+            return Fixed::default();
+        };
+        let Some(path) = std::env::var_os("PATH") else {
+            return Fixed::default();
+        };
+        let mut best: Option<(usize, String)> = None;
+        for directory in std::env::split_paths(&path) {
+            if let Some(found) = nearest_entry(fs, &directory, name)
+                && best.as_ref().is_none_or(|known| &found < known)
+            {
+                best = Some(found);
+            }
+        }
+        let Some((_, nearest)) = best else {
+            return Fixed::default();
+        };
+        self.edit_program(document, command, |stage| {
+            stage.args.iter_mut().fold(false, |any, arg| {
+                replace_text(&mut arg.value, name, &nearest) | any
+            })
+        })
+        .map(|program| Fixed::program(program).nearest(name, &nearest))
+        .unwrap_or_default()
+    }
+
+    /// The program that sends again as a read of all jobs, when the job
+    /// exists in another session, and the list of the jobs otherwise.
+    fn job_fixes(&self, document: &AstDocument, error: &Error) -> Fixed {
+        if error.message.contains("all_sessions: true") {
+            let all = self.edit_program(document, "jobs", |stage| {
+                set_param(
+                    stage,
+                    "all_sessions",
+                    Expr::Bool {
+                        v: true,
+                        span: None,
+                    },
+                );
+                true
+            });
+            if let Some(program) = all {
+                return Fixed::program(program);
+            }
+        }
+        Fixed::program("jobs".to_owned())
+    }
+
+    /// The program with the signature of the commit switched off.
+    fn without_signing(&self, document: &AstDocument, command: &str) -> Option<String> {
+        let spec = self.inner.registry.command(command)?;
+        spec.param("sign")?;
+        self.edit_program(document, command, |stage| {
+            set_param(
+                stage,
+                "sign",
+                Expr::Bool {
+                    v: false,
+                    span: None,
+                },
+            );
+            true
+        })
+    }
+
+    /// The program with a range in the order that is accepted, or the
+    /// listing of a directory that was given where a file is needed.
+    fn invalid_value_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        if let Some((first, second)) = error.found.as_deref().and_then(split_range) {
+            let swapped = self.edit_program(document, command, |stage| {
+                stage.args.iter_mut().fold(false, |any, arg| {
+                    swap_range(&mut arg.value, first, second) | any
+                })
+            });
+            return swapped.map(Fixed::program).unwrap_or_default();
+        }
+        if error.message.contains("is a directory") {
+            let path = error.message.split('`').nth(1).map(str::to_owned);
+            if let Some(path) = path {
+                return Fixed::program(format!("list {}", quote(&display_path(&path))));
+            }
+        }
+        Fixed::default()
+    }
+
+    /// The statements of the program as one `steps` block, which is one
+    /// operation that changes several things.
+    fn steps_fix(&self, document: &AstDocument) -> Fixed {
+        let statements = &document.program.statements;
+        let plain = statements
+            .iter()
+            .all(|statement| matches!(statement, Statement::Pipeline(_) | Statement::Let(_)));
+        if statements.len() < 2 || !plain {
+            return Fixed::default();
+        }
+        let mut copy = document.clone();
+        copy.program.statements = vec![Statement::Steps(Steps {
+            body: statements.clone(),
+            span: None,
+        })];
+        self.print_program(&copy)
+            .map(Fixed::program)
+            .unwrap_or_default()
+    }
+
+    /// The program that edits the first stage named `command` of the program
+    /// and prints the result; `None` when there is no such stage or the edit
+    /// reports that it changed nothing.
+    fn edit_program(
+        &self,
+        document: &AstDocument,
+        command: &str,
+        edit: impl FnOnce(&mut Stage) -> bool,
+    ) -> Option<String> {
+        let mut copy = document.clone();
+        let location = locate_all(&copy)
+            .into_iter()
+            .find(|location| stage_name(&copy, *location) == Some(command))?;
+        if !edit(stage_at_mut(&mut copy, location)?) {
+            return None;
+        }
+        self.print_program(&copy)
     }
 
     /// The program with the parameter that selects the shape of records that
@@ -173,40 +522,29 @@ impl Engine {
     }
 
     /// The program with the conflict parameter of the command set to
-    /// `overwrite`, and for `write` also the one that sets `append`.
-    fn exists_fixes(&self, document: &AstDocument, command: &str) -> Vec<String> {
+    /// `overwrite`. For `write` the value `append` is the other one that is
+    /// accepted: it is listed in `expected`, not given as a second program,
+    /// so that the refusal names one program.
+    fn exists_fixes(&self, document: &AstDocument, command: &str) -> Fixed {
         let Some(spec) = self.inner.registry.command(command) else {
-            return Vec::new();
+            return Fixed::default();
         };
         let Some(param) = spec.params.iter().find(|param| {
             CONFLICT_PARAMS.contains(&param.name.as_str())
                 && param.ty.enum_values().contains(&OVERWRITE)
         }) else {
-            return Vec::new();
+            return Fixed::default();
         };
-        let mut values = vec![OVERWRITE];
+        let name = param.name.clone();
+        let program = self.edit_program(document, command, |stage| {
+            set_param(stage, &name, ident(OVERWRITE));
+            true
+        });
+        let mut fixed = program.map(Fixed::program).unwrap_or_default();
         if command == "write" && param.ty.enum_values().contains(&APPEND) {
-            values.push(APPEND);
+            fixed.expected = Some(json!([OVERWRITE, APPEND]));
         }
-        values
-            .into_iter()
-            .filter_map(|value| {
-                let mut copy = document.clone();
-                let location = locate_all(&copy)
-                    .into_iter()
-                    .find(|location| stage_name(&copy, *location) == Some(command))?;
-                let stage = stage_at_mut(&mut copy, location)?;
-                set_param(
-                    stage,
-                    &param.name,
-                    Expr::Ident {
-                        v: value.to_owned(),
-                        span: None,
-                    },
-                );
-                self.print_program(&copy)
-            })
-            .collect()
+        fixed
     }
 
     /// The program that creates the missing parent directory of a write, or
@@ -218,7 +556,7 @@ impl Engine {
         command: &str,
         error: &Error,
         base: Option<&str>,
-    ) -> Vec<String> {
+    ) -> Fixed {
         if command == "write"
             && error.message.contains("`parents: true`")
             && self
@@ -227,25 +565,20 @@ impl Engine {
                 .command(command)
                 .is_some_and(|spec| spec.param("parents").is_some())
         {
-            let mut copy = document.clone();
-            let Some(location) = locate_all(&copy)
-                .into_iter()
-                .find(|location| stage_name(&copy, *location) == Some(command))
-            else {
-                return Vec::new();
-            };
-            let Some(stage) = stage_at_mut(&mut copy, location) else {
-                return Vec::new();
-            };
-            set_param(
-                stage,
-                "parents",
-                Expr::Bool {
-                    v: true,
-                    span: None,
-                },
-            );
-            return self.print_program(&copy).into_iter().collect();
+            return self
+                .edit_program(document, command, |stage| {
+                    set_param(
+                        stage,
+                        "parents",
+                        Expr::Bool {
+                            v: true,
+                            span: None,
+                        },
+                    );
+                    true
+                })
+                .map(Fixed::program)
+                .unwrap_or_default();
         }
         let missing = error
             .details
@@ -260,10 +593,10 @@ impl Engine {
                     .map(str::to_owned)
             });
         let Some(missing) = missing else {
-            return Vec::new();
+            return Fixed::default();
         };
         let Some(nearest) = self.nearest_existing(&missing) else {
-            return Vec::new();
+            return self.entries_of_existing_parent(&missing);
         };
         let mut copy = document.clone();
         let mut replaced = false;
@@ -275,9 +608,54 @@ impl Engine {
             }
         }
         if replaced {
-            self.print_program(&copy).into_iter().collect()
+            self.print_program(&copy)
+                .map(|program| Fixed::program(program).nearest(&missing, &nearest))
+                .unwrap_or_default()
         } else {
-            Vec::new()
+            self.entries_of_existing_parent(&missing)
+        }
+    }
+
+    /// The entries of the nearest directory above `missing` that exists, the
+    /// ones with the most similar name first: the paths that are accepted.
+    fn entries_of_existing_parent(&self, missing: &str) -> Fixed {
+        let Some(fs) = self.inner.fs.as_deref() else {
+            return Fixed::default();
+        };
+        let Some(parent) = Path::new(missing)
+            .ancestors()
+            .skip(1)
+            .find(|ancestor| exists(fs, ancestor))
+        else {
+            return Fixed::default();
+        };
+        let Ok(directory) = AbsPath::new(parent) else {
+            return Fixed::default();
+        };
+        let Ok(entries) = fs.read_dir(&directory) else {
+            return Fixed::default();
+        };
+        let wanted = Path::new(missing)
+            .strip_prefix(parent)
+            .ok()
+            .and_then(|rest| rest.components().next())
+            .map(|first| first.as_os_str().to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let mut names: Vec<(usize, String)> = entries
+            .flatten()
+            .map(|entry| entry.name.to_string_lossy().into_owned())
+            .map(|name| (edit_distance(&wanted, &name.to_lowercase()), name))
+            .collect();
+        names.sort();
+        let listed: Vec<String> = names
+            .into_iter()
+            .take(MAX_LISTED)
+            .map(|(_, name)| display_path(&parent.join(name).to_string_lossy()))
+            .collect();
+        if listed.is_empty() {
+            Fixed::default()
+        } else {
+            Fixed::expected(listed)
         }
     }
 
@@ -311,13 +689,234 @@ impl Engine {
         None
     }
 
-    /// Prints a program in variant A without the trailing line break.
+    /// Prints a program in variant A without the trailing line break; a
+    /// program of one pipeline is printed in one line, and a program with a
+    /// block keeps the line breaks that separate its statements.
     fn print_program(&self, document: &AstDocument) -> Option<String> {
-        self.inner
-            .frontend
-            .print(document, SyntaxVariant::A)
-            .ok()
-            .map(|text| text.trim_end().to_owned())
+        let text = self.inner.frontend.print(document, SyntaxVariant::A).ok()?;
+        let text = text.trim_end();
+        let flat = matches!(
+            document.program.statements.as_slice(),
+            [Statement::Pipeline(_) | Statement::Let(_)]
+        );
+        Some(if flat {
+            one_line(text)
+        } else {
+            text.to_owned()
+        })
+    }
+}
+
+/// The programs and values that resolve a refusal.
+#[derive(Debug, Default)]
+struct Fixed {
+    programs: Vec<String>,
+    expected: Option<serde_json::Value>,
+    /// The name that was written and the entry that stands for it.
+    nearest: Option<(String, String)>,
+}
+
+impl Fixed {
+    fn program(program: String) -> Self {
+        Self {
+            programs: vec![program],
+            ..Self::default()
+        }
+    }
+
+    fn expected(values: Vec<String>) -> Self {
+        Self {
+            expected: Some(json!(values)),
+            ..Self::default()
+        }
+    }
+
+    fn nearest(mut self, written: &str, nearest: &str) -> Self {
+        self.nearest = Some((written.to_owned(), nearest.to_owned()));
+        self
+    }
+
+    /// Writes the programs and the values into the refusal. A path that the
+    /// program of the call gave as relative stays relative to the base, and
+    /// a name that the fix replaced is named in `found`, so that the
+    /// replacement is visible.
+    fn apply(self, error: &mut Error, base: Option<&str>, written: &str) {
+        let relative = base.filter(|base| !written.contains(base));
+        error
+            .fix
+            .extend(self.programs.into_iter().map(|program| match relative {
+                Some(base) => strip_base(&program, base),
+                None => program,
+            }));
+        if error.expected.is_none() {
+            error.expected = self.expected;
+        }
+        if let Some((missing, nearest)) = self.nearest {
+            let show = |path: &str| {
+                relative
+                    .and_then(|base| {
+                        Path::new(path)
+                            .strip_prefix(base)
+                            .ok()
+                            .map(|rest| rest.to_string_lossy().into_owned())
+                    })
+                    .unwrap_or_else(|| path.to_owned())
+            };
+            error.found = Some(format!("{}, nearest {}", show(&missing), show(&nearest)));
+            error.details.insert("nearest".to_owned(), json!(nearest));
+        }
+    }
+}
+
+/// Makes the first of the separate calls that a refused pipeline names its
+/// `fix`; the calls that follow stay in `next_steps`, in the order to send them.
+pub(crate) fn offer_first_step(report: &mut Report) {
+    let Some(error) = report.error.as_mut() else {
+        return;
+    };
+    if error.code() == ErrorCode::OneEffect && error.fix.is_empty() && !error.next_steps.is_empty()
+    {
+        let first = error.next_steps.remove(0);
+        error.fix.push(one_line(&first));
+    }
+}
+
+/// Keeps the first program of a refusal as its `fix`; the others are steps
+/// that come after it.
+fn keep_one_fix(error: &mut Error) {
+    if error.fix.len() > 1 {
+        let rest = error.fix.split_off(1);
+        for program in rest {
+            if !error.next_steps.contains(&program) {
+                error.next_steps.push(program);
+            }
+        }
+    }
+}
+
+/// Removes the directory `base` from the paths that start a text of a program,
+/// so that the program stays relative to the base of the call.
+fn strip_base(program: &str, base: &str) -> String {
+    let prefix = format!("\"{}/", base.trim_end_matches('/'));
+    program.replace(&prefix, "\"")
+}
+
+/// Puts the line breaks of the layout of a program on one line. Line breaks
+/// inside a text are written as escapes, so every one that is read here is
+/// a break of the layout.
+fn one_line(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_text = false;
+    let mut escaped = false;
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        if in_text {
+            out.push(character);
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == '"' {
+                in_text = false;
+            }
+            continue;
+        }
+        match character {
+            '"' => {
+                in_text = true;
+                out.push(character);
+            }
+            '\n' => {
+                while characters
+                    .peek()
+                    .is_some_and(|next| *next == ' ' || *next == '\t')
+                {
+                    characters.next();
+                }
+                let next = characters.peek().copied();
+                let opening = out.ends_with(['[', '(', '{']);
+                let closing = next.is_none_or(|next| matches!(next, ']' | ')' | '}'));
+                if !opening && !closing && !out.ends_with(' ') {
+                    out.push(' ');
+                }
+            }
+            _ => out.push(character),
+        }
+    }
+    out
+}
+
+/// The identifier `value` as an argument.
+fn ident(value: &str) -> Expr {
+    Expr::Ident {
+        v: value.to_owned(),
+        span: None,
+    }
+}
+
+/// `text` as a text literal of a program.
+fn quote(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// The path in the form of a program, with `/` as the separator.
+fn display_path(path: &str) -> String {
+    AbsPath::new(path).map_or_else(|_| path.to_owned(), |path| path.to_language_string())
+}
+
+/// The directories one level below `directory` that hold a repository, in
+/// the order of their names.
+fn repositories_below(fs: &dyn Fs, directory: &Path) -> Vec<PathBuf> {
+    let Some(entries) = AbsPath::new(directory)
+        .ok()
+        .and_then(|path| fs.read_dir(&path).ok())
+    else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| directory.join(entry.name))
+        .filter(|path| exists(fs, &path.join(".git")))
+        .collect();
+    found.sort();
+    found
+}
+
+/// The two numbers of a text `5..2` whose first is greater than the second.
+fn split_range(text: &str) -> Option<(i64, i64)> {
+    let (first, second) = text.split_once("..")?;
+    let (first, second) = (first.trim().parse().ok()?, second.trim().parse().ok()?);
+    (first > second).then_some((first, second))
+}
+
+/// Swaps the bounds of the range `first..second` written in `expr`; returns
+/// whether it found one.
+fn swap_range(expr: &mut Expr, first: i64, second: i64) -> bool {
+    match expr {
+        Expr::Range { lo, hi, .. } if *lo == Some(first) && *hi == Some(second) => {
+            *lo = Some(second);
+            *hi = Some(first);
+            true
+        }
+        Expr::List { items, .. } => items
+            .iter_mut()
+            .fold(false, |any, item| swap_range(item, first, second) | any),
+        _ => false,
+    }
+}
+
+/// Replaces the text `from` written in `expr` by `to`; returns whether it
+/// found one.
+fn replace_text(expr: &mut Expr, from: &str, to: &str) -> bool {
+    match expr {
+        Expr::Text { v, .. } if v == from => {
+            *v = to.to_owned();
+            true
+        }
+        Expr::List { items, .. } => items
+            .iter_mut()
+            .fold(false, |any, item| replace_text(item, from, to) | any),
+        _ => false,
     }
 }
 
@@ -383,6 +982,11 @@ fn exists(fs: &dyn Fs, path: &Path) -> bool {
 /// stored. An entry whose distance is not smaller than the length of the name
 /// is not offered.
 fn nearest_name(fs: &dyn Fs, directory: &Path, name: &str) -> Option<String> {
+    nearest_entry(fs, directory, name).map(|(_, name)| name)
+}
+
+/// The entry that [`nearest_name`] finds, with its distance.
+fn nearest_entry(fs: &dyn Fs, directory: &Path, name: &str) -> Option<(usize, String)> {
     let wanted = name.to_lowercase();
     let length = wanted.chars().count();
     let entries = fs.read_dir(&AbsPath::new(directory).ok()?).ok()?;
@@ -403,7 +1007,7 @@ fn nearest_name(fs: &dyn Fs, directory: &Path, name: &str) -> Option<String> {
             best = Some((distance, candidate));
         }
     }
-    best.map(|(_, name)| name)
+    best
 }
 
 /// Edit distance of two texts: insertions, deletions and substitutions of
