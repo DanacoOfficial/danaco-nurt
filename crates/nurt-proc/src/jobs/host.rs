@@ -22,13 +22,13 @@ use nurt_contracts::record::JobState;
 use nurt_contracts::stage::ExecCtx;
 use serde::{Deserialize, Serialize};
 
-use super::SupervisorCommand;
 use super::control::{self, request_name, request_order, withdraw};
 use super::events::{self, OutputEvents};
 use super::record::with_elapsed;
 use super::runner::{self, Launch, POLL_INTERVAL};
 use super::table::{JobTable, PROTOCOL, read_json, remove_file, write_json};
 use super::wire::StoredRequest;
+use super::{START_CONFIRMATION, SupervisorCommand};
 use crate::iface::{Components, OutputStore, RunHost, RunRequest, RunWait};
 
 /// Time a client waits for the detached supervisor to accept a run.
@@ -92,7 +92,7 @@ impl RunHost for LocalHost {
     fn run(&self, ctx: &ExecCtx, request: RunRequest, wait: Option<Duration>) -> Result<RunWait> {
         let wait = if self.background {
             wait
-        } else if wait == Some(Duration::ZERO) {
+        } else if wait == Some(Duration::ZERO) || wait == Some(START_CONFIRMATION) {
             return Err(no_supervisor());
         } else {
             None
