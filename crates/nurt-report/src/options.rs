@@ -57,6 +57,9 @@ pub struct RenderOptions {
     /// Largest number of characters of a text field of a record; `0` means
     /// no limit.
     pub max_chars: usize,
+    /// Largest number of characters of the rendered text of a response; `0`
+    /// means no limit.
+    pub budget_chars: usize,
     /// Fields of the records to keep, in this order; `None` keeps all.
     pub fields: Option<Vec<String>>,
     /// Terminal width for the text format; longer lines are shortened.
@@ -87,6 +90,7 @@ impl RenderOptions {
             diff_max_hunks: DEFAULT_DIFF_MAX_HUNKS,
             diff_max_lines: DEFAULT_DIFF_MAX_LINES,
             max_chars: usize::try_from(options.max_chars()).unwrap_or(usize::MAX),
+            budget_chars: usize::try_from(options.budget_chars()).unwrap_or(usize::MAX),
             fields: options.fields.clone(),
             width: None,
             color: false,
@@ -108,6 +112,7 @@ mod tests {
         assert_eq!(options.diff_max_hunks, DEFAULT_DIFF_MAX_HUNKS);
         assert_eq!(options.diff_max_lines, DEFAULT_DIFF_MAX_LINES);
         assert_eq!(options.max_chars, 0);
+        assert_eq!(options.budget_chars, 0);
         assert!(options.fields.is_none());
         assert!(!options.color);
     }
@@ -117,12 +122,14 @@ mod tests {
         let request = RequestOptions {
             verbosity: Some(Verbosity::Quiet),
             max_chars: Some(80),
+            budget_chars: Some(600),
             fields: Some(vec!["path".to_owned()]),
             ..RequestOptions::default()
         };
         let options = RenderOptions::from_request(&request);
         assert_eq!(options.verbosity, Verbosity::Quiet);
         assert_eq!(options.max_chars, 80);
+        assert_eq!(options.budget_chars, 600);
         assert_eq!(options.fields, Some(vec!["path".to_owned()]));
     }
 }

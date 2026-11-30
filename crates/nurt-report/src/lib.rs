@@ -36,6 +36,7 @@ mod shape;
 mod text;
 mod tree;
 mod units;
+mod verdict;
 
 pub use options::{DEFAULT_DIFF_MAX_HUNKS, DEFAULT_DIFF_MAX_LINES, RenderOptions};
 pub use render::{render, respond};

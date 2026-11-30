@@ -318,6 +318,7 @@ fn defaults_follow_the_envelope_and_the_configuration() {
         diff: Some(DiffMode::Unified),
         diff_context: Some(3),
         max_chars: Some(0),
+        budget_chars: None,
         save_to: None,
         timeout: Some("120s".to_owned()),
         session: None,
