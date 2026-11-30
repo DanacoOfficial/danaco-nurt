@@ -32,10 +32,14 @@ use common::{ORIGINAL, SizedWrite, Source, World, entry, error_of, sized_plan};
 use nurt_contracts::bound::{BoundArg, BoundExpr};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Privilege, RequestOptions};
-use nurt_contracts::error::ErrorCode;
+use nurt_contracts::error::{ErrorCode, Result};
+use nurt_contracts::journal::MutationTx;
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::report::ReportStatus;
-use nurt_contracts::stage::ElevatedRun;
+use nurt_contracts::stage::{
+    BoundArgs, EffectOutcome, EffectPlan, EffectStage, ElevatedRun, ExecCtx, StageDescriptor,
+    StageImpl, StageInput,
+};
 use nurt_contracts::value::Record;
 use nurt_exec::{ExecEnv, Executor, Outcome, ProjectRoots};
 use nurt_plan::{Plan, PlanStatement, PlannedStage};
@@ -295,6 +299,110 @@ fn the_reasons_of_an_effect_are_listed_together() {
         error_of(&outcome).details["reason"],
         "external effect; irreversible effect"
     );
+}
+
+/// Delegates to [`SizedWrite`] and states what the effect reaches, as the
+/// stages of a fetch, a pull and a stop of an own job do.
+static SIZED_WRITE: SizedWrite = SizedWrite;
+
+struct Confined(Vec<String>);
+
+impl StageImpl for Confined {
+    fn descriptor(&self) -> StageDescriptor {
+        SIZED_WRITE.descriptor()
+    }
+
+    fn as_effect(&self) -> Option<&dyn EffectStage> {
+        Some(self)
+    }
+}
+
+impl EffectStage for Confined {
+    fn plan<'a>(
+        &'a self,
+        args: &'a BoundArgs,
+        input: StageInput<'a>,
+        ctx: &'a ExecCtx,
+    ) -> Result<EffectPlan> {
+        Ok(SIZED_WRITE
+            .plan(args, input, ctx)?
+            .confined_to(self.0.clone()))
+    }
+
+    fn apply<'a>(
+        &'a self,
+        args: &'a BoundArgs,
+        plan: EffectPlan,
+        tx: &mut dyn MutationTx,
+        ctx: &'a ExecCtx,
+    ) -> Result<EffectOutcome<'a>> {
+        SIZED_WRITE.apply(args, plan, tx, ctx)
+    }
+}
+
+/// Runs the effect that states `reach` with the class of a remote command that
+/// cannot be undone, over one file.
+fn run_confined(world: &World, path: &str, reach: &[&str]) -> Outcome {
+    let plan = plan_with(|stage| {
+        stage.stage.effect = EffectKind::External;
+        stage.reversibility = Reversibility::Irreversible;
+    });
+    let reach = reach.iter().map(|path| (*path).to_owned()).collect();
+    let env = world
+        .env(
+            &[LIST, common::SIZED],
+            vec![
+                Arc::new(Source::new(LIST, vec![record(path)])),
+                Arc::new(Confined(reach)),
+            ],
+        )
+        .with_config(Arc::new(Config::default()))
+        .with_options(Arc::new(options(Some(PROJECT))));
+    run(&env, &plan)
+}
+
+#[test]
+fn an_effect_that_states_what_it_reaches_is_not_judged_by_its_class() {
+    let world = World::new();
+    let path = world.file("a.txt");
+    let outcome = run_confined(&world, &path, &[PROJECT]);
+    assert_applied(&outcome, &world, &path);
+}
+
+#[test]
+fn an_effect_that_reaches_nothing_needs_no_approval_in_the_project() {
+    let world = World::new();
+    let path = world.file("a.txt");
+    let outcome = run_confined(&world, &path, &[]);
+    assert_applied(&outcome, &world, &path);
+}
+
+#[test]
+fn a_path_that_a_confined_effect_reaches_outside_the_project_needs_approval() {
+    let world = World::new();
+    let path = world.file("a.txt");
+    let outcome = run_confined(&world, &path, &["/srv/other/repo"]);
+    let error = assert_held_back(&outcome, &world, &path);
+    assert!(
+        error
+            .message
+            .contains("outside the free zone `/srv/other/repo`"),
+        "{}",
+        error.message
+    );
+    assert!(
+        !error.message.contains("external effect"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn a_change_of_a_confined_effect_outside_the_project_needs_approval() {
+    let world = World::new();
+    let path = put(&world, "/srv/other/a.txt");
+    let outcome = run_confined(&world, &path, &[PROJECT]);
+    assert_held_back(&outcome, &world, &path);
 }
 
 #[test]
