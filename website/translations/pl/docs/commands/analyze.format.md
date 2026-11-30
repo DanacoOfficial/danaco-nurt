@@ -24,10 +24,20 @@ Ruff, `gofmt` i `rustfmt`. Zbiór plików jest ustalany przed uruchomieniem
 jakiegokolwiek formatera: każdy formater jest najpierw uruchamiany w trybie
 kontroli na żądanych plikach.
 
-Wynik wymienia pliki i pokazuje do `sample_lines` zmienionych wierszy na plik
-jako wiersze `-old` i `+new`.
+Wynik wymienia pliki, każdy z jego ścieżką bezwzględną, tak jak inne polecenia
+zmieniające pliki, i pokazuje do `sample_lines` zmienionych wierszy na plik jako
+wiersze `-old` i `+new`. Poprzednia zawartość każdego pliku jest przechowywana w
+dzienniku, więc `undo` przywraca pliki do stanu sprzed formatowania. Próbki są
+tworzone przez formatowanie kopii pliku w katalogu tymczasowym; kopia nie jest
+obserwowana, a dziennik nie ma dla niej operacji.
 
 Pliki zmienione poza ustalonym zbiorem są wykrywane tak jak dla `run`.
+
+Każdy formater, który się kończy, jest zgłaszany jako zdarzenie postępu, na
+przykład `prettier 1/2 formatters · elapsed 3s · est. 8s`, które serwer MCP
+przekazuje jako powiadomienie o postępie. Oszacowanie jest medianą czasów
+ostatnich 5 przebiegów formatowania katalogu zakończonych bez błędu; pierwszy
+przebieg nie ma oszacowania (zob. `analyze.check`).
 
 ## Parametry {#parameters}
 

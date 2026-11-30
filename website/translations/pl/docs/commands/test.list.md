@@ -26,6 +26,12 @@ liście i zgłaszany w notatkach wyniku jako `source_unavailable`, ze ścieżką
 jego pliku i radą usunięcia pliku; pozostałe przebiegi są wylistowane.
 `test.show` tego przebiegu nadal kończy się błędem nieczytelnego wpisu.
 
+Tekst wyniku jest tabelą z kolumnami `id`, `framework`, `status`, `passed`,
+`failed`, `skipped`, `errors`, `duration` i `started`. Pozostałe pola `test_run`
+(`command`, `cwd`, `fingerprint`, `output_file` i inne) są w postaci JSON, przy
+poziomie szczegółowości `detailed` albo gdy wywołanie wymienia je w `fields`;
+`select` wybiera dowolne z nich.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |

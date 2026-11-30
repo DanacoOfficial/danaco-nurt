@@ -43,6 +43,12 @@ każdy tag repozytorium zdalnego. Z `prune: true` albo gdy ustawiono
 do prawej strony specyfikacji odwołań, które już nie istnieją w repozytorium
 zdalnym.
 
+Gdy nie odebrano żadnego obiektu i żadne odwołanie nie przesunęło się, stan to
+`up_to_date`: raport zawiera notatkę `unchanged`, a nie `nothing_matched` ani
+nieodwracalny skutek `remote_ref_updated`, ponieważ nic się nie zmieniło. Skutek
+`remote_ref_updated` jest zgłaszany tylko dla pobierania, które odebrało obiekty
+albo przesunęło odwołanie. `git.pull` stosuje tę samą regułę do swojego transferu.
+
 `depth` ogranicza pobraną historię do tylu rewizji od każdego pobranego końca
 gałęzi i zapisuje granicę w `shallow`; większa głębokość pogłębia płytkie
 repozytorium (shallow).

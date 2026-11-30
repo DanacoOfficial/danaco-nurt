@@ -18,7 +18,22 @@ git.branch <repo> [name: value]...
 
 ## Opis {#description}
 
-Bez `create`, `rename`, `delete` i `purge` polecenie odczytuje repozytorium i
+`action` wybiera operację: `list` (domyślnie), `create`, `rename`, `delete` albo
+`purge`. `name` jest gałęzią, do której odnosi się działanie: gałęzią do utworzenia
+lub zmiany nazwy, jedną albo kilkoma gałęziami do usunięcia albo zachowanymi
+kopiami do usunięcia trwałego (`name: "all"` dla każdej kopii). `new_name` jest
+nową nazwą gałęzi, której nazwę zmieniono.
+
+Poprzednia postać wybiera działanie parametrem nazwanym tak jak ono, który niesie
+cel: `create: "x"`, `rename: "x"`, `delete: "x"` i `purge: "x"`. Nadal jest
+przyjmowana i działa jak dotąd, a `action: create name: "x"` i `create: "x"` są
+tym samym wywołaniem. Wywołanie podające obie postaci jest przyjmowane, gdy znaczą
+to samo, a kończy się błędem `E_ARG` z problemem `param_conflict`, gdy wybierają
+różne działania albo wskazują różne gałęzie. `name` bez `action` oraz `action: list`
+z `name` kończą się również błędem `param_conflict`. `switch` i `checkpoint` są
+flagami `action: create`.
+
+Z `action: list` polecenie odczytuje repozytorium i
 wyświetla gałęzie lokalne w kolejności `git branch --list` albo gałęzie
 śledzące repozytorium zdalne z `remote: true`. Symboliczne odwołania do
 repozytorium zdalnego, takie jak `origin/HEAD`, nie są wyświetlane. Każda
@@ -26,7 +41,7 @@ gałąź lokalna zawiera swój upstream, liczby rewizji przed nim i za nim,
 `upstream_gone`, gdy skonfigurowany upstream już nie istnieje, oraz drzewo
 robocze, w którym jest wyewidencjonowana.
 
-`create` zapisuje `refs/heads/<name>` w rewizji `from` oraz wpis reflogu
+`action: create` zapisuje `refs/heads/<name>` w rewizji `from` oraz wpis reflogu
 `branch: Created from <from>`. Gdy `from` wskazuje gałąź śledzącą skonfigurowanego
 repozytorium zdalnego, a `branch.autoSetupMerge` nie ma wartości `false`,
 konfiguracja otrzymuje `branch.<name>.remote` i `branch.<name>.merge`, tak jak
@@ -37,19 +52,19 @@ nie powodują konfliktu, są przenoszone, a reflog `HEAD` otrzymuje
 robocze i indeks jako punkt kontrolny (`git.checkpoint`) w tej samej operacji,
 przed przełączeniem.
 
-`rename` przenosi odwołanie, jego reflog i sekcję `branch.<name>` konfiguracji
+`action: rename` przenosi odwołanie, jego reflog i sekcję `branch.<name>` konfiguracji
 oraz przenosi `HEAD` każdego drzewa roboczego wskazującego na gałąź, zapisując
 w reflogach `Branch: renamed <old> to <new>`, tak jak `git branch -m`.
 
-`delete` usuwa gałęzie i ich reflogi, także z `packed-refs`. Gałąź jest
+`action: delete` usuwa gałęzie i ich reflogi, także z `packed-refs`. Gałąź jest
 scalona, gdy jej rewizja jest osiągalna z jej upstreamu, albo z `HEAD`, gdy nie
 ma upstreamu; gałąź, która nie jest scalona, jest usuwana tylko z
 `force: true` i jest zgłaszana jako `branch_deleted_unmerged`. Gałąź
 wyewidencjonowana w tym lub innym drzewie roboczym nigdy nie jest usuwana. Gdy
 klucz konfiguracji `git.trash_refs` ma wartość `true`, wartość każdej usuniętej
 gałęzi jest zachowywana jako `refs/nurt/trash/<name>-<seconds>`; `trash: true`
-wyświetla zachowane kopie, a `purge` je usuwa, wszystkie za pomocą
-`purge: all`. Nazwa w `purge` wybiera kopię według jej odwołania, według
+wyświetla zachowane kopie, a `action: purge` je usuwa, wszystkie za pomocą
+`name: "all"`. Nazwa w `purge` wybiera kopię według jej odwołania, według
 ostatniego składnika odwołania (`<name>-<seconds>`) albo każdą kopię usuniętej
 gałęzi według nazwy gałęzi. Nazwa, która jest zarazem ostatnim składnikiem
 jednej kopii i nazwą gałęzi innych kopii, taka jak `a-1` dla kopii `a-1` i kopii
@@ -72,17 +87,19 @@ zgodnym z Git, przez dziennik; istniejąca blokada kończy polecenie błędem
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
+| `action` | `enum(list\|create\|rename\|delete\|purge)` | `list` | Operacja na gałęziach; list jest domyślna i odczytuje, pozostałe zmieniają repozytorium. |
+| `name` | `text \| list<text>` | brak | Gałęzie, do których odnosi się działanie: gałąź do utworzenia lub zmiany nazwy, gałęzie do usunięcia albo zachowane kopie do usunięcia trwałego (all dla każdej kopii). |
 | `remote` | `bool` | `false` | Wyświetla gałęzie śledzące repozytorium zdalne. |
-| `create` | `text` | brak | Nazwa gałęzi do utworzenia. |
+| `create` | `text` | brak | Poprzednia postać action: create z name; nazwa gałęzi do utworzenia. |
 | `from` | `text` | `"HEAD"` | Punkt początkowy nowej gałęzi. |
-| `rename` | `text` | brak | Gałąź, której nazwa ma zostać zmieniona. |
+| `rename` | `text` | brak | Poprzednia postać action: rename z name; gałąź, której nazwa ma zostać zmieniona. |
 | `new_name` | `text` | brak | Nowa nazwa gałęzi o zmienianej nazwie. |
-| `switch` | `bool` | `false` | Przełącza na gałąź po jej utworzeniu. |
+| `switch` | `bool` | `false` | Flaga action: create: przełącza na gałąź po jej utworzeniu. |
 | `checkpoint` | `bool` | `false` | Tworzy punkt kontrolny drzewa roboczego przed przełączeniem. |
-| `delete` | `text \| list<text>` | brak | Gałęzie do usunięcia. |
+| `delete` | `text \| list<text>` | brak | Poprzednia postać action: delete z name; gałęzie do usunięcia. |
 | `force` | `bool` | `false` | Usuwa gałęzie, które nie są scalone. |
 | `trash` | `bool` | `false` | Wyświetla zachowane kopie usuniętych gałęzi zamiast gałęzi. |
-| `purge` | `list<text> \| enum(all)` | brak | Zachowane kopie usuniętych gałęzi do usunięcia. |
+| `purge` | `list<text> \| enum(all)` | brak | Poprzednia postać action: purge z name; zachowane kopie usuniętych gałęzi do usunięcia. |
 | `check_references` | `bool` | `true` | Po usunięciu lub zmianie nazwy zgłasza inne odwołania, które nadal wskazują starą gałąź. |
 | `expect_state` | `text` | brak | Token stanu z wcześniejszego odczytu; nic się nie zmienia, gdy stan repozytorium jest inny. |
 
@@ -104,10 +121,10 @@ zgodnym z Git, przez dziennik; istniejąca blokada kończy polecenie błędem
 
 | Działanie | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
-| `create` | `local` | `reversible` | Obowiązuje, gdy podano create, z switch lub bez. |
-| `rename` | `local` | `reversible` | Obowiązuje, gdy podano rename. |
-| `delete` | `local` | `reversible` | Obowiązuje, gdy podano delete. |
-| `purge` | `local` | `reversible` | Obowiązuje, gdy podano purge. |
+| `create` | `local` | `reversible` | Obowiązuje z action: create albo z poprzednią postacią create, z switch lub bez. |
+| `rename` | `local` | `reversible` | Obowiązuje z action: rename albo z poprzednią postacią rename. |
+| `delete` | `local` | `reversible` | Obowiązuje z action: delete albo z poprzednią postacią delete. |
+| `purge` | `local` | `reversible` | Obowiązuje z action: purge albo z poprzednią postacią purge. |
 
 ## Przykłady {#examples}
 
@@ -124,16 +141,22 @@ branch name: main current: true upstream: origin/main ahead: 1 behind: 0
 Utworzenie gałęzi na tagu i wyewidencjonowanie jej z uprzednim zachowaniem punktu kontrolnego.
 
 ```nurt example
-git.branch "/home/user/repo" create: "fix/1.2" from: "v1.2.0" switch: true checkpoint: true
+git.branch "/home/user/repo" action: create name: "fix/1.2" from: "v1.2.0" switch: true checkpoint: true
 ```
 
 Zmiana nazwy bieżącej gałęzi.
 
 ```nurt example
-git.branch "/home/user/repo" rename: "master" new_name: "main"
+git.branch "/home/user/repo" action: rename name: "master" new_name: "main"
 ```
 
 Usunięcie gałęzi, która nigdy nie została scalona.
+
+```nurt example
+git.branch "/home/user/repo" action: delete name: "spike" force: true
+```
+
+Poprzednia postać tego samego usunięcia, nadal przyjmowana.
 
 ```nurt example
 git.branch "/home/user/repo" delete: "spike" force: true
@@ -152,7 +175,7 @@ git_trash_entry name: spike kind: branch ref: refs/nurt/trash/spike-1767225600
 Usunięcie wszystkich zachowanych kopii usuniętych gałęzi.
 
 ```nurt example
-git.branch "/home/user/repo" purge: all
+git.branch "/home/user/repo" action: purge name: "all"
 ```
 
 ## Błędy {#errors}
@@ -164,8 +187,8 @@ git.branch "/home/user/repo" purge: all
 | `E_GIT_DIRTY` | Z `switch` zmiany lokalne zostałyby nadpisane. | `git.stash "/home/user/repo" action: push` |
 | `E_GIT_LOCKED` | Istnieje blokada odwołania. | Poczekaj na inny proces albo usuń nieaktualną blokadę |
 | `E_STALE` | Odwołanie zmieniło się między planowaniem a zapisem albo `expect_state` jest inne. | Odczytaj gałęzie ponownie i powtórz wywołanie |
-| `E_ARG` | Parametry wykluczają się wzajemnie (`param_conflict`). | Przekaż jeden parametr zmieniający na wywołanie |
-| `E_MISSING_PARAM` | `rename` bez `new_name`. | Dodaj `new_name` |
+| `E_ARG` | Parametry wykluczają się wzajemnie albo nowa i poprzednia postać wybierają różne działania lub wskazują różne gałęzie (`param_conflict`). | Przekaż `action` z `name` albo jeden parametr poprzedniej postaci |
+| `E_MISSING_PARAM` | `rename` bez `new_name` albo działanie bez `name` (`missing_name`). | Dodaj `new_name` albo `name` |
 
 ## Powiązane {#related}
 

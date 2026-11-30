@@ -27,15 +27,57 @@ Analizatory są wykrywane na podstawie plików konfiguracyjnych (`tsconfig.json`
 ESLint, Biome, Prettier, `pyproject.toml`, `ruff.toml`, `mypy.ini`, `go.mod`,
 `Cargo.toml`) i uruchamiane z wyjściem czytelnym maszynowo. Program zainstalowany
 w `node_modules/.bin` jest używany przed programem ze ścieżki wyszukiwania.
-Kontrola, której narzędzie nie jest zainstalowane, ma stan `missing` i tworzy
-notatkę `tool_missing`; polecenie nie kończy się błędem.
+Kontrola, której narzędzie nie jest zainstalowane albo której projekt nie
+konfiguruje, ma stan `missing` i tworzy notatkę `tool_missing`; polecenie nie
+kończy się błędem, ale werdykt nie jest `passed` (zob. niżej).
 
 Złożoność i duplikacja są obliczane na podstawie danych usługi kodu. Bez tej
 usługi obie kontrole mają stan `missing`.
 
-Werdykt ma wartość `passed: false`, gdy ustalenie ma poziom ważności `fail_on`
-lub wyższy. Parametry `min_severity` i `max_findings` ograniczają wyłącznie
-zwracane ustalenia; liczby i werdykt obejmują wszystkie ustalenia.
+Werdykt ma trzy stany w polu `status` nagłówka `analysis`:
+
+| `status` | `passed` | Znaczenie |
+|---|---|---|
+| `passed` | `true` | Każda żądana kontrola została uruchomiona i żadne ustalenie nie ma poziomu ważności `fail_on` ani wyższego. |
+| `failed` | `false` | Uruchomiona kontrola znalazła ustalenie o tym poziomie ważności. |
+| `incomplete` | `false` | Żądana kontrola nie została uruchomiona: brakuje jej narzędzia, nie jest skonfigurowana albo została pominięta. Nic o niej nie wiadomo. |
+
+Kontrola, która nie została uruchomiona, nigdy nie daje `passed: true`, więc bramka
+jakości, która czyta `passed`, nie przepuszcza kodu niesprawdzonego. Przy
+`status: incomplete` nagłówek wymienia kontrole w `not_run`, każdą w postaci
+`check (tool): reason`, a `hint` mówi, co zrobić: zainstalować narzędzie lub dodać
+je do ścieżki wyszukiwania, skonfigurować je w projekcie, uruchomić `analyze.tools`,
+aby zobaczyć, co ma projekt, albo udostępnić usługę kodu dla złożoności i duplikacji.
+Gdy nie uruchomiono żadnej kontroli, `not_run` zaczyna się od `no check ran`.
+`failed` ma pierwszeństwo przed `incomplete`. Parametry `min_severity` i
+`max_findings` ograniczają wyłącznie zwracane ustalenia; liczby i werdykt obejmują
+wszystkie ustalenia.
+
+### Postęp i szacowany czas
+
+Każda kontrola, która się kończy, jest zgłaszana jako zdarzenie postępu, więc długa
+analiza pokazuje swoje miejsce bez wywołania `jobs`: jedno zdarzenie dla każdego
+zewnętrznego narzędzia i każdej kontroli wbudowanej, z nazwą kontroli, liczbą
+zakończonych kontroli i liczbą kontroli zaplanowanych, upłyniętym czasem i
+oszacowaniem. Serwer MCP przekazuje każde zdarzenie jako powiadomienie o postępie:
+
+```text
+lint 2/4 checks · elapsed 9s · est. 24s
+```
+
+Oszacowanie `est.` jest medianą czasów ostatnich 5 analiz zakończonych powodzeniem
+z tym samym kluczem: poleceniem, żądanymi kontrolami (`all`, gdy pominięto
+`checks`) i katalogiem projektu. Pierwsza analiza klucza nie ma oszacowania, a
+analiza, która zakończyła się niepowodzeniem albo nie została uruchomiona w całości,
+nie jest dodawana do historii. Historią jest plik `verify/progress.json` w katalogu
+stanu; zawiera nazwy i czasy, i nigdy żadnego wyjścia. Kontrole jednego wywołania
+działają równolegle, więc kolejność wierszy odpowiada kolejności kończenia się
+kontroli.
+
+`analyze.format` zwraca skutek formatowania, a `analyze.tools` listę narzędzi
+projektu z `found`; żaden z nich nie zwraca werdyktu, więc nie można ich wziąć za
+powodzenie: niezainstalowany formater daje notatkę `nothing_matched` i brak zmian, a
+niezainstalowane narzędzie ma `found: false`.
 
 ## Parametry {#parameters}
 
@@ -108,4 +150,4 @@ analyze.check checks: [complexity] complexity_max: 10
 
 ## Powiązane {#related}
 
-`analyze.show`, `analyze.format`, `analyze.tools`.
+`analyze.show`, `analyze.format`, `analyze.tools`, `project.check`.
