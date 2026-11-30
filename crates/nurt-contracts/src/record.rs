@@ -2063,8 +2063,62 @@ object_struct! {
     Progress {
         /// Percentage, when the output shows one.
         percent: Option<f64>,
-        /// Last progress line.
+        /// Last progress line. For a verification command (`test.run`,
+        /// `analyze.check`, `analyze.format`, `project.check`) the line holds
+        /// the counts without times, for example `41/118 tests`, so that it
+        /// does not age while the job runs.
         line: String,
+        /// Units finished (tests, checks or steps), for a verification command.
+        done: Option<u64>,
+        /// Units in all, when known.
+        total: Option<u64>,
+        /// Tests that passed, for a test run.
+        passed: Option<u64>,
+        /// Tests that failed, for a test run.
+        failed: Option<u64>,
+        /// Estimated total time of the run, from the history of earlier runs.
+        estimate: Option<Duration>,
+        /// Start of the whole command when the program of the job is one step
+        /// of it (`project.check`); the elapsed time shown with the line
+        /// counts from it, not from the start of the job.
+        begun: Option<Instant>,
+    }
+}
+
+impl Progress {
+    /// Whether the progress comes from a verification command and carries
+    /// counts or an estimate, so that its times are shown with the line.
+    #[must_use]
+    pub fn is_structured(&self) -> bool {
+        self.done.is_some() || self.total.is_some() || self.estimate.is_some()
+    }
+
+    /// The line with the times: `41/118 tests · elapsed 12s · est. 30s`. The
+    /// estimate is left out when it is unknown.
+    #[must_use]
+    pub fn describe(&self, elapsed: Duration) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        if !self.line.is_empty() {
+            parts.push(self.line.clone());
+        }
+        parts.push(format!("elapsed {}", compact_duration(elapsed.as_millis())));
+        if let Some(estimate) = self.estimate {
+            parts.push(format!("est. {}", compact_duration(estimate.as_millis())));
+        }
+        parts.join(" · ")
+    }
+}
+
+/// A time as whole seconds, minutes and hours: `12s`, `1m 05s`, `2h 03m`.
+#[must_use]
+pub fn compact_duration(millis: i64) -> String {
+    let seconds = (millis.max(0) + 500) / 1000;
+    if seconds < 60 {
+        format!("{seconds}s")
+    } else if seconds < 3600 {
+        format!("{}m {:02}s", seconds / 60, seconds % 60)
+    } else {
+        format!("{}h {:02}m", seconds / 3600, (seconds % 3600) / 60)
     }
 }
 
@@ -3012,6 +3066,10 @@ record_struct! {
         finished: Option<Instant>,
         /// Last progress.
         progress: Option<Progress>,
+        /// Progress of a running verification job as one line with its times,
+        /// for example `running · 41/118 tests · elapsed 12s · est. 30s`;
+        /// absent for other jobs and after the end.
+        progress_line: Option<String>,
         /// Standard output, when requested.
         stdout: Option<String>,
         /// Standard error, when requested.
