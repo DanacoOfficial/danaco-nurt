@@ -56,7 +56,11 @@ With `id` the command returns one job record, filled according to `view`:
   end of the output as the run showed it: `head`, `tail`, `show` and
   `max_bytes` of the run apply, and `head` and `tail` of this call replace
   them. For a running job the record holds its state and the last 5 lines of
-  each output stream;
+  each output stream. The text of a finished job is its first line (`OK jobs ·
+  job j6 · exit_code 0 · 4s`) and the output below it, with the file that holds
+  all of it when lines are left out, and no table of the fields of the record,
+  which the verbosity `detailed` gives. The table of a list of jobs has the
+  columns `id`, `state`, `exit_code`, `elapsed` and `label`;
 * `output`: the complete lines written after the cursor `since`, or the whole
   output without `since`; `output_cursor` of the result is the cursor for the
   next read. `stream`, `head`, `tail`, `filter`, `context` and `dedupe`

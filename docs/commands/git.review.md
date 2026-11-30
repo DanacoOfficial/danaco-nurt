@@ -134,6 +134,14 @@ The rules of `subject` apply to the first non-blank line of `message`:
 |---|---|---|
 | default | `none` | `finding` |
 
+The text of the result starts with the counts of the findings, for example
+`ERROR git.review · 2 errors · 1 warning`, or `OK git.review · no findings`. A
+review that holds a finding of the severity `error` is an `ERROR`, because the
+change must not be committed as it is; findings of the severity `warning` and
+`info` leave the verdict `OK`. The table below the first line has the columns
+`path`, `line`, `severity`, `rule` and `message`; the other fields of a finding
+(`kind`, `hunk`, `target`) belong to the verbosity `detailed`.
+
 ## Effect
 
 | Property | Value |
