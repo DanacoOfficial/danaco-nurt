@@ -1322,6 +1322,7 @@ impl Engine {
             })
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
         let (mut report, pipelines) = report;
+        self.add_refusal_fix(&mut report, &compiled, request, &prepared);
         report.defaulted = self.defaulted_params(&compiled.bound);
         self.finish_with(
             report,
