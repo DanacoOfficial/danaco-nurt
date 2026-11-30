@@ -26,8 +26,9 @@ use nurt_contracts::value::Record;
 
 use crate::analyze::execute::{run_captured, run_in_scratch};
 use crate::analyze::format::{SAMPLE_LINES_MAX, changed_lines};
+use crate::analyze::output::ToolOutput;
 use crate::analyze::scope::{Scope, resolve};
-use crate::analyze::tools::{Tool, candidates, resolve_program};
+use crate::analyze::tools::{Tool, candidates, resolve_program, resolve_write_program};
 use crate::progress::Tracker;
 use crate::stage::analyze::{base_dir, bool_arg, count_arg, list_arg};
 
@@ -89,6 +90,9 @@ fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<(Vec<Batch>,
         let Some(program) = resolve_program(tool, dir, search.as_deref()) else {
             continue;
         };
+        let Some(writer) = resolve_write_program(tool, dir, search.as_deref()) else {
+            continue;
+        };
         let own = scope.with_extensions(tool.extensions());
         if own.is_empty() {
             continue;
@@ -106,13 +110,33 @@ fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<(Vec<Batch>,
         if !files.is_empty() {
             batches.push(Batch {
                 tool,
-                program,
+                program: writer,
                 config: candidate.config.clone(),
                 files,
             });
         }
     }
     Ok((batches, available))
+}
+
+/// Characters of the line of a formatter that names why it failed.
+const CAUSE_CHARS: usize = 200;
+
+/// Why a formatter failed: its exit code and the first line that it wrote,
+/// as ` (exit code 1): error: ...`; empty when it gave neither.
+fn cause_of(output: &ToolOutput) -> String {
+    let line = [&output.stderr, &output.stdout]
+        .into_iter()
+        .flat_map(|text| text.lines())
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(|line| line.chars().take(CAUSE_CHARS).collect::<String>());
+    match (output.exit_code, line) {
+        (Some(code), Some(line)) => format!(" (exit code {code}): {line}"),
+        (Some(code), None) => format!(" (exit code {code})"),
+        (None, Some(line)) => format!(": {line}"),
+        (None, None) => String::new(),
+    }
 }
 
 /// Rewrites the files of the batches with their formatters.
@@ -136,7 +160,11 @@ fn write_batches(
         if captured.output.exit_code != Some(0) {
             return Err(Error::new(
                 ErrorCode::Spawn,
-                format!("{} failed to format the files", batch.tool.name()),
+                format!(
+                    "{} failed to format the files{}",
+                    batch.tool.name(),
+                    cause_of(&captured.output)
+                ),
             )
             .with_fix("analyze.check checks: [format]"));
         }
