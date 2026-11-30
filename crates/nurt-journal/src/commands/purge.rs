@@ -6,21 +6,23 @@
 // Responsibility:   Stage of the `journal.purge` command: releases journal entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `journal.purge` command: releases journal entries and the
 //! space they hold at once.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{MutationTx, PurgeRequest, PurgeSelector};
-use nurt_contracts::record::EffectStatus;
+use nurt_contracts::journal::{
+    MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
+};
+use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
     StageImpl, StageInput, StaticInfo,
 };
-use nurt_contracts::value::{Fields, Size, Value};
+use nurt_contracts::value::{Fields, Instant, Record, Size, Value};
 
 use super::{Params, records};
 
@@ -64,14 +66,208 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
     Ok(PurgeArgs { volume, selector })
 }
 
-fn purged() -> IrreversibleEntry {
-    IrreversibleEntry {
-        reason: Irreversible::Purged,
-        path: None,
-        raw_path: None,
-        count: None,
-        detail: None,
+/// Most entries listed in each sample of a plan.
+const SAMPLE: usize = 5;
+
+/// Most operation numbers listed as operations that cannot be undone.
+const LISTED_OPS: usize = 200;
+
+/// Whose an entry is, seen from the session that runs the purge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Owner {
+    /// Made by the current session; with no session in the request, every
+    /// entry of the account.
+    OwnSession,
+    /// Made by the same account in another session, or in no recorded one.
+    OtherSessions,
+    /// Made by another account that shares the journal of the volume.
+    OtherAccounts,
+}
+
+impl Owner {
+    const ALL: [Self; 3] = [Self::OwnSession, Self::OtherSessions, Self::OtherAccounts];
+
+    fn of(entry: &PurgeCandidate, current: Option<&SessionId>) -> Self {
+        if !entry.own {
+            Self::OtherAccounts
+        } else if current.is_none_or(|session| entry.session.as_ref() == Some(session)) {
+            Self::OwnSession
+        } else {
+            Self::OtherSessions
+        }
     }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::OwnSession => "own_session",
+            Self::OtherSessions => "other_sessions",
+            Self::OtherAccounts => "other_accounts",
+        }
+    }
+}
+
+/// What a purge releases, as the preview and the result report it.
+struct Described {
+    /// Counters and samples, the `after` of the `effect` record.
+    fields: Fields,
+    /// The operations that cannot be undone afterwards, ascending.
+    ops: Vec<OpId>,
+    /// One line for the irreversible marker.
+    detail: String,
+}
+
+fn tally(entries: &[&PurgeCandidate]) -> Value {
+    let mut fields = Fields::new();
+    fields.insert("entries".to_owned(), records::number(records::count(entries.len())));
+    let bytes = entries
+        .iter()
+        .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
+    fields.insert("bytes".to_owned(), Value::Size(Size::from_bytes(bytes)));
+    Value::Map(fields)
+}
+
+fn sample(entry: &PurgeCandidate, current: Option<&SessionId>) -> Value {
+    let mut fields = Fields::new();
+    fields.insert("op".to_owned(), records::number(entry.op.0));
+    fields.insert(
+        "time".to_owned(),
+        Value::Instant(Instant::saturating_from_wall(entry.time)),
+    );
+    fields.insert("files".to_owned(), records::number(entry.files));
+    fields.insert("bytes".to_owned(), Value::Size(Size::from_bytes(entry.bytes)));
+    fields.insert(
+        "owner".to_owned(),
+        Value::Text(Owner::of(entry, current).key().to_owned()),
+    );
+    if let Some(session) = &entry.session {
+        fields.insert("session".to_owned(), Value::Text(session.0.clone()));
+    }
+    fields.insert("pinned".to_owned(), Value::Bool(entry.pinned));
+    Value::Map(fields)
+}
+
+/// Counters of the entries that a purge releases: how many, from which
+/// operation number and date to which, the bytes freed, the division into
+/// the entries of the current session, of other sessions and of other
+/// accounts, per session and per account, and the oldest and the largest
+/// entries.
+fn describe(entries: &[PurgeCandidate], current: Option<&SessionId>) -> Described {
+    let mut fields = Fields::new();
+    let bytes = entries
+        .iter()
+        .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
+    fields.insert("entries".to_owned(), records::number(records::count(entries.len())));
+    fields.insert("bytes".to_owned(), Value::Size(Size::from_bytes(bytes)));
+    let ops: Vec<OpId> = entries.iter().map(|entry| entry.op).collect();
+    if let (Some(first), Some(last)) = (entries.first(), entries.last()) {
+        fields.insert("first_op".to_owned(), records::number(first.op.0));
+        fields.insert("last_op".to_owned(), records::number(last.op.0));
+    }
+    let oldest = entries.iter().map(|entry| entry.time).min();
+    let newest = entries.iter().map(|entry| entry.time).max();
+    if let (Some(oldest), Some(newest)) = (oldest, newest) {
+        fields.insert(
+            "oldest".to_owned(),
+            Value::Instant(Instant::saturating_from_wall(oldest)),
+        );
+        fields.insert(
+            "newest".to_owned(),
+            Value::Instant(Instant::saturating_from_wall(newest)),
+        );
+    }
+    let pinned = entries.iter().filter(|entry| entry.pinned).count();
+    fields.insert("pinned".to_owned(), records::number(records::count(pinned)));
+    let mut owners = Fields::new();
+    for owner in Owner::ALL {
+        let group: Vec<&PurgeCandidate> = entries
+            .iter()
+            .filter(|entry| Owner::of(entry, current) == owner)
+            .collect();
+        owners.insert(owner.key().to_owned(), tally(&group));
+    }
+    fields.insert("by_owner".to_owned(), Value::Map(owners));
+    let mut sessions: std::collections::BTreeMap<String, Vec<&PurgeCandidate>> =
+        std::collections::BTreeMap::new();
+    let mut accounts: std::collections::BTreeMap<String, Vec<&PurgeCandidate>> =
+        std::collections::BTreeMap::new();
+    for entry in entries {
+        let session = entry
+            .session
+            .as_ref()
+            .map_or_else(|| "(none)".to_owned(), |session| session.0.clone());
+        sessions.entry(session).or_default().push(entry);
+        let account = entry
+            .account
+            .clone()
+            .unwrap_or_else(|| "(not recorded)".to_owned());
+        accounts.entry(account).or_default().push(entry);
+    }
+    let grouped = |groups: std::collections::BTreeMap<String, Vec<&PurgeCandidate>>| {
+        Value::Map(
+            groups
+                .into_iter()
+                .map(|(name, group)| (name, tally(&group)))
+                .collect(),
+        )
+    };
+    fields.insert("by_session".to_owned(), grouped(sessions));
+    fields.insert("by_account".to_owned(), grouped(accounts));
+    let mut largest: Vec<&PurgeCandidate> = entries.iter().collect();
+    largest.sort_by(|a, b| b.bytes.cmp(&a.bytes).then(a.op.cmp(&b.op)));
+    fields.insert(
+        "oldest_entries".to_owned(),
+        Value::List(
+            entries
+                .iter()
+                .take(SAMPLE)
+                .map(|entry| sample(entry, current))
+                .collect(),
+        ),
+    );
+    fields.insert(
+        "largest_entries".to_owned(),
+        Value::List(
+            largest
+                .into_iter()
+                .take(SAMPLE)
+                .map(|entry| sample(entry, current))
+                .collect(),
+        ),
+    );
+    fields.insert(
+        "cannot_be_undone".to_owned(),
+        records::op_list(&ops[..ops.len().min(LISTED_OPS)]),
+    );
+    let count_of = |owner: Owner| {
+        entries
+            .iter()
+            .filter(|entry| Owner::of(entry, current) == owner)
+            .count()
+    };
+    let range = match (entries.first(), entries.last()) {
+        (Some(first), Some(last)) if first.op == last.op => format!("operation {}", first.op.0),
+        (Some(first), Some(last)) => format!("operations {} to {}", first.op.0, last.op.0),
+        _ => String::new(),
+    };
+    let detail = format!(
+        "{range}: {} entries, {bytes} bytes; own session {}, other sessions {}, other accounts {}; \
+         the entries are removed for good and these operations can no longer be undone",
+        entries.len(),
+        count_of(Owner::OwnSession),
+        count_of(Owner::OtherSessions),
+        count_of(Owner::OtherAccounts),
+    );
+    Described {
+        fields,
+        ops,
+        detail,
+    }
+}
+
+fn purged(described: &Described) -> Option<IrreversibleEntry> {
+    let mut entry = records::marker(Irreversible::Purged, &described.ops)?;
+    entry.detail = Some(described.detail.clone());
+    Some(entry)
 }
 
 /// The `journal.purge` command.
@@ -102,10 +298,20 @@ impl EffectStage for Purge {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let parsed = parse(args)?;
-        super::resolve_opt(ctx, parsed.volume.as_deref())?;
+        let request = PurgeRequest {
+            volume: super::resolve_opt(ctx, parsed.volume.as_deref())?,
+            selector: parsed.selector,
+        };
+        let candidates = super::store(ctx)?.purge_plan(&request)?.candidates;
+        let described = describe(&candidates, super::session(ctx).as_ref());
         let mut plan = EffectPlan::new();
-        plan.irreversible.push(purged());
-        plan.preview.push(records::planned(NAME));
+        plan.irreversible.extend(purged(&described));
+        let effect = Effect {
+            targets: Some(records::count(candidates.len())),
+            after: Some(Value::Map(described.fields)),
+            ..records::effect(NAME, EffectStatus::Planned)
+        };
+        plan.preview.push(Record::from(effect));
         Ok(plan)
     }
 
@@ -118,11 +324,16 @@ impl EffectStage for Purge {
     ) -> Result<EffectOutcome<'a>> {
         ctx.checkpoint()?;
         let parsed = parse(args)?;
-        let result = super::store(ctx)?.purge(&PurgeRequest {
+        let request = PurgeRequest {
             volume: super::resolve_opt(ctx, parsed.volume.as_deref())?,
             selector: parsed.selector,
-        })?;
-        let mut after = Fields::new();
+        };
+        let store = super::store(ctx)?;
+        let mut candidates = store.purge_plan(&request)?.candidates;
+        let result = store.purge(&request)?;
+        candidates.retain(|entry| result.released.contains(&entry.op));
+        let described = describe(&candidates, super::session(ctx).as_ref());
+        let mut after = described.fields.clone();
         after.insert("released".to_owned(), records::op_list(&result.released));
         after.insert(
             "bytes".to_owned(),
@@ -137,9 +348,12 @@ impl EffectStage for Purge {
             after: Some(Value::Map(after)),
             ..records::effect(NAME, EffectStatus::Ok)
         };
-        let irreversible = records::marker(Irreversible::Purged, &result.released)
-            .into_iter()
-            .collect();
+        let irreversible = purged(&Described {
+            ops: result.released.clone(),
+            ..described
+        })
+        .into_iter()
+        .collect();
         Ok(records::outcome(effect, Vec::new(), irreversible))
     }
 }
@@ -171,6 +385,142 @@ mod tests {
         assert_eq!(done.irreversible[0].reason, Irreversible::Purged);
         assert_eq!(done.irreversible[0].count, Some(1));
         assert_eq!(env.available(), 2);
+    }
+
+    fn int(value: Option<&Value>) -> i64 {
+        match value {
+            Some(Value::Int(number)) => *number,
+            other => panic!("expected an integer, found {other:?}"),
+        }
+    }
+
+    /// Operations 1 and 2 of the session `s1` and operation 3 of `s2`.
+    fn two_sessions(env: &Env) {
+        for (session, name) in [("s1", "a.txt"), ("s1", "b.txt"), ("s2", "c.txt")] {
+            let target = env.seed(name, name.as_bytes());
+            env.write_in(Some(session), &target, b"changed content");
+        }
+    }
+
+    #[test]
+    fn the_preview_lists_what_would_be_released_and_releases_nothing() {
+        let env = Env::new();
+        two_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
+
+        let record = &planned.preview[0];
+        assert_eq!(
+            record.get("targets"),
+            Some(&Value::Int(3)),
+            "{record:?}"
+        );
+        let after = record.get("after").unwrap();
+        assert_eq!(int(after.get("entries")), 3);
+        assert_eq!((int(after.get("first_op")), int(after.get("last_op"))), (1, 3));
+        assert!(matches!(after.get("oldest"), Some(Value::Instant(_))));
+        assert!(matches!(after.get("bytes"), Some(Value::Size(size)) if size.bytes() > 0));
+        let owners = after.get("by_owner").unwrap();
+        assert_eq!(int(owners.get("own_session").unwrap().get("entries")), 2);
+        assert_eq!(int(owners.get("other_sessions").unwrap().get("entries")), 1);
+        assert_eq!(int(owners.get("other_accounts").unwrap().get("entries")), 0);
+        let sessions = after.get("by_session").unwrap();
+        assert_eq!(int(sessions.get("s1").unwrap().get("entries")), 2);
+        assert_eq!(int(sessions.get("s2").unwrap().get("entries")), 1);
+        let oldest = after.get("oldest_entries").unwrap();
+        assert!(matches!(oldest, Value::List(items) if items.len() == 3));
+        assert_eq!(
+            after.get("cannot_be_undone"),
+            Some(&Value::List(vec![Value::Int(1), Value::Int(2), Value::Int(3)]))
+        );
+
+        let marker = &planned.irreversible[0];
+        assert_eq!(marker.reason, Irreversible::Purged);
+        assert_eq!(marker.count, Some(3));
+        let detail = marker.detail.as_deref().unwrap();
+        assert!(detail.contains("operations 1 to 3"), "{detail}");
+        assert!(detail.contains("other sessions 1"), "{detail}");
+        assert!(detail.contains("can no longer be undone"), "{detail}");
+        assert_eq!(env.available(), 3);
+    }
+
+    #[test]
+    fn the_result_carries_the_counters_of_the_preview() {
+        let env = Env::new();
+        two_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("id", Value::List(vec![Value::Int(2), Value::Int(3)]))]);
+        let preview = plan(&Purge, &args, &ctx).unwrap().preview[0]
+            .get("after")
+            .unwrap()
+            .clone();
+        let done = apply(&env, &Purge, &args, &ctx).unwrap();
+        let after = done.records[0].get("after").unwrap();
+        for key in ["entries", "first_op", "last_op", "by_owner", "by_session", "by_account"] {
+            assert_eq!(after.get(key), preview.get(key), "{key}");
+        }
+        assert_eq!(
+            after.get("released"),
+            Some(&Value::List(vec![Value::Int(2), Value::Int(3)]))
+        );
+        assert_eq!(done.records[0].get("targets"), Some(&Value::Int(2)));
+        assert_eq!(done.irreversible[0].count, Some(2));
+        assert!(done.irreversible[0].detail.is_some());
+        assert_eq!(env.available(), 1);
+    }
+
+    #[test]
+    fn a_selection_without_entries_gives_an_empty_plan_and_no_irreversible_marker() {
+        let env = Env::new();
+        two_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("id", Value::List(vec![Value::Int(99)]))]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
+        assert_eq!(planned.preview[0].get("targets"), Some(&Value::Int(0)));
+        assert!(planned.irreversible.is_empty());
+    }
+
+    #[test]
+    fn entries_of_other_accounts_are_a_group_of_their_own() {
+        use nurt_contracts::env::WallTime;
+
+        let entry = |op: u64, own: bool, session: Option<&str>| PurgeCandidate {
+            op: OpId(op),
+            session: session.map(|session| SessionId(session.to_owned())),
+            account: Some(if own { "me" } else { "them" }.to_owned()),
+            own,
+            time: WallTime::from_unix_nanos(i128::from(op) * 1_000_000_000),
+            files: 1,
+            bytes: op * 10,
+            pinned: false,
+        };
+        let entries = [
+            entry(1, true, Some("mine")),
+            entry(2, true, Some("another")),
+            entry(3, false, Some("mine")),
+            entry(4, true, None),
+        ];
+        let current = SessionId("mine".to_owned());
+        let owners: Vec<Owner> = entries
+            .iter()
+            .map(|entry| Owner::of(entry, Some(&current)))
+            .collect();
+        assert_eq!(
+            owners,
+            [
+                Owner::OwnSession,
+                Owner::OtherSessions,
+                Owner::OtherAccounts,
+                Owner::OtherSessions
+            ]
+        );
+        assert_eq!(Owner::of(&entries[1], None), Owner::OwnSession);
+        let described = describe(&entries, Some(&current));
+        let largest = described.fields.get("largest_entries").unwrap();
+        assert!(
+            matches!(largest, Value::List(items) if items[0].get("op") == Some(&Value::Int(4)))
+        );
     }
 
     #[test]
