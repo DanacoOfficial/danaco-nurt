@@ -83,6 +83,15 @@ impl Binder<'_> {
                 Some(program) => error.fix(program),
                 None => error,
             },
+            Expr::Text { v, span } => match ty {
+                ParamType::Enum(values) if values.contains(v) => {
+                    match self.program_unquoting(*span, v) {
+                        Some(program) => error.fix(program),
+                        None => error,
+                    }
+                }
+                _ => error,
+            },
             _ => error,
         }
     }

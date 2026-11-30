@@ -61,13 +61,17 @@ fn an_existing_target_offers_overwrite_and_append() {
     assert_eq!(report.status, ReportStatus::Failed, "{report:?}");
     let error = report.error.unwrap();
     assert_eq!(error.code(), ErrorCode::Exists);
-    assert_eq!(error.fix.len(), 2, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "one program, not two that disagree");
     assert!(
         error.fix[0].ends_with("mode: overwrite"),
         "{}",
         error.fix[0]
     );
-    assert!(error.fix[1].ends_with("mode: append"), "{}", error.fix[1]);
+    assert_eq!(
+        error.expected,
+        Some(serde_json::json!(["overwrite", "append"])),
+        "the other accepted value is listed, not offered as a program"
+    );
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "old");
 
     let fixed = run(&engine, &error.fix[0]);
@@ -132,6 +136,249 @@ fn a_missing_name_without_a_similar_entry_has_no_fix() {
     let error = report.error.unwrap();
     assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
     assert!(error.fix.is_empty(), "{error:?}");
+}
+
+/// The refusal of a program, with the engine over `dir`.
+fn refusal(engine: &Engine, program: &str) -> nurt_contracts::error::Error {
+    let report = run(engine, program);
+    assert_eq!(report.status, ReportStatus::Failed, "{program}: {report:?}");
+    report.error.expect("a refusal")
+}
+
+#[test]
+fn a_missing_entry_without_a_similar_one_lists_the_entries_of_its_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["notes.txt", "todo.md"] {
+        std::fs::write(temp.path().join(name), "x").unwrap();
+    }
+    let engine = engine(temp.path(), "");
+    let missing = temp.path().join("zzzzzz.toml");
+    let error = refusal(&engine, &format!("read {}", quoted(&missing)));
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert!(error.fix.is_empty(), "{error:?}");
+    let listed = error.expected.clone().expect("the accepted paths");
+    let listed = listed.as_array().unwrap();
+    assert!(
+        listed
+            .iter()
+            .any(|path| path.as_str().unwrap().ends_with("/notes.txt")),
+        "{listed:?}"
+    );
+}
+
+#[test]
+fn remove_of_a_missing_path_offers_on_missing_skip() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let missing = temp.path().join("nope.txt");
+    let error = refusal(
+        &engine,
+        &format!("remove {} on_missing: error", quoted(&missing)),
+    );
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].ends_with("on_missing: skip"),
+        "{}",
+        error.fix[0]
+    );
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+}
+
+#[test]
+fn replace_with_the_wrong_expect_offers_the_number_found() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("a.txt");
+    std::fs::write(&file, "alpha 1\nbeta\n").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!("replace /alpha/ \"A\" in: [{}] expect: 2", quoted(&file)),
+    );
+    assert_eq!(error.code(), ErrorCode::Assert, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].contains("expect: 1"), "{}", error.fix[0]);
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "A 1\nbeta\n");
+}
+
+#[test]
+fn a_range_in_the_wrong_order_is_offered_in_the_right_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("a.txt");
+    std::fs::write(&file, "1\n2\n3\n4\n5\n6\n").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, &format!("read {} lines: 5..2", quoted(&file)));
+    assert_eq!(error.code(), ErrorCode::InvalidValue, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].contains("2..5"), "{}", error.fix[0]);
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+}
+
+#[test]
+fn a_directory_given_for_a_file_offers_its_listing() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, &format!("write {} \"x\"", quoted(temp.path())));
+    assert_eq!(error.code(), ErrorCode::InvalidValue, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].starts_with("list \""), "{}", error.fix[0]);
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+}
+
+#[test]
+fn several_changes_in_one_program_offer_one_steps_block() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let a = temp.path().join("a.txt");
+    let b = temp.path().join("b.txt");
+    let error = refusal(
+        &engine,
+        &format!(
+            "write {} \"1\" mode: create\nwrite {} \"2\" mode: create",
+            quoted(&a),
+            quoted(&b)
+        ),
+    );
+    assert_eq!(error.code(), ErrorCode::OneEffect, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].starts_with("steps {"), "{}", error.fix[0]);
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(
+        fixed.status,
+        ReportStatus::Ok,
+        "{}: {fixed:?}",
+        error.fix[0]
+    );
+    assert!(a.exists() && b.exists());
+}
+
+#[test]
+fn a_pipeline_with_two_effects_offers_its_first_call() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!(
+            "find {} glob: \"*.tmp\" type: file |> remove |> copy to: {}",
+            quoted(temp.path()),
+            quoted(&temp.path().join("out"))
+        ),
+    );
+    assert_eq!(error.code(), ErrorCode::OneEffect, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("|> remove"), "{}", error.fix[0]);
+    assert!(!error.fix[0].contains('\n'), "a fix is one line");
+    assert_eq!(error.next_steps.len(), 1, "{error:?}");
+    assert!(error.next_steps[0].contains("|> copy"), "{error:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_directory_without_the_right_to_write_offers_elevation() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let locked = temp.path().join("locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // The superuser may write to a directory without the right, so there is
+    // no refusal to read then.
+    if std::fs::write(locked.join("probe"), "x").is_ok() {
+        return;
+    }
+    let engine = engine(temp.path(), "");
+    let file = locked.join("a.txt");
+    let error = refusal(
+        &engine,
+        &format!("write {} \"x\" mode: create", quoted(&file)),
+    );
+    assert_eq!(error.code(), ErrorCode::Permission, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].contains("privilege: elevated"),
+        "{}",
+        error.fix[0]
+    );
+}
+
+#[test]
+fn an_unknown_job_offers_the_list_of_jobs() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, "jobs \"j999\"");
+    assert_eq!(error.code(), ErrorCode::UnknownJob, "{error:?}");
+    assert_eq!(error.fix, ["jobs"], "{error:?}");
+}
+
+#[test]
+fn an_operation_that_is_not_in_the_journal_offers_history() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, "undo 999999999");
+    assert_eq!(error.code(), ErrorCode::JournalNoop, "{error:?}");
+    assert_eq!(error.fix, ["history"], "{error:?}");
+}
+
+#[test]
+fn a_directory_that_is_not_a_repository_offers_to_create_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, &format!("git.status {}", quoted(temp.path())));
+    assert_eq!(error.code(), ErrorCode::GitNotRepository, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].starts_with("run [\"git\", \"init\"]"),
+        "{}",
+        error.fix[0]
+    );
+}
+
+#[test]
+fn a_program_that_is_not_in_the_path_offers_the_nearest_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!("run [\"sleeep\", \"0\"] cwd: {}", quoted(temp.path())),
+    );
+    assert_eq!(error.code(), ErrorCode::ProgramNotFound, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].contains("\"sleep\""), "{}", error.fix[0]);
+}
+
+#[test]
+fn a_fix_stays_on_one_line_relative_to_the_base_and_names_the_replaced_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    for name in ["a.txt", "b.txt"] {
+        std::fs::write(root.join(name), "x\n").unwrap();
+    }
+    let engine = engine(temp.path(), "");
+    let options = nurt_contracts::envelope::RequestOptions {
+        base: Some(root.display().to_string()),
+        ..Default::default()
+    };
+    let program = "insert \"// head\" in: [\"a.txt\", \"B.txt\"] line: 1";
+    let report = engine
+        .run(&Request::program(program).with_options(options))
+        .report;
+    let error = report.error.expect("a refusal");
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    let fix = &error.fix[0];
+    assert!(!fix.contains('\n'), "{fix}");
+    assert!(!fix.contains(&root.display().to_string()), "{fix}");
+    assert!(fix.contains("\"b.txt\""), "{fix}");
+    assert_eq!(
+        error.found.as_deref(),
+        Some("B.txt, nearest b.txt"),
+        "{error:?}"
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
