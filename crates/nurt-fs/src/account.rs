@@ -200,6 +200,39 @@ fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
             .any(|part| part.as_os_str().to_string_lossy().starts_with(JOURNAL_DIR))
 }
 
+/// Whether `info` describes a directory that only the administrator can
+/// change: it belongs to the user `0` and neither its group nor the other
+/// users may write in it.
+fn kept_by_administrator(info: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    info.is_dir() && info.uid() == 0 && info.mode() & 0o022 == 0
+}
+
+/// Whether the elevated process may create the journal directory of the
+/// account in `dir`: the mount point of a volume, a directory of the
+/// administrator and not a link.
+///
+/// The mount point of a system volume is such a directory. The account
+/// cannot create its journal there, so a change that the account asked the
+/// administrator to make on that volume would otherwise leave no entry to
+/// undo. A directory that other users can write (`/tmp`) is not accepted,
+/// because its entries can be swapped by them, and a directory below the
+/// mount point (`/etc`) is not accepted, because a journal directory there
+/// would be a foreign entry of a system directory. A volume whose mount
+/// point holds the journal of another account keeps the content of its
+/// targets through the cascade of preservation instead.
+fn administrator_dir(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(info) = std::fs::symlink_metadata(dir) else {
+        return false;
+    };
+    let Ok(parent) = std::fs::metadata(dir.join("..")) else {
+        return false;
+    };
+    let mount_point = parent.dev() != info.dev() || parent.ino() == info.ino();
+    mount_point && kept_by_administrator(&info)
+}
+
 /// How the process becomes the account for the paths of the account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -299,6 +332,39 @@ impl AccountFs {
         let (parent, name) = account_secure::split(path.as_path())
             .map_err(|error| io_error(&error, op, path.as_path()))?;
         Ok((self.secure_dir(op, parent)?, name.to_owned()))
+    }
+
+    /// Whether `path` is the journal directory of the account directly below
+    /// a directory of the administrator that is not a path of the account.
+    fn journal_below_administrator(&self, path: &AbsPath) -> bool {
+        let Ok((parent, name)) = account_secure::split(path.as_path()) else {
+            return false;
+        };
+        name.to_string_lossy().starts_with(JOURNAL_DIR)
+            && !parent
+                .components()
+                .any(|part| part.as_os_str().to_string_lossy().starts_with(JOURNAL_DIR))
+            && !parent.starts_with(self.identity.state_dir.as_path())
+            && administrator_dir(parent)
+    }
+
+    /// Creates the journal directory `path` in a directory of the
+    /// administrator with the rights of the process and gives it to the
+    /// account before anything is written in it.
+    ///
+    /// The directory of `path` is opened first and examined through its
+    /// descriptor, so the check and the creation concern the same directory.
+    fn create_journal_root(&self, path: &AbsPath, mode: u32) -> FsResult<()> {
+        let failed = |error: std::io::Error| io_error(&error, "create_dir", path.as_path());
+        let (parent, name) = account_secure::split(path.as_path()).map_err(failed)?;
+        let dir = account_secure::open_dir(&self.owner(), parent).map_err(failed)?;
+        let info = File::from(dir.try_clone().map_err(failed)?)
+            .metadata()
+            .map_err(failed)?;
+        if !kept_by_administrator(&info) {
+            return Err(failed(std::io::Error::from_raw_os_error(libc::EACCES)));
+        }
+        account_secure::create_dir_in(&self.owner(), &dir, name, mode).map_err(failed)
     }
 
     /// Runs `f` as the account when `path` is the path of the account. In the
@@ -804,11 +870,17 @@ impl Fs for AccountFs {
     }
 
     /// The journal is created by the account, so the directory must be
-    /// writable for the account, not for the administrator.
+    /// writable for the account, not for the administrator. A directory of
+    /// the administrator outside the paths of the account is also reported
+    /// as writable: the elevated process creates the journal directory there
+    /// and gives it to the account (see [`FsWrite::create_dir`] of this type).
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         match self.mode {
             #[cfg(target_os = "linux")]
-            Mode::FsIdentity => as_account(&self.identity, || self.inner.can_write_dir(dir)),
+            Mode::FsIdentity => {
+                let own = as_account(&self.identity, || self.inner.can_write_dir(dir))?;
+                Ok(own || (!self.mine(dir) && administrator_dir(dir.as_path())))
+            }
             Mode::Descriptors => {
                 if !self.mine(dir) {
                     return self.inner.can_write_dir(dir);
@@ -1061,6 +1133,9 @@ impl FsWrite for AccountFs {
     }
 
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
+        if self.journal_below_administrator(path) {
+            return self.create_journal_root(path, mode);
+        }
         if self.secure(path) {
             let (dir, name) = self.parent_of("create_dir", path)?;
             return account_secure::create_dir_in(&self.owner(), &dir, &name, mode)
@@ -1191,6 +1266,16 @@ mod tests {
             gid: 1000,
             state_dir: AbsPath::new("/home/user/.local/state/nurt").unwrap(),
         }
+    }
+
+    #[test]
+    fn only_a_mount_point_of_the_administrator_takes_the_journal_of_an_account() {
+        assert!(administrator_dir(Path::new("/")));
+        assert!(!administrator_dir(Path::new("/etc")));
+        assert!(!administrator_dir(&std::env::temp_dir()));
+        let own = tempfile::tempdir().unwrap();
+        assert!(!administrator_dir(own.path()));
+        assert!(!administrator_dir(&own.path().join("missing")));
     }
 
     #[test]
