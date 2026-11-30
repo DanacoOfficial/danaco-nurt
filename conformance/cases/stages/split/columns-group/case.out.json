@@ -1,0 +1,4 @@
+{"records": [
+  {"kind": "row", "fields": {"path": {"t": "path", "v": "/home/user/table.txt"}, "no": {"t": "int", "v": 1}, "cells": {"t": "map", "v": {"user": {"t": "text", "v": "ada"}, "shell": {"t": "text", "v": "bash"}}}}},
+  {"kind": "row", "fields": {"path": {"t": "path", "v": "/home/user/table.txt"}, "no": {"t": "int", "v": 2}, "cells": {"t": "map", "v": {"user": {"t": "text", "v": "bob"}, "shell": {"t": "text", "v": "zsh"}}}}}
+]}
