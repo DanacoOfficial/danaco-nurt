@@ -602,6 +602,9 @@ pub(crate) struct Prepared {
     pub(crate) elevation: Option<Mark>,
     /// Values given for the parameters of a script.
     pub(crate) params: Option<serde_json::Map<String, serde_json::Value>>,
+    /// Recipes that the call ran, outermost first; empty for a program that
+    /// is not a call of `recipe` with `action: run`.
+    pub(crate) recipes: Vec<crate::recipe::expand::Used>,
 }
 
 /// The engine of Danaco Nurt.
@@ -1270,6 +1273,16 @@ impl Engine {
                 return self.finish(report, &prepared, None, started);
             }
         };
+        // The text kept for pages and continuations is the program that the
+        // caller sent, also when it is a call of a recipe.
+        let program_text = compiled.ran.clone().or_else(|| request.program.clone());
+        let (compiled, prepared) = match self.expand_recipes(compiled, &prepared) {
+            Ok(expanded) => (expanded.compiled, expanded.prepared),
+            Err(error) => {
+                let report = failure(&reports, &ProgramKind::input(request), None, error);
+                return self.finish(report, &prepared, None, started);
+            }
+        };
         if let Some(response) =
             self.undo_by_inverse(request, &prepared, &compiled.bound, cancel, events.clone())
         {
@@ -1299,10 +1312,7 @@ impl Engine {
             let report = failure(&reports, &kind, Some(&compiled), error);
             return self.finish(report, &prepared, None, started);
         }
-        let program = ProgramRef::of(
-            &compiled.bound.program,
-            compiled.ran.clone().or_else(|| request.program.clone()),
-        );
+        let program = ProgramRef::of(&compiled.bound.program, program_text);
         let sink = Arc::new(ContinuationSink::new());
         let report = cancel
             .check()
@@ -1343,6 +1353,8 @@ impl Engine {
         let request = Request::program(program).with_options(options);
         let prepared = self.prepare(&request)?;
         let compiled = self.compile(program, None, &prepared)?;
+        let expanded = self.expand_recipes(compiled, &prepared)?;
+        let (compiled, prepared) = (expanded.compiled, expanded.prepared);
         let reports = self.report_context(prepared.config.config());
         let kind = ProgramKind::of(&compiled.bound);
         if kind.changing {
@@ -1426,7 +1438,9 @@ impl Engine {
             .with_extension(sink)
             .with_extension(Arc::clone(&self.inner.continuations))
             .with_extension::<dyn ResumeRunner>(Arc::new(EngineRunner(self.clone())))
-            .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))));
+            .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))))
+            .with_extension(Arc::new(self.recipe_locations(prepared)))
+            .with_extension::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         let env = match resume {
             Some(resume) => env.with_extension(Arc::new(resume)),
             None => env,
@@ -1701,7 +1715,9 @@ impl Engine {
             }
         }
         attach_pipelines(&mut response, &pipelines, &prepared.options);
-        self.fit_text(response, read, prepared, program)
+        let mut response = self.fit_text(response, read, prepared, program);
+        crate::recipe::expand::tag_response(&mut response, &prepared.recipes);
+        response
     }
 
     /// Gives the text of a response in parts. A part of an earlier text that
@@ -1989,6 +2005,7 @@ impl Engine {
             timeout,
             elevation: None,
             params: request.params.clone(),
+            recipes: Vec::new(),
         })
     }
 
@@ -2038,6 +2055,8 @@ impl Engine {
         limits.threads = config.limits.threads.unwrap_or(self.inner.host.info().cpus);
         let mut extensions = Extensions::new();
         extensions.insert::<ReadCache>(Arc::clone(&self.inner.read_cache));
+        extensions.insert(Arc::new(self.recipe_locations(prepared)));
+        extensions.insert::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         if let Some(registry) = &self.inner.registry_access {
             extensions.insert::<dyn RegistryAccess>(Arc::clone(registry));
         }
@@ -2332,7 +2351,10 @@ fn effect_kind_of(bound: &BoundDocument) -> Option<EffectKind> {
 
 /// Every pipeline of the statements in program order, those inside control
 /// constructs and function bodies included.
-fn nested_pipelines<'b>(statements: &'b [BoundStatement], found: &mut Vec<&'b BoundPipeline>) {
+pub(crate) fn nested_pipelines<'b>(
+    statements: &'b [BoundStatement],
+    found: &mut Vec<&'b BoundPipeline>,
+) {
     for statement in statements {
         match statement {
             BoundStatement::Pipeline(pipeline) => found.push(pipeline),
