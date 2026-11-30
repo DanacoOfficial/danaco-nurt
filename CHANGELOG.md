@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.4, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The preview of `journal.purge` returns the plan: the number of entries, the
+  range of operation numbers and dates, the bytes freed, the division into the
+  entries of the current session, of other sessions and of other accounts (also
+  per session and per account), a sample of the oldest and of the largest
+  entries, and the operations that can no longer be undone. The result of the
+  release carries the same counters. The default selection is unchanged: it
+  takes every entry of the selected volumes.
 - `project.check` formats, builds, lints and tests a project in one call and
   returns one verdict (`check_run` and `check_step` records): the two lines of
   a pass, or the failed step with its first diagnostics, the skipped steps, the
