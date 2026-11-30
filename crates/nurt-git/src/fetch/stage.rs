@@ -73,7 +73,9 @@ impl EffectStage for GitFetchCommand {
         let request = request(args)?;
         let repo = GitRepo::discover(&path, ctx)?;
         remote::resolve(&repo, &request)?;
-        let plan = EffectPlan::new();
+        // A fetch changes nothing in the working tree and nothing on the
+        // remote: it writes the references and the objects of this repository.
+        let plan = EffectPlan::new().confined_to([repo.root().display().to_string()]);
         Ok(plan.with_state(Planned { path, request }))
     }
 

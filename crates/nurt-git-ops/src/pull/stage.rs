@@ -482,7 +482,10 @@ impl EffectStage for GitPull {
         ctx.checkpoint()?;
         let params = PullParams::from_args(args)?;
         let plan = PullPlan::read(&params, ctx)?;
-        let mut effect = EffectPlan::new();
+        // A pull writes the working tree and the references of its own
+        // repository and changes nothing on the remote, so the zones judge it
+        // by the directory of the repository.
+        let mut effect = EffectPlan::new().confined_to([plan.root.display().to_string()]);
         effect.preview.push(plan.preview());
         effect.bulk = true;
         Ok(effect.with_state(plan))
