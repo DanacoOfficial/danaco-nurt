@@ -513,7 +513,7 @@ impl JobRun {
             op,
             job: file.detached.then(|| self.id.clone()),
         };
-        finish_job(&mut file.record, &result);
+        finish_job(&mut file.record, request, &result);
         file.result = Some(StoredResult(result.clone()));
         if file.detached {
             file.final_record = self.final_record(&result);
