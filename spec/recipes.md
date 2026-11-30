@@ -125,8 +125,8 @@ chain take the `with` of the call that runs them.
 ### 5.2 Result
 
 The result is the result of the program of the recipe. The first line of the
-rendered text (formats `text`, `markdown` and `compact`) names the recipes that
-ran, outermost first:
+rendered text (formats `text`, `markdown` and `compact`) is the verdict of that
+program, and the second line names the recipes that ran, outermost first:
 
 ```text
 recipe build (project)
