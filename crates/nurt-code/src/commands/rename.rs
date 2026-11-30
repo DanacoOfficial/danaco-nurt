@@ -65,20 +65,6 @@ const MAX_CHANGED_FILES: usize = 500;
 const SAMPLE: usize = 5;
 /// Directories never searched for occurrences.
 const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "__pycache__", "venv", ".venv"];
-/// Files whose presence marks a project root, besides `.git`.
-const ROOT_MARKERS: &[&str] = &[
-    ".git",
-    "package.json",
-    "pyproject.toml",
-    "setup.py",
-    "go.mod",
-    "Cargo.toml",
-    "pom.xml",
-    "build.gradle",
-    "composer.json",
-    "Gemfile",
-    "compile_commands.json",
-];
 /// Largest part of a file that cannot be read as text which is searched for
 /// the old name, in bytes.
 const UNREADABLE_SCAN_MAX: u64 = 64 * 1024 * 1024;
@@ -499,6 +485,7 @@ impl Planner<'_> {
         }
         let root = self.root_of(&first.path)?;
         let roots = self.roots(&root, &first.path);
+        self.note_engine_choice();
         let mut source = SymbolSource::Syntax;
         let mut server = None;
         let mut pending = BTreeMap::new();
@@ -618,25 +605,46 @@ impl Planner<'_> {
         }
     }
 
-    fn root_of(&self, file: &FsPath) -> Result<PathBuf> {
+    /// Project root of the symbol: `root`, else the root found by
+    /// [`crate::root::detect`]. A root that is only the directory of the file
+    /// is reported, because references outside it are neither found by the
+    /// language server nor changed.
+    fn root_of(&mut self, file: &FsPath) -> Result<PathBuf> {
         if let Some(root) = &self.options.root {
             return Ok(root.clone());
         }
         let fs = self.ctx.require_fs()?;
-        let mut dir = file.parent();
-        while let Some(current) = dir {
-            let marked = ROOT_MARKERS.iter().any(|marker| {
-                AbsPath::new(current.join(marker))
-                    .is_ok_and(|path| fs.metadata(&path, Follow::Follow).is_ok())
-            });
-            if marked {
-                return Ok(current.to_path_buf());
-            }
-            dir = current.parent();
+        let exists = |path: &FsPath| {
+            AbsPath::new(path.to_path_buf())
+                .is_ok_and(|path| fs.metadata(&path, Follow::Follow).is_ok())
+        };
+        let base = self.ctx.options().base.as_deref().map(FsPath::new);
+        let found = crate::root::detect(file, base, &exists);
+        if found.basis == crate::root::Basis::FileDirectory
+            && self.options.scope == Scope::Project
+            && self.options.paths.is_empty()
+        {
+            let mut note = NotableEntry::new(Notable::RenameIncomplete);
+            note.path = Some(found.path.display().to_string());
+            note.detail = Some(format!(
+                "no project marker (`.git`, `pyproject.toml`, `package.json`, `go.mod` and others) was found above {}, so the language server and the search cover only that directory; pass `root` with the project directory or `paths` to reach files in other directories",
+                found.path.display()
+            ));
+            self.notes.push(note);
         }
-        Ok(file
-            .parent()
-            .map_or_else(|| file.to_path_buf(), FsPath::to_path_buf))
+        Ok(found.path)
+    }
+
+    /// Notes that `source: auto` has no language server to ask.
+    fn note_engine_choice(&mut self) {
+        if self.options.source == Source::Auto && self.semantic.is_none() {
+            let mut note = NotableEntry::new(Notable::SemanticFallback);
+            note.detail = Some(
+                "this engine was opened without language servers, so the rename went by identifiers (confidence: identifier) and can miss references that a server finds; run the call with the `nurt` program, or open the engine with process components"
+                    .to_owned(),
+            );
+            self.notes.push(note);
+        }
     }
 
     fn roots(&self, root: &FsPath, file: &FsPath) -> Vec<PathBuf> {
@@ -709,7 +717,10 @@ impl Planner<'_> {
             });
         }
         let mut note = NotableEntry::new(Notable::SemanticFallback);
-        note.detail = Some(error.to_string());
+        note.detail = Some(format!(
+            "{}; the rename went by identifiers (confidence: identifier)",
+            error.cause_and_hint()
+        ));
         self.notes.push(note);
         Ok(None)
     }
@@ -2374,6 +2385,11 @@ impl Applier<'_> {
             *summary.entry(key.to_owned()).or_insert(0) += 1;
         }
         summary.insert("replacements".to_owned(), count(state.total()));
+        let engine = match state.source {
+            SymbolSource::Lsp => "lsp_edits",
+            _ => "syntax_edits",
+        };
+        summary.insert(engine.to_owned(), count(state.total()));
         let effect = Effect {
             status: EffectStatus::Ok,
             kind: COMMAND.to_owned(),

@@ -444,6 +444,10 @@ def group_rows(b: Coverage) -> None:
                  tree({"a.py": "def old_name():\n    pass\n", "b.py": "from a import old_name\nold_name()\n"}),
                  'code.symbols "old_name" path: ["${base}"] kind: function source: syntax match: exact '
                  '|> code.rename "new_name" source: syntax', "code.rename", requires=("feature:code",))
+    b.reversible("code.edit", "Undo of a change of a definition by its symbol restores the file.",
+                 tree({"a.py": "def old_name():\n    pass\n"}),
+                 'code.edit "a.py" "old_name" action: replace_body with: "return 1"', "code.edit",
+                 tree({"a.py": "def old_name():\n    return 1\n"}), requires=("feature:code",))
     notebook_rows = (
         ("notebook.insert", NOTEBOOK_ONE, 'notebook.insert "a.ipynb" index: 0 cell_type: code source: "print(2)"'),
         ("notebook.replace", NOTEBOOK_CODE, 'notebook.replace "a.ipynb" id: "c1" source: "print(9)"'),

@@ -124,6 +124,81 @@ unbounded_default = true
 summary = "Maximum nesting depth of symbols."
 
 [[command]]
+name = "code.read"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["content", "symbol"]
+summary = "Read the definition of a symbol instead of the whole file."
+external = { kind = "language_server", note = "Uses a language server for files without a grammar when one is installed; syntax analysis answers every file that has a grammar." }
+
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+required = true
+summary = "Source file, or a directory whose files are searched for the symbol."
+
+[[command.param]]
+name = "symbol"
+type = "text"
+position = 2
+required = true
+summary = "Symbol name, or a qualified name such as Class.method or module::function."
+
+[[command.param]]
+name = "kind"
+type = "enum(function|method|class|struct|interface|enum|variable|constant|field|module|type|macro|any)"
+default = "any"
+values = ["function", "method", "class", "struct", "interface", "enum", "variable", "constant", "field", "module", "type", "macro", "any"]
+summary = "Kind of symbol."
+
+[[command.param]]
+name = "context"
+type = "int"
+default = "0"
+summary = "Lines read before and after the definition."
+
+[[command.param]]
+name = "signature_only"
+type = "bool"
+default = "false"
+summary = "Read the signature of the definition without its body."
+
+[[command.param]]
+name = "single"
+type = "bool"
+default = "false"
+summary = "When the name has several definitions, list them as symbol records instead of reading all of them."
+
+[[command.param]]
+name = "glob"
+type = "glob"
+default = "\"**\""
+summary = "Only files of a directory whose path matches this pattern."
+
+[[command.param]]
+name = "exclude"
+type = "list<glob>"
+default = "[]"
+summary = "Paths of a directory to skip, in gitignore syntax."
+
+[[command.param]]
+name = "source"
+type = "enum(auto|lsp|syntax)"
+default = "auto"
+values = ["auto", "lsp", "syntax"]
+summary = "Language server, syntax analysis, or the server when available."
+
+[[command.param]]
+name = "language"
+type = "text"
+default = "\"auto\""
+summary = "Programming language; auto detects it from file extensions."
+
+[[command]]
 name = "code.definition"
 category = "source"
 reversibility = "read"
@@ -437,6 +512,67 @@ input = ["none"]
 positional = ["to"]
 required = ["to", "path"]
 summary = "Rename the symbol at a position in path or with the name given by symbol."
+
+[[command]]
+name = "code.edit"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Change, insert or remove the definition of a symbol in one file."
+reversibility_note = "The file is restored by one undo."
+
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+required = true
+summary = "Source file of the symbol."
+
+[[command.param]]
+name = "symbol"
+type = "text"
+position = 2
+required = true
+summary = "Symbol name, or a qualified name such as Class.method or module::function; it must name one definition."
+
+[[command.param]]
+name = "action"
+type = "enum(replace_body|replace|insert_before|insert_after|add_member|remove)"
+required = true
+values = ["replace_body", "replace", "insert_before", "insert_after", "add_member", "remove"]
+summary = "What to do: replace the body and keep the signature, replace or remove the definition, insert text before or after it, or add a member at the end of its body."
+
+[[command.param]]
+name = "with"
+type = "text"
+summary = "New text of the action; not given with remove. It is indented as its surroundings are."
+
+[[command.param]]
+name = "kind"
+type = "enum(function|method|class|struct|interface|enum|variable|constant|field|module|type|macro|any)"
+default = "any"
+values = ["function", "method", "class", "struct", "interface", "enum", "variable", "constant", "field", "module", "type", "macro", "any"]
+summary = "Kind of symbol, to tell definitions of one name apart."
+
+[[command.param]]
+name = "line"
+type = "int"
+summary = "Line of the definition, counted from 1, to tell definitions of one name apart."
+
+[[command.param]]
+name = "if_match"
+type = "text"
+summary = "Expected etag of the file."
+
+[[command.param]]
+name = "validate"
+type = "enum(off|warn|reject)"
+default = "reject"
+values = ["off", "warn", "reject"]
+summary = "Do not write a change that adds a new syntax error."
 
 [[command]]
 name = "code.languages"

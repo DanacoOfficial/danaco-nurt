@@ -214,6 +214,7 @@ coverage_cases! {
     split_changes_nothing => Table(&[("split", None)]), Plain, procedure::round_trip;
     code_symbols_changes_nothing => Table(&[("code.symbols", None)]), Plain, procedure::round_trip;
     code_outline_changes_nothing => Table(&[("code.outline", None)]), Plain, procedure::round_trip;
+    code_read_changes_nothing => Table(&[("code.read", None)]), Plain, procedure::round_trip;
     code_definition_changes_nothing => Table(&[("code.definition", None)]), Plain, procedure::round_trip;
     code_references_changes_nothing => Table(&[("code.references", None)]), Plain, procedure::round_trip;
     code_hover_changes_nothing => Table(&[("code.hover", None)]), Plain, procedure::round_trip;
@@ -221,6 +222,7 @@ coverage_cases! {
     code_rename_lsp_is_undone_and_redone => Table(&[("code.rename", None)]), Plain, procedure::round_trip;
     code_rename_syntax_is_undone_and_redone => Table(&[("code.rename", None)]), Plain, procedure::round_trip;
     code_rename_fileops_is_undone_and_redone => Table(&[("code.rename", Some("file_operations"))]), Plain, procedure::round_trip;
+    code_edit_is_undone_and_redone => Table(&[("code.edit", None)]), Plain, procedure::round_trip;
     code_languages_changes_nothing => Table(&[("code.languages", None)]), Plain, procedure::round_trip;
     code_implementations_changes_nothing => Table(&[("code.implementations", None)]), Plain, procedure::round_trip;
     code_type_definition_changes_nothing => Table(&[("code.type_definition", None)]), Plain, procedure::round_trip;

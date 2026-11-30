@@ -182,7 +182,10 @@ fn apply_changes_every_file_in_one_transaction() {
     assert_eq!(outcome.changes.len(), 2);
     let effect = Effect::try_from(outcome.records[0].clone()).unwrap();
     assert_eq!(effect.kind, "code.rename");
-    assert_eq!(effect.summary.unwrap().get("replacements"), Some(&3));
+    let counters = effect.summary.unwrap();
+    assert_eq!(counters.get("replacements"), Some(&3));
+    assert_eq!(counters.get("syntax_edits"), Some(&3));
+    assert_eq!(counters.get("lsp_edits"), None);
 }
 
 #[test]
@@ -1072,6 +1075,119 @@ fn an_unreadable_directory_does_not_abort_the_rename() {
         .find(|entry| entry.code == Notable::SourceUnavailable)
         .expect("a source_unavailable note");
     assert!(note.detail.as_deref().unwrap().contains("1 directories"));
+}
+
+/// Project directory without any marker, in the real temporary directory.
+fn unmarked_project() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap().join("proj");
+    std::fs::create_dir_all(&root).unwrap();
+    (dir, root)
+}
+
+fn detail_of(plan: &EffectPlan, code: Notable) -> String {
+    plan.notable
+        .iter()
+        .find(|entry| entry.code == code)
+        .and_then(|entry| entry.detail.clone())
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_python_package_without_a_marker_is_rooted_above_its_top_package() {
+    let (_dir, root) = unmarked_project();
+    write(&root.join("pkg").join("__init__.py"), "");
+    write(&root.join("pkg").join("mod.py"), A);
+    write(&root.join("main.py"), B);
+    let plan = preview(
+        &CodeRename::new(None),
+        &rename_args(&root.join("pkg").join("mod.py"), &[syntax()]),
+        &context(Config::default()),
+    )
+    .unwrap();
+    assert_eq!(
+        summary(&plan).get("root"),
+        Some(&Value::Path(root.to_string_lossy().into_owned()))
+    );
+    assert_eq!(edits(&plan).len(), 3);
+    assert!(!codes(&plan).contains(&Notable::RenameIncomplete));
+}
+
+#[test]
+fn a_rename_from_an_unmarked_directory_reports_the_directory_it_searched() {
+    let (_dir, root) = unmarked_project();
+    write(&root.join("a").join("lib.py"), A);
+    write(&root.join("b").join("use.py"), B);
+    let plan = preview(
+        &CodeRename::new(None),
+        &rename_args(&root.join("a").join("lib.py"), &[syntax()]),
+        &context(Config::default()),
+    )
+    .unwrap();
+    assert_eq!(edits(&plan).len(), 1);
+    let detail = detail_of(&plan, Notable::RenameIncomplete);
+    assert!(detail.contains("no project marker"), "{detail}");
+    assert!(detail.contains("`root`"), "{detail}");
+}
+
+#[test]
+fn a_flags_file_above_the_directory_of_the_file_marks_the_root() {
+    let (_dir, root) = unmarked_project();
+    write(&root.join("compile_flags.txt"), "-Iinclude\n");
+    write(&root.join("src").join("lib.py"), A);
+    write(&root.join("include").join("use.py"), B);
+    let plan = preview(
+        &CodeRename::new(None),
+        &rename_args(&root.join("src").join("lib.py"), &[syntax()]),
+        &context(Config::default()),
+    )
+    .unwrap();
+    assert_eq!(
+        summary(&plan).get("root"),
+        Some(&Value::Path(root.to_string_lossy().into_owned()))
+    );
+    assert_eq!(edits(&plan).len(), 3);
+}
+
+#[test]
+fn the_fallback_note_names_the_cause_and_what_to_do() {
+    for (kind, expected) in [
+        (SemanticErrorKind::Unavailable, "code.servers"),
+        (SemanticErrorKind::TimedOut, "code.timeout"),
+        (SemanticErrorKind::Failed, "source: lsp"),
+    ] {
+        let fixture = fixture();
+        let stage = CodeRename::new(Some(Arc::new(ScriptedProvider::failing(kind))));
+        let plan = preview(
+            &stage,
+            &rename_args(&fixture.a, &[]),
+            &context(Config::default()),
+        )
+        .unwrap();
+        let detail = detail_of(&plan, Notable::SemanticFallback);
+        assert!(detail.contains(expected), "{kind:?}: {detail}");
+        assert!(detail.contains("identifiers"), "{kind:?}: {detail}");
+    }
+}
+
+#[test]
+fn an_engine_without_language_servers_says_so_under_source_auto() {
+    let fixture = fixture();
+    let plan = preview(
+        &CodeRename::new(None),
+        &rename_args(&fixture.a, &[]),
+        &context(Config::default()),
+    )
+    .unwrap();
+    let detail = detail_of(&plan, Notable::SemanticFallback);
+    assert!(detail.contains("without language servers"), "{detail}");
+    let silent = preview(
+        &CodeRename::new(None),
+        &rename_args(&fixture.a, &[syntax()]),
+        &context(Config::default()),
+    )
+    .unwrap();
+    assert!(!codes(&silent).contains(&Notable::SemanticFallback));
 }
 
 trait EffectAccess {
