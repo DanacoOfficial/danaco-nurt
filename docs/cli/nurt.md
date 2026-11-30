@@ -513,6 +513,21 @@ Example:
 nurt version
 ```
 
+## Hidden subcommand `job-host`
+
+`nurt job-host` is not listed in `--help` and is not meant to be typed. The
+command line starts it itself, from its own executable, when a run outlives
+its `wait` (`run.supervisor: auto`): the process serves as the detached
+supervisor of the jobs in the state directory of the caller, which it reads
+from the same environment and configuration as the caller. It starts in a
+session of its own (`setsid` on Unix, a detached process group without a
+window on Windows) with its standard streams closed, so the shell of the
+caller does not wait for it. It ends by itself after a minute without a job
+or a request, and returns at once when another supervisor serves the
+directory. With `run.supervisor: none` the command line starts no
+supervisor and waits for every run until it ends. `nurt serve` and `nurt mcp`
+supervise the runs with threads of their own process.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

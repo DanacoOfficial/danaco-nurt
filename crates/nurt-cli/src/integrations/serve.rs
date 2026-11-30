@@ -147,7 +147,7 @@ pub fn start(
     }
     let options = match &arguments.stub {
         Some(directory) => stub_options(directory)?,
-        None => ServeOptions::engine(source.open()?),
+        None => ServeOptions::engine(source.open_resident()?),
     };
     Ok(serve::run(
         options.with_framing(arguments.framing),
