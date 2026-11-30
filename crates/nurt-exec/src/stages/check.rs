@@ -569,7 +569,14 @@ impl StageImpl for Verify {
     }
 
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
-        check_pipeline(args)?;
+        // Without `check` the executor runs the project check of the
+        // changed files; a value that is not a pipeline is still an error.
+        if !matches!(
+            args.get(CHECK),
+            Some(ArgValue::Value(Value::Null) | ArgValue::Absent) | None
+        ) {
+            check_pipeline(args)?;
+        }
         Ok(StaticInfo::default())
     }
 

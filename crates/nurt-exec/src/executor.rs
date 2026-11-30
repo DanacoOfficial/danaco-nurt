@@ -175,6 +175,9 @@ impl<'c> StepClock<'c> {
 }
 
 mod construct;
+mod verify_block;
+
+use verify_block::with_difference;
 
 /// A function defined by the program: its parameters and its planned body.
 #[derive(Clone, Copy)]
@@ -579,6 +582,12 @@ impl<'e> Execution<'e> {
             outcome.effect = Some(report);
             return outcome.fail(at_step(error, ExecStep::Plan));
         }
+        if let Some(verify) = stages.iter().find(|stage| stage.phase() == Phase::Verify)
+            && let Err(error) = self.verify_gate_of(&verify.stage, &plan.changes)
+        {
+            outcome.effect = Some(report);
+            return outcome.fail(error);
+        }
         let planned_changes = plan.changes.clone();
         let applied = clock.time(ExecStep::Apply, || {
             self.apply(pipeline, effect_stage, &effect, &state, effect_index, plan)
@@ -740,9 +749,15 @@ impl<'e> Execution<'e> {
         }
         for index in verify {
             let input = verify_input(&effect_records, &report);
+            let verify_stage = &stages[index].stage;
             let checked = clock.time(ExecStep::Verify, || {
-                self.chain(stages, state, [index], input.into_input())
-                    .and_then(|output| ResultData::collect(output, self.max_records()))
+                if verify_block::has_check(verify_stage) {
+                    self.chain(stages, state, [index], input.into_input())
+                        .and_then(|output| ResultData::collect(output, self.max_records()))
+                } else {
+                    self.verify_with_project_check(verify_stage, &report)
+                        .map(|_| ResultData::default())
+                }
             });
             if let Err(check) = checked {
                 self.roll_back(&mut report, outcome, at_step(check, ExecStep::Verify));
@@ -754,14 +769,15 @@ impl<'e> Execution<'e> {
 
     /// Rolls back a committed operation whose verification failed.
     fn roll_back(&self, report: &mut EffectReport, outcome: &mut OperationOutcome, check: Error) {
+        let difference = self.rolled_back_difference(report);
         let Some(op) = report.handle.as_ref().and_then(|handle| handle.op) else {
             outcome.status = ReportStatus::RolledBack;
-            outcome.error = Some(rolled_back(check, &[]));
+            outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
         let Some(journal) = self.env.journal.as_deref() else {
             outcome.status = ReportStatus::RolledBack;
-            outcome.error = Some(rolled_back(check, &[]));
+            outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
         match journal.rollback_committed(op, RollbackReason::VerifyFailed) {
@@ -778,7 +794,10 @@ impl<'e> Execution<'e> {
                     .map(|target| target_text(&target.path))
                     .collect();
                 outcome.status = ReportStatus::RolledBack;
-                outcome.error = Some(rolled_back(check, &restored));
+                outcome.error = Some(with_difference(
+                    rolled_back(check, &restored),
+                    difference,
+                ));
                 report.rollback = Some(undo);
             }
             Err(failure) => {
