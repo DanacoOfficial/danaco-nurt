@@ -545,6 +545,7 @@ ErrorCode = Literal[
     "E_TIMEOUT",
     "E_CANCELLED",
     "E_LIMIT",
+    "E_CONFIRM",
     "E_STAGE_FAILED",
     "E_ROLLED_BACK",
     "E_ROLLBACK_FAILED",

@@ -47,7 +47,6 @@ RULE_ID = re.compile(r"^[LTVBP][0-9]{2}$")
 SYNONYMS = {
     "delete": "remove",
     "del": "remove",
-    "erase": "remove",
     "rm": "remove",
     "work": "jobs",
     "ls": "list",

@@ -475,6 +475,20 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
     }
 }
 
+/// `E_JOURNAL_NOOP` for an entry of `erase`: the command removed its targets
+/// on request without keeping their content, so there is nothing to restore.
+pub(crate) fn erased_error(op: OpId) -> Error {
+    Error::new(
+        ErrorCode::JournalNoop,
+        format!(
+            "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the journal",
+            op.0
+        ),
+    )
+    .with_detail("op", Value::from(op.0))
+    .with_problem("not_kept_on_request")
+}
+
 /// `E_JOURNAL_NOOP` when the selection is empty.
 pub(crate) fn nothing_error(message: &str) -> Error {
     Error::new(ErrorCode::JournalNoop, message)

@@ -154,6 +154,21 @@ impl OpKind {
         Self::command("undo")
     }
 
+    /// Name of the command whose entries keep nothing by request.
+    pub const ERASE: &'static str = "erase";
+
+    /// Kind of an `erase` entry.
+    pub fn erase() -> Self {
+        Self::command(Self::ERASE)
+    }
+
+    /// Whether the operation was asked not to keep the previous content: the
+    /// journal then records the operation without the content of its targets
+    /// and marks every target irreversible.
+    pub fn is_erase(&self) -> bool {
+        self.command == Self::ERASE
+    }
+
     /// Kind of a redo entry.
     pub fn redo() -> Self {
         Self::command("redo")

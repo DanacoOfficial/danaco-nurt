@@ -3405,6 +3405,11 @@
           "const": "E_LIMIT"
         },
         {
+          "description": "A permanent removal needs the confirmation of its preview: the call\ncarried no `confirm`, or the token does not match the targets any more\nbecause the set of entries changed; nothing was removed. `fix` holds\nthe call with the current token.",
+          "type": "string",
+          "const": "E_CONFIRM"
+        },
+        {
           "description": "A stage failed; `partial_read` in `details` may carry what was read.",
           "type": "string",
           "const": "E_STAGE_FAILED"

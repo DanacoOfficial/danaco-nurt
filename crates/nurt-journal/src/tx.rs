@@ -1329,8 +1329,17 @@ impl Tx<'_> {
         let Some(path) = self.targets[position].path.clone() else {
             return Ok(());
         };
+        // Asked for by the command, not a failure: nothing is kept and no path
+        // of the cascade of preservation is tried; the entry records the target
+        // as not kept and the target is removed directly.
+        let erased = self.request.kind.is_erase()
+            && self.targets[position].spec.action == TargetAction::Delete;
         let volume = match self.volume_of(position, &path) {
             Ok(volume) => volume,
+            Err(_) if erased => {
+                self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+                return Ok(());
+            }
             Err(_) => {
                 self.lose(position, Irreversible::JournalError);
                 return Ok(());
@@ -1344,12 +1353,20 @@ impl Tx<'_> {
         let part = match self.part_for(&volume) {
             Ok(part) => part,
             Err(Located::Halt) => return Err(Fault::Halt),
+            Err(Located::Skip(_)) if erased => {
+                self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+                return Ok(());
+            }
             Err(Located::Skip(reason)) => {
                 self.lose(position, reason);
                 return Ok(());
             }
         };
         self.targets[position].part = Some(part);
+        if erased {
+            self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+            return Ok(());
+        }
         let target = &self.targets[position];
         let before = target.record.before.clone();
         if before.kind == Some(FileKind::Special) {
@@ -3610,10 +3627,17 @@ impl Tx<'_> {
         for target in &self.targets {
             let record = &target.record;
             if let Some(reason) = record.irreversible {
+                let erased =
+                    self.request.kind.is_erase() && reason == Irreversible::PreviousContentNotKept;
+                let detail = if erased {
+                    rescue::alert_erased(&record_path(&target.spec.path))
+                } else {
+                    target.alert(reason)
+                };
                 irreversible.push(IrreversibleEntry {
                     path: Some(record_path(&target.spec.path)),
                     raw_path: conflict::raw_path(&target.spec.path),
-                    detail: Some(target.alert(reason)),
+                    detail: Some(detail),
                     ..IrreversibleEntry::new(reason)
                 });
             }

@@ -39,6 +39,7 @@ mod commands {
     pub(crate) mod create;
     pub(crate) mod diff;
     pub(crate) mod edit;
+    pub(crate) mod erase;
     pub(crate) mod file_types;
     pub(crate) mod find;
     pub(crate) mod hash;
@@ -80,6 +81,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
         commands::create::stages(),
         commands::diff::stages(),
         commands::edit::stages(),
+        commands::erase::stages(),
         commands::find::stages(),
         commands::hash::stages(),
         commands::info::stages(),
