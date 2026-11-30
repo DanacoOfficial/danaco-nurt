@@ -519,6 +519,315 @@ fn every_marker_of_a_target_carries_a_complete_alert() {
     }
 }
 
+fn truncate(ctx: &JournalCtx, path: &AbsPath, length: u64) -> OpHandle {
+    let mut tx = begin(ctx, request("truncate"));
+    tx.preserve(&[spec(path, TargetAction::Truncate)]).unwrap();
+    tx.apply(TargetIndex(0), Mutation::SetLength(length))
+        .unwrap();
+    tx.commit().unwrap()
+}
+
+/// Models the full volume `vol-a`: admission skips the copy of the previous
+/// content for lack of space and no staged file can be created next to a
+/// target.
+fn fill_volume_a(fixture: &Fixture) {
+    *fixture.admission.decision.lock().unwrap() =
+        nurt_contracts::journal::AdmissionDecision::Skip {
+            reason: Irreversible::NoSpaceForCopy,
+        };
+    fixture
+        .fs
+        .fail_always("create_new", ".nurt-tmp-", FsErrorKind::NoSpace);
+}
+
+/// Gives the room back that [`fill_volume_a`] took.
+fn free_volume_a(fixture: &Fixture) {
+    *fixture.admission.decision.lock().unwrap() = nurt_contracts::journal::AdmissionDecision::Keep;
+    fixture.fs.clear_faults();
+}
+
+#[test]
+fn a_truncation_on_a_full_volume_runs_in_place_and_the_cascade_keeps_the_content() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"previous content");
+    fill_volume_a(&fixture);
+
+    let handle = truncate(&ctx, &file, 4);
+
+    assert_eq!(fixture.read(&file), b"prev");
+    assert_eq!(handle.targets[0].irreversible, None);
+    let (site, location, _) = relocated(&handle);
+    assert_eq!(site, RescueSite::OtherVolume);
+    let kept = AbsPath::new(location.unwrap()).unwrap();
+    assert_eq!(fixture.read(&kept), b"previous content");
+    free_volume_a(&fixture);
+    undo_op(&ctx, handle.op.unwrap());
+    assert_eq!(fixture.read(&file), b"previous content");
+}
+
+#[test]
+fn an_overwrite_with_shorter_content_on_a_full_volume_runs_in_place() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"previous content");
+    fill_volume_a(&fixture);
+
+    let handle = overwrite(&ctx, &file, b"tiny");
+
+    assert_eq!(fixture.read(&file), b"tiny");
+    assert_eq!(handle.targets[0].irreversible, None);
+    free_volume_a(&fixture);
+    undo_op(&ctx, handle.op.unwrap());
+    assert_eq!(fixture.read(&file), b"previous content");
+}
+
+#[test]
+fn a_write_at_an_offset_and_a_copy_that_fit_run_in_place_on_a_full_volume() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"previous content");
+    let source = fixture.fs.path("vol-b/source.txt");
+    fixture.write(&source, b"copied");
+    fill_volume_a(&fixture);
+
+    let mut tx = begin(&ctx, request("write"));
+    tx.preserve(&[spec(&file, TargetAction::Modify)]).unwrap();
+    tx.apply(
+        TargetIndex(0),
+        Mutation::WriteAt {
+            offset: 9,
+            bytes: b"CONTENT".to_vec(),
+        },
+    )
+    .unwrap();
+    let handle = tx.commit().unwrap();
+    assert_eq!(fixture.read(&file), b"previous CONTENT");
+    assert_eq!(handle.targets[0].irreversible, None);
+
+    let mut tx = begin(&ctx, request("copy"));
+    tx.preserve(&[spec(&file, TargetAction::Modify)]).unwrap();
+    tx.apply(
+        TargetIndex(0),
+        Mutation::CopyFrom {
+            source: source.clone(),
+            clone: nurt_contracts::journal::CloneMode::Never,
+        },
+    )
+    .unwrap();
+    let handle = tx.commit().unwrap();
+    assert_eq!(fixture.read(&file), b"copied");
+    assert_eq!(handle.targets[0].irreversible, None);
+}
+
+#[test]
+fn a_write_that_makes_the_file_larger_on_a_full_volume_fails_with_no_space_and_changes_nothing() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"previous content");
+    fill_volume_a(&fixture);
+
+    let mut tx = begin(&ctx, request("write"));
+    tx.preserve(&[spec(&file, TargetAction::Modify)]).unwrap();
+    let error = tx
+        .apply(
+            TargetIndex(0),
+            Mutation::WriteBytes(b"new content that is longer than the previous one".to_vec()),
+        )
+        .unwrap_err();
+    tx.rollback(RollbackReason::TargetFailed).unwrap();
+
+    assert_eq!(error.code(), nurt_contracts::error::ErrorCode::NoSpace);
+    assert_eq!(fixture.read(&file), b"previous content");
+    let staged: Vec<_> = std::fs::read_dir(fixture.fs.path("vol-a").as_path())
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".nurt-tmp-")
+        })
+        .collect();
+    assert!(staged.is_empty(), "{staged:?}");
+}
+
+#[test]
+fn a_truncation_runs_when_no_place_keeps_the_content_and_the_alert_says_why() {
+    let fixture = Fixture::new();
+    let mut ctx = fixture.ctx();
+    ctx.rescue = Rescue::with_limits(RESULT_INLINE_MAX, 0, 0);
+    let file = fixture.fs.path("vol-a/a.txt");
+    let old = vec![1_u8; usize::try_from(RESULT_INLINE_MAX).unwrap() + 1];
+    fixture.write(&file, &old);
+    break_journal(&fixture, "vol-a");
+    break_journal(&fixture, "vol-b");
+    refuse_every_place(&fixture);
+    fixture
+        .fs
+        .fail_always("create_new", ".nurt-tmp-", FsErrorKind::NoSpace);
+
+    let handle = truncate(&ctx, &file, 10);
+
+    assert_eq!(fixture.read(&file), vec![1_u8; 10]);
+    assert_eq!(
+        handle.targets[0].irreversible,
+        Some(Irreversible::JournalError)
+    );
+    let message = alert(&handle);
+    assert!(
+        message.contains("without any possibility of undo"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_removal_runs_when_the_journal_has_no_room_even_to_move_the_entry() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"previous content");
+    fixture
+        .fs
+        .fail_always("rename", "a.txt", FsErrorKind::NoSpace);
+
+    let handle = remove(&ctx, &file);
+
+    assert!(!file.as_path().exists());
+    assert_eq!(handle.targets[0].irreversible, None);
+    let (site, location, _) = relocated(&handle);
+    assert_eq!(site, RescueSite::OtherVolume);
+    let kept = AbsPath::new(location.unwrap()).unwrap();
+    assert_eq!(fixture.read(&kept), b"previous content");
+    fixture.fs.clear_faults();
+    undo_op(&ctx, handle.op.unwrap());
+    assert_eq!(fixture.read(&file), b"previous content");
+}
+
+#[test]
+fn a_rename_over_an_existing_file_runs_when_the_journal_has_no_room_for_the_name() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let from = fixture.fs.path("vol-a/from.txt");
+    let to = fixture.fs.path("vol-a/to.txt");
+    fixture.write(&from, b"moved");
+    fixture.write(&to, b"replaced");
+
+    let mut tx = begin(&ctx, request("move"));
+    tx.preserve(&[TargetSpec {
+        path: TargetPath::Fs(from.clone()),
+        action: TargetAction::Rename {
+            to: to.clone(),
+            replace: true,
+        },
+        expect: Expect::Unchecked,
+        size_hint: None,
+    }])
+    .unwrap();
+    // Only the move of the replaced destination into the entry fails.
+    fixture
+        .fs
+        .fail_always("rename", "/blobs/", FsErrorKind::NoSpace);
+    tx.apply(TargetIndex(0), Mutation::Rename).unwrap();
+    let handle = tx.commit().unwrap();
+
+    assert_eq!(fixture.read(&to), b"moved");
+    assert!(!from.as_path().exists());
+    let (site, location, _) = relocated(&handle);
+    assert_eq!(site, RescueSite::OtherVolume);
+    let kept = AbsPath::new(location.unwrap()).unwrap();
+    assert_eq!(fixture.read(&kept), b"replaced");
+}
+
+/// Kinds of change whose previous content the cascade keeps.
+const CHANGES: [&str; 3] = ["overwrite", "remove", "truncate"];
+
+/// Makes the places of the cascade before `site` refuse the content of a file
+/// on `vol-a` whose journal is broken, so that the place of `site` keeps it.
+fn refuse_places_before(fixture: &Fixture, site: RescueSite) {
+    break_journal(fixture, "vol-a");
+    refuse(fixture, "vol-a");
+    match site {
+        RescueSite::StateDir => {}
+        RescueSite::OtherVolume => refuse(fixture, "vol-a/state"),
+        _ => {
+            break_journal(fixture, "vol-b");
+            refuse_every_place(fixture);
+        }
+    }
+}
+
+/// Runs the change `kind` on `file` and checks that it was carried out.
+fn change_file(ctx: &JournalCtx, fixture: &Fixture, file: &AbsPath, kind: &str) -> OpHandle {
+    let content = fixture.read(file);
+    let handle = match kind {
+        "overwrite" => overwrite(ctx, file, b"new"),
+        "remove" => remove(ctx, file),
+        _ => truncate(ctx, file, 3),
+    };
+    match kind {
+        "overwrite" => assert_eq!(fixture.read(file), b"new"),
+        "remove" => assert!(!file.as_path().exists()),
+        _ => assert_eq!(fixture.read(file), content[..3]),
+    }
+    handle
+}
+
+/// Checks that the cascade kept `content` at `site`.
+fn assert_kept_at(ctx: &JournalCtx, fixture: &Fixture, handle: &OpHandle, site: RescueSite) {
+    let content = fixture.read(&fixture.fs.path("vol-a/expected"));
+    let (kept_at, location, content_hex) = relocated(handle);
+    assert_eq!(kept_at, site);
+    match site {
+        RescueSite::ResultInline => assert_eq!(content_hex, Some(hex::encode(&content))),
+        RescueSite::Memory => {
+            let held = ctx.rescue.held();
+            assert_eq!(held.len(), 1);
+            assert_eq!(held[0].bytes, content);
+        }
+        _ => {
+            let kept = AbsPath::new(location.unwrap()).unwrap();
+            assert_eq!(fixture.read(&kept), content);
+        }
+    }
+}
+
+#[test]
+fn every_path_of_the_cascade_keeps_every_kind_of_change_running() {
+    let large = usize::try_from(RESULT_INLINE_MAX).unwrap() + 1;
+    let sites = [
+        (RescueSite::StateDir, 16),
+        (RescueSite::OtherVolume, 16),
+        (RescueSite::ResultInline, 16),
+        (RescueSite::ResultFile, large),
+        (RescueSite::Memory, large),
+    ];
+    for (site, size) in sites {
+        for kind in CHANGES {
+            let fixture = Fixture::new();
+            let mut ctx = fixture.ctx();
+            let results = fixture.fs.path("vol-b/results");
+            std::fs::create_dir(results.as_path()).unwrap();
+            if site == RescueSite::ResultFile {
+                ctx.rescue = Rescue::with_limits(RESULT_INLINE_MAX, 0, 0);
+                ctx.rescue.result_dir = Some(results);
+            }
+            let file = fixture.fs.path("vol-a/a.txt");
+            fixture.write(&file, &vec![5_u8; size]);
+            fixture.write(&fixture.fs.path("vol-a/expected"), &vec![5_u8; size]);
+            refuse_places_before(&fixture, site);
+
+            let handle = change_file(&ctx, &fixture, &file, kind);
+
+            assert_kept_at(&ctx, &fixture, &handle, site);
+        }
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
