@@ -200,6 +200,9 @@ pub(crate) struct FileEffect {
     pub(crate) kind: RecordKind,
     pub(crate) action: Action,
     pub(crate) sabotage: Option<Arc<VirtualFs>>,
+    /// The effect is applied and then reported as an error that says the
+    /// effect is applied, as a merge that stops on conflicts does.
+    pub(crate) stops: bool,
 }
 
 impl FileEffect {
@@ -209,6 +212,7 @@ impl FileEffect {
             kind,
             action,
             sabotage: None,
+            stops: false,
         }
     }
 }
@@ -273,6 +277,12 @@ impl EffectStage for FileEffect {
             })
             .collect();
         apply_ops(tx, ops)?;
+        if self.stops {
+            return Err(
+                Error::new(ErrorCode::GitConflict, "the effect stopped with conflicts")
+                    .with_effect_applied(true),
+            );
+        }
         let effect = Record::new(RecordKind::Effect)
             .with("status", Value::Enum("ok".to_owned()))
             .with("kind", Value::Text(self.command.clone()));

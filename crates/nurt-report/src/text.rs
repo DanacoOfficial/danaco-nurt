@@ -83,6 +83,9 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
     let mut out = Lines::new();
+    if crate::check::render(&mut out, report) {
+        return out.finish(options.width, options.color);
+    }
     corrections(&mut out, report, options.verbosity);
     let quiet = options.verbosity == Verbosity::Quiet;
     let one_line = quiet && (quiet_exec(&mut out, report) || quiet_summary(&mut out, report));
@@ -572,6 +575,17 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Content => Some(&["path", "text", "lines", "size"]),
         RecordKind::Line => Some(&["path", "no", "text"]),
         RecordKind::Item => Some(&["path", "key", "value", "value_type", "line"]),
+        RecordKind::TestRun => Some(&[
+            "id",
+            "framework",
+            "status",
+            "passed",
+            "failed",
+            "skipped",
+            "errors",
+            "duration",
+            "started",
+        ]),
         _ => None,
     }
 }
@@ -988,6 +1002,17 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         out.table("", &fields);
         body_lines(out, body);
         return;
+    }
+    let (names, omitted) = if options.fields.is_none() {
+        crate::columns::fit(&page.rows, names, options.budget_chars)
+    } else {
+        (names, Vec::new())
+    };
+    if !omitted.is_empty() {
+        out.plain(format!(
+            "columns left out for the budget: {}; name them with select or fields",
+            omitted.join(", ")
+        ));
     }
     rows_table(out, page, names);
     body_lines(out, body);
