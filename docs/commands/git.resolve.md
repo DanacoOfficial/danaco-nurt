@@ -89,7 +89,7 @@ edited by hand.
 | `action` | `enum(list\|resolve)` | required | List the conflicts with their hunks, or resolve one file. |
 | `path` | `path` | none | Conflicted file; required to resolve, limits the list to one file. |
 | `take` | `enum(ours\|theirs\|both\|base)` | none | Side to keep in every hunk of the file, or in the whole file when it has no markers. |
-| `hunks` | `map<enum(ours\|theirs\|both\|base)>` | none | Side to keep per hunk, by hunk number, such as {"1": ours, "2": theirs}; overrides take. |
+| `hunks` | `map<enum(ours\|theirs\|both\|base)>` | none | Side to keep per hunk, by hunk number, such as {"1": "ours", "2": "theirs"}; overrides take. |
 | `hunk` | `int` | none | With content: number of the hunk to replace. |
 | `content` | `text` | none | Text that replaces the hunk named by hunk. |
 
