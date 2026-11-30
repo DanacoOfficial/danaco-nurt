@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 179
+total = 181
 
 [[file]]
 name = "core"
@@ -34,7 +34,7 @@ commands = 11
 name = "code"
 file = "code.toml"
 summary = "Source code symbols, definitions, references, diagnostics, renaming and repository profile."
-commands = 13
+commands = 15
 
 [[file]]
 name = "notebook"
