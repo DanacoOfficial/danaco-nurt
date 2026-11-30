@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_KEY_SYNTAX\nerror E_KEY_SYNTAX  stage 1  conformance case",
-  "markdown": "ERROR replace · E_KEY_SYNTAX\n\n**error E_KEY_SYNTAX stage 1 conformance case**",
-  "compact": "ERROR replace · E_KEY_SYNTAX\nreport kind=replace status=failed\nerror code=E_KEY_SYNTAX stage=1 message=\"conformance case\""
+  "text": "ERROR replace · E_KEY_SYNTAX · stage 1 · conformance case",
+  "markdown": "ERROR replace · E_KEY_SYNTAX · stage 1 · conformance case",
+  "compact": "ERROR replace · E_KEY_SYNTAX · stage 1 · conformance case\nreport kind=replace status=failed\nerror code=E_KEY_SYNTAX stage=1 message=\"conformance case\""
 }
