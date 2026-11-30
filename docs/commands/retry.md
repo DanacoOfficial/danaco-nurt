@@ -28,8 +28,18 @@ job |> retry [name: value]...
 Runs the command of every input job again under the rules of `run`: the same
 program and arguments, working directory, environment, standard input,
 limits, change detection and output selection. The new job records the
-repeated job in `retry_of`. A job of `test.*` or `analyze.*` is repeated as
-such, so that its final record is produced again.
+repeated job in `retry_of`, and so does the `exec` record of a program that
+ended within `wait`, so the result names the job it repeats also after a
+success. The new job belongs to the session that calls `retry`, not to the
+session of the repeated job: `jobs` of the calling session lists it and
+`jobs "<id>" |> retry` works on a job read with `all_sessions: true`. A job of
+`test.*` or `analyze.*` is repeated as such, so that its final record is
+produced again.
+
+`retry` repeats one job on request. A run repeats itself after a transient
+failure with the parameters `retry`, `retry_on`, `retry_codes` and
+`retry_delay` of `run`; the repetitions of that automatic retry are described
+there.
 
 The environment of a job is kept outside the job record, in a file of the
 state directory readable only by the account of the engine. Neither job

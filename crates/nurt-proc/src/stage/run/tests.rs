@@ -857,6 +857,299 @@ mod tools {
     }
 }
 
+mod quiet_on_success {
+    use super::*;
+
+    fn run_quiet(exit: &str, quiet: bool) -> Vec<Notable> {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = run_args(
+            &["exit-with", exit],
+            dir.path(),
+            vec![("quiet_on_success", Value::Bool(quiet))],
+        );
+        execute(&host, &args, StageInput::none(), &ctx(&[]))
+            .unwrap()
+            .1
+    }
+
+    #[test]
+    fn a_successful_quiet_run_has_no_note_of_informational_severity() {
+        assert_eq!(run_quiet("0", true), []);
+    }
+
+    #[test]
+    fn without_quiet_on_success_the_notes_stay() {
+        let notes = run_quiet("0", false);
+        assert!(notes.contains(&Notable::DetectionScope));
+        assert!(notes.contains(&Notable::Ignored));
+    }
+
+    #[test]
+    fn a_failed_quiet_run_keeps_its_notes() {
+        let notes = run_quiet("3", true);
+        assert!(notes.contains(&Notable::ExitNonzero));
+        assert!(notes.contains(&Notable::DetectionScope));
+        assert!(notes.contains(&Notable::Ignored));
+    }
+
+    #[test]
+    fn only_notes_of_informational_severity_are_removed() {
+        use nurt_contracts::report::{NotableEntry, Severity};
+        let view = crate::iface::OutputView {
+            quiet_on_success: true,
+            ..crate::iface::OutputView::default()
+        };
+        let mut notes = vec![
+            NotableEntry::new(Notable::DetectionScope),
+            NotableEntry::new(Notable::OutputBinary),
+            NotableEntry::new(Notable::Ignored),
+            NotableEntry::new(Notable::JobLost),
+        ];
+        super::super::record::quiet_on_success(&mut notes, &view, 0);
+        let kept: Vec<Notable> = notes.iter().map(|note| note.code).collect();
+        assert_eq!(kept, [Notable::OutputBinary, Notable::JobLost]);
+        assert!(notes.iter().all(|note| note.severity > Severity::Info));
+        let mut failed = vec![NotableEntry::new(Notable::DetectionScope)];
+        super::super::record::quiet_on_success(&mut failed, &view, 1);
+        assert_eq!(failed.len(), 1);
+    }
+}
+
+mod repeated_runs {
+    use super::*;
+
+    fn flaky_args(
+        counter: &Path,
+        failures: u32,
+        message: &str,
+        extra: Vec<(&str, Value)>,
+    ) -> BoundArgs {
+        let counter = counter.to_string_lossy().into_owned();
+        let failures = failures.to_string();
+        let mut items = vec![(
+            "retry_delay",
+            Value::Duration(value::Duration::from_millis(5)),
+        )];
+        items.extend(extra);
+        run_args(
+            &["flaky", &counter, &failures, message],
+            counter_dir(&counter),
+            items,
+        )
+    }
+
+    fn counter_dir(counter: &str) -> &Path {
+        Path::new(counter).parent().unwrap()
+    }
+
+    fn run_flaky(failures: u32, message: &str, extra: Vec<(&str, Value)>) -> (Vec<Record>, usize) {
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = flaky_args(&counter, failures, message, extra);
+        let (records, _, _) = execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        (records, host.recorded().len())
+    }
+
+    #[test]
+    fn a_run_is_not_repeated_without_retry() {
+        let (records, started) = run_flaky(1, "npm ERR! code ETIMEDOUT", Vec::new());
+        let exec = exec_of(&records);
+        assert_eq!((started, exec.exit_code), (1, 7));
+        assert_eq!((exec.attempts, exec.retried), (None, None));
+    }
+
+    #[test]
+    fn a_transient_failure_is_repeated_until_the_run_succeeds() {
+        let (records, started) =
+            run_flaky(2, "npm ERR! code ETIMEDOUT", vec![("retry", Value::Int(3))]);
+        let exec = exec_of(&records);
+        assert_eq!(started, 3);
+        assert_eq!(exec.exit_code, 0);
+        assert_eq!(exec.attempts, Some(3));
+        assert_eq!(
+            exec.retried,
+            Some(vec!["ETIMEDOUT".to_owned(), "ETIMEDOUT".to_owned()])
+        );
+        assert!(exec.stdout.contains("recovered"));
+    }
+
+    #[test]
+    fn the_last_attempt_is_the_result_when_the_retries_run_out() {
+        let (records, started) = run_flaky(
+            5,
+            "Connection reset by peer",
+            vec![("retry", Value::Int(1))],
+        );
+        let exec = exec_of(&records);
+        assert_eq!(started, 2);
+        assert_eq!(exec.exit_code, 7);
+        assert_eq!(exec.attempts, Some(2));
+        assert_eq!(exec.retried, Some(vec!["ECONNRESET".to_owned()]));
+    }
+
+    #[test]
+    fn a_run_that_succeeds_at_once_reports_one_attempt() {
+        let (records, started) = run_flaky(0, "ETIMEDOUT", vec![("retry", Value::Int(2))]);
+        let exec = exec_of(&records);
+        assert_eq!(started, 1);
+        assert_eq!((exec.attempts, exec.retried), (Some(1), None));
+    }
+
+    #[test]
+    fn a_failure_without_a_transient_cause_is_not_repeated() {
+        let (records, started) = run_flaky(
+            3,
+            "no such file or directory",
+            vec![("retry", Value::Int(2))],
+        );
+        assert_eq!(started, 1);
+        assert_eq!(exec_of(&records).retried, None);
+    }
+
+    #[test]
+    fn compiler_errors_and_failed_tests_are_never_repeated() {
+        for message in [
+            "error[E0432]: unresolved import `x`\nConnection reset by peer",
+            "test result: FAILED. 0 passed; 1 failed\nETIMEDOUT",
+        ] {
+            let (records, started) = run_flaky(3, message, vec![("retry", Value::Int(2))]);
+            assert_eq!(started, 1, "{message}");
+            assert_eq!(exec_of(&records).attempts, Some(1));
+        }
+    }
+
+    #[test]
+    fn exit_codes_are_repeated_only_when_listed() {
+        let listed = vec![
+            ("retry", Value::Int(2)),
+            ("retry_on", Value::Enum("codes".to_owned())),
+            ("retry_codes", Value::List(vec![Value::Int(7)])),
+        ];
+        let (records, started) = run_flaky(1, "plain failure", listed);
+        let exec = exec_of(&records);
+        assert_eq!((started, exec.exit_code), (2, 0));
+        assert_eq!(exec.retried, Some(vec!["exit 7".to_owned()]));
+        let other = vec![
+            ("retry", Value::Int(2)),
+            ("retry_on", Value::Enum("codes".to_owned())),
+            ("retry_codes", Value::List(vec![Value::Int(9)])),
+        ];
+        let (_, started) = run_flaky(1, "plain failure", other);
+        assert_eq!(started, 1);
+    }
+
+    #[test]
+    fn a_run_whose_changes_are_not_detected_is_repeated_only_when_idempotent() {
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = flaky_args(&counter, 1, "ETIMEDOUT", vec![("retry", Value::Int(2))]);
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        assert_eq!(host.recorded().len(), 1);
+    }
+
+    #[test]
+    fn the_pause_before_a_repetition_is_waited_for() {
+        let begun = std::time::Instant::now();
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = flaky_args(
+            &counter,
+            1,
+            "ETIMEDOUT",
+            vec![
+                ("retry", Value::Int(1)),
+                (
+                    "retry_delay",
+                    Value::Duration(value::Duration::from_millis(300)),
+                ),
+            ],
+        );
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        assert!(begun.elapsed() >= Duration::from_millis(300));
+    }
+
+    #[test]
+    fn invalid_parameters_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let refused = |extra: Vec<(&str, Value)>| {
+            let args = flaky_args(&counter, 0, "x", extra);
+            execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap_err()
+        };
+        assert_eq!(
+            refused(vec![("retry", Value::Int(4))]).code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![("retry", Value::Int(-1))]).code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![
+                ("retry", Value::Int(1)),
+                ("retry_on", Value::Enum("codes".to_owned()))
+            ])
+            .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![
+                ("retry", Value::Int(1)),
+                ("retry_codes", Value::List(vec![Value::Int(7)]))
+            ])
+            .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![
+                ("retry", Value::Int(1)),
+                ("retry_on", Value::Enum("sometimes".to_owned()))
+            ])
+            .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(host.recorded().len(), 0);
+    }
+
+    #[test]
+    fn a_run_over_input_records_cannot_be_repeated() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = run_args(&["print-argv"], dir.path(), vec![("retry", Value::Int(1))]);
+        let error = execute(&host, &args, entries(&["a.txt"]), &ctx(&[])).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn a_waiting_run_is_reported_by_the_static_check() {
+        let dir = tempfile::tempdir().unwrap();
+        let stage = RunStage::default();
+        let spec: StageSpec = serde_json::from_value(serde_json::json!({
+            "name": "run",
+            "category": "run",
+            "reversibility": "reversible_if_preserved",
+            "effect": "process",
+            "implementation": "user_program",
+            "input": ["none"],
+            "output": ["exec", "job"],
+            "summary": "Run a program without a shell.",
+        }))
+        .unwrap();
+        let host = TestHost::current(&[]);
+        let config = Config::default();
+        let check = CheckCtx::new(&spec, &host, &config);
+        let plain = run_args(&["print-argv"], dir.path(), Vec::new());
+        assert!(!stage.check(&plain, &check).unwrap().waits);
+        let repeated = run_args(&["print-argv"], dir.path(), vec![("retry", Value::Int(2))]);
+        assert!(stage.check(&repeated, &check).unwrap().waits);
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

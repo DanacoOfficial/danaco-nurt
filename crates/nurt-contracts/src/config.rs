@@ -1666,6 +1666,10 @@ pub struct RunConfig {
     /// Key `run.waits_threshold`: waiting time above which a program is listed
     /// among the waits of a checked program. Default `3s`.
     pub waits_threshold: DurationSetting,
+    /// Key `run.max_wait`: longest time one call of `jobs` waits for jobs
+    /// (`wait` with `until`). A longer `wait` is shortened to it. Default
+    /// `10m`.
+    pub max_wait: DurationSetting,
 }
 
 impl Default for RunConfig {
@@ -1709,6 +1713,7 @@ impl Default for RunConfig {
             spool_max: ByteLimit::Bytes(SizeSetting::from_gib(1)),
             supervisor: Supervisor::Auto,
             waits_threshold: DurationSetting::from_secs(3),
+            max_wait: DurationSetting::from_secs(600),
         }
     }
 }

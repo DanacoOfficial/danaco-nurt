@@ -684,6 +684,11 @@
           "description": "Key `run.waits_threshold`: waiting time above which a program is listed\namong the waits of a checked program. Default `3s`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "3s"
+        },
+        "max_wait": {
+          "description": "Key `run.max_wait`: longest time one call of `jobs` waits for jobs\n(`wait` with `until`). A longer `wait` is shortened to it. Default\n`10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
         }
       }
     },
@@ -1861,7 +1866,8 @@
         "parallel": 1,
         "spool_max": "1gib",
         "supervisor": "auto",
-        "waits_threshold": "3s"
+        "waits_threshold": "3s",
+        "max_wait": "10m"
       }
     },
     "output": {

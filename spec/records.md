@@ -517,6 +517,9 @@ Result of a finished run of a program.
 | `job` | text | no | Job identifier when the run continued in the background. |
 | `diagnostics` | object [`ExecDiagnostics`](#execdiagnostics) | no | Errors and warnings of a recognised tool. |
 | `digest` | text | no | One line about a successful run: exit code, time, lines and bytes. |
+| `attempts` | int | no | Number of attempts, when `retry` allowed more than one. |
+| `retried` | list<text> | no | Cause of each repeated attempt, in order: the name of the matched rule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`. |
+| `retry_of` | text | no | Job this run repeats, for a run started by `retry`. |
 
 ### job
 
@@ -554,6 +557,10 @@ Background job.
 | `changes` | list<record [`change`](#change)> | no | Files changed, after the end. |
 | `session` | text | no | Session that started the job. |
 | `suspended_total` | duration | no | Total time suspended. |
+| `diagnostics` | object [`ExecDiagnostics`](#execdiagnostics) | no | Errors and warnings of a recognised tool, after the end. |
+| `digest` | text | no | One line about a successful run: exit code, time, lines and bytes. |
+| `attempts` | int | no | Number of attempts, when `retry` allowed more than one. |
+| `retried` | list<text> | no | Cause of each repeated attempt, in order. |
 
 ### process
 

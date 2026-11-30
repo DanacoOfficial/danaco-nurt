@@ -36,9 +36,9 @@ mod wire;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use record::{end_notes, exec_record, external_effect};
-pub(crate) use state::{Action, check_action};
-pub(crate) use store::JobStore;
+pub(crate) use record::{duration_value, end_notes, exec_record, external_effect};
+pub(crate) use state::{Action, check_action, is_live};
+pub(crate) use store::{JobStore, Until, Waited};
 
 /// How runs that continue in the background are supervised, registered by
 /// the embedding application in the extensions of the execution context.

@@ -1,0 +1,159 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# Corpus of `transient-rules.toml`: output of failed runs and the decision the
+# table must give.
+#
+# * `text` is the output; several lines are separated by `\n`;
+# * `expect` is the name of the matching `transient` rule, `never:NAME` for a
+#   `never` rule, or `none` when the output is not a transient failure.
+
+format = "nurt-transient-corpus/1"
+
+# Positive cases: one or more per `transient` rule.
+
+[[case]]
+text = "npm ERR! code ETIMEDOUT\nnpm ERR! errno ETIMEDOUT\nnpm ERR! network request to https://registry.npmjs.org/left-pad failed"
+expect = "ETIMEDOUT"
+
+[[case]]
+text = "curl: (28) Operation timed out after 10001 milliseconds with 0 bytes received"
+expect = "ETIMEDOUT"
+
+[[case]]
+text = "ssh: connect to host example.org port 22: Connection timed out"
+expect = "ETIMEDOUT"
+
+[[case]]
+text = "error: failed to fetch `https://github.com/rust-lang/crates.io-index`\nCaused by: [28] Timeout was reached (Connection timeout after 30000ms)"
+expect = "ETIMEDOUT"
+
+[[case]]
+text = "Error: read ECONNRESET\n    at TCP.onStreamRead (node:internal/stream_base_commons:217:20)"
+expect = "ECONNRESET"
+
+[[case]]
+text = "fatal: unable to access 'https://example.org/r.git/': Recv failure: Connection reset by peer"
+expect = "ECONNRESET"
+
+[[case]]
+text = "ERROR: Could not install packages\nWARNING: Retrying after connection broken by NewConnectionError: Temporary failure in name resolution"
+expect = "EAI_AGAIN"
+
+[[case]]
+text = "getaddrinfo EAI_AGAIN registry.yarnpkg.com"
+expect = "EAI_AGAIN"
+
+[[case]]
+text = "pip._vendor.requests.exceptions.HTTPError: 502 Server Error: Bad Gateway for url: https://pypi.org/simple/x/"
+expect = "registry_5xx"
+
+[[case]]
+text = "npm ERR! 503 Service Unavailable - GET https://registry.npmjs.org/x"
+expect = "registry_5xx"
+
+[[case]]
+text = "error: failed to get `serde` as a dependency\nCaused by: failed to query replaced source registry `crates-io`\nCaused by: HTTP status 504"
+expect = "registry_5xx"
+
+[[case]]
+text = "E: Failed to fetch http://deb.debian.org/debian/pool/x.deb  504  Gateway Time-out [IP: 151.101.2.132 80]"
+expect = "registry_5xx"
+
+[[case]]
+text = "    Blocking waiting for file lock on package cache"
+expect = "file_lock"
+
+[[case]]
+text = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 1234 (unattended-upgr)"
+expect = "file_lock"
+
+[[case]]
+text = "bash: ./tool: Text file busy"
+expect = "text_file_busy"
+
+[[case]]
+text = "sqlite3.OperationalError: database is locked"
+expect = "database_locked"
+
+[[case]]
+text = "Error: SQLITE_BUSY: database table is locked"
+expect = "database_locked"
+
+# The last 200 lines count; the cause is found among earlier lines of them.
+
+[[case]]
+text = "Downloading crates ...\nwarning: spurious network error (2 tries remaining): Connection reset by peer\nerror: failed to download from `https://index.crates.io/x`"
+expect = "ECONNRESET"
+
+# Never repeated, even when a transient cause appears in the same output.
+
+[[case]]
+text = "error[E0308]: mismatched types\n --> src/main.rs:3:5\nerror: could not compile `app` (bin \"app\") due to 1 previous error"
+expect = "never:compile_error"
+
+[[case]]
+text = "src/app.ts:12:5 - error TS2322: Type 'string' is not assignable to type 'number'."
+expect = "never:compile_error"
+
+[[case]]
+text = "main.c:14:9: error: expected ';' before 'return'"
+expect = "never:compile_error"
+
+[[case]]
+text = "  File \"a.py\", line 1\n    def f(:\nSyntaxError: invalid syntax"
+expect = "never:compile_error"
+
+[[case]]
+text = "warning: spurious network error: Connection reset by peer\nerror[E0432]: unresolved import `x`"
+expect = "never:compile_error"
+
+[[case]]
+text = "running 3 tests\ntest a ... ok\ntest b ... FAILED\ntest result: FAILED. 2 passed; 1 failed; 0 ignored"
+expect = "never:test_failure"
+
+[[case]]
+text = "FAILED tests/test_net.py::test_fetch - ConnectionResetError: Connection reset by peer\n=== 1 failed, 4 passed in 0.31s ==="
+expect = "never:test_failure"
+
+[[case]]
+text = "--- FAIL: TestFetch (0.00s)\n    fetch_test.go:12: connection timed out\nFAIL\nexit status 1"
+expect = "never:test_failure"
+
+[[case]]
+text = "thread 'main' panicked at src/main.rs:4:5:\ncalled `Result::unwrap()` on an `Err` value: ETIMEDOUT"
+expect = "never:test_failure"
+
+# Negative cases: output that is not a transient failure.
+
+[[case]]
+text = "error: no such file or directory: 'config.toml'"
+expect = "none"
+
+[[case]]
+text = "Permission denied (publickey)."
+expect = "none"
+
+[[case]]
+text = "fatal: repository 'https://example.org/missing.git/' not found"
+expect = "none"
+
+[[case]]
+text = "listening on port 5030\nrequest took 503 ms\nline 502 of the file"
+expect = "none"
+
+[[case]]
+text = "0 failed, 12 passed"
+expect = "none"
+
+[[case]]
+text = "the timeout is 30s and the retry count is 3"
+expect = "none"
+
+[[case]]
+text = ""
+expect = "none"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
