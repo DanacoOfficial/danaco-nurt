@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_LEXICAL\nerror E_LEXICAL  stage 0  conformance case",
-  "markdown": "ERROR replace · E_LEXICAL\n\n**error E_LEXICAL stage 0 conformance case**",
-  "compact": "ERROR replace · E_LEXICAL\nreport kind=replace status=failed\nerror code=E_LEXICAL stage=0 message=\"conformance case\""
+  "text": "ERROR replace · E_LEXICAL · stage 0 · conformance case",
+  "markdown": "ERROR replace · E_LEXICAL · stage 0 · conformance case",
+  "compact": "ERROR replace · E_LEXICAL · stage 0 · conformance case\nreport kind=replace status=failed\nerror code=E_LEXICAL stage=0 message=\"conformance case\""
 }

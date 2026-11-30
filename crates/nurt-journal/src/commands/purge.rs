@@ -448,6 +448,17 @@ mod tests {
         let sessions = after.get("by_session").unwrap();
         assert_eq!(int(sessions.get("s1").unwrap().get("entries")), 2);
         assert_eq!(int(sessions.get("s2").unwrap().get("entries")), 1);
+    }
+
+    #[test]
+    fn the_preview_names_the_oldest_entries_and_what_cannot_be_undone() {
+        let env = Env::new();
+        two_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
+
+        let after = planned.preview[0].get("after").unwrap();
         let oldest = after.get("oldest_entries").unwrap();
         assert!(matches!(oldest, Value::List(items) if items.len() == 3));
         assert_eq!(

@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_JOURNAL_NOOP\nerror E_JOURNAL_NOOP  stage 4  conformance case",
-  "markdown": "ERROR replace · E_JOURNAL_NOOP\n\n**error E_JOURNAL_NOOP stage 4 conformance case**",
-  "compact": "ERROR replace · E_JOURNAL_NOOP\nreport kind=replace status=failed\nerror code=E_JOURNAL_NOOP stage=4 message=\"conformance case\""
+  "text": "ERROR replace · E_JOURNAL_NOOP · stage 4 · conformance case",
+  "markdown": "ERROR replace · E_JOURNAL_NOOP · stage 4 · conformance case",
+  "compact": "ERROR replace · E_JOURNAL_NOOP · stage 4 · conformance case\nreport kind=replace status=failed\nerror code=E_JOURNAL_NOOP stage=4 message=\"conformance case\""
 }

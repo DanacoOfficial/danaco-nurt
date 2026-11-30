@@ -258,7 +258,7 @@ fn request(args: &BoundArgs, root: &std::path::Path) -> Result<ResolveRequest> {
     match (hunk, content) {
         (Some(number), Some(text)) => {
             if number == 0 {
-                return Err(hunk_number("0").unwrap_err());
+                hunk_number("0")?;
             }
             if choices.contains_key(&number) {
                 return Err(Error::new(
