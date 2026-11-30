@@ -32,8 +32,8 @@ use nurt_contracts::journal::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason,
     HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome, LimitsRequest,
     MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest, PurgeCandidate,
-    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, SessionId, SweepReport, UndoOutcome,
-    UndoRequest, VolumeSpace,
+    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, SessionId,
+    SweepReport, UndoOutcome, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
@@ -673,10 +673,7 @@ impl JournalStore for Journal {
         let candidates = facts
             .into_iter()
             .map(|fact| PurgeCandidate {
-                session: fact
-                    .own
-                    .then(|| sessions.get(&fact.op).cloned())
-                    .flatten(),
+                session: fact.own.then(|| sessions.get(&fact.op).cloned()).flatten(),
                 op: fact.op,
                 account: fact.account,
                 own: fact.own,

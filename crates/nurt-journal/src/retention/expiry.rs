@@ -1371,13 +1371,20 @@ mod tests {
             plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
             [OpId(1), OpId(2), OpId(3)]
         );
-        assert_eq!(store.live("/home"), [1, 2, 3, 4, 5], "the plan releases nothing");
+        assert_eq!(
+            store.live("/home"),
+            [1, 2, 3, 4, 5],
+            "the plan releases nothing"
+        );
         let outcome = purge_store(&store, &request).unwrap();
         assert_eq!(
             plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
             outcome.released
         );
-        assert_eq!(plan.iter().map(|facts| facts.bytes).sum::<u64>(), outcome.bytes);
+        assert_eq!(
+            plan.iter().map(|facts| facts.bytes).sum::<u64>(),
+            outcome.bytes
+        );
         let error = purge_plan_store(
             &store,
             &PurgeRequest {

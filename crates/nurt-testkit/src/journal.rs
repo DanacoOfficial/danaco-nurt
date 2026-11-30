@@ -61,9 +61,10 @@ use nurt_contracts::journal::{
     CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, JournalState,
     JournalStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
-    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, RollbackReport,
-    ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec,
-    Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace, VolumeState, VolumeStatus,
+    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
+    RollbackReport, ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace,
+    VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 

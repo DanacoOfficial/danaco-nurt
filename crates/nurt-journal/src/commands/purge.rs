@@ -118,7 +118,10 @@ struct Described {
 
 fn tally(entries: &[&PurgeCandidate]) -> Value {
     let mut fields = Fields::new();
-    fields.insert("entries".to_owned(), records::number(records::count(entries.len())));
+    fields.insert(
+        "entries".to_owned(),
+        records::number(records::count(entries.len())),
+    );
     let bytes = entries
         .iter()
         .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
@@ -134,7 +137,10 @@ fn sample(entry: &PurgeCandidate, current: Option<&SessionId>) -> Value {
         Value::Instant(Instant::saturating_from_wall(entry.time)),
     );
     fields.insert("files".to_owned(), records::number(entry.files));
-    fields.insert("bytes".to_owned(), Value::Size(Size::from_bytes(entry.bytes)));
+    fields.insert(
+        "bytes".to_owned(),
+        Value::Size(Size::from_bytes(entry.bytes)),
+    );
     fields.insert(
         "owner".to_owned(),
         Value::Text(Owner::of(entry, current).key().to_owned()),
@@ -156,7 +162,10 @@ fn describe(entries: &[PurgeCandidate], current: Option<&SessionId>) -> Describe
     let bytes = entries
         .iter()
         .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
-    fields.insert("entries".to_owned(), records::number(records::count(entries.len())));
+    fields.insert(
+        "entries".to_owned(),
+        records::number(records::count(entries.len())),
+    );
     fields.insert("bytes".to_owned(), Value::Size(Size::from_bytes(bytes)));
     let ops: Vec<OpId> = entries.iter().map(|entry| entry.op).collect();
     if let (Some(first), Some(last)) = (entries.first(), entries.last()) {
@@ -411,14 +420,13 @@ mod tests {
         let planned = plan(&Purge, &args, &ctx).unwrap();
 
         let record = &planned.preview[0];
-        assert_eq!(
-            record.get("targets"),
-            Some(&Value::Int(3)),
-            "{record:?}"
-        );
+        assert_eq!(record.get("targets"), Some(&Value::Int(3)), "{record:?}");
         let after = record.get("after").unwrap();
         assert_eq!(int(after.get("entries")), 3);
-        assert_eq!((int(after.get("first_op")), int(after.get("last_op"))), (1, 3));
+        assert_eq!(
+            (int(after.get("first_op")), int(after.get("last_op"))),
+            (1, 3)
+        );
         assert!(matches!(after.get("oldest"), Some(Value::Instant(_))));
         assert!(matches!(after.get("bytes"), Some(Value::Size(size)) if size.bytes() > 0));
         let owners = after.get("by_owner").unwrap();
@@ -432,7 +440,11 @@ mod tests {
         assert!(matches!(oldest, Value::List(items) if items.len() == 3));
         assert_eq!(
             after.get("cannot_be_undone"),
-            Some(&Value::List(vec![Value::Int(1), Value::Int(2), Value::Int(3)]))
+            Some(&Value::List(vec![
+                Value::Int(1),
+                Value::Int(2),
+                Value::Int(3)
+            ]))
         );
 
         let marker = &planned.irreversible[0];
@@ -450,14 +462,24 @@ mod tests {
         let env = Env::new();
         two_sessions(&env);
         let ctx = env.ctx(NAME);
-        let args = call(NAME, &[("id", Value::List(vec![Value::Int(2), Value::Int(3)]))]);
+        let args = call(
+            NAME,
+            &[("id", Value::List(vec![Value::Int(2), Value::Int(3)]))],
+        );
         let preview = plan(&Purge, &args, &ctx).unwrap().preview[0]
             .get("after")
             .unwrap()
             .clone();
         let done = apply(&env, &Purge, &args, &ctx).unwrap();
         let after = done.records[0].get("after").unwrap();
-        for key in ["entries", "first_op", "last_op", "by_owner", "by_session", "by_account"] {
+        for key in [
+            "entries",
+            "first_op",
+            "last_op",
+            "by_owner",
+            "by_session",
+            "by_account",
+        ] {
             assert_eq!(after.get(key), preview.get(key), "{key}");
         }
         assert_eq!(
