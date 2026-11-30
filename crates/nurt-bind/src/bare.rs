@@ -95,7 +95,7 @@ pub(crate) fn quote_path_places(
 
 /// End of the path whose token ends at `end`. The lexer stops a path at
 /// `[`, `(` and `{`; in a place of type `path` the path continues through a
-/// bracket group closed before whitespace (`/home/u/f[1].txt`) and ends at
+/// bracket group closed before whitespace (`/home/user/f[1].txt`) and ends at
 /// whitespace, `|`, a quote, a comma, a semicolon or an unmatched bracket.
 fn path_end(text: &str, end: usize) -> usize {
     let mut open: Vec<char> = Vec::new();
@@ -358,8 +358,8 @@ mod tests {
             Some("info \"/tmp/a*.txt\"")
         );
         assert_eq!(
-            quoted_places("info /home/u/f[1].txt").as_deref(),
-            Some("info \"/home/u/f[1].txt\"")
+            quoted_places("info /home/user/f[1].txt").as_deref(),
+            Some("info \"/home/user/f[1].txt\"")
         );
     }
 
