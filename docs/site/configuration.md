@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Documents Configuration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Configuration
 
@@ -25,6 +25,10 @@ The format is `nurt-config/1`. The complete list of keys with types and defaults
 | Windows | `%PROGRAMDATA%\Nurt\nurt.toml` | `%APPDATA%\Nurt\nurt.toml` | `%LOCALAPPDATA%\Nurt\` |
 
 A project may contain `.nurt.toml`.
+
+## Recipes
+
+Programs saved with the command `recipe` are kept in two files: `recipes.toml` in the directory of the user file of the configuration, for the account, and `.nurt.recipes.toml` in the project, which is meant to be committed with it. A name is looked up in the project first and then in the account. The files are written by `recipe save` and `recipe remove`, which the journal can undo, and can be read and edited by a person; the format `nurt-recipes/1` is in the [specification](../../spec/recipes.md). A recipe of a project comes with a repository and runs under the checks of any program: `recipe show` prints it before `recipe run` runs it.
 
 ## Precedence
 
@@ -52,6 +56,7 @@ Later levels override earlier ones:
 | `journal.enabled` | `NURT_JOURNAL` | `true` | journal of changes |
 | `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | operations kept |
 | `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | age of the operations kept |
+| `journal.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | time limit of `run`; `0s` is no limit |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |
 | `output.color` | `NURT_COLOR` | `"auto"` | colors for a person |

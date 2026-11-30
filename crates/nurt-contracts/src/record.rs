@@ -2880,6 +2880,9 @@ record_struct! {
         replacements: Option<u64>,
         /// Rows inserted, updated or deleted by SQL statements.
         rows_changed: Option<u64>,
+        /// Journal operations of the session that changed the file; present
+        /// only in the result of `session.changes`.
+        operations: Option<u64>,
         /// Notes about the change, for example `crlf_preserved`.
         flags: Option<Vec<String>>,
         /// Similarity of a rename in percent.
@@ -4112,6 +4115,10 @@ record_struct! {
         /// Hash of the repository state (`HEAD`, merge state, index tree and
         /// targets) for the `expect_state` parameter of a later call.
         state_token: Option<String>,
+        /// Command that continues the work after this operation.
+        next_step: Option<String>,
+        /// Number of paths that still have conflicts after the operation.
+        conflicts_left: Option<u64>,
     }
 }
 
@@ -4767,6 +4774,28 @@ record_struct! {
         ours: Option<String>,
         /// Object identifier of the other side.
         theirs: Option<String>,
+        /// Conflicting hunks of the file with their sides; present when
+        /// `git.resolve` lists a file whose conflict markers can be read.
+        hunks: Option<Vec<GitConflictHunk>>,
+    }
+}
+
+object_struct! {
+    /// One conflicting hunk of a file with conflict markers, with the content
+    /// of each side.
+    GitConflictHunk {
+        /// Number of the hunk among the conflicts of the file, from 1.
+        number: u64,
+        /// Line of the opening marker, from 1.
+        start: u64,
+        /// Line of the closing marker, from 1.
+        end: u64,
+        /// Content of the current side.
+        ours: String,
+        /// Content of the other side.
+        theirs: String,
+        /// Content of the common ancestor; present when the markers carry it.
+        base: Option<String>,
     }
 }
 

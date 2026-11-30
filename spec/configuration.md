@@ -30,6 +30,9 @@ configuration.
 | Windows | `%PROGRAMDATA%\Nurt\nurt.toml` | `%APPDATA%\Nurt\nurt.toml` | `%LOCALAPPDATA%\Nurt\` |
 
 A project file is named `.nurt.toml` and lies in the project directory. The
+recipes saved by the command `recipe` are not configuration: they are kept in
+`recipes.toml` in the directory of the user file and in `.nurt.recipes.toml`
+of the project, in the format of [`recipes.md`](recipes.md). The
 variable `NURT_CONFIG` names one more file. An application that embeds the
 library may pass a configuration in JSON when it opens the engine
 (`nurt_engine_open`); it is applied at the level of the `NURT_CONFIG` file,
@@ -231,6 +234,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `journal.floor.max_ops` | step limit | none | lowest step limit (section 4) |
 | `journal.floor.max_age` | age limit | none | lowest age limit (section 4) |
 | `journal.pin_max_age` | duration | `24h` | default duration of `journal.pin` |
+| `journal.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `journal.max_ops` and `journal.max_age` |
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
 | `journal.count_undo_as_op` | boolean | `true` | an undo counts as a step |
 | `journal.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |

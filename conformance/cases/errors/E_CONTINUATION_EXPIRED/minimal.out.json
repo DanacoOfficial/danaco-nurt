@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "error E_CONTINUATION_EXPIRED  stage 2  conformance case",
-  "markdown": "### next failed\n\n**error E_CONTINUATION_EXPIRED stage 2 conformance case**",
-  "compact": "report kind=next status=failed\nerror code=E_CONTINUATION_EXPIRED stage=2 message=\"conformance case\""
+  "text": "ERROR next · E_CONTINUATION_EXPIRED\nerror E_CONTINUATION_EXPIRED  stage 2  conformance case",
+  "markdown": "ERROR next · E_CONTINUATION_EXPIRED\n\n**error E_CONTINUATION_EXPIRED stage 2 conformance case**",
+  "compact": "ERROR next · E_CONTINUATION_EXPIRED\nreport kind=next status=failed\nerror code=E_CONTINUATION_EXPIRED stage=2 message=\"conformance case\""
 }

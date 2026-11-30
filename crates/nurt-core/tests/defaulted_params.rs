@@ -57,7 +57,7 @@ fn a_changing_program_reports_the_default_that_decides_its_effect() {
         [DefaultedParam {
             command: "write".to_owned(),
             param: "mode".to_owned(),
-            value: "create".to_owned(),
+            value: "auto".to_owned(),
         }]
     );
 

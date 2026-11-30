@@ -18,11 +18,12 @@
 //! arguments, and `break` and `continue` stay inside a loop.
 
 use nurt_contracts::ast::{
-    Arg, BinOp, Expr, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp,
+    Arg, BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp,
 };
 use nurt_contracts::bound::{
     BoundArg, BoundBranch, BoundCall, BoundDefine, BoundEach, BoundExpr, BoundJump, BoundLimit,
-    BoundParam, BoundParams, BoundRepeat, BoundStatement, BoundSteps, BoundWhen, BoundWhile, Phase,
+    BoundParam, BoundParams, BoundRepeat, BoundStage, BoundStatement, BoundSteps, BoundWhen,
+    BoundWhile, Phase,
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::spec::{ParamType, ScalarType};
@@ -60,6 +61,29 @@ struct LoopOptions {
     every_ms: Option<u64>,
     limit: Option<BoundLimit>,
     until: Option<BoundExpr>,
+}
+
+/// Name of the command that checks the steps of a block or a script.
+const VERIFY: &str = "verify";
+
+/// Whether the statement is a `verify` that stands alone: a pipeline of one
+/// stage, the stage `verify`. At the end of a `steps` block or of a script it
+/// checks all the steps before it.
+pub(crate) fn is_verify_statement(statement: &Statement) -> bool {
+    match statement {
+        Statement::Pipeline(pipeline) => {
+            pipeline.stages.is_empty()
+                && matches!(&pipeline.head, Head::Stage(stage) if stage.name == VERIFY)
+        }
+        _ => false,
+    }
+}
+
+fn statement_span(statement: &Statement) -> Option<Span> {
+    match statement {
+        Statement::Pipeline(pipeline) => pipeline.span,
+        _ => None,
+    }
 }
 
 impl Binder<'_> {
@@ -172,13 +196,7 @@ impl Binder<'_> {
                     BoundStatement::Continue(bound)
                 })
             }
-            Statement::Steps(construct) => {
-                let body = self.block(index, &construct.body, &[], false)?;
-                Ok(BoundStatement::Steps(BoundSteps {
-                    body,
-                    span: construct.span,
-                }))
-            }
+            Statement::Steps(construct) => self.steps(index, &construct.body, construct.span),
             Statement::Define(construct) => {
                 if self.nesting > 0 {
                     return Err(BindError::new(
@@ -250,6 +268,102 @@ impl Binder<'_> {
             }
             _ => Err(unsupported("statement")),
         }
+    }
+
+    /// Binds a `steps` block. A `verify` statement that ends the block is
+    /// the check of the whole block: it is bound as the `verify` stage of
+    /// the block, not as a step.
+    pub(crate) fn steps(
+        &mut self,
+        index: usize,
+        body: &[Statement],
+        span: Option<Span>,
+    ) -> Result<BoundStatement, BindError> {
+        let (steps, verify) = match body.split_last() {
+            Some((last, rest)) if is_verify_statement(last) => (rest, Some(last)),
+            _ => (body, None),
+        };
+        if let Some(statement) = verify
+            && steps.is_empty()
+        {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "`verify` ends a `steps` block that has at least one step before it",
+            )
+            .at(statement_span(statement))
+            .help("verify"));
+        }
+        if let Some(statement) = verify
+            && self.nesting > 0
+        {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "`verify` ends a `steps` block or a script at the top of the program, not a block inside another construct",
+            )
+            .at(statement_span(statement))
+            .help("verify"));
+        }
+        let bound = self.block(index, steps, &[], false)?;
+        let verify = match verify {
+            Some(Statement::Pipeline(pipeline)) => Some(self.block_verify(pipeline)?),
+            _ => None,
+        };
+        Ok(BoundStatement::Steps(BoundSteps {
+            body: bound,
+            verify,
+            span,
+        }))
+    }
+
+    /// Binds the `verify` statement that ends a block or a script. It reads
+    /// the effect of every step before it.
+    fn block_verify(&mut self, pipeline: &Pipeline) -> Result<BoundStage, BindError> {
+        let Head::Stage(stage) = &pipeline.head else {
+            return Err(unsupported("verify statement"));
+        };
+        let mut bound = self.command(stage, &Flow::Open)?;
+        match (bound.pop(), bound.is_empty()) {
+            (Some(mut verify), true) => {
+                verify.stage.phase = Phase::Verify;
+                Ok(verify.stage)
+            }
+            _ => Err(unsupported("verify statement")),
+        }
+    }
+
+    /// Binds the statements of a script that ends with a `verify` statement
+    /// as one `steps` block: the statements after the leading `params` and
+    /// `define` statements are the steps, so that all of them stand or fall
+    /// together. `None` when the script does not end with such a `verify`.
+    pub(crate) fn script_steps(
+        &mut self,
+        statements: &[Statement],
+    ) -> Option<Result<Vec<BoundStatement>, BindError>> {
+        let last = statements.last()?;
+        if !is_verify_statement(last) {
+            return None;
+        }
+        let head = statements
+            .iter()
+            .take_while(|statement| matches!(statement, Statement::Params(_) | Statement::Define(_)))
+            .count();
+        if statements.len() - head < 2 {
+            return None;
+        }
+        Some(self.script_block(statements, head))
+    }
+
+    fn script_block(
+        &mut self,
+        statements: &[Statement],
+        head: usize,
+    ) -> Result<Vec<BoundStatement>, BindError> {
+        let mut bound = Vec::with_capacity(head + 1);
+        for (index, statement) in statements.iter().take(head).enumerate() {
+            bound.push(self.statement(index, statement)?);
+        }
+        bound.push(self.steps(head, &statements[head..], None)?);
+        Ok(bound)
     }
 
     /// Binds the statements of a block in a scope of their own: names

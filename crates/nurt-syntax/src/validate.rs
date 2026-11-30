@@ -585,7 +585,18 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
         }
         BoundStatement::Steps(construct) => {
             place.object(construct.span.as_ref())?;
-            bound_block(&place.member("body"), &construct.body)
+            bound_block(&place.member("body"), &construct.body)?;
+            match &construct.verify {
+                Some(verify) => {
+                    let at = place.member("verify");
+                    bound_stage(&at, verify)?;
+                    at.member("phase").ensure(
+                        verify.phase == Phase::Verify && verify.name == "verify",
+                        "the stage that ends a `steps` block is `verify` with the phase `verify`",
+                    )
+                }
+                None => Ok(()),
+            }
         }
         BoundStatement::Define(construct) => {
             place.object(construct.span.as_ref())?;

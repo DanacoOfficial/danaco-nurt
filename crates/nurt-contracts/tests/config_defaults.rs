@@ -89,6 +89,7 @@ fn journal_storage_defaults() {
     assert_eq!(journal.floor.max_ops, None);
     assert_eq!(journal.floor.max_age, None);
     assert_eq!(journal.pin_max_age, DurationSetting::from_secs(24 * 3600));
+    assert_eq!(journal.session_idle, DurationSetting::from_secs(4 * 3600));
     assert_eq!(journal.overwrite, OverwriteStrategy::Exchange);
     assert_eq!(journal.history_keep, 1000);
     assert_eq!(journal.dir_name, ".nurt-journal");

@@ -15,8 +15,7 @@
 use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
-    Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Report, ReportStatus, Summary,
-    Targets, Timing,
+    Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Summary, Targets, Timing,
 };
 use nurt_contracts::value::{Record, Value};
 
@@ -129,41 +128,43 @@ pub(crate) fn json_array(items: &[String]) -> String {
     serde_json::to_string(items).unwrap_or_default()
 }
 
+/// Whether a character separates the parts of a path.
+fn is_separator(character: char) -> bool {
+    character == '/' || character == '\\'
+}
+
+/// Writes a path relative to the directory `base` of the call when it lies
+/// under it; the directory itself is `.`. A path outside `base`, and any path
+/// when the call gave no `base`, stays as it is. The records keep their
+/// absolute paths.
+pub(crate) fn relative_to<'a>(path: &'a str, base: Option<&str>) -> &'a str {
+    let Some(base) = base.map(|base| base.trim_end_matches(is_separator)) else {
+        return path;
+    };
+    if base.is_empty() {
+        return path;
+    }
+    if path == base {
+        return ".";
+    }
+    match path.strip_prefix(base) {
+        Some(rest) if rest.starts_with(is_separator) => {
+            let rest = rest.trim_start_matches(is_separator);
+            if rest.is_empty() { "." } else { rest }
+        }
+        _ => path,
+    }
+}
+
+/// Whether a path lies under the directory `base`, or is that directory.
+pub(crate) fn lies_under(path: &str, base: Option<&str>) -> bool {
+    base.is_some() && relative_to(path, base) != path
+}
+
 /// Shortens a hash such as `sha256:1a2b3c4d5e` to its first digits.
 pub(crate) fn short_hash(hash: &str) -> &str {
     let digest = hash.split_once(':').map_or(hash, |(_, rest)| rest);
     digest.get(..HASH_DIGITS).unwrap_or(digest)
-}
-
-/// Writes the header line without the colors: `op 18  replace  ok`.
-pub(crate) fn header_parts(report: &Report) -> Vec<String> {
-    let mut parts = Vec::new();
-    if report.status == ReportStatus::Planned {
-        parts.push(format!("preview {}", report.kind));
-        parts.push("(nothing changed)".to_owned());
-        return parts;
-    }
-    if let Some(op) = report.op {
-        parts.push(format!("op {op}"));
-    }
-    parts.push(report.kind.clone());
-    parts.push(report.status.to_string());
-    if report.bulk.is_some() {
-        parts.push("(bulk)".to_owned());
-    }
-    if report.elevated {
-        let mut elevated = String::from("elevated");
-        if let Some(backend) = &report.backend {
-            elevated.push(' ');
-            elevated.push_str(backend);
-        }
-        if let Some(user) = &report.as_user {
-            elevated.push_str(" as ");
-            elevated.push_str(user);
-        }
-        parts.push(elevated);
-    }
-    parts
 }
 
 /// Writes the parts of the `targets` line.
@@ -212,7 +213,7 @@ fn summary_parts(summary: &Summary) -> Vec<String> {
 
 /// Writes the counts of files by kind of change; used when the summary has
 /// no other quantity to show.
-fn count_parts(summary: &Summary) -> Vec<String> {
+pub(crate) fn count_parts(summary: &Summary) -> Vec<String> {
     let counts = [
         ("created", summary.files_created),
         ("modified", summary.files_modified),

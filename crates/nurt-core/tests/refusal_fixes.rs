@@ -54,7 +54,10 @@ fn an_existing_target_offers_overwrite_and_append() {
     let file = temp.path().join("a.txt");
     std::fs::write(&file, "old").unwrap();
     let engine = engine(temp.path(), "");
-    let report = run(&engine, &format!("write {} \"new\"", quoted(&file)));
+    let report = run(
+        &engine,
+        &format!("write {} \"new\" mode: create", quoted(&file)),
+    );
     assert_eq!(report.status, ReportStatus::Failed, "{report:?}");
     let error = report.error.unwrap();
     assert_eq!(error.code(), ErrorCode::Exists);

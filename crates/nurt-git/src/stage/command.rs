@@ -205,7 +205,7 @@ fn count(plan: &StagePlan, select: impl Fn(ChangeKind) -> bool) -> u64 {
 
 /// Path of `text` relative to the working tree `root`, `/`-separated; an
 /// absolute path must lie inside the working tree.
-fn relative_path(root: &Path, text: &str) -> Result<BString> {
+pub(crate) fn relative_path(root: &Path, text: &str) -> Result<BString> {
     let path = Path::new(text);
     if !path.is_absolute() {
         return Ok(BString::from(text));

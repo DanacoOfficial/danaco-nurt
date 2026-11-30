@@ -735,6 +735,14 @@
                     ]
                   }
                 }
+              },
+              {
+                "name": "allow_incomplete",
+                "value": {
+                  "t": "bool",
+                  "v": false
+                },
+                "default": true
               }
             ]
           }

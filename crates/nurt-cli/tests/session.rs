@@ -159,7 +159,15 @@ fn program_with_a_language_error_exits_nonzero_and_names_the_fix() {
     let outcome = call(&["remvoe", "\"/tmp/a\""]);
     assert_eq!(outcome.code, exit::FAILURE);
     assert!(outcome.out.contains("E_UNKNOWN_COMMAND"));
-    assert!(outcome.out.starts_with("error E_UNKNOWN_COMMAND"));
+    assert!(outcome.out.starts_with("ERROR "), "{}", outcome.out);
+    assert!(
+        outcome
+            .out
+            .lines()
+            .any(|line| line.starts_with("error E_UNKNOWN_COMMAND")),
+        "{}",
+        outcome.out
+    );
 }
 
 #[test]

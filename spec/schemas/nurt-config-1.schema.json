@@ -233,6 +233,11 @@
           "$ref": "#/$defs/DurationSetting",
           "default": "1d"
         },
+        "session_idle": {
+          "description": "Key `journal.session_idle`: time without an operation of a session after\nwhich the session counts as ended. The entries of a session that has not\nended are kept whatever their number and age (`max_ops`, `max_age`);\nthe entries of an ended session expire by the limits. The size budget and\nthe need for free space apply to every entry. Default `4h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "4h"
+        },
         "overwrite": {
           "description": "Key `journal.overwrite`, variable `NURT_JOURNAL_OVERWRITE`: keeping\noverwritten files (`exchange` or `clone_or_copy`). Default `exchange`.",
           "$ref": "#/$defs/OverwriteStrategy",
@@ -1849,6 +1854,7 @@
           "max_age": null
         },
         "pin_max_age": "1d",
+        "session_idle": "4h",
         "overwrite": "exchange",
         "count_undo_as_op": true,
         "history_keep": 1000,
