@@ -635,6 +635,10 @@ impl JournalStore for Journal {
         history::history(&self.ctx, query)
     }
 
+    fn newest_op(&self) -> Result<Option<OpId>> {
+        history::newest_op(&self.ctx)
+    }
+
     fn details(&self, op: OpId) -> Result<OperationDetails> {
         history::details(&self.ctx, op)
     }
