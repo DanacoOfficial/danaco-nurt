@@ -57,8 +57,10 @@ The remote instance does not correct the tree again, so the program that runs is
 | `job.started` | `id`, `label`, `command` (list of strings), `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream` (`stdout`, `stderr`), `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
+| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `summary` |
 | `log` | `level`, `message`, `source` |
+
+`summary` of `job.finished` is optional and holds the verdict of the job in one line: the identifier, the final job state (`exited`, `failed`, `stopped`, `timed_out`, `stalled`, `limit` or `lost`), the exit code (`exit 101`) or, for a job ended by a signal, the signal (`signal kill`), and, when the output of a recognised tool was found, the tool with its numbers of errors and warnings. The parts are separated by ` · `, for example `j3 failed · exit 101 · cargo 3 errors, 1 warnings` or `j4 exited · exit 0`. A client that shows the end of a background job shows this line instead of reading the job; `id` and `output_file` locate the job and its output file. The field is absent from events of earlier versions, so a client must accept events without it.
 
 A notification in the stream of `nurt serve`:
 

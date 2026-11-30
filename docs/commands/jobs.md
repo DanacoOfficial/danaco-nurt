@@ -50,8 +50,13 @@ without a label, so `select label` works on any list of jobs.
 
 With `id` the command returns one job record, filled according to `view`:
 
-* `status`: the state, the elapsed time and the last 5 lines of each output
-  stream;
+* `status`: the verdict and the output, within a budget of characters. For a
+  finished job the record holds `state`, `exit_code`, the errors and warnings
+  of a recognised tool in `diagnostics`, `digest` after a success, and the
+  end of the output as the run showed it: `head`, `tail`, `show` and
+  `max_bytes` of the run apply, and `head` and `tail` of this call replace
+  them. For a running job the record holds its state and the last 5 lines of
+  each output stream;
 * `output`: the complete lines written after the cursor `since`, or the whole
   output without `since`; `output_cursor` of the result is the cursor for the
   next read. `stream`, `head`, `tail`, `filter`, `context` and `dedupe`
@@ -64,6 +69,10 @@ With `id` the command returns one job record, filled according to `view`:
 
 `wait` blocks the call until the job ends or the duration elapses, whichever
 is first; the job record is then returned as it is.
+
+The record of a job that ended carries the same `diagnostics` and `digest` as
+the `exec` record of a run that was waited for, so the number of errors of a
+background build is read from the job without reading its output.
 
 A job whose supervising process ended without finishing it has the state
 `lost`: its program may still run, but nothing records its output or
@@ -95,6 +104,34 @@ as one target with a change of the action `state`, `path` `job:<id>`, and
 `stopped`. The report of `jobs "j7" |> stop` therefore says `targets 1` and
 does not say `nothing_matched`.
 
+Waiting for several jobs. Without `id`, `wait` waits for the jobs of the
+session that were running when the call started; `state` narrows them.
+`until` says what ends the wait:
+
+* `any_finished`: one of the jobs ends. This is the default when `wait` is
+  given;
+* `all_finished`: every one of the jobs ends;
+* `output`: a line of the output of one of the jobs matches the regular
+  expression `match`, which `until: output` requires. The lines written before
+  the call count. The record of each job with a match holds the first 3
+  matching lines in `stdout`.
+
+`until` without `wait` waits up to `run.max_wait`; `wait: 0s` checks once and
+does not wait. A `wait` above `run.max_wait` (default `10m`) is shortened to
+it. The result is the jobs that ended, one `job` record each with `state`,
+`exit_code` and `diagnostics`, and a header with `until`, `waited`, `finished`
+and `running`. When the limit ends the wait before the condition holds, the
+result is not an error: the header has `timed_out_wait: true` and a `note`,
+and the records also list the jobs that still run. A call with nothing to wait
+for returns at once with a note. `until` and `match` are refused with `id`
+(`E_INVALID_VALUE`); `match` without `until: output` is refused with
+`E_INVALID_VALUE` and `until: output` without `match` with
+`E_MISSING_PARAM`.
+
+The records of jobs that another session started, listed with
+`all_sessions: true`, do not name their output files: a result names only the
+files of the jobs of the session that reads it.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |
@@ -105,7 +142,9 @@ does not say `nothing_matched`.
 | `tail` | `int` | none | Number of last output lines returned. |
 | `stream` | `enum(both\|stdout\|stderr)` | `both` | Output stream to read. |
 | `since` | `text` | none | Cursor of an earlier read; only newer output is returned. |
-| `wait` | `duration` | `0s` | Time to wait for the job to finish. |
+| `wait` | `duration` | `0s` | Time to wait for the job to finish; without id, for the jobs of until, up to run.max_wait. |
+| `until` | `enum(any_finished\|all_finished\|output)` | any_finished when wait is given; without id only | Condition that ends the wait for the running jobs: one ended, all ended, or an output line that matches. |
+| `match` | `regex` | none | Pattern of the output line to wait for with until: output. |
 | `view` | `enum(status\|output\|result)` | `status` | State, output, or final result of the job. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
@@ -159,6 +198,25 @@ Wait up to one minute for job `j7` and return its final record.
 jobs "j7" view: result wait: 60s
 ```
 
+Wait for the first of the running jobs to end; the result is one record per
+job that ended.
+
+```nurt example
+jobs wait: 10m
+```
+
+Wait until every running job has ended.
+
+```nurt example
+jobs until: all_finished wait: 30m
+```
+
+Wait until a background server prints that it is ready.
+
+```nurt example
+jobs until: output match: /listening on port \d+/ wait: 2m
+```
+
 Remove all jobs that exited with code 0, together with their output.
 
 ```nurt example
@@ -171,6 +229,8 @@ jobs state: exited |> remove
 |---|---|---|
 | `E_UNKNOWN_JOB` | No job has the identifier. | Use one of the identifiers in `candidates`. |
 | `E_UNKNOWN_JOB` | The job belongs to another session. | Add `all_sessions: true`. |
+| `E_INVALID_VALUE` | `match` without `until: output`, or `until` with `id`. | Add `until: output`, or remove the parameter. |
+| `E_MISSING_PARAM` | `until: output` without `match`. | Add `match` with the pattern of the line. |
 | `E_JOB_STATE` | `view: result` on a job that still runs. | Add `wait:` or read `view: status`. |
 | `E_JOB_STATE` | `remove` on a job that is running or suspended. | End the job with `stop`, then remove it. |
 | `E_CONFIG` | The engine has no state directory. | Configure the state directory of the engine. |

@@ -65,7 +65,7 @@ pub(crate) fn with_elapsed(job: &Job, now: WallTime) -> Job {
 }
 
 /// Completes the record of a job with the finished run.
-pub(crate) fn finish_job(job: &mut Job, result: &RunResult) {
+pub(crate) fn finish_job(job: &mut Job, request: &RunRequest, result: &RunResult) {
     let end = &result.end;
     let output = &result.output;
     job.state = final_state(end);
@@ -86,6 +86,32 @@ pub(crate) fn finish_job(job: &mut Job, result: &RunResult) {
     job.op = result.op;
     job.changes = Some(result.track.changes.clone());
     job.suspended_total = Some(duration_value(end.suspended_total));
+    job.diagnostics = output
+        .diagnostics
+        .clone()
+        .filter(|found| !found.first.is_empty());
+    job.digest = digest(request, result);
+}
+
+/// One line with the verdict of a job: identifier, state, exit code or
+/// signal and, for a recognised tool, its numbers of errors and warnings.
+///
+/// The line is the same in the `summary` of the `job.finished` event and in
+/// the list returned by `jobs` with a condition to wait for.
+pub(crate) fn verdict(job: &Job) -> String {
+    let mut parts = vec![format!("{} {}", job.id, job.state.as_str())];
+    if let Some(code) = job.exit_code {
+        parts.push(format!("exit {code}"));
+    } else if let Some(signal) = job.signal {
+        parts.push(format!("signal {}", signal.as_str()));
+    }
+    if let Some(found) = &job.diagnostics {
+        parts.push(format!(
+            "{} {} errors, {} warnings",
+            found.tool, found.errors, found.warnings
+        ));
+    }
+    parts.join(" · ")
 }
 
 /// Execution record of a finished run, with paths in the canonical form of
@@ -145,6 +171,9 @@ pub(crate) fn exec_record(request: &RunRequest, result: &RunResult, platform: Pl
             .clone()
             .filter(|found| !found.first.is_empty()),
         digest: digest(request, result),
+        attempts: None,
+        retried: None,
+        retry_of: request.retry_of.clone(),
     }
 }
 

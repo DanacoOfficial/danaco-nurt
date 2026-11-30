@@ -17,10 +17,10 @@ use std::time::Duration;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::{Batch, Exec, KilledBy, Launcher, LimitHit};
-use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::value::{self, Instant, Size};
 
-use crate::iface::{ProcessEnd, RunRequest, RunResult};
+use crate::iface::{OutputView, ProcessEnd, RunRequest, RunResult};
 use crate::jobs::{end_notes, exec_record};
 use crate::spawn::{Platform, record_path};
 
@@ -186,14 +186,26 @@ pub(super) fn exit_note(code: i64) -> Option<NotableEntry> {
 }
 
 /// Notes of one run: the exit code, the input, the output and the change
-/// detection.
-pub(super) fn notes(result: &RunResult) -> Vec<NotableEntry> {
-    exit_note(exit_code(&result.end))
+/// detection. A run with `quiet_on_success` that exited with 0 carries no
+/// note of informational severity.
+pub(super) fn notes(result: &RunResult, view: &OutputView) -> Vec<NotableEntry> {
+    let mut notes: Vec<NotableEntry> = exit_note(exit_code(&result.end))
         .into_iter()
         .chain(end_notes(result))
         .chain(result.output.notes.iter().cloned())
         .chain(result.track.notes.iter().cloned())
-        .collect()
+        .collect();
+    quiet_on_success(&mut notes, view, exit_code(&result.end));
+    notes
+}
+
+/// Removes the notes of informational severity (`detection_scope`,
+/// `ignored`, …) from the notes of a run that asked for `quiet_on_success`
+/// and exited with 0; a note of any higher severity stays.
+pub(super) fn quiet_on_success(notes: &mut Vec<NotableEntry>, view: &OutputView, exit_code: i64) {
+    if view.quiet_on_success && exit_code == 0 {
+        notes.retain(|note| note.severity > Severity::Info);
+    }
 }
 
 /// Error of a run the console ended because of a limit or cancellation; the
