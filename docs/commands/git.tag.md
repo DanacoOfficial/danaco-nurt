@@ -25,11 +25,19 @@ git.tag <repo> [name: value]...
 
 ## Description
 
-Without `name` and `delete` the command lists the tags in the order of
+`action` selects the operation: `list` (the default), `create` or `delete`;
+`name` is the tag to create or to delete. Without `action`, the previous forms
+still select it: `name` alone creates a tag, and `delete: "x"` deletes one, as
+`action: delete name: "x"` does. A call that gives both forms is accepted when
+they mean the same and fails with `E_ARG` and the problem `param_conflict` when
+they select different actions or name different tags. `action: list` with
+`name` or `delete` also fails with `param_conflict`.
+
+With `action: list` the command lists the tags in the order of
 `git tag --list`. An annotated tag reports its tagger, time, message and the
 object it points to; a lightweight tag reports only its target.
 
-`name` creates `refs/tags/<name>` at `revision`. Without `message` the tag is
+`action: create` (or `name` alone) creates `refs/tags/<name>` at `revision`. Without `message` the tag is
 lightweight. With `message` an annotated tag object is written first; the
 message is cleaned as `git tag -m` cleans it (trailing white space removed,
 runs of blank lines collapsed, leading and trailing blank lines removed, one
@@ -49,7 +57,7 @@ made in the process, and `gpg.ssh.program` and similar keys are not run. A
 signed tag needs a message; a tag without a message stays lightweight and
 unsigned.
 
-`delete` removes the tag reference, from its loose file and from
+`action: delete` removes the tag reference, from its loose file and from
 `packed-refs`; the tag object stays in the object database.
 
 A reflog of a tag is written only when `core.logAllRefUpdates` is `always`,
@@ -60,11 +68,12 @@ with the message `tag: tagging <id> (<subject>, <date>)` of `git tag`.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `repo` | `path` | required | Repository or path inside it. |
-| `name` | `text` | none | Name of a tag to create. |
+| `action` | `enum(list\|create\|delete)` | `list` | Operation on tags; without action, name creates a tag and the previous form delete deletes one. |
+| `name` | `text` | none | Name of the tag to create, or to delete with action: delete. |
 | `revision` | `text` | `"HEAD"` | Revision the new tag points to. |
 | `message` | `text` | none | Message of an annotated tag. |
 | `sign` | `bool` | the setting tag.gpgSign of the repository configuration | Create a signed annotated tag with the signing key of the repository configuration. |
-| `delete` | `text` | none | Tag to delete. |
+| `delete` | `text` | none | Previous form of action: delete with name; tag to delete. |
 
 ## Input and output
 
@@ -85,8 +94,9 @@ with the message `tag: tagging <id> (<subject>, <date>)` of `git tag`.
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|
-| `name` | `local` | `reversible` | Applies when name is given; creates the tag. |
-| `delete` | `local` | `reversible` | Applies when delete is given. |
+| `create` | `local` | `reversible` | Applies with action: create. |
+| `name` | `local` | `reversible` | Applies when name is given without action; creates the tag. |
+| `delete` | `local` | `reversible` | Applies with action: delete, or with the previous form delete. |
 
 ## Examples
 
@@ -118,7 +128,19 @@ Create a signed annotated tag.
 git.tag "/home/user/repo" name: "v1.3.1" message: "Release 1.3.1" sign: true
 ```
 
+Create a tag with an explicit action.
+
+```nurt example
+git.tag "/home/user/repo" action: create name: "build-418"
+```
+
 Delete a tag.
+
+```nurt example
+git.tag "/home/user/repo" action: delete name: "build-417"
+```
+
+The previous form of the same deletion, which is still accepted.
 
 ```nurt example
 git.tag "/home/user/repo" delete: "build-417"
@@ -128,13 +150,13 @@ git.tag "/home/user/repo" delete: "build-417"
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_GIT_REF` | The name is invalid (`invalid_name`), the tag exists (`exists`) or does not exist (`missing`). | `git.tag "/home/user/repo" delete: "v1.3.0"` |
+| `E_GIT_REF` | The name is invalid (`invalid_name`), the tag exists (`exists`) or does not exist (`missing`). | `git.tag "/home/user/repo" action: delete name: "v1.3.0"` |
 | `E_GIT_REVISION` | `revision` cannot be resolved. | `git.log "/home/user/repo"` |
 | `E_GIT_SIGN` | The tag is signed and no key is available (`signer_unavailable`), or signing fails. | Configure `user.signingKey`, or pass `sign: false` |
-| `E_MISSING_PARAM` | `sign: true` without `message` (`missing_message`). | Add `message` |
+| `E_MISSING_PARAM` | `sign: true` without `message` (`missing_message`), or `action: create` or `delete` without `name` (`missing_name`). | Add `message` or `name` |
 | `E_GIT_LOCKED` | A reference lock exists. | Wait for the other process or remove the stale lock |
 | `E_STALE` | A reference changed between planning and writing. | Run the command again |
-| `E_ARG` | `name` and `delete` are both given (`param_conflict`). | Pass one of them |
+| `E_ARG` | `name` and `delete` are both given without `action`, or `action` contradicts `name` or `delete` (`param_conflict`). | Pass `action` with `name` |
 
 ## Related
 
