@@ -324,10 +324,12 @@ impl RebaseSummary {
                 .map(|path| quote(path))
                 .collect::<Vec<_>>()
                 .join(", ");
-            error = error.with_fix(format!(
-                "git.stage {} action: add paths: [{list}]",
-                quote(repo)
-            ));
+            error = error
+                .with_fix(format!("git.resolve {} action: list", quote(repo)))
+                .with_fix(format!(
+                    "git.stage {} action: add paths: [{list}]",
+                    quote(repo)
+                ));
         }
         if let Some(step) = self.step {
             error = error.with_detail(

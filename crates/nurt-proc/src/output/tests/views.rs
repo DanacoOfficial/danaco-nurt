@@ -18,7 +18,7 @@ use nurt_contracts::report::Notable;
 use nurt_contracts::stage::OutputStream;
 
 use super::{Bench, numbered, view};
-use crate::iface::{OutputView, ShowMode};
+use crate::iface::{DedupeMode, OutputView, ShowMode};
 
 fn shown(head: u64, tail: u64, omitted_lines: u64, filtered: u64) -> Option<OutputShown> {
     Some(OutputShown {
@@ -229,7 +229,7 @@ fn output_dedupe_collapses_consecutive_repeats() {
     let bench = Bench::new();
     let store = bench.finished("dedupe", b"x\nx\nx\ny\n\n\ny\n", b"");
     let dedupe = OutputView {
-        dedupe: true,
+        dedupe: DedupeMode::Identical,
         ..view()
     };
     let out = store.render(&dedupe, Some(0)).unwrap();
@@ -237,6 +237,63 @@ fn output_dedupe_collapses_consecutive_repeats() {
     assert_eq!(out.shown.stdout, shown(5, 0, 0, 2));
     let plain = store.render(&view(), Some(0)).unwrap();
     assert_eq!(plain.stdout, "x\nx\nx\ny\n\n\ny");
+}
+
+fn dedupe_view(mode: DedupeMode) -> OutputView {
+    OutputView {
+        dedupe: mode,
+        ..view()
+    }
+}
+
+#[test]
+fn identical_mode_keeps_lines_that_differ_only_in_numbers() {
+    let bench = Bench::new();
+    let store = bench.finished("numbers-kept", b"item 1\nitem 2\nitem 3\nother\n", b"");
+    let out = store
+        .render(&dedupe_view(DedupeMode::Identical), Some(0))
+        .unwrap();
+    assert_eq!(out.stdout, "item 1\nitem 2\nitem 3\nother");
+    let levels = bench.finished("levels", b"l1\nl2\nl3\nl4\n", b"");
+    let out = levels
+        .render(&dedupe_view(DedupeMode::Identical), Some(0))
+        .unwrap();
+    assert_eq!(out.stdout, "l1\nl2\nl3\nl4");
+}
+
+#[test]
+fn numbers_mode_shows_the_first_and_the_last_line_and_the_count() {
+    let bench = Bench::new();
+    let store = bench.finished("numbers-group", b"item 1\nitem 2\nitem 3\nother\n", b"");
+    let out = store
+        .render(&dedupe_view(DedupeMode::Numbers), Some(0))
+        .unwrap();
+    assert_eq!(out.stdout, "item 1 \u{2026} item 3 (\u{d7}3)\nother");
+    let levels = bench.finished("levels-group", b"l1\nl2\nl3\nl4\n", b"");
+    let out = levels
+        .render(&dedupe_view(DedupeMode::Numbers), Some(0))
+        .unwrap();
+    assert_eq!(out.stdout, "l1 \u{2026} l4 (\u{d7}4)");
+}
+
+#[test]
+fn numbers_mode_writes_identical_groups_with_the_count_only() {
+    let bench = Bench::new();
+    let store = bench.finished("numbers-same", b"x 1\nx 1\nx 1\ny\n", b"");
+    let out = store
+        .render(&dedupe_view(DedupeMode::Numbers), Some(0))
+        .unwrap();
+    assert_eq!(out.stdout, "x 1 (\u{d7}3)\ny");
+}
+
+#[test]
+fn off_mode_passes_every_line() {
+    let bench = Bench::new();
+    let store = bench.finished("off", b"x\nx\nitem 1\nitem 2\n", b"");
+    let out = store
+        .render(&dedupe_view(DedupeMode::Off), Some(0))
+        .unwrap();
+    assert_eq!(out.stdout, "x\nx\nitem 1\nitem 2");
 }
 
 #[test]

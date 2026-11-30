@@ -1331,7 +1331,9 @@ impl Engine {
                 self.run_program(run)
             })
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
-        let (report, pipelines) = report;
+        let (mut report, pipelines) = report;
+        self.add_refusal_fix(&mut report, &compiled, request, &prepared);
+        report.defaulted = self.defaulted_params(&compiled.bound);
         self.finish_with(
             report,
             &prepared,
@@ -1506,6 +1508,7 @@ impl Engine {
         };
         let mut env = base
             .with_extension(Arc::clone(&self.inner.read_cache))
+            .with_extension(Arc::new(nurt_verify::job_finishers()))
             .with_config(Arc::new(prepared.config.config().clone()))
             .with_options(Arc::new(prepared.options.clone()))
             .with_services(Arc::clone(&self.inner.services))
@@ -1514,6 +1517,7 @@ impl Engine {
         if let Some(access) = &self.inner.registry_access {
             env = env.with_extension(Arc::clone(access));
         }
+        env = env.with_extension(Arc::new(project_roots(prepared)));
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),
@@ -1590,6 +1594,15 @@ impl Engine {
                 &self.inner.elevation,
                 config.privilege.allowed,
             ));
+        }
+        if report.error.as_ref().is_some_and(|error| {
+            error.code() == ErrorCode::ApprovalRequired && error.fix.is_empty()
+        }) && let Some(text) = program.and_then(|program| program.text.as_deref())
+            && let Some(error) = report.error.take()
+        {
+            // The program is the same; the approval is the call option
+            // `approve: true`, named in `details.approve`.
+            report.error = Some(error.with_fix(text));
         }
         if !prepared.options.preview() {
             self.keep_inverse(&mut report);
@@ -1920,13 +1933,20 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
-        self.inner
+        match self
+            .inner
             .frontend
             .compile(text, variant, &request_config(prepared))
-            .map_err(|mut error| {
+        {
+            Ok(compiled) => Ok(compiled),
+            Err(mut error) => {
+                if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
+                    return Ok(compiled);
+                }
                 self.offer(&mut error, prepared);
-                error
-            })
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn bind(
@@ -2114,6 +2134,29 @@ impl Engine {
     }
 }
 
+/// Directories that the engine trusts as the project of a request: the
+/// directory of the project file that applies, and the `scope.base` and the
+/// `scope.project_roots` that no project file set. A project file comes from a
+/// repository, so what it sets does not widen the free zone of the rule of
+/// the zones of risk.
+fn project_roots(prepared: &Prepared) -> nurt_exec::ProjectRoots {
+    use nurt_contracts::config::ConfigLevel;
+
+    let loaded = &prepared.config;
+    let scope = &loaded.config().scope;
+    let mut roots: Vec<String> = Vec::new();
+    if let Some(project) = loaded.project() {
+        roots.push(project.dir.to_string_lossy().into_owned());
+    }
+    if loaded.source("scope.base") != ConfigLevel::Project {
+        roots.extend(scope.base.iter().cloned());
+    }
+    if loaded.source("scope.project_roots") != ConfigLevel::Project {
+        roots.extend(scope.project_roots.iter().cloned());
+    }
+    nurt_exec::ProjectRoots::new(roots)
+}
+
 /// Configuration that binds the program of a request.
 ///
 /// The call parameter `base` of the request replaces `scope.base` of the
@@ -2139,6 +2182,7 @@ fn effective_options(
 ) -> RequestOptions {
     RequestOptions {
         preview: Some(options.preview()),
+        approve: options.approve,
         base: options.base.clone().or_else(|| config.scope.base.clone()),
         limit: Some(options.limit()),
         fields: options.fields.clone(),

@@ -72,7 +72,11 @@ const PATH_KEYS: &[&str] = &[
 ];
 
 /// Keys whose value is a list of paths that must be absolute.
-const PATH_LIST_KEYS: &[&str] = &["scope.project_roots", "scope.trusted_projects"];
+const PATH_LIST_KEYS: &[&str] = &[
+    "scope.project_roots",
+    "scope.trusted_projects",
+    "scope.free_dirs",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum FileSet {

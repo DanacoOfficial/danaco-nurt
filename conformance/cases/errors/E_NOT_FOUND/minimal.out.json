@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "error E_NOT_FOUND  stage 2  conformance case",
-  "markdown": "### replace failed\n\n**error E_NOT_FOUND stage 2 conformance case**",
-  "compact": "report kind=replace status=failed\nerror code=E_NOT_FOUND stage=2 message=\"conformance case\""
+  "text": "ERROR replace · E_NOT_FOUND\nerror E_NOT_FOUND  stage 2  conformance case",
+  "markdown": "ERROR replace · E_NOT_FOUND\n\n**error E_NOT_FOUND stage 2 conformance case**",
+  "compact": "ERROR replace · E_NOT_FOUND\nreport kind=replace status=failed\nerror code=E_NOT_FOUND stage=2 message=\"conformance case\""
 }

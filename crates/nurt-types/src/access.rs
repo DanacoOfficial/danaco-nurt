@@ -32,7 +32,8 @@ pub fn field_names(value: &Value) -> Vec<&str> {
 
 /// Value of one path segment of `value`.
 ///
-/// * record: the field; a missing field is `E_UNKNOWN_FIELD`;
+/// * record: the field, or the cell of its `cells` field when it has no such
+///   field; a missing field is `E_UNKNOWN_FIELD`;
 /// * map: the entry; a missing key gives `null`, because maps have no fixed
 ///   keys;
 /// * list: a segment of decimal digits is an index (`null` past the end);
@@ -61,10 +62,13 @@ pub fn field_names(value: &Value) -> Vec<&str> {
 pub fn get_field(value: &Value, name: &str) -> Result<Value> {
     match value {
         Value::Null => Ok(Value::Null),
-        Value::Record(record) => record
-            .get(name)
-            .cloned()
-            .ok_or_else(|| unknown_field(name, Some(record.kind.as_str()), record.field_names())),
+        Value::Record(record) => record.lookup(name).cloned().ok_or_else(|| {
+            unknown_field(
+                name,
+                Some(record.kind.as_str()),
+                record.lookup_names().into_iter(),
+            )
+        }),
         Value::Map(map) => Ok(map.get(name).cloned().unwrap_or(Value::Null)),
         Value::List(items) => list_field(items, name),
         other => Err(type_error(

@@ -544,6 +544,7 @@ Background job.
 | `killed_by` | enum(timeout\|idle\|limit\|stop\|cancel) | no | Who ended the process. |
 | `finished` | instant | no | End time. |
 | `progress` | object [`Progress`](#progress) | no | Last progress. |
+| `progress_line` | text | no | Progress of a running verification job as one line with its times, for example `running · 41/118 tests · elapsed 12s · est. 30s`; absent for other jobs and after the end. |
 | `stdout` | text | no | Standard output, when requested. |
 | `stderr` | text | no | Standard error, when requested. |
 | `stdout_bytes` | int | no | Bytes of standard output. |
@@ -1131,6 +1132,8 @@ Effect of an operation on a repository.
 | `checkpoint` | text | no | Checkpoint created by the operation. |
 | `checkpoint_before` | text | no | Checkpoint saved before a restore or a switch. |
 | `state_token` | text | no | Hash of the repository state for the `expect_state` parameter of a later call. |
+| `next_step` | text | no | Command that continues the work after this operation. |
+| `conflicts_left` | int | no | Number of paths that still have conflicts after the operation. |
 
 #### GitCounts
 
@@ -1534,6 +1537,18 @@ Conflict left by a merge.
 | `base` | text | no | Object identifier of the base. |
 | `ours` | text | no | Object identifier of the current side. |
 | `theirs` | text | no | Object identifier of the other side. |
+| `hunks` | list<object [`GitConflictHunk`](#gitconflicthunk)> | no | Conflicting hunks of the file with their sides; present when `git.resolve` lists a file whose conflict markers can be read. |
+
+#### GitConflictHunk
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `number` | int | yes | Number of the hunk among the conflicts of the file, from 1. |
+| `start` | int | yes | Line of the opening marker, from 1. |
+| `end` | int | yes | Line of the closing marker, from 1. |
+| `ours` | text | yes | Content of the current side. |
+| `theirs` | text | yes | Content of the other side. |
+| `base` | text | no | Content of the common ancestor; present when the markers carry it. |
 
 ### git_trash_entry
 
@@ -1679,7 +1694,13 @@ Progress of a run.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `percent` | number | no | Percentage, when the output shows one. |
-| `line` | text | yes | Last progress line. |
+| `line` | text | yes | Last progress line. For a verification command (`test.run`, `analyze.check`, `analyze.format`, `project.check`) the line holds the counts without times, for example `41/118 tests`, so that it does not age while the job runs. |
+| `done` | int | no | Units finished (tests, checks or steps), for a verification command. |
+| `total` | int | no | Units in all, when known. |
+| `passed` | int | no | Tests that passed, for a test run. |
+| `failed` | int | no | Tests that failed, for a test run. |
+| `estimate` | duration | no | Estimated total time of the run, from the history of earlier runs. |
+| `begun` | instant | no | Start of the whole command when the program of the job is one step of it (`project.check`); the elapsed time shown with the line counts from it, not from the start of the job. |
 
 ### Batch
 

@@ -211,6 +211,9 @@ impl Binder<'_> {
         match cast {
             Err(Cast::Mismatch) => match self.typed_literal(expr, scalar, place) {
                 Some(corrected) => Ok(corrected?),
+                None if scalar == ScalarType::Text => {
+                    self.bare_word_as_text(expr).ok_or(Cast::Mismatch)
+                }
                 None => Err(Cast::Mismatch),
             },
             other => other,

@@ -272,6 +272,67 @@ impl FromStr for ReportStatus {
     }
 }
 
+/// Verdict of a result: the one word that opens its text and the field
+/// `verdict` of its JSON.
+///
+/// The verdict is computed from the report alone: `error` when the answer
+/// carries an error or a run did not succeed, `decision` when the result is a
+/// plan or a refusal that waits for an approval or a choice, and `ok` in every
+/// other case. The words are written the same in every language of the text.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_contracts::report::Verdict;
+///
+/// assert_eq!(Verdict::Decision.as_str(), "DECISION");
+/// assert_eq!("ERROR".parse::<Verdict>(), Ok(Verdict::Error));
+/// assert_eq!(serde_json::to_string(&Verdict::Ok).unwrap(), "\"OK\"");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+pub enum Verdict {
+    /// The program finished and nothing waits for the caller.
+    #[serde(rename = "OK")]
+    Ok,
+    /// The answer carries an error, or a run did not succeed.
+    #[serde(rename = "ERROR")]
+    Error,
+    /// The result is a plan or a refusal that waits for an approval or a
+    /// choice.
+    #[serde(rename = "DECISION")]
+    Decision,
+}
+
+impl Verdict {
+    /// Every verdict, in declaration order.
+    pub const ALL: &'static [Self] = &[Self::Ok, Self::Error, Self::Decision];
+
+    /// Returns the word of the verdict, as written in the first line of the
+    /// text and in JSON.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "OK",
+            Self::Error => "ERROR",
+            Self::Decision => "DECISION",
+        }
+    }
+}
+
+impl fmt::Display for Verdict {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for Verdict {
+    type Err = UnknownCode;
+
+    fn from_str(code: &str) -> Result<Self, Self::Err> {
+        parse_code(Self::ALL, Self::as_str, "Verdict", code)
+    }
+}
+
 /// Importance of an unusual effect, in increasing order of importance.
 ///
 /// # Examples
@@ -559,6 +620,10 @@ pub enum Notable {
     /// A program ran a script given in its arguments, for example `bash -c`
     /// or `python -c`; the effects of the script are not classified.
     OpaqueScript,
+    /// The free space of the volume of a target falls below the threshold
+    /// `space.warn_below` after the write; `path` names the first target on
+    /// the volume and `detail` the numbers.
+    LowSpace,
 }
 
 impl Notable {
@@ -662,6 +727,7 @@ impl Notable {
         Self::LimitReached,
         Self::InteractiveProgram,
         Self::OpaqueScript,
+        Self::LowSpace,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -766,6 +832,7 @@ impl Notable {
             Self::LimitReached => "limit_reached",
             Self::InteractiveProgram => "interactive_program",
             Self::OpaqueScript => "opaque_script",
+            Self::LowSpace => "low_space",
         }
     }
 
@@ -810,7 +877,8 @@ impl Notable {
             | Self::TlsVerificationDisabled
             | Self::PushStatusUnknown
             | Self::HostKeyUnverified
-            | Self::CredentialsInUrl => Severity::Warning,
+            | Self::CredentialsInUrl
+            | Self::LowSpace => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
             | Self::TargetCountHigh
@@ -1113,6 +1181,17 @@ pub struct TextPosition {
     pub length: Option<u32>,
 }
 
+/// A parameter of a changing command that took the default of the catalog.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DefaultedParam {
+    /// Command whose parameter was not given.
+    pub command: String,
+    /// Name of the parameter.
+    pub param: String,
+    /// Value the parameter took, as text.
+    pub value: String,
+}
+
 /// A correction applied to the program text before it ran.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Correction {
@@ -1395,6 +1474,10 @@ pub struct Report {
     pub nurt: String,
     /// Outcome of the program.
     pub status: ReportStatus,
+    /// Verdict of the result: `OK`, `ERROR` or `DECISION`; the first word of
+    /// the text of the result. Set when the report is reduced for a response.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<Verdict>,
     /// Kind of operation: the name of the changing command, or of the source
     /// command of a reading program (for example `replace`, `remove`, `run`,
     /// `find`).
@@ -1434,6 +1517,11 @@ pub struct Report {
     /// Corrections applied to the program text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub corrections: Vec<Correction>,
+    /// Parameters of changing commands that the program did not give and
+    /// that took the default of the catalog, when the default decides the
+    /// effect (`write` without `mode` creates and never replaces).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defaulted: Vec<DefaultedParam>,
     /// Targets enumerated by the program.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub targets: Option<Targets>,
@@ -1578,6 +1666,7 @@ impl Report {
         Self {
             nurt: REPORT_VERSION.to_owned(),
             status,
+            verdict: None,
             kind: kind.into(),
             op: None,
             elevated: false,
@@ -1588,6 +1677,7 @@ impl Report {
             ast_hash: None,
             result_file: None,
             corrections: Vec::new(),
+            defaulted: Vec::new(),
             targets: None,
             summary: None,
             changes: Vec::new(),

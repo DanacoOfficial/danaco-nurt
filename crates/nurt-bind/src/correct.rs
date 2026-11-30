@@ -762,6 +762,31 @@ impl<'a> Binder<'a> {
         }
     }
 
+    /// Reads a bare word written in a place of type text as the text of its
+    /// characters (`L25`); `None` for any other expression or when
+    /// correction is off. The class of the rule lets the policy run a
+    /// program that only reads and answer `E_AMBIGUOUS` with the corrected
+    /// program for a program that changes something.
+    pub(crate) fn bare_word_as_text(&mut self, expr: &Expr) -> Option<BoundExpr> {
+        self.active()?;
+        let Expr::Ident { v, span } = expr else {
+            return None;
+        };
+        let correction = Correction::new(
+            Rule::L25.rule_id(),
+            Rule::L25.class(),
+            v.clone(),
+            quoted(v),
+            CorrectionKind::Text,
+        );
+        let change = Change::Expr(Expr::Text {
+            v: v.clone(),
+            span: None,
+        });
+        self.record(Applied::new(correction, *span, change));
+        Some(BoundExpr::Text { v: v.clone() })
+    }
+
     /// Returns the path written as a regular expression in a path place
     /// (`L22`), as the text of the path.
     pub(crate) fn regex_as_path(&self, v: &str, flags: &str) -> Option<String> {
