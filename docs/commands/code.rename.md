@@ -97,7 +97,10 @@ compared with the errors before the change; a new error restores every file
 and fails with `E_ROLLED_BACK`. With `check_references`, occurrences of the
 old name left in code, comments, strings, documentation, configuration and
 file names are reported as `references_left`; occurrences left in code of the
-same language family are also reported as `rename_incomplete`.
+same language family are also reported as `rename_incomplete`. The search
+leaves out the files that the ignore files of the project exclude and the
+directories of version control, dependencies and builds (`.git`,
+`node_modules`, `venv`, `target`, `build`, `dist`).
 
 ## Parameters
 

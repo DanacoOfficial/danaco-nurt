@@ -43,7 +43,7 @@ use nurt_contracts::record::{
 };
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 use nurt_contracts::services::{
-    CodeService, IssueSeverity, LanguageId, SpanClass, TextPosition, WalkSpec,
+    CodeService, ExcludePreset, IssueSeverity, LanguageId, SpanClass, TextPosition, WalkSpec,
 };
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -64,7 +64,16 @@ const MAX_CHANGED_FILES: usize = 500;
 /// Number of locations quoted in the detail of a notable effect.
 const SAMPLE: usize = 5;
 /// Directories never searched for occurrences.
-const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "__pycache__", "venv", ".venv"];
+const SKIPPED_DIRS: &[&str] = &[
+    ".git",
+    "node_modules",
+    "__pycache__",
+    "venv",
+    ".venv",
+    "target",
+    "build",
+    "dist",
+];
 /// Largest part of a file that cannot be read as text which is searched for
 /// the old name, in bytes.
 const UNREADABLE_SCAN_MAX: u64 = 64 * 1024 * 1024;
@@ -1548,7 +1557,9 @@ fn candidates(ctx: &ExecCtx, roots: &[PathBuf], file: &FsPath) -> Result<Candida
             continue;
         }
         if let Some(files) = ctx.files() {
-            match files.walk(&WalkSpec::source_tree(root.clone())) {
+            let mut spec = WalkSpec::source_tree(root.clone());
+            spec.exclude_presets.push(ExcludePreset::Build);
+            match files.walk(&spec) {
                 Ok(entries) => {
                     for entry in entries {
                         ctx.checkpoint()?;
