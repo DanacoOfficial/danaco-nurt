@@ -1422,7 +1422,10 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         ensure_state_dirs(&who, &["jobs"]).unwrap();
-        assert_eq!(std::fs::metadata(state.join("jobs")).unwrap().uid(), ACCOUNT);
+        assert_eq!(
+            std::fs::metadata(state.join("jobs")).unwrap().uid(),
+            ACCOUNT
+        );
         let written = state.join("jobs/j1");
         std::fs::write(&written, b"{}").unwrap();
         let outside = dir.path().join("outside");

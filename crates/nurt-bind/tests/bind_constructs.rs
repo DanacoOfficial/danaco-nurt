@@ -64,7 +64,10 @@ fn a_verify_that_ends_a_steps_block_or_a_script_checks_all_the_steps() {
             panic!("a steps block: {text}");
         };
         assert_eq!(steps.body.len(), 2, "{text}");
-        let verify = steps.verify.as_ref().expect("the verify stage of the block");
+        let verify = steps
+            .verify
+            .as_ref()
+            .expect("the verify stage of the block");
         assert_eq!(verify.name, "verify", "{text}");
         assert_eq!(verify.phase, Phase::Verify, "{text}");
         validate_bound(&document).unwrap_or_else(|error| panic!("{text}\n{error:?}"));

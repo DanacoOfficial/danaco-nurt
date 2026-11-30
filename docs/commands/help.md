@@ -75,9 +75,9 @@ exists in Polish is answered in Polish throughout: the overview, `syntax`,
 `lists`. Any other topic (a command, a group, a guide, an error code,
 `commands` or a search) has no Polish text of its descriptions, parameters,
 examples and guides, so the whole answer is English, labels and headings
-included, and it starts with one Polish line, `Ten temat jest dostępny tylko po
-angielsku.`; a JSON answer carries the same text in the member `notice` and
-`en` in the member `language`. Command names, parameters, record fields and
+included, and it starts with one Polish line that says that the topic is
+available in English only; a JSON answer carries the same text in the member
+`notice` and `en` in the member `language`. Command names, parameters, record fields and
 error codes are the same in both languages. `describe` follows `language: pl`
 for its fixed texts.
 
