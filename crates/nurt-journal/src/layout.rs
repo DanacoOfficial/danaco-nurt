@@ -6,7 +6,7 @@
 // Responsibility:   On-disk layout of a volume journal.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! On-disk layout of a volume journal.
@@ -45,6 +45,11 @@
 //! from before the marker is created until the marker is removed; the
 //! operating system releases it when the process ends. Recovery touches a
 //! non-terminal entry only after it obtained this lock.
+//!
+//! The reclaim of an entry removes its lock file. A lock file that belongs to
+//! no entry (no `ops/<N>`, `ops/<N>.tmp`, `reap/<N>` and no `pending/<N>`),
+//! older than ten minutes and held by no process is removed by the expiry pass
+//! and by `journal.purge`.
 
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsResult};
 use nurt_contracts::journal::{OpId, TargetIndex};

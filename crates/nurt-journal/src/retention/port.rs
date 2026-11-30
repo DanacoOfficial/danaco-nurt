@@ -6,7 +6,7 @@
 // Responsibility:   Access of retention to the journal store.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Access of retention to the journal store.
@@ -170,6 +170,19 @@ pub(crate) trait RetentionStore {
     ///
     /// Returns `E_IO` when the lock cannot be taken in time.
     fn lock_entry(&self, volume: &AbsPath, op: OpId) -> Result<Box<dyn FileLock>>;
+
+    /// Removes the lock files of the journal of `volume` that belong to no
+    /// entry and that no process holds, examining at most `limit` of them.
+    /// Returns the number of files removed. The default implementation keeps
+    /// no lock files and removes none.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_NOT_FOUND` for a volume without an active journal and
+    /// `E_IO` when a journal directory cannot be listed.
+    fn discard_orphan_locks(&self, _volume: &AbsPath, _limit: usize) -> Result<usize> {
+        Ok(0)
+    }
 
     /// Renames `ops/<N>` to `reap/<N>` in one operation and records the
     /// state `expiring` with `reason`.
