@@ -420,6 +420,29 @@ fn completeness_check_reports_references_left_in_comments_and_docs() {
 }
 
 #[test]
+fn completeness_check_does_not_scan_build_directories() {
+    let fixture = fixture();
+    write(&fixture.a, "def total(values):\n    return sum(values)\n");
+    for directory in ["target", "build", "dist"] {
+        write(
+            &fixture.root.join(directory).join("generated.md"),
+            "Use total.\n",
+        );
+    }
+    let ctx = context(Config::default());
+    let log = log();
+    let outcome = execute(
+        &CodeRename::new(None),
+        &rename_args(&fixture.a, &[syntax()]),
+        StageInput::none(),
+        &ctx,
+        &log,
+    )
+    .unwrap();
+    assert!(!outcome.notable.contains(&Notable::ReferencesLeft));
+}
+
+#[test]
 fn include_comments_renames_occurrences_in_comments_only() {
     let fixture = fixture();
     write(

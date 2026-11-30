@@ -345,7 +345,10 @@ impl CodeSymbols {
         };
         let mut found = Vec::new();
         for root in &options.roots {
-            let scope = SemanticScope::new(project_dir(ctx, root));
+            // The server is chosen by `language` when the call gives it: a
+            // directory has no file name to choose it by.
+            let mut scope = SemanticScope::new(project_dir(ctx, root));
+            scope.language.clone_from(&options.language);
             for query in &queries {
                 let answer =
                     shared::ask(self.semantic.as_deref(), options.source, ctx, |provider| {
