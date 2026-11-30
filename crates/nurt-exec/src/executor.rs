@@ -583,7 +583,7 @@ impl<'e> Execution<'e> {
         let applied = clock.time(ExecStep::Apply, || {
             self.apply(pipeline, effect_stage, &effect, &state, effect_index, plan)
         });
-        let applied = match applied {
+        let mut applied = match applied {
             Ok(applied) => applied,
             Err(error) => {
                 outcome.effect = Some(report);
@@ -597,6 +597,14 @@ impl<'e> Execution<'e> {
             planned_changes,
             self.ctx.options().diff_context(),
         );
+        if let Some(error) = applied.stopped.take() {
+            // The effect changed the world and stopped, for example a merge
+            // on conflicts: the operation is committed and listed in the
+            // report, so `undo` reverts it, and the error tells where it
+            // stopped.
+            outcome.effect = Some(report);
+            return outcome.fail(error);
+        }
         self.after_effect(
             stages,
             &state,
