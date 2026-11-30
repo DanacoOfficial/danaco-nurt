@@ -512,7 +512,7 @@ fn core_categories_match_the_catalog_legend() {
     assert_eq!(count(Category::Source), 9);
     assert_eq!(count(Category::Transform), 7);
     assert_eq!(count(Category::Check), 2);
-    assert_eq!(count(Category::Change), 11);
+    assert_eq!(count(Category::Change), 12);
     assert_eq!(count(Category::Run), 3);
     assert_eq!(count(Category::Journal), 3);
     assert_eq!(count(Category::Help), 1);

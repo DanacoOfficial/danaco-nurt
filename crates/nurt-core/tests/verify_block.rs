@@ -180,7 +180,9 @@ fn a_failed_check_restores_every_file_and_returns_the_cause_and_the_difference()
     let restored = error.details["restored"].as_array().unwrap();
     assert!(!restored.is_empty(), "{:?}", error.details);
     let diff = &error.details["diff"];
-    let text = diff["text"].as_str().expect("the difference of the changes");
+    let text = diff["text"]
+        .as_str()
+        .expect("the difference of the changes");
     assert!(text.contains(&world.at("a.txt")), "{text}");
     assert!(diff["files"].as_u64().unwrap() >= 3, "{diff}");
 }
@@ -213,7 +215,11 @@ fn a_preview_plans_every_step_and_does_not_run_the_check() {
     let before = world.snapshot();
     let response = world.preview(&world.three_files("not there"));
     assert_eq!(response.report.status, ReportStatus::Planned);
-    assert!(response.report.error.is_none(), "{:?}", response.report.error);
+    assert!(
+        response.report.error.is_none(),
+        "{:?}",
+        response.report.error
+    );
     assert_eq!(world.snapshot(), before, "nothing is written");
     let planned: Vec<&str> = response
         .report
@@ -265,7 +271,10 @@ fn verify_without_a_step_before_it_is_an_error_before_any_change() {
 #[test]
 fn a_default_check_that_did_not_run_rolls_back_and_names_what_is_missing() {
     let world = world();
-    world.put("proj/package.json", "{\"name\": \"proj\", \"version\": \"1.0.0\"}\n");
+    world.put(
+        "proj/package.json",
+        "{\"name\": \"proj\", \"version\": \"1.0.0\"}\n",
+    );
     let before = world.snapshot();
     let response = world.run(&format!(
         "steps {{\n    write \"{a}\" \"console.log(1)\\n\" mode: overwrite\n    write \"{b}\" \"console.log(2)\\n\" mode: overwrite\n    verify\n}}\n",
@@ -284,7 +293,10 @@ fn a_default_check_that_did_not_run_rolls_back_and_names_what_is_missing() {
 #[test]
 fn an_incomplete_check_is_accepted_when_the_call_says_so() {
     let world = world();
-    world.put("proj/package.json", "{\"name\": \"proj\", \"version\": \"1.0.0\"}\n");
+    world.put(
+        "proj/package.json",
+        "{\"name\": \"proj\", \"version\": \"1.0.0\"}\n",
+    );
     let before = world.snapshot();
     let response = world.run(&format!(
         "steps {{\n    write \"{a}\" \"console.log(1)\\n\" mode: overwrite\n    verify allow_incomplete: true\n}}\n",

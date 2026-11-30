@@ -16,8 +16,13 @@
             {
               "name": "path",
               "value": {
-                "t": "path",
-                "v": "/var/log/app"
+                "t": "list",
+                "items": [
+                  {
+                    "t": "path",
+                    "v": "/var/log/app"
+                  }
+                ]
               }
             },
             {

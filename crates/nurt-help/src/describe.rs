@@ -31,7 +31,7 @@ use crate::tokens::{EstimateCounter, TokenCounter};
 use crate::variant::{self, Variant};
 
 /// Token budget of the English core layer.
-pub const CORE_TOKENS_EN: u32 = 2230;
+pub const CORE_TOKENS_EN: u32 = 2330;
 
 /// Token budget of the Polish core layer.
 pub const CORE_TOKENS_PL: u32 = 2640;

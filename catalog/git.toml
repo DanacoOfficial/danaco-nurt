@@ -1299,6 +1299,7 @@ summary = "Side to keep in every hunk of the file, or in the whole file when it 
 [[command.param]]
 name = "hunks"
 type = "map<enum(ours|theirs|both|base)>"
+values = ["ours", "theirs", "both", "base"]
 summary = "Side to keep per hunk, by hunk number, such as {\"1\": \"ours\", \"2\": \"theirs\"}; overrides take."
 
 [[command.param]]

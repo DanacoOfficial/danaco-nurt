@@ -16,8 +16,13 @@
             {
               "name": "path",
               "value": {
-                "t": "path",
-                "v": "/srv/app"
+                "t": "list",
+                "items": [
+                  {
+                    "t": "path",
+                    "v": "/srv/app"
+                  }
+                ]
               }
             },
             {

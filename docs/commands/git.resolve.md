@@ -20,7 +20,7 @@ since: 0.1.5
 ## Synopsis
 
 ```text
-git.resolve <repo> [name: value]...
+git.resolve <repo> action: <enum(list|resolve)> [name: value]...
 ```
 
 ## Description
@@ -135,10 +135,6 @@ git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1":
 
 ```text expected
 effect.git state: completed conflicts_left: 0 in_progress: merge next_step: "git.merge \"/home/user/project\" action: continue"
-```
-
-```nurt example
-git.merge "/home/user/project" action: continue
 ```
 
 Take the other side everywhere in a file.

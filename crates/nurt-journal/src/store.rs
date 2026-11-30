@@ -32,9 +32,9 @@ use nurt_contracts::journal::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason,
     HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome, LimitsRequest,
     MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
-    PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport,
-    RedoRequest, RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark,
-    SessionReason, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
+    PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
+    RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
+    SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 

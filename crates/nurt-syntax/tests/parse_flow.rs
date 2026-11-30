@@ -283,9 +283,8 @@ fn a_verify_statement_ends_a_steps_block_and_a_script() {
         "steps {\n    write \"/a\" \"1\" mode: overwrite\n    verify allow_incomplete: true\n}\n",
     );
     assert_eq!(kinds(&bare), ["steps"]);
-    let script = parse_a(
-        "write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite\nverify\n",
-    );
+    let script =
+        parse_a("write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite\nverify\n");
     assert_eq!(kinds(&script), ["pipeline", "pipeline", "pipeline"]);
     let printed = nurt_syntax::print::try_print(&document, Variant::A).unwrap();
     let again = parse_a(&printed);

@@ -680,9 +680,9 @@ impl<'a> Planner<'a> {
             .find(|arg| arg.name == VERIFY_CHECK && !arg.default)
             .map(|arg| &arg.value);
         match check {
-            Some(BoundExpr::Sub { p }) => self
-                .pipeline(p, Role::Verify, &State::default())
-                .map(Some),
+            Some(BoundExpr::Sub { p }) => {
+                self.pipeline(p, Role::Verify, &State::default()).map(Some)
+            }
             None | Some(BoundExpr::Null) => Ok(None),
             Some(_) => Err(with_span(
                 Error::new(
