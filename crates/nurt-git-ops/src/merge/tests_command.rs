@@ -46,7 +46,15 @@ fn signature() -> gix::actor::Signature {
 
 /// The base files with `changes` applied.
 fn files(changes: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
-    let mut out: BTreeMap<&str, &str> = BASE.iter().copied().collect();
+    files_over(BASE, changes)
+}
+
+/// The files `base` with `changes` applied.
+fn files_over(
+    base: &[(&'static str, &'static str)],
+    changes: &[(&'static str, &'static str)],
+) -> Vec<(&'static str, &'static str)> {
+    let mut out: BTreeMap<&str, &str> = base.iter().copied().collect();
     for (path, content) in changes {
         if *content == GONE {
             out.remove(path);
@@ -70,13 +78,26 @@ impl Repo {
     /// an empty change list keeps the branch at the base. `main` is
     /// checked out.
     fn new(main: &[(&'static str, &'static str)], topic: &[(&'static str, &'static str)]) -> Self {
+        Self::over(BASE, main, topic)
+    }
+
+    /// Like [`Repo::new`], with the base commit holding the files `base`.
+    fn over(
+        base_files: &[(&'static str, &'static str)],
+        main: &[(&'static str, &'static str)],
+        topic: &[(&'static str, &'static str)],
+    ) -> Self {
         let fixture = Fixture::new();
-        let base = fixture.commit(fixture.tree(BASE), &[], "base");
+        let base = fixture.commit(fixture.tree(base_files), &[], "base");
         let side = |changes: &[(&'static str, &'static str)], name: &str| {
             if changes.is_empty() {
                 base
             } else {
-                fixture.commit(fixture.tree(&files(changes)), &[base], name)
+                fixture.commit(
+                    fixture.tree(&files_over(base_files, changes)),
+                    &[base],
+                    name,
+                )
             }
         };
         let main = side(main, "main");
@@ -675,10 +696,22 @@ fn parses_action_and_fast_forward_values() {
     assert_eq!(FastForward::default(), FastForward::Auto);
 }
 
+/// The base of [`two_hunks`]: the file `f.txt` has nine lines.
+const NINE_LINES: &[(&str, &str)] = &[
+    ("a.txt", "a\n"),
+    ("f.txt", "1\n2\n3\n4\n5\n6\n7\n8\n9\n"),
+    ("u.txt", "u\n"),
+];
+
 /// A repository whose merge of `topic` stops with two conflicting hunks in
-/// `f.txt`, separated by an unchanged line.
+/// `f.txt`, the first and the last line, separated by seven unchanged lines:
+/// changes closer to each other make one hunk.
 fn two_hunks() -> Repo {
-    Repo::new(&[("f.txt", "m1\n2\nm3\n")], &[("f.txt", "t1\n2\nt3\n")])
+    Repo::over(
+        NINE_LINES,
+        &[("f.txt", "m1\n2\n3\n4\n5\n6\n7\n8\nm9\n")],
+        &[("f.txt", "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n")],
+    )
 }
 
 /// Settles `f.txt` of the stopped merge through `git.resolve`, in one journal
@@ -705,10 +738,10 @@ fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
     repo.run(&repo.start("topic")).expect("merge");
     assert_eq!(
         repo.read("f.txt"),
-        "<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> topic\n2\n<<<<<<< HEAD\nm3\n=======\nt3\n>>>>>>> topic\n"
+        "<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> topic\n2\n3\n4\n5\n6\n7\n8\n<<<<<<< HEAD\nm9\n=======\nt9\n>>>>>>> topic\n"
     );
     resolve_f(&repo, None, &[(1, Side::Ours), (2, Side::Theirs)]);
-    assert_eq!(repo.read("f.txt"), "m1\n2\nt3\n");
+    assert_eq!(repo.read("f.txt"), "m1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
     assert!(
         repo.stages("f.txt")
             .iter()
@@ -723,7 +756,7 @@ fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
     assert_eq!(message, "Merge branch 'topic'\n");
     assert_eq!(
         repo.fixture.read(tree, "f.txt").as_deref(),
-        Some("m1\n2\nt3\n")
+        Some("m1\n2\n3\n4\n5\n6\n7\n8\nt9\n")
     );
     assert!(!repo.has_git("MERGE_HEAD"));
 }
@@ -735,7 +768,7 @@ fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
     let before = repo.state();
     let stages = repo.stages("f.txt");
     resolve_f(&repo, Some(Side::Theirs), &[]);
-    assert_eq!(repo.read("f.txt"), "t1\n2\nt3\n");
+    assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
     repo.journal.undo_last();
     assert_eq!(repo.state(), before);
     assert_eq!(repo.stages("f.txt"), stages);
@@ -752,7 +785,7 @@ fn a_partly_resolved_file_stays_unmerged_and_blocks_continue() {
     resolve_f(&repo, None, &[(1, Side::Ours)]);
     assert_eq!(
         repo.read("f.txt"),
-        "m1\n2\n<<<<<<< HEAD\nm3\n=======\nt3\n>>>>>>> topic\n"
+        "m1\n2\n3\n4\n5\n6\n7\n8\n<<<<<<< HEAD\nm9\n=======\nt9\n>>>>>>> topic\n"
     );
     assert_eq!(repo.stages("f.txt").len(), 3);
     let error = repo
