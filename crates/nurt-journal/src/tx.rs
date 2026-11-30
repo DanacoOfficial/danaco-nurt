@@ -2452,13 +2452,15 @@ impl Tx<'_> {
         {
             self.copy_previous(position, &path, &blob_path);
         }
+        // A rollback of a write that stopped half way restores the content
+        // into the file itself, as no room for a copy next to it is known.
+        self.targets[position].record.in_place = true;
         let mut handle = fs.open_in_place(&scope, &path).map_err(as_target)?;
         self.targets[position].changed = true;
         overwrite_in_place(fs, handle.as_mut(), content).map_err(as_target)?;
         handle.sync(Durability::Full).map_err(as_target)?;
         drop(handle);
         let target = &mut self.targets[position];
-        target.record.in_place = true;
         if target.record.before.links.unwrap_or(1) > 1 {
             let notable = JournalNotable::HardlinkSetPreserved {
                 path: target.record.path.clone(),
