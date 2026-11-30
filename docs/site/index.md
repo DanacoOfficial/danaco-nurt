@@ -32,7 +32,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 | [Journal and undo](journal.md) | Recording, undoing and redoing changes |
 | [Configuration](configuration.md) | Files, levels and keys |
 | [Integration](integration.md) | Tool definitions, MCP and libraries |
-| [Commands](../commands/README.md) | One page for each of the 179 commands |
+| [Commands](../commands/README.md) | One page for each of the 180 commands |
 | [Cookbook](../cookbook/README.md) | Programs for common tasks |
 | [Cheat sheets](../cheatsheets/nurt-for-bash-users.md) | Habits of bash and PowerShell and their forms in Nurt |
 | [Specification](../../spec/catalog.md) | Language, catalog, report, journal and configuration |
