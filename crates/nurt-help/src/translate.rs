@@ -129,6 +129,9 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         ErrorCode::Timeout => "osiągnięto limit czasu",
         ErrorCode::Cancelled => "wykonanie zostało anulowane",
         ErrorCode::Limit => "osiągnięto limit zasobu",
+        ErrorCode::Confirm => {
+            "trwałe usunięcie wymaga żetonu z podglądu albo cele zmieniły się po wydaniu żetonu; nic nie zostało usunięte"
+        }
         ErrorCode::StageFailed => "etap zakończył się błędem",
         ErrorCode::RolledBack => "weryfikacja nie powiodła się, a skutek został wycofany",
         ErrorCode::RollbackFailed => {
