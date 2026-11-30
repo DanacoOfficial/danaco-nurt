@@ -33,13 +33,14 @@ use nurt_contracts::stage::{
     BoundArgs, Demand, EffectOutcome, EffectPlan, EffectStage, ExecCtx, ExecStep, InputKinds,
     ReadStage, RecordStream, StageDescriptor, StageImpl, StageInput, StageOutput,
 };
+use nurt_contracts::value::Size;
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_exec::{ExecEnv, Outcome};
 use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
 use nurt_testkit::journal::{JournalCall, RecordingJournal};
-use nurt_testkit::vfs::{VirtualFs, test_path};
+use nurt_testkit::vfs::{VirtualFs, VolumeConfig, test_path};
 
 pub(crate) const ORIGINAL: &[u8] = b"original";
 pub(crate) const SABOTAGED: &[u8] = b"changed by another program";
@@ -384,6 +385,113 @@ impl World {
             .filter(|call| matches!(call, JournalCall::Begin { .. }))
             .count()
     }
+}
+
+impl World {
+    /// World whose only volume holds `capacity` bytes.
+    pub(crate) fn with_capacity(capacity: u64) -> Self {
+        let clock = Arc::new(VirtualClock::new());
+        let config = VolumeConfig {
+            capacity: Some(capacity),
+            ..VolumeConfig::default()
+        };
+        let vfs = Arc::new(VirtualFs::with_root(clock.clone(), config));
+        vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
+        let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+        Self {
+            clock,
+            vfs,
+            journal,
+        }
+    }
+}
+
+/// Name of the effect [`SizedWrite`].
+pub(crate) const SIZED: &str = "mock.sized";
+
+/// Effect that writes `size` bytes into every file of its input and declares
+/// the sizes of its changes: `size_after` is the field `size` of the record,
+/// `size_before` the field `before` when the record has one.
+pub(crate) struct SizedWrite;
+
+struct Writes(Vec<(AbsPath, usize)>);
+
+fn number(record: &Record, field: &str) -> Option<u64> {
+    match record.get(field) {
+        Some(Value::Int(value)) => u64::try_from(*value).ok(),
+        _ => None,
+    }
+}
+
+impl StageImpl for SizedWrite {
+    fn descriptor(&self) -> StageDescriptor {
+        descriptor(SIZED, false, InputKinds::Only(vec![RecordKind::Entry]))
+    }
+
+    fn as_effect(&self) -> Option<&dyn EffectStage> {
+        Some(self)
+    }
+}
+
+impl EffectStage for SizedWrite {
+    fn plan<'a>(
+        &'a self,
+        _args: &'a BoundArgs,
+        input: StageInput<'a>,
+        _ctx: &'a ExecCtx,
+    ) -> Result<EffectPlan> {
+        let mut plan = EffectPlan::new();
+        let mut writes = Vec::new();
+        for item in input.into_records()? {
+            let record = item?;
+            let path = path_of(&record);
+            let size = number(&record, "size").unwrap_or_default();
+            let mut change = Change::new(path.as_str(), ChangeAction::Modify);
+            change.size_after = Some(Size::from_bytes(size));
+            change.size_before = number(&record, "before").map(Size::from_bytes);
+            plan.changes.push(change);
+            writes.push((
+                AbsPath::new(&path)?,
+                usize::try_from(size).unwrap_or_default(),
+            ));
+        }
+        plan.bulk = writes.len() > 1;
+        Ok(plan.with_state(Writes(writes)))
+    }
+
+    fn apply<'a>(
+        &'a self,
+        _args: &'a BoundArgs,
+        mut plan: EffectPlan,
+        tx: &mut dyn MutationTx,
+        _ctx: &'a ExecCtx,
+    ) -> Result<EffectOutcome<'a>> {
+        let Writes(writes) = plan
+            .take_state::<Writes>()
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "the plan has no writes"))?;
+        let ops = writes
+            .into_iter()
+            .map(|(path, size)| FileOp::write(path, vec![b'x'; size]))
+            .collect();
+        apply_ops(tx, ops)?;
+        let effect = Record::new(RecordKind::Effect)
+            .with("status", Value::Enum("ok".to_owned()))
+            .with("kind", Value::Text(SIZED.to_owned()));
+        let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(effect)));
+        outcome.changes = plan.changes;
+        Ok(outcome)
+    }
+}
+
+/// The plan of `Source` followed by [`SizedWrite`].
+pub(crate) fn sized_plan(source: &str) -> Plan {
+    single(pipeline(
+        None,
+        vec![
+            stage(source, Phase::Source, Vec::new()),
+            stage(SIZED, Phase::Mutate, Vec::new()),
+        ],
+    ))
 }
 
 pub(crate) fn registry(mocks: &[&str], stages: Vec<Arc<dyn StageImpl>>) -> Arc<Registry> {
