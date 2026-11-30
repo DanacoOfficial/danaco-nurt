@@ -16,12 +16,11 @@ use std::sync::LazyLock;
 
 use bstr::{BStr, BString, ByteSlice};
 use nurt_contracts::record::{Finding, FindingSeverity, FindingTarget};
-use nurt_contracts::report::{Notable, NotableEntry};
-use nurt_contracts::services::{ReviewRuleProvider, RuleSeverity};
 use nurt_contracts::value::Path as RecordPath;
 use regex::bytes::Regex;
 
 use super::Check;
+use super::builtin::ContentRule;
 use super::collect::Changed;
 use crate::diff::{Hunk, LineKind};
 
@@ -58,64 +57,13 @@ const MARKDOWN_EXTENSIONS: [&str; 2] = ["md", "markdown"];
 static DEBUG: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(DEBUG_PATTERN).expect("valid debug pattern"));
 
-/// A rule of the review rule service with its compiled pattern.
-#[derive(Debug, Clone)]
-pub(crate) struct SecretRule {
-    id: String,
-    pattern: Regex,
-    severity: FindingSeverity,
-    summary: String,
-}
-
-/// Compiles the rules of `provider`; a missing service and invalid patterns
-/// are reported as `source_unavailable` notes.
-pub(crate) fn secret_rules(
-    provider: Option<&dyn ReviewRuleProvider>,
-    notes: &mut Vec<NotableEntry>,
-) -> Vec<SecretRule> {
-    let unavailable = |detail: String| {
-        let mut note = NotableEntry::new(Notable::SourceUnavailable);
-        note.detail = Some(detail);
-        note
-    };
-    let Some(provider) = provider else {
-        notes.push(unavailable(
-            "no review rule service is available, so the `secrets` check had no rules".to_owned(),
-        ));
-        return Vec::new();
-    };
-    let mut rules = Vec::new();
-    for rule in provider.rules() {
-        match Regex::new(&rule.pattern) {
-            Ok(pattern) => rules.push(SecretRule {
-                id: rule.id,
-                pattern,
-                severity: severity_of(rule.severity),
-                summary: rule.summary,
-            }),
-            Err(_) => notes.push(unavailable(format!(
-                "review rule `{}` has an invalid pattern and was not applied",
-                rule.id
-            ))),
-        }
-    }
-    rules
-}
-
-fn severity_of(severity: RuleSeverity) -> FindingSeverity {
-    match severity {
-        RuleSeverity::Error => FindingSeverity::Error,
-        RuleSeverity::Warning => FindingSeverity::Warning,
-        _ => FindingSeverity::Info,
-    }
-}
-
 /// Settings shared by the checks of one review.
 pub(crate) struct Settings<'a> {
     /// Selected checks.
     pub(crate) checks: &'a BTreeSet<Check>,
-    /// Rules of the `secrets` check.
-    pub(crate) secrets: &'a [SecretRule],
+    /// Content rules of the `secrets` and `work_markers` checks: the built-in
+    /// rules and those of the review rule service.
+    pub(crate) content: &'a [ContentRule],
     /// Tracked files of the new side.
     pub(crate) tracked: &'a [BString],
 }
@@ -183,8 +131,10 @@ fn check_file(file: &Changed, settings: &Settings<'_>, out: &mut Vec<(Check, Fin
         return;
     }
     let added = added_lines(file);
-    if enabled(Check::Secrets) {
-        secrets(file, &added, settings.secrets, out);
+    for check in [Check::Secrets, Check::WorkMarkers] {
+        if enabled(check) {
+            content_rules(file, &added, check, settings.content, out);
+        }
     }
     if enabled(Check::ConflictMarkers) {
         conflict_markers(file, &added, out);
@@ -247,34 +197,47 @@ fn large_file(file: &Changed) -> Finding {
     found
 }
 
-fn secrets(
+/// One finding for every rule of `check` that reports an added line, with
+/// the line and, for a secret, the value redacted to its first characters
+/// and its length.
+fn content_rules(
     file: &Changed,
     added: &[AddedLine<'_>],
-    rules: &[SecretRule],
+    check: Check,
+    rules: &[ContentRule],
     out: &mut Vec<(Check, Finding)>,
 ) {
     for line in added {
-        for rule in rules {
-            if rule.pattern.is_match(line.text) {
-                let found = finding(
-                    file,
-                    Check::Secrets,
-                    rule.severity,
-                    &rule.id,
-                    format!("{}; remove the value from the change", rule.summary),
-                );
-                out.push((
-                    Check::Secrets,
-                    at(found, file, line.number, Some(line.hunk)),
-                ));
-            }
+        for rule in rules.iter().filter(|rule| rule.check == check) {
+            let Some(value) = rule.find(line.text) else {
+                continue;
+            };
+            let message = if check == Check::Secrets {
+                format!(
+                    "{} (value {}); remove the value from the change",
+                    rule.summary,
+                    value.display(rule)
+                )
+            } else {
+                format!(
+                    "{} (`{}`); finish the work or move it out of the change",
+                    rule.summary,
+                    value.display(rule)
+                )
+            };
+            let found = finding(file, check, rule.severity, &rule.id, message);
+            out.push((check, at(found, file, line.number, Some(line.hunk))));
         }
     }
 }
 
-/// The marker of a line that starts with seven `<` or `>` and a space.
+/// The marker of a line that starts with seven `<` or `>` followed by a space
+/// or by the end of the line.
 fn conflict_marker(text: &[u8]) -> Option<&str> {
-    if text.get(MARKER_LEN) != Some(&b' ') {
+    if !matches!(text.get(MARKER_LEN), None | Some(b' ' | b'\r')) {
+        return None;
+    }
+    if text.len() < MARKER_LEN {
         return None;
     }
     let head = &text[..MARKER_LEN];
@@ -569,11 +532,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn conflict_markers_need_seven_signs_and_a_space() {
+    fn conflict_markers_need_seven_signs_and_a_space_or_the_end_of_the_line() {
         assert_eq!(conflict_marker(b"<<<<<<< HEAD"), Some("<<<<<<<"));
         assert_eq!(conflict_marker(b">>>>>>> topic"), Some(">>>>>>>"));
+        assert_eq!(conflict_marker(b"<<<<<<<"), Some("<<<<<<<"));
+        assert_eq!(conflict_marker(b">>>>>>>\r"), Some(">>>>>>>"));
+        assert_eq!(conflict_marker(b"<<<<<<<<"), None);
         assert_eq!(conflict_marker(b"======="), None);
-        assert_eq!(conflict_marker(b"<<<<<<<"), None);
         assert_eq!(conflict_marker(b"<<<<<< x"), None);
         assert_eq!(conflict_marker(b"<<<>>>> x"), None);
     }
@@ -643,13 +608,6 @@ mod tests {
         assert_eq!(line_count(b""), 0);
         assert_eq!(line_count(b"a\n"), 1);
         assert_eq!(line_count(b"a\nb"), 2);
-    }
-
-    #[test]
-    fn maps_rule_severities() {
-        assert_eq!(severity_of(RuleSeverity::Error), FindingSeverity::Error);
-        assert_eq!(severity_of(RuleSeverity::Warning), FindingSeverity::Warning);
-        assert_eq!(severity_of(RuleSeverity::Info), FindingSeverity::Info);
     }
 }
 

@@ -39,7 +39,7 @@ use crate::{compact, markdown, text};
 ///
 /// let mut report = Report::new(ReportStatus::Ok, "remove");
 /// report.op = Some(21);
-/// assert_eq!(render(&report, &RenderOptions::default()), "op 21  remove  ok");
+/// assert_eq!(render(&report, &RenderOptions::default()), "OK remove · undo 21");
 /// ```
 #[must_use]
 pub fn render(report: &Report, options: &RenderOptions) -> String {
@@ -144,7 +144,7 @@ fn fit_budget(text: String, report: &Report, budget: usize) -> String {
 /// let response = respond(&report, &RenderOptions::default());
 /// let rendered = response.rendered.as_ref().unwrap();
 /// assert_eq!(rendered.format, OutputFormat::Text);
-/// assert_eq!(rendered.text, "op 21  remove  ok");
+/// assert_eq!(rendered.text, "OK remove · undo 21");
 /// assert!(response.validate().is_ok());
 ///
 /// let options = RenderOptions {

@@ -76,6 +76,7 @@ fn version(args: &[String], io: &mut Io<'_>) -> Result<u8, CliError> {
 fn options_of(flags: &Flags) -> RequestOptions {
     RequestOptions {
         preview: flags.preview.then_some(true),
+        approve: flags.approve.then_some(true),
         format: flags.format,
         limit: flags.limit,
         verbosity: flags.verbosity,

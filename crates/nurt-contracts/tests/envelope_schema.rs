@@ -137,6 +137,7 @@ fn options_cover_every_shared_call_parameter() {
     let options = keys(&published()["$defs"]["options"]["properties"]);
     let expected: BTreeSet<String> = [
         "preview",
+        "approve",
         "base",
         "limit",
         "fields",

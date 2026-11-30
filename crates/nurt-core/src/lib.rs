@@ -23,11 +23,13 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod auto_accept;
 mod builtin;
 pub mod candidates;
 pub mod config;
 pub mod continuation;
 pub mod cursor;
+mod defaults;
 mod elevated;
 pub mod elevation;
 pub mod engine;
@@ -43,6 +45,7 @@ pub mod language;
 pub mod paths;
 pub mod readcache;
 mod recipe;
+mod refusal;
 pub mod registry;
 pub mod session;
 pub mod state;

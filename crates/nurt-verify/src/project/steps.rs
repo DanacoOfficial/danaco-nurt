@@ -154,7 +154,7 @@ fn lint_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep, checks: &[Stri
         fail_on: FailOn::Error,
     };
     let outcome = resolve(ctx, &request.dir, &[], request.changed_only)
-        .and_then(|scope| perform(ctx, &request, &scope, &spec.id));
+        .and_then(|scope| perform(ctx, &request, &scope, &spec.id, None));
     let mut result = match outcome {
         Ok(outcome) => lint_result(&step.name, &outcome),
         Err(error) => StepResult::errored(&step.name, REASON_FAILED_TO_RUN, &describe(&error)),

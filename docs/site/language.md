@@ -133,9 +133,15 @@ A parameter of type `bool` written without a value is `true`: `remove "/tmp/x" p
 
 Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of the program and never its meaning. Corrections that touch a target of a change are reported with ranked candidates instead of being applied. The habits of bash and PowerShell and the form of each in Nurt are listed on the cheat sheets for [bash](../cheatsheets/nurt-for-bash-users.md) and [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
+
 ## Errors
 
 An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known, the stage, the position and a replacement program. [Error codes](../../spec/errors.md) lists the codes.
+
+Every refusal carries a `fix`, a complete program to send again, or an `expected` list of the accepted values, so that no second call is needed to learn how to continue. A target that exists gets the program with `mode: overwrite` or `mode: append`; a missing parent directory gets `parents: true`; a missing name gets the nearest name of its directory; a missing enumeration gets the safest value; an option of the call written inside a program (`limit:`, `save_to:`) gets the program without it; and a field that only another shape of the records has (`subject` of `git.show`) gets the program with the parameter that selects that shape (`hunks: false`).
+
+A changing program that leaves to its default a parameter that decides the effect reports it in the text as `defaulted mode=auto`.
 
 ## Choosing a construct
 

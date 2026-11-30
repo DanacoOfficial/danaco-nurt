@@ -87,6 +87,24 @@ pub(crate) fn parse(input: &ParseInput<'_>) -> Vec<TestResult> {
     results
 }
 
+/// Outcome of a test when `line` is a point of the shallowest level of the
+/// Test Anything Protocol or a line marked `(pass)`, `(fail)`, `(skip)` or
+/// `(todo)`.
+pub(crate) fn line_status(line: &str) -> Option<TestStatus> {
+    let point = if line.starts_with(char::is_whitespace) {
+        None
+    } else {
+        tap_result(line)
+    };
+    point
+        .or_else(|| marked_result(line))
+        .map(|result| match result.status {
+            TestStatus::Passed => TestStatus::Passed,
+            TestStatus::Failed => TestStatus::Failed,
+            _ => TestStatus::Skipped,
+        })
+}
+
 fn tap_result(line: &str) -> Option<TestResult> {
     let captures = TAP_LINE.as_ref()?.captures(line)?;
     let directive = captures

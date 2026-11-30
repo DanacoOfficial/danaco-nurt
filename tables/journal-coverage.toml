@@ -1065,6 +1065,23 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "git.resolve"
+action = "resolve"
+group = "git"
+changes = "The conflicted file of the working tree and the index of the repository."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The file and the index are preserved together; one undo restores the markers and the conflict stages."
+
+[[row]]
+command = "git.resolve"
+action = "list"
+group = "git"
+changes = "Nothing; the conflicts are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "git.checkpoint"
 action = "create"
 group = "git"
