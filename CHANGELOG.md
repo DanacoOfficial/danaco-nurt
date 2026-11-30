@@ -331,6 +331,63 @@ their own version numbers, described in the specification.
   run took seconds for that alone.
 - An entry that expires or is reclaimed takes its lock file with it; every
   such entry left one file in the `lock` directory of the journal for good.
+- A script that ends with `verify` is one transaction: the correction policy
+  compares the pipelines of `steps` blocks and of verified scripts, `verify`
+  without a check passes the effect on within its stage, and `code.edit`
+  addresses its target by the index it was given.
+- An error is said once, in one line with its code, place, message and fix.
+  The output of `run` is written below the verdict line at the verbosity
+  `normal`; the metadata of the process belong to `detailed`, and a notable
+  item that the verdict line already states is not repeated.
+- The idle time of a session is measured by the age of its newest entry, a
+  previewed `undo since:` or `undo session:` lists its effects, `session.mark`
+  reports no target count, and the reports of `undo` and `redo` carry the
+  number of their entry. `session.changes` and `session.summary` write their
+  rows compactly, with directories relative to `base`.
+- The history of an account no longer reads the entries of other accounts in
+  a shared volume journal whole: such an entry is dropped after its manifest.
+- `journal.limits` describes the limits a call set instead of reporting that
+  nothing matched, and `session.changes diff: true` writes one block of
+  differences.
+- A volume whose mount point the account cannot write gets its journal in
+  the highest writable ancestor of the changed path, so a write there is no
+  longer reported as `irreversible: journal_inactive`.
+- An elevated operation on a volume whose mount point only the administrator
+  can write keeps its entry: the elevated process creates the journal
+  directory of the account at the mount point and gives it to the account, so
+  `undo N` restores the target through the backend. A directory below the
+  mount point or one that other users can write is never used.
+- Every engine refusal gives one program as its fix or the list of expected
+  values; the fix of a job given to `stop` and of a quoted enum is named.
+- `jobs "<id>"` gives the output of the job and the file of the full output,
+  `test.run` gives the cause of a failure first, an approval says
+  `next: approve: true`, the first lines of `recipe`, `git.review`,
+  `analyze.check` and `git.commit` carry their counts, and the default columns
+  of a table depend on the kind of its rows.
+- `git.fetch`, `git.pull` and `jobs stop` of a job of the own session are
+  judged by what they reach and need no approval in the free zone.
+- The write mode of `analyze.format` runs the formatter of the tool
+  (`rustfmt` for Rust) instead of the check program; a failure names the
+  program, its exit code and the first line of its output.
+- `code.symbols source: lsp` passes the language to the language server, and
+  the completeness check of `code.rename` skips `target`, `build` and `dist`.
+- The expiry pass removes the lock files that belong to no entry, at most 512
+  per volume in one pass and only when no process holds them, and
+  `journal.purge` removes every such file on the volumes it selects. Journals
+  written by earlier releases kept one such file for every reclaimed entry.
+- A merge or rebase stopped by conflicts is a `DECISION` with the number of
+  conflicts and the next program (`git.resolve "<repo>" action: list`); its
+  files are listed once with their hunks, a continued merge reports
+  `merged <commit>` instead of `nothing matched`, and the record `git` is
+  shown at the verbosity `detailed`.
+- `copy` and `move` that replace an existing destination report
+  `overwrote_existing` with the size of the replaced content, as `write`
+  does; the default `on_conflict: overwrite` is unchanged and `undo` restores
+  the previous content. A failed program no longer lists `defaulted`
+  parameters.
+- `nurt script <file>` prints exactly one result per pipeline, in source
+  order, and no result of the program itself.
+- `list "." depth: 2` draws a subdirectory once.
 
 ### Security
 
