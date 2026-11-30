@@ -308,6 +308,25 @@ program = 'code.outline "a.py"'
 expect = { report = { status = "ok", records = { type = "symbol" } } }
 
 [[case]]
+id = "exec/code/code.read/method"
+kind = "exec"
+class = "optional:code"
+summary = "code.read gives the lines of the definition of a symbol."
+fs_before = { entries = [{ path = "a.py", type = "file", content_utf8 = "class A:\n    def m(self):\n        pass\n\ndef f():\n    pass\n" }] }
+program = 'code.read "a.py" "A.m"'
+expect = { report = { status = "ok", records = { type = "content" } } }
+
+[[case]]
+id = "exec/code/code.edit/replace-body"
+kind = "exec"
+class = "optional:code"
+summary = "code.edit replaces the body of a definition and keeps its signature."
+fs_before = { entries = [{ path = "a.py", type = "file", content_utf8 = "def old_name():\n    pass\n" }] }
+program = 'code.edit "a.py" "old_name" action: replace_body with: "return 1"'
+fs_after = { entries = [{ path = "a.py", type = "file", content_utf8 = "def old_name():\n    return 1\n" }] }
+expect = { report = { status = "ok", kind = "code.edit" } }
+
+[[case]]
 id = "exec/code/code.definition/by-name"
 kind = "exec"
 class = "optional:code"
