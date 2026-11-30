@@ -141,7 +141,7 @@ second one, then conclude the merge.
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": "ours", "2": "theirs"}
+git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": ours, "2": theirs}
 git.merge "/home/user/project" action: continue
 ```
 
