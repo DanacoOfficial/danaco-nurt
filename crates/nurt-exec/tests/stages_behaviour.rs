@@ -1138,6 +1138,161 @@ fn parse_numbers_the_lines_of_content_with_crlf_and_multibyte_text() {
     assert_eq!(cells(&rows[1]).get("value"), Some(&Value::from("2")));
 }
 
+fn log_lines() -> Vec<Record> {
+    vec![
+        line("/var/log/app.log", 1, "INFO: started"),
+        line("/var/log/app.log", 2, "ERROR: disk full"),
+        line("/var/log/app.log", 3, "INFO: stopped"),
+        line("/var/log/app.log", 4, "ERROR: no memory"),
+    ]
+}
+
+fn log_pattern() -> ArgValue {
+    pattern(r"(?<level>[A-Z]+): (?<msg>.*)")
+}
+
+fn field_of(base: &str, name: &str) -> BoundExpr {
+    BoundExpr::Field {
+        name: name.to_owned(),
+        of: Some(Box::new(field(base))),
+    }
+}
+
+#[test]
+fn parse_cells_are_addressed_as_fields_by_group_select_and_filter() {
+    let parse = args("parse", &[("pattern", log_pattern())]);
+    let rows = records_of(&Parse, &parse, log_lines());
+    let groups = records_of(&Group, &group_by("level", false), rows.clone());
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0].get("key"), Some(&Value::from("ERROR")));
+    assert_eq!(groups[0].get("count"), Some(&Value::Int(2)));
+    let written = records_of(
+        &Group,
+        &args("group", &[("by", expr(field_of("cells", "level")))]),
+        rows.clone(),
+    );
+    assert_eq!(written, groups);
+    let errors = args(
+        "filter",
+        &[(
+            "condition",
+            expr(bin(
+                BinOp::Eq,
+                field("level"),
+                BoundExpr::Text {
+                    v: "ERROR".to_owned(),
+                },
+            )),
+        )],
+    );
+    let kept = records_of(&Filter, &errors, rows.clone());
+    assert_eq!(kept.len(), 2);
+    let select = args("select", &[("fields", fields(&["level", "msg"]))]);
+    let selected = records_of(&Select, &select, kept);
+    assert_eq!(selected[1].kind, RecordKind::Map);
+    assert_eq!(selected[1].get("level"), Some(&Value::from("ERROR")));
+    assert_eq!(selected[1].get("msg"), Some(&Value::from("no memory")));
+    let own = args("select", &[("fields", fields(&["no", "path"]))]);
+    assert_eq!(records_of(&Select, &own, rows)[0].kind, RecordKind::Row);
+}
+
+#[test]
+fn split_cells_are_addressed_as_fields_by_select() {
+    let split = args(
+        "split",
+        &[
+            ("delimiter", value(",")),
+            (
+                "names",
+                value(Value::List(vec![Value::from("id"), Value::from("role")])),
+            ),
+        ],
+    );
+    let input = vec![
+        line("/data/a.csv", 1, "7,admin"),
+        line("/data/a.csv", 2, "8,guest"),
+    ];
+    let rows = records_of(&Split, &split, input);
+    let select = args("select", &[("fields", fields(&["role", "id"]))]);
+    let selected = records_of(&Select, &select, rows);
+    assert_eq!(selected[1].get("role"), Some(&Value::from("guest")));
+    assert_eq!(selected[1].get("id"), Some(&Value::from("8")));
+}
+
+#[test]
+fn a_field_of_a_row_has_precedence_over_a_cell_of_the_same_name() {
+    let split = args(
+        "split",
+        &[
+            ("delimiter", value(",")),
+            (
+                "names",
+                value(Value::List(vec![Value::from("no"), Value::from("name")])),
+            ),
+        ],
+    );
+    let rows = records_of(&Split, &split, vec![line("/data/a.csv", 5, "cell,ada")]);
+    let select = args("select", &[("fields", fields(&["no", "name"]))]);
+    let selected = records_of(&Select, &select, rows.clone());
+    assert_eq!(selected[0].get("no"), Some(&Value::Int(5)));
+    assert_eq!(selected[0].get("name"), Some(&Value::from("ada")));
+    let cell = args("select", &[("fields", expr(field_of("cells", "no")))]);
+    assert_eq!(
+        records_of(&Select, &cell, rows)[0].get("no"),
+        Some(&Value::from("cell"))
+    );
+}
+
+#[test]
+fn an_unknown_name_after_parse_lists_the_fields_and_the_cells() {
+    let parse = args("parse", &[("pattern", log_pattern())]);
+    let rows = records_of(&Parse, &parse, log_lines());
+    let error = error_of(&Group, &group_by("severity", false), rows);
+    assert_eq!(error.code(), ErrorCode::UnknownField);
+    let expected = error.expected.clone().unwrap_or_default().to_string();
+    for name in ["path", "no", "cells", "level", "msg"] {
+        assert!(expected.contains(name), "{name} in {expected}");
+    }
+}
+
+#[test]
+fn parse_reads_a_content_record_line_by_line_like_lines() {
+    let parse = args("parse", &[("pattern", log_pattern())]);
+    let content = Record::new(RecordKind::Content)
+        .with("path", Value::Path("/var/log/app.log".to_owned()))
+        .with(
+            "text",
+            Value::from("INFO: started\nplain\nERROR: disk full: sda1\nINFO: x: y\n"),
+        );
+    let from_content = records_of(&Parse, &parse, vec![content]);
+    assert_eq!(
+        from_content.len(),
+        3,
+        "one row for the first match of a line"
+    );
+    let numbers: Vec<_> = from_content
+        .iter()
+        .map(|row| row.get("no").cloned().unwrap())
+        .collect();
+    assert_eq!(numbers, [Value::Int(1), Value::Int(3), Value::Int(4)]);
+    let lines = vec![
+        line("/var/log/app.log", 1, "INFO: started"),
+        line("/var/log/app.log", 2, "plain"),
+        line("/var/log/app.log", 3, "ERROR: disk full: sda1"),
+        line("/var/log/app.log", 4, "INFO: x: y"),
+    ];
+    assert_eq!(records_of(&Parse, &parse, lines), from_content);
+    let ranged = Record::new(RecordKind::Content)
+        .with("path", Value::Path("/var/log/app.log".to_owned()))
+        .with("text", Value::from("plain\nERROR: disk full\n"))
+        .with(
+            "range",
+            Value::Range(Range::new(Some(10), Some(11)).unwrap()),
+        );
+    let rows = records_of(&Parse, &parse, vec![ranged]);
+    assert_eq!(rows[0].get("no"), Some(&Value::Int(11)));
+}
+
 #[test]
 fn split_cuts_at_a_multibyte_delimiter_and_keeps_the_empty_tail() {
     let args = args("split", &[("delimiter", value("→"))]);

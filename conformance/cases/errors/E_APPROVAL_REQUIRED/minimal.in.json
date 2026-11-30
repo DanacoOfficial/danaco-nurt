@@ -1,0 +1,10 @@
+{
+  "nurt": "1.0",
+  "status": "failed",
+  "kind": "remove",
+  "error": {
+    "code": "E_APPROVAL_REQUIRED",
+    "message": "conformance case",
+    "at": { "stage": "4" }
+  }
+}

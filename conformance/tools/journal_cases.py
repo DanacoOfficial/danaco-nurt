@@ -81,6 +81,13 @@ PENDING_ROWS = {
                                  "before anything is changed",
     "archive.create-overwrite": "the command never overwrites a file: an existing archive fails with E_EXISTS "
                                 "before anything is changed",
+    "recipe-save": "the recipe file of the project is found from the base directory of the call, which the suite "
+                   "does not yet pass to a case of the journal, and the file of the account lies outside the "
+                   "directory of the case",
+    "recipe-remove": "the recipe file of the project is found from the base directory of the call, which the suite "
+                     "does not yet pass to a case of the journal, and the file of the account lies outside the "
+                     "directory of the case",
+    "recipe-run": "the effects are those of the program of the recipe, which the rows of its own commands cover",
 }
 """Coverage rows without a case, with the precondition the suite cannot yet establish."""
 

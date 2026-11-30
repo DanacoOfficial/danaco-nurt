@@ -322,8 +322,9 @@ impl MergeResult {
     }
 
     /// `E_GIT_CONFLICT` with the effect applied, when the merge stopped
-    /// with conflicts; the calls of `fix` stage the files and the next
-    /// steps continue or abort the merge.
+    /// with conflicts; the calls of `fix` list the conflicts with
+    /// `git.resolve` and stage the files, and the next steps continue or
+    /// abort the merge.
     #[must_use]
     pub fn conflict_error(&self, repo: &str) -> Option<Error> {
         if self.conflicts.is_empty() {
@@ -356,6 +357,7 @@ impl MergeResult {
             .join(", ");
         Some(
             error
+                .with_fix(format!("git.resolve {} action: list", quote(repo)))
                 .with_fix(format!(
                     "git.stage {} action: add paths: [{list}]",
                     quote(repo)
@@ -546,6 +548,7 @@ fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
         .collect::<Vec<_>>()
         .join(", ");
     Err(error
+        .with_fix(format!("git.resolve {} action: list", quote(label)))
         .with_fix(format!(
             "git.stage {} action: add paths: [{list}]",
             quote(label)

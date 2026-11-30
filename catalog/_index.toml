@@ -10,13 +10,13 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 181
+total = 184
 
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, the journal and help."
-commands = 35
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
+commands = 37
 
 [[file]]
 name = "documents"
@@ -46,7 +46,7 @@ commands = 10
 name = "git"
 file = "git.toml"
 summary = "Git repositories."
-commands = 22
+commands = 23
 
 [[file]]
 name = "archive"

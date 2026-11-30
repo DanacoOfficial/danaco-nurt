@@ -152,6 +152,16 @@ on the records of the effect. They never change the world. A failed `assert`
 in step 5a reports `E_ASSERT` with step `5a` next to the full effect report;
 the effect is not rolled back. Only `verify` (step 6) rolls back.
 
+A `verify` that ends a `steps` block or a script is the step 6 of the whole
+block. The executor commits the one entry of the block, runs the check on its
+effect and, when the check fails, rolls the committed entry back from the
+journal exactly as it does for the `verify` of one pipeline; the error is
+`E_ROLLED_BACK` with the cause of the check and the difference of the changes
+that were rolled back. Without a `check` the check is `project.check` of the
+project of every changed file; before the first change the executor plans the
+steps to learn their targets and ends with `E_MISSING_PARAM` when no project
+holds any of them.
+
 ## 8. Execution context
 
 A stage reaches the world only through its execution context:
@@ -232,6 +242,27 @@ the member `t`:
 | `job.progress` | `id`, `percent`, `line` |
 | `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
 | `log` | `level`, `message`, `source` |
+
+The event `progress` of the verification commands reports what a long check
+has done, so that the caller needs neither to poll nor to read the output:
+
+| `command` | `phase` | `done` and `total` | `message` (examples) |
+|---|---|---|---|
+| `test.run`, `test.failed` | `tests` | tests that ended; tests in all, from the history of earlier runs, when known | `41/118 tests · 2 failed · elapsed 12s · est. 30s` |
+| `analyze.check` | `checks` | checks that ended; checks planned | `lint 2/4 checks · elapsed 9s · est. 24s` |
+| `analyze.format` | `formatters` | formatters that ended; formatters planned | `prettier 1/2 formatters · elapsed 3s` |
+| `project.check` | `step` | steps that ended before the step that runs; steps of the plan | `project.check step 2/4 build · elapsed 14s · est. 41s` |
+
+`message` is the counts, the time since the start (of the check, for
+`project.check`) and, when the history of earlier runs of the same key has
+passed runs, the estimated total time. When the counts are not known (a test
+framework that writes its report when it ends), `done` and `total` are the
+elapsed and the estimated time in seconds. The program of a test run or of a
+step of `project.check` emits the event at most once every 2 seconds and only
+when the share done moved by 5 percent or more (when the share is not known,
+when the counts changed); `analyze.check`, `analyze.format` and the start of a
+step of `project.check` emit one event for each unit. The same line, with the
+state of the job in front, is `progress_line` of the `job` record.
 
 Every launched program has a job identifier from its start, so the same
 events describe a program that finishes in the foreground and one that

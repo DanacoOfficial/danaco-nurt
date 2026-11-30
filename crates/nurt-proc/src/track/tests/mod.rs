@@ -18,6 +18,7 @@ mod operations;
 mod preimage;
 mod scale;
 mod scan_diff;
+mod sessions;
 mod support;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

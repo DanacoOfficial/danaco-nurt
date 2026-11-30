@@ -352,6 +352,11 @@ pub const NOTES: &[ErrorNote] = &[
         "read the numbers, then repeat the call with confirm: and the token of the error",
     ),
     note(
+        ErrorCode::ApprovalRequired,
+        "a change reaches scope.approve_targets or scope.approve_bytes over the whole program and the call does not approve it; the plan is returned and nothing was changed",
+        "read the numbers, then repeat the same program with approve: true (command line: --approve)",
+    ),
+    note(
         ErrorCode::StageFailed,
         "a stage failed",
         "read the cause in the error and the partial result, if any",

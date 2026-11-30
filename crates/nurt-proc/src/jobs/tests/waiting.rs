@@ -682,6 +682,71 @@ mod sessions {
     }
 }
 
+mod background_result {
+    use super::*;
+
+    #[test]
+    fn the_move_to_the_background_returns_the_id_the_output_so_far_and_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let outcome = run(
+            &ctx,
+            &components,
+            gated(dir.path(), 3),
+            Some(Duration::from_millis(100)),
+        )
+        .unwrap();
+        let RunWait::Background(job) = outcome else {
+            panic!("the run ended");
+        };
+        assert_eq!(job.state, JobState::Running);
+        assert!(job.id.starts_with('j'));
+        assert_eq!(job.stdout.as_deref(), Some("line 1\nline 2\nline 3\n"));
+        assert_eq!(job.stdout_lines, Some(3));
+        let file = job.stdout_file.as_ref().unwrap();
+        assert!(
+            file.as_str().ends_with(&format!("{}.stdout", job.id)),
+            "{file}"
+        );
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+    }
+
+    #[test]
+    fn the_output_of_the_move_keeps_the_budget_of_the_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let mut request = gated(dir.path(), 10);
+        request.view.tail = Some(2);
+        let outcome = run(&ctx, &components, request, Some(Duration::from_millis(100))).unwrap();
+        let RunWait::Background(job) = outcome else {
+            panic!("the run ended");
+        };
+        assert_eq!(job.stdout.as_deref(), Some("line 9\nline 10\n"));
+        assert_eq!(job.stdout_lines, Some(10));
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+    }
+
+    #[test]
+    fn a_run_without_output_shown_returns_no_output_at_the_move() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let mut request = gated(dir.path(), 3);
+        request.view.show = ShowMode::None;
+        let outcome = run(&ctx, &components, request, Some(Duration::from_millis(100))).unwrap();
+        let RunWait::Background(job) = outcome else {
+            panic!("the run ended");
+        };
+        assert_eq!(job.stdout.as_deref().unwrap_or(""), "");
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

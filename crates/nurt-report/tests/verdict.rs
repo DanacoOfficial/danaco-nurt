@@ -107,7 +107,10 @@ fn text(report: &Report, verbosity: Verbosity) -> String {
 fn a_run_with_diagnostics_shows_the_verdict_and_the_last_five_lines() {
     let shown = text(&failed_build(), Verbosity::Normal);
     let lines: Vec<&str> = shown.lines().collect();
-    assert_eq!(lines[0], "run  ok  exit_code 101", "{shown}");
+    assert_eq!(
+        lines[0], "ERROR run \u{b7} exit_code 101 \u{b7} cargo: 40 errors, 40 warnings",
+        "{shown}"
+    );
     let at = lines
         .iter()
         .position(|line| *line == "cargo: 40 errors, 40 warnings")
@@ -256,7 +259,7 @@ fn the_job_of_a_report_with_a_verdict_is_written_below_its_line() {
 fn quiet_writes_a_failed_run_as_one_line_with_its_first_errors() {
     let shown = text(&failed_build(), Verbosity::Quiet);
     let expected = [
-        format!("run  ok  exit_code 101 \u{b7} cargo: 40 errors, 40 warnings \u{b7} full: {SPOOL}"),
+        format!("ERROR run \u{b7} exit_code 101 \u{b7} cargo: 40 errors, 40 warnings \u{b7} full: {SPOOL}"),
         "  src/mod1.rs:1:5  E0308  mismatched types 1".to_owned(),
         "  src/mod2.rs:2:5  E0308  mismatched types 2".to_owned(),
         "  src/mod3.rs:3:5  E0308  mismatched types 3".to_owned(),
@@ -275,7 +278,9 @@ fn quiet_writes_a_successful_run_as_exactly_one_line() {
     let shown = text(&report_of(exec), Verbosity::Quiet);
     assert_eq!(
         shown,
-        format!("run  ok  exit_code 0 \u{b7} cargo: 0 errors, 3 warnings \u{b7} full: {SPOOL}")
+        format!(
+            "OK run \u{b7} exit_code 0 \u{b7} cargo: 0 errors, 3 warnings \u{b7} full: {SPOOL}"
+        )
     );
     let mut quiet_notes = report_of(run_record(0, 1));
     quiet_notes
@@ -296,11 +301,13 @@ fn quiet_leaves_the_exit_note_to_the_line_of_the_run_and_the_normal_text_keeps_i
     report.notable.push(NotableEntry::new(Notable::ExitNonzero));
     let quiet = text(&report, Verbosity::Quiet);
     assert!(!quiet.contains("exit_nonzero"), "{quiet}");
-    assert!(quiet.starts_with("run  ok  exit_code 101"), "{quiet}");
+    assert!(
+        quiet.starts_with("ERROR run \u{b7} exit_code 101"),
+        "{quiet}"
+    );
     let normal = text(&report, Verbosity::Normal);
     assert!(normal.contains("exit_nonzero"), "{normal}");
     assert!(normal.contains("cwd /srv/app"), "{normal}");
-    assert!(normal.contains("targets 0"), "{normal}");
 }
 
 #[test]
@@ -318,13 +325,13 @@ fn quiet_writes_a_change_as_one_line_with_the_operation_to_undo() {
     });
     assert_eq!(
         text(&report, Verbosity::Quiet),
-        "replace ok \u{b7} 2 repl \u{b7} 1 file \u{b7} undo id: 19775"
+        "OK replace \u{b7} 2 repl \u{b7} 1 file \u{b7} undo 19775"
     );
-    // The normal text keeps the header and the line of the targets.
+    // The normal text opens with the same line.
     let normal = text(&report, Verbosity::Normal);
-    assert!(
-        normal.starts_with("op 19775  replace  ok\ntargets 1 file"),
-        "{normal}"
+    assert_eq!(
+        normal,
+        "OK replace \u{b7} 2 repl \u{b7} 1 file \u{b7} undo 19775"
     );
 }
 
@@ -347,7 +354,7 @@ fn quiet_writes_an_identical_note_once_and_folds_the_notes_beyond_three() {
     }
     let shown = text(&report, Verbosity::Quiet);
     assert_eq!(shown.matches("many_per_file").count(), 1, "{shown}");
-    assert_eq!(shown.matches("mass_delete").count(), 4, "{shown}");
+    assert_eq!(shown.matches("mass_delete").count(), 5, "{shown}");
     assert!(shown.contains("mass_delete  +2"), "{shown}");
     assert!(!shown.contains("/srv/app/3.txt"), "{shown}");
     // The normal text lists every note.
@@ -355,7 +362,7 @@ fn quiet_writes_an_identical_note_once_and_folds_the_notes_beyond_three() {
         text(&report, Verbosity::Normal)
             .matches("mass_delete")
             .count(),
-        5
+        6
     );
 }
 
@@ -450,7 +457,7 @@ fn the_budget_cuts_inside_a_first_line_that_alone_is_too_long() {
     let report = report_of(run_record(1, 1).with("cwd", Value::Path("x".repeat(500))));
     let cut = render(&report, &options);
     assert!(!cut.contains("xxx"), "{cut}");
-    assert!(cut.starts_with("run  ok  exit_code 1\n"), "{cut}");
+    assert!(cut.starts_with("ERROR run \u{b7} exit_code 1\n"), "{cut}");
 }
 
 fn assert_failure(with_diagnostics: bool) -> Report {

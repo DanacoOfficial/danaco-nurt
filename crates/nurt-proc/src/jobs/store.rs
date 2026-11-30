@@ -495,7 +495,7 @@ fn exit_code(file: &JobFile) -> Option<i32> {
         .and_then(|code| i32::try_from(code).ok())
 }
 
-fn with_output(mut job: Job, output: &RenderedOutput) -> Job {
+pub(super) fn with_output(mut job: Job, output: &RenderedOutput) -> Job {
     job.stdout = Some(output.stdout.clone());
     job.stderr = Some(output.stderr.clone());
     job.stdout_bytes = Some(output.stdout_bytes);

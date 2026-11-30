@@ -258,6 +258,8 @@ coverage_cases! {
     git_stage_hunks_is_undone_and_redone => Table(&[("git.stage", Some("add"))]), Plain, procedure::round_trip;
     git_stage_unstage_is_undone_and_redone => Table(&[("git.stage", Some("unstage"))]), Plain, procedure::round_trip;
     git_stage_changes_nothing => Table(&[("git.stage", Some("list"))]), Plain, procedure::round_trip;
+    git_resolve_is_undone_and_redone => Table(&[("git.resolve", Some("resolve"))]), Plain, procedure::round_trip;
+    git_resolve_list_changes_nothing => Table(&[("git.resolve", Some("list"))]), Plain, procedure::round_trip;
     git_checkpoint_create_is_undone_and_redone => Table(&[("git.checkpoint", Some("create"))]), Plain, procedure::round_trip;
     git_checkpoint_keep_is_undone_and_redone => Table(&[("git.checkpoint", Some("keep"))]), Plain, procedure::round_trip;
     git_checkpoint_restore_is_undone_and_redone => Table(&[("git.checkpoint", Some("restore"))]), Plain, procedure::round_trip;
