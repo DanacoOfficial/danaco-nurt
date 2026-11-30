@@ -375,12 +375,17 @@ fn core_signatures_keep_the_safety_rules() {
     let core = load_core();
     let write = core.command("write").unwrap();
     let mode = write.param("mode").unwrap();
-    // A write without `mode` creates a file and fails when the file exists,
-    // so the default never replaces content.
+    // A write without `mode` creates a missing file and replaces an existing
+    // one with a warning; `mode: create` stays the mode that fails when the
+    // file exists.
     assert!(!mode.required);
     assert_eq!(
         mode.default.as_ref().map(DefaultValue::as_str),
-        Some("create")
+        Some("auto")
+    );
+    assert_eq!(
+        mode.values,
+        ["auto", "create", "overwrite", "append", "prepend"]
     );
     let create = core.command("create").unwrap();
     let kind = create.param("type").unwrap();
