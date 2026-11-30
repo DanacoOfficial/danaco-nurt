@@ -13,7 +13,7 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-effect |> verify <check>
+effect |> verify [<check>] [name: value]...
 ```
 
 ## Opis {#description}
@@ -30,11 +30,24 @@ Sprawdzenie zwykle uruchamia budowanie lub test (`run … |> assert exit_code: 0
 albo ponownie odczytuje zmienione pliki. Jest wykonywane na etapie `6`, po
 etapach, które odczytują rekordy skutku.
 
+`verify` jako ostatnia instrukcja bloku `steps` albo skryptu sprawdza wszystkie
+kroki bloku jako jedną transakcję: wszystkie zmiany albo żadna. Wynik, który
+przeszedł, to jeden rekord z liczbą kroków, plików i zmian, skrótem sprawdzenia
+i numerem `op` jedynego wpisu dziennika; `undo <op>` cofa wszystkie pliki bloku.
+Sprawdzenie, które zawiodło, wycofuje wszystkie kroki, a błąd `E_ROLLED_BACK`
+niesie przyczynę (diagnostyki sprawdzenia, nieudane testy) i różnicę
+wycofanych zmian w `details.diff`. Błąd w kroku wycofuje wykonane kroki i
+wskazuje krok w `details.step`. Bez `check` sprawdzeniem jest `project.check`
+projektu zmienionych plików; stan `incomplete` nie jest zaliczeniem i wycofuje
+zmiany, chyba że podano `allow_incomplete: true`. Podgląd planuje wszystkie
+kroki i nie uruchamia sprawdzenia.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `check` | `pipeline` | wymagany | Potok, który sprawdza wynik zmiany. |
+| `check` | `pipeline` | brak | Potok, który sprawdza wynik zmiany; `project.check` projektu zmienionych plików, gdy pominięty. |
+| `allow_incomplete` | `bool` | `false` | Zachowuje zmianę, gdy sprawdzenie domyślne nie wykonało każdego kroku. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -78,7 +91,8 @@ write "/home/user/project/VERSION" text: "1.4.0" mode: overwrite |> verify (run 
 |---|---|---|
 | `E_ROLLED_BACK` | sprawdzenie zawiodło, a zmiana została wycofana; przyczyna zawiera błąd sprawdzenia | popraw zmianę lub sprawdzenie i uruchom program ponownie |
 | `E_ROLLBACK_FAILED` | wycofanie nie mogło przywrócić każdego pliku; pliki są wymienione | przywróć wymienione pliki za pomocą `undo` lub ręcznie |
-| `E_MISSING_PARAM` | brak potoku sprawdzenia | zapisz potok w nawiasach po `verify` |
+| `E_MISSING_PARAM` | nie podano `check` i żaden projekt nie obejmuje zmienionych plików; nic nie zmieniono | zapisz sprawdzenie w nawiasach po `verify` |
+| `E_ARG` | `verify` kończy blok bez kroku albo blok wewnątrz innej konstrukcji | umieść `verify` na końcu bloku `steps` albo skryptu na najwyższym poziomie programu |
 | `E_TYPE` | `check` nie jest potokiem | ujmij potok sprawdzenia w nawiasy |
 
 ## Powiązane {#related}
