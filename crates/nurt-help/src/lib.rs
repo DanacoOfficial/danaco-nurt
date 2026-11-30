@@ -23,6 +23,9 @@
 //!   that point a result at the help.
 //! - [`translate::localize`] puts the messages and notes of a report into
 //!   Polish.
+//! - [`catalog::Catalog::summary`] and [`summaries`] give the Polish
+//!   one-sentence descriptions of commands, command forms and groups that
+//!   `help` and the description layers show under `language: pl`.
 //! - [`consistency::check_program`] checks the names in a program text
 //!   against the catalog.
 
@@ -39,6 +42,7 @@ pub mod help;
 mod lookup;
 pub mod reference;
 pub mod signature;
+pub mod summaries;
 mod text;
 pub mod tokens;
 pub mod translate;

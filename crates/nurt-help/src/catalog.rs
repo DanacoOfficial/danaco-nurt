@@ -19,6 +19,7 @@
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
+use nurt_contracts::envelope::Language;
 use nurt_contracts::spec::{
     CORE_GROUP, CatalogFile, CatalogIndex, CatalogIssue, StageSpec, check_catalog,
 };
@@ -166,6 +167,20 @@ impl Catalog {
     #[must_use]
     pub fn command(&self, name: &str) -> Option<&StageSpec> {
         self.commands().find(|command| command.name == name)
+    }
+
+    /// One-sentence description of a command in a language: the summary of
+    /// the Polish translation of its page for [`Language::Pl`], and the
+    /// summary of the catalog otherwise or when the page has no translation.
+    #[must_use]
+    pub fn summary<'a>(&'a self, command: &'a StageSpec, language: Language) -> &'a str {
+        match language {
+            Language::Pl => self
+                .docs
+                .polish_page(&command.name)
+                .map_or(command.summary.as_str(), |page| page.summary.as_str()),
+            _ => command.summary.as_str(),
+        }
     }
 
     /// Number of commands in the loaded files.

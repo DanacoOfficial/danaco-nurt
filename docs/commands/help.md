@@ -71,15 +71,22 @@ The call parameter `language: pl`, or `output.language = "pl"` when the call
 gives none, selects Polish for `help`; the call parameter wins over the
 configuration. One answer is written in one language. A topic whose whole text
 exists in Polish is answered in Polish throughout: the overview, `syntax`,
-`corrections` and the part topics `pipelines`, `let`, `paths`, `records` and
-`lists`. Any other topic (a command, a group, a guide, an error code,
-`commands` or a search) has no Polish text of its descriptions, parameters,
-examples and guides, so the whole answer is English, labels and headings
-included, and it starts with one Polish line that says that the topic is
-available in English only; a JSON answer carries the same text in the member
-`notice` and `en` in the member `language`. Command names, parameters, record fields and
-error codes are the same in both languages. `describe` follows `language: pl`
-for its fixed texts.
+`corrections`, the part topics `pipelines`, `let`, `paths`, `records` and
+`lists`, a command (`help "replace"`), a group (`help group: "git"`) and the
+list of commands (`help "commands"`). In those answers the one-sentence
+descriptions of the commands, of their forms and of the groups, the labels
+(`parametry:`, `wejście:`, `wyjście:`, `skutek:`, `przykłady:`, `błędy:`,
+`powiązane:`), the statement of the effect and the meanings of the errors of a
+command are Polish; the descriptions of the commands and the meanings of the
+errors are those of the Polish translations of the command pages. Names of
+commands, parameters and values, record fields, error codes and the programs
+of the examples stay English. Any other topic (a guide, an error code or a
+search) has no Polish text of its descriptions and guides, so the whole answer
+is English, labels and headings included, and it starts with one Polish line
+that says that the topic is available in English only; a JSON answer carries
+the same text in the member `notice` and `en` in the member `language`.
+`describe` follows `language: pl` for its fixed texts and for the
+descriptions of the commands and groups it lists.
 
 `language: pl` also puts the messages of a result into Polish: the `message`
 of an error is the Polish meaning of its code followed by `found`, `expected`

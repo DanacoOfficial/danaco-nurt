@@ -51,8 +51,13 @@ pub(crate) fn markdown_files(directory: &str) -> Vec<(String, String)> {
 
 pub(crate) fn docs() -> Docs {
     let pages = markdown_files("docs/commands");
+    let polish = markdown_files("website/translations/pl/docs/commands");
     let guides = markdown_files("docs/guides");
     let pages: Vec<(&str, &str)> = pages
+        .iter()
+        .map(|(n, t)| (n.as_str(), t.as_str()))
+        .collect();
+    let polish: Vec<(&str, &str)> = polish
         .iter()
         .map(|(n, t)| (n.as_str(), t.as_str()))
         .collect();
@@ -60,7 +65,10 @@ pub(crate) fn docs() -> Docs {
         .iter()
         .map(|(n, t)| (n.as_str(), t.as_str()))
         .collect();
-    Docs::from_sources(&pages, &guides).unwrap()
+    Docs::from_sources(&pages, &guides)
+        .unwrap()
+        .with_polish_pages(&polish)
+        .unwrap()
 }
 
 pub(crate) fn catalog() -> Catalog {
