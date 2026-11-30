@@ -64,6 +64,22 @@ const LITERAL_MODE: &str = "literal";
 /// Mode of a regular expression pattern.
 const REGEX_MODE: &str = "regex";
 
+/// Options of the call (parameters of the request) that a program cannot
+/// carry as parameters of a command.
+const CALL_OPTIONS: [&str; 11] = [
+    "limit",
+    "max_chars",
+    "save_to",
+    "cursor",
+    "format",
+    "verbosity",
+    "diff",
+    "diff_context",
+    "language",
+    "base",
+    "accept",
+];
+
 /// Largest length of a chain of parameters whose default is another
 /// parameter.
 
@@ -290,8 +306,12 @@ impl<'a> Binder<'a> {
             match arg.name.as_deref() {
                 None => positional.push((index, arg)),
                 Some(name) => {
-                    assign_named(stage, spec, accepted, (index, arg), name, &mut written)
-                        .map_err(|error| self.with_call_option_fix(error, name))?;
+                    assign_named(stage, spec, accepted, (index, arg), name, &mut written).map_err(
+                        |error| {
+                            let error = self.with_call_option_fix(error, name);
+                            self.call_option_error(error, spec, name, arg)
+                        },
+                    )?;
                 }
             }
         }
@@ -554,6 +574,46 @@ impl<'a> Binder<'a> {
         error
     }
 
+    /// Turns the refusal of a parameter that is an option of the call (a
+    /// parameter of the request such as `limit` or `save_to`) into an error
+    /// that says so, with the program without the argument as `fix` and the
+    /// name of the option in `details.call_option`. Any other error is
+    /// returned unchanged.
+    fn call_option_error(
+        &self,
+        error: BindError,
+        spec: &StageSpec,
+        name: &str,
+        arg: &Arg,
+    ) -> BindError {
+        if error.code() != ErrorCode::UnknownParam
+            || !CALL_OPTIONS.contains(&name)
+            || spec.param(name).is_some()
+        {
+            return error;
+        }
+        if name == CALL_LIMIT {
+            // The message and the program of `limit` come from
+            // `with_call_option_fix`; the name of the option is added here.
+            return error.detail("call_option", serde_json::Value::from(name));
+        }
+        let mut refused = BindError::new(
+            ErrorCode::UnknownParam,
+            format!(
+                "`{name}` is an option of the call, not a parameter of `{}`; give it to the call and remove it from the program",
+                spec.name
+            ),
+        )
+        .at(arg.span)
+        .found(name.to_owned())
+        .expected(&expected_names(&error))
+        .detail("call_option", serde_json::Value::from(name))
+        .help(spec.name.clone());
+        if let Some(program) = self.program_without_arg(arg.span) {
+            refused = refused.fix(program);
+        }
+        refused
+    }
 }
 
 fn assign_named<'s>(
@@ -1000,6 +1060,22 @@ fn value_risk(spec: &StageSpec, value: &str) -> u8 {
         (_, Reversibility::ReversibleIfPreserved) => 2,
         _ => 3,
     }
+}
+
+/// Names listed in `expected` of an error, when it lists names.
+fn expected_names(error: &BindError) -> Vec<String> {
+    error
+        .error()
+        .expected
+        .as_ref()
+        .and_then(serde_json::Value::as_array)
+        .map(|names| {
+            names
+                .iter()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn given_twice(spec: &StageSpec, name: &str, arg: &Arg) -> BindError {
