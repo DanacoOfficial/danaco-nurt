@@ -429,6 +429,18 @@ mod tests {
         );
         assert!(matches!(after.get("oldest"), Some(Value::Instant(_))));
         assert!(matches!(after.get("bytes"), Some(Value::Size(size)) if size.bytes() > 0));
+        assert_eq!(env.available(), 3);
+    }
+
+    #[test]
+    fn the_preview_groups_the_entries_by_owner_and_session() {
+        let env = Env::new();
+        two_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
+
+        let after = planned.preview[0].get("after").unwrap();
         let owners = after.get("by_owner").unwrap();
         assert_eq!(int(owners.get("own_session").unwrap().get("entries")), 2);
         assert_eq!(int(owners.get("other_sessions").unwrap().get("entries")), 1);
@@ -446,6 +458,16 @@ mod tests {
                 Value::Int(3)
             ]))
         );
+        assert_eq!(env.available(), 3);
+    }
+
+    #[test]
+    fn the_preview_marks_the_release_as_irreversible_and_names_what_is_lost() {
+        let env = Env::new();
+        two_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
 
         let marker = &planned.irreversible[0];
         assert_eq!(marker.reason, Irreversible::Purged);
