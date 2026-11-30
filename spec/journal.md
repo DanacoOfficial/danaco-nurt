@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.2, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Journal and file system contract
@@ -103,7 +103,21 @@ stage returns. The stage never commits.
    crash before the flush is rolled back by recovery, which restores every
    target that does not hold the recorded previous state, whatever part of the
    new content reached the disk (section 4). Nothing is committed before the
-   flush returned; a failed flush rolls the transaction back.
+   flush returned; a failed flush rolls the transaction back. When the volume
+   of an existing regular file has no room for the staged file (`E_NO_SPACE`
+   while the staged file is created or filled) and the new content does not
+   make the file larger (`WriteBytes` and `CopyFrom` of at most the size of the
+   file, `WriteAt` that ends inside the file, `SetLength` not above the size),
+   the journal writes the content into the file itself, after the previous
+   content was kept: by the copy in the entry, or, when that copy fails for lack
+   of room, by the cascade of preservation paths. The entry records the target
+   as written in place, so that a rollback and `undo` restore the content by
+   writing it back. A change that makes the file larger, a `CommitStaged` and a
+   change of a file that does not exist are not written in place: they fail with
+   `E_NO_SPACE` and nothing is changed. The lack of room for the journal itself
+   never fails an operation: not the copy of the previous content, not the move
+   of the previous file or of a replaced destination into the entry, not the
+   commit.
 3. Expected state. `TargetSpec::expect` (`unchecked`, `absent`, an entity
    tag or a content hash) is checked atomically with the change. A mismatch
    fails with `E_STALE` and rolls the whole transaction back. An entity tag
