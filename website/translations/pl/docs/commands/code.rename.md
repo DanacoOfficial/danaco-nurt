@@ -53,7 +53,12 @@ składniowej), `root`, `files`, `total`, `alarms` i `leftovers`.
 
 Wykonanie zapisuje każdy plik w jednej operacji dziennika, razem z tworzeniem,
 zmianą nazwy i usuwaniem plików żądanymi przez serwer. Plik zmieniony po
-odczytaniu kończy się błędem `E_STALE` przed zapisaniem czegokolwiek. Po
+odczytaniu kończy się błędem `E_STALE` przed zapisaniem czegokolwiek, a plik,
+którego plan nie odczytał, nigdy nie jest zmieniany bez tego sprawdzenia.
+Wszystkie problemy znalezione przed pierwszą zmianą (nieprawidłowa lub zbyt
+długa ścieżka, istniejący cel, brakujący plik lub plik tylko do odczytu,
+brakujący katalog lub katalog bez prawa zapisu) są zgłaszane razem w jednym
+błędzie, którego pole `problems` je wymienia. Po
 zmianie błędy składni i błędy serwera języka w każdym zapisanym pliku są
 porównywane z błędami sprzed zmiany; nowy błąd przywraca każdy plik i kończy się
 błędem `E_ROLLED_BACK`. Przy `check_references` wystąpienia starej nazwy
@@ -134,7 +139,7 @@ code.symbols "loadConfig" path: ["/srv/app/src"] kind: method match: exact |> co
 | `E_UNSUPPORTED_LANGUAGE` | Brak gramatyki dla pliku i brak serwera. | Podaj `language` albo zainstaluj serwer. |
 | `E_EXTERNAL_MISSING` | Przy `source: lsp` brak serwera dla języka. | Zainstaluj serwer albo użyj `source: syntax`. |
 | `E_EXTERNAL_FAILED` | Przy `source: lsp` serwer zakończył się awarią. | Zobacz komunikat serwera. |
-| `E_STALE` | Plik zmienił się po sporządzeniu planu. | Uruchom zmianę nazwy ponownie. |
+| `E_STALE` | Plik zmienił się po sporządzeniu planu albo plan nie odczytał pliku, który zmieniłby. | Uruchom zmianę nazwy ponownie. |
 | `E_ROLLED_BACK` | Zmiana nazwy wprowadziła nowy błąd; każdy plik został przywrócony. | Przejrzyj zgłoszony błąd. |
 | `E_LIMIT` | Zmieniłoby się więcej niż 500 plików albo plik przekracza `code.file_bytes_max`. | Zawęź `paths` albo zwiększ limit. |
 
