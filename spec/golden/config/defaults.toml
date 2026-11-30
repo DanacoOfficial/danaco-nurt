@@ -57,6 +57,7 @@ reserve = "15%"
 reserve_min = "5gib"
 reserve_max = "50gib"
 # The keys soft and margin are computed from the reserve when not set.
+warn_below = "1gib"
 poll_ms = 250
 poll_fast_ms = 50
 heartbeat_ms = 500

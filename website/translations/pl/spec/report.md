@@ -302,6 +302,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `limit_reached` | info | command | wyjście zatrzymało się na liczbie wpisów podanej przez `limit` (`count` zawiera liczbę pominiętych wpisów) |
 | `interactive_program` | notice | command | uruchomiono program sklasyfikowany jako interaktywny (edytor, pager, monitor terminala, interpreter bez skryptu); może czekać na wejście z terminala |
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
+| `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
 
