@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-30
+// Version:          0.1.4, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -596,7 +596,27 @@ fn finish(store: &dyn RetentionStore, part: &EntryFacts, reason: ExpiryReason) -
     store.remove_reaped(&part.volume, part.op)
 }
 
-/// Expires entries over any limit (steps, age, size).
+/// Number of lock files per volume that an expiry pass examines for removal,
+/// so that the time of a pass does not grow with the number of orphans.
+pub(crate) const ORPHAN_LOCKS_PER_PASS: usize = 512;
+
+/// Removes the lock files that belong to no entry from the journals of
+/// `volumes`, examining at most `limit` files in each. The removal is housekeeping: a
+/// journal that cannot be listed is left for a later pass and never fails the
+/// call. Returns the number of files removed.
+fn discard_orphan_locks<'a>(
+    store: &dyn RetentionStore,
+    volumes: impl IntoIterator<Item = &'a VolumeFacts>,
+    limit: usize,
+) -> usize {
+    volumes
+        .into_iter()
+        .filter_map(|volume| store.discard_orphan_locks(&volume.mount, limit).ok())
+        .sum()
+}
+
+/// Expires entries over any limit (steps, age, size) and removes the lock
+/// files that belong to no entry, at most [`ORPHAN_LOCKS_PER_PASS`] per volume.
 ///
 /// # Errors
 ///
@@ -607,6 +627,7 @@ pub(crate) fn sweep_store(store: &dyn RetentionStore) -> Result<SweepReport> {
     let limits = snapshot.limits();
     let mut expired = snapshot.plan(&limits);
     let reclaimed = snapshot.execute_free(store, &expired)?;
+    discard_orphan_locks(store, &snapshot.volumes, ORPHAN_LOCKS_PER_PASS);
     expired.retain(|entry| !reclaimed.skipped.contains(&entry.op));
     Ok(SweepReport {
         expired,
@@ -718,6 +739,8 @@ pub(crate) fn purge_store(
         })
         .collect();
     let bytes = snapshot.execute(store, &plan)?;
+    let selected = select_volumes(&snapshot.volumes, request.volume.as_ref())?;
+    discard_orphan_locks(store, selected, usize::MAX);
     store.audit(&serde_json::json!({
         "event": "journal.purge",
         "time": snapshot.now.wall,
