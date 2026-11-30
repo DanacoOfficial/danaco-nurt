@@ -22,7 +22,7 @@
 use std::time::Duration;
 
 use nurt_contracts::config::{
-    AgeClock, ConfigLevel, Oversize, SizeOrPercent, SizeSetting, StepLimit,
+    AgeClock, AgeLimit, ConfigLevel, Oversize, SizeOrPercent, SizeSetting, StepLimit,
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::journal::{
@@ -206,6 +206,67 @@ fn wall_clock_steps_never_extend_and_may_shorten_age() {
         OpState::Expired,
         "a step forward shortens the age"
     );
+    finish(&fixture);
+}
+
+/// Time without an operation after which a session of the session scenarios
+/// has ended.
+const SESSION_IDLE: Duration = Duration::from_secs(2 * 3600);
+
+#[test]
+fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
+    let fixture = Fixture::open(support::session_options(SESSION_IDLE));
+    let ops = fill(&fixture, STEPS_TO_EXPIRE + 5);
+    fixture.clock.advance(AGE + 10 * MINUTE);
+    fixture.journal.sweep().expect("sweep runs");
+    assert_states(&fixture, &ops, OpState::Available);
+    fixture
+        .journal
+        .undo(&request::undo_op(ops[0]))
+        .expect("the oldest entry of the session is undone");
+    finish(&fixture);
+}
+
+#[test]
+fn entries_expire_by_age_and_steps_when_the_session_has_ended() {
+    let fixture = Fixture::open(support::session_options(SESSION_IDLE));
+    let ops = fill(&fixture, STEPS_TO_EXPIRE + 5);
+    fixture.clock.advance(SESSION_IDLE - SECOND);
+    fixture.journal.sweep().expect("sweep runs");
+    assert_states(&fixture, &ops, OpState::Available);
+    fixture.clock.advance(SECOND);
+    fixture.journal.sweep().expect("sweep runs");
+    assert_states(&fixture, &ops, OpState::Expired);
+    assert_undo_expired(&fixture, ops[0]);
+    finish(&fixture);
+}
+
+#[test]
+fn only_the_entries_over_the_step_limit_expire_when_the_session_has_ended() {
+    let mut options = support::session_options(SESSION_IDLE);
+    options.journal.max_age = AgeLimit::Unlimited;
+    let fixture = Fixture::open(options);
+    let ops = fill(&fixture, STEPS_TO_EXPIRE + 5);
+    fixture.clock.advance(SESSION_IDLE - SECOND);
+    fixture.journal.sweep().expect("sweep runs");
+    assert_states(&fixture, &ops, OpState::Available);
+    fixture.clock.advance(SECOND);
+    fixture.journal.sweep().expect("sweep runs");
+    assert_states(&fixture, &ops[..5], OpState::Expired);
+    assert_states(&fixture, &ops[5..], OpState::Available);
+    finish(&fixture);
+}
+
+#[test]
+fn a_new_operation_keeps_the_session_open() {
+    let fixture = Fixture::open(support::session_options(SESSION_IDLE));
+    let first = small_write(&fixture, 0);
+    fixture.clock.advance(SESSION_IDLE - MINUTE);
+    let second = small_write(&fixture, 1);
+    fixture.clock.advance(SESSION_IDLE - MINUTE);
+    fixture.journal.sweep().expect("sweep runs");
+    assert_eq!(state(&fixture, first), OpState::Available);
+    assert_eq!(state(&fixture, second), OpState::Available);
     finish(&fixture);
 }
 
