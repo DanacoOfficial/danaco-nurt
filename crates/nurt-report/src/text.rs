@@ -843,7 +843,7 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
     };
-    if crate::session::mark_is_told(report) || session_changes(out, page, options) {
+    if crate::session::told_by_the_line(report) || session_changes(out, page, options) {
         return;
     }
     let Some(job) = job_with_verdict(page) else {
@@ -1119,32 +1119,32 @@ fn session_changes(out: &mut Lines, page: &RecordsPage, options: &RenderOptions)
 /// Writes the difference of every file that has one, below the table of a
 /// result that lists files.
 fn write_diffs(out: &mut Lines, changes: &[Change], base: Option<&str>) {
-    for change in changes {
-        let Some(hunks) = &change.diff else {
-            continue;
+    let hunks: Vec<_> = changes
+        .iter()
+        .filter_map(|change| change.diff.as_ref())
+        .flatten()
+        .collect();
+    if hunks.is_empty() {
+        return;
+    }
+    out.plain(format!(
+        "diff ({})",
+        plural(hunks.len() as u64, "hunk", "hunks")
+    ));
+    for hunk in hunks {
+        let location = hunk_location(hunk);
+        let location = match hunk.path.as_str() {
+            path if lies_under(path, base) => location.replacen(path, relative_to(path, base), 1),
+            _ => location,
         };
-        out.plain(format!(
-            "diff {} ({})",
-            relative_to(change.path.as_str(), base),
-            plural(hunks.len() as u64, "hunk", "hunks")
-        ));
-        for hunk in hunks {
-            let location = hunk_location(hunk);
-            let location = match hunk.path.as_str() {
-                path if lies_under(path, base) => {
-                    location.replacen(path, relative_to(path, base), 1)
-                }
-                _ => location,
-            };
-            out.plain(format!("{INDENT}{}", single_line(&location)));
-            for line in &hunk.lines {
-                let mut characters = line.chars();
-                let marker = characters.next().unwrap_or(' ');
-                out.plain(format!(
-                    "{INDENT}{INDENT}{marker} {}",
-                    visible_controls(characters.as_str())
-                ));
-            }
+        out.plain(format!("{INDENT}{}", single_line(&location)));
+        for line in &hunk.lines {
+            let mut characters = line.chars();
+            let marker = characters.next().unwrap_or(' ');
+            out.plain(format!(
+                "{INDENT}{INDENT}{marker} {}",
+                visible_controls(characters.as_str())
+            ));
         }
     }
 }
