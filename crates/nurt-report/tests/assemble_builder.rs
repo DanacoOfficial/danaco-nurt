@@ -126,6 +126,33 @@ fn preview_drops_the_operation_number_and_keeps_notable_effects() {
 }
 
 #[test]
+fn plan_stopped_for_approval_lists_the_changes_with_its_error() {
+    // A large change that the executor did not apply: the status stays
+    // `planned`, the changes are listed, and the error tells how to approve.
+    let ctx = ctx();
+    let error = Error::new(ErrorCode::Limit, "the change needs approval")
+        .with_problem("approval_required")
+        .with_detail("approve", json!({"env": {"NURT_APPROVE": "1"}}));
+    let report = ReportBuilder::changing(&ctx, "replace", ReportStatus::Planned)
+        .op(7)
+        .changes(replace_changes())
+        .error(error)
+        .build()
+        .unwrap();
+    assert_eq!(report.status, ReportStatus::Planned);
+    assert_eq!(report.op, None);
+    assert_eq!(report.changes.len(), 3);
+    let error = report.error.as_ref().unwrap();
+    assert_eq!(error.code, ErrorCode::Limit);
+    assert_eq!(error.problem.as_deref(), Some("approval_required"));
+    assert_eq!(error.details["approve"]["env"]["NURT_APPROVE"], "1");
+    let value = serde_json::to_value(&report).unwrap();
+    assert_eq!(value["status"], "planned");
+    assert_eq!(value["error"]["code"], "E_LIMIT");
+    assert_eq!(value["error"]["problem"], "approval_required");
+}
+
+#[test]
 fn changing_program_without_targets_reports_nothing_matched() {
     let ctx = ctx();
     let report = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)

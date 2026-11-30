@@ -1361,7 +1361,7 @@ impl Default for CorrectionConfig {
 }
 
 /// Section `[scope]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct ScopeConfig {
@@ -1377,6 +1377,28 @@ pub struct ScopeConfig {
     /// system or user file, the `NURT_CONFIG` file or the variable; never in a
     /// project file or at run time. Default empty.
     pub trusted_projects: Vec<String>,
+    /// Key `scope.approve_targets`: number of targets from which a change
+    /// is not applied without an explicit approval; the program then returns
+    /// its plan and nothing changes. `0` turns the check off. Not a key of a
+    /// project file. Default `5000`.
+    pub approve_targets: u32,
+    /// Key `scope.approve_bytes`: size of a change (the larger of the sizes
+    /// before and after, summed over the targets) from which it is not
+    /// applied without an explicit approval. `0` turns the check off. Not a
+    /// key of a project file. Default `10gib`.
+    pub approve_bytes: SizeSetting,
+}
+
+impl Default for ScopeConfig {
+    fn default() -> Self {
+        Self {
+            base: None,
+            project_roots: Vec::new(),
+            trusted_projects: Vec::new(),
+            approve_targets: 5000,
+            approve_bytes: SizeSetting::from_gib(10),
+        }
+    }
 }
 
 /// Section `[journal]`.
