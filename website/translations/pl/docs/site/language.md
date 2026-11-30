@@ -31,7 +31,7 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 | Rodzaj | Zapis | Przykład |
 |---|---|---|
-| Tekst | podwójne cudzysłowy, sekwencje `\n \t \\ \"` | `"/home/user/app"` |
+| Tekst | podwójne cudzysłowy, sekwencje `\n \r \t \0 \\ \" \u{…}` | `"/home/user/app"` |
 | Tekst surowy | `r"…"` lub `r#"…"#` | `r#"import "fmt""#` |
 | Wyrażenie regularne | między ukośnikami, flagi `i m s x` | `/oldName\(/i` |
 | Liczba całkowita, liczba | cyfry, dozwolone `_` | `1_000`, `1.5` |
@@ -40,6 +40,12 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 | Zakres | `5`, `1..5`, `40..`, `..9`, `all` | `10..20` |
 | Lista, mapa | nawiasy kwadratowe, nawiasy klamrowe | `["a", "b"]`, `{CI: "1"}` |
 | Wartość logiczna, null | `true`, `false`, `null` | `true` |
+
+**Tekst surowy.** Tekst między `r#"` a `"#` jest brany tak, jak zapisano: cudzysłowy, ukośniki wsteczne i podziały wiersza nie wymagają sekwencji unikowych, a `\n` pozostaje dwoma znakami `\` i `n`. Używaj go dla kodu źródłowego, JSON, wyrażeń regularnych w tekście i każdej zawartości zawierającej `"`. Gdy zawartość zawiera `"#`, dodaj `#` do obu ograniczników (`r##"…"##`); `r"…"` bez `#` kończy się na pierwszym `"`.
+
+```nurt example
+write "/home/user/app/settings.json" r#"{"debug": false}"# mode: create
+```
 
 Rozmiar zapisany w jednostkach dziesiętnych (`mb`) liczy `1mb` jako 1 000 000 bajtów; jednostka binarna (`mib`) liczy 1 048 576 bajtów.
 
