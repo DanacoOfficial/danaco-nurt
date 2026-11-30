@@ -45,6 +45,9 @@ const MAX_CONFLICTS: usize = 3;
 /// Digits of a commit that the line shows.
 const COMMIT_DIGITS: usize = 7;
 
+/// Command whose entry is restored by `redo`.
+const UNDO: &str = "undo";
+
 /// Whether an error is a request for a decision: a confirmation, an approval
 /// or a choice among candidates.
 fn decision_error(error: &Error) -> bool {
@@ -252,7 +255,11 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
         parts.extend(job_parts(job));
         return parts;
     }
-    if let Some(run) = run_record(report) {
+    if let Some(told) =
+        crate::session::mark_parts(report).or_else(|| crate::session::changes_parts(report))
+    {
+        parts.extend(told);
+    } else if let Some(run) = run_record(report) {
         parts.extend(exec_parts(run, quiet));
         parts.extend(effect_parts(report));
     } else if let Some(test) = test_record(report) {
@@ -646,7 +653,15 @@ fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
         && verdict != Verdict::Decision
         && (!ran || effect)
     {
-        parts.push(format!("undo {op}"));
+        // The entry of an `undo` is restored by `redo`, which brings back what
+        // the undo took away; when the undo left items that it could not
+        // restore, `redo` would not return them and no hint is given. The
+        // entry of any other command is undone by `undo`.
+        if report.kind != UNDO {
+            parts.push(format!("undo {op}"));
+        } else if report.irreversible.is_empty() {
+            parts.push(format!("redo {op}"));
+        }
     }
     parts
 }

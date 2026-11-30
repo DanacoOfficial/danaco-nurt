@@ -17,6 +17,11 @@
 //! larger of the wall clock difference and the running and suspended time
 //! since the commit, so a wall clock step back never extends it. Expiry is
 //! final: raising a limit restores nothing.
+//!
+//! The entries of a session that has not ended are exempt from both limits. A
+//! session ends when the effective age of its newest entry that has not
+//! expired reaches the idle time of the model; with an idle time of zero every
+//! session has ended at once and the limits apply to every entry.
 
 use std::time::Duration;
 
@@ -61,6 +66,9 @@ pub(crate) struct Entry {
 pub(crate) struct Model {
     steps: u32,
     age: i64,
+    /// Time without an operation after which the session has ended, in
+    /// seconds; zero ends every session at once.
+    idle: i64,
     /// Wall clock as read.
     wall: i64,
     /// Effective wall time: never moves backwards and advances with every
@@ -82,11 +90,33 @@ impl Model {
         Self {
             steps,
             age: i64::try_from(age.as_secs()).unwrap_or(i64::MAX),
+            idle: 0,
             wall: 0,
             effective: 0,
             observed: false,
             entries: Vec::new(),
         }
+    }
+
+    /// Model whose session ends after `idle` without an operation.
+    pub(crate) fn with_idle(mut self, idle: Duration) -> Self {
+        self.idle = i64::try_from(idle.as_secs()).unwrap_or(i64::MAX);
+        self
+    }
+
+    fn effective_age(&self, entry: &Entry) -> i64 {
+        entry.elapsed.max(self.effective - entry.wall_at_commit)
+    }
+
+    /// The session has not ended: its newest entry that has not expired is
+    /// younger than the idle time.
+    fn session_is_active(&self) -> bool {
+        self.entries
+            .iter()
+            .filter(|entry| !entry.expired)
+            .map(|entry| self.effective_age(entry))
+            .min()
+            .is_some_and(|least| least < self.idle)
     }
 
     fn commit(&mut self) {
@@ -115,6 +145,9 @@ impl Model {
     }
 
     fn expire(&mut self) {
+        if self.session_is_active() {
+            return;
+        }
         let total = self.entries.len();
         let steps = usize::try_from(self.steps).unwrap_or(usize::MAX);
         let (wall, age) = (self.effective, self.age);
@@ -203,6 +236,30 @@ mod tests {
         model.apply(Action::Write(0), &mut undo);
         model.apply(Action::Restart(30), &mut undo);
         assert!(model.entries[0].expired);
+    }
+
+    #[test]
+    fn a_session_that_has_not_ended_keeps_every_entry() {
+        let mut model =
+            Model::new(2, Duration::from_secs(1800)).with_idle(Duration::from_secs(7200));
+        let mut undo = Vec::new();
+        for index in 0..5 {
+            model.apply(Action::Write(index), &mut undo);
+        }
+        model.apply(Action::Advance(90), &mut undo);
+        assert!(model.entries.iter().all(|entry| !entry.expired));
+    }
+
+    #[test]
+    fn the_limits_apply_when_the_session_has_ended() {
+        let mut model =
+            Model::new(2, Duration::from_secs(1800)).with_idle(Duration::from_secs(7200));
+        let mut undo = Vec::new();
+        for index in 0..5 {
+            model.apply(Action::Write(index), &mut undo);
+        }
+        model.apply(Action::Advance(120), &mut undo);
+        assert!(model.entries.iter().all(|entry| entry.expired));
     }
 
     #[test]

@@ -35,7 +35,7 @@ The text has these parts:
 | Part | Content |
 |---|---|
 | overview | the number of files, how many were created, modified, deleted and moved, the lines added and removed, and the number of operations |
-| directories | one heading for each directory, in path order, with the files below it |
+| directories | one heading for each directory, in path order, with the files below it; the heading is relative to `base` when the call gives it (`.` is `base` itself) and absolute otherwise, and the structured form always names the absolute directory |
 | file line | the file name, what happened to it, the lines added and removed, the number of operations, and a note when the content is binary, the file is a directory or the file was changed outside the journal after the session |
 | symbols | for a file in a language that has a built-in grammar (see `code.languages`), the symbols that were added, removed or changed between the content before the first operation and the content now; a symbol is the same when its definition is the same text |
 | task | the name of the newest mark (`session.mark`) set before the first operation that touched the file |

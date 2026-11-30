@@ -34,7 +34,7 @@ mod model;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use nurt_contracts::config::{AgeLimit, StepLimit};
+use nurt_contracts::config::{AgeLimit, DurationSetting, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{
@@ -85,8 +85,16 @@ fn actions() -> impl Strategy<Value = Vec<Action>> {
     prop::collection::vec(action(), 1..MAX_ACTIONS)
 }
 
+/// Options with sessions that end at once (`journal.session_idle = 0s`): the
+/// step and age limits apply to every entry.
 fn options() -> FixtureOptions {
+    options_with_idle(0)
+}
+
+/// Options with sessions that end after `idle` seconds without an operation.
+fn options_with_idle(idle: u64) -> FixtureOptions {
     let mut options = FixtureOptions::default();
+    options.journal.session_idle = DurationSetting::from_secs(idle);
     options.journal.max_ops = StepLimit::Limited(STEPS);
     options.journal.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
     options
@@ -218,8 +226,67 @@ fn entry_committed_after_an_initial_step_back_expires_after_power_off() {
     assert_eq!(fixture.record(ops[0]).state, OpState::Expired);
 }
 
+/// Time without an operation after which the session of the sequences with
+/// a session idle time has ended.
+const IDLE: Duration = Duration::from_secs(45 * 60);
+
+/// The entries of a session that has not ended outlive the step and age
+/// limits; they expire when the session has ended.
+#[test]
+fn session_that_has_not_ended_keeps_entries_beyond_both_limits() {
+    let mut fixture = Fixture::open(options_with_idle(IDLE.as_secs()));
+    seed(&fixture);
+    let mut model = Model::new(STEPS, AGE).with_idle(IDLE);
+    let mut actions = vec![Action::Write(0); usize::try_from(STEPS).unwrap() + 3];
+    actions.push(Action::Advance(40));
+    let ops = run(&mut fixture, &mut model, &actions);
+    assert!(model.entries.iter().all(|entry| !entry.expired));
+    assert_eq!(states(&fixture, &ops), vec![OpState::Available; ops.len()]);
+    let mut trace = Trace {
+        ops,
+        undo_entries: Vec::new(),
+    };
+    step(&mut fixture, &mut model, &mut trace, 0, Action::Advance(10));
+    assert!(model.entries.iter().all(|entry| entry.expired));
+    assert_eq!(
+        states(&fixture, &trace.ops),
+        vec![OpState::Expired; trace.ops.len()]
+    );
+}
+
+/// A power-off longer than the idle time ends the session, so the entries
+/// are expired by age when the journal starts again.
+#[test]
+fn session_ends_while_the_machine_is_off() {
+    let mut fixture = Fixture::open(options_with_idle(IDLE.as_secs()));
+    seed(&fixture);
+    let mut model = Model::new(STEPS, AGE).with_idle(IDLE);
+    let ops = run(
+        &mut fixture,
+        &mut model,
+        &[Action::Write(0), Action::Restart(20), Action::Restart(30)],
+    );
+    assert!(model.entries[0].expired);
+    assert_eq!(fixture.record(ops[0]).state, OpState::Expired);
+}
+
 proptest! {
     #![proptest_config(config())]
+
+    #[test]
+    fn journal_states_match_reference_model_with_a_session_idle_time(actions in actions()) {
+        let mut fixture = Fixture::open(options_with_idle(IDLE.as_secs()));
+        seed(&fixture);
+        let mut model = Model::new(STEPS, AGE).with_idle(IDLE);
+        let ops = run(&mut fixture, &mut model, &actions);
+        for (entry, op) in model.entries.iter().zip(&ops) {
+            let state = fixture.record(*op).state;
+            prop_assert_eq!(state == OpState::Expired, entry.expired, "entry {:?}", op);
+            if !entry.expired {
+                prop_assert_eq!(state == OpState::Undone, entry.undone, "entry {:?}", op);
+            }
+        }
+    }
 
     #[test]
     fn journal_states_match_reference_model(actions in actions()) {

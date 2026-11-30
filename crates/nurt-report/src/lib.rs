@@ -36,6 +36,7 @@ mod lines;
 mod markdown;
 mod options;
 mod render;
+mod session;
 mod shape;
 mod text;
 mod tree;
