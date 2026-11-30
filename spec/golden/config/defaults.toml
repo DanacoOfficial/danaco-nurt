@@ -67,7 +67,7 @@ quota_aware = true
 volume_probe_ms = 1500
 
 [run]
-timeout = "2m"
+timeout = "0s"
 wait = "3s"
 idle_timeout = "1m"
 kill_grace = "5s"
