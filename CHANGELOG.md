@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `project.check` formats, builds, lints and tests a project in one call and
+  returns one verdict (`check_run` and `check_step` records): the two lines of
+  a pass, or the failed step with its first diagnostics, the skipped steps, the
+  file with the full output and the call that runs the step again. The steps
+  come from a table of rules per kind of project, `commands:` replaces a step,
+  `since: last` reports the new and the fixed diagnostics, and a check that
+  outlasts `wait` goes on as one job whose result is the same verdict.
 - The website of Danaco Nurt (`website/`): the sources of
   `nurt.danaco-group.pl` in English and Polish, its components and the Polish
   translation of the documentation.
