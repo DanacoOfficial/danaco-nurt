@@ -1495,6 +1495,200 @@ pub struct UndoOutcome {
     pub irreversible: Vec<IrreversibleEntry>,
 }
 
+/// Net change of a file in the operations of a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionChangeKind {
+    /// The file did not exist before the first operation and exists now.
+    Create,
+    /// The file existed before the first operation and its content or
+    /// attributes differ now.
+    Modify,
+    /// The file existed before the first operation and does not exist now.
+    Delete,
+    /// The file was moved from [`SessionChange::from`].
+    Rename,
+}
+
+/// Parameters of `session.changes`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionChangesQuery {
+    /// Session whose operations are summarized.
+    pub session: SessionId,
+    /// Only operations with a number greater than this one.
+    pub after: Option<OpId>,
+    /// Only this file, or the files below this directory.
+    pub path: Option<AbsPath>,
+    /// Read the content before the first operation and the current content,
+    /// which the line counts and the difference need.
+    pub with_content: bool,
+}
+
+/// Net change of one file in the operations of a session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionChange {
+    /// File as it is now; for a rename the destination.
+    pub path: AbsPath,
+    /// Net change.
+    pub kind: SessionChangeKind,
+    /// Source of a rename.
+    pub from: Option<AbsPath>,
+    /// Operations of the session that touched the file, oldest first.
+    pub ops: Vec<OpId>,
+    /// The file is a directory; no content is read for it.
+    pub directory: bool,
+    /// Size before the first operation.
+    pub size_before: Option<u64>,
+    /// Size now.
+    pub size_after: Option<u64>,
+    /// Hash of the content before the first operation.
+    pub hash_before: Option<ContentHash>,
+    /// Hash of the content now.
+    pub hash_after: Option<ContentHash>,
+    /// The journal kept the content before the first operation; false when
+    /// the first operation could not keep it, so no line count or difference
+    /// is possible.
+    pub kept: bool,
+    /// The current content differs from the one the last operation of the
+    /// session left: the file was changed outside the journal.
+    pub external: bool,
+    /// Content before the first operation; set only with
+    /// [`SessionChangesQuery::with_content`], when the file existed, the
+    /// journal kept the content and it is not larger than the limit of the
+    /// store.
+    pub content_before: Option<Vec<u8>>,
+    /// Current content; set under the same conditions.
+    pub content_after: Option<Vec<u8>>,
+}
+
+/// Net changes of the files of a session.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionChanges {
+    /// Operations of the session taken into account, oldest first.
+    pub operations: Vec<OpId>,
+    /// Operations of the session in the range that expired; their changes
+    /// are missing from `files`.
+    pub expired: Vec<OpId>,
+    /// Files changed, ordered by path.
+    pub files: Vec<SessionChange>,
+}
+
+/// Kind of a stated reason of an operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionReasonKind {
+    /// The parameter `label` of the operation (`run`).
+    Label,
+    /// The parameter `description` of the operation (`run`).
+    Description,
+    /// The message of a commit that the operation recorded (`git.commit`).
+    CommitMessage,
+}
+
+/// A reason that the program of an operation states: a label, a description
+/// or a commit message. The journal reports only what the recorded program
+/// says; it never infers a reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionReason {
+    /// Operation whose program states the reason.
+    pub op: OpId,
+    /// Kind.
+    pub kind: SessionReasonKind,
+    /// Text as given in the program.
+    pub text: String,
+}
+
+/// Why an item of an undo cannot be restored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Unrestorable {
+    /// The preserved content was released to free disk space.
+    ReleasedForSpace,
+    /// The journal did not keep the previous state of the item.
+    NotKept,
+}
+
+/// Item that an undo would not restore.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UnrestorableItem {
+    /// Operation of the item.
+    pub op: OpId,
+    /// Address.
+    pub path: TargetPath,
+    /// Reason.
+    pub reason: Unrestorable,
+    /// Reason the journal recorded for an item that was not kept.
+    pub irreversible: Option<Irreversible>,
+}
+
+/// File that an undo would return to an earlier state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PreviewItem {
+    /// Address.
+    pub path: TargetPath,
+    /// Operations whose changes of the item the undo reverses, newest first.
+    pub ops: Vec<OpId>,
+    /// Action of the newest of those operations on the item.
+    pub action: TargetAction,
+    /// State recorded after the newest of those operations.
+    pub now: Option<AfterState>,
+    /// State the item returns to: the one recorded before the oldest of them.
+    pub restored: BeforeState,
+}
+
+/// Effects of an undo, computed without changing anything.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct UndoPreview {
+    /// Scope of the undo.
+    pub scope: UndoScope,
+    /// Entries the undo would undo, newest first.
+    pub sources: Vec<OpId>,
+    /// Items that would be restored, ordered by address.
+    pub items: Vec<PreviewItem>,
+    /// Items that would stay as they are, and why.
+    pub unrestorable: Vec<UnrestorableItem>,
+    /// Differences between the current state and the journal; a call of the
+    /// undo with `on_conflict: report` would fail with them.
+    pub conflicts: Vec<Conflict>,
+    /// Entries of other sessions that the undo leaves alone.
+    pub skipped: Vec<SkippedEntry>,
+    /// Entries of the selection that expired; a call of the undo would fail.
+    pub expired: Vec<OpId>,
+}
+
+/// Point of a session set by `session.mark`: the operations after it form a
+/// task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionMark {
+    /// Name of the mark, unique in the session.
+    pub name: String,
+    /// Newest operation number when the mark was set; the operations with a
+    /// greater number follow the mark.
+    pub op: OpId,
+    /// Time the mark was set.
+    pub time: WallTime,
+}
+
+/// Parameters of `session.mark`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MarkRequest {
+    /// Session that owns the mark.
+    pub session: SessionId,
+    /// Name of the mark.
+    pub name: String,
+    /// Remove the mark instead of setting it.
+    pub remove: bool,
+}
+
+/// Result of `session.mark`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MarkOutcome {
+    /// The mark that is set now; `None` after a removal.
+    pub mark: Option<SessionMark>,
+    /// The mark of the same name that was replaced or removed.
+    pub previous: Option<SessionMark>,
+}
+
 /// Filter of `history`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct HistoryQuery {
@@ -1974,6 +2168,91 @@ pub trait JournalStore: Send + Sync {
     ///
     /// Fails with `E_IO` when a journal directory cannot be changed.
     fn sweep(&self) -> Result<SweepReport>;
+
+    /// Net changes of the files of a session, computed from its entries.
+    ///
+    /// The first state of a file in the range is the state recorded before
+    /// the oldest entry that touched it; the last state is the current one.
+    /// Nothing is changed and no number is consumed.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`: a store that
+    /// keeps no content cannot summarize it.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when an entry or a file cannot be read.
+    fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
+        let _ = query;
+        Err(unsupported("session reports"))
+    }
+
+    /// Reasons that the programs of the operations of a session state, oldest
+    /// operation first: the `label` and `description` of `run` and the message
+    /// of `git.commit`. Only operations with a number greater than `after` are
+    /// read.
+    ///
+    /// The default implementation reports no reasons.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when an entry cannot be read.
+    fn session_reasons(
+        &self,
+        session: &SessionId,
+        after: Option<OpId>,
+    ) -> Result<Vec<SessionReason>> {
+        let _ = (session, after);
+        Ok(Vec::new())
+    }
+
+    /// Effects of an undo, without changing anything: the files that return
+    /// to an earlier state, the items that cannot be restored and the
+    /// differences that a call with `on_conflict: report` would fail with.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_JOURNAL_NOOP` when nothing is selected and with
+    /// `E_JOURNAL_CORRUPT` for a corrupt entry of the selection.
+    fn undo_preview(&self, request: &UndoRequest) -> Result<UndoPreview> {
+        let _ = request;
+        Err(unsupported("undo previews"))
+    }
+
+    /// Sets, moves or removes a mark of a session.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_NOT_FOUND` when a mark to remove does not exist, with
+    /// `E_INVALID_VALUE` for a name that is empty, too long or has control
+    /// characters, and with `E_IO` when the marks cannot be written.
+    fn mark_session(&self, request: &MarkRequest) -> Result<MarkOutcome> {
+        let _ = request;
+        Err(unsupported("session marks"))
+    }
+
+    /// Marks of a session, ordered by name.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when the marks cannot be read.
+    fn session_marks(&self, session: &SessionId) -> Result<Vec<SessionMark>> {
+        let _ = session;
+        Err(unsupported("session marks"))
+    }
+}
+
+/// Error of a journal store that does not offer an optional service.
+fn unsupported(service: &str) -> Error {
+    Error::new(
+        ErrorCode::StageFailed,
+        format!("this journal store does not provide {service}"),
+    )
 }
 
 /// State of a volume with respect to the space thresholds.

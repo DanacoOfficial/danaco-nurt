@@ -213,6 +213,7 @@ _ChangeOptional = TypedDict(
         "removed": int,
         "replacements": int,
         "rows_changed": int,
+        "operations": int,
         "flags": List[str],
         "encoding_before": str,
         "encoding_after": str,
