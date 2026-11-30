@@ -625,6 +625,8 @@ fn reference_summary(changes: &[TargetChange]) -> Summary {
                 .filter(deleted)
                 .map(|t| t.change.size_before.map(Size::bytes)),
         ),
+        lsp_edits: None,
+        syntax_edits: None,
     }
 }
 

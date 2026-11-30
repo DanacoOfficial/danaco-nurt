@@ -161,6 +161,8 @@ impl Totals {
             bytes_before: self.bytes_before,
             bytes_after: self.bytes_after,
             bytes_freed: self.bytes_freed,
+            lsp_edits: None,
+            syntax_edits: None,
         }
     }
 }

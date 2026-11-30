@@ -2726,6 +2726,31 @@ fn recorded_op(records: &[Record]) -> Option<u64> {
         })
 }
 
+/// Counter of an `effect` record that states how many edits an engine made.
+fn engine_counter(records: &[Record], name: &str) -> Option<u64> {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Effect)
+        .find_map(|record| match record.get("summary") {
+            Some(Value::Map(counters)) => match counters.get(name) {
+                Some(Value::Int(count)) => u64::try_from(*count).ok(),
+                _ => None,
+            },
+            _ => None,
+        })
+}
+
+/// Hands the counters `lsp_edits` and `syntax_edits` of the `effect` record
+/// of an operation to the report, which names the engine in its first line.
+fn with_engine_edits<'c>(builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+    let lsp = engine_counter(records, "lsp_edits");
+    let syntax = engine_counter(records, "syntax_edits");
+    if lsp.is_none() && syntax.is_none() {
+        return builder;
+    }
+    builder.engine_edits(lsp, syntax)
+}
+
 /// Adds an operation to the report. The changes of an effect that was not
 /// applied are a plan: a preview lists them, and a failed program does not,
 /// because the rollback left none of them behind.
@@ -2746,6 +2771,9 @@ fn add_operation<'c>(
         ..
     } = operation;
     builder = builder.notes(notable);
+    if status != ReportStatus::Failed {
+        builder = with_engine_edits(builder, &result.records);
+    }
     let is_last = last == Some(index);
     let mut skip: &[RecordKind] = &[];
     if let Some(effect) = effect {
@@ -3184,6 +3212,35 @@ mod tests {
         let error = response.report.error.as_ref().unwrap();
         assert_eq!(error.code, ErrorCode::Io);
         assert!(!error.effect_applied);
+    }
+
+    fn rename_effect(counter: &str, edits: u64) -> Record {
+        let counters = [("replacements", edits), (counter, edits)]
+            .into_iter()
+            .map(|(name, count)| (name.to_owned(), Value::Int(i64::try_from(count).unwrap())))
+            .collect();
+        Record::new(RecordKind::Effect).with("summary", Value::Map(counters))
+    }
+
+    #[test]
+    fn engine_counters_are_read_from_the_summary_of_the_effect_record() {
+        let records = [rename_effect("lsp_edits", 7)];
+        assert_eq!(engine_counter(&records, "lsp_edits"), Some(7));
+        assert_eq!(engine_counter(&records, "syntax_edits"), None);
+        let records = [rename_effect("syntax_edits", 3)];
+        assert_eq!(engine_counter(&records, "syntax_edits"), Some(3));
+        assert_eq!(engine_counter(&[], "lsp_edits"), None);
+    }
+
+    #[test]
+    fn engine_edits_reach_the_summary_of_the_report() {
+        let ctx = ReportContext::default();
+        let records = [rename_effect("syntax_edits", 3)];
+        let builder = ReportBuilder::changing(&ctx, "code.rename", ReportStatus::Ok);
+        let report = with_engine_edits(builder, &records).build().unwrap();
+        let summary = report.summary.unwrap();
+        assert_eq!(summary.syntax_edits, Some(3));
+        assert_eq!(summary.lsp_edits, None);
     }
 
     #[test]
