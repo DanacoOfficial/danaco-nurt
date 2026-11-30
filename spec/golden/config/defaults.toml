@@ -39,6 +39,7 @@ max_op_size = "unlimited"
 oversize = "skip"
 age_clock = "wall"
 pin_max_age = "1d"
+session_idle = "4h"
 overwrite = "exchange"
 count_undo_as_op = true
 history_keep = 1000

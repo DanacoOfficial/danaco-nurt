@@ -34,10 +34,11 @@ pub mod semantic;
 pub mod service;
 pub mod spans;
 pub mod structural;
+pub mod summary;
 pub mod symbols;
 pub mod syntax_check;
 
-pub use commands::{register, register_with};
+pub use commands::{register, register_session_summary, register_with};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

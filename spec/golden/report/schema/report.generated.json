@@ -782,6 +782,15 @@
           "format": "uint64",
           "minimum": 0
         },
+        "operations": {
+          "description": "Journal operations of the session that changed the file; present\nonly in the result of `session.changes`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "flags": {
           "description": "Notes about the change, for example `crlf_preserved`.",
           "type": [

@@ -280,9 +280,22 @@ mod tests {
     }
 
     #[test]
-    fn lowering_the_step_limit_expires_the_oldest_entry() {
+    fn lowering_the_step_limit_spares_the_operations_of_a_session_that_has_not_ended() {
         let env = Env::new();
         env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("steps", Value::Int(1))]);
+        let planned = plan(&Limits, &args, &ctx).unwrap();
+        assert!(planned.irreversible.is_empty());
+        let done = apply(&env, &Limits, &args, &ctx).unwrap();
+        assert!(done.irreversible.is_empty());
+        assert_eq!(env.available(), 3);
+    }
+
+    #[test]
+    fn lowering_the_step_limit_expires_the_oldest_entry() {
+        let env = Env::new();
+        env.three_operations_in(None);
         let ctx = env.ctx(NAME);
         let args = call(NAME, &[("steps", Value::Int(2))]);
 
@@ -402,7 +415,7 @@ mod tests {
     #[test]
     fn a_preview_reports_the_entries_that_would_expire_and_changes_nothing() {
         let env = Env::new();
-        env.three_operations();
+        env.three_operations_in(None);
         let ctx = env.ctx(NAME);
         let args = call(NAME, &[("steps", Value::Int(1))]);
         let planned = plan(&Limits, &args, &ctx).unwrap();

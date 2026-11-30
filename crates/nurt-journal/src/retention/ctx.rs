@@ -248,6 +248,7 @@ fn facts_of(part: &PartState<'_>, manifest: &Manifest, basis: EntryTimeBasis) ->
         reason: part.reason,
         account: manifest.account.clone(),
         kind: manifest.kind.clone(),
+        session: manifest.session.as_ref().map(|session| session.0.clone()),
         time: manifest.time,
         basis,
         files: u64::try_from(manifest.targets.len()).unwrap_or(u64::MAX),
@@ -278,6 +279,7 @@ fn facts_of_tombstone(
         reason: part.reason.or(Some(tombstone.reason)),
         account: tombstone.account.clone(),
         kind: tombstone.kind.clone(),
+        session: None,
         time: tombstone.time,
         basis: EntryTimeBasis {
             committed: now.clone(),
