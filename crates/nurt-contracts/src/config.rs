@@ -1302,6 +1302,8 @@ pub struct Config {
     pub session: SessionConfig,
     /// Privilege elevation.
     pub privilege: PrivilegeConfig,
+    /// Model Context Protocol server.
+    pub mcp: McpConfig,
 }
 
 /// Section `[syntax]`.
@@ -1610,7 +1612,7 @@ impl Default for SpaceConfig {
 #[non_exhaustive]
 pub struct RunConfig {
     /// Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a
-    /// program. Default `120s`.
+    /// program; `0s` is no limit. Default `0s`.
     pub timeout: DurationSetting,
     /// Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the
     /// foreground before a program continues in the background. Default `3s`.
@@ -1688,7 +1690,7 @@ impl Default for RunConfig {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
         Self {
-            timeout: DurationSetting::from_secs(120),
+            timeout: DurationSetting::from_secs(0),
             wait: DurationSetting::from_secs(3),
             idle_timeout: DurationSetting::from_secs(60),
             kill_grace: DurationSetting::from_secs(5),
@@ -2392,6 +2394,19 @@ impl Default for SessionConfig {
             ttl: DurationSetting::from_secs(24 * 3600),
         }
     }
+}
+
+/// Section `[mcp]`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct McpConfig {
+    /// Key `mcp.notify_jobs`: when `true`, the MCP server sends the events
+    /// `job.started` and `job.finished` of the jobs of a session to that
+    /// session as `notifications/message` (logger `nurt.job`, level
+    /// `notice`), also after the call that started the job has ended.
+    /// Default `false`.
+    pub notify_jobs: bool,
 }
 
 /// Level of the configuration, in increasing precedence.

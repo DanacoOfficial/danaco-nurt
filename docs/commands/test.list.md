@@ -33,6 +33,12 @@ out of the list and reported in the notes of the result as
 file; the other runs are listed. `test.show` of that run still fails with the
 error of the unreadable entry.
 
+The text of the result is a table of the columns `id`, `framework`, `status`,
+`passed`, `failed`, `skipped`, `errors`, `duration` and `started`. The other
+fields of the `test_run` (`command`, `cwd`, `fingerprint`, `output_file` and
+the rest) are in the JSON form, at verbosity `detailed`, or when the call names
+them in `fields`; `select` chooses any of them.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

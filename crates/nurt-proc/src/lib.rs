@@ -24,6 +24,7 @@
 
 pub mod api;
 pub mod elevation;
+pub mod session_state;
 
 mod classify;
 mod continuation;

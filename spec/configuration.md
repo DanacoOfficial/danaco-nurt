@@ -244,7 +244,7 @@ A program whose effect reaches `scope.approve_targets` targets or `scope.approve
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `run.timeout` | duration | `120s` | time limit of a program |
+| `run.timeout` | duration | `0s` | time limit of a program; `0s` is no limit, so a program that outlives `run.wait` continues as a job until it ends, and only a `timeout` given to the call limits it |
 | `run.wait` | duration | `3s` | time to wait in the foreground before a program continues in the background |
 | `run.idle_timeout` | duration | `60s` | time without output and processor activity after which a program is reported as stalled |
 | `run.kill_grace` | duration | `5s` | time between the termination request and killing the process group |
@@ -396,6 +396,14 @@ cover only what Git does not define.
 | `privilege.group` | text | none: `sudo` or `wheel` (Linux), `admin` (macOS) | group allowed to connect to the service `nurt-elevation` |
 
 A project file cannot set `privilege.*`.
+
+### 7.16 `[mcp]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mcp.notify_jobs` | boolean | `false` | when `true`, the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended; the text is one line without the output of the program; the client decides whether the notification reaches the model |
+
+A project file cannot set `mcp.*`.
 
 ## 8. Interface for implementations
 
