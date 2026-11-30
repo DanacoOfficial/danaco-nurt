@@ -29,7 +29,9 @@
 //!   `go.build.report` and `go.build.exit`, or `go.vet.report` and
 //!   `go.vet.exit`, and prints nothing and exits with 0 when they are missing.
 //!   A `tap` started with a word reads `tap.<word>.report` and `tap.<word>.exit`
-//!   in the same way, when they exist.
+//!   in the same way, when they exist. A file `<tool>.delay` with a number of
+//!   milliseconds makes the program print the report one line at a time and
+//!   wait that long after each line, like a framework that runs for a while.
 
 use std::fs;
 use std::io::Write;
@@ -103,7 +105,20 @@ fn main() -> ExitCode {
 /// framework that ends with the status of its run.
 fn replay(name: &str, args: &[String]) -> ExitCode {
     let stem = replay_stem(name, args);
-    write_out(&fs::read_to_string(format!("{stem}.report")).unwrap_or_default());
+    let report = fs::read_to_string(format!("{stem}.report")).unwrap_or_default();
+    let delay = fs::read_to_string(format!("{stem}.delay"))
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok());
+    match delay {
+        Some(millis) => {
+            for line in report.lines() {
+                write_out(&format!("{line}\n"));
+                let _ = std::io::stdout().flush();
+                std::thread::sleep(std::time::Duration::from_millis(millis));
+            }
+        }
+        None => write_out(&report),
+    }
     let code = fs::read_to_string(format!("{stem}.exit"))
         .ok()
         .and_then(|text| text.trim().parse::<u8>().ok())
