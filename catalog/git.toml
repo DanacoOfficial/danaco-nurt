@@ -665,7 +665,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["finding"]
-summary = "Check changes before a commit for conflict markers, whitespace errors, large or binary files, secrets, missing tests and subject format."
+summary = "Check changes before a commit for conflict markers, whitespace errors, large or binary files, secrets, work-in-progress markers, missing tests and subject format."
 
 [[command.param]]
 name = "repo"
@@ -703,8 +703,8 @@ summary = "Planned commit message to check."
 
 [[command.param]]
 name = "checks"
-type = "list<enum(conflict_markers|whitespace|large_files|binary|secrets|subject|tests|debug_statements|final_newline)>"
-values = ["conflict_markers", "whitespace", "large_files", "binary", "secrets", "subject", "tests", "debug_statements", "final_newline"]
+type = "list<enum(conflict_markers|whitespace|large_files|binary|secrets|work_markers|subject|tests|debug_statements|final_newline)>"
+values = ["conflict_markers", "whitespace", "large_files", "binary", "secrets", "work_markers", "subject", "tests", "debug_statements", "final_newline"]
 summary = "Checks to run; all when omitted."
 
 [[command.param]]
