@@ -18,7 +18,7 @@ use nurt_contracts::journal::MutationTx;
 use nurt_contracts::record::{
     ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState, GitRefStatus,
 };
-use nurt_contracts::report::{Change, Irreversible, IrreversibleEntry};
+use nurt_contracts::report::{Change, Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput,
@@ -73,8 +73,7 @@ impl EffectStage for GitFetchCommand {
         let request = request(args)?;
         let repo = GitRepo::discover(&path, ctx)?;
         remote::resolve(&repo, &request)?;
-        let mut plan = EffectPlan::new();
-        plan.irreversible = vec![IrreversibleEntry::new(Irreversible::RemoteRefUpdated)];
+        let plan = EffectPlan::new();
         Ok(plan.with_state(Planned { path, request }))
     }
 
@@ -95,8 +94,10 @@ impl EffectStage for GitFetchCommand {
         let head = repo.head_id()?;
         let fetched = fetch(&repo, &planned.request, tx)?;
         let changes = changes(&repo, &fetched);
+        let up_to_date = fetched.is_up_to_date();
         let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
         marker.detail = Some(fetched.url.clone());
+        let markers = if up_to_date { Vec::new() } else { vec![marker] };
         let branch = repo
             .head_ref()?
             .map(|name| short_ref_name(&name.as_bstr().to_string()).to_owned());
@@ -122,7 +123,7 @@ impl EffectStage for GitFetchCommand {
             kind: COMMAND.to_owned(),
             targets: u64::try_from(changes.len()).ok(),
             changes: Some(changes.clone()),
-            irreversible: Some(vec![marker.clone()]),
+            irreversible: (!markers.is_empty()).then(|| markers.clone()),
             git: Some(git),
             ..Effect::default()
         };
@@ -132,7 +133,13 @@ impl EffectStage for GitFetchCommand {
             EffectOutcome::new(StageOutput::records(RecordStream::from_records(records)));
         outcome.changes = changes;
         outcome.notable = fetched.notable;
-        outcome.irreversible = vec![marker];
+        if up_to_date {
+            let mut note = NotableEntry::new(Notable::Unchanged);
+            note.detail =
+                Some("already up to date: no object received and no reference moved".to_owned());
+            outcome.notable.push(note);
+        }
+        outcome.irreversible = markers;
         Ok(outcome)
     }
 }
