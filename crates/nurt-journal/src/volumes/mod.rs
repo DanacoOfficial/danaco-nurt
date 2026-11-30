@@ -215,19 +215,19 @@ impl JournalDirectories {
     }
 }
 
-impl VolumeJournals for JournalDirectories {
-    /// Journal directory of `volume`. A file system error while locating it
-    /// leaves the volume without a journal ([`InactiveReason::NoAnchor`]), so
-    /// the operation proceeds without preservation.
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl JournalDirectories {
+    /// Journal directory of `volume`, searched at the mount point, along the
+    /// configured anchor paths and then along `near` and its ancestors.
+    fn locate_within(&self, volume: &VolumeInfo, near: Option<AbsPath>) -> JournalLocation {
         if self.skipped(&volume.mount) {
             return JournalLocation::Inactive(InactiveReason::NoAnchor);
         }
         let within: Vec<AbsPath> = self
             .anchor_paths
             .iter()
-            .filter(|path| path.starts_with(&volume.mount))
             .cloned()
+            .chain(near)
+            .filter(|path| path.starts_with(&volume.mount))
             .collect();
         match place(
             self.fs.as_ref(),
@@ -240,6 +240,21 @@ impl VolumeJournals for JournalDirectories {
             Ok(JournalPlace::Inactive(reason)) => JournalLocation::Inactive(reason),
             Err(_) => JournalLocation::Inactive(InactiveReason::NoAnchor),
         }
+    }
+}
+
+impl VolumeJournals for JournalDirectories {
+    /// Journal directory of `volume`. A file system error while locating it
+    /// leaves the volume without a journal ([`InactiveReason::NoAnchor`]), so
+    /// the operation proceeds without preservation.
+    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+        self.locate_within(volume, None)
+    }
+
+    /// Journal directory of `volume`; the anchor search continues along the
+    /// ancestors of `path` after the mount point and the configured paths.
+    fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> JournalLocation {
+        self.locate_within(volume, path.parent())
     }
 
     /// Recorded journal directories that exist, in path order; an unreadable
@@ -614,6 +629,33 @@ mod tests {
             JournalLocation::Inactive(InactiveReason::NoAnchor)
         );
         assert!(journals.active().is_empty());
+    }
+
+    #[test]
+    fn a_volume_without_a_configured_anchor_gets_its_journal_near_the_target() {
+        let (fs, registry) = setup();
+        fs.add_volume("/", volume_info(4, "/", "ext4", VolumeKind::Fixed), SPACE);
+        fs.mkdir_p("/var/tmp/work");
+        fs.deny_write("/");
+        fs.deny_write("/var");
+        let fs = Arc::new(fs);
+        let journals = JournalDirectories::new(
+            fs.clone(),
+            JournalConfig::default(),
+            registry,
+            vec![abs("/home/user")],
+        );
+        let root = volume_info(4, "/", "ext4", VolumeKind::Fixed);
+        assert_eq!(
+            journals.locate(&root),
+            JournalLocation::Inactive(InactiveReason::NoAnchor)
+        );
+        let dir = abs(&format!("/var/tmp/{}", expected_name()));
+        assert_eq!(
+            journals.locate_near(&root, &abs("/var/tmp/work/file.txt")),
+            JournalLocation::Active(dir.clone())
+        );
+        assert_eq!(journals.locate(&root), JournalLocation::Active(dir));
     }
 
     #[test]

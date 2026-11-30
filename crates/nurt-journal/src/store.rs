@@ -63,6 +63,15 @@ pub trait VolumeJournals: Send + Sync {
     /// there.
     fn locate(&self, volume: &VolumeInfo) -> JournalLocation;
 
+    /// Journal directory of `volume` for an operation that changes `path`
+    /// there. An implementation that chooses the anchor of a volume met for
+    /// the first time also searches the ancestors of `path`, so a volume
+    /// whose mount point the account cannot write still gets a journal.
+    fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> JournalLocation {
+        let _ = path;
+        self.locate(volume)
+    }
+
     /// Journal directories of all volumes known to the account with an
     /// active journal.
     fn active(&self) -> Vec<AbsPath>;
