@@ -75,6 +75,11 @@ niczego nie kopiuje i zgłasza `nothing_matched`.
 | `preserve` | `bool` | `true` | Zachowuje czasy, uprawnienia i atrybuty. |
 | `clone` | `enum(auto\|always\|never)` | `auto` | Używa klonów systemu plików, gdy są dostępne, zawsze lub nigdy. |
 
+Kopia, która zapisuje zawartość, deklaruje w swoim planie rozmiar każdego pliku,
+więc wolumin, który nie pomieści kopii, odrzuca ją błędem `E_NO_SPACE`, zanim
+cokolwiek się zmieni; klon blokowy współdzieli bloki źródła i nie deklaruje
+rozmiaru.
+
 ## Wejście i wyjście {#input-and-output}
 
 | Postać | Wejście | Wyjście |
