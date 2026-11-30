@@ -286,6 +286,13 @@ impl Request {
         self.option("max_chars", max_chars)
     }
 
+    /// Largest number of characters of the rendered text of the response;
+    /// `0` means no limit. A longer text is cut at the end of a line.
+    #[must_use]
+    pub fn budget_chars(self, budget_chars: u64) -> Self {
+        self.option("budget_chars", budget_chars)
+    }
+
     /// Absolute path of a file that receives the full result.
     #[must_use]
     pub fn save_to(self, path: impl Into<String>) -> Self {
@@ -385,6 +392,7 @@ mod tests {
             .diff(DiffMode::Stat)
             .diff_context(5)
             .max_chars(400)
+            .budget_chars(1200)
             .save_to("/home/user/out.txt")
             .timeout(Duration::from_millis(1500))
             .session("s-1")
@@ -406,6 +414,7 @@ mod tests {
                     "diff": "stat",
                     "diff_context": 5,
                     "max_chars": 400,
+                    "budget_chars": 1200,
                     "save_to": "/home/user/out.txt",
                     "timeout": "1500ms",
                     "session": "s-1",

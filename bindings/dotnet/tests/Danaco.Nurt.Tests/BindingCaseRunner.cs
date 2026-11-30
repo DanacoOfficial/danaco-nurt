@@ -81,7 +81,7 @@ internal sealed partial class BindingCaseRunner
 
     private static readonly HashSet<string> OptionNames = Names(
         "preview", "base", "limit", "fields", "format", "verbosity", "diff", "diff_context",
-        "max_chars", "save_to", "timeout", "session", "language", "script");
+        "max_chars", "budget_chars", "save_to", "timeout", "session", "language", "script");
 
     private static readonly HashSet<string> ExpectMembers = Names("outcome", "status", "code", "fields", "present", "absent");
 
@@ -430,6 +430,7 @@ internal sealed partial class BindingCaseRunner
             Diff = Text(options, "diff") is { } diff ? DiffOf(diff) : null,
             DiffContext = Integer(options, "diff_context"),
             MaxChars = Integer(options, "max_chars"),
+            BudgetChars = Integer(options, "budget_chars"),
             SaveTo = Text(options, "save_to"),
             Timeout = Text(options, "timeout") is { } timeout ? DurationOf(timeout) : null,
             Session = Text(options, "session"),
