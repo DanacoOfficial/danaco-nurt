@@ -26,12 +26,12 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 180;
+const EXPECTED_TOTAL: u32 = 181;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 36] = [
+const CORE_COMMANDS: [&str; 37] = [
     "list",
     "find",
     "info",
@@ -63,6 +63,7 @@ const CORE_COMMANDS: [&str; 36] = [
     "stop",
     "retry",
     "session",
+    "recipe",
     "history",
     "next",
     "undo",
