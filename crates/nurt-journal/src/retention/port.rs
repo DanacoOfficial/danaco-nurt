@@ -56,6 +56,9 @@ pub(crate) struct EntryFacts {
     pub(crate) account: Option<String>,
     /// Kind of the operation.
     pub(crate) kind: OpKind,
+    /// Session of the request that made the operation; `None` for a request
+    /// without a session and for a reclaimed entry.
+    pub(crate) session: Option<String>,
     /// Commit time as recorded in the manifest.
     pub(crate) time: WallTime,
     /// Clock readings at commit.

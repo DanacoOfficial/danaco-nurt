@@ -2317,9 +2317,16 @@ exclusive_group = "selection"
 summary = "Undo every change of this file since the given point."
 
 [[command.param]]
+name = "session"
+type = "bool"
+default = "false"
+exclusive_group = "selection"
+summary = "Undo every operation of the current session, latest first, in one transaction; operations of other sessions are never undone."
+
+[[command.param]]
 name = "since"
-type = "int | instant"
-summary = "Operation or time from which changes of file are undone."
+type = "int | instant | text"
+summary = "Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file."
 
 [[command.param]]
 name = "paths"

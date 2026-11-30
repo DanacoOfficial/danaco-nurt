@@ -315,6 +315,7 @@ stream of the first call of a process (also with verbosity `quiet`) and by
 | `op` | one entry, completely | scope `op` |
 | `to { after, all_sessions }` | all available entries newer than `after`, newest first, as one transaction; other sessions skipped and reported unless `all_sessions` | scope `to` |
 | `file { path, since }` | newest entries that touched one file, for that file only; source entries become `partial` | scope `file` |
+| `to { after: 0, all_sessions: false }` | the whole session: the command `undo session: true`, and `undo since:` with a number or a mark, which gives `after` the number of the mark | scope `to` |
 | `paths { op, paths }` | selected items of one entry; the entry becomes `partial` until all items are undone | scope `paths` |
 
 The conflict check compares the current hash of every item with the hash
@@ -446,6 +447,45 @@ when the user needs the space. Limits are evaluated against the current
 configuration: lowering a limit expires entries immediately, raising it never
 restores expired entries. A bulk operation expires as a whole; only reclaim for
 space may release part of an entry, which then becomes `partial`.
+
+The step limit and the age limit do not expire the entries of a session that has
+not ended. A session has ended when the newest entry of the session is older
+than `journal.session_idle` (the wall time of the commit; default 4 hours, `0s`
+ends a session at once). Entries without a session belong to no session. The
+size budget, the budget over all volumes and the need for free space apply to
+every entry, so the rule that free space for the user has priority and that the
+journal never refuses an operation is unchanged: content released for space
+makes the entry `partial` and the alert is the same.
+
+### 10.1 Sessions: marks, changes and the preview of an undo
+
+A mark (`session.mark`) names a point of the journal of a session: it stores
+the number of the newest entry of the account when it was set. Marks take no
+number and are no entries; they are kept per session in the state directory
+(`session-marks/<hash>.json`, version 1, removed after `session.ttl` without a
+change) and are read with `JournalStore::session_marks`.
+
+`JournalStore::session_changes` computes, from the entries of one session, the
+net change of every file: the state before the oldest entry that touched the
+file (its preserved content when kept) against the state found now. A file
+changed back is not listed; a moved file is listed once with its source; a file
+whose current state differs from the one the last entry of the session left is
+marked `external`. It lists by path, counts entries by number and never by
+time.
+
+`JournalStore::session_reasons` reads the recorded program of each entry of a
+session and returns what it states: the `label` and `description` of `run` and
+the message of `git.commit`. Nothing is inferred. `session.summary` composes its
+text from the net changes, the marks and these reasons; the command is in the
+group `journal` of the catalog and is implemented by the crate `nurt-code`,
+because the comparison of symbols is a service of that crate.
+
+`JournalStore::undo_preview` selects entries exactly as `undo` does and returns
+what the undo would do without writing: the items with the state they return
+to, the items that cannot be restored (released for space, never kept), the
+differences of the undo check as a list instead of an error, the skipped
+entries of other sessions and the expired entries of the range. It consumes no
+number.
 
 Retention state (number of entries, bytes held, oldest entry, effective limits
 and their sources) is reported only by `journal.status`

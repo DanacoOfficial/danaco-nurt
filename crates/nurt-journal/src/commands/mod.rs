@@ -25,6 +25,8 @@
 //! | `journal.status` | read | `status` | `journal_state` |
 //! | `journal.purge` | effect | `purge` | `effect` |
 //! | `journal.space` | read | `space` | `volume` |
+//! | `session.changes` | read | `session_changes` | `change` |
+//! | `session.mark` | effect | `mark_session`, `session_marks` | `effect` |
 //!
 //! The effect stages leave the transaction opened by the executor unused:
 //! `undo` and `redo` record their own journal entry inside the journal store,
@@ -47,8 +49,10 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{self, Value};
 
+mod changes;
 mod history;
 mod limits;
+mod mark;
 mod pin;
 mod purge;
 mod records;
@@ -58,11 +62,13 @@ mod status;
 #[cfg(test)]
 mod testing;
 mod undo;
+mod view;
 
 /// Adds the stages of the journal commands to `registrar`.
 ///
 /// The stages are `history`, `undo`, `redo`, `journal.pin`,
-/// `journal.limits`, `journal.status`, `journal.purge` and `journal.space`.
+/// `journal.limits`, `journal.status`, `journal.purge`, `journal.space`,
+/// `session.changes` and `session.mark`.
 /// Each of them reads the journal store of the execution context
 /// ([`ExecCtx::journal`]).
 ///
@@ -80,12 +86,12 @@ mod undo;
 ///
 /// let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
 /// nurt_journal::register(&mut stages)?;
-/// assert_eq!(stages.len(), 8);
+/// assert_eq!(stages.len(), 10);
 /// assert_eq!(stages[0].descriptor().command, "history");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let stages: [Arc<dyn StageImpl>; 8] = [
+    let stages: [Arc<dyn StageImpl>; 10] = [
         Arc::new(history::History),
         Arc::new(undo::Undo),
         Arc::new(redo::Redo),
@@ -94,6 +100,8 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         Arc::new(status::Status),
         Arc::new(purge::Purge),
         Arc::new(space::Space),
+        Arc::new(changes::Changes),
+        Arc::new(mark::Mark),
     ];
     stages
         .into_iter()
@@ -176,6 +184,27 @@ impl<'a> Params<'a> {
             })
     }
 
+    /// Point of the journal named by an operation number or a mark.
+    fn point(&self, name: &str) -> Result<Option<Point>> {
+        match self.value(name)? {
+            None => Ok(None),
+            Some(Value::Int(number)) => u64::try_from(*number)
+                .map(|number| Some(Point::Op(OpId(number))))
+                .map_err(|_| {
+                    self.invalid(format!(
+                        "`{name}` {number} is not an operation number; give a number from 0 or the name of a mark"
+                    ))
+                }),
+            Some(Value::Text(text)) if !text.trim().is_empty() => {
+                Ok(Some(Point::Mark(text.clone())))
+            }
+            Some(Value::Text(_)) => Err(self.invalid(format!(
+                "`{name}` is empty; give an operation number or the name of a mark"
+            ))),
+            Some(_) => Err(self.type_error(name, "int or text")),
+        }
+    }
+
     fn ops(&self, name: &str) -> Result<Option<Vec<OpId>>> {
         let items = match self.value(name)? {
             None => return Ok(None),
@@ -221,6 +250,15 @@ impl<'a> Params<'a> {
             None => Ok(None),
             Some(Value::Text(text)) => Ok(Some(text.clone())),
             Some(_) => Err(self.type_error(name, "text")),
+        }
+    }
+
+    /// Text of a `glob` or `text` parameter.
+    fn pattern(&self, name: &str) -> Result<Option<String>> {
+        match self.value(name)? {
+            None => Ok(None),
+            Some(Value::Glob(text) | Value::Text(text)) => Ok(Some(text.clone())),
+            Some(_) => Err(self.type_error(name, "glob")),
         }
     }
 
@@ -280,6 +318,55 @@ impl<'a> Params<'a> {
             ErrorCode::InvalidValue,
             format!("`{}`: {message}", self.command()),
         )
+    }
+}
+
+/// Point of the journal that a `since` parameter names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Point {
+    /// Operation number; the operations after it are meant.
+    Op(OpId),
+    /// Mark of the session; the operations after it are meant.
+    Mark(String),
+}
+
+/// Operation number of a point: the number itself, or the number the mark of
+/// `session` was set at.
+///
+/// Fails with `E_INVALID_VALUE` when a mark is named and there is no
+/// session, and with `E_NOT_FOUND` when the session has no such mark.
+fn resolve_point(
+    store: &dyn JournalStore,
+    session: Option<&SessionId>,
+    point: &Point,
+) -> Result<OpId> {
+    let name = match point {
+        Point::Op(op) => return Ok(*op),
+        Point::Mark(name) => name,
+    };
+    let session = session.ok_or_else(|| {
+        Error::new(
+            ErrorCode::InvalidValue,
+            format!(
+                "the mark `{name}` belongs to a session; set the request option `session` or give an operation number"
+            ),
+        )
+    })?;
+    let marks = store.session_marks(session)?;
+    match marks.iter().find(|mark| &mark.name == name) {
+        Some(mark) => Ok(mark.op),
+        None => {
+            let known: Vec<&str> = marks.iter().map(|mark| mark.name.as_str()).collect();
+            let hint = if known.is_empty() {
+                "the session has no marks; set one with session.mark".to_owned()
+            } else {
+                format!("known marks: {}", known.join(", "))
+            };
+            Err(Error::new(
+                ErrorCode::NotFound,
+                format!("this session has no mark named `{name}`; {hint}"),
+            ))
+        }
     }
 }
 
@@ -347,9 +434,9 @@ mod tests {
     use nurt_contracts::value::{Fields, Value};
 
     use super::testing::{self, TestHost};
-    use super::{history, limits, pin, purge, redo, register, space, status, undo};
+    use super::{changes, history, limits, mark, pin, purge, redo, register, space, status, undo};
 
-    const COMMANDS: [&str; 8] = [
+    const COMMANDS: [&str; 10] = [
         "history",
         "undo",
         "redo",
@@ -358,6 +445,8 @@ mod tests {
         "journal.status",
         "journal.purge",
         "journal.space",
+        "session.changes",
+        "session.mark",
     ];
 
     /// Parsed arguments of a command in a comparable form.
@@ -371,6 +460,8 @@ mod tests {
             "journal.status" => status::parse(args).map(|parsed| format!("{parsed:?}")),
             "journal.purge" => purge::parse(args).map(|parsed| format!("{parsed:?}")),
             "journal.space" => space::parse(args).map(|parsed| format!("{parsed:?}")),
+            "session.changes" => changes::parse(args).map(|parsed| format!("{parsed:?}")),
+            "session.mark" => mark::parse(args).map(|parsed| format!("{parsed:?}")),
             other => panic!("no parser for {other}"),
         };
         text.map_err(|error| error.code)
@@ -382,6 +473,7 @@ mod tests {
             ("undo", "since") => vec![("file", testing::sample_path())],
             ("undo", "paths") => vec![("id", Value::Int(1))],
             ("undo", "all_sessions") => vec![("to", Value::Int(1))],
+            ("session.mark", "remove") => vec![("name", Value::Text("task".to_owned()))],
             ("journal.pin", other) if other != "id" => {
                 vec![("id", Value::List(vec![Value::Int(1)]))]
             }

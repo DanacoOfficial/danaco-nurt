@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 182
+total = 185
 
 [[file]]
 name = "core"
@@ -87,8 +87,8 @@ commands = 7
 [[file]]
 name = "journal"
 file = "journal.toml"
-summary = "Management of the journal, its space, limits, state and pinned entries."
-commands = 5
+summary = "Management of the journal, its space, limits, state, pinned entries, and the changes, marks and summary of a session."
+commands = 8
 
 [[file]]
 name = "program"

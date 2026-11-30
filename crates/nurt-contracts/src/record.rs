@@ -2880,6 +2880,9 @@ record_struct! {
         replacements: Option<u64>,
         /// Rows inserted, updated or deleted by SQL statements.
         rows_changed: Option<u64>,
+        /// Journal operations of the session that changed the file; present
+        /// only in the result of `session.changes`.
+        operations: Option<u64>,
         /// Notes about the change, for example `crlf_preserved`.
         flags: Option<Vec<String>>,
         /// Similarity of a rename in percent.

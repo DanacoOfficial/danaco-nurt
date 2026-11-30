@@ -61,6 +61,7 @@ pub(crate) fn entry(op: u64, volume: &str) -> EntryFacts {
         reason: None,
         account: None,
         kind: OpKind::command("write"),
+        session: None,
         time: stamp.wall,
         basis: EntryTimeBasis {
             effective_wall: stamp.wall,
