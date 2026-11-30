@@ -461,6 +461,10 @@
         "secret": {
           "description": "The value is confidential (credentials in an address or a header); it\nis masked in the journal, the report and the printed bound tree.",
           "type": "boolean"
+        },
+        "report_default": {
+          "description": "A default of this parameter decides the effect of a changing command,\nso the text report names it (`defaulted mode=create`) when the call\ndoes not give the parameter.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

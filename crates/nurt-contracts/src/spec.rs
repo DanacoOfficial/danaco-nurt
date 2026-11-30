@@ -1065,6 +1065,11 @@ pub struct ParamSpec {
     /// is masked in the journal, the report and the printed bound tree.
     #[serde(default, skip_serializing_if = "is_false")]
     pub secret: bool,
+    /// A default of this parameter decides the effect of a changing command,
+    /// so the text report names it (`defaulted mode=create`) when the call
+    /// does not give the parameter.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub report_default: bool,
 }
 
 impl ParamSpec {
