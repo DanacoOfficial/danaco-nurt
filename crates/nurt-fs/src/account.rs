@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-30
+// Version:          0.1.4, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -1245,6 +1245,19 @@ impl FsWrite for AccountFs {
         }
         self.at("lock_exclusive", path, || {
             self.inner.lock_exclusive(path, timeout)
+        })
+    }
+
+    fn lock_exclusive_without_holders(
+        &self,
+        path: &AbsPath,
+        timeout: Duration,
+    ) -> FsResult<Box<dyn FileLock>> {
+        if self.secure(path) {
+            return self.secure_lock(path, timeout);
+        }
+        self.at("lock_exclusive", path, || {
+            self.inner.lock_exclusive_without_holders(path, timeout)
         })
     }
 
