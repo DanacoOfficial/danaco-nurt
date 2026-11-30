@@ -41,6 +41,17 @@ their own version numbers, described in the specification.
 - A previous content that the journal cannot keep in its own place is kept by a
   cascade of other places. When no place accepts it, the report carries a
   complete alert in the `detail` of the marker `irreversible`.
+- `erase` removes files and directory trees permanently, without keeping them
+  in the journal, to free disk space quickly. It has two steps: a call without
+  `confirm` removes nothing and fails with the new error `E_CONFIRM`, which
+  carries the counters, the largest entries, a confirmation token and the call
+  to repeat; a call with the token removes the targets when they are
+  unchanged. It refuses the root of a file system, a mount point, the home
+  directory, system paths, the journal and state directories and relative
+  paths, does not follow links, stays on one file system by default
+  (`one_filesystem`) and removes what it can when single entries fail. The
+  journal records only the operation, marked irreversible; `undo` of it
+  refuses. `remove` does not change.
 
 ### Fixed
 
@@ -100,6 +111,10 @@ their own version numbers, described in the specification.
   fails when the file exists, so `write "a.txt" "x"` without `mode` never
   replaces content. Programs that relied on the missing parameter to get
   `E_MISSING_PARAM` need another command.
+- `erase` is a command and no longer a synonym of `remove` for the correction
+  of names: `erase "/a"` was corrected to `remove "/a"`, and now it names the
+  permanent removal and asks for a confirmation. `rm`, `del`, `delete`,
+  `unlink`, `ri`, `rd` and `rmdir` still correct to `remove`.
 - The jobs that publish packages of the bindings and of the integrations run
   only when the release can supply what they need: `pack` of the .NET
   binding and `package` of the Java binding need `NURT_NATIVE_BINDINGS` set to
