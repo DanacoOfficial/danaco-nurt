@@ -73,7 +73,10 @@ fn job(id: &str, stdout: &str, lines: i64) -> Record {
         .with("exit_code", Value::Int(0))
         .with("stdout", text_of(stdout))
         .with("stdout_lines", Value::Int(lines))
-        .with("stdout_file", Value::Path("/spool/j6-stdout.txt".to_owned()))
+        .with(
+            "stdout_file",
+            Value::Path("/spool/j6-stdout.txt".to_owned()),
+        )
         .with("output_cursor", text_of("c_1.141.50.0.0"))
 }
 
@@ -91,7 +94,12 @@ fn a_finished_job_shows_its_output_and_not_its_metadata() {
     );
     assert_eq!(
         shown.lines().collect::<Vec<_>>(),
-        ["OK jobs \u{b7} job j4 \u{b7} exit_code 0", "  step1", "  step2", "  done"],
+        [
+            "OK jobs \u{b7} job j4 \u{b7} exit_code 0",
+            "  step1",
+            "  step2",
+            "  done"
+        ],
         "{shown}"
     );
 }
@@ -111,20 +119,20 @@ fn a_cut_output_names_the_file_with_all_of_it_and_no_page_after_the_end() {
 
 #[test]
 fn the_detailed_job_keeps_its_table() {
-    let shown = text(
-        &job_report(job("j4", "step1\n", 1)),
-        Verbosity::Detailed,
-    );
+    let shown = text(&job_report(job("j4", "step1\n", 1)), Verbosity::Detailed);
     assert!(shown.contains("stdout_file"), "{shown}");
 }
 
 fn timeout() -> Report {
-    let error = Error::new(ErrorCode::Timeout, "the program reached its time limit of 1s")
-        .with_detail("reason", json!("timeout"))
-        .with_detail("command", json!(["sleep", "6"]))
-        .with_detail("pid", json!(4242))
-        .with_detail("exit_code", json!(-1))
-        .with_detail("stdout_lines", json!(0));
+    let error = Error::new(
+        ErrorCode::Timeout,
+        "the program reached its time limit of 1s",
+    )
+    .with_detail("reason", json!("timeout"))
+    .with_detail("command", json!(["sleep", "6"]))
+    .with_detail("pid", json!(4242))
+    .with_detail("exit_code", json!(-1))
+    .with_detail("stdout_lines", json!(0));
     failed("run", error)
 }
 
@@ -174,8 +182,7 @@ fn a_failed_test_names_the_place_and_the_assertion() {
     let shown = text(&report, Verbosity::Normal);
     let lines: Vec<&str> = shown.lines().collect();
     assert_eq!(
-        lines[1],
-        "src/lib.rs:8:9 tests::bad_one: assertion `left == right` failed: total broke",
+        lines[1], "src/lib.rs:8:9 tests::bad_one: assertion `left == right` failed: total broke",
         "{shown}"
     );
     assert_eq!(lines[2], "    left: 2", "{shown}");
@@ -292,7 +299,10 @@ fn findings_of_the_severity_error_make_the_review_an_error_with_counts() {
     ));
     let shown = text(&report, Verbosity::Normal);
     let lines: Vec<&str> = shown.lines().collect();
-    assert_eq!(lines[0], "ERROR git.review \u{b7} 2 errors \u{b7} 1 warning", "{shown}");
+    assert_eq!(
+        lines[0], "ERROR git.review \u{b7} 2 errors \u{b7} 1 warning",
+        "{shown}"
+    );
     assert!(lines[1].starts_with("path"), "{shown}");
     assert!(!shown.contains("hunk"), "{shown}");
     let clean = Report::new(ReportStatus::Ok, "git.review");
@@ -324,7 +334,9 @@ fn an_analysis_that_failed_without_an_error_names_the_check_that_did_not_run() {
     let shown = text(&report, Verbosity::Normal);
     assert_eq!(
         shown.lines().next(),
-        Some("ERROR analyze.check \u{b7} 0 errors \u{b7} 0 warnings \u{b7} lint missing \u{b7} an-1"),
+        Some(
+            "ERROR analyze.check \u{b7} 0 errors \u{b7} 0 warnings \u{b7} lint missing \u{b7} an-1"
+        ),
         "{shown}"
     );
 }
@@ -395,7 +407,10 @@ fn the_cells_of_a_parsed_row_are_columns() {
             .with("cells", cells(first, second))
     };
     let mut report = Report::new(ReportStatus::Ok, "lines");
-    report.records = Some(page(RecordKind::Row, vec![row(1, "a", "b"), row(2, "c", "d")]));
+    report.records = Some(page(
+        RecordKind::Row,
+        vec![row(1, "a", "b"), row(2, "c", "d")],
+    ));
     let shown = text(&report, Verbosity::Normal);
     assert!(shown.contains("no  x  y"), "{shown}");
     assert!(!shown.contains('{'), "{shown}");
