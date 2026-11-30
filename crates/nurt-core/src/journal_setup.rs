@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the journal of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the journal of the running process.
@@ -63,6 +63,13 @@ const START_WAIT_FACTOR: u32 = 4;
 
 /// Shortest wait for the start of the space module.
 const MIN_START_WAIT: Duration = Duration::from_millis(250);
+
+/// Time after an expiry review during which the start of a program does not
+/// repeat it: the review reads every entry of every journal volume, so its
+/// cost grows with the entries of all accounts that share the volume. The
+/// space service reviews in its own period, and an operation of the account, a
+/// change of the retention settings or a reboot make the next start review.
+const REVIEW_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Space module hosted by this process.
 type ProcessModule = Mutex<SpaceModule<LateCatalog>>;
@@ -380,6 +387,7 @@ fn build(
         state_dir,
     )
     .user_config(user_limits)
+    .review_interval(REVIEW_INTERVAL)
     .space_reporter(admission_handle.clone());
     let journal = Arc::new(with_providers(builder, registry).build()?);
     catalog.bind(&journal);
