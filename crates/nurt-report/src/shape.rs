@@ -12,7 +12,7 @@
 //! Reduction of a report to the level of detail that a call asked for.
 
 use nurt_contracts::envelope::{DiffMode, Verbosity};
-use nurt_contracts::report::{RecordsPage, Report, Severity};
+use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, Severity};
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::options::RenderOptions;
@@ -46,7 +46,10 @@ pub struct Shaped {
 /// The verbosity, the limits and the field selection come from the options.
 ///
 /// Verbosity `quiet` removes the changes, the differences, the bulk summary
-/// and the timing. Verbosity `normal` keeps the changes up to `limit`, the
+/// and the timing, the notes of the severity `info` and, for a run, the note
+/// `exit_nonzero`, which the one line of the run states already. It writes an
+/// identical note once and keeps at most [`QUIET_NOTABLE_ROWS`] notes of one
+/// code and severity; the others become one note `+N`. Verbosity `normal` keeps the changes up to `limit`, the
 /// differences up to `diff_max_hunks` hunks and `diff_max_lines` lines, and
 /// removes the timing. Verbosity `detailed` keeps the changes up to `limit`,
 /// all differences and the timing.
@@ -90,9 +93,12 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
             report.diff.clear();
             report.bulk = None;
             report.timing = None;
-            report
-                .notable
-                .retain(|entry| entry.severity != Severity::Info);
+            let has_exec = report.exec.is_some();
+            report.notable.retain(|entry| {
+                entry.severity != Severity::Info
+                    && !(has_exec && entry.code == Notable::ExitNonzero)
+            });
+            collapse_notable(&mut report.notable);
         }
         Verbosity::Detailed => limit_changes(&mut report, options.limit, &mut omitted),
         _ => {
@@ -115,6 +121,57 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
         }
     }
     Shaped { report, omitted }
+}
+
+/// Largest number of notes of one code and severity that verbosity `quiet`
+/// keeps; the others are counted in one note.
+pub(crate) const QUIET_NOTABLE_ROWS: usize = 3;
+
+/// Writes an identical note once and folds the notes of one code and severity
+/// beyond [`QUIET_NOTABLE_ROWS`] into one note whose detail is `+N`, placed
+/// after the last note kept.
+fn collapse_notable(notable: &mut Vec<NotableEntry>) {
+    let mut distinct: Vec<NotableEntry> = Vec::with_capacity(notable.len());
+    for entry in notable.drain(..) {
+        if !distinct.contains(&entry) {
+            distinct.push(entry);
+        }
+    }
+    let mut kept: Vec<(Notable, Severity, usize, usize)> = Vec::new();
+    let mut folded: Vec<NotableEntry> = Vec::with_capacity(distinct.len());
+    for entry in distinct {
+        let slot = kept
+            .iter()
+            .position(|(code, severity, ..)| *code == entry.code && *severity == entry.severity);
+        let Some(slot) = slot else {
+            kept.push((entry.code, entry.severity, 1, 0));
+            folded.push(entry);
+            continue;
+        };
+        if kept[slot].2 < QUIET_NOTABLE_ROWS {
+            kept[slot].2 += 1;
+            folded.push(entry);
+        } else {
+            kept[slot].3 += 1;
+        }
+    }
+    for (code, severity, rows, extra) in kept {
+        if extra == 0 {
+            continue;
+        }
+        let mut more = NotableEntry::new(code);
+        more.severity = severity;
+        more.detail = Some(format!("+{extra}"));
+        let last = folded
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.code == code && entry.severity == severity)
+            .map(|(index, _)| index)
+            .nth(rows - 1)
+            .unwrap_or(folded.len() - 1);
+        folded.insert(last + 1, more);
+    }
+    *notable = folded;
 }
 
 fn limit_changes(report: &mut Report, limit: usize, omitted: &mut Omitted) {

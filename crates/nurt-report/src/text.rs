@@ -28,11 +28,15 @@ use crate::options::RenderOptions;
 use crate::shape::Shaped;
 use crate::tree;
 use crate::units::{format_count, format_duration, format_size, plural};
+use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
 
 const ELLIPSIS: &str = "\u{2026}";
 const INDENT: &str = "  ";
 const OUTPUT_HEAD_LINES: usize = 10;
 const OUTPUT_TAIL_LINES: usize = 10;
+
+/// Errors that the one-line text of a failed run at verbosity `quiet` lists.
+const QUIET_ENTRIES: usize = 3;
 
 /// Rule of the correction that resolves a relative path against the call
 /// parameter `base`.
@@ -80,10 +84,14 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
     let mut out = Lines::new();
     corrections(&mut out, report, options.verbosity);
-    header(&mut out, report);
-    targets(&mut out, report);
-    exec_block(&mut out, report, options);
-    job_block(&mut out, report);
+    let quiet = options.verbosity == Verbosity::Quiet;
+    let one_line = quiet && (quiet_exec(&mut out, report) || quiet_summary(&mut out, report));
+    if !one_line {
+        header(&mut out, report);
+        targets(&mut out, report, options.verbosity);
+        exec_block(&mut out, report, options);
+    }
+    job_block(&mut out, report, options);
     records(&mut out, report, options);
     changes(&mut out, shaped, options.verbosity);
     diff(&mut out, shaped);
@@ -149,7 +157,7 @@ fn header(out: &mut Lines, report: &Report) {
     }
     let mut parts = header_parts(report);
     if let Some(exec) = &report.exec {
-        parts.extend(exec_outcome(exec));
+        parts.extend(exec_outcome(exec, true));
     }
     if report.status == ReportStatus::Running
         && let Some(elapsed) = report
@@ -183,7 +191,7 @@ fn read_summary(page: &RecordsPage, report: &Report) -> String {
     parts.join(SEPARATOR)
 }
 
-fn exec_outcome(exec: &Record) -> Vec<String> {
+fn exec_outcome(exec: &Record, with_pid: bool) -> Vec<String> {
     let mut parts = Vec::new();
     match (field_str(exec, "signal"), exec.get("exit_code")) {
         (Some(signal), _) => parts.push(format!("signal {signal}")),
@@ -201,15 +209,145 @@ fn exec_outcome(exec: &Record) -> Vec<String> {
     if let Some(elapsed) = field_millis(exec, "elapsed") {
         parts.push(format_duration(elapsed));
     }
-    if let Some(pid) = field_u64(exec, "pid") {
+    if with_pid && let Some(pid) = field_u64(exec, "pid") {
         parts.push(format!("pid {pid}"));
     }
     parts
 }
 
-fn targets(out: &mut Lines, report: &Report) {
+/// Whether a run ended with the exit code 0, by no signal and by no limit.
+fn succeeded(exec: &Record) -> bool {
+    exec.get("exit_code").and_then(Value::as_int) == Some(0)
+        && field_str(exec, "signal").is_none()
+        && ["timed_out", "stalled"].iter().all(|flag| {
+            exec.get(flag)
+                .is_none_or(|value| value_text(value) != "true")
+        })
+}
+
+/// Writes a run at verbosity `quiet` as one line: the header, the exit
+/// outcome and the time, the counters of a known tool and where the full
+/// output is. A failed run adds its cause below: the first errors of a known
+/// tool, or else the last lines of the output. Returns whether the report
+/// has a run.
+fn quiet_exec(out: &mut Lines, report: &Report) -> bool {
+    let Some(exec) = &report.exec else {
+        return false;
+    };
+    let mut head = header_parts(report);
+    head.extend(exec_outcome(exec, false));
+    let mut parts = vec![head.join("  ")];
+    let diagnostics = Diagnostics::of(exec);
+    let counters = match &diagnostics {
+        Some(found) => Some(found.counters()),
+        None => verdict::digest_of(exec)
+            .and_then(verdict::digest_counters)
+            .map(str::to_owned),
+    };
+    parts.extend(counters);
+    let full = ["output_file", "stdout_file", "stderr_file"]
+        .iter()
+        .find_map(|name| field_str(exec, name));
+    parts.extend(full.map(|file| format!("full: {file}")));
+    let line = single_line(&parts.join(SEPARATOR));
+    match status_style(report.status) {
+        Some(style) => out.styled(line, style),
+        None => out.plain(line),
+    }
+    if succeeded(exec) {
+        return true;
+    }
+    match &diagnostics {
+        Some(found) => {
+            for line in verdict::lines(found, INDENT, QUIET_ENTRIES)
+                .into_iter()
+                .skip(1)
+            {
+                out.plain(line);
+            }
+        }
+        None => {
+            for line in output_tail(exec, TAIL_LINES) {
+                out.plain(format!("{INDENT}{line}"));
+            }
+        }
+    }
+    true
+}
+
+/// The last `count` lines of the standard output followed by the standard
+/// error of a run.
+fn output_tail(exec: &Record, count: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for stream in ["stdout", "stderr"] {
+        if let Some(text) = field_str(exec, stream) {
+            lines.extend(text.lines().map(str::to_owned));
+        }
+    }
+    let from = lines.len().saturating_sub(count);
+    lines.split_off(from)
+}
+
+/// Writes the report of a change that succeeded at verbosity `quiet` as one
+/// line: the kind and the status, the counts and the operation to undo it
+/// with, for example `replace ok \u{b7} 2 repl \u{b7} 1 file \u{b7} undo id: 19775`.
+/// Returns whether the report is such a change.
+fn quiet_summary(out: &mut Lines, report: &Report) -> bool {
+    let (Some(op), ReportStatus::Ok) = (report.op, report.status) else {
+        return false;
+    };
+    if report.records.is_some()
+        || report.exec.is_some()
+        || report.job.is_some()
+        || report.test.is_some()
+        || report.analysis.is_some()
+        || report.git.is_some()
+        || report.error.is_some()
+    {
+        return false;
+    }
+    let mut parts = vec![format!("{} {}", report.kind, report.status)];
+    if let Some(summary) = &report.summary
+        && let Some(replacements) = summary.replacements
+    {
+        parts.push(format!("{} repl", format_count(replacements)));
+    }
+    if let Some(targets) = &report.targets {
+        match (targets.files, targets.directories) {
+            (None, None) => parts.push(plural(targets.count, "target", "targets")),
+            (files, directories) => {
+                parts.extend(files.map(|files| plural(files, "file", "files")));
+                parts.extend(directories.map(|dirs| plural(dirs, "dir", "dirs")));
+            }
+        }
+    }
+    if let Some(summary) = &report.summary {
+        if summary.lines_added.is_some() || summary.lines_removed.is_some() {
+            parts.push(format!(
+                "lines +{} \u{2212}{}",
+                format_count(summary.lines_added.unwrap_or(0)),
+                format_count(summary.lines_removed.unwrap_or(0))
+            ));
+        }
+        parts.extend(
+            summary
+                .bytes_freed
+                .map(|freed| format!("{} freed", format_size(freed))),
+        );
+    }
+    parts.push(format!("undo id: {op}"));
+    let line = single_line(&parts.join(SEPARATOR));
+    match status_style(report.status) {
+        Some(style) => out.styled(line, style),
+        None => out.plain(line),
+    }
+    true
+}
+
+fn targets(out: &mut Lines, report: &Report, verbosity: Verbosity) {
     if let Some(targets) = &report.targets
         && !(report.status == ReportStatus::Failed && report.op.is_none())
+        && !(verbosity == Verbosity::Quiet && targets.count == 0 && report.job.is_some())
     {
         out.plain(targets_parts(targets, report.summary.as_ref()).join(SEPARATOR));
     }
@@ -238,11 +376,52 @@ fn exec_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
         ]
         .join(SEPARATOR),
     );
-    let trim = options.verbosity != Verbosity::Detailed;
-    for stream in ["stdout", "stderr"] {
-        output_block(out, exec, stream, trim);
-    }
+    run_result(out, exec, options.verbosity != Verbosity::Detailed);
     run_changes(out, report, exec);
+}
+
+/// How much of a stream of output the text shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cut {
+    /// The whole stream.
+    Whole,
+    /// The first and the last 10 lines of a stream longer than 20 lines.
+    HeadTail,
+    /// The last 5 lines of a longer stream; the verdict has the errors.
+    Tail,
+}
+
+/// Writes what a run (a record `exec`, or a record `job` of a finished job)
+/// has to tell below its first lines: the verdict of a known tool, that is
+/// the counters and the first errors, and the output. The output is cut to
+/// its last 5 lines when the record has a verdict, and with a run that
+/// succeeded and has a `digest` it is the digest and the file with the full
+/// output instead. A record without `diagnostics` and `digest` is written
+/// as it was before they existed. `trim` is false at the verbosity
+/// `detailed`, which cuts nothing.
+fn run_result(out: &mut Lines, record: &Record, trim: bool) {
+    let diagnostics = Diagnostics::of(record);
+    if let Some(found) = &diagnostics {
+        for line in verdict::lines(found, INDENT, MAX_ENTRIES) {
+            out.plain(single_line(&line));
+        }
+    }
+    let digest = verdict::digest_of(record).filter(|_| trim && succeeded(record));
+    if let Some(digest) = digest {
+        out.plain(single_line(&format!("digest {digest}")));
+        if let Some(file) = field_str(record, "output_file") {
+            out.plain(single_line(&format!("full: {file}")));
+        }
+        return;
+    }
+    let cut = match (trim, diagnostics.is_some()) {
+        (false, _) => Cut::Whole,
+        (true, true) => Cut::Tail,
+        (true, false) => Cut::HeadTail,
+    };
+    for stream in ["stdout", "stderr"] {
+        output_block(out, record, stream, cut);
+    }
 }
 
 fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
@@ -255,16 +434,20 @@ fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
     text
 }
 
-fn output_block(out: &mut Lines, exec: &Record, stream: &str, trim: bool) {
+fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut) {
     let Some(text) = field_str(exec, stream).filter(|text| !text.is_empty()) else {
         return;
     };
     let lines: Vec<&str> = text.lines().collect();
-    let cut = trim && lines.len() > OUTPUT_HEAD_LINES + OUTPUT_TAIL_LINES;
-    let mut caption = if cut {
-        format!("{stream} head {OUTPUT_HEAD_LINES} / tail {OUTPUT_TAIL_LINES}")
-    } else {
-        stream.to_owned()
+    let cut = match how {
+        Cut::Whole => false,
+        Cut::HeadTail => lines.len() > OUTPUT_HEAD_LINES + OUTPUT_TAIL_LINES,
+        Cut::Tail => lines.len() > TAIL_LINES,
+    };
+    let mut caption = match (cut, how) {
+        (true, Cut::Tail) => format!("{stream} tail {TAIL_LINES}"),
+        (true, _) => format!("{stream} head {OUTPUT_HEAD_LINES} / tail {OUTPUT_TAIL_LINES}"),
+        (false, _) => stream.to_owned(),
     };
     let stdout_empty = field_str(exec, "stdout").is_none_or(str::is_empty);
     if stream == "stdout" || stdout_empty {
@@ -280,13 +463,15 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, trim: bool) {
         }
     }
     out.plain(format!("{INDENT}{caption}"));
-    let shown: Vec<&str> = if cut {
-        let mut kept = lines[..OUTPUT_HEAD_LINES].to_vec();
-        kept.push(ELLIPSIS);
-        kept.extend_from_slice(&lines[lines.len() - OUTPUT_TAIL_LINES..]);
-        kept
-    } else {
-        lines
+    let shown: Vec<&str> = match (cut, how) {
+        (true, Cut::Tail) => lines[lines.len() - TAIL_LINES..].to_vec(),
+        (true, _) => {
+            let mut kept = lines[..OUTPUT_HEAD_LINES].to_vec();
+            kept.push(ELLIPSIS);
+            kept.extend_from_slice(&lines[lines.len() - OUTPUT_TAIL_LINES..]);
+            kept
+        }
+        (false, _) => lines,
     };
     for line in shown {
         out.plain(format!("{INDENT}{INDENT}{line}"));
@@ -331,7 +516,12 @@ fn marker_row(change: &Change) -> Vec<String> {
     ]
 }
 
-fn job_block(out: &mut Lines, report: &Report) {
+/// Whether a record carries a verdict: `diagnostics` or `digest`.
+fn has_verdict(record: &Record) -> bool {
+    Diagnostics::of(record).is_some() || verdict::digest_of(record).is_some()
+}
+
+fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
     let Some(job) = &report.job else {
         return;
     };
@@ -356,6 +546,9 @@ fn job_block(out: &mut Lines, report: &Report) {
         && let Some(id) = field_str(job, "id")
     {
         out.plain(format!("read the output once with: jobs \"{id}\""));
+    }
+    if has_verdict(job) {
+        run_result(out, job, options.verbosity != Verbosity::Detailed);
     }
 }
 
@@ -709,10 +902,40 @@ fn single_record(rows: &[Record], names: &[&str]) -> Option<Vec<Vec<String>>> {
     )
 }
 
+/// Fields of a record `job` that the verdict writes below the table of the
+/// other fields.
+const JOB_RESULT_FIELDS: [&str; 4] = [DIAGNOSTICS_FIELD, DIGEST_FIELD, "stdout", "stderr"];
+
+/// The only row of a page of records `job` when it carries a verdict, as
+/// `jobs "j1" view: result` returns a finished job.
+fn job_with_verdict(page: &RecordsPage) -> Option<&Record> {
+    let [row] = page.rows.as_slice() else {
+        return None;
+    };
+    (page.record_type == RecordKind::Job && has_verdict(row)).then_some(row)
+}
+
 fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
     };
+    let Some(job) = job_with_verdict(page) else {
+        records_page(out, report, page, options);
+        return;
+    };
+    let mut row = job.clone();
+    for name in JOB_RESULT_FIELDS {
+        row.remove(name);
+    }
+    let table = RecordsPage {
+        rows: vec![row],
+        ..page.clone()
+    };
+    records_page(out, report, &table, options);
+    run_result(out, job, options.verbosity != Verbosity::Detailed);
+}
+
+fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &RenderOptions) {
     if let Some(header) = &page.header {
         out.plain(single_line(&record_text(header)));
     }
@@ -766,6 +989,13 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         body_lines(out, body);
         return;
     }
+    rows_table(out, page, names);
+    body_lines(out, body);
+}
+
+/// Writes the rows of a page as a table of the columns `names`, with the path
+/// that the rows share written once above it.
+fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>) {
     let mut relative: Vec<String> = Vec::new();
     match shared_path(&page.rows, &names) {
         Some(SharedPath::Same(path)) => {
@@ -798,7 +1028,6 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         }
         out.table("", &table);
     }
-    body_lines(out, body);
 }
 
 /// Writes the only content of a report: its path above the lines when the
