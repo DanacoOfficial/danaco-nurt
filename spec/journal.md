@@ -450,7 +450,9 @@ space may release part of an entry, which then becomes `partial`.
 
 The step limit and the age limit do not expire the entries of a session that has
 not ended. A session has ended when the newest entry of the session is older
-than `journal.session_idle` (the wall time of the commit; default 4 hours, `0s`
+than `journal.session_idle` (measured as the age of an entry is, by the wall
+clock that never moves backwards, so that suspension and power-off count and a
+wall clock moved backwards never keeps a session open; default 4 hours, `0s`
 ends a session at once). Entries without a session belong to no session. The
 size budget, the budget over all volumes and the need for free space apply to
 every entry, so the rule that free space for the user has priority and that the

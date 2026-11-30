@@ -150,6 +150,7 @@ coverage_cases! {
     remove_job_changes_nothing => Table(&[("remove", Some("job"))]), Plain, procedure::round_trip;
     #[cfg(target_os = "windows")]
     remove_registry_is_undone_and_redone => Table(&[("remove", Some("registry"))]), Plain, procedure::round_trip;
+    erase_is_marked_irreversible => Table(&[("erase", None)]), Plain, procedure::round_trip;
     rename_is_undone_and_redone => Table(&[("rename", None)]), Plain, procedure::round_trip;
     rename_overwrite_is_undone_and_redone => Table(&[("rename", Some("overwrite"))]), Plain, procedure::round_trip;
     create_file_dir_is_undone_and_redone => Table(&[("create", None)]), Plain, procedure::round_trip;
@@ -175,6 +176,10 @@ coverage_cases! {
     stop_process_is_marked_irreversible => Table(&[("stop", None)]), Plain, procedure::round_trip;
     stop_service_is_marked_irreversible => Table(&[("stop", Some("service"))]), Plain, procedure::round_trip;
     retry_is_undone_or_marked_irreversible => Table(&[("retry", None)]), Plain, procedure::round_trip;
+    session_changes_nothing => Table(&[("session", None)]), Plain, procedure::round_trip;
+    recipe_save_is_undone_and_redone => Table(&[("recipe", Some("save"))]), Plain, procedure::round_trip;
+    recipe_remove_is_undone_and_redone => Table(&[("recipe", Some("remove"))]), Plain, procedure::round_trip;
+    recipe_run_is_undone_or_marked_irreversible => Table(&[("recipe", Some("run"))]), Plain, procedure::round_trip;
     history_changes_nothing => Table(&[("history", None)]), Plain, journal_rows::history_changes_nothing;
     undo_last_is_undone_and_redone => Table(&[("undo", None)]), Plain, journal_rows::undo_last_is_undone_and_redone;
     undo_id_is_undone_and_redone => Table(&[("undo", None)]), Plain, journal_rows::undo_id_is_undone_and_redone;
@@ -386,6 +391,7 @@ coverage_cases! {
     analyze_format_stdin_is_undone_and_redone => Table(&[("analyze.format", None)]), Plain, procedure::round_trip;
     analyze_format_inplace_is_undone_or_marked_irreversible => Table(&[("analyze.format", Some("in_place"))]), Plain, procedure::round_trip;
     analyze_tools_changes_nothing => Table(&[("analyze.tools", None)]), Plain, procedure::round_trip;
+    project_check_is_undone_or_marked_irreversible => Table(&[("project.check", None)]), Plain, procedure::round_trip;
     firewall_rules_changes_nothing => Table(&[("firewall.rules", None)]), Plain, procedure::round_trip;
     firewall_allow_is_undone_and_redone => Table(&[("firewall.allow", None)]), Plain, procedure::round_trip;
     firewall_deny_is_undone_and_redone => Table(&[("firewall.deny", None)]), Plain, procedure::round_trip;
