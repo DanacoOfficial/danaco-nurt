@@ -54,6 +54,28 @@ undo 18 on_conflict: include_later
 
 Wartości domyślne zachowują ostatnie 30 operacji oraz operacje z ostatnich 30 minut. Klucze `journal.max_ops`, `journal.max_age` i `journal.max_size` zmieniają limity; zobacz [Konfiguracja](configuration.md). Operacja, której poprzednia zawartość nie została zachowana, jest zgłaszana jako `irreversible` wraz z przyczyną.
 
+## Gdy dziennik nie może zachować poprzedniej zawartości {#when-the-journal-cannot-keep-the-previous-content}
+
+Awaria dziennika nigdy nie odrzuca ani nie przerywa operacji. Zanim operacja zmieni cel, Nurt zachowuje poprzednią zawartość w pierwszym z tych miejsc, które ją przyjmie:
+
+1. dziennik woluminu celu (klon, kopia, przeniesienie albo manifest wpisu);
+2. inne miejsce na tym samym woluminie (`.nurt-rescue` obok katalogu dziennika woluminu, a następnie obok celu), pomijane, gdy na woluminie brakuje miejsca;
+3. katalog stanu konta;
+4. inny wolumin z dziennikiem;
+5. wynik operacji, dla plików do 64 KiB (godny uwagi skutek `previous_content_relocated` zawiera zawartość jako zapis szesnastkowy);
+6. plik obok wyniku, gdy host ustawia katalog wyników;
+7. pamięć procesu (`memory:<id>` w godnym uwagi skutku).
+
+Zawartość zachowana w pliku w miejscach od 2 do 4 jest wskazana przez wpis dziennika, więc `undo` przywraca ją jak każdą inną zawartość, a cel nie jest nieodwracalny. Plik jest usuwany, gdy wpis wygasa lub jest czyszczony oraz gdy operacja jest wycofywana.
+
+Dopiero gdy żadne miejsce nie przyjmuje zawartości, operacja jest wykonywana bez żadnej kopii. Cel zachowuje znacznik `irreversible`, a raport zawiera pełny alarm w `detail` znacznika: że operacji nie można cofnąć, dlaczego, oraz każde miejsce, które wypróbowano, wraz z przyczyną, na przykład `no space left`. Zawartość zachowana w wyniku, w pliku obok wyniku lub w pamięci znajduje się poza jakimkolwiek wpisem dziennika: alarm mówi, gdzie jest, a `undo` jej nie przywraca.
+
+Znacznik, który wynika z decyzji (wyłączony dziennik, wolumin sieciowy, operacja większa niż limit wpisu, plik specjalny), nie jest awarią dziennika. Żadne inne miejsce nie jest wypróbowywane, a alarm to stwierdza.
+
+## Niedostępne woluminy {#unreachable-volumes}
+
+Wolumin zapisany dla dziennika może być niedostępny: odmontowany zasób albo zablokowany serwer NFS lub SMB. Nie blokuje to uruchomienia. Nurt odpytuje każdy zapisany wolumin przez najwyżej `space.volume_probe_ms` milisekund łącznie (domyślnie `1500`). Wolumin, który nie odpowiada w tym czasie albo zawodzi, jest pomijany do końca sesji, a Nurt zgłasza to raz w krótkiej notatce, a nie jako błąd. Pozostałe woluminy działają jak zwykle, a zmiana na pominiętym woluminie jest wykonywana bez zachowania. Operacja, której cel leży na pominiętym woluminie, kończy się błędem `E_TIMEOUT` lub `E_IO` i informuje o konieczności zamontowania woluminu lub sprawdzenia zasobu. Wolumin pozostaje zapisany: Nurt odpytuje go ponownie przy następnym uruchomieniu i po minucie. Odzyskiwanie dziennika również nie czeka na pominięty wolumin. Notatka jest wypisywana raz na strumieniu błędów, także z `--verbosity quiet`, a `nurt doctor` wymienia pominięte woluminy. Program, który zmienia ścieżkę wskazaną z nazwy na pominiętym woluminie, kończy się niepowodzeniem przed uruchomieniem; ścieżka obliczana dopiero w trakcie działania programu nie jest sprawdzana z wyprzedzeniem.
+
 ## Odporność na awarię {#crash-safety}
 
 Operacja na wielu celach jest jednym wpisem dziennika. Po utracie zasilania krok odzyskiwania wycofuje wpis, który nie został zatwierdzony.

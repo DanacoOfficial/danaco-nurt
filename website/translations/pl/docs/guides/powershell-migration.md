@@ -44,7 +44,7 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 ## Podwyższanie uprawnień {#elevation}
 
-`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia, a backend usługi pojawia się w wersji 0.1.2.
+`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie wchodzi w skład wydania 0.1.3, więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
 
 ## Parametry wspólne {#common-parameters}
 

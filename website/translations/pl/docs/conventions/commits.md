@@ -66,6 +66,7 @@ repozytorium:
 | `tools` | skrypty w `tools/` |
 | `release` | przygotowanie wydania |
 | `repo` | pliki repozytorium: licencja, nota, readme, przewodnik współtworzenia |
+| `website` | witryna w `website/` |
 
 Zakres można pominąć w zmianie, która dotyczy wielu obszarów.
 
