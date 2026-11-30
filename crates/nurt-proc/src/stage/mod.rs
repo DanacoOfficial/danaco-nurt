@@ -13,6 +13,7 @@
 
 pub(crate) mod jobs;
 pub(crate) mod run;
+pub(crate) mod session;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

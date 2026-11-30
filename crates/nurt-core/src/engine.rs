@@ -1946,9 +1946,19 @@ impl Engine {
         request
             .validate()
             .map_err(|error| envelope_error(&error, request))?;
-        let config = self.config_for(request.options.base.as_deref())?;
+        let mut config = self.config_for(request.options.base.as_deref())?;
         let session = self.session_for(&request.options, config.config())?;
-        let options = effective_options(&request.options, config.config(), session.as_ref());
+        // A call without `base` takes the base directory of the state of its
+        // session, kept by the command `session`.
+        let mut asked = request.options.clone();
+        if asked.base.is_none()
+            && let (Some(id), Some(state)) = (session.as_ref(), self.inner.state.as_ref())
+            && let Some(base) = nurt_proc::session_state::load(state.root(), id.as_str()).base
+        {
+            config = self.config_for(Some(&base))?;
+            asked.base = Some(base);
+        }
+        let options = effective_options(&asked, config.config(), session.as_ref());
         let timeout = options
             .timeout
             .as_deref()
