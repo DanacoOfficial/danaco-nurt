@@ -380,7 +380,7 @@ pub(crate) fn single_commit(report: &Report) -> Option<&Record> {
     let [row] = page.rows.as_slice() else {
         return None;
     };
-    (report.kind.to_string() == "git.commit"
+    (report.kind == "git.commit"
         && page.record_type == RecordKind::Commit
         && row.get("short_id").is_some())
     .then_some(row)

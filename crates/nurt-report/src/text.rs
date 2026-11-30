@@ -1188,6 +1188,69 @@ fn failure_cause(message: &str) -> Option<Cause> {
     })
 }
 
+/// The text of the header of a page. The header of a wait (`map(until output,
+/// waited 3s, ...)`) is written as its facts joined by ` ·`.
+fn header_text(header: &Record) -> String {
+    let text = record_text(header);
+    match text
+        .strip_prefix("map(")
+        .and_then(|inner| inner.strip_suffix(')'))
+        .filter(|_| header.kind == RecordKind::Map)
+    {
+        Some(inner) => inner.replace(", ", SEPARATOR),
+        None => text,
+    }
+}
+
+/// The record type of the rows of a page: the type of the rows when they all
+/// have the same one (a page can be headed by a record of another type), else
+/// the type of the page.
+fn row_kind(page: &RecordsPage) -> RecordKind {
+    match page.rows.first() {
+        Some(first) if page.rows.iter().all(|row| row.kind == first.kind) => first.kind,
+        _ => page.record_type,
+    }
+}
+
+/// The columns of a table of the page and whether they are the short list of
+/// its record type: the fields of the rows in the order they appear, narrowed
+/// to the default columns of the record type (and, for `info`, without the
+/// fields that follow from the path) unless the call names `fields` or the
+/// verbosity is `detailed`.
+fn shown_columns<'a>(
+    report: &Report,
+    page: &'a RecordsPage,
+    options: &RenderOptions,
+) -> (Vec<&'a str>, bool) {
+    let mut names: Vec<&str> = Vec::new();
+    for row in &page.rows {
+        for name in row.field_names() {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    let kind = row_kind(page);
+    let narrowed = options.fields.is_none()
+        && options.verbosity != Verbosity::Detailed
+        && required_column(kind)
+            .is_none_or(|column| page.rows.iter().all(|row| row.get(column).is_some()));
+    if narrowed && let Some(columns) = default_columns(kind) {
+        let kept: Vec<&str> = columns
+            .iter()
+            .copied()
+            .filter(|column| names.contains(column))
+            .collect();
+        if !kept.is_empty() {
+            names = kept;
+        }
+    }
+    if narrowed && report.kind == "info" {
+        names.retain(|name| !INFO_DERIVED.contains(name));
+    }
+    (names, narrowed)
+}
+
 fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &RenderOptions) {
     if options.verbosity != Verbosity::Detailed
         && let Some(failed) = headline::failed_rows(page)
@@ -1200,7 +1263,7 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
     if let Some(header) = page.header.as_ref().filter(|header| {
         options.verbosity == Verbosity::Detailed || !headline::stated_by_first_line(header)
     }) {
-        out.plain(single_line(&record_text(header)));
+        out.plain(single_line(&header_text(header)));
     }
     if page.rows.is_empty() {
         return;
@@ -1214,31 +1277,7 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         }
         return;
     }
-    let mut names: Vec<&str> = Vec::new();
-    for row in &page.rows {
-        for name in row.field_names() {
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
-    }
-    let narrowed = options.fields.is_none()
-        && options.verbosity != Verbosity::Detailed
-        && required_column(page.record_type)
-            .is_none_or(|column| page.rows.iter().all(|row| row.get(column).is_some()));
-    if narrowed && let Some(columns) = default_columns(page.record_type) {
-        let kept: Vec<&str> = columns
-            .iter()
-            .copied()
-            .filter(|column| names.contains(column))
-            .collect();
-        if !kept.is_empty() {
-            names = kept;
-        }
-    }
-    if narrowed && report.kind.to_string() == "info" {
-        names.retain(|name| !INFO_DERIVED.contains(name));
-    }
+    let (mut names, narrowed) = shown_columns(report, page, options);
     if narrowed && let Some((row, text)) = single_content(page) {
         content_block(out, report, row, text, options.base.as_deref());
         return;
