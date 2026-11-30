@@ -16,7 +16,9 @@ use std::sync::LazyLock;
 use std::time::Duration as StdDuration;
 
 use nurt_contracts::error::Result;
-use nurt_contracts::record::{Analysis, AnalysisCheck, CheckStatus, Finding, FindingKind};
+use nurt_contracts::record::{
+    Analysis, AnalysisCheck, CheckStatus, Finding, FindingKind, VerdictStatus,
+};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Duration, Instant, Path as RecordPath};
@@ -24,9 +26,12 @@ use nurt_contracts::value::{Duration, Instant, Path as RecordPath};
 use crate::analyze::execute::run_captured;
 use crate::analyze::scope::Scope;
 use crate::analyze::tools::{PATH_ARGUMENTS_MAX, Tool, candidates, resolve_program};
-use crate::analyze::verdict::{Counts, FINDINGS_STORED_MAX, FailOn, order_findings};
+use crate::analyze::verdict::{
+    Counts, FINDINGS_STORED_MAX, FailOn, NOT_RUN_HINT, not_run, order_findings, status_of,
+};
 use crate::complexity;
 use crate::duplication::{self, DUPLICATION_MIN_LINES, SourceTokens};
+use crate::progress::Tracker;
 
 /// Largest source file read by the built-in checks, in bytes.
 const SOURCE_MAX_BYTES: u64 = 512_000;
@@ -117,6 +122,7 @@ fn run_one(
     tool: Tool,
     program: PathBuf,
     paths: &[String],
+    tracker: Option<&Tracker>,
 ) -> ToolReport {
     let started = ctx.clock().monotonic();
     let mut command = vec![program.to_string_lossy().into_owned()];
@@ -152,6 +158,9 @@ fn run_one(
     }
     check.findings = Some(findings.len() as u64);
     check.duration = Some(millis(ctx.clock().monotonic().saturating_sub(started)));
+    if let Some(tracker) = tracker {
+        tracker.done(ctx, tool.check().as_str());
+    }
     ToolReport {
         check,
         findings,
@@ -163,6 +172,7 @@ fn external_checks(
     ctx: &ExecCtx,
     request: &CheckRequest,
     scope: &Scope,
+    tracker: Option<&Tracker>,
 ) -> (Vec<ToolReport>, Vec<AnalysisCheck>, Vec<NotableEntry>) {
     let search = ctx.host().env_var("PATH");
     let mut jobs: Vec<(Tool, PathBuf, Vec<String>)> = Vec::new();
@@ -199,12 +209,15 @@ fn external_checks(
             )));
         }
     }
+    if let Some(tracker) = tracker {
+        tracker.plan(jobs.len());
+    }
     let reports = std::thread::scope(|threads| {
         let handles: Vec<_> = jobs
             .iter()
             .map(|(tool, program, paths)| {
-                let handle =
-                    threads.spawn(move || run_one(ctx, request, *tool, program.clone(), paths));
+                let handle = threads
+                    .spawn(move || run_one(ctx, request, *tool, program.clone(), paths, tracker));
                 (*tool, handle)
             })
             .collect();
@@ -253,19 +266,34 @@ struct BuiltinResult {
     duplication_percent: Option<f64>,
 }
 
-fn builtin_checks(ctx: &ExecCtx, request: &CheckRequest, scope: &Scope) -> BuiltinResult {
+/// Built-in checks the request asks for.
+fn builtin_kinds(request: &CheckRequest) -> Vec<FindingKind> {
+    [FindingKind::Complexity, FindingKind::Duplication]
+        .into_iter()
+        .filter(|kind| request.checks.as_ref().is_none_or(|c| c.contains(kind)))
+        .collect()
+}
+
+fn builtin_checks(
+    ctx: &ExecCtx,
+    request: &CheckRequest,
+    scope: &Scope,
+    tracker: Option<&Tracker>,
+) -> BuiltinResult {
     let mut result = BuiltinResult {
         findings: Vec::new(),
         checks: Vec::new(),
         notes: Vec::new(),
         duplication_percent: None,
     };
-    let kinds: Vec<FindingKind> = [FindingKind::Complexity, FindingKind::Duplication]
-        .into_iter()
-        .filter(|kind| request.checks.as_ref().is_none_or(|c| c.contains(kind)))
-        .collect();
+    let kinds = builtin_kinds(request);
     if kinds.is_empty() {
         return result;
+    }
+    if let Some(tracker) = tracker {
+        for kind in &kinds {
+            tracker.done(ctx, kind.as_str());
+        }
     }
     let Some(code) = ctx.code() else {
         for kind in kinds {
@@ -344,11 +372,15 @@ pub(crate) fn perform(
     request: &CheckRequest,
     scope: &Scope,
     id: &str,
+    tracker: Option<&Tracker>,
 ) -> Result<CheckOutcome> {
     let started = ctx.clock().monotonic();
     let began = Instant::from_unix_nanos(i64::try_from(ctx.clock().now().0).unwrap_or(0));
-    let (reports, mut checks, mut notes) = external_checks(ctx, request, scope);
-    let builtin = builtin_checks(ctx, request, scope);
+    if let Some(tracker) = tracker {
+        tracker.plan(builtin_kinds(request).len());
+    }
+    let (reports, mut checks, mut notes) = external_checks(ctx, request, scope, tracker);
+    let builtin = builtin_checks(ctx, request, scope, tracker);
     checks.extend(builtin.checks);
     notes.extend(builtin.notes);
     let mut findings = builtin.findings;
@@ -370,9 +402,11 @@ pub(crate) fn perform(
         item.analysis = Some(id.to_owned());
     }
     checks.sort_by_key(|c| c.check.clone());
+    let unrun = not_run(&checks);
+    let status = status_of(counts.passed(request.fail_on), &unrun);
     let analysis = Analysis {
         id: id.to_owned(),
-        passed: counts.passed(request.fail_on),
+        passed: status == VerdictStatus::Passed,
         fail_on: request.fail_on.as_str().to_owned(),
         errors: counts.errors,
         warnings: counts.warnings,
@@ -389,6 +423,9 @@ pub(crate) fn perform(
         fingerprint: None,
         duplication_percent: builtin.duplication_percent,
         op: None,
+        status: Some(status),
+        hint: (!unrun.is_empty()).then(|| NOT_RUN_HINT.to_owned()),
+        not_run: (!unrun.is_empty()).then_some(unrun),
     };
     Ok(CheckOutcome {
         analysis,

@@ -11,10 +11,11 @@
 
 //! Reduction of a report to the level of detail that a call asked for.
 
-use nurt_contracts::envelope::{DiffMode, Verbosity};
+use nurt_contracts::envelope::{DiffMode, OutputFormat, Verbosity};
 use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, Severity};
-use nurt_contracts::value::{Fields, Record, Value};
+use nurt_contracts::value::{Fields, Record, RecordKind, Value};
 
+use crate::fold::{FoldedDirectory, fold_changes};
 use crate::options::RenderOptions;
 
 /// Name of the record field that marks a record with shortened text fields.
@@ -39,6 +40,9 @@ pub struct Shaped {
     pub report: Report,
     /// Amounts left out of the report.
     pub omitted: Omitted,
+    /// Directories whose changes the text of a run reports in one line each;
+    /// their changes are not in [`Report::changes`] of the reduced report.
+    pub folded: Vec<FoldedDirectory>,
 }
 
 /// Reduces a report to the level of detail that the options ask for.
@@ -82,6 +86,8 @@ pub struct Shaped {
 pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
     let mut report = report.clone();
     let mut omitted = Omitted::default();
+    let mut folded = Vec::new();
+    report.verdict = Some(crate::headline::verdict_of(&report));
     shorten_texts(&mut report, options.max_chars);
     select_fields(&mut report, options.fields.as_deref());
     limit_rows(&mut report, options.limit, &mut omitted);
@@ -102,6 +108,13 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
         }
         Verbosity::Detailed => limit_changes(&mut report, options.limit, &mut omitted),
         _ => {
+            if options.format == OutputFormat::Text && report.exec.is_some() {
+                let base = report.exec.as_ref().and_then(|exec| exec.get("cwd"));
+                let base = base.and_then(Value::as_str);
+                let (kept, groups) = fold_changes(&report.changes, base);
+                report.changes = kept;
+                folded = groups;
+            }
             limit_changes(&mut report, options.limit, &mut omitted);
             limit_diff(&mut report, options, &mut omitted);
             report.timing = None;
@@ -120,7 +133,11 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
             targets.listed = Some(listed);
         }
     }
-    Shaped { report, omitted }
+    Shaped {
+        report,
+        omitted,
+        folded,
+    }
 }
 
 /// Largest number of notes of one code and severity that verbosity `quiet`
@@ -200,8 +217,41 @@ fn limit_rows(report: &mut Report, limit: usize, omitted: &mut Omitted) {
         && page.rows.len() > limit
     {
         omitted.rows = page.rows.len() - limit;
-        page.rows.truncate(limit);
+        if page
+            .header
+            .as_ref()
+            .is_some_and(|header| header.kind == RecordKind::TestRun)
+        {
+            keep_failures_first(&mut page.rows, limit);
+        } else {
+            page.rows.truncate(limit);
+        }
     }
+}
+
+/// Keeps `limit` rows of a test run, the tests that failed before the others,
+/// in their order.
+fn keep_failures_first(rows: &mut Vec<Record>, limit: usize) {
+    use crate::headline::is_failure;
+    let failures = rows.iter().filter(|row| is_failure(row)).count();
+    let mut spare = limit.saturating_sub(failures);
+    let mut kept = 0;
+    let mut room = limit;
+    rows.retain(|row| {
+        let keep = if is_failure(row) {
+            room > 0
+        } else if spare > 0 {
+            spare -= 1;
+            true
+        } else {
+            false
+        };
+        if keep {
+            kept += 1;
+            room = limit.saturating_sub(kept);
+        }
+        keep
+    });
 }
 
 fn select_fields(report: &mut Report, names: Option<&[String]>) {

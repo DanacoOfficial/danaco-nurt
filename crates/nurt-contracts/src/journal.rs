@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal: the only path for changing user data.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal: the only path for changing user data.
@@ -1794,6 +1794,38 @@ pub struct PurgeOutcome {
     pub bytes: u64,
 }
 
+/// One entry that `journal.purge` would release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PurgeCandidate {
+    /// Operation number.
+    pub op: OpId,
+    /// Session of the call that made the operation; `None` when the entry
+    /// does not record one.
+    pub session: Option<SessionId>,
+    /// Account that made the operation; `None` for an entry written before
+    /// the account was recorded.
+    pub account: Option<String>,
+    /// The entry belongs to the account that runs the purge: it was made by
+    /// that account or before accounts were recorded.
+    pub own: bool,
+    /// Commit time.
+    pub time: WallTime,
+    /// Number of items of the entry.
+    pub files: u64,
+    /// Logical bytes the release frees.
+    pub bytes: u64,
+    /// The entry is pinned; a purge releases pinned entries as well.
+    pub pinned: bool,
+}
+
+/// What `journal.purge` would release, in ascending order of operation
+/// number, without releasing anything.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PurgePlan {
+    /// The entries of the selection.
+    pub candidates: Vec<PurgeCandidate>,
+}
+
 /// Why the journal holds no data on a volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2135,6 +2167,15 @@ pub trait JournalStore: Send + Sync {
     ///
     /// Fails with `E_IO` when a journal directory cannot be changed.
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome>;
+
+    /// Lists what [`JournalStore::purge`] would release for the same request,
+    /// without releasing anything; the bytes are those the release returns.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_NOT_FOUND` when no journal volume contains the requested
+    /// path and with `E_IO` when a journal directory cannot be read.
+    fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan>;
 
     /// Retention state per volume; the only place where it is reported.
     ///

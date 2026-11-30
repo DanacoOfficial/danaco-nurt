@@ -1,0 +1,76 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-bind/tests/refusals_with_fix.rs
+// Responsibility:   Refusals of binding that name the way forward.
+// Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
+// Author:           Danaco Official
+// Version:          0.1.0, 2026-11-30
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+// A failed unwrap, expectation or panic is how a test reports a failure.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+//! Refusals of binding that name the way forward: a missing enumeration with
+//! the safest value as `fix` and the other values as `expected`.
+
+mod bind_support;
+
+use bind_support::{catalog, linux};
+use nurt_bind::{Outcome, bind_with_correction};
+use nurt_contracts::config::Config;
+use nurt_contracts::error::{Error, ErrorCode};
+use nurt_contracts::kinds::SyntaxVariant;
+use nurt_correct::tables::load_embedded;
+
+fn corrected(text: &str) -> Result<Outcome, Error> {
+    let tables = load_embedded().unwrap();
+    bind_with_correction(
+        text,
+        SyntaxVariant::A,
+        catalog(),
+        &tables,
+        &Config::default(),
+        &linux(),
+    )
+}
+
+fn expected_values(error: &Error) -> Vec<String> {
+    error
+        .expected
+        .as_ref()
+        .and_then(serde_json::Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_missing_action_offers_the_value_that_only_reads() {
+    let error = corrected("git.stash \"/home/user/repo\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::MissingParam);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("action: list"), "{}", error.fix[0]);
+    let others = expected_values(&error);
+    assert!(others.contains(&"push".to_owned()), "{others:?}");
+    assert!(others.contains(&"drop".to_owned()), "{others:?}");
+    assert!(!others.contains(&"list".to_owned()), "{others:?}");
+}
+
+#[test]
+fn a_missing_type_offers_the_first_value_that_destroys_nothing() {
+    let error = corrected("create \"/home/user/new\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::MissingParam);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("type: file"), "{}", error.fix[0]);
+    assert!(expected_values(&error).contains(&"directory".to_owned()));
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

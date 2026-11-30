@@ -934,6 +934,124 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
 
 #[cfg(unix)]
 #[test]
+fn a_large_change_is_planned_until_the_flag_approve_is_given() {
+    let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    // The journal keeps its own directory, removed at the end, and the space
+    // reserve is small, as in the test of a name that is not valid UTF-8.
+    let journal_name = format!(
+        ".nurt-journal-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    );
+    let config_dir = home.path().join("config").join("nurt");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("nurt.toml"),
+        format!(
+            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\n"
+        ),
+    )
+    .unwrap();
+    let dir = work.path().to_str().unwrap().to_owned();
+    let names = ["a.tmp", "b.tmp", "c.tmp"];
+    for name in names {
+        std::fs::write(work.path().join(name), b"data").unwrap();
+    }
+    let program = format!("find \"{dir}\" glob: \"*.tmp\" |> remove");
+
+    let planned = command(&["--format", "json", &program], home.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let response: serde_json::Value = serde_json::from_str(&stdout(&planned)).unwrap();
+    assert_eq!(
+        response["report"]["status"],
+        "planned",
+        "{}",
+        stdout(&planned)
+    );
+    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
+    assert_eq!(response["report"]["error"]["fix"][0], program);
+    for name in names {
+        assert!(work.path().join(name).exists(), "{name} was not changed");
+    }
+
+    let applied = command(&["--approve", "--format", "json", &program], home.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(applied.status.code(), Some(0), "{}", stdout(&applied));
+    let response: serde_json::Value = serde_json::from_str(&stdout(&applied)).unwrap();
+    assert_eq!(response["report"]["status"], "ok", "{}", stdout(&applied));
+    for name in names {
+        assert!(!work.path().join(name).exists(), "{name} was removed");
+    }
+    if let Some(user_home) = std::env::var_os("HOME") {
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
+    let project = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let journal_name = format!(
+        ".nurt-journal-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    );
+    let config_dir = home.path().join("config").join("nurt");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("nurt.toml"),
+        format!(
+            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
+            project.path().display()
+        ),
+    )
+    .unwrap();
+    let inside_file = project.path().join("a.tmp");
+    let outside_file = outside.path().join("b.tmp");
+    std::fs::write(&inside_file, b"data").unwrap();
+    std::fs::write(&outside_file, b"data").unwrap();
+
+    let run = |args: &[&str]| {
+        let output = command(args, home.path())
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        serde_json::from_str::<serde_json::Value>(&stdout(&output)).unwrap()
+    };
+    let inside = format!("remove \"{}\"", inside_file.display());
+    let response = run(&["--format", "json", &inside]);
+    assert_eq!(response["report"]["status"], "ok", "{response}");
+    assert!(!inside_file.exists());
+
+    let far = format!("remove \"{}\"", outside_file.display());
+    let response = run(&["--format", "json", &far]);
+    assert_eq!(response["report"]["status"], "planned", "{response}");
+    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
+    assert_eq!(response["report"]["error"]["details"]["zone"], "approval");
+    assert_eq!(response["report"]["error"]["fix"][0], far);
+    assert!(outside_file.exists());
+
+    let response = run(&["--approve", "--format", "json", &far]);
+    assert_eq!(response["report"]["status"], "ok", "{response}");
+    assert!(!outside_file.exists());
+    if let Some(user_home) = std::env::var_os("HOME") {
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn a_tree_a_multi_line_text_and_a_name_with_a_line_break_keep_the_text_view_whole() {
     let work = tempfile::tempdir().unwrap();
     let home = tempfile::tempdir().unwrap();

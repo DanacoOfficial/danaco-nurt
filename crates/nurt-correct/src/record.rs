@@ -36,7 +36,7 @@ pub const CORRECTION_ID_PREFIX: char = 'C';
 /// Family of correction rules, the first letter of a rule identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RuleFamily {
-    /// Lexical and naming rules (`L01`–`L24`).
+    /// Lexical and naming rules (`L01`–`L25`).
     Lexical,
     /// Type and unit rules (`T01`–`T09`).
     Type,

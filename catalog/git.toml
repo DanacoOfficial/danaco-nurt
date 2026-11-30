@@ -321,6 +321,7 @@ summary = "Only changed files with added and removed lines."
 name = "hunks"
 type = "bool"
 default = "true"
+shape = { value = "false", output = ["commit"] }
 summary = "Return the hunks of the changes after each commit; false returns the commit records alone, with the changed files in their details, so that select reads fields such as subject."
 
 [[command.param]]
@@ -665,7 +666,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["finding"]
-summary = "Check changes before a commit for conflict markers, whitespace errors, large or binary files, secrets, missing tests and subject format."
+summary = "Check changes before a commit for conflict markers, whitespace errors, large or binary files, secrets, work-in-progress markers, missing tests and subject format."
 
 [[command.param]]
 name = "repo"
@@ -703,8 +704,8 @@ summary = "Planned commit message to check."
 
 [[command.param]]
 name = "checks"
-type = "list<enum(conflict_markers|whitespace|large_files|binary|secrets|subject|tests|debug_statements|final_newline)>"
-values = ["conflict_markers", "whitespace", "large_files", "binary", "secrets", "subject", "tests", "debug_statements", "final_newline"]
+type = "list<enum(conflict_markers|whitespace|large_files|binary|secrets|work_markers|subject|tests|debug_statements|final_newline)>"
+values = ["conflict_markers", "whitespace", "large_files", "binary", "secrets", "work_markers", "subject", "tests", "debug_statements", "final_newline"]
 summary = "Checks to run; all when omitted."
 
 [[command.param]]
@@ -1255,6 +1256,60 @@ type = "enum(start|continue|skip|abort)"
 default = "start"
 values = ["start", "continue", "skip", "abort"]
 summary = "Start a rebase, continue it, skip the current commit, or abort it."
+
+[[command]]
+name = "git.resolve"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect", "git_conflict"]
+summary = "List the conflicts of a stopped merge or rebase with the content of each side, or resolve a conflicted file by hunk, by side or with given content."
+reversibility_note = "The previous content of the file and of the index is kept in the journal."
+effects = [
+  { action = "list", effect = "read", reversibility = "read" },
+]
+
+[[command.param]]
+name = "repo"
+type = "path"
+position = 1
+required = true
+summary = "Repository or path inside it."
+
+[[command.param]]
+name = "action"
+type = "enum(list|resolve)"
+required = true
+values = ["list", "resolve"]
+summary = "List the conflicts with their hunks, or resolve one file."
+
+[[command.param]]
+name = "path"
+type = "path"
+summary = "Conflicted file; required to resolve, limits the list to one file."
+
+[[command.param]]
+name = "take"
+type = "enum(ours|theirs|both|base)"
+values = ["ours", "theirs", "both", "base"]
+summary = "Side to keep in every hunk of the file, or in the whole file when it has no markers."
+
+[[command.param]]
+name = "hunks"
+type = "map<enum(ours|theirs|both|base)>"
+summary = "Side to keep per hunk, by hunk number, such as {\"1\": \"ours\", \"2\": \"theirs\"}; overrides take."
+
+[[command.param]]
+name = "hunk"
+type = "int"
+summary = "With content: number of the hunk to replace."
+
+[[command.param]]
+name = "content"
+type = "text"
+summary = "Text that replaces the hunk named by hunk."
 
 [[command]]
 name = "git.stash"

@@ -107,7 +107,7 @@ fn space_and_run_defaults() {
     );
     assert_eq!(config.space.reserve_min, SizeSetting::from_gib(5));
     assert_eq!(config.space.poll_ms, 250);
-    assert_eq!(config.run.timeout, DurationSetting::from_secs(120));
+    assert_eq!(config.run.timeout, DurationSetting::from_secs(0));
     assert_eq!(config.run.wait, DurationSetting::from_secs(3));
     assert_eq!(config.run.env_defaults.len(), 8);
     assert_eq!(config.run.env_defaults["TERM"], "dumb");

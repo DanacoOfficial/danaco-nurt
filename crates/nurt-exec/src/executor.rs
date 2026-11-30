@@ -29,7 +29,7 @@ use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde_json::json;
 
-use crate::approval;
+use crate::approval::{self, ApprovalTotals};
 use crate::context::limit_context;
 use crate::effect::{
     AppliedEffect, ProgramSource, apply_effect, apply_effect_in, change_facts, target_text,
@@ -228,6 +228,9 @@ struct Execution<'e> {
     shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
     /// Functions defined so far.
     functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
+    /// Targets and bytes of the effects of the whole program, shared by every
+    /// part of it, for the approval of large changes.
+    approvals: Arc<ApprovalTotals>,
     /// What the parts of the running construct have produced.
     state: Mutex<RunState>,
 }
@@ -251,6 +254,7 @@ impl<'e> Execution<'e> {
             env.preview(),
             Arc::new(Mutex::new(None)),
             Arc::new(Mutex::new(HashMap::new())),
+            Arc::new(ApprovalTotals::default()),
         )
     }
 
@@ -271,6 +275,7 @@ impl<'e> Execution<'e> {
             preview || self.preview,
             shared,
             Arc::clone(&self.functions),
+            Arc::clone(&self.approvals),
         )?;
         fork.with_state_path(self);
         Ok(fork)
@@ -283,6 +288,7 @@ impl<'e> Execution<'e> {
         preview: bool,
         shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
         functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
+        approvals: Arc<ApprovalTotals>,
     ) -> Result<Self> {
         let timeout = env.resolved_timeout()?;
         let limits = env.limits();
@@ -324,6 +330,7 @@ impl<'e> Execution<'e> {
             preserve_budget,
             shared,
             functions,
+            approvals,
             state: Mutex::new(RunState::default()),
         })
     }
@@ -566,13 +573,13 @@ impl<'e> Execution<'e> {
             outcome.effect = Some(report);
             return;
         }
-        if let Some(error) = approval::required(&self.ctx, effect_stage.command(), &plan) {
+        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, &plan) {
             // The plan is returned like a preview, with the error that tells
             // how to approve it; nothing changes.
             outcome.status = ReportStatus::Planned;
             outcome.result = ResultData::from_records(plan.preview);
             outcome.effect = Some(report);
-            outcome.error = Some(at_step(error, ExecStep::Apply));
+            outcome.error = Some(at_step(error, ExecStep::Plan));
             return;
         }
         if let Err(error) = self.ctx.checkpoint() {

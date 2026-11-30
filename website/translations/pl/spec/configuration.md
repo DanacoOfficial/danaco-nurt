@@ -189,6 +189,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `correction.max_effect` | liczba całkowita | `4` | budżet poprawek programów, które coś zmieniają |
 | `correction.require_first_char` | wartość logiczna | `true` | rozmyte poprawianie nazw zachowuje pierwszy znak |
 | `correction.candidates_ttl` | czas trwania | `10m` | czas życia kandydatów, które można zaakceptować po programie niejednoznacznym |
+| `correction.auto_accept` | `none`, `case_only` | `none` | programy niejednoznaczne wykonywane bez `accept`; `case_only` wykonuje program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń, a raport podaje korektę |
 
 ### 7.3 `[scope]` {#73-scope}
 
@@ -232,6 +233,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `space.reserve_max` | rozmiar | `50gib` | górne ograniczenie rezerwy procentowej |
 | `space.soft` | rozmiar lub procent | brak: rezerwa plus większa z wartości 5 % i 2 GiB, nie więcej niż rezerwa plus 20 GiB | próg, przy którym usługa zaczyna zwalniać dane dziennika |
 | `space.margin` | rozmiar lub procent | brak: mniejsza z wartości 1 % i 1 GiB | margines powyżej rezerwy |
+| `space.warn_below` | rozmiar lub procent | `1gib` | wolne miejsce na woluminie zapisu uznawane za małe: gdy zapis zostawia na woluminie mniej (po uwzględnieniu limitu konta, gdy `space.quota_aware`), raport ma notę `low_space` o ważności `warning`; zapis jest wykonywany; `0` wyłącza notę |
 | `space.poll_ms` | liczba całkowita | `250` | okres pomiaru wolnego miejsca, w milisekundach |
 | `space.poll_fast_ms` | liczba całkowita | `50` | okres pomiaru w pobliżu progu, w milisekundach |
 | `space.heartbeat_ms` | liczba całkowita | `500` | okres sygnału życia usługi, w milisekundach |

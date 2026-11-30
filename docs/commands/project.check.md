@@ -66,6 +66,27 @@ and does not prevent the verdict.
 With `stop_on: first_failure` the steps after a failed step are skipped with
 the reason `after_failure`; with `never` every step runs.
 
+The verdict has three states in the field `status` of `check_run`: `passed`
+(every planned step ran and none failed), `failed` (a step failed or ended in
+an error) and `incomplete` (no step failed, but a step did not run). A step
+that did not run is not a step that passed: its `check_step` has `passed:
+false`, so `project.check |> assert all: passed` fails, and the check has
+`passed: false`. The steps that did not run are listed in `not_run`, each as
+`step: reason`, with the reasons `tool_missing` (the program of the step, or a
+tool of the lint step, is not installed), `no_framework` (the project has no
+test framework), `no_tests` (the test run found no tests), `not_planned` (the
+step was asked for in `steps` and the project has no rule or command for it),
+`no_script` (a `node` project without a `build` script) and `after_failure`.
+`hint` says how to make them run: install the program or put it on the search
+path, or give the step a command with `commands:`. A check in which a step
+failed has the status `failed` whatever else was skipped.
+
+In the `lint` step a kind of check for which the project has no tool at all
+does not apply to it and is not counted (a Go project has no type checker of
+its own, so `types` is left out); a tool that the project configures and that
+is not installed is a check that did not run, and the step is skipped with the
+reason `tool_missing`.
+
 `since: last` compares the diagnostics of the steps `build` and `lint` with the
 previous check of the same directory. The key of a diagnostic is the file, the
 code and the message, without the line and the column, so that a diagnostic
@@ -86,6 +107,37 @@ interrupted; the waiting time is checked before each step that runs a program.
 
 The verdict is stored in the state directory with its steps and the keys of
 its diagnostics.
+
+### Progress and estimated time
+
+A check shows which step it is in without a call to `jobs`. Each step that
+starts is reported as a progress event with its place in the plan, and the
+program of a step that runs for more than 2 seconds adds an event at most once
+every 2 seconds (see `test.run`). The MCP server forwards the events as
+progress notifications; the time is the time since the start of the check:
+
+```text
+project.check step 2/4 build · elapsed 14s · est. 41s
+project.check step 4/4 test · 41/118 tests · elapsed 31s · est. 41s
+```
+
+The test step adds the counts of `test.run`. The estimate `est.` is the median
+of the durations of the last 5 checks that passed with the same key: the
+command, the kind of project and the directory. The first check of a key has no
+estimate, and a check that failed or did not run completely is not added to the
+history. The history is the file `verify/progress.json` in the state directory;
+it holds names and durations and never any output.
+
+When the steps do not end within `wait`, the `job` record carries the same
+line as `progress_line`, with the state in front, and `jobs "<id>"` shows it
+while the program runs:
+
+```text
+running · project.check step 4/4 test · 41/118 tests · elapsed 31s · est. 41s
+```
+
+In the line of a job `step 4/4` is the number of the step that runs as the job;
+the steps that follow it run when its program ends.
 
 ## Parameters
 

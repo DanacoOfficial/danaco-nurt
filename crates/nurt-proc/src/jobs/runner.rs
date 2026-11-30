@@ -36,7 +36,7 @@ use super::record::{external_effect, finish_job, started_job, tool_result, with_
 use super::state::{Action, check_action};
 use super::table::{JobFile, JobTable, PROTOCOL, io_error};
 use super::wire::{StoredInput, StoredRequest, StoredResult};
-use crate::api::{JobFinishers, ToolKind};
+use crate::api::{JobFinishers, ToolKind, ToolProgress};
 use crate::iface::{
     Components, OutputSink, OutputStore, PreparedScan, ProcessEnd, ResourceUsage, RunKind,
     RunRequest, RunResult, RunWait, RunningProcess, StdinSource, TrackOutcome,
@@ -299,7 +299,8 @@ impl JobRun {
             begun: Instant::now(),
             stop_requests: Vec::new(),
         };
-        let mut output = OutputEvents::new(&self.id, request.view.progress.clone());
+        let mut output = OutputEvents::new(&self.id, request.view.progress.clone())
+            .with_tool(self.tool_progress(request));
         let end = self.supervise(
             &mut supervised,
             process.as_mut(),
@@ -358,7 +359,7 @@ impl JobRun {
             {
                 cancel.cancel(reason);
             } else {
-                self.check_wait(job);
+                self.check_wait(job, store, output);
             }
             let mut stopped = None;
             for (name, action) in control::pending(&self.table, &self.id) {
@@ -373,7 +374,10 @@ impl JobRun {
             }
             match process.wait(Some(POLL_INTERVAL)) {
                 Ok(Some(end)) => return end,
-                Ok(None) => output.pump(&self.ctx, store, false),
+                Ok(None) => {
+                    output.pump(&self.ctx, store, false);
+                    self.keep_progress(job, output);
+                }
                 Err(error) => {
                     self.log(&format!(
                         "waiting for job `{}` failed: {}",
@@ -387,7 +391,30 @@ impl JobRun {
         }
     }
 
-    fn check_wait(&self, job: &mut Supervised) {
+    /// Reader of the progress of a tool run, from the finisher registered for
+    /// its kind.
+    fn tool_progress(&self, request: &RunRequest) -> Option<Box<dyn ToolProgress>> {
+        let kind = match request.kind {
+            RunKind::Test => ToolKind::Test,
+            RunKind::Analyze => ToolKind::Analyze,
+            RunKind::Run | RunKind::Retry => return None,
+        };
+        let finisher = self.ctx.extensions().get::<JobFinishers>()?.get(kind)?;
+        finisher.progress(&self.ctx, request.finish_data.as_ref())
+    }
+
+    /// Keeps the last progress report of a tool run in the job record.
+    fn keep_progress(&self, job: &mut Supervised, output: &mut OutputEvents) {
+        let Some(progress) = output.take_unsaved() else {
+            return;
+        };
+        job.file.record.progress = Some(progress);
+        if let Err(error) = self.table.write(&job.file) {
+            self.log(&error.message);
+        }
+    }
+
+    fn check_wait(&self, job: &mut Supervised, store: &dyn OutputStore, output: &OutputEvents) {
         if job.file.detached
             || !self
                 .launch
@@ -397,10 +424,25 @@ impl JobRun {
             return;
         }
         job.file.detached = true;
+        if let Some(progress) = output.tool_progress_now(&self.ctx) {
+            job.file.record.progress = Some(progress);
+        }
         if let Err(error) = self.table.write(&job.file) {
             self.log(&error.message);
         }
         let record = with_elapsed(&job.file.record, self.ctx.clock().now());
+        // The result of the move shows the beginning and the end of the output
+        // so far, within the budget of the run, and names its files.
+        let record = match store.render(&self.launch.request.view, None) {
+            Ok(output) => super::store::with_output(record, &output),
+            Err(error) => {
+                self.log(&format!(
+                    "output of job `{}` cannot be read: {}",
+                    self.id, error.message
+                ));
+                record
+            }
+        };
         self.waiter
             .settle(Ok(RunWait::Background(Box::new(record))));
     }

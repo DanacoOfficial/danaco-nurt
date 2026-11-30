@@ -26,12 +26,12 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 182;
+const EXPECTED_TOTAL: u32 = 184;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 35] = [
+const CORE_COMMANDS: [&str; 36] = [
     "list",
     "find",
     "info",
@@ -62,6 +62,7 @@ const CORE_COMMANDS: [&str; 35] = [
     "jobs",
     "stop",
     "retry",
+    "session",
     "history",
     "next",
     "undo",
@@ -350,6 +351,7 @@ fn call_parameters_are_not_core_parameters() {
         ("history", "limit"),
         ("run", "timeout"),
         ("retry", "timeout"),
+        ("session", "base"),
         ("write", "format"),
         ("search", "language"),
         ("select", "fields"),
@@ -374,12 +376,17 @@ fn core_signatures_keep_the_safety_rules() {
     let core = load_core();
     let write = core.command("write").unwrap();
     let mode = write.param("mode").unwrap();
-    // A write without `mode` creates a file and fails when the file exists,
-    // so the default never replaces content.
+    // A write without `mode` creates a missing file and replaces an existing
+    // one with a warning; `mode: create` stays the mode that fails when the
+    // file exists.
     assert!(!mode.required);
     assert_eq!(
         mode.default.as_ref().map(DefaultValue::as_str),
-        Some("create")
+        Some("auto")
+    );
+    assert_eq!(
+        mode.values,
+        ["auto", "create", "overwrite", "append", "prepend"]
     );
     let create = core.command("create").unwrap();
     let kind = create.param("type").unwrap();
@@ -501,7 +508,7 @@ fn core_categories_match_the_catalog_legend() {
             .filter(|command| command.category == category)
             .count()
     };
-    assert_eq!(count(Category::Source), 8);
+    assert_eq!(count(Category::Source), 9);
     assert_eq!(count(Category::Transform), 7);
     assert_eq!(count(Category::Check), 2);
     assert_eq!(count(Category::Change), 11);
