@@ -16,6 +16,7 @@ pub(crate) mod analyze_check;
 pub(crate) mod analyze_format;
 pub(crate) mod analyze_show;
 pub(crate) mod analyze_tools;
+pub(crate) mod project_check;
 pub(crate) mod test;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

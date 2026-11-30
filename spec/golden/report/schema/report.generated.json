@@ -1809,6 +1809,16 @@
           "const": "git_trash_entry"
         },
         {
+          "description": "Verdict of a project check (`project.check`).",
+          "type": "string",
+          "const": "check_run"
+        },
+        {
+          "description": "One step of a project check (`project.check`).",
+          "type": "string",
+          "const": "check_step"
+        },
+        {
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`).",
           "type": "string",
           "const": "map"
