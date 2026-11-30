@@ -207,6 +207,12 @@ fn arranged(rows: &[Record]) -> Vec<Record> {
     arranged
 }
 
+/// Number of rows that [`draw`] adds to `rows`: the directories that the
+/// listed rows pass through without listing them.
+pub(crate) fn passed_through(rows: &[Record]) -> usize {
+    draw(rows).len().saturating_sub(rows.len())
+}
+
 fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
     rows[index + 1..]
         .iter()
@@ -333,6 +339,26 @@ mod tests {
             found("/srv/app/sub", 1, true, 0),
         ];
         assert_eq!(draw(&rows), ["|-- a.txt  4b", "`-- sub/", "    `-- deep/"]);
+    }
+
+    #[test]
+    fn counts_the_directories_that_no_row_lists() {
+        let rows = [
+            found("/srv/app/src/a.go", 2, false, 1127),
+            found("/srv/app/src/sub/b.go", 3, false, 8192),
+        ];
+        assert_eq!(passed_through(&rows), 2);
+        let listed = [
+            found("/srv/app/src", 1, true, 0),
+            found("/srv/app/src/a.go", 2, false, 1127),
+        ];
+        assert_eq!(passed_through(&listed), 0);
+        // A directory listed after its content is drawn once and not counted.
+        let after = [
+            found("/srv/app/sub/deep", 2, true, 0),
+            found("/srv/app/sub", 1, true, 0),
+        ];
+        assert_eq!(passed_through(&after), 0);
     }
 
     #[test]

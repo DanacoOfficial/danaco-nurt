@@ -500,7 +500,7 @@ fn matches_are_drawn_under_the_directories_of_their_paths() {
         found("/srv/app/src/sub/b.go", 3, 8192),
     ]);
     let expected = [
-        "OK tree \u{b7} matched 2 \u{b7} shown 2",
+        "OK tree \u{b7} matched 2 \u{b7} shown 4",
         "`-- src/",
         "    |-- a.go  1.1kib",
         "    `-- sub/",
@@ -606,7 +606,7 @@ fn a_fence_in_the_output_does_not_close_the_markdown_block() {
 fn directories_between_the_root_and_a_deep_match_are_drawn_in_every_format() {
     let report = listing(vec![found("/abs/a/b/c/d.txt", 3, 1)]);
     let expected = [
-        "OK tree \u{b7} matched 1 \u{b7} shown 1",
+        "OK tree \u{b7} matched 1 \u{b7} shown 3",
         "`-- b/",
         "    `-- c/",
         "        `-- d.txt  1b",
