@@ -16,7 +16,8 @@
 //! follows holds the path, the action, the size, the lines added and removed
 //! and the number of operations of each file; the hash of the content is left
 //! out and the detailed text gives its first digits. The line of
-//! `session.mark` names the mark and the operation it follows. The records
+//! `session.mark` names the mark and the operation it follows, and the line of
+//! `journal.limits` names the limits it set and their scope. The records
 //! themselves, and so the JSON, are not changed.
 
 use nurt_contracts::record::Change;
@@ -28,6 +29,7 @@ use crate::units::plural;
 
 const CHANGES: &str = "session.changes";
 const MARK: &str = "session.mark";
+const LIMITS: &str = "journal.limits";
 const MINUS: char = '\u{2212}';
 const EN_DASH: char = '\u{2013}';
 
@@ -139,14 +141,50 @@ pub(crate) fn mark_parts(report: &Report) -> Option<Vec<String>> {
     })
 }
 
-/// Whether the line of a `session.mark` result says all that the call did, so
-/// that the text lists no table of marks below it.
-pub(crate) fn mark_is_told(report: &Report) -> bool {
-    is_command(report, MARK)
-        && report
-            .records
-            .as_ref()
-            .is_some_and(|page| matches!(page.rows.as_slice(), [row] if mark_state(row).is_some()))
+/// The row of a `journal.limits` call that set limits: the limits it gave, as
+/// the configuration writes them, the scope and the entries that expire.
+fn limits_row(report: &Report) -> Option<&Record> {
+    if !is_command(report, LIMITS) {
+        return None;
+    }
+    match report.records.as_ref()?.rows.as_slice() {
+        [row] if row.kind == RecordKind::Row && field_str(row, "scope").is_some() => Some(row),
+        _ => None,
+    }
+}
+
+/// What the first line of a `journal.limits` result says when the call set
+/// limits: each limit it gave, the scope and the entries that expire.
+pub(crate) fn limits_parts(report: &Report) -> Option<Vec<String>> {
+    let row = limits_row(report)?;
+    let mut parts: Vec<String> = ["steps", "age", "size"]
+        .into_iter()
+        .filter_map(|name| field_str(row, name).map(|value| format!("{name} {value}")))
+        .collect();
+    parts.extend(field_str(row, "scope").map(|scope| format!("scope {scope}")));
+    if let Some(count) = field_u64(row, "expiring").filter(|count| *count > 0) {
+        parts.push(format!("{} expiring", plural(count, "entry", "entries")));
+    }
+    Some(parts)
+}
+
+/// What the first line of a result of the session and limit commands says, or
+/// `None` for another result.
+pub(crate) fn told_parts(report: &Report) -> Option<Vec<String>> {
+    mark_parts(report)
+        .or_else(|| limits_parts(report))
+        .or_else(|| changes_parts(report))
+}
+
+/// Whether the first line of the result says all that the call did, so that
+/// the text lists no table of rows below it: the mark that was set or removed,
+/// or the limits that were set.
+pub(crate) fn told_by_the_line(report: &Report) -> bool {
+    limits_row(report).is_some()
+        || (is_command(report, MARK)
+            && report.records.as_ref().is_some_and(
+                |page| matches!(page.rows.as_slice(), [row] if mark_state(row).is_some()),
+            ))
 }
 
 /// The table of `session.changes` and the files with a difference.
