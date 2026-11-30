@@ -646,6 +646,34 @@ fn a_write_at_an_offset_and_a_copy_that_fit_run_in_place_on_a_full_volume() {
     assert_eq!(handle.targets[0].irreversible, None);
 }
 
+#[cfg(unix)]
+#[test]
+fn an_in_place_write_that_stops_half_way_is_rolled_back_into_the_same_file() {
+    use std::os::unix::fs::MetadataExt;
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"previous content");
+    let inode = std::fs::metadata(file.as_path()).unwrap().ino();
+    // The journal keeps a copy of the previous content, no staged file fits
+    // next to the target, and the end of the write into the file fails once.
+    fixture
+        .fs
+        .fail_always("create_new", ".nurt-tmp-", FsErrorKind::NoSpace);
+    fixture
+        .fs
+        .fail("set_length", "vol-a/a.txt", FsErrorKind::Io);
+
+    let mut tx = begin(&ctx, request("write"));
+    tx.preserve(&[spec(&file, TargetAction::Modify)]).unwrap();
+    tx.apply(TargetIndex(0), Mutation::WriteBytes(b"tiny".to_vec()))
+        .unwrap_err();
+    tx.rollback(RollbackReason::TargetFailed).unwrap();
+
+    assert_eq!(fixture.read(&file), b"previous content");
+    assert_eq!(std::fs::metadata(file.as_path()).unwrap().ino(), inode);
+}
+
 #[test]
 fn a_write_that_makes_the_file_larger_on_a_full_volume_fails_with_no_space_and_changes_nothing() {
     let fixture = Fixture::new();
