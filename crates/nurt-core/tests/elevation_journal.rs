@@ -182,8 +182,11 @@ impl World {
     }
 
     fn run(&self, text: &str, privilege: Option<Privilege>) -> Response {
+        // These tests are about the journal of elevated entries, not about
+        // the approval of an elevated operation, which they grant.
         let options = RequestOptions {
             privilege,
+            approve: Some(true),
             ..RequestOptions::default()
         };
         let response = self

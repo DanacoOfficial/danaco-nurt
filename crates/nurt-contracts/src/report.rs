@@ -1181,6 +1181,17 @@ pub struct TextPosition {
     pub length: Option<u32>,
 }
 
+/// A parameter of a changing command that took the default of the catalog.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DefaultedParam {
+    /// Command whose parameter was not given.
+    pub command: String,
+    /// Name of the parameter.
+    pub param: String,
+    /// Value the parameter took, as text.
+    pub value: String,
+}
+
 /// A correction applied to the program text before it ran.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Correction {
@@ -1506,6 +1517,11 @@ pub struct Report {
     /// Corrections applied to the program text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub corrections: Vec<Correction>,
+    /// Parameters of changing commands that the program did not give and
+    /// that took the default of the catalog, when the default decides the
+    /// effect (`write` without `mode` creates and never replaces).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defaulted: Vec<DefaultedParam>,
     /// Targets enumerated by the program.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub targets: Option<Targets>,
@@ -1661,6 +1677,7 @@ impl Report {
             ast_hash: None,
             result_file: None,
             corrections: Vec::new(),
+            defaulted: Vec::new(),
             targets: None,
             summary: None,
             changes: Vec::new(),

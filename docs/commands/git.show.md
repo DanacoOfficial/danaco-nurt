@@ -108,6 +108,15 @@ Read the metadata of a commit (`id`, `author`, `time`, `subject`, `message`, `pa
 git.show "/home/user/repo" "HEAD" hunks: false |> select subject
 ```
 
+Asking the stream of hunks for a field of a commit is a refusal that names the way out.
+
+```text
+git.show "/home/user/repo" "HEAD" |> select subject
+error E_UNKNOWN_FIELD  unknown field `subject` of hunk records; `git.show` returns records with it when `hunks` is `false`
+  expected the fields of a hunk record (`path`, `old_start`, `header`, …)
+  fix git.show "/home/user/repo" "HEAD" hunks: false |> select subject
+```
+
 Show a release tag and the commit it tags, without lock files.
 
 ```nurt example
@@ -129,6 +138,7 @@ git.show "/home/user/repo" "HEAD~2" file: "/home/user/repo/src/main.rs" offset: 
 | `E_NOT_FOUND` | `file` does not exist at the revision. | Find the commits of the file with `git.log` |
 | `E_INVALID_VALUE` | `file` names a directory or a submodule, `file` with `revs`, `paths` or `stat`, `offset` or `limit` without `file`, or `offset: 0`. | Remove the conflicting argument |
 | `E_TYPE` | `exclude` is not a list of patterns. | Give glob patterns |
+| `E_UNKNOWN_FIELD` | A stage after `git.show` reads a field that only the commit records have (`subject`, `author`, `message`, `parents`) while `hunks` is `true`. `fix` is the program with `hunks: false`, `expected` lists the fields of the hunks, and `details.shape` names the parameter. | Send the program of `fix` |
 | `E_IO` | An object of the repository cannot be read. | Check the repository with `git.status` |
 
 ## Related

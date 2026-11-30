@@ -73,6 +73,7 @@ summary = "Number of leading path components removed from entry paths."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when a target file already exists."
 

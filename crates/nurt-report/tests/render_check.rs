@@ -183,5 +183,8 @@ fn a_report_of_another_command_is_not_changed() {
         header: None,
         rows: Vec::new(),
     });
-    assert_eq!(text_of(&report), "OK test.run \u{b7} matched 0 \u{b7} shown 0");
+    assert_eq!(
+        text_of(&report),
+        "OK test.run \u{b7} matched 0 \u{b7} shown 0"
+    );
 }

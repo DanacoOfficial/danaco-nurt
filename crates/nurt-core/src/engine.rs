@@ -1321,7 +1321,9 @@ impl Engine {
                 self.run_program(run)
             })
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
-        let (report, pipelines) = report;
+        let (mut report, pipelines) = report;
+        self.add_refusal_fix(&mut report, &compiled, request, &prepared);
+        report.defaulted = self.defaulted_params(&compiled.bound);
         self.finish_with(
             report,
             &prepared,
@@ -1492,6 +1494,7 @@ impl Engine {
         };
         let mut env = base
             .with_extension(Arc::clone(&self.inner.read_cache))
+            .with_extension(Arc::new(nurt_verify::job_finishers()))
             .with_config(Arc::new(prepared.config.config().clone()))
             .with_options(Arc::new(prepared.options.clone()))
             .with_services(Arc::clone(&self.inner.services))
@@ -1500,6 +1503,7 @@ impl Engine {
         if let Some(access) = &self.inner.registry_access {
             env = env.with_extension(Arc::clone(access));
         }
+        env = env.with_extension(Arc::new(project_roots(prepared)));
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),
@@ -1913,13 +1917,20 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
-        self.inner
+        match self
+            .inner
             .frontend
             .compile(text, variant, &request_config(prepared))
-            .map_err(|mut error| {
+        {
+            Ok(compiled) => Ok(compiled),
+            Err(mut error) => {
+                if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
+                    return Ok(compiled);
+                }
                 self.offer(&mut error, prepared);
-                error
-            })
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn bind(
@@ -2102,6 +2113,29 @@ impl Engine {
             self.inner.requests.fetch_add(1, Ordering::Relaxed) + 1
         )
     }
+}
+
+/// Directories that the engine trusts as the project of a request: the
+/// directory of the project file that applies, and the `scope.base` and the
+/// `scope.project_roots` that no project file set. A project file comes from a
+/// repository, so what it sets does not widen the free zone of the rule of
+/// the zones of risk.
+fn project_roots(prepared: &Prepared) -> nurt_exec::ProjectRoots {
+    use nurt_contracts::config::ConfigLevel;
+
+    let loaded = &prepared.config;
+    let scope = &loaded.config().scope;
+    let mut roots: Vec<String> = Vec::new();
+    if let Some(project) = loaded.project() {
+        roots.push(project.dir.to_string_lossy().into_owned());
+    }
+    if loaded.source("scope.base") != ConfigLevel::Project {
+        roots.extend(scope.base.iter().cloned());
+    }
+    if loaded.source("scope.project_roots") != ConfigLevel::Project {
+        roots.extend(scope.project_roots.iter().cloned());
+    }
+    nurt_exec::ProjectRoots::new(roots)
 }
 
 /// Configuration that binds the program of a request.
@@ -2342,7 +2376,10 @@ fn effect_kind_of(bound: &BoundDocument) -> Option<EffectKind> {
 
 /// Every pipeline of the statements in program order, those inside control
 /// constructs and function bodies included.
-fn nested_pipelines<'b>(statements: &'b [BoundStatement], found: &mut Vec<&'b BoundPipeline>) {
+pub(crate) fn nested_pipelines<'b>(
+    statements: &'b [BoundStatement],
+    found: &mut Vec<&'b BoundPipeline>,
+) {
     for statement in statements {
         match statement {
             BoundStatement::Pipeline(pipeline) => found.push(pipeline),

@@ -1,0 +1,119 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-git/data/review-rules.toml
+# Responsibility:   Built-in content rules of `git.review`: secrets and work-in-progress markers in added lines.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.1, 2026-11-30
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Every rule is matched against each added line. Fields:
+#   id           stable identifier of the rule, reported as `rule`
+#   check        `secrets` or `work_markers`
+#   severity     `error`, `warning` or `info`
+#   summary      description in English
+#   pattern      regular expression (Rust `regex` syntax, matched on bytes)
+#   group        capture group that holds the value; 0 (the match) when absent
+#   entropy_min  least Shannon entropy of the value, in bits per character;
+#                a value below it is not reported
+#
+# A value that matches `placeholder` is not reported, whatever the rule.
+# The corpus `review-corpus.toml` holds lines the rules must and must not
+# report; a test checks that every rule has both kinds.
+
+[settings]
+placeholder = '''(?i)^[$<%{*]|^x{4,}$|^\.{3,}$|example|changeme|change-me|placeholder|your[_-]|dummy|sample|redacted|notasecret|not-a-secret'''
+
+[[rule]]
+id = "private_key"
+check = "secrets"
+severity = "error"
+summary = "a private key block starts in an added line"
+pattern = '''-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----'''
+
+[[rule]]
+id = "aws_access_key_id"
+check = "secrets"
+severity = "error"
+summary = "an AWS access key identifier is in an added line"
+pattern = '''\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[0-9A-Z]{16}\b'''
+
+[[rule]]
+id = "github_token"
+check = "secrets"
+severity = "error"
+summary = "a GitHub token is in an added line"
+pattern = '''\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b'''
+
+[[rule]]
+id = "gitlab_token"
+check = "secrets"
+severity = "error"
+summary = "a GitLab personal access token is in an added line"
+pattern = '''\bglpat-[A-Za-z0-9_-]{20,}'''
+
+[[rule]]
+id = "slack_token"
+check = "secrets"
+severity = "error"
+summary = "a Slack token is in an added line"
+pattern = '''\bxox[abprs]-[A-Za-z0-9-]{10,}'''
+
+[[rule]]
+id = "stripe_live_key"
+check = "secrets"
+severity = "error"
+summary = "a Stripe live key is in an added line"
+pattern = '''\b[sr]k_live_[A-Za-z0-9]{16,}\b'''
+
+[[rule]]
+id = "google_api_key"
+check = "secrets"
+severity = "error"
+summary = "a Google API key is in an added line"
+pattern = '''\bAIza[0-9A-Za-z_-]{35}\b'''
+
+[[rule]]
+id = "npm_token"
+check = "secrets"
+severity = "error"
+summary = "an npm access token is in an added line"
+pattern = '''\bnpm_[A-Za-z0-9]{36}\b'''
+
+[[rule]]
+id = "json_web_token"
+check = "secrets"
+severity = "warning"
+summary = "a JSON Web Token is in an added line"
+pattern = '''\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'''
+
+[[rule]]
+id = "credentials_in_url"
+check = "secrets"
+severity = "warning"
+summary = "a URL carries a password"
+pattern = '''[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@"']+:([^\s:/@"']{8,})@'''
+group = 1
+entropy_min = 3.0
+
+[[rule]]
+id = "secret_assignment"
+check = "secrets"
+severity = "warning"
+summary = "a password, token or key is assigned a literal value"
+pattern = '''(?i)\b[a-z0-9_.-]*(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|private[_-]?key|token)[a-z0-9_.-]*["']?\s*(?::=|=>|[:=])\s*["']([^"'\s]{12,})["']'''
+group = 1
+entropy_min = 3.2
+
+[[rule]]
+id = "work_marker"
+check = "work_markers"
+severity = "warning"
+summary = "an added line holds a work-in-progress marker"
+pattern = '''\b(?:T[O]DO|F[I]XME|X[X]X|H[A]CK)\b'''
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

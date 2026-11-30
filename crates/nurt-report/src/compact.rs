@@ -25,7 +25,10 @@ use crate::verdict::{self, DIAGNOSTICS_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LIN
 /// Renders a shaped report as one line per record.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
-    let mut lines: Vec<String> = vec![crate::headline::line(report, options.verbosity == Verbosity::Quiet)];
+    let mut lines: Vec<String> = vec![crate::headline::line(
+        report,
+        options.verbosity == Verbosity::Quiet,
+    )];
     let mut head = vec![
         "report".to_owned(),
         pair("kind", &report.kind),

@@ -53,6 +53,7 @@ impl MergeConflict {
             base: self.base.map(|id| id.to_hex().to_string()),
             ours: self.ours.map(|id| id.to_hex().to_string()),
             theirs: self.theirs.map(|id| id.to_hex().to_string()),
+            hunks: None,
         }
     }
 }

@@ -23,7 +23,9 @@ use nurt_contracts::report::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
-use crate::facts::{SEPARATOR, count_parts, field_millis, field_str, field_u64, json_text, value_text};
+use crate::facts::{
+    SEPARATOR, count_parts, field_millis, field_str, field_u64, json_text, value_text,
+};
 use crate::lines::single_line;
 use crate::units::{format_count, format_duration, format_size, plural};
 use crate::verdict::{self, Diagnostics};
@@ -603,9 +605,7 @@ fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
 /// call option that reads the next page.
 fn next_part(report: &Report) -> Option<String> {
     if let Some(continuation) = &report.continuation {
-        return continuation
-            .has_more()
-            .then(|| continuation.more_text());
+        return continuation.has_more().then(|| continuation.more_text());
     }
     report
         .next_cursor

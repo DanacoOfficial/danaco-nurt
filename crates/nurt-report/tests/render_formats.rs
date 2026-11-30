@@ -860,11 +860,9 @@ fn markdown_output_fences_each_hunk_as_a_diff() {
 #[test]
 fn json_output_is_the_report_with_a_fixed_order_of_fields() {
     let text = render(&golden_report("ok-replace"), &options(OutputFormat::Json));
-    assert!(
-        text.starts_with(
-            "{\"nurt\":\"1.0\",\"status\":\"ok\",\"verdict\":\"OK\",\"kind\":\"replace\",\"op\":18,"
-        )
-    );
+    assert!(text.starts_with(
+        "{\"nurt\":\"1.0\",\"status\":\"ok\",\"verdict\":\"OK\",\"kind\":\"replace\",\"op\":18,"
+    ));
     assert!(!text.contains('\n'));
 }
 
@@ -935,8 +933,9 @@ fn without_undo_hint(text: &str) -> String {
     let kept: Vec<&str> = first
         .split(" \u{b7} ")
         .filter(|part| {
-            part.strip_prefix("undo ")
-                .is_none_or(|number| number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()))
+            part.strip_prefix("undo ").is_none_or(|number| {
+                number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit())
+            })
         })
         .collect();
     format!("{}\n{rest}", kept.join(" \u{b7} "))
@@ -1053,7 +1052,10 @@ fn colors_are_written_only_when_asked() {
         ..RenderOptions::default()
     };
     let colored = render(&report, &options);
-    assert!(colored.starts_with("\u{1b}[32mOK replace \u{b7} "), "{colored}");
+    assert!(
+        colored.starts_with("\u{1b}[32mOK replace \u{b7} "),
+        "{colored}"
+    );
     assert!(colored.contains("\u{1b}[2m  - encoding_preserved"));
 }
 
@@ -1077,7 +1079,10 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
             .with_effect_applied(true),
     );
     let text = text_of(&report);
-    assert!(text.starts_with("ERROR replace \u{b7} E_ASSERT \u{b7} effect applied"), "{text}");
+    assert!(
+        text.starts_with("ERROR replace \u{b7} E_ASSERT \u{b7} effect applied"),
+        "{text}"
+    );
     assert!(text.contains("\nerror E_ASSERT  stage 5a  assert failed\n  effect applied"));
     assert!(text.contains("\n  /srv/app/src/a.go "), "{text}");
 }

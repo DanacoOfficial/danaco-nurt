@@ -844,6 +844,7 @@ summary = "Text to write."
 name = "mode"
 type = "enum(auto|create|overwrite|append|prepend)"
 default = "auto"
+report_default = true
 values = ["auto", "create", "overwrite", "append", "prepend"]
 summary = "Write mode; auto creates a missing file and replaces an existing one with a warning, create fails when the file exists."
 
@@ -1261,6 +1262,7 @@ summary = "Target directory, created when missing."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
 
@@ -1330,6 +1332,7 @@ summary = "Target directory, created when missing."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
 
@@ -1735,6 +1738,7 @@ name = "cwd"
 type = "path"
 default_from = "base"
 default_note = "the call parameter base, otherwise the current directory of the process"
+report_default = true
 summary = "Working directory of the program."
 
 [[command.param]]
