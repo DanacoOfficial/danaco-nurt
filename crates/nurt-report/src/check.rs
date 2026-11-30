@@ -115,7 +115,38 @@ pub(crate) fn verdict_lines(run: &Record) -> Vec<(String, Option<Style>)> {
         }
         return lines;
     }
+    if field_str(run, "status") == Some("incomplete") {
+        lines.extend(incomplete_lines(run, project, time.as_deref()));
+        return lines;
+    }
     lines.extend(failure_lines(run, project, time.as_deref()));
+    lines
+}
+
+/// A check in which a step did not run is not a check that passed: the steps
+/// that ran, the steps that did not and the way to make them run.
+fn incomplete_lines(
+    run: &Record,
+    project: &str,
+    time: Option<&str>,
+) -> Vec<(String, Option<Style>)> {
+    let head = join_parts([
+        "project.check incomplete",
+        project,
+        time.unwrap_or_default(),
+    ]);
+    let mut lines = vec![(head, Some(Style::Yellow))];
+    let summary: Vec<String> = steps_of(run).into_iter().map(passed_step).collect();
+    if !summary.is_empty() {
+        lines.push((summary.join(SEPARATOR), None));
+    }
+    let not_run = field_texts(run, "not_run");
+    if !not_run.is_empty() {
+        lines.push((format!("not run: {}", not_run.join("; ")), None));
+    }
+    if let Some(hint) = field_str(run, "hint") {
+        lines.push((format!("hint: {hint}"), None));
+    }
     lines
 }
 
