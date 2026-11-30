@@ -10,13 +10,13 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 178
+total = 179
 
 [[file]]
 name = "core"
 file = "core.toml"
 summary = "Core commands for files, text, records, programs, the journal and help."
-commands = 35
+commands = 36
 
 [[file]]
 name = "documents"
