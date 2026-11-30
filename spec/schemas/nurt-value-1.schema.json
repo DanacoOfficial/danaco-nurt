@@ -5040,6 +5040,32 @@
             "null"
           ],
           "description": "One line about a successful run: exit code, time, lines and bytes."
+        },
+        "attempts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of attempts, when `retry` allowed more than one."
+        },
+        "retried": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Cause of each repeated attempt, in order: the name of the matched\nrule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`."
+        },
+        "retry_of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Job this run repeats, for a run started by `retry`."
         }
       },
       "required": [
@@ -5694,6 +5720,43 @@
             }
           ],
           "description": "Total time suspended."
+        },
+        "diagnostics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Errors and warnings of a recognised tool, after the end."
+        },
+        "digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One line about a successful run: exit code, time, lines and bytes."
+        },
+        "attempts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of attempts, when `retry` allowed more than one."
+        },
+        "retried": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Cause of each repeated attempt, in order."
         }
       },
       "required": [

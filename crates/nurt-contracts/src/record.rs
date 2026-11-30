@@ -2914,6 +2914,13 @@ record_struct! {
         diagnostics: Option<ExecDiagnostics>,
         /// One line about a successful run: exit code, time, lines and bytes.
         digest: Option<String>,
+        /// Number of attempts, when `retry` allowed more than one.
+        attempts: Option<u64>,
+        /// Cause of each repeated attempt, in order: the name of the matched
+        /// rule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`.
+        retried: Option<Vec<String>>,
+        /// Job this run repeats, for a run started by `retry`.
+        retry_of: Option<String>,
     }
 }
 
@@ -2980,6 +2987,14 @@ record_struct! {
         session: Option<String>,
         /// Total time suspended.
         suspended_total: Option<Duration>,
+        /// Errors and warnings of a recognised tool, after the end.
+        diagnostics: Option<ExecDiagnostics>,
+        /// One line about a successful run: exit code, time, lines and bytes.
+        digest: Option<String>,
+        /// Number of attempts, when `retry` allowed more than one.
+        attempts: Option<u64>,
+        /// Cause of each repeated attempt, in order.
+        retried: Option<Vec<String>>,
     }
 }
 
