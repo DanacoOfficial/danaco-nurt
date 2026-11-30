@@ -192,7 +192,7 @@ The program of a `fix` is complete and in variant A, so that it is sent unchange
 
 ## Parameters that took their default
 
-A program that changes something and does not give a parameter whose default decides the effect has the default reported: the text report at verbosity `normal` has the line `defaulted mode=create` for `write` without `mode`, and `defaulted cwd=/srv/app` for `run` without `cwd`. The list is the member `defaulted` of the report (`command`, `param`, `value`). Parameters of that kind are marked `report_default` in the catalog. A program that only reads has no such line, and verbosity `quiet` leaves it out.
+A program that changes something and does not give a parameter whose default decides the effect has the default reported: the text report at verbosity `normal` has the line `defaulted mode=auto` for `write` without `mode`, and `defaulted cwd=/srv/app` for `run` without `cwd`. The list is the member `defaulted` of the report (`command`, `param`, `value`). Parameters of that kind are marked `report_default` in the catalog. A program that only reads has no such line, and verbosity `quiet` leaves it out.
 
 ## Errors before the first change: space
 

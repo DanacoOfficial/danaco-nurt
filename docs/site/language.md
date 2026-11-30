@@ -137,7 +137,7 @@ An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known
 
 Every refusal carries a `fix`, a complete program to send again, or an `expected` list of the accepted values, so that no second call is needed to learn how to continue. A target that exists gets the program with `mode: overwrite` or `mode: append`; a missing parent directory gets `parents: true`; a missing name gets the nearest name of its directory; a missing enumeration gets the safest value; an option of the call written inside a program (`limit:`, `save_to:`) gets the program without it; and a field that only another shape of the records has (`subject` of `git.show`) gets the program with the parameter that selects that shape (`hunks: false`).
 
-A changing program that leaves to its default a parameter that decides the effect reports it in the text as `defaulted mode=create`.
+A changing program that leaves to its default a parameter that decides the effect reports it in the text as `defaulted mode=auto`.
 
 ## Choosing a construct
 
