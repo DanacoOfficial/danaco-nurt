@@ -211,6 +211,9 @@ impl<'a> Binder<'a> {
                 .with_stage(ExecStage::Parse),
             ));
         }
+        if let Some(script) = self.script_steps(&document.program.statements) {
+            return script;
+        }
         let mut bound = Vec::with_capacity(document.program.statements.len());
         for (index, statement) in document.program.statements.iter().enumerate() {
             bound.push(self.statement(index, statement)?);
