@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -31,7 +31,10 @@
 //!    is checked and the file is switched in. In a transaction with many
 //!    targets the flush of the new content and of the directories is deferred
 //!    to one `sync_paths` call that precedes every other kind of change and the
-//!    commit; see [`Unsynced`] for why this is safe.
+//!    commit; see [`Unsynced`] for why this is safe. When the volume has no
+//!    room for the staged file of an existing file and the new content does
+//!    not make the file larger, the content is written into the file itself,
+//!    after the previous content was kept (see [`Tx::write_without_room`]).
 //! 6. At commit, under the account lock: the final manifests of all parts
 //!    are written, then `STATE = committed` of every part, then the index
 //!    row; then the markers are removed and the entry locks released.
@@ -41,7 +44,9 @@
 //!
 //! A failure of the journal itself never fails the operation: the affected
 //! targets are changed without preservation and carry the irreversible
-//! reason `journal_error`.
+//! reason `journal_error`. The same holds for the lack of room for the
+//! journal (`no_space_for_copy`) at every step that keeps previous content:
+//! the copy, the move into the entry and the move of a replaced destination.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Read as _, Seek, SeekFrom};
@@ -51,8 +56,8 @@ use nurt_contracts::env::ClockStamp;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileKind, FileLock, Follow, FsError,
-    FsErrorKind, FsResult, ProviderSnapshot, RenameMode, ScopePurpose, TxScope, VolumeInfo,
-    WriteHandle,
+    FsErrorKind, FsResult, FsWrite, ProviderSnapshot, RenameMode, ScopePurpose, TxScope,
+    VolumeInfo, WriteHandle,
 };
 use nurt_contracts::journal::{
     AdmissionDecision, AdmissionRequest, Applied, BeginRequest, CloneMode, EffectiveRetention,
@@ -276,6 +281,16 @@ enum Content {
     Length(u64),
 }
 
+/// A staged file filled with the new content of a target.
+struct Staging {
+    /// Handle of the staged file.
+    handle: Box<dyn WriteHandle>,
+    /// Hash of the content written through the handle, when `hashed`.
+    hasher: Sha256,
+    /// Whether `hasher` saw the whole content.
+    hashed: bool,
+}
+
 /// Mutation transaction.
 pub(crate) struct Tx<'a> {
     ctx: &'a JournalCtx,
@@ -391,6 +406,40 @@ fn stale(path: &AbsPath) -> Error {
 
 fn target_error(index: TargetIndex, error: FsError) -> Error {
     Error::from(error).with_detail("target", serde_json::Value::from(index.0))
+}
+
+/// Writes `content` into the open file `handle` without making the file
+/// larger than the caller established: new bytes are written first and the
+/// length is set afterwards, so that the file is never empty in between.
+fn overwrite_in_place(
+    fs: &dyn FsWrite,
+    handle: &mut dyn WriteHandle,
+    content: &Content,
+) -> FsResult<()> {
+    fn seek(handle: &mut dyn WriteHandle, offset: u64) -> FsResult<()> {
+        handle
+            .seek(SeekFrom::Start(offset))
+            .map(|_| ())
+            .map_err(|_| FsError::new(FsErrorKind::Io, "seek", None))
+    }
+    match content {
+        Content::Bytes(bytes) => {
+            seek(handle, 0)?;
+            manifest::write_all(handle, bytes)?;
+            handle.set_length(u64::try_from(bytes.len()).unwrap_or(u64::MAX))
+        }
+        Content::At { offset, bytes } => {
+            seek(handle, *offset)?;
+            manifest::write_all(handle, bytes)
+        }
+        Content::Length(length) => handle.set_length(*length),
+        Content::Copy { source, .. } => {
+            seek(handle, 0)?;
+            let copied = blob::stream_copy(fs, source, handle, None)?;
+            handle.set_length(copied)
+        }
+        Content::Staged => Ok(()),
+    }
 }
 
 /// Complete message of the alert of an irreversible marker: where the
@@ -2158,11 +2207,11 @@ impl Tx<'_> {
 }
 
 impl Tx<'_> {
-    /// Writes new content (step 5).
-    #[expect(
-        clippy::cognitive_complexity,
-        reason = "one linear protocol of stage, flush, check and switch"
-    )]
+    /// Writes new content (step 5): into a staged file next to the target,
+    /// which is then switched in. When the volume has no room for the staged
+    /// file of an existing target and the new content makes the file no
+    /// larger, the content is written into the file itself instead (see
+    /// [`Tx::write_without_room`]).
     fn write(&mut self, position: usize, content: Content) -> Result<Applied> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -2173,69 +2222,18 @@ impl Tx<'_> {
         let existed = self.targets[position].record.before.exists && !replacing;
         let staged = self.staged_path(position)?;
         let as_target = |error: FsError| target_error(index, error);
-        let mut hasher = Sha256::new();
-        let mut hashed = false;
-        let mut cloned = false;
         let copied = match &content {
             Content::Copy { source, .. } => fs.extended_metadata(source, Follow::NoFollow).ok(),
             _ => None,
         };
-        let mut handle = match &content {
-            Content::Staged => {
-                if self.targets[position].staged.as_ref() != Some(&staged) {
-                    return Err(misuse("no staged file was opened for the target"));
-                }
-                fs.open_in_place(&scope, &staged).map_err(as_target)?
-            }
-            Content::Copy { source, clone } if *clone != CloneMode::Never => {
-                let _ = blob::discard(fs, &scope, &staged);
-                match fs.clone_file(&scope, source, &staged) {
-                    Ok(()) => {
-                        cloned = true;
-                        fs.open_in_place(&scope, &staged).map_err(as_target)?
-                    }
-                    Err(error)
-                        if error.kind == FsErrorKind::Unsupported && *clone == CloneMode::Auto =>
-                    {
-                        fs.create_new(&scope, &staged).map_err(as_target)?
-                    }
-                    Err(error) => return Err(as_target(error)),
-                }
-            }
-            _ => {
-                let _ = blob::discard(fs, &scope, &staged);
-                fs.create_new(&scope, &staged).map_err(as_target)?
-            }
+        let Staging {
+            mut handle,
+            hasher,
+            hashed,
+        } = match self.stage_content(position, &content, &staged) {
+            Ok(staging) => staging,
+            Err(error) => return self.write_without_room(position, &content, error),
         };
-        self.targets[position].staged = Some(staged.clone());
-        match content {
-            Content::Bytes(bytes) => {
-                hasher.update(&bytes);
-                hashed = true;
-                manifest::write_all(handle.as_mut(), &bytes).map_err(as_target)?;
-            }
-            Content::Staged => {}
-            Content::Copy { source, .. } => {
-                if !cloned {
-                    blob::stream_copy(fs, &source, handle.as_mut(), Some(&mut hasher))
-                        .map_err(as_target)?;
-                    hashed = true;
-                }
-            }
-            Content::At { offset, bytes } => {
-                blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
-                handle
-                    .seek(SeekFrom::Start(offset))
-                    .map_err(|_| as_target(FsError::new(FsErrorKind::Io, "seek", None)))?;
-                manifest::write_all(handle.as_mut(), &bytes).map_err(as_target)?;
-            }
-            Content::Length(length) => {
-                if existed {
-                    blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
-                }
-                handle.set_length(length).map_err(as_target)?;
-            }
-        }
         self.step(FailPoint::StageWritten, index)?;
         let previous = self.targets[position].old_meta.as_ref().filter(|_| existed);
         let mut writable = true;
@@ -2294,6 +2292,230 @@ impl Tx<'_> {
             fs.sync_dir(&scope, &parent).map_err(as_target)?;
         }
         self.finish(position, Some(hash))
+    }
+
+    /// Creates the staged file of `position` and fills it with `content`.
+    fn stage_content(
+        &mut self,
+        position: usize,
+        content: &Content,
+        staged: &AbsPath,
+    ) -> Result<Staging> {
+        let ctx = self.ctx;
+        let fs = ctx.fs.as_ref();
+        let scope = self.scope();
+        let index = self.targets[position].index();
+        let path = self.targets[position].fs_path()?.clone();
+        let replacing = self.targets[position].spec.action == TargetAction::Replace;
+        let existed = self.targets[position].record.before.exists && !replacing;
+        let as_target = |error: FsError| target_error(index, error);
+        let mut hasher = Sha256::new();
+        let mut hashed = false;
+        let mut cloned = false;
+        let mut handle = match content {
+            Content::Staged => {
+                if self.targets[position].staged.as_ref() != Some(staged) {
+                    return Err(misuse("no staged file was opened for the target"));
+                }
+                fs.open_in_place(&scope, staged).map_err(as_target)?
+            }
+            Content::Copy { source, clone } if *clone != CloneMode::Never => {
+                let _ = blob::discard(fs, &scope, staged);
+                match fs.clone_file(&scope, source, staged) {
+                    Ok(()) => {
+                        cloned = true;
+                        fs.open_in_place(&scope, staged).map_err(as_target)?
+                    }
+                    Err(error)
+                        if error.kind == FsErrorKind::Unsupported && *clone == CloneMode::Auto =>
+                    {
+                        fs.create_new(&scope, staged).map_err(as_target)?
+                    }
+                    Err(error) => return Err(as_target(error)),
+                }
+            }
+            _ => {
+                let _ = blob::discard(fs, &scope, staged);
+                fs.create_new(&scope, staged).map_err(as_target)?
+            }
+        };
+        self.targets[position].staged = Some(staged.clone());
+        match content {
+            Content::Bytes(bytes) => {
+                hasher.update(bytes);
+                hashed = true;
+                manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
+            }
+            Content::Staged => {}
+            Content::Copy { source, .. } => {
+                if !cloned {
+                    blob::stream_copy(fs, source, handle.as_mut(), Some(&mut hasher))
+                        .map_err(as_target)?;
+                    hashed = true;
+                }
+            }
+            Content::At { offset, bytes } => {
+                blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
+                handle
+                    .seek(SeekFrom::Start(*offset))
+                    .map_err(|_| as_target(FsError::new(FsErrorKind::Io, "seek", None)))?;
+                manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
+            }
+            Content::Length(length) => {
+                if existed {
+                    blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
+                }
+                handle.set_length(*length).map_err(as_target)?;
+            }
+        }
+        Ok(Staging {
+            handle,
+            hasher,
+            hashed,
+        })
+    }
+
+    /// Handles the failure to stage `content`. A lack of room for the staged
+    /// file on the volume of an existing target does not refuse a change that
+    /// needs no more room than the file already has: the content is written
+    /// into the file itself, after the previous content was kept (see
+    /// [`Tx::write_in_place`]). This is the last step of the cascade, for the
+    /// space of the target itself; the space of the journal never refuses an
+    /// operation. A change that makes the file larger than the room allows,
+    /// and every other failure, is returned as the error of the operation.
+    fn write_without_room(
+        &mut self,
+        position: usize,
+        content: &Content,
+        error: Error,
+    ) -> Result<Applied> {
+        if error.code() != ErrorCode::NoSpace || !self.fits_in_place(position, content) {
+            return Err(error);
+        }
+        self.discard_staged(position);
+        self.write_in_place(position, content)
+    }
+
+    /// Removes the staged file of `position`, which is incomplete.
+    fn discard_staged(&mut self, position: usize) {
+        if let Some(staged) = self.targets[position].staged.take() {
+            let _ = blob::discard(self.ctx.fs.as_ref(), &self.scope(), &staged);
+        }
+    }
+
+    /// Whether `content` can be written into the existing regular file of
+    /// `position` without the file growing, so that no room is needed.
+    fn fits_in_place(&self, position: usize, content: &Content) -> bool {
+        let target = &self.targets[position];
+        if !target.record.before.exists
+            || target.spec.action == TargetAction::Replace
+            || target.record.before.kind != Some(FileKind::File)
+        {
+            return false;
+        }
+        let Ok(path) = target.fs_path() else {
+            return false;
+        };
+        let fs = self.ctx.fs.as_ref();
+        let room = match fs.metadata(path, Follow::NoFollow) {
+            Ok(meta) if meta.kind == FileKind::File => meta.size,
+            _ => return false,
+        };
+        let length = |bytes: &[u8]| u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        match content {
+            Content::Bytes(bytes) => length(bytes) <= room,
+            Content::At { offset, bytes } => offset.saturating_add(length(bytes)) <= room,
+            Content::Length(size) => *size <= room,
+            Content::Copy { source, .. } => fs
+                .metadata(source, Follow::Follow)
+                .is_ok_and(|meta| meta.kind == FileKind::File && meta.size <= room),
+            Content::Staged => false,
+        }
+    }
+
+    /// Writes `content` into the existing file of `position` itself. The
+    /// previous content is kept first, at the first place that accepts it:
+    /// the copy in the journal when the plan kept the previous file by
+    /// exchange of names, otherwise the cascade of preservation paths. A
+    /// content that the cascade cannot keep leaves the target irreversible
+    /// with the complete alert, and the operation runs.
+    fn write_in_place(&mut self, position: usize, content: &Content) -> Result<Applied> {
+        let ctx = self.ctx;
+        let fs = ctx.fs.as_ref();
+        let scope = self.scope();
+        let index = self.targets[position].index();
+        let path = self.targets[position].fs_path()?.clone();
+        let as_target = |error: FsError| target_error(index, error);
+        self.check_expect(&self.targets[position])?;
+        if let Some(blob_path) = self.previous_blob(position)
+            && fs.metadata(&blob_path, Follow::NoFollow).is_err()
+        {
+            self.copy_previous(position, &path, &blob_path);
+        }
+        let mut handle = fs.open_in_place(&scope, &path).map_err(as_target)?;
+        self.targets[position].changed = true;
+        overwrite_in_place(fs, handle.as_mut(), content).map_err(as_target)?;
+        handle.sync(Durability::Full).map_err(as_target)?;
+        drop(handle);
+        let target = &mut self.targets[position];
+        target.record.in_place = true;
+        if target.record.before.links.unwrap_or(1) > 1 {
+            let notable = JournalNotable::HardlinkSetPreserved {
+                path: target.record.path.clone(),
+            };
+            target.record.notable.push(notable);
+        }
+        let hash = fs.content_hash(&path).map_err(as_target)?;
+        self.step(FailPoint::ApplySwitched, index)?;
+        self.finish(position, Some(hash))
+    }
+
+    /// Path of the blob that keeps the previous content of the target in the
+    /// journal, when the journal keeps it.
+    fn previous_blob(&self, position: usize) -> Option<AbsPath> {
+        let target = &self.targets[position];
+        match (target.part, &target.record.before.blob) {
+            (Some(part), Some(_)) if !target.adopted => self.parts[part]
+                .entry
+                .blob(BlobId::new(target.index(), BlobRole::Previous))
+                .ok(),
+            _ => None,
+        }
+    }
+
+    /// Copies the previous content of the target at `path` into the journal
+    /// as the blob `blob_path`, when the plan did not keep the previous file
+    /// itself. A copy that fails loses the previous content: the target is
+    /// marked irreversible and the cascade of preservation paths keeps the
+    /// content at the first place that accepts it.
+    fn copy_previous(&mut self, position: usize, path: &AbsPath, blob_path: &AbsPath) {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        let tmp = self.parts[self.targets[position].part.unwrap_or(0)]
+            .entry
+            .tmp();
+        let plan_clone = self.targets[position]
+            .plan
+            .as_ref()
+            .is_some_and(|plan| plan.clone);
+        let copied =
+            tmp.and_then(|tmp| blob::preserve_copy(fs, &scope, path, &tmp, blob_path, plan_clone));
+        match copied {
+            Ok(mode) => {
+                let size = self.targets[position].record.before.size.unwrap_or(0);
+                let record = &mut self.targets[position].record;
+                record.before.store = mode;
+                record.bytes_held = size;
+            }
+            Err(error) => {
+                let reason = if error.kind == FsErrorKind::NoSpace {
+                    Irreversible::NoSpaceForCopy
+                } else {
+                    Irreversible::JournalError
+                };
+                self.lose(position, reason);
+            }
+        }
     }
 
     /// Whether the transaction has so many targets that the flushes of its
@@ -2383,14 +2605,8 @@ impl Tx<'_> {
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
         let index = self.targets[position].index();
+        let blob_path = self.previous_blob(position);
         let target = &self.targets[position];
-        let blob_path = match (target.part, &target.record.before.blob) {
-            (Some(part), Some(_)) if !target.adopted => self.parts[part]
-                .entry
-                .blob(BlobId::new(index, BlobRole::Previous))
-                .ok(),
-            _ => None,
-        };
         let variants = match (&target.plan, complete, &blob_path) {
             (Some(plan), true, Some(_)) => plan.exchange.clone(),
             _ => Vec::new(),
@@ -2444,32 +2660,7 @@ impl Tx<'_> {
                 }
             }
             if fs.metadata(blob_path, Follow::NoFollow).is_err() {
-                let tmp = self.parts[self.targets[position].part.unwrap_or(0)]
-                    .entry
-                    .tmp();
-                let plan_clone = self.targets[position]
-                    .plan
-                    .as_ref()
-                    .is_some_and(|p| p.clone);
-                let copied = tmp.and_then(|tmp| {
-                    blob::preserve_copy(fs, &scope, path, &tmp, blob_path, plan_clone)
-                });
-                match copied {
-                    Ok(mode) => {
-                        let size = self.targets[position].record.before.size.unwrap_or(0);
-                        let record = &mut self.targets[position].record;
-                        record.before.store = mode;
-                        record.bytes_held = size;
-                    }
-                    Err(error) => {
-                        let reason = if error.kind == FsErrorKind::NoSpace {
-                            Irreversible::NoSpaceForCopy
-                        } else {
-                            Irreversible::JournalError
-                        };
-                        self.lose(position, reason);
-                    }
-                }
+                self.copy_previous(position, path, blob_path);
             }
         }
         let in_place = self.targets[position].record.in_place || !complete;
@@ -2623,6 +2814,11 @@ impl Tx<'_> {
                         }
                     }
                 }
+                // The journal has no room even for the name of the entry: the
+                // content is kept by the cascade and the operation runs.
+                Err(error) if error.kind == FsErrorKind::NoSpace => {
+                    self.lose(position, Irreversible::NoSpaceForCopy);
+                }
                 Err(error) => return Err(journal_kept_nothing(index, error)),
             }
         } else if self.targets[position].mode() == PreserveMode::Moved {
@@ -2757,22 +2953,29 @@ impl Tx<'_> {
         // it cannot be moved into the entry, the operation fails and is
         // rolled back with the destination in place. Only a destination on a
         // volume without an active journal is replaced without preservation.
-        let moved = match &blob_path {
-            Some(blob_path) => {
-                fs.rename(&scope, &path, blob_path, RenameMode::NoReplace)
-                    .map_err(|error| target_error(index, error))?;
-                true
+        let mut moved = false;
+        if let Some(blob_path) = &blob_path {
+            match fs.rename(&scope, &path, blob_path, RenameMode::NoReplace) {
+                Ok(()) => moved = true,
+                // The journal has no room even for the name of the entry: the
+                // destination is kept by the cascade and replaced.
+                Err(error) if error.kind == FsErrorKind::NoSpace => {
+                    if let Some(dest) = self.targets[position].dest.as_mut() {
+                        dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
+                    }
+                    self.rescue_dest(position);
+                }
+                Err(error) => return Err(target_error(index, error)),
             }
-            None => false,
-        };
+        }
         // Both directories of the move are flushed before the destination
         // name is reused; otherwise a crash can persist the rename over the
         // destination without the move and lose the previous destination.
         let durable = match &blob_path {
-            Some(blob_path) => {
+            Some(blob_path) if moved => {
                 blob::sync_parents(fs, &self.journal_scope(), &[&path, blob_path]).is_ok()
             }
-            None => {
+            _ => {
                 blob::remove_entry(fs, &scope, &path)
                     .map_err(|error| target_error(index, error))?;
                 true
