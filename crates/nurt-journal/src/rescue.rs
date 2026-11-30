@@ -761,6 +761,14 @@ pub(crate) fn alert_lost(path: &str, reason: Irreversible, attempts: &[Attempt])
     message
 }
 
+/// Complete message of an operation that removed a target on request without
+/// keeping its content (`erase`). Never shortened.
+pub(crate) fn alert_erased(path: &str) -> String {
+    format!(
+        "The operation erased {path} on request: its content was deliberately not kept, no copy exists in the journal or anywhere else, and `undo` cannot bring it back."
+    )
+}
+
 /// Complete message for content that was kept but that no journal entry names,
 /// so that `undo` cannot bring it back. Never shortened.
 pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> String {
