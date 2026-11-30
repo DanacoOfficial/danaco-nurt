@@ -518,6 +518,11 @@ error_codes! {
     Cancelled = "E_CANCELLED", [Read, Apply], Cancelled;
     /// A resource limit was reached.
     Limit = "E_LIMIT", [Read, Apply], Ok;
+    /// A permanent removal needs the confirmation of its preview: the call
+    /// carried no `confirm`, or the token does not match the targets any more
+    /// because the set of entries changed; nothing was removed. `fix` holds
+    /// the call with the current token.
+    Confirm = "E_CONFIRM", [Plan], Ok;
     /// A stage failed; `partial_read` in `details` may carry what was read.
     StageFailed = "E_STAGE_FAILED", [Read, Apply, Verify], Ok;
     /// The verification failed and the effect was rolled back.
