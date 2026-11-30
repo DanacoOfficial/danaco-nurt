@@ -156,7 +156,7 @@ fn check_accepts_arguments_whose_value_the_run_computes() {
 
 #[test]
 fn check_still_rejects_a_wrong_literal_argument() {
-    let output = nurt(&["check", "-e", "undo since: 18"], "");
+    let output = nurt(&["check", "-e", "undo file: \"\""], "");
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("E_INVALID_VALUE"));
 }
