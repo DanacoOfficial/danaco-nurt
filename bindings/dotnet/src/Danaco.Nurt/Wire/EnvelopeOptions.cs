@@ -43,6 +43,9 @@ internal sealed class EnvelopeOptions
     [JsonPropertyName("max_chars")]
     public int? MaxChars { get; set; }
 
+    [JsonPropertyName("budget_chars")]
+    public int? BudgetChars { get; set; }
+
     [JsonPropertyName("save_to")]
     public string? SaveTo { get; set; }
 
