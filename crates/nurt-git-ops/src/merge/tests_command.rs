@@ -375,15 +375,27 @@ fn conflict_leaves_markers_stages_and_state_files() {
     assert!(repo.has_git("AUTO_MERGE"));
     assert_eq!(repo.read_git("ORIG_HEAD"), hex_line(repo.main));
     assert_eq!(repo.branch(), repo.main);
+    let effect = result.effect(repo.root());
+    assert_eq!(effect.in_progress, Some(GitInProgress::Merge));
+    assert_eq!(effect.merge_head, Some(repo.topic.to_string()));
+    assert_eq!(effect.conflicts.map(|list| list.len()), Some(1));
+}
+
+#[test]
+fn conflict_error_lists_the_files_with_their_hunks_and_no_json_detail() {
+    let repo = conflicting();
+    let result = repo.run(&repo.start("topic")).expect("merge");
     let error = result
         .conflict_error(&repo.label())
         .expect("conflict error");
     assert_eq!(error.code(), ErrorCode::GitConflict);
     assert_eq!(error.data().sample, vec!["f.txt".to_owned()]);
-    let effect = result.effect(repo.root());
-    assert_eq!(effect.in_progress, Some(GitInProgress::Merge));
-    assert_eq!(effect.merge_head, Some(repo.topic.to_string()));
-    assert_eq!(effect.conflicts.map(|list| list.len()), Some(1));
+    let located = result
+        .conflict_error_in(&repo.label(), Some(repo.root()))
+        .expect("conflict error");
+    assert_eq!(located.data().sample, vec!["f.txt (1 hunk)".to_owned()]);
+    assert!(!located.data().details.contains_key("conflicts"));
+    assert!(located.data().effect_applied);
 }
 
 #[test]

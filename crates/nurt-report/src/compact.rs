@@ -113,15 +113,13 @@ fn body(lines: &mut Vec<String>, shaped: &Shaped, options: &RenderOptions) {
         }
     }
     lines.extend(report.bulk.as_ref().map(|bulk| object_line("bulk", bulk)));
-    for record in [
-        &report.exec,
-        &report.job,
-        &report.test,
-        &report.analysis,
-        &report.git,
-    ]
-    .into_iter()
-    .flatten()
+    // The record of a repository states what the first line says; the raw
+    // record is for the verbosity `detailed`.
+    let git = report.git.as_ref().filter(|_| !trim);
+    for record in [&report.exec, &report.job, &report.test, &report.analysis]
+        .into_iter()
+        .flatten()
+        .chain(git)
     {
         lines.extend(result_lines(record, trim));
     }

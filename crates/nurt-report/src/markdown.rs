@@ -78,7 +78,9 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         ("analysis", &report.analysis),
         ("git", &report.git),
     ] {
-        if let Some(record) = record {
+        // The record of a repository states what the first line says; the
+        // raw record is for the verbosity `detailed`.
+        if let Some(record) = record.as_ref().filter(|_| label != "git" || !trim) {
             blocks.push(format!("**{label}** {}", code(&record_text(record))));
         }
     }
