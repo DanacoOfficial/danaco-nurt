@@ -1610,7 +1610,7 @@ impl Default for SpaceConfig {
 #[non_exhaustive]
 pub struct RunConfig {
     /// Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a
-    /// program. Default `120s`.
+    /// program; `0s` is no limit. Default `0s`.
     pub timeout: DurationSetting,
     /// Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the
     /// foreground before a program continues in the background. Default `3s`.
@@ -1688,7 +1688,7 @@ impl Default for RunConfig {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
         Self {
-            timeout: DurationSetting::from_secs(120),
+            timeout: DurationSetting::from_secs(0),
             wait: DurationSetting::from_secs(3),
             idle_timeout: DurationSetting::from_secs(60),
             kill_grace: DurationSetting::from_secs(5),
