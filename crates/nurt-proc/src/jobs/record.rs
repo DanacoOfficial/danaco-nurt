@@ -15,7 +15,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
-use nurt_contracts::record::{Exec, Job, JobState, KilledBy};
+use nurt_contracts::record::{ChangesScope, Exec, Job, JobState, KilledBy, Progress, Tracking};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::value::{self, Size};
 
@@ -55,13 +55,35 @@ pub(crate) fn started_job(id: &str, request: &RunRequest, pid: u32, started: Wal
 }
 
 /// Record of a job with the elapsed time at `now`; the record of a finished
-/// job keeps its elapsed time.
+/// job keeps its elapsed time. A running job that reports counts or an
+/// estimate also gets the line of its progress with the elapsed time.
 pub(crate) fn with_elapsed(job: &Job, now: WallTime) -> Job {
     let mut job = job.clone();
     if job.finished.is_none() {
         job.elapsed = duration_value(now.saturating_since(wall_time(job.started)));
+        let line = job
+            .progress
+            .as_ref()
+            .filter(|progress| progress.is_structured())
+            .map(|progress| {
+                let shown = shown_elapsed(progress, job.elapsed, now);
+                format!("{} · {}", job.state.as_str(), progress.describe(shown))
+            });
+        job.progress_line = line;
     }
     job
+}
+
+/// Time shown with a progress line: the time since the start of the whole
+/// command when the progress names it, otherwise the time of the job.
+pub(crate) fn shown_elapsed(
+    progress: &Progress,
+    job_elapsed: value::Duration,
+    now: WallTime,
+) -> value::Duration {
+    progress.begun.map_or(job_elapsed, |begun| {
+        duration_value(now.saturating_since(wall_time(begun)))
+    })
 }
 
 /// Completes the record of a job with the finished run.
@@ -141,6 +163,12 @@ pub(crate) fn exec_record(request: &RunRequest, result: &RunResult, platform: Pl
         changes: track.changes.clone(),
         tracking: track.tracking,
         watch: track.watch.iter().map(|watched| path(watched)).collect(),
+        changes_scope: (track.tracking != Tracking::None).then_some(if track.shared {
+            ChangesScope::Shared
+        } else {
+            ChangesScope::Directory
+        }),
+        other_sessions: (track.other_sessions > 0).then_some(track.other_sessions),
         launcher: Some(request.spawn.launcher),
         signal: end.signal,
         signal_number: end.signal_number.map(i64::from),

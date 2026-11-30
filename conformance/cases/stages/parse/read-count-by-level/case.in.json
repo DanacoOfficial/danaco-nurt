@@ -1,0 +1,6 @@
+{"program": "read \"/home/user/app.log\" |> parse /^(?<level>[A-Z]+) (?<message>.*)$/ |> group level",
+ "command": "parse",
+ "args": {"pattern": {"kind": "value", "value": {"t": "regex", "v": {"pattern": "^(?<level>[A-Z]+) (?<message>.*)$"}}}},
+ "input": [
+  {"kind": "content", "fields": {"path": {"t": "path", "v": "/home/user/app.log"}, "text": {"t": "text", "v": "INFO started\nERROR disk full\n--\nINFO stopped\n"}}}
+ ]}

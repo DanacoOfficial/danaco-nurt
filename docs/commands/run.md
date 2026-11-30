@@ -77,9 +77,13 @@ below shape only the response, which is short by default. Each line is
 decoded (`output_encoding`), cleaned (terminal control sequences, carriage
 return redraws, which keep only the last state of the line, and trailing white
 space are removed), checked against `summary` and `progress`, collapsed with
-repeats when `dedupe` is set (the default: consecutive lines that are
-identical, or that differ only in numbers, versions or the names after a step
-word such as `Compiling`, become the first of them followed by ` (×N)`),
+repeats according to `dedupe` (`identical` by default: consecutive lines that
+are identical character for character become the first of them followed by
+` (×N)`; `numbers` also groups consecutive lines that differ only in numbers,
+versions or the names after a step word such as `Compiling`, and writes a
+group as its first line, ` … `, its last line and ` (×N)`, for example
+`item 1 … item 3 (×3)`; `off` keeps every line; `true` and `false` are read
+as `identical` and `off`),
 selected by `filter` with `context` lines around each match (or, for `show:
 errors` and for `show: auto` after a failure of output longer than 20 lines,
 by the built-in error line patterns with 2 lines of context), limited to the
@@ -245,6 +249,36 @@ With `quiet_on_success: true` and exit code 0 the report adds no note of
 informational severity (`detection_scope`, `ignored`) to the result; notes of
 higher severity, and every note of a run with another exit code, stay.
 
+The text of the report lists the detected changes one file per line, except
+that the files below one directory are reported in one line with the number of
+files, their action and the sum of their sizes, for example
+`+ .git/ 42 files created  4.1kib`; the header counts every file. A directory
+is folded in two cases: it is an internal directory of a tool (`.git`, `.hg` or
+`.svn`), whatever the number of its files, or at least 8 changed files lie
+below it. The number 8 is the constant `FOLD_THRESHOLD` of the report. The
+directory is the first directory below the working directory of the program;
+for a file outside the working directory it is the directory that holds the
+file, and a file directly in the working directory is never folded. The
+format `json` and the verbosity `detailed` list every file.
+
+`watch` observes directories, not the process: the change tracker compares the
+watched directories before and after the program and cannot tell which process
+wrote a file. The text of the report therefore says `changes observed in
+<directory> while the program ran`, and the `exec` record carries
+`changes_scope`: `directory` for the changes observed in the watched
+directories, `shared` when the watched directory is shared with other
+processes, namely the temporary directory of the system (`/tmp`, `/var/tmp` or
+the directory the host reports) or a directory in which other sessions changed
+files while the program ran. A change below a path that the journal records
+with an operation of another session, committed while the program ran, is left
+out of the list; the report counts them in `other_sessions` and writes one line
+`N changes by other sessions not shown`. A report with `changes_scope: shared`
+carries a warning note `detection_scope` that says the list may hold changes of
+other processes and advises narrowing `watch` to the working directory of the
+program, for example `watch: ["/home/user/project"]`. Changes of other
+processes that the journal does not record, such as those of a program run
+outside Nurt, cannot be told apart and stay in the list.
+
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
 `|> assert exit_code: 0` to fail on it. A program that the console ends
@@ -316,10 +350,10 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `max_bytes` | `int` | `4096` | Bytes of output text returned in all streams together; 0 is no limit. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
-| `dedupe` | `bool` | `true` | Collapse repeated output lines, also lines that differ only in numbers. |
+| `dedupe` | `bool \| enum(off\|identical\|numbers)` | `identical` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `quiet_on_success` | `bool` | `false` | Return no output when the exit code is 0. |
 | `output_encoding` | `text` | `"auto"` | Encoding of the program output; auto detects it. |
-| `watch` | `list<path>` | none | Directories in which changes made by the program are detected. |
+| `watch` | `list<path>` | none | Directories observed for changes while the program runs; the list may hold changes of other processes. |
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |

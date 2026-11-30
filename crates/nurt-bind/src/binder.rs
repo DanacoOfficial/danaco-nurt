@@ -439,6 +439,18 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program without the argument written at `span` in the
+    /// stage being bound, printed in variant A; `None` inside a
+    /// sub-pipeline or when no argument has that span.
+    pub(crate) fn program_without_arg(&self, span: Option<Span>) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            let before = stage.args.len();
+            stage.args.retain(|arg| arg.span != Some(span));
+            stage.args.len() != before
+        })
+    }
+
     /// Returns the program with the bare word written at `span` in the stage
     /// being bound replaced by a text with the same characters, printed in
     /// variant A; `None` inside a sub-pipeline or when no argument has that
