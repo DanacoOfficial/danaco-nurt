@@ -6,7 +6,7 @@
 // Responsibility:   Scheduling of a walk.
 // Dependencies:     ignore, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scheduling of a walk.
@@ -669,7 +669,12 @@ impl Context<'_> {
         if self.excluded(rules, &candidate, &relative, is_dir) {
             return;
         }
-        let descent = if is_dir && options.max_depth.is_none_or(|max| depth < max) {
+        let sealed = options.skip_vcs_contents
+            && candidate
+                .name
+                .to_str()
+                .is_some_and(|name| filter::VCS_DIRS.contains(&name));
+        let descent = if is_dir && !sealed && options.max_depth.is_none_or(|max| depth < max) {
             self.descent(job, &mut candidate, events)
         } else {
             Descent::Stop

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-30
+# Version:          0.1.3, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -120,6 +120,12 @@ name = "follow_links"
 type = "bool"
 default = "false"
 summary = "Descend into linked directories."
+
+[[command.param]]
+name = "vcs"
+type = "bool"
+default = "false"
+summary = "Descend into version control directories (.git, .hg, .svn)."
 
 [[command.param]]
 name = "gitignore"
