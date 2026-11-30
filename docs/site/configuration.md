@@ -52,6 +52,7 @@ Later levels override earlier ones:
 | `journal.enabled` | `NURT_JOURNAL` | `true` | journal of changes |
 | `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | operations kept |
 | `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | age of the operations kept |
+| `journal.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"120s"` | time limit of `run` |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |
 | `output.color` | `NURT_COLOR` | `"auto"` | colors for a person |
