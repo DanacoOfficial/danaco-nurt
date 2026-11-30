@@ -255,9 +255,7 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
         parts.extend(job_parts(job));
         return parts;
     }
-    if let Some(told) =
-        crate::session::mark_parts(report).or_else(|| crate::session::changes_parts(report))
-    {
+    if let Some(told) = crate::session::told_parts(report) {
         parts.extend(told);
     } else if let Some(run) = run_record(report) {
         parts.extend(exec_parts(run, quiet));
