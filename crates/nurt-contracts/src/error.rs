@@ -523,6 +523,12 @@ error_codes! {
     /// because the set of entries changed; nothing was removed. `fix` holds
     /// the call with the current token.
     Confirm = "E_CONFIRM", [Plan], Ok;
+    /// A change reaches `scope.approve_targets` targets or
+    /// `scope.approve_bytes` bytes, counted over the whole program, and the
+    /// call does not approve it; the plan is returned and nothing was
+    /// changed. `fix` holds the same program, to be repeated with the
+    /// approval (`approve: true`, in the command line `--approve`).
+    ApprovalRequired = "E_APPROVAL_REQUIRED", [Plan], Ok;
     /// A stage failed; `partial_read` in `details` may carry what was read.
     StageFailed = "E_STAGE_FAILED", [Read, Apply, Verify], Ok;
     /// The verification failed and the effect was rolled back.
