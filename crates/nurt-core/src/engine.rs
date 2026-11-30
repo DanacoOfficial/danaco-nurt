@@ -6,7 +6,7 @@
 // Responsibility:   The engine: one configured instance serving requests.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_exec, nurt_fs, nurt_help, nurt_lspclient, nurt_plan, nurt_proc, nurt_report, nurt_sys, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.4, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The engine: one configured instance serving requests.
@@ -327,7 +327,10 @@ impl EngineConfig {
     /// administrator, writes for it: the entries and the copies are created
     /// with the user and the group of the account below its state directory
     /// (Linux), while the targets are changed with the rights of the
-    /// process. The engine has no other state directory.
+    /// process. The engine uses the state directory of the account for
+    /// everything else it keeps (output, background jobs, results, the read
+    /// cache), so a request runs with the same state as the call that sent
+    /// it.
     #[must_use]
     pub fn with_account_journal(mut self, account: crate::elevation::AccountJournal) -> Self {
         self.account = Some(account);
@@ -522,6 +525,9 @@ pub(crate) struct Inner {
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
     pub(crate) inverses: Option<InverseLog>,
+    /// Account whose journal and state directory this process writes with the
+    /// rights of the administrator.
+    pub(crate) account: Option<crate::elevation::AccountJournal>,
 }
 
 /// The registry of the system on Windows; elsewhere there is none.
@@ -683,7 +689,10 @@ impl Engine {
         } else {
             None
         };
-        let state = root.map(StateDir::open).transpose()?;
+        let state = match &config.account {
+            Some(account) => Some(StateDir::open_for_account(account)?),
+            None => root.map(StateDir::open).transpose()?,
+        };
         let windows_registry = config.registry.or_else(system_registry);
         let mut journal_problem = None;
         let journal = match config.journal {
@@ -782,6 +791,7 @@ impl Engine {
             results: AtomicU64::new(0),
             inverses,
             elevation: config.elevation,
+            account: config.account,
         };
         Ok(Self {
             inner: Arc::new(inner),

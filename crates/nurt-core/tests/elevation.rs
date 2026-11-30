@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation through the engine: the choice of the backend, the
@@ -468,6 +468,71 @@ fn elevated_exec_runs_in_the_process_and_marks_the_report() {
     assert_eq!(response.report.status, ReportStatus::Ok);
     assert!(response.report.elevated);
     assert_eq!(response.report.backend.as_deref(), Some("self"));
+}
+
+/// An engine that runs `elevated-exec` for the account that owns `state`.
+#[cfg(unix)]
+fn account_engine(state: &Path) -> Engine {
+    use std::os::unix::fs::MetadataExt;
+
+    let meta = std::fs::metadata(state).unwrap();
+    let clock = Arc::new(VirtualClock::new());
+    let vfs = Arc::new(VirtualFs::new(clock.clone()));
+    vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
+    let config = EngineConfig::new(clock, Arc::new(TestHost::linux()))
+        .with_sources(ConfigSources::isolated())
+        .with_fs(vfs)
+        .with_frontend(Arc::new(Elevating(programs())))
+        .with_stage(Arc::new(DeniedFind))
+        .with_administrator(true)
+        .with_account_journal(nurt_core::AccountJournal {
+            uid: meta.uid(),
+            gid: meta.gid(),
+            state_dir: state.to_path_buf(),
+        });
+    Engine::open(config).unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn elevated_exec_for_an_account_keeps_the_state_directory_of_the_account() {
+    use std::os::unix::fs::MetadataExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let state = temp.path().join("state");
+    std::fs::create_dir(&state).unwrap();
+    let engine = account_engine(&state);
+    let opened = engine.state_dir().expect("a state directory");
+    assert_eq!(opened.root(), state.as_path());
+    let owner = std::fs::metadata(&state).unwrap().uid();
+    for area in ["spool", "jobs", "results", "readcache", "verify"] {
+        let meta = std::fs::metadata(state.join(area)).unwrap();
+        assert!(meta.is_dir(), "{area}");
+        assert_eq!(meta.uid(), owner, "{area}");
+    }
+    let request =
+        Request::program("find /data").with_options(options(Some(Privilege::Elevated), None));
+    let response = engine.elevated_exec(&request, Some("sudo"));
+    assert_eq!(response.report.status, ReportStatus::Ok, "{response:?}");
+    assert!(response.report.elevated);
+    assert_eq!(response.report.backend.as_deref(), Some("sudo"));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_account_state_directory_that_another_user_owns_is_refused() {
+    use std::os::unix::fs::MetadataExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let state = temp.path().join("state");
+    std::fs::create_dir(&state).unwrap();
+    let meta = std::fs::metadata(&state).unwrap();
+    let account = nurt_core::AccountJournal {
+        uid: meta.uid().wrapping_add(1),
+        gid: meta.gid(),
+        state_dir: state,
+    };
+    assert!(nurt_core::state::StateDir::open_for_account(&account).is_err());
 }
 
 #[test]
