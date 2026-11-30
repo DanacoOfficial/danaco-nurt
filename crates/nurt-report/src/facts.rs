@@ -21,6 +21,7 @@ use nurt_contracts::report::{
 use nurt_contracts::value::{Record, Value};
 
 use crate::units::{format_count, format_duration, format_size, plural};
+use crate::verdict::{self, Diagnostics};
 
 /// Separator of the parts of a line.
 pub(crate) const SEPARATOR: &str = " \u{b7} ";
@@ -580,11 +581,57 @@ fn guidance_facts(error: &Error) -> Vec<(String, String)> {
         facts.push(("effect".to_owned(), "applied".to_owned()));
     }
     for (name, value) in &error.details {
-        if name != USAGE_DETAIL {
-            facts.push((format!("detail {name}"), json_text(value)));
+        if name == USAGE_DETAIL {
+            continue;
+        }
+        match exec_facts(name, value) {
+            Some(exec) => facts.extend(exec),
+            None => facts.push((format!("detail {name}"), json_text(value))),
         }
     }
     facts
+}
+
+/// Writes the detail `exec` of an error, the evidence of a failed run, as the
+/// facts `exec` (the counters of the tool, or the last lines of the output
+/// when no tool was recognised), `exec error` (one per listed error), and
+/// `exec full` (the file with the whole output). `None` for another detail
+/// or a detail that is not the evidence of a run; the caller then writes the
+/// detail as JSON.
+fn exec_facts(name: &str, value: &serde_json::Value) -> Option<Vec<(String, String)>> {
+    if name != verdict::EXEC_DETAIL || !value.is_object() {
+        return None;
+    }
+    let mut facts = Vec::new();
+    match value.get("diagnostics").and_then(Diagnostics::of_json) {
+        Some(found) => {
+            facts.push(("exec".to_owned(), found.counters()));
+            let shown = found.first.len().min(verdict::MAX_ENTRIES);
+            facts.extend(
+                found.first[..shown]
+                    .iter()
+                    .map(|entry| ("exec error".to_owned(), entry.line())),
+            );
+            facts.extend(found.more_line(shown).map(|more| ("exec".to_owned(), more)));
+        }
+        None => {
+            let tail: Vec<&str> = value
+                .get("tail")
+                .and_then(serde_json::Value::as_array)
+                .map(|lines| lines.iter().filter_map(serde_json::Value::as_str).collect())
+                .unwrap_or_default();
+            let from = tail.len().saturating_sub(verdict::TAIL_LINES);
+            facts.extend(
+                tail[from..]
+                    .iter()
+                    .map(|line| ("exec tail".to_owned(), (*line).to_owned())),
+            );
+        }
+    }
+    if let Some(file) = value.get("output_file").and_then(serde_json::Value::as_str) {
+        facts.push(("exec full".to_owned(), file.to_owned()));
+    }
+    (!facts.is_empty()).then_some(facts)
 }
 
 /// Writes the durations of the processing steps, for example `parse 1ms`.

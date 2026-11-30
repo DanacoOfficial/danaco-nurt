@@ -33,6 +33,22 @@ journal and the program ends with `E_ROLLED_BACK`, which carries the error of
 the check; when the rollback cannot restore every file, the error is
 `E_ROLLBACK_FAILED` with the files concerned.
 
+The error of the check is passed on in `cause` whole, not shortened. A check
+that runs a program and asserts its exit code (`run … |> assert exit_code: 0`)
+thus gives the cause of the failure without a second call: the `cause` is the
+`E_ASSERT` with `details.exec` (the command, the exit code, the errors of a
+known tool such as `cargo` with `file:line:col`, the last lines of the output
+and the file with the whole output). The text of the error writes the cause
+below the line of `E_ROLLED_BACK`, for example:
+
+```text
+error E_ROLLED_BACK  stage 6  the verification failed and the effect was rolled back
+  cause E_ASSERT  stage 5a  expected exit code 0, found 101
+    exec cargo: 3 errors, 1 warning
+    exec error src/a.rs:12:5  E0308  mismatched types
+    exec full /spool/j7-stderr.txt
+```
+
 The check usually runs a build or a test (`run … |> assert exit_code: 0`) or
 reads the changed files again. It runs in stage `6`, after the stages that
 read the records of the effect.
@@ -83,7 +99,7 @@ write "/home/user/project/VERSION" text: "1.4.0" mode: overwrite |> verify (run 
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_ROLLED_BACK` | the check failed and the change was rolled back; the cause holds the error of the check | fix the change or the check and run the program again |
+| `E_ROLLED_BACK` | the check failed and the change was rolled back; the cause holds the whole error of the check, for a failed run with `details.exec` | fix the change or the check (the listed errors) and run the program again |
 | `E_ROLLBACK_FAILED` | the rollback could not restore every file; the files are listed | restore the listed files with `undo` or by hand |
 | `E_MISSING_PARAM` | the check pipeline is missing | write the pipeline in parentheses after `verify` |
 | `E_TYPE` | `check` is not a pipeline | enclose the check pipeline in parentheses |

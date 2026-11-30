@@ -239,7 +239,13 @@ fn quiet_level_keeps_summary_and_notable_effects_only() {
         &replacement_with_timing(),
         &with_verbosity(Verbosity::Quiet),
     );
-    assert!(text.contains("targets 3 files"));
+    assert!(
+        text.starts_with(
+            "replace ok \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} undo id: 18\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("targets"), "{text}");
     assert!(text.contains("many_per_file"));
     assert!(!text.contains("repl  "));
     assert!(!text.contains("diff ("));

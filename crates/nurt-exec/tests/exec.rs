@@ -770,6 +770,88 @@ fn failed_verification_rolls_the_operation_back() {
     assert_eq!(world.journal.transactions()[0].state, TxState::RolledBack);
 }
 
+/// The result of a failed `cargo build` that a known tool left errors in.
+fn failed_build() -> Record {
+    let mut first = Vec::new();
+    for index in 1..=12 {
+        let mut error = nurt_contracts::value::Fields::new();
+        error.insert("file".to_owned(), Value::Text(format!("src/m{index}.rs")));
+        error.insert("line".to_owned(), Value::Int(index));
+        error.insert("message".to_owned(), Value::from("mismatched types"));
+        first.push(Value::Map(error));
+    }
+    let mut diagnostics = nurt_contracts::value::Fields::new();
+    diagnostics.insert("tool".to_owned(), Value::from("cargo"));
+    diagnostics.insert("errors".to_owned(), Value::Int(40));
+    diagnostics.insert("warnings".to_owned(), Value::Int(2));
+    diagnostics.insert("first".to_owned(), Value::List(first));
+    let lines: Vec<String> = (1..=15)
+        .map(|index| format!("output line {index}"))
+        .collect();
+    Record::new(RecordKind::Exec)
+        .with(
+            "command",
+            Value::List(vec![Value::from("cargo"), Value::from("build")]),
+        )
+        .with("exit_code", Value::Int(101))
+        .with("stderr", Value::Text(lines.join("\n")))
+        .with(
+            "output_file",
+            Value::Path("/spool/j7-stderr.txt".to_owned()),
+        )
+        .with("diagnostics", Value::Map(diagnostics))
+}
+
+#[test]
+fn rolled_back_verification_passes_the_whole_cause_of_a_failed_run_on() {
+    let world = World::new();
+    let file = world.file("a.txt");
+    let env = world.env(vec![
+        Arc::new(Source {
+            records: vec![failed_build()],
+            ..Source::default()
+        }),
+        Arc::new(Writer::default()),
+    ]);
+    let outcome = Executor::new().run(
+        &single(vec![
+            list(&[&file]),
+            stage(WRITE, Phase::Mutate, Vec::new()),
+            verify(
+                source(),
+                vec![assert(Phase::Check, "exit_code", range(0, 0))],
+            ),
+        ]),
+        &env,
+    );
+    let error = error_of(&outcome);
+    assert_eq!(error.code(), ErrorCode::RolledBack);
+    assert_eq!(outcome.status, ReportStatus::RolledBack);
+    let cause = error.cause.as_ref().expect("the cause of the check");
+    assert_eq!(cause.code(), ErrorCode::Assert);
+    assert_eq!(cause.actual, Some(serde_json::json!(101)));
+    assert_failed_build_evidence(&cause.details["exec"]);
+    assert_eq!(world.content(&file), ORIGINAL);
+}
+
+/// The evidence that `failed_build` leaves in the error of `assert`.
+fn assert_failed_build_evidence(evidence: &serde_json::Value) {
+    assert_eq!(evidence["command"], serde_json::json!(["cargo", "build"]));
+    assert_eq!(evidence["exit_code"], 101);
+    assert_eq!(evidence["diagnostics"]["tool"], "cargo");
+    assert_eq!(evidence["diagnostics"]["errors"], 40);
+    assert_eq!(
+        evidence["diagnostics"]["first"].as_array().unwrap().len(),
+        10
+    );
+    assert_eq!(evidence["diagnostics"]["first"][0]["file"], "src/m1.rs");
+    assert_eq!(evidence["output_file"], "/spool/j7-stderr.txt");
+    let tail = evidence["tail"].as_array().unwrap();
+    assert_eq!(tail.len(), 10);
+    assert_eq!(tail[0], "output line 6");
+    assert_eq!(tail[9], "output line 15");
+}
+
 #[test]
 fn passing_verification_keeps_the_effect() {
     let world = World::new();

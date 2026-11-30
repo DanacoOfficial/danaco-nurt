@@ -553,6 +553,82 @@ fn assert_exit_code_checks_every_program_after_the_effect() {
     assert_eq!(none.actual, Some(serde_json::Value::Null));
 }
 
+fn exit_code_failure(record: Record) -> Error {
+    exit_code_failure_of(vec![record])
+}
+
+#[test]
+fn assert_exit_code_on_a_run_carries_the_evidence_of_the_failure() {
+    let mut error_fields = nurt_contracts::value::Fields::new();
+    error_fields.insert("file".to_owned(), Value::from("src/a.rs"));
+    error_fields.insert("message".to_owned(), Value::from("mismatched types"));
+    let mut diagnostics = nurt_contracts::value::Fields::new();
+    diagnostics.insert("tool".to_owned(), Value::from("cargo"));
+    diagnostics.insert("errors".to_owned(), Value::Int(3));
+    diagnostics.insert("warnings".to_owned(), Value::Int(0));
+    diagnostics.insert(
+        "first".to_owned(),
+        Value::List(vec![Value::Map(error_fields)]),
+    );
+    let long = "x".repeat(300);
+    let record = exec(&["cargo", "build"], 101)
+        .with("diagnostics", Value::Map(diagnostics))
+        .with("stdout", Value::from("out 1\nout 2"))
+        .with("stderr", Value::from(long.as_str()))
+        .with(
+            "output_file",
+            Value::Path("/spool/j7-stderr.txt".to_owned()),
+        );
+    let error = exit_code_failure(record);
+    assert_eq!(error.code(), ErrorCode::Assert);
+    assert_eq!(error.actual, Some(serde_json::json!(101)));
+    let evidence = &error.details["exec"];
+    assert_eq!(evidence["command"], serde_json::json!(["cargo", "build"]));
+    assert_eq!(evidence["exit_code"], 101);
+    assert_eq!(evidence["diagnostics"]["errors"], 3);
+    assert_eq!(evidence["diagnostics"]["first"][0]["file"], "src/a.rs");
+    assert_eq!(evidence["output_file"], "/spool/j7-stderr.txt");
+    let tail = evidence["tail"].as_array().unwrap();
+    assert_eq!(tail.len(), 3);
+    assert_eq!(tail[0], "out 1");
+    assert_eq!(tail[2].as_str().unwrap().chars().count(), 201);
+    assert!(tail[2].as_str().unwrap().ends_with('\u{2026}'));
+}
+
+#[test]
+fn assert_exit_code_of_a_run_without_a_known_tool_has_a_tail_and_no_diagnostics() {
+    let error = exit_code_failure(exec(&["make"], 2));
+    let evidence = &error.details["exec"];
+    assert_eq!(evidence["exit_code"], 2);
+    assert_eq!(evidence["tail"], serde_json::json!([]));
+    assert!(evidence.get("diagnostics").is_none());
+    assert!(evidence.get("output_file").is_none());
+}
+
+#[test]
+fn assert_exit_code_names_only_the_first_failing_run_and_only_runs() {
+    let failing = |code| exit_code_failure_of(vec![exec(&["ok"], 0), exec(&["bad"], code)]);
+    let evidence = failing(7).details["exec"].clone();
+    assert_eq!(evidence["command"], serde_json::json!(["bad"]));
+    assert_eq!(evidence["exit_code"], 7);
+    // A record that is not the result of a run has no evidence to give.
+    let other = Record::new(RecordKind::Entry).with("exit_code", Value::Int(3));
+    assert!(exit_code_failure(other).details.get("exec").is_none());
+    // Other conditions keep their errors as they were.
+    let count = assert_fails(&assert_with("count", range(9, 9)), files());
+    assert!(count.details.get("exec").is_none());
+}
+
+fn exit_code_failure_of(records: Vec<Record>) -> Error {
+    run(
+        &Assert,
+        &assert_with("exit_code", range(0, 0)),
+        records,
+        &ctx(Stage::After),
+    )
+    .unwrap_err()
+}
+
 #[test]
 fn assert_all_and_any_evaluate_conditions() {
     let all = assert_with("all", expr(larger_than(150)));

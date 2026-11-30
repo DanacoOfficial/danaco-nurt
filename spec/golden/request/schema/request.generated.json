@@ -1801,6 +1801,15 @@
           "format": "uint64",
           "minimum": 0
         },
+        "budget_chars": {
+          "description": "Largest number of characters of the rendered text of the response; `0`\nmeans no limit. A longer text is cut at the end of a line and ends\nwith a note that names the full result.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "save_to": {
           "description": "Absolute path of a file that receives the full result (UTF-8) instead\nof the response; the report then gives `result_file`.",
           "type": [

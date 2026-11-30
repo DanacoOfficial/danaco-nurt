@@ -36,7 +36,19 @@ The error is the member `error` of the effect report. Members other than `code` 
 | `next_steps` | list of text | Further calls that complete the task, for example the parts of a split program. |
 | `effect_applied` | bool | The effect of the program is in the world despite the error, as after a failed assertion in stage `5a` or a merge with conflicts; absent when false. |
 | `details` | object | Data specific to the code, for example `path`, `os_error`, `holders` of a file in use, `partial_read` of a failed stage, `released` items of a partial journal entry. An error about the form of the call of a command (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`) whose `help` names the command carries `usage`: the signature of the command on one line, with the positional parameters and every named parameter. The named parameters have their defaults or values (`order:asc|desc`) when the line has at most 300 characters, else their names alone (`glob: mode:`). |
-| `cause` | object | Error that caused this one, in the same form. |
+| `cause` | object | Error that caused this one, in the same form. The `cause` of `E_ROLLED_BACK` is the whole error of the check, not shortened: for a check that ran a program and asserted its exit code it is the `E_ASSERT` with `details.exec`. |
+
+`details.exec` of `E_ASSERT` with the condition `exit_code`, when the failing record is the result of a run (`exec`): the evidence of the failure, so that no second call is needed.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `command` | list of text | The arguments of the run. |
+| `exit_code` | int or null | Exit code of the run; null for a run ended by a signal or a limit. |
+| `diagnostics` | object | Only when the output was a known tool: `tool`, `errors`, `warnings` (the numbers of all) and `first`, the first at most 10 distinct errors (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `tail` | list of text | The last at most 10 lines of the output (standard output, then standard error), each at most 200 characters. |
+| `output_file` | text | File with the whole output; absent when the run kept none. |
+
+The text of the report writes it as the lines `exec <tool>: N errors, M warnings`, `exec error <file>:<line>:<col>  <code>  <message>` for each listed error (at most 10), `exec tail <line>` for each of the last 5 lines when no tool was recognised, and `exec full <file>`.
 
 ## Stages
 
