@@ -173,6 +173,18 @@ impl Tool {
         }
     }
 
+    /// Program started to rewrite files. It is the program of the check
+    /// except for rustfmt: the check is `cargo fmt`, which formats a whole
+    /// package and takes no list of files, so the files are given to
+    /// `rustfmt` itself. A write run that started `cargo` with the arguments
+    /// of `rustfmt` (`cargo --edition 2024 src/lib.rs`) never ran a formatter.
+    pub(crate) fn write_program(self) -> &'static str {
+        match self {
+            Tool::Rustfmt => "rustfmt",
+            other => other.program(),
+        }
+    }
+
     /// Whether the program is installed with the project when it is a
     /// JavaScript tool.
     fn is_script_tool(self) -> bool {
@@ -389,7 +401,25 @@ pub(crate) fn resolve_program(
     dir: &Path,
     search_path: Option<&OsStr>,
 ) -> Option<PathBuf> {
-    let name = tool.program();
+    resolve_named(tool, tool.program(), dir, search_path)
+}
+
+/// Program that rewrites files for `tool`, found as [`resolve_program`] finds
+/// the program of the check.
+pub(crate) fn resolve_write_program(
+    tool: Tool,
+    dir: &Path,
+    search_path: Option<&OsStr>,
+) -> Option<PathBuf> {
+    resolve_named(tool, tool.write_program(), dir, search_path)
+}
+
+fn resolve_named(
+    tool: Tool,
+    name: &str,
+    dir: &Path,
+    search_path: Option<&OsStr>,
+) -> Option<PathBuf> {
     if tool.is_script_tool() {
         let local = dir.join(LOCAL_BIN);
         if let Some(found) = executable_in(&local, name) {
