@@ -325,6 +325,12 @@ their own version numbers, described in the specification.
   and not the directory of the file. When no root is found the plan carries
   the note `rename_incomplete`, which names the directory searched and says
   to give `root` or `paths`.
+- `run` no longer reads the whole journal to find its newest entry when it
+  starts to watch for changes: the number comes from the names of the
+  entries. On a volume whose journal holds many entries of other accounts a
+  run took seconds for that alone.
+- An entry that expires or is reclaimed takes its lock file with it; every
+  such entry left one file in the `lock` directory of the journal for good.
 
 ### Security
 
