@@ -283,6 +283,14 @@ pub(crate) fn world() -> World {
 
 /// Engine on a virtual file system holding the three files of `FILES`.
 pub(crate) fn world_with(frontend: Programs) -> World {
+    world_probing(frontend, None)
+}
+
+/// [`world_with`] with the probe of the volumes recorded for the journal.
+pub(crate) fn world_probing(
+    frontend: Programs,
+    probe: Option<Arc<nurt_space::probe::VolumeProbe>>,
+) -> World {
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
     vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
@@ -291,17 +299,18 @@ pub(crate) fn world_with(frontend: Programs) -> World {
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
     let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
-    let engine = Engine::open(
-        EngineConfig::new(clock, Arc::new(TestHost::linux()))
-            .with_sources(ConfigSources::isolated())
-            .without_state_dir()
-            .with_fs(vfs.clone())
-            .with_journal(journal.clone())
-            .with_frontend(Arc::new(frontend))
-            .with_stage(Arc::new(Find))
-            .with_stage(Arc::new(Remove)),
-    )
-    .unwrap();
+    let mut config = EngineConfig::new(clock, Arc::new(TestHost::linux()))
+        .with_sources(ConfigSources::isolated())
+        .without_state_dir()
+        .with_fs(vfs.clone())
+        .with_journal(journal.clone())
+        .with_frontend(Arc::new(frontend))
+        .with_stage(Arc::new(Find))
+        .with_stage(Arc::new(Remove));
+    if let Some(probe) = probe {
+        config = config.with_volume_probe(probe);
+    }
+    let engine = Engine::open(config).unwrap();
     World {
         engine,
         vfs,

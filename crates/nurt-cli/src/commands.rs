@@ -121,6 +121,11 @@ fn run_request(
     source: &dyn EngineSource,
 ) -> Result<u8, CliError> {
     let context = Context::open(io.terminal, source)?;
+    // The note is a warning on the error stream, once per process, whatever
+    // the verbosity of the result; the result itself is not changed.
+    if let Some(note) = context.engine.volume_note() {
+        writeln!(io.err, "nurt: {note}")?;
+    }
     let response = context.engine.run(request);
     let text = output::render(&response, format.unwrap_or_default(), context.out_style);
     writeln!(io.out, "{text}")?;
