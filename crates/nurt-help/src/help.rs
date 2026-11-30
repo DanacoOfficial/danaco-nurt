@@ -248,7 +248,26 @@ enum Subject<'a> {
 /// Name of the topic that lists every command of every group.
 pub const COMMANDS_TOPIC: &str = "commands";
 
+/// Returns `true` when the whole answer for the subject can be written in
+/// Polish: the overview, the syntax, the corrections and the parts of the
+/// syntax, whose texts and labels exist in Polish. The descriptions of
+/// commands and groups, the guides, the error notes, the list of commands and
+/// the search results quote English texts of the catalog and of the
+/// documentation, so their answers are English throughout.
+fn has_polish_text(subject: &Subject<'_>) -> bool {
+    matches!(
+        subject,
+        Subject::Overview | Subject::Syntax | Subject::Corrections | Subject::Part(_)
+    )
+}
+
 /// Answers a help question.
+///
+/// One answer is written in one language. With [`Language::Pl`] the overview,
+/// the syntax, the corrections and the parts of the syntax are Polish
+/// throughout; any other topic has no complete Polish text and is answered in
+/// English throughout, labels and headings included, after one Polish line
+/// that says so (the members `language` and `notice` in the JSON document).
 ///
 /// # Errors
 ///
@@ -270,29 +289,42 @@ pub const COMMANDS_TOPIC: &str = "commands";
 /// ```
 pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
     let subject = subject(query, catalog)?;
-    let labels = text::labels(query.language);
-    let (text, document) = match subject {
-        Subject::Overview => overview(catalog, query.language, query.variant, labels)?,
+    let english_only = query.language == Language::Pl && !has_polish_text(&subject);
+    let language = if english_only {
+        Language::En
+    } else {
+        query.language
+    };
+    let labels = text::labels(language);
+    let (mut text, mut document) = match subject {
+        Subject::Overview => overview(catalog, language, query.variant, labels)?,
         Subject::Command(spec) => command(catalog, spec, query.examples, query.variant, labels)?,
-        Subject::Group(name) => group(catalog, name, query.language, query.variant)?,
+        Subject::Group(name) => group(catalog, name, language, query.variant)?,
         Subject::Error(code) => error_topic(code, labels),
         Subject::Skill(guide) => skill(catalog, guide, query.variant)?,
-        Subject::Syntax => plain("syntax", "syntax", text::syntax(query.language).join("\n")),
+        Subject::Syntax => plain("syntax", "syntax", text::syntax(language).join("\n")),
         Subject::Corrections => plain(
             "corrections",
             "corrections",
-            text::corrections(query.language).join("\n"),
+            text::corrections(language).join("\n"),
         ),
         Subject::Commands => command_list(catalog, labels),
         Subject::Part(name) => plain(
             "topic",
             name,
-            text::part_topic(name, query.language)
+            text::part_topic(name, language)
                 .unwrap_or_default()
                 .join("\n"),
         ),
         Subject::Search(words) => search(catalog, words, labels),
     };
+    if english_only {
+        text = format!("{}\n{text}", text::ENGLISH_ONLY_NOTICE);
+        if let Some(members) = document.as_object_mut() {
+            members.insert("language".to_owned(), json!(Language::En.as_str()));
+            members.insert("notice".to_owned(), json!(text::ENGLISH_ONLY_NOTICE));
+        }
+    }
     let body = match query.format {
         HelpFormat::Text => text,
         HelpFormat::Json => serde_json::to_string(&document).unwrap_or_default(),
@@ -497,7 +529,7 @@ fn overview(
     variant: Variant,
     labels: &Labels,
 ) -> Result<(String, Value), Error> {
-    let first = text::first_line();
+    let first = text::first_line_in(language);
     let commands = core_names(catalog);
     let groups: Vec<&str> = catalog
         .groups()
