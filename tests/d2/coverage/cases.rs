@@ -365,6 +365,9 @@ coverage_cases! {
     journal_limits_changes_nothing => Table(&[("journal.limits", None)]), Plain, journal_rows::journal_limits_changes_nothing;
     journal_limits_session_is_undone_or_marked_irreversible => Table(&[("journal.limits", Some("session"))]), Plain, journal_rows::journal_limits_session_is_undone_or_marked_irreversible;
     journal_limits_user_is_undone_or_marked_irreversible => Table(&[("journal.limits", Some("user"))]), Plain, journal_rows::journal_limits_user_is_undone_or_marked_irreversible;
+    session_changes_changes_nothing => Table(&[("session.changes", None)]), Plain, procedure::round_trip;
+    session_summary_changes_nothing => Table(&[("session.summary", None)]), Plain, procedure::round_trip;
+    session_mark_is_undone_and_redone => Table(&[("session.mark", None)]), Plain, procedure::round_trip;
     program_find_changes_nothing => Table(&[("program.find", None)]), Plain, procedure::round_trip;
     program_search_changes_nothing => Table(&[("program.search", None)]), Plain, procedure::round_trip;
     program_describe_changes_nothing => Table(&[("program.describe", None)]), Plain, procedure::round_trip;
