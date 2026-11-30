@@ -24,6 +24,14 @@ i kolejnością. Gdy warunek nie jest spełniony, program zatrzymuje się z bł�
 `E_ASSERT`; błąd zawiera `expected`, `actual` oraz `sample` obejmujący do pięciu
 rekordów lub ścieżek.
 
+Gdy `exit_code` nie jest spełniony dla wyniku uruchomienia (rekordu `exec`), błąd
+zawiera również `details.exec`, czyli dowody niepowodzenia, tak aby przyczyna nie
+wymagała drugiego wywołania: `command`, `exit_code`, `diagnostics` (narzędzie,
+liczby błędów i ostrzeżeń oraz pierwsze najwyżej 10 błędów, tylko dla znanego
+narzędzia), `tail` (ostatnie najwyżej 10 wierszy wyjścia) i `output_file`. Tekst
+błędu pokazuje liczniki, błędy w postaci `exec error file:line:col  code  message`
+oraz plik z całym wyjściem.
+
 | Warunek | Jest spełniony, gdy |
 |---|---|
 | `count` | liczba rekordów mieści się w zakresie |
@@ -94,7 +102,7 @@ run ["go", "test", "./..."] cwd: "/home/user/project" |> assert exit_code: 0
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_ASSERT` | warunek nie jest spełniony; `expected`, `actual` i `sample` go opisują | popraw wejście lub oczekiwaną wartość |
+| `E_ASSERT` | warunek nie jest spełniony; `expected`, `actual` i `sample` go opisują; dla `exit_code` na uruchomieniu `details.exec` zawiera przyczynę | popraw wejście lub oczekiwaną wartość; dla nieudanego uruchomienia popraw wymienione błędy |
 | `E_MISSING_PARAM` | nie podano żadnego warunku | podaj jeden z parametrów |
 | `E_PARAM_CONFLICT` | podano więcej niż jeden warunek; `fix` wymienia każdy osobno | zostaw jeden warunek na `assert`, połącz kilka etapów w łańcuch |
 | `E_TYPE` | warunek ma wartość innego typu albo `all`/`any` daje wartość inną niż `bool` | użyj typu parametru |

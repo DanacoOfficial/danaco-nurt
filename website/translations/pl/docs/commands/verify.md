@@ -26,6 +26,22 @@ wycofywana z dziennika, a program kończy się błędem `E_ROLLED_BACK`, który
 zawiera błąd sprawdzenia; gdy wycofanie nie może przywrócić każdego pliku,
 błędem jest `E_ROLLBACK_FAILED` z listą plików, których dotyczy.
 
+Błąd sprawdzenia jest przekazywany w `cause` w całości, bez skracania.
+Sprawdzenie, które uruchamia program i sprawdza jego kod zakończenia
+(`run … |> assert exit_code: 0`), podaje więc przyczynę niepowodzenia bez drugiego
+wywołania: `cause` jest błędem `E_ASSERT` z `details.exec` (polecenie, kod
+zakończenia, błędy znanego narzędzia, takiego jak `cargo`, z `file:line:col`,
+ostatnie wiersze wyjścia i plik z całym wyjściem). Tekst błędu zapisuje przyczynę
+pod wierszem `E_ROLLED_BACK`, na przykład:
+
+```text
+error E_ROLLED_BACK  stage 6  the verification failed and the effect was rolled back
+  cause E_ASSERT  stage 5a  expected exit code 0, found 101
+    exec cargo: 3 errors, 1 warning
+    exec error src/a.rs:12:5  E0308  mismatched types
+    exec full /spool/j7-stderr.txt
+```
+
 Sprawdzenie zwykle uruchamia budowanie lub test (`run … |> assert exit_code: 0`)
 albo ponownie odczytuje zmienione pliki. Jest wykonywane na etapie `6`, po
 etapach, które odczytują rekordy skutku.
@@ -76,7 +92,7 @@ write "/home/user/project/VERSION" text: "1.4.0" mode: overwrite |> verify (run 
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_ROLLED_BACK` | sprawdzenie zawiodło, a zmiana została wycofana; przyczyna zawiera błąd sprawdzenia | popraw zmianę lub sprawdzenie i uruchom program ponownie |
+| `E_ROLLED_BACK` | sprawdzenie zawiodło, a zmiana została wycofana; przyczyna zawiera cały błąd sprawdzenia, dla nieudanego uruchomienia z `details.exec` | popraw zmianę lub sprawdzenie (wymienione błędy) i uruchom program ponownie |
 | `E_ROLLBACK_FAILED` | wycofanie nie mogło przywrócić każdego pliku; pliki są wymienione | przywróć wymienione pliki za pomocą `undo` lub ręcznie |
 | `E_MISSING_PARAM` | brak potoku sprawdzenia | zapisz potok w nawiasach po `verify` |
 | `E_TYPE` | `check` nie jest potokiem | ujmij potok sprawdzenia w nawiasy |
