@@ -31,14 +31,15 @@ use nurt_contracts::fs::{
 use nurt_contracts::journal::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason,
     HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome, LimitsRequest,
-    MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest, PurgeOutcome,
-    PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, SessionId, SweepReport, UndoOutcome,
-    UndoRequest, VolumeSpace,
+    MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
+    PinRequest, PurgeOutcome, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
+    SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason, SweepReport,
+    UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
 use crate::layout::{JournalLayout, StateLayout};
-use crate::{catalog, history, pin, recovery, retention, tx, undo};
+use crate::{catalog, history, pin, recovery, retention, session, tx, undo};
 
 /// Time to wait for a journal or account lock before the journal is treated
 /// as failing for the operation.
@@ -683,6 +684,31 @@ impl JournalStore for Journal {
 
     fn sweep(&self) -> Result<SweepReport> {
         retention::expiry::sweep(&self.ctx)
+    }
+
+    fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
+        session::session_changes(&self.ctx, query)
+    }
+
+    fn session_reasons(
+        &self,
+        session: &SessionId,
+        after: Option<OpId>,
+    ) -> Result<Vec<SessionReason>> {
+        session::session_reasons(&self.ctx, session, after)
+    }
+
+    fn undo_preview(&self, request: &UndoRequest) -> Result<UndoPreview> {
+        self.ensure_recovered();
+        undo::preview(&self.ctx, request)
+    }
+
+    fn mark_session(&self, request: &MarkRequest) -> Result<MarkOutcome> {
+        session::mark_session(&self.ctx, request)
+    }
+
+    fn session_marks(&self, session: &SessionId) -> Result<Vec<SessionMark>> {
+        session::session_marks(&self.ctx, session)
     }
 }
 
