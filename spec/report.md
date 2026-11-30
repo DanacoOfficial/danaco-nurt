@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Effect report and request envelope
@@ -32,9 +32,10 @@ name never appears in the output of a program.
 2. The report carries the operation number `op` and nothing else about the
    journal. No field, flag or sentence of the report states whether, how or
    until when an operation can be undone; there is no journal state and no
-   expiry. The state of journal entries is shown only by an explicit
-   `history` query. The report of `undo` and `redo` is an ordinary effect
-   report.
+   expiry. The first line of the text names the number as `undo <op>`, the
+   operand of the command `undo`, and says no more. The state of journal
+   entries is shown only by an explicit `history` query. The report of `undo`
+   and `redo` is an ordinary effect report.
 3. `irreversible` is present only when an effect is irreversible. Its absence
    carries no information about undo.
 4. `notable` describes unusual effects. It never blocks anything; policy
@@ -48,6 +49,7 @@ name never appears in the output of a program.
 |---|---|---|
 | `nurt` | text, required | format version `1.<minor>` |
 | `status` | code, required | outcome, section 3 |
+| `verdict` | `OK`, `ERROR`, `DECISION` | the verdict of the result, section 4.1; set when the report is reduced for a response, absent in a report as the executor builds it |
 | `kind` | text, required | the changing command, or the source command of a reading program (`replace`, `remove`, `run`, `find`); `request` for envelope errors detected before any program is known |
 | `op` | integer from 1 | journal entry of the operation; absent for reading programs, previews and changing programs without targets |
 | `ran` | text | canonical text of the program that ran; present only when corrections were applied |
@@ -132,7 +134,7 @@ carries the field `continuation`:
 | `remaining` | int | units not yet given; `-1` when not known in advance (a query that continues after a cursor, such as `logs`) |
 | `cut_lines` | int | lines of the shown part that were shortened by `max_line` or `max_chars` |
 
-The one-line text of the response ends with `more: next` when the
+The first line of the text of the response ends with `more: next` when the
 continuation is the latest one and with `more: next c3` otherwise. The
 command `next` returns the next part and never computes the result again.
 The notices `truncated_lines` and `limit_reached` stay and gain the optional
@@ -151,7 +153,7 @@ expired ends with `E_CONTINUATION_EXPIRED`.
 | Status | Meaning | Rules |
 |---|---|---|
 | `ok` | the program finished; a changing program applied its effect | may carry `error` for a check that failed after the effect was applied; the effect remains |
-| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op` |
+| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
 | `running` | a program started in the background is still running | `job` required |
 | `partial` | the effect was applied to part of the targets, for example the undo of a bulk entry whose preserved content was partly released to free disk space | `op` required; `irreversible` or `error` lists the rest |
 | `rolled_back` | the effect was applied and reverted because a later check failed | `error` required (`E_ROLLED_BACK` with `cause`) |
@@ -164,15 +166,96 @@ ends with `failed` and the error `E_TIMEOUT`, `E_LIMIT` or `E_CANCELLED`.
 
 | Level | Content |
 |---|---|
-| `quiet` | the verdict as one line: a run (`exec`) is `run  ok  exit_code 0  3.2s · cargo: 0 errors, 3 warnings · full: <file>`, a successful change is `replace ok · 2 repl · 1 file · undo id: 19775`; no `cwd` and `command` of a run, no line `targets 0`, at most 3 notes of one code (the others are one note `+N`), an identical note once, no note `exit_nonzero` for a run (its line states the exit code), no entries of the severity `info`, `irreversible`; no changes and no differences. A run that did not succeed adds below its line the first 3 errors of a known tool, or else the last 5 lines of the output |
-| `normal` (default) | `summary`, changes up to `limit` (default 50), a sample of differences up to `report.diff_max_hunks` (20) hunks and `report.diff_max_lines` (200) lines, `bulk` for bulk operations |
-| `detailed` | all changes and differences, paged through the cursor, and `timing` |
+| `quiet` | the first line, section 4.1, and nothing else but the notes: a run (`exec`) is `OK run · exit_code 0 · 3.2s · cargo: 0 errors, 3 warnings · full: <file>`, a successful change is `OK replace · 2 repl · 1 file · undo 19775`; no `cwd` and `command` of a run, at most 3 notes of one code (the others are one note `+N`), an identical note once, no note `exit_nonzero` for a run (its line states the exit code), no entries of the severity `info`; no changes and no differences. A run that did not succeed adds below its line the first 3 errors of a known tool, or else the last 5 lines of the output |
+| `normal` (default) | the first line, the cause or the content, changes up to `limit` (default 50), a sample of differences up to `report.diff_max_hunks` (20) hunks and `report.diff_max_lines` (200) lines, `bulk` for bulk operations, then the facts of the call, section 4.2 |
+| `detailed` | all changes and differences, paged through the cursor, the line `targets`, every test of a test run, and `timing` |
 
 An operation is a bulk operation from `report.mass_threshold` (200) targets.
 At level `normal` it shows the totals, the ten largest directories and
 extensions, five targets from the start and two from the end, and `notable`.
 The full list of targets is always available through the cursor; nothing is
 hidden.
+
+### 4.1 First line and verdict
+
+The first line of every text result (`text`, `markdown` and `compact`) is the
+verdict, one of three words that exclude each other, followed by the command,
+the effect in short and, when there is something to do, the next step as a
+ready program or a call option. The parts are separated by ` · `. The words
+`OK`, `ERROR` and `DECISION` are the same in every language of the text. The
+JSON form carries the same word in the field `verdict`.
+
+| Verdict | When |
+|---|---|
+| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished |
+| `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation that stopped with conflicts to resolve |
+| `OK` | every other result |
+
+The rest of the line is, in this order, where the result has it:
+
+- for an error: the code, then the first `fix` of the error, else its first
+  next step, else its problem, the counters of a known tool in the evidence of
+  a run, and `effect applied`; the message and the other facts follow below
+  the line;
+- for a request for a decision: the amount at stake (targets, files, bytes)
+  and the way to decide: `confirm: "<token>"` for `E_CONFIRM`,
+  `approve: NURT_APPROVE=1` for a refusal that waits for an approval,
+  `accept: <ref>` for the candidates of `E_AMBIGUOUS`, `next: preview: false`
+  for a plan;
+- for a change: the counts of the effect (`2 repl`, `1 file`, `lines +7 −7`,
+  `41.2kib → 41.3kib`, `3.4gib freed`), or `nothing matched` when the program
+  had no targets;
+- for a run: `exit_code`, the time and the counters of a known tool; at the
+  verbosity `quiet` also `full: <file>`;
+- for a test run: the counters (`2 failed`, `116 passed`), the time and the
+  identifier of the run; for an analysis the counters of its findings; for a
+  repository operation the move of the head, the branch and the conflicts;
+- for a read: `matched` and `shown`;
+- `warn: <codes>`: the codes of the notes of the severity `warning` or `alert`,
+  so that a warning does not wait for the block `notable`;
+- `irreversible: <reasons>`: the reasons of the entries of `irreversible`;
+- `undo <op>` for a result that has an operation number;
+- the call that reads on: `more: next` (section 2.1) or `next: cursor <c>`.
+
+Examples:
+
+```text
+OK replace · 2 repl · 1 file · undo 19775
+OK remove · nothing matched
+OK git.push · irreversible: remote_ref_updated
+DECISION erase · 30 000 files · confirm: "<token>"
+ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
+```
+
+### 4.2 Order of the text
+
+The data that decides what to do next come directly below the first line; the
+counters and the facts of the call come last:
+
+1. the first line;
+2. the cause of a failure: the error with its message and facts, or the first
+   errors of a known tool and the tail of the output of a run, or the tests of
+   a test run that did not pass, each with its place (`path:line:column`) and
+   its message;
+3. the content: the records of a read, the changes, the differences, the bulk
+   summary and the output of a run;
+4. the facts about the call: `corrected`, `ran`, `cwd`, `command`, `pid`, the
+   sizes of the streams, `targets` (at the verbosity `detailed`), `notable`,
+   `irreversible`, `result file` and `timing`.
+
+The tests of a test run that passed or were skipped are counted in the first
+line and listed only at the verbosity `detailed` or when the page holds some of
+the tests of the run (a filter or a selection of fields).
+
+### 4.3 Paths relative to `base`
+
+When the call gives `base`, a path of the text that lies under it is written
+relative to it (the directory itself is `.`), and the line `under <directory>`
+that names the common prefix of a table is not written when the prefix lies
+under `base`. A path outside `base` stays absolute. Without `base` the text
+keeps the absolute paths and the line `under <directory>` for a table whose
+paths share a directory. The JSON form keeps absolute paths.
 
 ## 5. Changes
 
@@ -401,8 +484,8 @@ at once, is answered with a report of status `failed` and the error `E_ARG`.
 ```json
 {
   "nurt": "1.0",
-  "report": { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21 },
-  "rendered": { "format": "text", "text": "op 21  remove  ok\n" }
+  "report": { "nurt": "1.0", "status": "ok", "verdict": "OK", "kind": "remove", "op": 21 },
+  "rendered": { "format": "text", "text": "OK remove · undo 21" }
 }
 ```
 
