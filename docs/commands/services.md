@@ -105,12 +105,12 @@ Restart one service:
 services name: "nginx" |> restart
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 230  shown 50  more: next
+OK services · matched 230 · shown 50 · more: next
 ```
 
 ## Errors
