@@ -60,6 +60,12 @@ reports them as `references_left` with up to 20 locations. Hidden entries,
 version control, dependency, build and cache directories, binary files and
 files larger than 1 MiB are not searched.
 
+`remove` keeps every removed entry in the journal, so `undo` brings it back,
+but the kept copy holds the disk space and a very large removal is slow. To
+free disk space at once without keeping anything, use `erase`, which removes
+files and directory trees permanently, after a preview and a confirmation
+token. `remove` does not change.
+
 A record with `etag` must still have that entity tag; a changed entry or
 file fails with `E_STALE` before anything changes. When nothing is removed,
 the result reports `nothing_matched`.
@@ -142,7 +148,7 @@ lines "/home/user/notes.txt" 2..3 |> remove
 
 ## Related
 
-`move`, `rename`, `copy`, `lines`, `search`, `find`, `undo`.
+`erase`, `move`, `rename`, `copy`, `lines`, `search`, `find`, `undo`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
