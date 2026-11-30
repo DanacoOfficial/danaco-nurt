@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -116,6 +116,10 @@ params {
 }
 find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry
 ```
+
+## Saved programs
+
+A program that is written again and again is kept under a name with `recipe save "name" program: "…"` and run with `recipe run "name"`. A recipe of a project is kept in the file `.nurt.recipes.toml` of the project, which is meant for a repository, and a recipe of the account in `recipes.toml` in the configuration directory of the account; the project is searched first. The recipe is the whole program of the call: it is corrected, bound, planned, approved, journaled and limited exactly as the program that it holds, and the result has one line before it that names the recipe. A recipe that starts with `params { … }` takes its values from `with: {name: value}`; the values are bound to the declared types and are never joined to the text of the program. A recipe that runs itself, directly or through other recipes, is refused. The command is described on its [page](../commands/recipe.md) and the files in the [specification](../../spec/recipes.md).
 
 ## Rules of every construct
 
