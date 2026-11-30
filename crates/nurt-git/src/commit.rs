@@ -244,6 +244,45 @@ impl CommitPlan {
     pub fn notable(&self) -> &[NotableEntry] {
         &self.prepared.notes
     }
+
+    /// Record of the commit as planned: its subject, branch, parents, tree,
+    /// the files it records and their statistics. The identifiers and the
+    /// times stay empty, because no commit exists yet. A preview shows it, so
+    /// that the result counts the files of the commit and not the files that
+    /// the repository keeps inside `.git`, which [`CommitPlan::changes`]
+    /// lists for the journal.
+    ///
+    /// # Errors
+    ///
+    /// `E_IO` when the trees of the plan cannot be read.
+    pub fn commit(&self, repo: &GitRepo) -> Result<Commit> {
+        let prepared = &self.prepared;
+        let files = changed_files(repo, prepared.base_tree, prepared.tree)?;
+        let message = prepared.request.message.clone();
+        let subject = message.lines().next().unwrap_or_default().trim().to_owned();
+        let branch = short_branch(prepared);
+        Ok(Commit {
+            author: prepared.identities.author.name.to_string(),
+            subject,
+            message,
+            parents: prepared.parents.iter().map(ToString::to_string).collect(),
+            stats: Some(stats_of(&files)),
+            tree: Some(prepared.tree.to_string()),
+            files: Some(files),
+            refs: branch.clone().map(|name| vec![name]),
+            branch,
+            ..Commit::default()
+        })
+    }
+}
+
+/// Statistics of a list of files of a commit.
+fn stats_of(files: &[CommitFile]) -> CommitStats {
+    CommitStats {
+        files: u64::try_from(files.len()).unwrap_or(u64::MAX),
+        added: files.iter().filter_map(|file| file.added).sum(),
+        removed: files.iter().filter_map(|file| file.removed).sum(),
+    }
 }
 
 /// Plans a commit.
@@ -324,11 +363,7 @@ fn outcome_records(
 ) -> Result<(Commit, Effect)> {
     let mut commit = records::commit_by_id(repo, written.id)?;
     let files = changed_files(repo, prepared.base_tree, written.tree)?;
-    commit.stats = Some(CommitStats {
-        files: u64::try_from(files.len()).unwrap_or(u64::MAX),
-        added: files.iter().filter_map(|file| file.added).sum(),
-        removed: files.iter().filter_map(|file| file.removed).sum(),
-    });
+    commit.stats = Some(stats_of(&files));
     commit.files = Some(files);
     let branch = short_branch(prepared);
     commit.refs = branch.clone().map(|name| vec![name]);
@@ -553,6 +588,9 @@ impl EffectStage for GitCommit {
         effect.changes = plan.changes().to_vec();
         effect.notable = plan.notable().to_vec();
         effect.bulk = effect.changes.len() > 1;
+        if ctx.options().preview == Some(true) {
+            effect.preview.push(Record::from(plan.commit(&repo)?));
+        }
         Ok(effect.with_state(Planned {
             repo: repo.root().to_path_buf(),
             plan,
