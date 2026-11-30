@@ -33,6 +33,31 @@ składniowej; serwer, który zawodzi, przekracza czas albo nie zwraca edycji, je
 zgłaszany jako `semantic_fallback`. Wystąpienia w komentarzach i literałach
 tekstowych są zmieniane wyłącznie z `include_comments` i `include_strings`.
 
+Silnik jest podany w wyniku. Podgląd ma `source` (`lsp` lub `syntax`), `server` i
+`confidence` w rekordzie `map`, a rekord `effect` zlicza edycje w `lsp_edits` albo
+w `syntax_edits`. Zmiana nazwy, która poszła przez analizę składniową, chociaż
+`source: auto` dopuszcza serwer, zawiera uwagę `semantic_fallback` z przyczyną i
+wskazówką, co zrobić: serwera nie znaleziono w `PATH` silnika (zainstaluj go albo
+ustaw `code.servers.<language>.command` i sprawdź `code.servers_allow`), nie
+odpowiedział w czasie (podnieś `code.timeout`) albo zawiódł (uruchom wywołanie
+ponownie z `source: lsp`, aby poznać jego błąd). Silnik otwarty bez serwerów
+językowych mówi o tym w tej samej uwadze.
+
+Korzeń projektu rozstrzyga, które pliki zna serwer i które pliki zmiana nazwy
+przeszukuje i zmienia: odwołanie w katalogu poza nim nie jest ani znajdowane przez
+serwer, ani zmieniane. Korzeniem jest `root`, gdy podano. W przeciwnym razie jest
+to najbliższy katalog nad plikiem, który zawiera `.git`, `pyproject.toml`,
+`setup.py`, `setup.cfg`, `pyrightconfig.json`, `Pipfile`, `package.json`,
+`tsconfig.json`, `jsconfig.json`, `deno.json`, `go.work`, `go.mod`, `Cargo.toml`,
+`compile_commands.json`, `compile_flags.txt`, `.clangd`, `pom.xml`,
+`build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`,
+`composer.json`, `Gemfile` lub `Package.swift`. Bez znacznika korzeniem pakietu
+Pythona jest katalog nad jego najbardziej zewnętrznym pakietem (katalogami z
+`__init__.py`), następnie katalog bazowy wywołania, gdy plik leży pod nim, a na
+końcu katalog pliku. W tym ostatnim przypadku plan zawiera uwagę
+`rename_incomplete`, która nazywa katalog, ponieważ pliki w innych katalogach nie
+zostały przeszukane; podaj `root` lub `paths`, aby je objąć.
+
 Plan jest sprawdzany przed zapisaniem czegokolwiek:
 
 - edycja poza zakresem nie jest stosowana i jest zgłaszana jako
@@ -92,8 +117,9 @@ w kodzie tej samej rodziny języków są zgłaszane także jako `rename_incomple
 | `source` | `none` | `effect` |
 
 Rekord `effect` ma `kind: "code.rename"`, zmienione pliki w `changes`,
-liczniki `files_modified`, `files_created`, `files_deleted`, `files_renamed`
-i `replacements` w `summary` oraz kody skutków szczególnych w `notable`.
+liczniki `files_modified`, `files_created`, `files_deleted`, `files_renamed`,
+`replacements` i `lsp_edits` lub `syntax_edits` w `summary` oraz kody skutków
+szczególnych w `notable`.
 
 ## Skutek {#effect}
 

@@ -29,12 +29,36 @@ Dokładnie jedna forma wybiera operacje:
 | brak wyboru | najnowsza dostępna operacja sesji (konta bez sesji), która sama nie jest cofnięciem | `op` |
 | `id` | operacja `id`, wszystkie jej elementy; operacja zbiorcza jest cofana w całości | `op` |
 | `to` | każda dostępna operacja nowsza niż `to` w sesji, od najnowszej, jako jedna transakcja | `to` |
+| `session` | każda dostępna operacja bieżącej sesji, od najnowszej, jako jedna transakcja | `to` |
+| `since` bez `file` | każda dostępna operacja bieżącej sesji po numerze operacji lub po znaczniku, od najnowszej, jako jedna transakcja | `to` |
 | `file` | każda dostępna operacja, która zmieniła plik, nowsza niż `since` albo wszystkie, tylko dla tego pliku; plik wraca do stanu sprzed najstarszej z nich | `file` |
 | `id` z `paths` | tylko wskazane elementy operacji `id` | `paths` |
 
 Cofnięcie cofnięcia jest stosowane ponownie za pomocą `redo`; domyślny wybór
 nigdy nie wybiera cofnięcia. Operacje innych sesji w zakresie `to` są
 pomijane i wymieniane w `skipped`, chyba że `all_sessions` ma wartość true.
+
+`session: true` i `since` bez `file` cofają całą sesję albo zadanie w jednym
+wywołaniu. Wybierają operacje sesji wywołania nowsze niż podany punkt (wszystkie
+dla `session: true`) i nigdy operacji innej sesji, która jest wymieniana w
+`skipped`; `all_sessions` ich nie dotyczy. `since` wskazuje punkt numerem operacji
+albo nazwą znacznika ustawionego przez `session.mark`; operacje po znaczniku są
+zadaniem. Czas w `since` obowiązuje tylko z `file`. Cofnięcie jest jedną
+operacją dziennika, więc `redo` przywraca całą sesję lub zadanie. Wywołanie bez
+sesji kończy się błędem `E_INVALID_VALUE`, ponieważ bez sesji zostałaby wybrana
+każda operacja konta.
+
+Z `preview: true` formy `to`, `session` i `since` bez `file` wymieniają każdy
+skutek cofnięcia i niczego nie zmieniają: pliki, które wracają do wcześniejszego
+stanu, wraz ze stanem, do którego każdy wraca (`changes`), elementy, których nie
+można przywrócić, wraz z operacją i przyczyną (`irreversible`, zwolnione dla
+miejsca lub nigdy nieprzechowane), różnice między bieżącym stanem a dziennikiem,
+z którymi cofnięcie z `on_conflict: report` zakończyłoby się błędem, operacje
+innych sesji, które pozostają bez zmian, oraz operacje zakresu, które wygasły.
+Rekord wyniku zlicza je w `summary` i wymienia w `after`: `sources`, `conflicts`,
+`unavailable`, `skipped` i `expired`. Różnicą jest zmiana pliku po sesji (rodzaj
+`modified`, `deleted` lub `created`) albo późniejsza operacja innej sesji na tym
+samym pliku (rodzaj `later_entry`).
 
 Raporty nazywają operację `op`, natomiast parametr, który ją wybiera, to `id`.
 Wywołanie zapisane jako `undo op: N` lub `undo operation: N` jest
@@ -73,7 +97,8 @@ jest cofane.
 | `id` | `int` | najnowsza operacja | Operacja do cofnięcia. |
 | `to` | `int` | brak | Cofa każdą operację nowszą niż ta, od najnowszej, w jednej transakcji. |
 | `file` | `path` | brak | Cofa każdą zmianę tego pliku od podanego punktu. |
-| `since` | `int \| instant` | brak | Operacja lub czas, od którego zmiany pliku są cofane. |
+| `session` | `bool` | `false` | Cofa każdą operację bieżącej sesji, od najnowszej, w jednej transakcji; operacje innych sesji nigdy nie są cofane. |
+| `since` | `int \| instant \| text` | brak | Operacja, znacznik lub czas, po którym operacje są cofane: z file zmiany tego pliku, w przeciwnym razie operacje bieżącej sesji; czas obowiązuje tylko z file. |
 | `paths` | `list<path>` | brak | Cofa tylko zmiany tych ścieżek w obrębie operacji. |
 | `all_sessions` | `bool` | `false` | Obejmuje operacje innych sesji; tylko z to. |
 | `on_conflict` | `enum(report\|force\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików. |
@@ -130,12 +155,31 @@ Cofnięcie wszystkiego, co zrobiono po operacji 30 w tej sesji:
 undo to: 30
 ```
 
+Cofnięcie każdej operacji bieżącej sesji:
+
+```nurt example
+undo session: true
+```
+
+Cofnięcie zadania, które rozpoczęło się od znacznika `refactor-config`:
+
+```nurt example
+undo since: "refactor-config"
+```
+
+Wymienienie skutków cofnięcia sesji bez zmieniania czegokolwiek:
+
+```nurt example
+undo session: true preview: true
+```
+
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_JOURNAL_NOOP` | operacja nie istnieje, jest już cofnięta lub nadal trwa, ścieżka nie jest elementem operacji albo nie ma nic do cofnięcia | wylistuj operacje za pomocą `history` |
-| `E_INVALID_VALUE` | argumenty mieszają formy: więcej niż jedno z `id`, `to` i `file`, `since` bez `file`, `paths` bez `id`, puste `paths` albo `all_sessions` bez `to` | użyj jednej formy ze składni |
+| `E_INVALID_VALUE` | argumenty mieszają formy: więcej niż jedno z `id`, `to`, `file` i `session`, `since` jako czas bez `file`, `paths` bez `id`, puste `paths` albo `all_sessions` bez `to`; albo wywołanie formy sesji nie ma sesji | użyj jednej formy ze składni i ustaw opcję żądania `session` |
+| `E_NOT_FOUND` | `since` wskazuje znacznik, którego sesja nie ma | wylistuj znaczniki za pomocą `session.mark` |
 | `E_JOURNAL_EXPIRED` | operacja wyboru wygasła; nic się nie zmieniło; `expired` je wylicza | wybierz późniejsze operacje |
 | `E_JOURNAL_CONFLICT` | elementy zmieniły się po operacji; nic się nie zmieniło; `conflicts` wylicza każdą różnicę | użyj jednego z programów w `fix` albo `on_conflict: force` lub `include_later` |
 | `E_JOURNAL_PARTIAL` | elementy operacji zostały zwolnione dla miejsca; nic się nie zmieniło | `on_conflict: partial` |
@@ -146,4 +190,4 @@ undo to: 30
 
 ## Powiązane {#related}
 
-`redo`, `history`, `journal.pin`, `journal.status`, `help skill: "journal"`.
+`redo`, `history`, `session.mark`, `session.changes`, `journal.pin`, `journal.status`, `help skill: "journal"`.
