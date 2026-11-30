@@ -1296,6 +1296,14 @@ pub struct Summary {
     /// Bytes freed by deletion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_freed: Option<u64>,
+    /// Edits applied from a workspace edit of a language server; set by a
+    /// command that can use one (`code.rename`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lsp_edits: Option<u64>,
+    /// Edits found by syntax analysis; set by a command that can use it
+    /// (`code.rename`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub syntax_edits: Option<u64>,
 }
 
 /// Number of targets in one directory of a bulk operation.

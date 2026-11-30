@@ -640,6 +640,24 @@
           ],
           "format": "uint64",
           "minimum": 0
+        },
+        "lsp_edits": {
+          "description": "Edits applied from a workspace edit of a language server; set by a\ncommand that can use one (`code.rename`).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "syntax_edits": {
+          "description": "Edits found by syntax analysis; set by a command that can use it\n(`code.rename`).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         }
       }
     },

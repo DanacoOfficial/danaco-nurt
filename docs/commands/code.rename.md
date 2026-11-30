@@ -42,7 +42,17 @@ comments and string literals are renamed only with `include_comments` and
 
 The engine is stated in the result. The preview has `source` (`lsp` or
 `syntax`), `server` and `confidence` in its `map` record, and the `effect`
-record counts the edits in `lsp_edits` or in `syntax_edits`. A rename that
+record counts the edits in `lsp_edits` or in `syntax_edits`, and the first
+line of the result of the rename names the engine that made the changes, from
+the same counters of `summary` of the report:
+
+```text
+OK code.rename · 7 repl · 3 files · engine lsp · undo 5
+OK code.rename · 7 repl · 3 files · engine syntax · undo 6
+```
+
+When both engines made edits the line gives the count of each:
+`engine lsp 4 + syntax 3`. A rename that
 went by syntax analysis although `source: auto` allows a server carries a
 `semantic_fallback` note with the cause and what to do about it: the server
 was not found in the `PATH` of the engine (install it, or set
