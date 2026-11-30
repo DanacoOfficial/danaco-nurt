@@ -53,8 +53,10 @@ const CALIBRATION_DIR: &str = "calibration";
 /// Space module hosted by the service process.
 pub trait SpaceService: Send {
     /// Starts the module. It runs crash recovery with the synchronous expiry
-    /// review, calibrates the reclaim cost model of every volume and writes
-    /// the first heartbeat. Calling it on a started module does nothing.
+    /// review and writes the first heartbeat. The reclaim cost model of a
+    /// volume is calibrated later, once, before the first reclaim on that
+    /// volume: a start that reclaims nothing creates no calibration files.
+    /// Calling it on a started module does nothing.
     ///
     /// # Errors
     ///
@@ -163,6 +165,7 @@ pub struct SpaceModule<J: ?Sized> {
     running: bool,
     last_round: Option<(BootId, Duration)>,
     last_error: Option<Error>,
+    calibrated: Vec<VolumeId>,
 }
 
 impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
@@ -193,6 +196,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
             running: false,
             last_round: None,
             last_error: None,
+            calibrated: Vec::new(),
         }
     }
 
@@ -289,18 +293,23 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
         }
     }
 
-    fn calibrate(&mut self, volumes: &[(VolumeInfo, AbsPath)]) {
-        for (volume, dir) in volumes {
-            let scratch = match dir.join_name(&format!("{CALIBRATION_DIR}{TMP_SUFFIX}")) {
-                Ok(scratch) => scratch,
-                Err(error) => {
-                    self.last_error = Some(error.into());
-                    continue;
-                }
-            };
-            if let Err(error) = self.worker.calibrate(volume, &scratch) {
-                self.last_error = Some(error);
+    /// Calibrates the cost model of `volume` unless this module did so
+    /// before. A failed calibration is not repeated: the reclaim then uses
+    /// the initial model of the medium.
+    fn calibrate_once(&mut self, volume: &VolumeInfo, dir: &AbsPath) {
+        if self.calibrated.contains(&volume.id) {
+            return;
+        }
+        self.calibrated.push(volume.id.clone());
+        let scratch = match dir.join_name(&format!("{CALIBRATION_DIR}{TMP_SUFFIX}")) {
+            Ok(scratch) => scratch,
+            Err(error) => {
+                self.last_error = Some(error.into());
+                return;
             }
+        };
+        if let Err(error) = self.worker.calibrate(volume, &scratch) {
+            self.last_error = Some(error);
         }
     }
 }
@@ -316,7 +325,6 @@ impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         self.volumes();
         self.journal.recover()?;
         let volumes = self.volumes();
-        self.calibrate(&volumes);
         self.running = true;
         self.beat(&volumes, RunState::Running);
         Ok(())
@@ -333,11 +341,12 @@ impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         }
         let budget = Self::millis(self.config.heartbeat_ms);
         let mut pressed = false;
-        for (volume, _) in &volumes {
+        for (volume, dir) in &volumes {
             if self.worker.state(volume) == VolumeState::Normal {
                 continue;
             }
             pressed = true;
+            self.calibrate_once(volume, dir);
             if let Err(error) = self.worker.reclaim(&volume.id, budget) {
                 self.last_error = Some(error);
             }
@@ -711,7 +720,7 @@ mod tests {
     }
 
     #[test]
-    fn start_recovers_and_calibrates_before_the_first_heartbeat() {
+    fn start_recovers_before_the_first_heartbeat_and_calibrates_nothing() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
@@ -721,11 +730,7 @@ mod tests {
         assert_eq!(module.ping(), ServiceLiveness::Down);
         module.start().unwrap();
         let recorded = events_of(&events);
-        assert_eq!(recorded[0], "recover down");
-        let calibrate = format!("calibrate {} ", nurt_testkit::paths::abs("/home"));
-        assert!(recorded[1].starts_with(&calibrate));
-        assert!(recorded[1].ends_with("/calibration.tmp"));
-        assert_eq!(recorded.len(), 3);
+        assert_eq!(recorded, ["recover down"]);
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
         assert_eq!(module.ping(), ServiceLiveness::Alive);
         assert_eq!(world.seq(), Some(1));
@@ -896,13 +901,52 @@ mod tests {
         world.clock.advance(Duration::from_millis(500));
         module.tick();
         module.stop();
-        assert_eq!(events_of(&events), ["sweep alive", "reclaim 1 500ms"]);
+        let calibrate = format!(
+            "calibrate {home} {home}/.nurt-journal/calibration.tmp",
+            home = nurt_testkit::paths::abs("/home")
+        );
+        assert_eq!(
+            events_of(&events),
+            ["sweep alive", calibrate.as_str(), "reclaim 1 500ms"]
+        );
         let last = heartbeat::read(&world.fs, &world.dirs[1]).unwrap();
         assert_eq!(last.state, RunState::Stopped);
         assert_eq!(world.caller_view(), ServiceLiveness::Down);
         assert_eq!(module.ping(), ServiceLiveness::Down);
         module.stop();
         assert_eq!(world.seq(), Some(last.seq));
+    }
+
+    #[test]
+    fn a_pressed_volume_is_calibrated_once_before_its_first_reclaim() {
+        let world = World::new();
+        let events = Events::default();
+        let mut module = world.module(
+            TestJournal::new(&world, &events),
+            TestWorker::new(&events, &[VolumeState::Soft; 4]),
+        );
+        module.start().unwrap();
+        events_of(&events);
+        module.tick();
+        module.tick();
+        let recorded = events_of(&events);
+        let steps: Vec<&str> = recorded
+            .iter()
+            .filter_map(|event| event.split(' ').next())
+            .filter(|step| matches!(*step, "calibrate" | "reclaim"))
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                "calibrate",
+                "reclaim",
+                "calibrate",
+                "reclaim",
+                "reclaim",
+                "reclaim"
+            ],
+            "{recorded:?}"
+        );
     }
 
     #[test]
@@ -915,7 +959,7 @@ mod tests {
         journal.fail_sweep.store(true, Ordering::SeqCst);
         let mut module = world.module(journal, worker);
         module.start().unwrap();
-        assert_eq!(module.last_error().unwrap().message, "calibration failed");
+        assert!(module.last_error().is_none());
         module.tick();
         assert_eq!(module.last_error().unwrap().message, "reclaim failed");
         assert_eq!(module.ping(), ServiceLiveness::Alive);
@@ -1129,9 +1173,7 @@ mod tests {
         module.start().unwrap();
         assert!(began.elapsed() < Duration::from_secs(2));
         let recorded = events_of(&events);
-        let calibrate = format!("calibrate {} ", nurt_testkit::paths::abs("/home"));
-        assert_eq!(recorded.len(), 2, "{recorded:?}");
-        assert!(recorded[1].starts_with(&calibrate));
+        assert_eq!(recorded.len(), 1, "{recorded:?}");
         assert!(heartbeat::read(&world.fs, &world.dirs[0]).is_some());
         assert!(heartbeat::read(&world.fs, &world.dirs[1]).is_none());
         assert_eq!(module.ping(), ServiceLiveness::Alive);
