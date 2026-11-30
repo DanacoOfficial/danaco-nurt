@@ -26,7 +26,7 @@
 //! | Step | Stages | Failure |
 //! |---|---|---|
 //! | read (`2`), check (`3`) | sources, transformations, assertions | nothing changed |
-//! | plan (`4`) | effect stage computes its targets; a preview ends here, and so does a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, summed over the program (`planned` with `E_APPROVAL_REQUIRED`, see [`ApprovalPolicy`]) | nothing changed |
+//! | plan (`4`) | effect stage computes its targets; a preview ends here, and so does a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, summed over the program, and an effect that the rule of the zones holds back (`planned` with `E_APPROVAL_REQUIRED`, see [`ApprovalPolicy`] and [`ProjectDir`]) | nothing changed |
 //! | apply (`5`) | the free space is checked, then the effect stage changes the world through one journal transaction | a write that does not fit is refused with `E_NO_SPACE` before the first change; otherwise the transaction is rolled back |
 //! | after (`5a`) | stages on the records of the effect | the effect stays |
 //! | verify (`6`) | `verify` runs its check pipeline | the operation is rolled back |
@@ -56,6 +56,7 @@ mod preflight;
 mod runner;
 mod space;
 pub mod stages;
+mod zones;
 
 pub use approval::{APPROVAL_ENV, ApprovalPolicy};
 pub use env::ExecEnv;
@@ -65,6 +66,7 @@ pub use executor::Executor;
 pub use outcome::{ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming};
 pub use parallel::{BATCH_PER_THREAD, ordered_filter_map};
 pub use runner::SubpipelineRunner;
+pub use zones::ProjectRoots;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

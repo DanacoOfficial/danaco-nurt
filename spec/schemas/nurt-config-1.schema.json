@@ -137,6 +137,19 @@
           "description": "Key `scope.approve_bytes`: size of a change (the larger of the sizes\nbefore and after, summed over the targets) from which it is not\napplied without an explicit approval. `0` turns the check off. Not a\nkey of a project file. Default `10gib`.",
           "$ref": "#/$defs/SizeSetting",
           "default": "10gib"
+        },
+        "zones": {
+          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it writes, removes\nor moves a path outside the free zone (the project directory, the\nentries of `scope.free_dirs` and the temporary directory), has an\nexternal or irreversible effect according to the catalog, or runs with\nelevated rights; `false` leaves only the thresholds. Not a key of a\nproject file. Default `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "free_dirs": {
+          "description": "Key `scope.free_dirs`: directories added to the free zone, absolute\npaths. Not a key of a project file. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
         }
       }
     },
@@ -1812,7 +1825,9 @@
         "project_roots": [],
         "trusted_projects": [],
         "approve_targets": 5000,
-        "approve_bytes": "10gib"
+        "approve_bytes": "10gib",
+        "zones": true,
+        "free_dirs": []
       }
     },
     "journal": {

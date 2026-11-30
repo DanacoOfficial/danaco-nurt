@@ -24,6 +24,8 @@ project_roots = []
 trusted_projects = []
 approve_targets = 5000
 approve_bytes = "10gib"
+zones = true
+free_dirs = []
 
 [journal]
 enabled = true
