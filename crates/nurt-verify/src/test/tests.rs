@@ -17,7 +17,7 @@ use nurt_contracts::record::{TestResult, TestStatus};
 use nurt_contracts::value::Path as PathValue;
 
 use super::command::{escape_pattern, plan};
-use super::detect::detect;
+use super::detect::{ProjectKind, detect, project_kinds};
 use super::frameworks::junit::{self, Flavor};
 use super::frameworks::parse;
 use super::{Framework, ParseInput, PlanRequest};
@@ -154,6 +154,46 @@ fn detect_falls_back_to_bun_for_script_test_files() {
 #[test]
 fn detect_finds_nothing_in_an_empty_project() {
     let dir = tempfile::tempdir().unwrap();
+    assert!(detect(dir.path()).is_empty());
+    assert!(project_kinds(dir.path()).is_empty());
+}
+
+#[test]
+fn project_kinds_follow_the_order_of_the_detection_of_frameworks() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "Cargo.toml", "[package]\n");
+    assert_eq!(project_kinds(dir.path()), [ProjectKind::Cargo]);
+    write(dir.path(), "go.mod", "module x\n");
+    assert_eq!(
+        project_kinds(dir.path()),
+        [ProjectKind::Go, ProjectKind::Cargo]
+    );
+    write(dir.path(), "pyproject.toml", "[project]\n");
+    write(dir.path(), "tsconfig.json", "{}");
+    assert_eq!(
+        project_kinds(dir.path()),
+        [
+            ProjectKind::Node,
+            ProjectKind::Python,
+            ProjectKind::Go,
+            ProjectKind::Cargo
+        ]
+    );
+    for kind in ProjectKind::ALL {
+        assert_eq!(ProjectKind::from_name(kind.name()), Some(kind));
+    }
+    assert_eq!(ProjectKind::from_name("ruby"), None);
+}
+
+#[test]
+fn a_project_without_tests_is_still_a_project_but_has_no_framework() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "pyproject.toml", "[project]\nname = \"p\"\n");
+    write(dir.path(), "package.json", "{}");
+    assert_eq!(
+        project_kinds(dir.path()),
+        [ProjectKind::Node, ProjectKind::Python]
+    );
     assert!(detect(dir.path()).is_empty());
 }
 

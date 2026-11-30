@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -422,6 +422,17 @@ impl<'a> Binder<'a> {
                 span: None,
             });
             true
+        })
+    }
+
+    /// Returns the program without the named argument `param` of the stage
+    /// being bound, printed in variant A; `None` inside a sub-pipeline or when
+    /// the stage has no such argument.
+    pub(crate) fn program_without(&self, param: &str) -> Option<String> {
+        self.program_edited(|stage| {
+            let before = stage.args.len();
+            stage.args.retain(|arg| arg.name.as_deref() != Some(param));
+            stage.args.len() != before
         })
     }
 

@@ -42,7 +42,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 
 ## Commands
 
-The catalog has 179 commands. The 36 core commands cover files, text, records, programs, the journal and help. The other commands belong to 14 optional groups such as `git`, `code`, `archive` and `network`.
+The catalog has 180 commands. The 36 core commands cover files, text, records, programs, the journal and help. The other commands belong to 14 optional groups such as `git`, `code`, `archive` and `network`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

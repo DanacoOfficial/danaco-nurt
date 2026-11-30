@@ -35,10 +35,10 @@ fn catalog_dir() -> std::path::PathBuf {
 }
 
 #[test]
-fn embedded_catalog_has_177_commands_in_15_groups() {
+fn embedded_catalog_has_179_commands_in_15_groups() {
     let registry = Registry::load_embedded().unwrap();
-    assert_eq!(registry.len(), 179);
-    assert_eq!(registry.index().total, 179);
+    assert_eq!(registry.len(), 180);
+    assert_eq!(registry.index().total, 180);
     assert_eq!(registry.groups().count(), 15);
     assert!(!registry.is_empty());
 }
@@ -93,9 +93,9 @@ fn verify_is_a_command_and_a_group_in_separate_namespaces() {
     let Some(NameEntry::Group(group)) = registry.lookup("verify", NameKind::Group) else {
         panic!("verify group missing");
     };
-    assert_eq!(group.commands.len(), 8);
+    assert_eq!(group.commands.len(), 9);
     assert!(group.commands.iter().all(|c| c.name != "verify"));
-    assert_eq!(registry.commands_in("verify").unwrap().len(), 8);
+    assert_eq!(registry.commands_in("verify").unwrap().len(), 9);
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn require_command_and_group_report_unknown_names() {
 fn debug_output_counts_commands() {
     let registry = Registry::load_embedded().unwrap();
     let text = format!("{registry:?}");
-    assert!(text.contains("commands: 179"), "{text}");
+    assert!(text.contains("commands: 180"), "{text}");
 }
 
 #[test]

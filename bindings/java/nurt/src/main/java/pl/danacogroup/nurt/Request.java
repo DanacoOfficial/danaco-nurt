@@ -318,6 +318,17 @@ public final class Request {
     }
 
     /**
+     * Largest number of characters of the rendered text of the response; {@code 0} means no limit.
+     * A longer text is cut at the end of a line.
+     *
+     * @param budgetChars the number
+     * @return this request
+     */
+    public Request budgetChars(long budgetChars) {
+        return option("budget_chars", budgetChars);
+    }
+
+    /**
      * Absolute path of a file that receives the full result.
      *
      * @param path the path
