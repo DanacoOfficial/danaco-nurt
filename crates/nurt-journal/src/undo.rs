@@ -619,6 +619,9 @@ fn select_op(view: &View, op: OpId) -> Result<Plan> {
     let mut plan = Plan::new(UndoScope::Op);
     plan.add_entry(entry, |_| true);
     if plan.is_empty() {
+        if entry.kind.is_erase() {
+            return Err(conflict::erased_error(op));
+        }
         return Err(conflict::noop_error(op, Some(entry.state)).with_problem("nothing_restorable"));
     }
     Ok(plan)

@@ -19,7 +19,7 @@ summary = "Synonyms of command, parameter, value, field and function names."
 rule = "L06"
 class = "C"
 kind = "command"
-from = ["delete", "del", "erase", "rm", "rmdir", "unlink", "ri", "rd"]
+from = ["delete", "del", "rm", "rmdir", "unlink", "ri", "rd"]
 to = "remove"
 
 [[entry]]

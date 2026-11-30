@@ -347,6 +347,11 @@ pub const NOTES: &[ErrorNote] = &[
         "narrow the targets or raise the limit",
     ),
     note(
+        ErrorCode::Confirm,
+        "a permanent removal needs the token of its preview, or the targets changed since the token was issued; nothing was removed",
+        "read the numbers, then repeat the call with confirm: and the token of the error",
+    ),
+    note(
         ErrorCode::StageFailed,
         "a stage failed",
         "read the cause in the error and the partial result, if any",

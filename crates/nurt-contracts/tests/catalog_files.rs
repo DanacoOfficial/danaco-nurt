@@ -26,12 +26,12 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 177;
+const EXPECTED_TOTAL: u32 = 178;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 34] = [
+const CORE_COMMANDS: [&str; 35] = [
     "list",
     "find",
     "info",
@@ -54,6 +54,7 @@ const CORE_COMMANDS: [&str; 34] = [
     "copy",
     "move",
     "remove",
+    "erase",
     "rename",
     "create",
     "attributes",
@@ -458,6 +459,7 @@ fn derived_defaults_and_source_expansions_are_data() {
             ("copy", "from"),
             ("move", "from"),
             ("remove", "path"),
+            ("erase", "path"),
             ("rename", "path"),
             ("attributes", "path"),
         ]
@@ -501,7 +503,7 @@ fn core_categories_match_the_catalog_legend() {
     assert_eq!(count(Category::Source), 8);
     assert_eq!(count(Category::Transform), 7);
     assert_eq!(count(Category::Check), 2);
-    assert_eq!(count(Category::Change), 10);
+    assert_eq!(count(Category::Change), 11);
     assert_eq!(count(Category::Run), 3);
     assert_eq!(count(Category::Journal), 3);
     assert_eq!(count(Category::Help), 1);
