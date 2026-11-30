@@ -213,11 +213,14 @@ pub fn fold_changes(changes: &[Change], base: Option<&str>) -> (Vec<Change>, Vec
     (kept, folded)
 }
 
+/// Count of one action in a folded directory.
+type Counter = fn(&FoldedDirectory) -> usize;
+
 /// Writes the counts of the markers of the changes that stay in the list and
 /// of the folded directories: `+43 ~1`.
 #[must_use]
 pub(crate) fn marker_totals(changes: &[Change], folded: &[FoldedDirectory]) -> String {
-    let counters: [(&str, fn(&FoldedDirectory) -> usize); 4] = [
+    let counters: [(&str, Counter); 4] = [
         ("+", |line| line.created),
         ("~", |line| line.modified),
         ("-", |line| line.deleted),

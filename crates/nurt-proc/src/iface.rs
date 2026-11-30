@@ -416,6 +416,12 @@ pub(crate) struct TrackOutcome {
     pub(crate) preimage_bytes: u64,
     /// Notes about the detection.
     pub(crate) notes: Vec<NotableEntry>,
+    /// The watched directory is shared with other processes, or other
+    /// sessions changed files in it while the program ran.
+    pub(crate) shared: bool,
+    /// Changes left out because the journal holds them as operations of
+    /// other sessions made while the program ran.
+    pub(crate) other_sessions: u64,
 }
 
 /// State captured before a run.
