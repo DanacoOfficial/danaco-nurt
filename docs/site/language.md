@@ -92,6 +92,26 @@ steps {
 }
 ```
 
+### Change, check, undo in one call
+
+A `verify` that ends the block checks all the steps: change many files, check the result and roll everything back when the check fails, in one call and one journal entry. Without `check` the check is `project.check` of the project of the changed files. An `incomplete` check, in which a tool is missing or no tests ran, is not a pass and rolls the change back; `allow_incomplete: true` accepts it.
+
+```nurt example
+steps {
+    replace /oldName\(/ "newName(" in: ["/home/user/app/src/main.go", "/home/user/app/src/util.go"]
+    write "/home/user/app/VERSION" text: "1.4.0" mode: overwrite
+    verify
+}
+```
+
+When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
+
+```nurt example
+write "/home/user/app/a.txt" text: "alpha" mode: overwrite
+write "/home/user/app/b.txt" text: "beta" mode: overwrite
+verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
+```
+
 ## Functions
 
 `define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result. Recursion ends with `E_LIMIT` at `function.max_depth` (64).
@@ -139,6 +159,7 @@ An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known
 |---|---|---|
 | one change | a pipeline with one changing stage at its end | one entry |
 | several changes that stand or fall together | `steps { … }` | one entry, all or nothing |
+| several changes, checked as a whole | `steps { … verify … }`, or a script that ends with `verify` | one entry; a failed check or step rolls all of it back |
 | a change that depends on the state found | `when … otherwise …` | one entry with the chosen branch |
 | the same change for many records | `each … as name { … }` | one entry; `atomic: false` keeps the completed iterations |
 | poll for a state, or repeat until a limit | `repeat until:` or `while`, with `limit` | one entry; the limit ends with `E_LIMIT` in `repeat` |
