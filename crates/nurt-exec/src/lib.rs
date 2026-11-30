@@ -26,8 +26,8 @@
 //! | Step | Stages | Failure |
 //! |---|---|---|
 //! | read (`2`), check (`3`) | sources, transformations, assertions | nothing changed |
-//! | plan (`4`) | effect stage computes its targets; a preview ends here | nothing changed |
-//! | apply (`5`) | effect stage changes the world through one journal transaction | the transaction is rolled back |
+//! | plan (`4`) | effect stage computes its targets; a preview ends here, and so does a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval (`planned` with `E_LIMIT`, see [`ApprovalPolicy`]) | nothing changed |
+//! | apply (`5`) | the free space is checked, then the effect stage changes the world through one journal transaction | a write that does not fit is refused with `E_NO_SPACE` before the first change; otherwise the transaction is rolled back |
 //! | after (`5a`) | stages on the records of the effect | the effect stays |
 //! | verify (`6`) | `verify` runs its check pipeline | the operation is rolled back |
 //!
@@ -40,6 +40,7 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod approval;
 mod context;
 mod effect;
 mod env;
@@ -53,8 +54,10 @@ mod outcome;
 mod parallel;
 mod preflight;
 mod runner;
+mod space;
 pub mod stages;
 
+pub use approval::{APPROVAL_ENV, ApprovalPolicy};
 pub use env::ExecEnv;
 pub use eval::{ExprBinding, is_per_record};
 pub use events::SequencedEvents;

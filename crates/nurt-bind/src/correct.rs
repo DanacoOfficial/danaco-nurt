@@ -32,7 +32,7 @@ use nurt_contracts::report::TextPosition;
 use nurt_contracts::spec::{ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected};
 use nurt_correct::lexical::Rule;
-use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at};
+use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at_on};
 use nurt_correct::policy::{Class, MODE_PARAMS, is_effecting};
 use nurt_correct::record::{Correction, CorrectionKind, RuleFamily, RuleId};
 use nurt_correct::tables::Tables;
@@ -795,7 +795,13 @@ impl<'a> Binder<'a> {
         let (Some(corrector), Some(span)) = (self.active(), span) else {
             return Ok(None);
         };
-        read_escapes_at(corrector.source, span, escape_place(ty)).map_err(BindError::from)
+        read_escapes_at_on(
+            corrector.source,
+            span,
+            escape_place(ty),
+            self.context.host_os,
+        )
+        .map_err(BindError::from)
     }
 
     /// Records the corrections of a path: `L22` for a regular expression

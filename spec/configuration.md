@@ -192,6 +192,10 @@ behaviour in the meaning column applies.
 | `scope.base` | path | none | absolute directory for relative paths |
 | `scope.project_roots` | list of paths | `[]` | project directories; changes outside them are reported as `outside_project` |
 | `scope.trusted_projects` | list of paths | `[]` | projects whose `.nurt.toml` may change `journal.*` (section 3) |
+| `scope.approve_targets` | integer | `5000` | number of targets from which a change is not applied without an approval; `0` turns the check off; not a key of a project file |
+| `scope.approve_bytes` | size | `10gib` | size of a change (the larger of the sizes before and after, summed over the targets) from which it is not applied without an approval; `0` turns the check off; not a key of a project file |
+
+A program whose effect reaches `scope.approve_targets` targets or `scope.approve_bytes` bytes is not applied: the status is `planned`, the report lists the planned changes and `error` is `E_LIMIT` with the problem `approval_required`; `error.details` holds `command`, `targets`, `bytes`, `approve_targets`, `approve_bytes` and `approve`, the way to repeat the program with an approval: the variable `NURT_APPROVE` set to `1` for the call (a host can also set the extension `ApprovalPolicy::Granted` of the executor). A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never gated. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
 
 ### 7.4 `[journal]`
 
