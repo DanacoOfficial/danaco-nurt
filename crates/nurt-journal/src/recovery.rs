@@ -6,7 +6,7 @@
 // Responsibility:   Recovery of the journal entries that a crash interrupted, so that each ends fully applied or fully reverted.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash recovery.
@@ -723,7 +723,13 @@ fn lock_entry(
     scope: &TxScope,
     lock_path: &AbsPath,
 ) -> std::result::Result<Option<Box<dyn FileLock>>, Fault> {
-    let lock = |ctx: &JournalCtx| match ctx.fs.lock_exclusive(lock_path, LIVE_LOCK_WAIT) {
+    // A held lock is the answer, not an error to report: the processes that
+    // hold the file are not listed, which would read the descriptors of every
+    // process of the machine for each entry recovery leaves alone.
+    let lock = |ctx: &JournalCtx| match ctx
+        .fs
+        .lock_exclusive_without_holders(lock_path, LIVE_LOCK_WAIT)
+    {
         Ok(lock) => Ok(Some(lock)),
         Err(error) if error.kind == FsErrorKind::InUse => Ok(None),
         Err(error) => Err(error),

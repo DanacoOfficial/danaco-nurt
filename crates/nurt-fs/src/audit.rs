@@ -6,7 +6,7 @@
 // Responsibility:   Wrapper that detects mutations made outside an active journal entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wrapper that detects mutations made outside an active journal entry.
@@ -480,6 +480,14 @@ impl<F: ?Sized + FsWrite> FsWrite for AuditFs<F> {
 
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         self.inner.lock_exclusive(path, timeout)
+    }
+
+    fn lock_exclusive_without_holders(
+        &self,
+        path: &AbsPath,
+        timeout: Duration,
+    ) -> FsResult<Box<dyn FileLock>> {
+        self.inner.lock_exclusive_without_holders(path, timeout)
     }
 
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
