@@ -1,0 +1,10 @@
+{"program": "steps {\n    write \"/home/user/app/a.txt\" text: \"alpha\" mode: overwrite\n    write \"/home/user/app/b.txt\" text: \"beta\" mode: overwrite\n    verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0)\n}",
+ "command": "verify",
+ "step": "6",
+ "args": {"check": {"kind": "pipeline", "value": {
+   "head": {"t": "stage", "name": "run", "effect": "process", "phase": "run", "args": [{"name": "command", "value": {"t": "list", "items": [{"t": "text", "v": "make"}, {"t": "text", "v": "test"}]}}]},
+   "stages": [{"t": "stage", "name": "assert", "effect": "read", "phase": "after", "args": [{"name": "exit_code", "value": {"t": "range", "lo": 0, "hi": 0}}]}]}}},
+ "check": {"records": [{"kind": "exec", "fields": {"exit_code": {"t": "int", "v": 0}}}]},
+ "input": [
+  {"kind": "effect", "fields": {"status": {"t": "enum", "v": "ok"}, "changed": {"t": "int", "v": 2}}}
+ ]}

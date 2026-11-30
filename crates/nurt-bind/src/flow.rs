@@ -18,7 +18,8 @@
 //! arguments, and `break` and `continue` stay inside a loop.
 
 use nurt_contracts::ast::{
-    Arg, BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp,
+    Arg, BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, is_block_verify,
+    verified_script_head,
 };
 use nurt_contracts::bound::{
     BoundArg, BoundBranch, BoundCall, BoundDefine, BoundEach, BoundExpr, BoundJump, BoundLimit,
@@ -61,22 +62,6 @@ struct LoopOptions {
     every_ms: Option<u64>,
     limit: Option<BoundLimit>,
     until: Option<BoundExpr>,
-}
-
-/// Name of the command that checks the steps of a block or a script.
-const VERIFY: &str = "verify";
-
-/// Whether the statement is a `verify` that stands alone: a pipeline of one
-/// stage, the stage `verify`. At the end of a `steps` block or of a script it
-/// checks all the steps before it.
-pub(crate) fn is_verify_statement(statement: &Statement) -> bool {
-    match statement {
-        Statement::Pipeline(pipeline) => {
-            pipeline.stages.is_empty()
-                && matches!(&pipeline.head, Head::Stage(stage) if stage.name == VERIFY)
-        }
-        _ => false,
-    }
 }
 
 fn statement_span(statement: &Statement) -> Option<Span> {
@@ -280,7 +265,7 @@ impl Binder<'_> {
         span: Option<Span>,
     ) -> Result<BoundStatement, BindError> {
         let (steps, verify) = match body.split_last() {
-            Some((last, rest)) if is_verify_statement(last) => (rest, Some(last)),
+            Some((last, rest)) if is_block_verify(last) => (rest, Some(last)),
             _ => (body, None),
         };
         if let Some(statement) = verify
@@ -339,19 +324,7 @@ impl Binder<'_> {
         &mut self,
         statements: &[Statement],
     ) -> Option<Result<Vec<BoundStatement>, BindError>> {
-        let last = statements.last()?;
-        if !is_verify_statement(last) {
-            return None;
-        }
-        let head = statements
-            .iter()
-            .take_while(|statement| {
-                matches!(statement, Statement::Params(_) | Statement::Define(_))
-            })
-            .count();
-        if statements.len() - head < 2 {
-            return None;
-        }
+        let head = verified_script_head(statements)?;
         Some(self.script_block(statements, head))
     }
 
