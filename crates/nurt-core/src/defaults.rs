@@ -70,7 +70,7 @@ impl Engine {
 
 /// Text of the value of a bound argument; `None` for a value that is not
 /// plain text.
-fn value_text(arg: &BoundArg) -> Option<String> {
+pub(crate) fn value_text(arg: &BoundArg) -> Option<String> {
     match &arg.value {
         BoundExpr::Enum { v } | BoundExpr::Text { v } | BoundExpr::Path { v } => Some(v.clone()),
         BoundExpr::Bool { v } => Some(v.to_string()),
