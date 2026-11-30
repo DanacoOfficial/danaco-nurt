@@ -1500,6 +1500,7 @@ impl Engine {
         if let Some(access) = &self.inner.registry_access {
             env = env.with_extension(Arc::clone(access));
         }
+        env = env.with_extension(Arc::new(project_roots(prepared)));
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),
@@ -2102,6 +2103,29 @@ impl Engine {
             self.inner.requests.fetch_add(1, Ordering::Relaxed) + 1
         )
     }
+}
+
+/// Directories that the engine trusts as the project of a request: the
+/// directory of the project file that applies, and the `scope.base` and the
+/// `scope.project_roots` that no project file set. A project file comes from a
+/// repository, so what it sets does not widen the free zone of the rule of
+/// the zones of risk.
+fn project_roots(prepared: &Prepared) -> nurt_exec::ProjectRoots {
+    use nurt_contracts::config::ConfigLevel;
+
+    let loaded = &prepared.config;
+    let scope = &loaded.config().scope;
+    let mut roots: Vec<String> = Vec::new();
+    if let Some(project) = loaded.project() {
+        roots.push(project.dir.to_string_lossy().into_owned());
+    }
+    if loaded.source("scope.base") != ConfigLevel::Project {
+        roots.extend(scope.base.iter().cloned());
+    }
+    if loaded.source("scope.project_roots") != ConfigLevel::Project {
+        roots.extend(scope.project_roots.iter().cloned());
+    }
+    nurt_exec::ProjectRoots::new(roots)
 }
 
 /// Configuration that binds the program of a request.
