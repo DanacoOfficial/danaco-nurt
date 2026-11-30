@@ -350,14 +350,18 @@ pub(crate) fn header(used: &[Used]) -> Option<String> {
     Some(line)
 }
 
-/// Puts the header line before the rendered text of a response. A response
-/// without rendered text, the format `json`, is left as the program of the
-/// recipe made it.
+/// Puts the header line below the first line of the rendered text of a
+/// response, so that the first line stays the verdict. A response without
+/// rendered text, the format `json`, is left as the program of the recipe made
+/// it.
 pub(crate) fn tag_response(response: &mut Response, used: &[Used]) {
     let (Some(line), Some(rendered)) = (header(used), response.rendered.as_mut()) else {
         return;
     };
-    rendered.text = format!("{line}\n{}", rendered.text);
+    rendered.text = match rendered.text.split_once('\n') {
+        Some((first, rest)) => format!("{first}\n{line}\n{rest}"),
+        None => format!("{}\n{line}", rendered.text),
+    };
 }
 
 #[cfg(test)]

@@ -67,8 +67,8 @@ journaled and reported exactly as if the caller had sent it, with the same
 call parameters (`base`, `preview`, `script`, `timeout`, `format` and the
 others); a recipe has no rights or limits of its own, and a program that
 changes the world needs `script: true` when it has several pipelines that do.
-The result is the result of the program, with one line before it that names
-the recipe, for example `recipe build (project)`; with the format `json` the
+The result is the result of the program, with one line below its first line
+(the verdict) that names the recipe, for example `recipe build (project)`; with the format `json` the
 report is the report of the program and has no such line. A recipe that no
 longer binds, for example because a parameter was renamed, fails with the
 ordinary binding error, which names the recipe and its file and gives the

@@ -502,8 +502,32 @@ pub(crate) fn brief_correction_line(correction: &Correction) -> String {
     correction_line(&brief)
 }
 
+/// Details of an error that repeat the fields of the record of a run (the
+/// first line and the output of a run say what they hold); the text leaves
+/// them out unless it is detailed.
+const RUN_DETAILS: [&str; 12] = [
+    "reason",
+    "command",
+    "cwd",
+    "pid",
+    "exit_code",
+    "elapsed",
+    "timed_out",
+    "stalled",
+    "stdout_bytes",
+    "stderr_bytes",
+    "stdout_lines",
+    "stderr_lines",
+];
+
 /// Labelled statements about an error, in the order of display.
 pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
+    error_facts_for(error, true)
+}
+
+/// The statements about an error. Unless `detailed`, the details that repeat
+/// the fields of the record of a run are left out.
+pub(crate) fn error_facts_for(error: &Error, detailed: bool) -> Vec<(String, String)> {
     let mut facts = Vec::new();
     if let Some(location) = &error.location {
         let mut place = location.path.clone();
@@ -531,13 +555,13 @@ pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
         );
     }
     facts.extend(error.fix.iter().map(|fix| ("fix".to_owned(), fix.clone())));
-    facts.extend(guidance_facts(error));
+    facts.extend(guidance_facts(error, detailed));
     facts
 }
 
 /// Writes the facts of an error about candidates, further calls and the
 /// state of the effect.
-fn guidance_facts(error: &Error) -> Vec<(String, String)> {
+fn guidance_facts(error: &Error, detailed: bool) -> Vec<(String, String)> {
     let mut facts = Vec::new();
     if !error.sample.is_empty() {
         facts.push((
@@ -567,7 +591,7 @@ fn guidance_facts(error: &Error) -> Vec<(String, String)> {
         facts.push(("effect".to_owned(), "applied".to_owned()));
     }
     for (name, value) in &error.details {
-        if name == USAGE_DETAIL {
+        if name == USAGE_DETAIL || (!detailed && RUN_DETAILS.contains(&name.as_str())) {
             continue;
         }
         match exec_facts(name, value) {

@@ -24,7 +24,7 @@ use nurt_contracts::report::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
-    SEPARATOR, count_parts, field_millis, field_str, field_u64, json_text, value_text,
+    SEPARATOR, count_parts, field_millis, field_str, field_u64, value_text,
 };
 use crate::lines::single_line;
 use crate::units::{format_count, format_duration, format_size, plural};
@@ -54,6 +54,32 @@ fn decision_error(error: &Error) -> bool {
     let code = error.code().to_string();
     DECISION_CODES.contains(&code.as_str())
         || (code == LIMIT_CODE && error.data().problem.as_deref() == Some(APPROVAL_PROBLEM))
+}
+
+/// Whether an error is a request for an approval of the call, which the call
+/// option `approve: true` gives.
+pub(crate) fn approval_error(error: &Error) -> bool {
+    let code = error.code().to_string();
+    code == "E_APPROVAL_REQUIRED"
+        || (code == LIMIT_CODE && error.data().problem.as_deref() == Some(APPROVAL_PROBLEM))
+}
+
+/// Whether the first line of a decision says all that the error says: the
+/// amount at stake, the reason and the way to give the decision. The error of
+/// such a decision adds nothing to the text of the verbosities `quiet` and
+/// `normal` but the sample of the files an `erase` removes.
+pub(crate) fn decision_is_complete(error: &Error) -> bool {
+    approval_error(error) || error.code().to_string() == "E_CONFIRM"
+}
+
+/// Whether the first line states the header of a page of records: the
+/// counters of a test run, an analysis or a repository operation, which the
+/// text of the verbosities `quiet` and `normal` writes once, in the first line.
+pub(crate) fn stated_by_first_line(header: &Record) -> bool {
+    matches!(
+        header.kind,
+        RecordKind::TestRun | RecordKind::Analysis | RecordKind::GitEffect
+    )
 }
 
 /// Whether a run ended with a signal, a limit or an exit code other than 0.
@@ -123,7 +149,13 @@ pub(crate) fn is_failure(row: &Record) -> bool {
 /// (a filter, a selection of fields) gives `None`, because its rows are what
 /// the caller asked for.
 pub(crate) fn failed_rows(page: &RecordsPage) -> Option<Vec<&Record>> {
-    if page.record_type != RecordKind::TestResult {
+    let results = page.record_type == RecordKind::TestResult
+        || (!page.rows.is_empty()
+            && page
+                .rows
+                .iter()
+                .all(|row| row.kind == RecordKind::TestResult));
+    if !results {
         return None;
     }
     let header = page
@@ -197,6 +229,7 @@ pub(crate) fn verdict_of(report: &Report) -> Verdict {
         _ => {}
     }
     let failed = run_record(report).is_some_and(exec_failed)
+        || finding_counts(report).is_some_and(|counts| counts[0] > 0)
         || test_record(report).is_some_and(test_failed)
         || record_of(report, RecordKind::Analysis).is_some_and(analysis_failed)
         || crate::check::run_of(report)
@@ -224,7 +257,15 @@ pub(crate) fn line(report: &Report, quiet: bool) -> String {
     }
     parts.extend(tail_parts(report, verdict));
     if report.status == ReportStatus::Planned {
-        parts.push("next: preview: false".to_owned());
+        let approval = report.error.as_ref().is_some_and(approval_error);
+        parts.push(
+            if approval {
+                "next: approve: true"
+            } else {
+                "next: preview: false"
+            }
+            .to_owned(),
+        );
     }
     if report.error.is_none() {
         parts.extend(next_part(report));
@@ -258,6 +299,14 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
     if let Some(told) = crate::session::told_parts(report) {
         parts.extend(told);
     } else if let Some(run) = run_record(report) {
+        if report.exec.is_none() {
+            parts.extend(field_str(run, "id").map(|id| format!("job {id}")));
+            parts.extend(
+                field_str(run, "state")
+                    .filter(|state| *state != "exited")
+                    .map(str::to_owned),
+            );
+        }
         parts.extend(exec_parts(run, quiet));
         parts.extend(effect_parts(report));
     } else if let Some(test) = test_record(report) {
@@ -267,6 +316,10 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
     } else if let Some(git) = record_of(report, RecordKind::GitEffect) {
         parts.extend(git_parts(git));
         parts.extend(effect_parts(report));
+    } else if let Some(counts) = finding_counts(report) {
+        parts.extend(finding_parts(report, counts));
+    } else if let Some(commit) = single_commit(report) {
+        parts.extend(commit_parts(commit));
     } else if let Some(page) = &report.records {
         if let Some(matched) = page.matched {
             parts.push(format!("matched {}", format_count(matched)));
@@ -274,6 +327,87 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
         parts.push(format!("shown {}", format_count(page.rows.len() as u64)));
     } else {
         parts.extend(effect_parts(report));
+    }
+    parts
+}
+
+/// The numbers of findings of the severities `error`, `warning` and the other
+/// ones, when the report lists findings (`git.review`).
+fn finding_counts(report: &Report) -> Option<[u64; 3]> {
+    let page = report.records.as_ref()?;
+    if page.record_type != RecordKind::Finding {
+        return None;
+    }
+    let mut counts = [0u64; 3];
+    for row in &page.rows {
+        match field_str(row, "severity") {
+            Some("error") => counts[0] += 1,
+            Some("warning") => counts[1] += 1,
+            _ => counts[2] += 1,
+        }
+    }
+    Some(counts)
+}
+
+/// What the first line says about a list of findings: how many there are of
+/// each severity, and how many are shown when the page is cut.
+fn finding_parts(report: &Report, counts: [u64; 3]) -> Vec<String> {
+    let [errors, warnings, others] = counts;
+    let mut parts = Vec::new();
+    if errors + warnings + others == 0 {
+        return vec!["no findings".to_owned()];
+    }
+    parts.push(plural(errors, "error", "errors"));
+    parts.push(plural(warnings, "warning", "warnings"));
+    if others > 0 {
+        parts.push(format!("{} info", format_count(others)));
+    }
+    if let Some(page) = &report.records
+        && let Some(matched) = page.matched.filter(|matched| *matched > page.rows.len() as u64)
+    {
+        parts.push(format!(
+            "shown {} of {}",
+            format_count(page.rows.len() as u64),
+            format_count(matched)
+        ));
+    }
+    parts
+}
+
+/// The commit that a report records: the only row of a page of commits.
+pub(crate) fn single_commit(report: &Report) -> Option<&Record> {
+    let page = report.records.as_ref()?;
+    let [row] = page.rows.as_slice() else {
+        return None;
+    };
+    (report.kind == "git.commit"
+        && page.record_type == RecordKind::Commit
+        && row.get("short_id").is_some())
+    .then_some(row)
+}
+
+/// What the first line says about a commit: its short identifier, its subject,
+/// its branch and how many files and lines it changed.
+fn commit_parts(commit: &Record) -> Vec<String> {
+    let mut parts = Vec::new();
+    let id = field_str(commit, "short_id").unwrap_or_default();
+    match field_str(commit, "subject") {
+        Some(subject) => parts.push(format!("{id} \"{subject}\"")),
+        None => parts.push(id.to_owned()),
+    }
+    parts.extend(field_str(commit, "branch").map(str::to_owned));
+    if let Some(stats) = commit.get("stats") {
+        let count = |name: &str| member(stats, name).and_then(Value::as_int);
+        if let Some(files) = count("files") {
+            parts.push(plural(u64::try_from(files).unwrap_or(0), "file", "files"));
+        }
+        if let (Some(added), Some(removed)) = (count("added"), count("removed")) {
+            parts.push(format!(
+                "lines +{} \u{2212}{}",
+                format_count(u64::try_from(added).unwrap_or(0)),
+                format_count(u64::try_from(removed).unwrap_or(0))
+            ));
+        }
     }
     parts
 }
@@ -362,9 +496,33 @@ fn analysis_parts(analysis: &Record) -> Vec<String> {
     if count("infos") > 0 {
         parts.push(format!("{} info", format_count(count("infos"))));
     }
+    if analysis_failed(analysis) && count("errors") == 0 {
+        let unfinished = unfinished_checks(analysis);
+        if unfinished.is_empty() {
+            parts.extend(field_str(analysis, "status").map(str::to_owned));
+        }
+        parts.extend(unfinished);
+    }
     parts.extend(field_millis(analysis, "duration").map(format_duration));
     parts.extend(field_str(analysis, "id").map(str::to_owned));
     parts
+}
+
+/// The checks of an analysis that did not end with the status `ok`, each as
+/// its name and its status. They say why an analysis that found no error did
+/// not pass.
+fn unfinished_checks(analysis: &Record) -> Vec<String> {
+    let Some(Value::List(items)) = analysis.get("checks") else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let status = member(item, "status").map(value_text)?;
+            let check = member(item, "check").map(value_text)?;
+            (status != "ok").then(|| format!("{check} {status}"))
+        })
+        .collect()
 }
 
 fn short_commit(commit: &str) -> &str {
@@ -423,7 +581,12 @@ pub(crate) fn effect_parts(report: &Report) -> Vec<String> {
         .targets
         .as_ref()
         .is_some_and(|targets| targets.count == 0 && report.exec.is_none() && report.job.is_none());
-    if nothing || empty {
+    let frees = report
+        .summary
+        .as_ref()
+        .and_then(|summary| summary.bytes_freed)
+        .is_some_and(|freed| freed > 0);
+    if (nothing || empty) && !(frees && report.status == ReportStatus::Planned) {
         return vec!["nothing matched".to_owned()];
     }
     let mut parts = Vec::new();
@@ -560,6 +723,7 @@ fn decision_parts(error: &Error) -> Vec<String> {
         parts.extend(reference.map(|reference| format!("accept: {reference}")));
         return parts;
     }
+    parts.push(code.clone());
     if code == "E_CONFIRM" {
         let counted = [("files", "file", "files"), ("directories", "dir", "dirs")];
         for (name, one, many) in counted {
@@ -571,8 +735,16 @@ fn decision_parts(error: &Error) -> Vec<String> {
             );
         }
     } else {
-        let targets = detail_count(error, "targets");
+        let targets = detail_count(error, "targets").filter(|count| *count > 0);
         parts.extend(targets.map(|count| plural(count, "target", "targets")));
+    }
+    if approval_error(error)
+        && let Some(reason) = data
+            .details
+            .get("reason")
+            .and_then(serde_json::Value::as_str)
+    {
+        parts.push(reason.to_owned());
     }
     parts.extend(
         detail_count(error, "bytes")
@@ -586,15 +758,7 @@ fn decision_parts(error: &Error) -> Vec<String> {
     {
         parts.push(format!("confirm: \"{token}\""));
     }
-    let environment = data
-        .details
-        .get("approve")
-        .and_then(|approve| approve.get("env"))
-        .and_then(serde_json::Value::as_object);
-    for (name, value) in environment.into_iter().flatten() {
-        parts.push(format!("approve: {name}={}", json_text(value)));
-    }
-    if parts.is_empty() {
+    if parts.len() == 1 {
         parts.push(data.problem.clone().unwrap_or_else(|| data.message.clone()));
     }
     parts
@@ -605,6 +769,9 @@ fn decision_parts(error: &Error) -> Vec<String> {
 /// no path, count or detail of its own, and the line names its code after
 /// `warn:` or, for `nothing_matched`, says `nothing matched`.
 pub(crate) fn says_entry(line: &str, entry: &NotableEntry) -> bool {
+    if entry.code == Notable::NothingMatched && line.contains("next: approve: true") {
+        return true;
+    }
     if entry.path.is_some() || entry.count.is_some() || entry.detail.is_some() {
         return false;
     }
@@ -616,6 +783,29 @@ pub(crate) fn says_entry(line: &str, entry: &NotableEntry) -> bool {
         part.strip_prefix("warn: ")
             .is_some_and(|codes| codes.split(", ").any(|named| named == code))
     })
+}
+
+/// Whether `undo` can take back something of the operation of a report: not
+/// when an irreversible effect has no path (it concerns the operation as a
+/// whole, as the removal of a job or a push does) or when the irreversible
+/// effects name every target of the operation.
+fn undoable(report: &Report) -> bool {
+    if report.irreversible.is_empty() {
+        return true;
+    }
+    let mut paths: Vec<&str> = Vec::new();
+    for entry in &report.irreversible {
+        match entry.path.as_deref() {
+            Some(path) => {
+                if !paths.contains(&path) {
+                    paths.push(path);
+                }
+            }
+            None => return false,
+        }
+    }
+    let targets = report.targets.as_ref().map_or(0, |targets| targets.count);
+    (paths.len() as u64) < targets
 }
 
 /// The warnings, the irreversible effects and the operation to undo.
@@ -650,6 +840,7 @@ fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
     if let Some(op) = report.op
         && verdict != Verdict::Decision
         && (!ran || effect)
+        && undoable(report)
     {
         // The entry of an `undo` is restored by `redo`, which brings back what
         // the undo took away; when the undo left items that it could not
