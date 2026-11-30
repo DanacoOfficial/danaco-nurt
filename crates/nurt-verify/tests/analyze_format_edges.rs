@@ -64,7 +64,8 @@ fn format_accepts_a_single_path_given_as_text() {
         &args("analyze.format", &values),
     )
     .unwrap();
-    assert_eq!(summary.changes, ["src/a.ts"]);
+    let formatted = workspace.project.path().join("src/a.ts");
+    assert_eq!(summary.changes, [formatted.to_string_lossy()]);
     assert_eq!(workspace.read("lib/b.ts"), "let b = 1;  \n");
 }
 
