@@ -41,7 +41,18 @@ const CONDITIONS: [&str; 8] = [
 const EXIT_CODE_FIELD: &str = "exit_code";
 const ETAG_FIELD: &str = "etag";
 const COMMAND_FIELD: &str = "command";
+const DIAGNOSTICS_FIELD: &str = "diagnostics";
+const OUTPUT_FILE_FIELD: &str = "output_file";
 const AT_LEAST_ONE: &str = "1..";
+
+/// Name of the error detail that carries the evidence of a failed run.
+const EXEC_DETAIL: &str = "exec";
+/// Most lines of the end of the output that the evidence of a run holds.
+const EVIDENCE_TAIL_LINES: usize = 10;
+/// Most errors of a known tool that the evidence of a run lists.
+const EVIDENCE_ERRORS: usize = 10;
+/// Most characters of a line of the end of the output in the evidence.
+const EVIDENCE_LINE_CHARS: usize = 200;
 
 /// The single condition of an `assert` stage.
 #[derive(Debug, Clone, PartialEq)]
@@ -261,6 +272,58 @@ fn check_exit_code(range: Range, records: &[Record]) -> Option<Failure> {
     })
 }
 
+/// The lines of the text of a stream, each cut to [`EVIDENCE_LINE_CHARS`].
+fn evidence_lines(record: &Record, stream: &str) -> Vec<String> {
+    let Some(Value::Text(text)) = record.get(stream) else {
+        return Vec::new();
+    };
+    text.lines()
+        .map(|line| match line.char_indices().nth(EVIDENCE_LINE_CHARS) {
+            Some((end, _)) => format!("{}\u{2026}", &line[..end]),
+            None => line.to_owned(),
+        })
+        .collect()
+}
+
+/// The evidence of the first run whose exit code is not in the range: its
+/// command, its exit code, the errors that a known tool wrote (`tool`,
+/// `errors`, `warnings` and the first at most ten), the last at most ten
+/// lines of its output and the file with the whole output. A record that is
+/// not the result of a run gives none.
+fn exec_evidence(range: Range, records: &[Record]) -> Option<Json> {
+    let record = records.iter().find(|record| {
+        record.kind == RecordKind::Exec
+            && !exit_code_of(record).is_some_and(|code| range.contains(code))
+    })?;
+    let mut evidence = serde_json::Map::new();
+    evidence.insert(
+        COMMAND_FIELD.to_owned(),
+        match record.get(COMMAND_FIELD) {
+            Some(words) => words.to_plain_json(),
+            None => Json::Array(Vec::new()),
+        },
+    );
+    evidence.insert(
+        EXIT_CODE_FIELD.to_owned(),
+        exit_code_of(record).map_or(Json::Null, |code| json!(code)),
+    );
+    if let Some(diagnostics) = record.get(DIAGNOSTICS_FIELD) {
+        let mut diagnostics = diagnostics.to_plain_json();
+        if let Some(first) = diagnostics.get_mut("first").and_then(Json::as_array_mut) {
+            first.truncate(EVIDENCE_ERRORS);
+        }
+        evidence.insert(DIAGNOSTICS_FIELD.to_owned(), diagnostics);
+    }
+    let mut tail = evidence_lines(record, "stdout");
+    tail.extend(evidence_lines(record, "stderr"));
+    let from = tail.len().saturating_sub(EVIDENCE_TAIL_LINES);
+    evidence.insert("tail".to_owned(), json!(tail.split_off(from)));
+    if let Some(file) = record.get(OUTPUT_FILE_FIELD).and_then(Value::as_str) {
+        evidence.insert(OUTPUT_FILE_FIELD.to_owned(), json!(file));
+    }
+    Some(Json::Object(evidence))
+}
+
 fn meets(args: &BoundArgs, name: &str, record: &Record, ctx: &ExecCtx) -> Result<bool> {
     let value = args.eval(name, Some(record), ctx)?.unwrap_or_default();
     truth(args, name, &value)
@@ -418,7 +481,10 @@ fn assert_error(failure: Failure, name: &str, ctx: &ExecCtx) -> Error {
 /// this `etag`). No condition fails with `E_MISSING_PARAM`, several with
 /// `E_PARAM_CONFLICT`. A failed condition is `E_ASSERT` with `expected`,
 /// `actual` and a sample of up to five records, in the stage `3` before an
-/// effect and `5a` after it. The stage reads the whole input and passes it
+/// effect and `5a` after it. A failed `exit_code` on the result of a run also
+/// carries the detail `exec` (command, exit code, the errors of a known tool,
+/// the last ten lines of the output and the file with the whole output), so
+/// that the cause is in the error. The stage reads the whole input and passes it
 /// on unchanged.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Assert;
@@ -448,7 +514,13 @@ impl ReadStage for Assert {
         let (name, condition) = condition(args)?;
         let (records, description) = Parts::of(input, ctx)?.collect(ctx)?;
         if let Some(failure) = evaluate(&condition, args, &records, ctx)? {
-            return Err(assert_error(failure, name, ctx));
+            let mut error = assert_error(failure, name, ctx);
+            if let Condition::ExitCode(range) = &condition
+                && let Some(evidence) = exec_evidence(*range, &records)
+            {
+                error = error.with_detail(EXEC_DETAIL, evidence);
+            }
+            return Err(error);
         }
         Ok(description.output(records))
     }
