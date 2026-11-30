@@ -45,6 +45,14 @@ The call parameter `verbosity` selects `quiet`, `normal` or `detailed`. `limit` 
 
 An operation with 200 or more targets is a bulk operation. The description shows the extensions, the first and last targets and the unusual effects, and the full list is available through the cursor.
 
+## Space before a write
+
+Before the first change of an effect, Nurt adds up the bytes that its changes add on each volume and compares the sum with the free space of the volume, after the quota of the account when `space.quota_aware` is `true`. A write that does not fit ends with `E_NO_SPACE` before anything changes; the error names the volume and the first target and gives the numbers in `details`: `needed`, `available` and `missing`, in bytes.
+
+The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
+
+The space that the [journal](journal.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
+
 ## Errors
 
 An error carries a stable code. [Error codes](../../spec/errors.md) lists the codes, the stage that reports each and the status of the C interface.

@@ -27,7 +27,7 @@
 //! |---|---|---|
 //! | read (`2`), check (`3`) | sources, transformations, assertions | nothing changed |
 //! | plan (`4`) | effect stage computes its targets; a preview ends here | nothing changed |
-//! | apply (`5`) | effect stage changes the world through one journal transaction | the transaction is rolled back |
+//! | apply (`5`) | the free space is checked, then the effect stage changes the world through one journal transaction | a write that does not fit is refused with `E_NO_SPACE` before the first change; otherwise the transaction is rolled back |
 //! | after (`5a`) | stages on the records of the effect | the effect stays |
 //! | verify (`6`) | `verify` runs its check pipeline | the operation is rolled back |
 //!
@@ -53,6 +53,7 @@ mod outcome;
 mod parallel;
 mod preflight;
 mod runner;
+mod space;
 pub mod stages;
 
 pub use env::ExecEnv;

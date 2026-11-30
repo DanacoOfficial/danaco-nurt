@@ -189,13 +189,15 @@ impl ProgramSource<'_> {
     }
 }
 
-/// Opens the transaction, applies the planned effect, collects the records
-/// of the effect and commits.
+/// Checks the free space, opens the transaction, applies the planned effect,
+/// collects the records of the effect and commits.
 ///
 /// # Errors
 ///
-/// Fails with the error of the effect or of the transaction after rolling
-/// the transaction back; a rollback that leaves targets unrestored is
+/// Fails with `E_NO_SPACE` before the first change when the planned changes
+/// add more bytes to a volume than it has free (see [`crate::space`]), and
+/// with the error of the effect or of the transaction after rolling the
+/// transaction back; a rollback that leaves targets unrestored is
 /// `E_ROLLBACK_FAILED` with the targets in the detail `failed`.
 pub(crate) fn apply_effect(
     effect: &Effect,
@@ -205,6 +207,7 @@ pub(crate) fn apply_effect(
     request: BeginRequest,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
+    crate::space::check(ctx, &plan.changes).map_err(|error| at_step(error, ExecStep::Apply))?;
     let mut tx = journal.begin(request);
     let applied = {
         let mut guard = GuardTx::new(tx.as_mut(), ctx, &plan.changes);
@@ -248,6 +251,7 @@ pub(crate) fn apply_effect_in(
     tx: &mut dyn MutationTx,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
+    crate::space::check(ctx, &plan.changes).map_err(|error| at_step(error, ExecStep::Apply))?;
     let mut guard = GuardTx::new(tx, ctx, &plan.changes);
     let EffectOutcome {
         output,

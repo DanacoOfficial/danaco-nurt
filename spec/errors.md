@@ -164,6 +164,12 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_GIT_CONFIG` | 2, 4, 5 | `NURT_OK` | The configuration of the repository is not valid: a value cannot be parsed or a required key is missing. |
 | `E_INTERNAL` | 0, 1, 2, 3, 4, 5, 5a, 6, 7 | `NURT_E_INTERNAL` | An internal error; the report is complete up to this point. |
 
+## Errors before the first change: space
+
+Before the transaction of an effect opens, the executor adds up per volume the bytes that the planned changes add (`size_after` minus `size_before` of a change that creates, modifies or extends a file; a change without `size_after` adds nothing) and compares the sum with the space the volume offers to the account (`available`, limited by the remaining quota when `space.quota_aware` is `true`). When the sum is larger the answer is `E_NO_SPACE` in stage 5 and nothing is changed. `details` holds `volume` (mount point), `path` (the first target on the volume), `needed`, `available` and `missing` (`needed` − `available`), all sizes in bytes. A volume that cannot be identified or measured does not stop the effect.
+
+Free space needed by the journal to keep previous content is not a reason to refuse: the operation runs and the report carries the alert of the journal.
+
 ## Errors of the correction
 
 A misspelt name of a command that changes the file system or a remote state, or runs a program (`remvoe "/srv/a.txt"`), is never corrected on its own. The answer is `E_AMBIGUOUS` in stage 1; nothing runs and the first of `candidates` is the program with the name written right, ready to be sent again or accepted with `accept`. A misspelt name of a command that only reads is corrected and the program runs, as are the names written in another letter case or by a synonym.
