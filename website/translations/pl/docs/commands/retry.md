@@ -18,7 +18,9 @@ job |> retry [name: value]...
 
 ## Opis {#description}
 
-Uruchamia ponownie polecenie każdego zadania z wejścia według reguł `run`: ten sam program i argumenty, katalog roboczy, środowisko, standardowe wejście, limity, wykrywanie zmian i wybór wyjścia. Nowe zadanie zapisuje powtarzane zadanie w `retry_of`. Zadanie `test.*` lub `analyze.*` jest powtarzane jako takie, tak że jego rekord końcowy jest tworzony ponownie.
+Uruchamia ponownie polecenie każdego zadania z wejścia według reguł `run`: ten sam program i argumenty, katalog roboczy, środowisko, standardowe wejście, limity, wykrywanie zmian i wybór wyjścia. Nowe zadanie zapisuje powtarzane zadanie w `retry_of`, podobnie jak rekord `exec` programu, który zakończył się w czasie `wait`, więc wynik wskazuje powtarzane zadanie także po powodzeniu. Nowe zadanie należy do sesji, która wywołuje `retry`, a nie do sesji powtarzanego zadania: `jobs` sesji wywołującej je wyświetla, a `jobs "<id>" |> retry` działa na zadaniu odczytanym z `all_sessions: true`. Zadanie `test.*` lub `analyze.*` jest powtarzane jako takie, tak że jego rekord końcowy jest tworzony ponownie.
+
+`retry` powtarza jedno zadanie na żądanie. Uruchomienie powtarza się samo po przejściowym niepowodzeniu za pomocą parametrów `retry`, `retry_on`, `retry_codes` i `retry_delay` polecenia `run`; powtórzenia tego automatycznego ponawiania są opisane tam.
 
 Środowisko zadania jest przechowywane poza rekordem zadania, w pliku katalogu stanu czytelnym tylko dla konta silnika. Ani rekordy zadań, ani zdarzenia nie zawierają wartości środowiska.
 
@@ -82,9 +84,9 @@ jobs state: failed |> retry wait: 0s
 | `E_PROGRAM_NOT_FOUND` | Programu nie można uruchomić ponownie. | Sprawdź program i katalog roboczy. |
 | `E_SPAWN` | Programu nie można uruchomić ponownie. | Sprawdź program i katalog roboczy. |
 | `E_IO` | Zapisane środowisko i standardowe wejście zadania są niedostępne lub nieczytelne. | Uruchom polecenie ponownie za pomocą `run`. |
-| `E_TIMEOUT` | Program osiągnął `timeout` lub `idle_timeout`; `details.exec` zawiera rekord. | Podnieś limit lub powtórz z `wait: 0s`. |
-| `E_LIMIT` | Program przekroczył `max_cpu` lub `max_memory`; `details.exec` zawiera rekord. | Uruchom polecenie ponownie z wyższym limitem. |
-| `E_CANCELLED` | Wywołanie zostało anulowane w trakcie działania programu; `details.exec` zawiera rekord. | Powtórz wywołanie. |
+| `E_TIMEOUT` | Program osiągnął `timeout` lub `idle_timeout`; szczegóły podają `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` i rozmiary wyjścia. | Podnieś limit lub powtórz z `wait: 0s`. |
+| `E_LIMIT` | Program przekroczył `max_cpu` lub `max_memory`; szczegóły podają `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` i rozmiary wyjścia. | Uruchom polecenie ponownie z wyższym limitem. |
+| `E_CANCELLED` | Wywołanie zostało anulowane w trakcie działania programu; szczegóły podają `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` i rozmiary wyjścia. | Powtórz wywołanie. |
 
 ## Powiązane {#related}
 

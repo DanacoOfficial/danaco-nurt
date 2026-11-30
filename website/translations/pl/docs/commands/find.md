@@ -20,10 +20,19 @@ find <path> [<glob>] [name: value]...
 
 `find` przechodzi katalog `path` i tworzy jeden rekord `entry` dla każdego
 wpisu pasującego do `glob`, `type`, `file_type` i `fuzzy`, do głębokości
-`depth` poziomów. W odróżnieniu od `list` sam katalog główny jest kandydatem na
-głębokości 0: `find "/a" depth: 0 type: any` daje dokładnie jeden rekord, gdy
-`/a` istnieje, a w przeciwnym razie kończy się błędem `E_NOT_FOUND`. Katalog
-główny będący plikiem jest kandydatem w ten sam sposób.
+`depth` poziomów. Katalog główny będący katalogiem nie jest wynikiem, niezależnie od
+`type`; jedynym wyjątkiem jest `depth: 0`, które prosi o sam katalog główny:
+`find "/a" depth: 0 type: any` daje dokładnie jeden rekord, gdy `/a` istnieje, a w
+przeciwnym razie kończy się błędem `E_NOT_FOUND`. Katalog główny będący plikiem nie
+ma zawartości i jest kandydatem jak każdy wpis.
+
+`path` jest jednym katalogiem albo listą katalogów, jak w `find ["/a", "/b"]`.
+Katalogi są przeszukiwane w podanej kolejności: najpierw rekordy `/a`, potem
+rekordy `/b`, a w każdym katalogu w kolejności `sort`. Wpis, do którego prowadzi
+więcej niż jeden katalog, na przykład gdy jeden katalog leży wewnątrz drugiego
+albo jest zapisany dwa razy, jest zgłaszany raz, przy pierwszym wystąpieniu.
+`limit` nie jest parametrem `find`: jest opcją wywołania, która ustala liczbę
+rekordów na stronę, a `|> first N` zachowuje pierwsze rekordy wewnątrz programu.
 
 Wzorce `glob` są dopasowywane do ścieżki względnej wobec `path`, z separatorami
 `/` w każdym systemie. `*`, `?` i `[...]` nie pasują do `/`; `**` pasuje do
@@ -36,6 +45,17 @@ uwzględniają wielkość liter, chyba że `case_sensitive: false`.
 (NFC). Nazwa zapisana w postaci rozłożonej, jak na woluminach macOS, pasuje do
 wzorca zapisanego w postaci złożonej, a wzorzec w postaci rozłożonej pasuje do
 nazwy złożonej.
+
+Zawartość katalogów kontroli wersji (`.git`, `.hg`, `.svn`) jest domyślnie
+pomijana: taki katalog może być wynikiem, na przykład z `type: directory`, ale
+wpisy pod nim już nie, więc `find "/a" glob: "**/*"` nie wyświetla obiektów i opisów
+repozytorium. `vcs: true` przechodzi je jak każdy inny katalog. `hidden` rozstrzyga,
+czy nazwy zaczynające się od kropki, w tym `.git`, są w ogóle dostarczane
+(`hidden: false` ukrywa także sam katalog), a `exclude_preset: [vcs]` usuwa także
+sam katalog, również z `vcs: true`. Katalog podany jako `path`, jak w
+`find "/a/.git"`, jest przeszukiwany jak każdy inny. Widok `sizes` sumuje każdy
+plik, także pliki pod katalogami kontroli wersji, i wymienia te same wpisy co
+widok płaski.
 
 Wpisy są wykluczane przed dopasowaniem, a wykluczony katalog nie jest
 otwierany, więc `!pattern` nie może przywrócić wpisu poniżej wykluczonego
@@ -134,8 +154,8 @@ dowiązanie według jego celu. Dowiązanie prowadzące z powrotem do katalogu,
 który jest właśnie przechodzony, jest rekordem, ale nie jest otwierane; wpis
 uwagi `link_loop_skipped` podaje liczbę takich dowiązań.
 
-Rekordy zawierają `depth` (0 dla katalogu głównego) i `relative` (`.` dla
-katalogu głównego). Ścieżka, która nie jest poprawnym Unicode, jest pokazywana
+Rekordy zawierają `depth` (0 dla katalogu głównego z `depth: 0`) i `relative`
+(`.` dla katalogu głównego). Ścieżka, która nie jest poprawnym Unicode, jest pokazywana
 z U+FFFD w `path`, `parent` i `relative` oraz zawiera natywne bajty w
 `raw_path`, `raw_parent` i `raw_relative`, jak w `list`; kolejny etap odczytuje
 wpis z `raw_path`. Widok tekstowy listy zawierającej tylko część wpisów drzewa
@@ -152,12 +172,13 @@ tego, czy pasują do `glob`, `type` lub `depth`.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `path` | `path` | wymagany | Katalog do przeszukania. |
+| `path` | `list<path>` | wymagany | Katalog lub katalogi do przeszukania, w podanej kolejności. |
 | `glob` | `glob \| list<glob>` | `"**"` | Wzorce nazw względem katalogu. |
 | `type` | `enum(file\|directory\|link\|any)` | `file` | Rodzaj wpisów do wyszukania. |
 | `depth` | `int` | bez limitu | Maksymalna liczba poziomów katalogów, w które się schodzi. |
 | `hidden` | `bool` | `true` | Uwzględnia ukryte wpisy. |
 | `follow_links` | `bool` | `false` | Schodzi do katalogów wskazywanych przez dowiązania. |
+| `vcs` | `bool` | `false` | Schodzi do katalogów kontroli wersji (.git, .hg, .svn). |
 | `gitignore` | `bool` | `false` | Stosuje reguły plików .gitignore. |
 | `exclude` | `list<glob>` | `[]` | Wzorce do wykluczenia, w składni gitignore; początkowy ! przywraca dopasowanie. |
 | `exclude_preset` | `list<enum(vcs\|deps\|build\|cache)>` | `[]` | Zdefiniowane wykluczenia: kontrola wersji, zależności, wyniki budowania, pamięci podręczne. |
@@ -258,6 +279,7 @@ matched 1480  shown 50  more: next
 | `E_INVALID_VALUE` | wzorzec `glob` lub `exclude` jest nieprawidłowy albo `depth` jest ujemne | Popraw wzorzec pokazany w `found`. |
 | `E_UNKNOWN_VALUE` | nieznany typ pliku, zestaw wykluczeń lub wartość wyliczenia | Użyj jednej z wartości wymienionych w `expected`. |
 | `E_MISSING_PARAM` | `sort: rank` bez `fuzzy` | Podaj `fuzzy` albo posortuj według innego klucza. |
+| `E_UNKNOWN_PARAM` | `limit` zapisane jako parametr `find` | Podaj `limit` jako opcję wywołania albo zakończ program przez `\|> first N`; błąd zawiera program bez `limit`. |
 | `E_LIMIT` | wynik przekracza limit rekordów | Zawęź go za pomocą `glob`, `depth` lub `exclude`. |
 
 ## Powiązane {#related}
