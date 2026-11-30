@@ -474,6 +474,20 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program with the text written at `span` in the stage being
+    /// bound, at the top of an argument or inside a list or a map, replaced
+    /// by the bare word `value`, printed in variant A; `None` inside a
+    /// sub-pipeline or when no text has that span.
+    pub(crate) fn program_unquoting(&self, span: Option<Span>, value: &str) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            stage
+                .args
+                .iter_mut()
+                .any(|arg| unquote(&mut arg.value, span, value))
+        })
+    }
+
     /// Prints the program after `edit` changed the stage being bound; `edit`
     /// returns `false` when it changed nothing.
     fn program_edited(&self, edit: impl FnOnce(&mut Stage) -> bool) -> Option<String> {
@@ -499,6 +513,25 @@ impl<'a> Binder<'a> {
         try_print(&document, SyntaxVariant::A)
             .ok()
             .map(|text| text.trim_end().to_owned())
+    }
+}
+
+/// Replaces the text written at `span` in `expr` by the bare word `value`;
+/// `false` when `expr` holds no text with that span.
+fn unquote(expr: &mut Expr, span: Span, value: &str) -> bool {
+    match expr {
+        Expr::Text { span: written, .. } if *written == Some(span) => {
+            *expr = Expr::Ident {
+                v: value.to_owned(),
+                span: None,
+            };
+            true
+        }
+        Expr::List { items, .. } => items.iter_mut().any(|item| unquote(item, span, value)),
+        Expr::Map { entries, .. } => entries
+            .iter_mut()
+            .any(|entry| unquote(&mut entry.v, span, value)),
+        _ => false,
     }
 }
 
