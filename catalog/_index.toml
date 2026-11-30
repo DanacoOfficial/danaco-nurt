@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 179
+total = 180
 
 [[file]]
 name = "core"
@@ -46,7 +46,7 @@ commands = 10
 name = "git"
 file = "git.toml"
 summary = "Git repositories."
-commands = 22
+commands = 23
 
 [[file]]
 name = "archive"
