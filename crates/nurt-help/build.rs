@@ -11,11 +11,13 @@
 
 //! Build script of the help crate.
 //!
-//! It lists the command pages (`docs/commands`) and the guides (`docs/guides`)
+//! It lists the command pages (`docs/commands`), their Polish translations
+//! (`website/translations/pl/docs/commands`) and the guides (`docs/guides`)
 //! of the repository and writes `embedded_docs.rs`, which embeds each file
-//! with `include_str!`, so that `help` can show examples and guides without
-//! reading files at run time. Files whose name starts with `_` and
-//! `README.md` are not documentation pages.
+//! with `include_str!`, so that `help` can show examples, guides and the
+//! Polish descriptions of the commands without reading files at run time.
+//! Files whose name starts with `_` and `README.md` are not documentation
+//! pages.
 //!
 //! The documentation lies outside the crate directory, so the crate builds
 //! inside the repository only. That is intended: the workspace has
@@ -30,7 +32,11 @@ use std::path::{Path, PathBuf};
 
 /// Directories of the documentation, relative to the root of the repository,
 /// with the name of the constant that holds their files.
-const SOURCES: [(&str, &str); 2] = [("docs/commands", "PAGES"), ("docs/guides", "GUIDES")];
+const SOURCES: [(&str, &str); 3] = [
+    ("docs/commands", "PAGES"),
+    ("website/translations/pl/docs/commands", "PAGES_PL"),
+    ("docs/guides", "GUIDES"),
+];
 
 /// Name of the generated file.
 const OUTPUT: &str = "embedded_docs.rs";

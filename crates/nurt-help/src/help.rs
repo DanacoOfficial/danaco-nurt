@@ -27,6 +27,7 @@ pub use crate::errors::help_reference;
 use crate::errors::{NOTES, error_note};
 use crate::lookup;
 use crate::signature::{self, named_label, named_params, positional_label, value_hint};
+use crate::summaries;
 use crate::text::{self, Labels};
 use crate::variant::{self, Variant};
 
@@ -250,24 +251,33 @@ pub const COMMANDS_TOPIC: &str = "commands";
 
 /// Returns `true` when the whole answer for the subject can be written in
 /// Polish: the overview, the syntax, the corrections and the parts of the
-/// syntax, whose texts and labels exist in Polish. The descriptions of
-/// commands and groups, the guides, the error notes, the list of commands and
-/// the search results quote English texts of the catalog and of the
+/// syntax, whose texts and labels exist in Polish, and a command, a group and
+/// the list of commands, whose one-sentence descriptions exist in Polish (the
+/// Polish translations of the command pages, and [`crate::summaries`]). The
+/// guides, the error notes and the search results quote English texts of the
 /// documentation, so their answers are English throughout.
 fn has_polish_text(subject: &Subject<'_>) -> bool {
     matches!(
         subject,
-        Subject::Overview | Subject::Syntax | Subject::Corrections | Subject::Part(_)
+        Subject::Overview
+            | Subject::Syntax
+            | Subject::Corrections
+            | Subject::Part(_)
+            | Subject::Command(_)
+            | Subject::Group(_)
+            | Subject::Commands
     )
 }
 
 /// Answers a help question.
 ///
 /// One answer is written in one language. With [`Language::Pl`] the overview,
-/// the syntax, the corrections and the parts of the syntax are Polish
-/// throughout; any other topic has no complete Polish text and is answered in
-/// English throughout, labels and headings included, after one Polish line
-/// that says so (the members `language` and `notice` in the JSON document).
+/// the syntax, the corrections, the parts of the syntax, a command, a group
+/// and the list of commands are Polish throughout (the names of commands,
+/// parameters and values, the codes and the example programs stay English);
+/// any other topic has no complete Polish text and is answered in English
+/// throughout, labels and headings included, after one Polish line that says
+/// so (the members `language` and `notice` in the JSON document).
 ///
 /// # Errors
 ///
@@ -298,7 +308,16 @@ pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
     let labels = text::labels(language);
     let (mut text, mut document) = match subject {
         Subject::Overview => overview(catalog, language, query.variant, labels)?,
-        Subject::Command(spec) => command(catalog, spec, query.examples, query.variant, labels)?,
+        Subject::Command(spec) => command(
+            catalog,
+            spec,
+            Rendering {
+                examples: query.examples,
+                variant: query.variant,
+                language,
+            },
+            labels,
+        )?,
         Subject::Group(name) => group(catalog, name, language, query.variant)?,
         Subject::Error(code) => error_topic(code, labels),
         Subject::Skill(guide) => skill(catalog, guide, query.variant)?,
@@ -308,7 +327,7 @@ pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
             "corrections",
             text::corrections(language).join("\n"),
         ),
-        Subject::Commands => command_list(catalog, labels),
+        Subject::Commands => command_list(catalog, labels, language),
         Subject::Part(name) => plain(
             "topic",
             name,
@@ -486,20 +505,24 @@ fn plain(kind: &str, name: &str, text: String) -> (String, Value) {
 
 /// The topic `commands`: every command of the catalog under its group, with
 /// its summary.
-fn command_list(catalog: &Catalog, labels: &Labels) -> (String, Value) {
+fn command_list(catalog: &Catalog, labels: &Labels, language: Language) -> (String, Value) {
     let mut lines = vec![labels.command_list.to_owned()];
     let mut groups = Vec::new();
     for file in catalog.groups() {
         lines.push(format!("{} ({})", file.group, file.commands.len()));
-        lines.extend(
-            file.commands
-                .iter()
-                .map(|command| format!("  {} — {}", command.name, command.summary)),
-        );
+        lines.extend(file.commands.iter().map(|command| {
+            format!(
+                "  {} — {}",
+                command.name,
+                catalog.summary(command, language)
+            )
+        }));
         let commands: Vec<Value> = file
             .commands
             .iter()
-            .map(|command| json!({ "name": command.name, "summary": command.summary }))
+            .map(|command| {
+                json!({ "name": command.name, "summary": catalog.summary(command, language) })
+            })
             .collect();
         groups.push(json!({ "name": file.group, "commands": commands }));
     }
@@ -585,16 +608,71 @@ fn parameter_items(spec: &StageSpec) -> Vec<String> {
         .collect()
 }
 
+/// How the page of a command is written: how many examples it shows, in which
+/// syntax variant and in which language.
+#[derive(Debug, Clone, Copy)]
+struct Rendering {
+    examples: usize,
+    variant: Variant,
+    language: Language,
+}
+
+/// Usage lines of a command with the summaries of the command and of its
+/// forms in a language.
+fn usages_in(catalog: &Catalog, spec: &StageSpec, language: Language) -> Vec<signature::Usage> {
+    let mut usages = signature::usages(spec);
+    for usage in &mut usages {
+        let summary = if usage.form.is_empty() {
+            catalog.summary(spec, language)
+        } else {
+            summaries::form(&spec.name, &usage.form, &usage.summary, language)
+        };
+        usage.summary = summary.to_owned();
+    }
+    usages
+}
+
+/// Codes of the errors that a command page lists, with their meanings: those
+/// of the Polish translation of the page for Polish, when it lists any, and
+/// those of the page otherwise.
+fn page_errors<'a>(
+    catalog: &'a Catalog,
+    command: &str,
+    language: Language,
+) -> Vec<(&'a str, &'a str)> {
+    let polish = catalog
+        .docs()
+        .polish_page(command)
+        .filter(|page| language == Language::Pl && !page.errors.is_empty());
+    polish
+        .or_else(|| catalog.docs().page(command))
+        .map(|page| {
+            page.errors
+                .iter()
+                .map(|note| (note.code.as_str(), note.meaning.as_str()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn command(
     catalog: &Catalog,
     spec: &StageSpec,
-    examples: usize,
-    variant: Variant,
+    rendering: Rendering,
     labels: &Labels,
 ) -> Result<(String, Value), Error> {
+    let Rendering {
+        examples,
+        variant,
+        language,
+    } = rendering;
     let page = catalog.docs().page(&spec.name);
-    let usages = signature::usages(spec);
-    let mut lines = vec![format!("{} — {}", spec.name, spec.summary)];
+    let usages = usages_in(catalog, spec, language);
+    let mut lines = vec![format!(
+        "{} — {}",
+        spec.name,
+        catalog.summary(spec, language)
+    )];
     for usage in &usages {
         if usage.form.is_empty() {
             lines.push(format!("  {}", usage.text));
@@ -619,7 +697,7 @@ fn command(
     lines.push(format!(
         "  {} {}",
         labels.effect,
-        signature::effect_text(spec)
+        signature::effect_text_in(spec, language)
     ));
     let shown: Vec<String> = page
         .map(|page| {
@@ -637,14 +715,7 @@ fn command(
             lines.push(format!("  {}", program.replace('\n', "\n  ")));
         }
     }
-    let errors: Vec<(&str, &str)> = page
-        .map(|page| {
-            page.errors
-                .iter()
-                .map(|note| (note.code.as_str(), note.meaning.as_str()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let errors = page_errors(catalog, &spec.name, language);
     if !errors.is_empty() {
         let items: Vec<String> = errors
             .iter()
@@ -658,17 +729,39 @@ fn command(
     if !related.is_empty() {
         lines.push(format!("{} {}", labels.related, related.join(", ")));
     }
-    let document = command_document(spec, &usages, &shown, &errors, &related);
+    let document = command_document(catalog, spec, rendering, &usages, &shown, &errors, &related);
     Ok((lines.join("\n"), document))
 }
 
+/// Description of a parameter in a language: the description of the Polish
+/// translation of the page for Polish when the page has a row for the
+/// parameter, and the summary of the catalog otherwise.
+fn param_summary<'a>(
+    catalog: &'a Catalog,
+    command: &str,
+    param: &'a nurt_contracts::spec::ParamSpec,
+    language: Language,
+) -> &'a str {
+    if language != Language::Pl {
+        return &param.summary;
+    }
+    catalog
+        .docs()
+        .polish_page(command)
+        .and_then(|page| page.parameters.iter().find(|row| row.name == param.name))
+        .map_or(param.summary.as_str(), |row| row.description.as_str())
+}
+
 fn command_document(
+    catalog: &Catalog,
     spec: &StageSpec,
+    rendering: Rendering,
     usages: &[signature::Usage],
     examples: &[String],
     errors: &[(&str, &str)],
     related: &[&str],
 ) -> Value {
+    let language = rendering.language;
     let params: Vec<Value> = spec
         .params
         .iter()
@@ -680,19 +773,19 @@ fn command_document(
                 "required": param.required,
                 "default": param.default.as_ref().map(|value| value.as_str().to_owned()),
                 "values": param.values,
-                "summary": param.summary,
+                "summary": param_summary(catalog, &spec.name, param, language),
             })
         })
         .collect();
     json!({
         "command": spec.name,
         "group": spec.group,
-        "summary": spec.summary,
+        "summary": catalog.summary(spec, language),
         "usage": usages.iter().map(|usage| usage.text.clone()).collect::<Vec<_>>(),
         "params": params,
         "input": spec.input.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "output": spec.output.iter().map(ToString::to_string).collect::<Vec<_>>(),
-        "effect": signature::effect_text(spec),
+        "effect": signature::effect_text_in(spec, language),
         "examples": examples,
         "errors": errors
             .iter()
@@ -721,7 +814,9 @@ fn group(
         .map(|file| {
             file.commands
                 .iter()
-                .map(|command| json!({ "name": command.name, "summary": command.summary }))
+                .map(|command| {
+                    json!({ "name": command.name, "summary": catalog.summary(command, language) })
+                })
                 .collect()
         })
         .unwrap_or_default();
