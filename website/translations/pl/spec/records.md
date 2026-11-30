@@ -448,6 +448,7 @@ Zmiana jednego pliku w ramach skutku.
 | `removed` | int | nie | Usunięte wiersze. |
 | `replacements` | int | nie | Wykonane zamiany. |
 | `rows_changed` | int | nie | Wiersze wstawione, zaktualizowane lub usunięte przez instrukcje SQL. |
+| `operations` | int | nie | Operacje dziennika sesji, które zmieniły plik; występuje tylko w wyniku `session.changes`. |
 | `flags` | list<text> | nie | Uwagi o zmianie, na przykład `crlf_preserved`. |
 | `similarity` | int | nie | Podobieństwo przy zmianie nazwy w procentach. |
 | `encoding_before` | text | nie | Kodowanie przed zmianą. |
@@ -1130,6 +1131,8 @@ Skutek operacji na repozytorium.
 | `checkpoint` | text | nie | Punkt kontrolny utworzony przez operację. |
 | `checkpoint_before` | text | nie | Punkt kontrolny zapisany przed przywróceniem lub przełączeniem. |
 | `state_token` | text | nie | Skrót stanu repozytorium dla parametru `expect_state` późniejszego wywołania. |
+| `next_step` | text | nie | Polecenie, które kontynuuje pracę po tej operacji. |
+| `conflicts_left` | int | nie | Liczba ścieżek, które po operacji nadal mają konflikty. |
 
 #### GitCounts {#gitcounts}
 
@@ -1533,6 +1536,18 @@ Konflikt pozostawiony przez scalenie.
 | `base` | text | nie | Identyfikator obiektu bazowego. |
 | `ours` | text | nie | Identyfikator obiektu bieżącej strony. |
 | `theirs` | text | nie | Identyfikator obiektu drugiej strony. |
+| `hunks` | list<object [`GitConflictHunk`](#gitconflicthunk)> | nie | Fragmenty pliku w konflikcie wraz z ich stronami; występują, gdy `git.resolve` wymienia plik, którego znaczniki konfliktu da się odczytać. |
+
+#### GitConflictHunk {#gitconflicthunk}
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `number` | int | tak | Numer fragmentu wśród konfliktów pliku, od 1. |
+| `start` | int | tak | Wiersz znacznika otwierającego, od 1. |
+| `end` | int | tak | Wiersz znacznika zamykającego, od 1. |
+| `ours` | text | tak | Zawartość bieżącej strony. |
+| `theirs` | text | tak | Zawartość drugiej strony. |
+| `base` | text | nie | Zawartość wspólnego przodka; występuje, gdy znaczniki ją zawierają. |
 
 ### git_trash_entry {#gittrashentry}
 

@@ -21,7 +21,9 @@ Dziennik zapisuje każdą operację zmieniającą pliki wraz z poprzednią zawar
 | Polecenie | Funkcja |
 |---|---|
 | `history` | wypisuje operacje; filtruje według stanu, ścieżki i zakresu |
-| `undo` | cofa jedną operację, operacje od wskazanego punktu albo zmiany podanych plików |
+| `undo` | cofa jedną operację, operacje od wskazanego punktu, operacje sesji lub zadania albo zmiany podanych plików |
+| `session.changes` | wypisuje pliki zmienione przez sesję, z dodanymi i usuniętymi wierszami i jedną różnicą na plik |
+| `session.mark` | nazywa punkt dziennika, tak aby operacje po nim tworzyły zadanie |
 | `redo` | stosuje ponownie cofniętą operację |
 | `journal.status` | pokazuje, czy dziennik jest włączony i co zawiera |
 | `journal.space` | pokazuje wolne miejsce i miejsce zajmowane przez dziennik |
@@ -53,6 +55,24 @@ undo 18 on_conflict: include_later
 ## Retencja {#retention}
 
 Wartości domyślne zachowują ostatnie 30 operacji oraz operacje z ostatnich 30 minut. Klucze `journal.max_ops`, `journal.max_age` i `journal.max_size` zmieniają limity; zobacz [Konfiguracja](configuration.md). Operacja, której poprzednia zawartość nie została zachowana, jest zgłaszana jako `irreversible` wraz z przyczyną.
+
+Limity kroków i wieku dotyczą operacji sesji, która się zakończyła. Sesja się zakończyła, gdy przez `journal.session_idle` (domyślnie 4 godziny) nie wykonała żadnej operacji; do tego czasu wszystkie jej operacje pozostają możliwe do cofnięcia, niezależnie od liczby i wieku. Budżet rozmiaru i potrzeba wolnego miejsca dotyczą każdej operacji: gdy wolumin potrzebuje miejsca, dziennik zwalnia zawartość jak dotąd, nigdy nie odrzuca operacji i zgłasza ją jako `irreversible`.
+
+## Sesja i zadanie {#a-session-and-a-task}
+
+`session.changes` wypisuje w jednym wywołaniu to, co zmieniła bieżąca sesja, `session.mark` nazywa początek zadania, a `undo session: true` lub `undo since: "name"` odwraca całą sesję lub zadanie jako jedną operację, którą `redo` może przywrócić. `undo` z `preview: true` wypisuje najpierw, które pliki wrócą do jakiego stanu, których operacji nie można przywrócić i dlaczego oraz które pliki zmieniły się po sesji.
+
+```nurt example
+session.mark "refactor-config"
+```
+
+```nurt example
+session.changes since: "refactor-config" diff: true
+```
+
+```nurt example
+undo since: "refactor-config" preview: true
+```
 
 ## Gdy dziennik nie może zachować poprzedniej zawartości {#when-the-journal-cannot-keep-the-previous-content}
 

@@ -35,6 +35,15 @@ Wpis wygasa, gdy przekroczony zostanie dowolny z trzech limitów:
 przypadku chronione: dziennik nigdy nie przechowuje danych poniżej rezerwy
 miejsca woluminu.
 
+Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
+zakończyła: sesja się zakończyła, gdy przez `journal.session_idle` (domyślnie 4
+godziny) nie wykonała żadnej operacji, a do tego czasu wszystkie jej wpisy
+pozostają możliwe do cofnięcia niezależnie od liczby i wieku, także po obniżeniu
+`steps` lub `age`. Budżet rozmiaru i potrzeba wolnego miejsca dotyczą każdego
+wpisu, więc brak miejsca nadal zwalnia zawartość, nigdy nie odrzuca operacji i
+jest zgłaszany zwykłym znacznikiem `irreversible`. Wpisy bez sesji nie należą do
+żadnej sesji i wygasają według limitów.
+
 Każdy limit jest rozstrzygany osobno z siedmiu poziomów, w rosnącej kolejności
 pierwszeństwa: wartości domyślne wbudowane, plik systemowy, plik użytkownika,
 plik projektu `.nurt.toml` (tylko dla zaufanego projektu), plik wskazany przez

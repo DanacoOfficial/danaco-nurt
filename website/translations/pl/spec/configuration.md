@@ -30,7 +30,10 @@ każdy klucz jest opcjonalny: pusty plik jest konfiguracją wbudowaną.
 | macOS | `/Library/Application Support/Nurt/nurt.toml` | `~/Library/Application Support/Nurt/nurt.toml` | `~/Library/Application Support/Nurt/` |
 | Windows | `%PROGRAMDATA%\Nurt\nurt.toml` | `%APPDATA%\Nurt\nurt.toml` | `%LOCALAPPDATA%\Nurt\` |
 
-Plik projektu nazywa się `.nurt.toml` i leży w katalogu projektu. Zmienna
+Plik projektu nazywa się `.nurt.toml` i leży w katalogu projektu. Receptury
+zapisane poleceniem `recipe` nie są konfiguracją: są przechowywane w
+`recipes.toml` w katalogu pliku użytkownika oraz w `.nurt.recipes.toml`
+projektu, w formacie z [`recipes.md`](recipes.md). Zmienna
 `NURT_CONFIG` wskazuje jeszcze jeden plik. Aplikacja osadzająca bibliotekę może
 przekazać konfigurację w JSON przy otwieraniu silnika (`nurt_engine_open`); jest
 ona stosowana na poziomie pliku `NURT_CONFIG`, po tym pliku.
@@ -236,6 +239,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `journal.floor.max_ops` | limit kroków | brak | najniższy limit kroków (sekcja 4) |
 | `journal.floor.max_age` | limit wieku | brak | najniższy limit wieku (sekcja 4) |
 | `journal.pin_max_age` | czas trwania | `24h` | domyślny czas trwania `journal.pin` |
+| `journal.session_idle` | czas trwania | `4h` | czas bez operacji, po którym sesja jest uznawana za zakończoną; wpisy sesji, która się nie zakończyła, są wyłączone spod `journal.max_ops` i `journal.max_age` |
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | zachowywanie nadpisywanych plików |
 | `journal.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
 | `journal.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |

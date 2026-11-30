@@ -327,6 +327,7 @@ woluminy są wymieniane raz na strumieniu błędów pierwszego wywołania proces
 | `op` | jeden wpis, w całości | zakres `op` |
 | `to { after, all_sessions }` | wszystkie dostępne wpisy nowsze niż `after`, od najnowszego, jako jedna transakcja; inne sesje są pomijane i raportowane, chyba że `all_sessions` | zakres `to` |
 | `file { path, since }` | najnowsze wpisy, które dotknęły jednego pliku, tylko dla tego pliku; wpisy źródłowe stają się `partial` | zakres `file` |
+| `to { after: 0, all_sessions: false }` | cała sesja: polecenie `undo session: true` oraz `undo since:` z numerem lub znacznikiem, który nadaje `after` numer znacznika | zakres `to` |
 | `paths { op, paths }` | wybrane elementy jednego wpisu; wpis pozostaje `partial`, dopóki wszystkie elementy nie zostaną cofnięte | zakres `paths` |
 
 Kontrola konfliktów porównuje bieżący skrót każdego elementu ze skrótem
@@ -459,6 +460,44 @@ rozmiar) albo gdy użytkownik potrzebuje miejsca. Limity są oceniane względem
 bieżącej konfiguracji: obniżenie limitu wygasza wpisy natychmiast, podniesienie
 nigdy nie przywraca wygasłych wpisów. Operacja zbiorcza wygasa w całości; tylko
 odzyskiwanie miejsca może zwolnić część wpisu, który wtedy staje się `partial`.
+
+Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
+zakończyła. Sesja się zakończyła, gdy najnowszy wpis sesji jest starszy niż
+`journal.session_idle` (czas ścienny zatwierdzenia; domyślnie 4 godziny, `0s`
+kończy sesję natychmiast). Wpisy bez sesji nie należą do żadnej sesji. Budżet
+rozmiaru, budżet dla wszystkich woluminów i potrzeba wolnego miejsca dotyczą
+każdego wpisu, więc reguła, że wolne miejsce dla użytkownika ma priorytet, a dziennik
+nigdy nie odrzuca operacji, pozostaje bez zmian: zawartość zwolniona dla miejsca
+sprawia, że wpis staje się `partial`, a alarm jest ten sam.
+
+### 10.1 Sesje: znaczniki, zmiany i podgląd cofnięcia {#101-sessions-marks-changes-and-the-preview-of-an-undo}
+
+Znacznik (`session.mark`) nazywa punkt dziennika sesji: zapisuje numer
+najnowszego wpisu konta w chwili ustawienia. Znaczniki nie mają numeru i nie są
+wpisami; są przechowywane dla sesji w katalogu stanu (`session-marks/<hash>.json`,
+wersja 1, usuwane po `session.ttl` bez zmiany) i odczytywane przez
+`JournalStore::session_marks`.
+
+`JournalStore::session_changes` oblicza z wpisów jednej sesji zmianę netto każdego
+pliku: stan sprzed najstarszego wpisu, który dotknął pliku (jego zachowana
+zawartość, gdy została zachowana), względem stanu znalezionego teraz. Plik
+zmieniony z powrotem nie jest wymieniany; przeniesiony plik jest wymieniony raz ze
+swoim źródłem; plik, którego bieżący stan różni się od stanu pozostawionego przez
+ostatni wpis sesji, jest oznaczony `external`. Wymienia według ścieżki, liczy wpisy
+według numeru i nigdy według czasu.
+
+`JournalStore::session_reasons` czyta zapisany program każdego wpisu sesji i zwraca
+to, co on stwierdza: `label` i `description` polecenia `run` oraz komunikat
+`git.commit`. Nic nie jest wnioskowane. `session.summary` składa swój tekst ze
+zmian netto, znaczników i tych przyczyn; polecenie należy do grupy `journal`
+katalogu i jest implementowane przez skrzynkę `nurt-code`, ponieważ porównanie
+symboli jest usługą tej skrzynki.
+
+`JournalStore::undo_preview` wybiera wpisy dokładnie tak jak `undo` i zwraca to, co
+cofnięcie by zrobiło, bez zapisu: elementy wraz ze stanem, do którego wracają,
+elementy, których nie można przywrócić (zwolnione dla miejsca, nigdy nieprzechowane),
+różnice kontroli cofnięcia jako listę zamiast błędu, pominięte wpisy innych sesji
+oraz wygasłe wpisy zakresu. Nie zużywa numeru.
 
 Stan retencji (liczba wpisów, przechowywane bajty, najstarszy wpis, obowiązujące
 limity i ich źródła) jest raportowany wyłącznie przez `journal.status`

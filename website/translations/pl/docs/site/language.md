@@ -92,6 +92,26 @@ steps {
 }
 ```
 
+### Zmiana, sprawdzenie, cofnięcie w jednym wywołaniu {#change-check-undo-in-one-call}
+
+`verify`, które kończy blok, sprawdza wszystkie kroki: zmień wiele plików, sprawdź wynik i wycofaj wszystko, gdy sprawdzenie zawiedzie, w jednym wywołaniu i jednym wpisie dziennika. Bez `check` sprawdzeniem jest `project.check` projektu zmienionych plików. Sprawdzenie `incomplete`, w którym brakuje narzędzia albo nie uruchomiono testów, nie jest zaliczeniem i wycofuje zmianę; `allow_incomplete: true` je przyjmuje.
+
+```nurt example
+steps {
+    replace /oldName\(/ "newName(" in: ["/home/user/app/src/main.go", "/home/user/app/src/util.go"]
+    write "/home/user/app/VERSION" text: "1.4.0" mode: overwrite
+    verify
+}
+```
+
+Gdy sprawdzenie przechodzi, wynikiem jest jeden wiersz z liczbą plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu dziennika. `undo <op>` odwraca wtedy wszystkie pliki bloku. Gdy sprawdzenie zawodzi, żaden plik nie jest zmieniony, a błąd `E_ROLLED_BACK` niesie przyczynę (diagnostyki sprawdzenia jako `file:line:column  code  message`, nieudane testy) i różnicę wycofanych zmian, więc zmiany nie trzeba odtwarzać. Błąd w kroku wycofuje wykonane już kroki i wskazuje krok. Podgląd planuje każdy krok, nie uruchamia sprawdzenia i niczego nie zapisuje. Skrypt z kilku potoków, który kończy się `verify`, jest tym samym blokiem, bez `steps`.
+
+```nurt example
+write "/home/user/app/a.txt" text: "alpha" mode: overwrite
+write "/home/user/app/b.txt" text: "beta" mode: overwrite
+verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
+```
+
 ## Funkcje {#functions}
 
 `define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64).
@@ -117,6 +137,10 @@ params {
 find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry
 ```
 
+## Zapisane programy {#saved-programs}
+
+Program, który jest pisany wielokrotnie, jest przechowywany pod nazwą przez `recipe save "name" program: "…"` i uruchamiany przez `recipe run "name"`. Receptura projektu jest przechowywana w pliku `.nurt.recipes.toml` projektu, przeznaczonym dla repozytorium, a receptura konta w `recipes.toml` w katalogu konfiguracji konta; projekt jest przeszukiwany najpierw. Receptura jest całym programem wywołania: jest korygowana, wiązana, planowana, zatwierdzana, zapisywana w dzienniku i ograniczana dokładnie tak jak program, który zawiera, a wynik ma przed sobą jeden wiersz nazywający recepturę. Receptura, która zaczyna się od `params { … }`, przyjmuje wartości z `with: {name: value}`; wartości są wiązane z zadeklarowanymi typami i nigdy nie są dołączane do tekstu programu. Receptura, która uruchamia samą siebie, bezpośrednio lub przez inne receptury, jest odrzucana. Polecenie jest opisane na swojej [stronie](../commands/recipe.md), a pliki w [specyfikacji](../../spec/recipes.md).
+
 ## Reguły każdej konstrukcji {#rules-of-every-construct}
 
 Konstrukcja jest jednym wpisem dziennika: jedno `undo` odwraca ją w całości. Działa na zasadzie wszystko albo nic: gdy część się nie powiedzie, dotychczas wprowadzone zmiany są wycofywane, a części, których nie można wycofać (uruchomienie programu, restart), są wymieniane przed zmianą i wskazywane w błędzie. `preview` oblicza wybraną gałąź, iteracje i każdy skutek bez zmiany. Typy, nazwy i liczba argumentów są sprawdzane przed jakimkolwiek skutkiem, a konstrukcje są częścią drzewa składni: żaden tekst nie jest obliczany.
@@ -137,7 +161,7 @@ Błąd ma stały kod, taki jak `E_UNKNOWN_PARAM`, komunikat oraz, gdy są znane,
 
 Każda odmowa zawiera `fix`, czyli kompletny program do ponownego wysłania, albo listę `expected` przyjmowanych wartości, aby nie było potrzebne drugie wywołanie, by dowiedzieć się, jak kontynuować. Cel, który istnieje, otrzymuje program z `mode: overwrite` lub `mode: append`; brakujący katalog nadrzędny otrzymuje `parents: true`; brakująca nazwa otrzymuje najbliższą nazwę z jej katalogu; brakująca wartość wyliczenia otrzymuje wartość najbezpieczniejszą; opcja wywołania zapisana wewnątrz programu (`limit:`, `save_to:`) otrzymuje program bez niej; a pole, które ma tylko inna postać rekordów (`subject` w `git.show`), otrzymuje program z parametrem wybierającym tę postać (`hunks: false`).
 
-Program zmieniający, który pozostawia wartości domyślnej parametr decydujący o skutku, zgłasza to w tekście jako `defaulted mode=create`.
+Program zmieniający, który pozostawia wartości domyślnej parametr decydujący o skutku, zgłasza to w tekście jako `defaulted mode=auto`.
 
 ## Wybór konstrukcji {#choosing-a-construct}
 
@@ -145,6 +169,7 @@ Program zmieniający, który pozostawia wartości domyślnej parametr decydując
 |---|---|---|
 | jedna zmiana | potok z jednym etapem zmieniającym na końcu | jeden wpis |
 | kilka zmian, które stoją lub upadają razem | `steps { … }` | jeden wpis, wszystko albo nic |
+| kilka zmian sprawdzanych jako całość | `steps { … verify … }` albo skrypt kończący się `verify` | jeden wpis; nieudane sprawdzenie lub nieudany krok wycofuje wszystko |
 | zmiana zależna od znalezionego stanu | `when … otherwise …` | jeden wpis z wybraną gałęzią |
 | ta sama zmiana dla wielu rekordów | `each … as name { … }` | jeden wpis; `atomic: false` zachowuje ukończone iteracje |
 | oczekiwanie na stan lub powtarzanie do limitu | `repeat until:` lub `while`, z `limit` | jeden wpis; limit kończy się `E_LIMIT` w `repeat` |
