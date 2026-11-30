@@ -1042,6 +1042,14 @@ mod jobs_states {
             .run(&ctx, request(dir.path(), 0, 0, 0), Some(Duration::ZERO))
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::Unsupported);
+        let error = host
+            .run(
+                &ctx,
+                request(dir.path(), 0, 0, 0),
+                Some(crate::jobs::START_CONFIRMATION),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::Unsupported);
         let outcome = host
             .run(
                 &ctx,
@@ -1197,6 +1205,7 @@ mod jobs_jobs_views {
 }
 
 mod jobs_wait {
+    use super::super::START_CONFIRMATION;
     use super::*;
 
     #[test]
@@ -1251,6 +1260,54 @@ mod jobs_wait {
             job_file(dir.path(), &job.id).result.unwrap().0.job,
             Some(job.id.clone())
         );
+    }
+
+    #[test]
+    fn a_run_that_fails_at_its_start_is_finished_when_the_call_returns() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let outcome = run(
+            &ctx,
+            &components,
+            request(dir.path(), 0, 4, 0),
+            Some(START_CONFIRMATION),
+        )
+        .unwrap();
+        let RunWait::Finished(result) = outcome else {
+            panic!("a run that ended at its start was reported as running");
+        };
+        assert_eq!(result.end.exit_code, Some(4));
+        let (failed, _) = read_jobs(
+            &components,
+            &ctx,
+            &BoundArgs::new("jobs").with("state", word("failed"), false),
+        )
+        .unwrap();
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].exit_code, Some(4));
+    }
+
+    #[test]
+    fn a_run_that_goes_on_moves_to_the_background_after_the_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let begun = Instant::now();
+        let outcome = run(
+            &ctx,
+            &components,
+            gated(dir.path(), 1),
+            Some(START_CONFIRMATION),
+        )
+        .unwrap();
+        let RunWait::Background(job) = outcome else {
+            panic!("a run that goes on was reported as ended");
+        };
+        assert!(begun.elapsed() >= START_CONFIRMATION);
+        assert_eq!(job.state, JobState::Running);
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
     }
 
     #[test]
