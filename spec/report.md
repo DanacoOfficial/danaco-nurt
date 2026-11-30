@@ -214,7 +214,8 @@ The rest of the line is, in this order, where the result has it:
 - `warn: <codes>`: the codes of the notes of the severity `warning` or `alert`,
   so that a warning does not wait for the block `notable`;
 - `irreversible: <reasons>`: the reasons of the entries of `irreversible`;
-- `undo <op>` for a result that has an operation number;
+- `undo <op>` for a result that has an operation number and is not a request
+  for a decision; a run that changed no file has none;
 - the call that reads on: `more: next` (section 2.1) or `next: cursor <c>`.
 
 Examples:
