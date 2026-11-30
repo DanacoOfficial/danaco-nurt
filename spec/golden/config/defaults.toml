@@ -16,6 +16,7 @@ max_read = 8
 max_effect = 4
 require_first_char = true
 candidates_ttl = "10m"
+auto_accept = "none"
 
 [scope]
 # The key base (absolute directory of relative paths) is not set by default.

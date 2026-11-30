@@ -1348,6 +1348,11 @@ pub struct CorrectionConfig {
     /// Key `correction.candidates_ttl`: lifetime of candidates that can be
     /// accepted after an ambiguous program. Default `10m`.
     pub candidates_ttl: DurationSetting,
+    /// Key `correction.auto_accept`: which ambiguous programs run without
+    /// `accept`. `none` accepts nothing; `case_only` runs a program whose
+    /// only candidate differs from the written program by the letter case of
+    /// command names, and reports the correction. Default `none`.
+    pub auto_accept: AutoAccept,
 }
 
 impl Default for CorrectionConfig {
@@ -1358,8 +1363,21 @@ impl Default for CorrectionConfig {
             max_effect: 4,
             require_first_char: true,
             candidates_ttl: DurationSetting::from_secs(10 * 60),
+            auto_accept: AutoAccept::None,
         }
     }
+}
+
+/// Ambiguous programs that run without `accept`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoAccept {
+    /// No ambiguous program runs without `accept`.
+    #[default]
+    None,
+    /// The only candidate differs from the program by the letter case of
+    /// command names.
+    CaseOnly,
 }
 
 /// Section `[scope]`.
