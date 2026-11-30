@@ -1302,6 +1302,8 @@ pub struct Config {
     pub session: SessionConfig,
     /// Privilege elevation.
     pub privilege: PrivilegeConfig,
+    /// Model Context Protocol server.
+    pub mcp: McpConfig,
 }
 
 /// Section `[syntax]`.
@@ -2392,6 +2394,19 @@ impl Default for SessionConfig {
             ttl: DurationSetting::from_secs(24 * 3600),
         }
     }
+}
+
+/// Section `[mcp]`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct McpConfig {
+    /// Key `mcp.notify_jobs`: when `true`, the MCP server sends the events
+    /// `job.started` and `job.finished` of the jobs of a session to that
+    /// session as `notifications/message` (logger `nurt.job`, level
+    /// `notice`), also after the call that started the job has ended.
+    /// Default `false`.
+    pub notify_jobs: bool,
 }
 
 /// Level of the configuration, in increasing precedence.
