@@ -355,6 +355,11 @@ impl Planner<'_> {
             Occupant::Other(existing) => match self.settings.on_conflict {
                 OnConflict::Overwrite => {
                     self.summary.overwritten += 1;
+                    self.placer.note(
+                        Notable::OverwroteExisting,
+                        &target,
+                        Some(format!("replaced {} bytes", existing.size)),
+                    );
                     overwrite(&target, &existing, mutation)
                 }
                 OnConflict::Skip => {
@@ -562,6 +567,29 @@ mod tests {
                 (None, None) => unreachable!("every case expects content or an error"),
             }
         }
+    }
+
+    #[test]
+    fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
+        let test = TestContext::new();
+        let source = file(&test, "/data/a.txt", b"new");
+        let target = file(&test, "/data/b.txt", b"older");
+        let copied = run(&Copy, &test, &to(args(&[&source]), &target), None).unwrap();
+        assert_eq!(copied.codes(), [Notable::OverwroteExisting]);
+        let noted = copied
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::OverwroteExisting)
+            .unwrap();
+        assert_eq!(noted.detail.as_deref(), Some("replaced 5 bytes"));
+
+        let skipping = with(
+            to(args(&[&source]), &target),
+            ON_CONFLICT_PARAM,
+            choice_arg("skip"),
+        );
+        let skipped = run(&Copy, &test, &skipping, None).unwrap();
+        assert!(skipped.codes().is_empty());
     }
 
     #[test]

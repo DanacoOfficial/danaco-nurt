@@ -62,6 +62,7 @@ reports `nothing_matched`.
 | Notable code | Meaning |
 |---|---|
 | `to_is_dir` | `to` named an existing directory, which received the entry |
+| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the journal keeps |
 | `cross_device` | the entry moved to another volume as a copy and a removal |
 | `case_collision` | the destination differs from an existing name only in letter case on a volume that does not distinguish case |
 | `nothing_matched` | the input had no entries |
