@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents remove. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.2, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remove
@@ -31,6 +31,10 @@ path or by `entry` records. A directory is removed with its whole content as
 one target, without a separate confirmation. A link is removed as a link;
 its target stays. A path inside another removed path is removed once, with
 the enclosing directory.
+
+Unlike the trash of the system, `remove` moves nothing to a trash directory
+that the user browses: it keeps the removed content in the journal under the
+operation number `op` of the result, and `undo <op>` restores it.
 
 In a path written in the program, `..` that follows a symbolic link is refused
 with `E_INVALID_VALUE` and the path without `..` as the fix: the system would
