@@ -111,7 +111,13 @@ fn message(response: &Response) -> String {
         .report
         .error
         .as_ref()
-        .map(|error| error.message.clone())
+        .map(|error| match &error.cause {
+            Some(cause) => format!(
+                "{} (cause {}: {})",
+                error.message, cause.code, cause.message
+            ),
+            None => error.message.clone(),
+        })
         .unwrap_or_default()
 }
 

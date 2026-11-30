@@ -190,8 +190,11 @@ fn script_with_changing_pipelines_keeps_source_order_and_operations_apart() {
         })
         .collect();
     assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{text}");
+    // The verdict line of a pipeline ends with the number that undoes it.
     for op in &ops {
-        assert_eq!(text.matches(&format!("op {op}")).count(), 1, "{text}");
+        let ending = format!("undo {op}");
+        let lines = text.lines().filter(|line| line.ends_with(&ending)).count();
+        assert_eq!(lines, 1, "{text}");
     }
 }
 
