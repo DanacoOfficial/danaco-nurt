@@ -68,6 +68,17 @@ the step and age limits.
 Operations are ordered by number, never by time, so the result does not depend
 on the clock of the system.
 
+The text is compact. The first line counts the result (`OK session.changes ·
+3 files · 3 created · +9 −0 · ops 22101–22104`: the files and how many were
+created, modified, deleted and renamed, the lines added and removed, the files
+changed outside the journal and the operations that expired when there are any,
+and the first and the last operation). A table follows with the columns `path`,
+`action`, `size`, `added`, `removed` and `operations`, and `flags` and `from`
+when a file has them; the size is the size after the change, or before it for a
+deleted file. The hash of the content is not shown, the detailed text
+(`verbosity: detailed`) adds its first eight digits, and the records, and so the
+JSON, keep the complete hash and the first record that describes the result.
+
 `since` limits the range to the operations after an operation number or after
 a mark set by `session.mark`; an unknown mark fails with `E_NOT_FOUND`. `path`
 keeps the files at or below a path. `glob` keeps the files whose path matches

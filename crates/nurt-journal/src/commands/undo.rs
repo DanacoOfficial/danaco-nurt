@@ -258,7 +258,7 @@ impl EffectStage for Undo {
             UndoSelector::Paths { op, paths } => {
                 plan.changes = records::reversals(&store.details(*op)?, Some(paths.as_slice()));
             }
-            UndoSelector::To { .. } if ctx.options().preview == Some(true) => {
+            UndoSelector::To { .. } if super::previewing(args, ctx) => {
                 let preview = store.undo_preview(&request)?;
                 plan.changes = records::preview_changes(&preview);
                 plan.irreversible = records::preview_irreversible(&preview);
@@ -534,6 +534,25 @@ mod tests {
             &env.ctx(NAME),
         );
         assert_eq!(apply_error.unwrap_err().code, ErrorCode::JournalConflict);
+    }
+
+    #[test]
+    fn a_preview_given_as_the_call_parameter_lists_the_same_effects() {
+        let env = Env::new();
+        let a = env.seed("a.txt", b"a0");
+        env.write(&a, b"a1");
+        let ctx = env.ctx(NAME);
+        assert_eq!(ctx.options().preview, None, "the request has no preview");
+        let mut args = call(NAME, &[("session", Value::Bool(true))]);
+        args.insert(
+            "preview",
+            nurt_contracts::stage::ArgValue::Value(Value::Bool(true)),
+            false,
+        );
+        let planned = plan(&Undo, &args, &ctx).unwrap();
+        assert_eq!(planned.changes.len(), 1);
+        assert_eq!(counter(&planned, "items_restored"), 1);
+        assert_eq!(env.available(), 1, "a preview records no operation");
     }
 
     /// Counter `name` of the summary of the preview record of a plan.
