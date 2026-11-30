@@ -14,6 +14,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use nurt_contracts::config::Supervisor;
 use nurt_contracts::error::Result;
@@ -110,6 +111,13 @@ pub(crate) fn run_host(ctx: &ExecCtx, components: Components) -> Arc<dyn RunHost
         (None, _) => Arc::new(host::LocalHost::new(components, true)),
     }
 }
+
+/// Waiting time of a run that is to continue in the background (`background:
+/// true`): the time in which the program shows that it started. A program
+/// that ends within it is reported with its end, and its job is final in the
+/// job table when the call returns; any other moves to the background when
+/// the time has passed.
+pub(crate) const START_CONFIRMATION: Duration = Duration::from_millis(75);
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
