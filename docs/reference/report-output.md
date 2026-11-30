@@ -144,6 +144,14 @@ absolute paths in every case, and a tree is relative to the directory that the
 caller named. Verbosity `detailed` and the formats `json`, `compact` and
 `markdown` show every correction and `ran`.
 
+A changing program that does not give a parameter whose default decides the
+effect gets the line `defaulted <name>=<value>` (`defaulted mode=create` for
+`write` without `mode`, `defaulted cwd=/srv/app` for `run` without `cwd`).
+The catalog marks such parameters with `report_default`. The line is written
+at verbosity `normal` and `detailed`, not at `quiet`, and never for a program
+that only reads. The JSON report lists them in `defaulted` as objects with
+`command`, `param` and `value`.
+
 A reading program writes the header `<kind>  matched N · shown N · next cursor
 C` and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns

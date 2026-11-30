@@ -78,6 +78,13 @@
         "$ref": "#/$defs/Correction"
       }
     },
+    "defaulted": {
+      "description": "Parameters of changing commands that the program did not give and\nthat took the default of the catalog, when the default decides the\neffect (`write` without `mode` creates and never replaces).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DefaultedParam"
+      }
+    },
     "targets": {
       "description": "Targets enumerated by the program.",
       "anyOf": [
@@ -415,6 +422,29 @@
       "required": [
         "line",
         "column"
+      ]
+    },
+    "DefaultedParam": {
+      "description": "A parameter of a changing command that took the default of the catalog.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "Command whose parameter was not given.",
+          "type": "string"
+        },
+        "param": {
+          "description": "Name of the parameter.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value the parameter took, as text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "param",
+        "value"
       ]
     },
     "Targets": {
@@ -2903,6 +2933,11 @@
           "description": "A program ran a script given in its arguments, for example `bash -c`\nor `python -c`; the effects of the script are not classified.",
           "type": "string",
           "const": "opaque_script"
+        },
+        {
+          "description": "The free space of the volume of a target falls below the threshold\n`space.warn_below` after the write; `path` names the first target on\nthe volume and `detail` the numbers.",
+          "type": "string",
+          "const": "low_space"
         }
       ]
     },
@@ -3418,6 +3453,11 @@
           "description": "A permanent removal needs the confirmation of its preview: the call\ncarried no `confirm`, or the token does not match the targets any more\nbecause the set of entries changed; nothing was removed. `fix` holds\nthe call with the current token.",
           "type": "string",
           "const": "E_CONFIRM"
+        },
+        {
+          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`).",
+          "type": "string",
+          "const": "E_APPROVAL_REQUIRED"
         },
         {
           "description": "A stage failed; `partial_read` in `details` may carry what was read.",

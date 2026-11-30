@@ -22,7 +22,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use super::args::{count, duration, flag, pattern, word};
-use crate::iface::{Components, OutputView, ShowMode};
+use crate::iface::{Components, DedupeMode, OutputView, ShowMode};
 use crate::jobs::{JobStore, Until, duration_value};
 
 /// The `jobs` command.
@@ -341,9 +341,34 @@ fn output_view(args: &BoundArgs) -> Result<OutputView> {
         tail: count(args, "tail")?,
         filter: pattern(args, "filter")?,
         context: count(args, "context")?.unwrap_or(0),
-        dedupe: flag(args, "dedupe")?,
+        dedupe: dedupe_mode(args)?,
         ..OutputView::default()
     })
+}
+
+/// Argument `dedupe` of type `bool | enum(off|identical|numbers)`; absent is
+/// `off`, `true` is `identical`.
+fn dedupe_mode(args: &BoundArgs) -> Result<DedupeMode> {
+    match args.value("dedupe") {
+        None | Some(Value::Null) => Ok(DedupeMode::Off),
+        Some(Value::Bool(flag)) => Ok(DedupeMode::from_flag(*flag)),
+        Some(Value::Enum(word) | Value::Text(word)) => {
+            DedupeMode::from_word(word).ok_or_else(|| {
+                Error::new(
+                    ErrorCode::InvalidValue,
+                    "`jobs` accepts `off`, `identical` or `numbers` for `dedupe`",
+                )
+                .with_found(word.as_str())
+            })
+        }
+        Some(other) => Err(Error::new(
+            ErrorCode::Type,
+            format!(
+                "`jobs` expects bool or text for `dedupe`, not {}",
+                other.type_name()
+            ),
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -406,7 +431,7 @@ mod tests {
             (default.head, default.tail, default.context),
             (None, None, 0)
         );
-        assert!(!default.dedupe);
+        assert_eq!(default.dedupe, DedupeMode::Off);
         assert_eq!(default.filter, None);
         let args = bound(vec![
             ("stream", word("stderr")),
@@ -420,7 +445,11 @@ mod tests {
         assert_eq!(view.show, ShowMode::Stderr);
         assert_eq!((view.head, view.tail, view.context), (Some(3), Some(0), 2));
         assert_eq!(view.filter.as_deref(), Some("warn"));
-        assert!(view.dedupe);
+        assert_eq!(view.dedupe, DedupeMode::Identical);
+        let numbers = output_view(&bound(vec![("dedupe", word("numbers"))])).unwrap();
+        assert_eq!(numbers.dedupe, DedupeMode::Numbers);
+        let bad = output_view(&bound(vec![("dedupe", word("all"))]));
+        assert_eq!(bad.unwrap_err().code(), ErrorCode::InvalidValue);
         let stdout = output_view(&bound(vec![("stream", word("stdout"))])).unwrap();
         assert_eq!(stdout.show, ShowMode::Stdout);
     }

@@ -108,6 +108,37 @@ interrupted; the waiting time is checked before each step that runs a program.
 The verdict is stored in the state directory with its steps and the keys of
 its diagnostics.
 
+### Progress and estimated time
+
+A check shows which step it is in without a call to `jobs`. Each step that
+starts is reported as a progress event with its place in the plan, and the
+program of a step that runs for more than 2 seconds adds an event at most once
+every 2 seconds (see `test.run`). The MCP server forwards the events as
+progress notifications; the time is the time since the start of the check:
+
+```text
+project.check step 2/4 build · elapsed 14s · est. 41s
+project.check step 4/4 test · 41/118 tests · elapsed 31s · est. 41s
+```
+
+The test step adds the counts of `test.run`. The estimate `est.` is the median
+of the durations of the last 5 checks that passed with the same key: the
+command, the kind of project and the directory. The first check of a key has no
+estimate, and a check that failed or did not run completely is not added to the
+history. The history is the file `verify/progress.json` in the state directory;
+it holds names and durations and never any output.
+
+When the steps do not end within `wait`, the `job` record carries the same
+line as `progress_line`, with the state in front, and `jobs "<id>"` shows it
+while the program runs:
+
+```text
+running · project.check step 4/4 test · 41/118 tests · elapsed 31s · est. 41s
+```
+
+In the line of a job `step 4/4` is the number of the step that runs as the job;
+the steps that follow it run when its program ends.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

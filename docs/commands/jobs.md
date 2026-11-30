@@ -74,6 +74,10 @@ The record of a job that ended carries the same `diagnostics` and `digest` as
 the `exec` record of a run that was waited for, so the number of errors of a
 background build is read from the job without reading its output.
 
+A `run` that outlives its `wait` returns the record of the job with the
+beginning and the end of the output so far, within the budget of the run, and
+the files of the full output; `jobs "jN"` reads the rest.
+
 A job whose supervising process ended without finishing it has the state
 `lost`: its program may still run, but nothing records its output or
 changes. The state is determined at every read: each supervised job holds a
@@ -132,6 +136,37 @@ The records of jobs that another session started, listed with
 `all_sessions: true`, do not name their output files: a result names only the
 files of the jobs of the session that reads it.
 
+### Progress of verification jobs
+
+A job started by `test.run`, `test.failed` or `project.check` reports its
+progress while it runs, so the state of a long check is read without the raw
+output. The job record has two fields for it:
+
+* `progress`: the last report, with `line` (the counts without times, for
+  example `41/118 tests`), `done`, `total`, `passed`, `failed`, `percent`,
+  `estimate` (the expected total duration, from the history of earlier runs)
+  and, for a step of `project.check`, `begun` (the start of the whole check);
+* `progress_line`: the line for a reader, which `jobs` builds at every read from
+  `progress` and the clock, so the time is the time of the read:
+
+```text
+running · 41/118 tests · elapsed 12s · est. 30s
+```
+
+The line has the state of the job first and then the counts, the elapsed time
+and the estimate. A part that is not known is left out: the first run of a
+project has no estimate, and a framework that writes its report only when it
+ends (`bun`, `vitest`, `jest`, `pytest`) has no counts. The elapsed time of a
+step of `project.check` counts from the start of the check. The counts are
+those of the last progress event, which the job emits at most once every
+2 seconds and when the share done moved by 5 percent or more; `jobs "<id>"`
+therefore never shows counts that are older than a few seconds. A job that
+ended, a job of `run` and a job without a reader of its output have no
+`progress_line`.
+
+The same line is the message of the progress notifications of the MCP server
+for these commands (see `test.run`, `analyze.check` and `project.check`).
+
 ## Parameters
 
 | Parameter | Type | Default | Description |
@@ -148,7 +183,7 @@ files of the jobs of the session that reads it.
 | `view` | `enum(status\|output\|result)` | `status` | State, output, or final result of the job. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
-| `dedupe` | `bool` | `false` | Collapse repeated identical output lines. |
+| `dedupe` | `bool \| enum(off\|identical\|numbers)` | `off` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `all_sessions` | `bool` | `false` | Show the jobs of every session; by default only the jobs of the current session are shown. |
 
 ## Input and output

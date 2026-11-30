@@ -25,11 +25,13 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_proc::{ToolOutcome, ToolResult, ToolRun, run_tool};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use super::args::TOOL_KIND;
 use super::finish;
 use crate::fingerprint;
 use crate::iface::{EntryKind, verify_store};
+use crate::progress::history::Key;
 use crate::test::command::plan as build_command;
 use crate::test::detect::detect;
 use crate::test::{CommandPlan, Framework, PlanRequest};
@@ -88,6 +90,44 @@ pub(super) struct RunSpec {
     pub(super) fingerprint: Option<String>,
     pub(super) only_ids: Vec<String>,
     pub(super) shape: Shape,
+}
+
+impl RunSpec {
+    /// Key of the history of the runs that are like this one: the same
+    /// framework in the same directory over the same scope. A run of a few
+    /// targets, of a filter, of failed tests only, or of a command of the user
+    /// takes a different time than the whole suite, so it has a key of its own.
+    pub(super) fn history_key(&self) -> Key {
+        let scope = if !self.only_ids.is_empty() {
+            Some("rerun".to_owned())
+        } else if self.framework == Framework::Custom.name() {
+            Some(digest(&self.argv))
+        } else if self.targets.is_empty() && self.filter.is_none() {
+            None
+        } else {
+            let mut parts = self.targets.clone();
+            parts.push(self.filter.clone().unwrap_or_default());
+            Some(digest(&parts))
+        };
+        let tool = match scope {
+            Some(scope) => format!("{}:{scope}", self.framework),
+            None => self.framework.clone(),
+        };
+        Key::new(HISTORY_COMMAND, &tool, &self.dir)
+    }
+}
+
+/// Command of the history of test runs.
+const HISTORY_COMMAND: &str = "test.run";
+
+/// Eight hexadecimal digits that tell a list of arguments from another.
+fn digest(parts: &[String]) -> String {
+    let mut hasher = Sha256::new();
+    for part in parts {
+        hasher.update(part.as_bytes());
+        hasher.update([0]);
+    }
+    hex::encode(hasher.finalize())[..8].to_owned()
 }
 
 /// Request after the framework was chosen.

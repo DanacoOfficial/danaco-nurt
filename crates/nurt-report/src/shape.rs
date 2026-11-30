@@ -11,10 +11,11 @@
 
 //! Reduction of a report to the level of detail that a call asked for.
 
-use nurt_contracts::envelope::{DiffMode, Verbosity};
+use nurt_contracts::envelope::{DiffMode, OutputFormat, Verbosity};
 use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, Severity};
 use nurt_contracts::value::{Fields, Record, Value};
 
+use crate::fold::{FoldedDirectory, fold_changes};
 use crate::options::RenderOptions;
 
 /// Name of the record field that marks a record with shortened text fields.
@@ -39,6 +40,9 @@ pub struct Shaped {
     pub report: Report,
     /// Amounts left out of the report.
     pub omitted: Omitted,
+    /// Directories whose changes the text of a run reports in one line each;
+    /// their changes are not in [`Report::changes`] of the reduced report.
+    pub folded: Vec<FoldedDirectory>,
 }
 
 /// Reduces a report to the level of detail that the options ask for.
@@ -82,6 +86,7 @@ pub struct Shaped {
 pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
     let mut report = report.clone();
     let mut omitted = Omitted::default();
+    let mut folded = Vec::new();
     shorten_texts(&mut report, options.max_chars);
     select_fields(&mut report, options.fields.as_deref());
     limit_rows(&mut report, options.limit, &mut omitted);
@@ -102,6 +107,13 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
         }
         Verbosity::Detailed => limit_changes(&mut report, options.limit, &mut omitted),
         _ => {
+            if options.format == OutputFormat::Text && report.exec.is_some() {
+                let base = report.exec.as_ref().and_then(|exec| exec.get("cwd"));
+                let base = base.and_then(Value::as_str);
+                let (kept, groups) = fold_changes(&report.changes, base);
+                report.changes = kept;
+                folded = groups;
+            }
             limit_changes(&mut report, options.limit, &mut omitted);
             limit_diff(&mut report, options, &mut omitted);
             report.timing = None;
@@ -120,7 +132,11 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
             targets.listed = Some(listed);
         }
     }
-    Shaped { report, omitted }
+    Shaped {
+        report,
+        omitted,
+        folded,
+    }
 }
 
 /// Largest number of notes of one code and severity that verbosity `quiet`

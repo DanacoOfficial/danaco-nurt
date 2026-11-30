@@ -544,6 +544,7 @@ Background job.
 | `killed_by` | enum(timeout\|idle\|limit\|stop\|cancel) | no | Who ended the process. |
 | `finished` | instant | no | End time. |
 | `progress` | object [`Progress`](#progress) | no | Last progress. |
+| `progress_line` | text | no | Progress of a running verification job as one line with its times, for example `running · 41/118 tests · elapsed 12s · est. 30s`; absent for other jobs and after the end. |
 | `stdout` | text | no | Standard output, when requested. |
 | `stderr` | text | no | Standard error, when requested. |
 | `stdout_bytes` | int | no | Bytes of standard output. |
@@ -1693,7 +1694,13 @@ Progress of a run.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `percent` | number | no | Percentage, when the output shows one. |
-| `line` | text | yes | Last progress line. |
+| `line` | text | yes | Last progress line. For a verification command (`test.run`, `analyze.check`, `analyze.format`, `project.check`) the line holds the counts without times, for example `41/118 tests`, so that it does not age while the job runs. |
+| `done` | int | no | Units finished (tests, checks or steps), for a verification command. |
+| `total` | int | no | Units in all, when known. |
+| `passed` | int | no | Tests that passed, for a test run. |
+| `failed` | int | no | Tests that failed, for a test run. |
+| `estimate` | duration | no | Estimated total time of the run, from the history of earlier runs. |
+| `begun` | instant | no | Start of the whole command when the program of the job is one step of it (`project.check`); the elapsed time shown with the line counts from it, not from the start of the job. |
 
 ### Batch
 

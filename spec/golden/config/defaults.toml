@@ -16,6 +16,7 @@ max_read = 8
 max_effect = 4
 require_first_char = true
 candidates_ttl = "10m"
+auto_accept = "none"
 
 [scope]
 # The key base (absolute directory of relative paths) is not set by default.
@@ -23,6 +24,8 @@ project_roots = []
 trusted_projects = []
 approve_targets = 5000
 approve_bytes = "10gib"
+zones = true
+free_dirs = []
 
 [journal]
 enabled = true
@@ -57,6 +60,7 @@ reserve = "15%"
 reserve_min = "5gib"
 reserve_max = "50gib"
 # The keys soft and margin are computed from the reserve when not set.
+warn_below = "1gib"
 poll_ms = 250
 poll_fast_ms = 50
 heartbeat_ms = 500
@@ -67,7 +71,7 @@ quota_aware = true
 volume_probe_ms = 1500
 
 [run]
-timeout = "2m"
+timeout = "0s"
 wait = "3s"
 idle_timeout = "1m"
 kill_grace = "5s"

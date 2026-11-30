@@ -781,7 +781,10 @@ fn next_full_of_a_utf16_file_returns_the_decoded_text() {
 fn a_new_repl_still_sees_the_operations_made_before_it() {
     use std::io::Write;
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let file = home.path().join("made.txt");
+    // The file lies outside the home directory of the run, which a write
+    // without a project would need an approval for.
+    let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let file = work.path().join("made.txt");
     let made = nurt(
         home.path(),
         &format!(r#"write "{}" "hello" mode: create"#, file.display()),
