@@ -21,6 +21,7 @@ use nurt_contracts::stage::{
     OutputStream,
 };
 
+use super::record::verdict;
 use super::state::job_end;
 use crate::iface::{OutputStore, OutputView, ShowMode};
 
@@ -55,6 +56,7 @@ pub(crate) fn finished(job: &Job) -> Event {
         changes: job.changes.as_ref().map_or(0, |changes| {
             u64::try_from(changes.len()).unwrap_or(u64::MAX)
         }),
+        summary: Some(verdict(job)),
     })
 }
 
