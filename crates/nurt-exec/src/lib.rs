@@ -26,7 +26,7 @@
 //! | Step | Stages | Failure |
 //! |---|---|---|
 //! | read (`2`), check (`3`) | sources, transformations, assertions | nothing changed |
-//! | plan (`4`) | effect stage computes its targets; a preview ends here, and so does a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval (`planned` with `E_LIMIT`, see [`ApprovalPolicy`]) | nothing changed |
+//! | plan (`4`) | effect stage computes its targets; a preview ends here, and so does a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, summed over the program (`planned` with `E_APPROVAL_REQUIRED`, see [`ApprovalPolicy`]) | nothing changed |
 //! | apply (`5`) | the free space is checked, then the effect stage changes the world through one journal transaction | a write that does not fit is refused with `E_NO_SPACE` before the first change; otherwise the transaction is rolled back |
 //! | after (`5a`) | stages on the records of the effect | the effect stays |
 //! | verify (`6`) | `verify` runs its check pipeline | the operation is rolled back |

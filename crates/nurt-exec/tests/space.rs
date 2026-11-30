@@ -29,7 +29,9 @@ mod common;
 use std::sync::Arc;
 
 use common::{ORIGINAL, SizedWrite, Source, World, entry, error_of, sized_plan};
+use nurt_contracts::config::{Config, SizeOrPercent, SizeSetting};
 use nurt_contracts::error::ErrorCode;
+use nurt_contracts::report::{Notable, Severity};
 use nurt_contracts::value::{Record, Value};
 use nurt_exec::{Executor, Outcome};
 
@@ -52,6 +54,66 @@ fn run(world: &World, records: Vec<Record>) -> Outcome {
         vec![Arc::new(Source::new(LIST, records)), Arc::new(SizedWrite)],
     );
     Executor::new().run(&sized_plan(LIST), &env)
+}
+
+fn run_with_threshold(world: &World, records: Vec<Record>, warn_below: u64) -> Outcome {
+    let mut config = Config::default();
+    config.space.warn_below = SizeOrPercent::Size(SizeSetting::from_bytes(warn_below));
+    let env = world
+        .env(
+            &[LIST, common::SIZED],
+            vec![Arc::new(Source::new(LIST, records)), Arc::new(SizedWrite)],
+        )
+        .with_config(Arc::new(config));
+    Executor::new().run(&sized_plan(LIST), &env)
+}
+
+#[test]
+fn a_write_that_leaves_little_space_is_applied_and_noted() {
+    let (world, files) = world_with_files(&["a.txt"]);
+    // 992 bytes are free; the write of 700 leaves 292, below the 500 asked for.
+    let outcome = run_with_threshold(&world, vec![write_of(&files[0], 700)], 500);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world.content(&files[0]).len(), 700);
+    let notes = &outcome.last().unwrap().notable;
+    let low: Vec<_> = notes
+        .iter()
+        .filter(|note| note.code == Notable::LowSpace)
+        .collect();
+    assert_eq!(low.len(), 1, "{notes:?}");
+    assert_eq!(low[0].severity, Severity::Warning);
+    assert_eq!(
+        low[0].path.as_deref(),
+        Some(nurt_testkit::paths::abs(&files[0]).as_str())
+    );
+}
+
+#[test]
+fn a_write_that_leaves_enough_space_has_no_note() {
+    let (world, files) = world_with_files(&["a.txt"]);
+    let outcome = run_with_threshold(&world, vec![write_of(&files[0], 700)], 200);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    let notes = &outcome.last().unwrap().notable;
+    assert!(
+        notes.iter().all(|note| note.code != Notable::LowSpace),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn a_refused_write_has_no_low_space_note() {
+    let (world, files) = world_with_files(&["a.txt", "b.txt", "c.txt"]);
+    let records = files.iter().map(|file| write_of(file, 400)).collect();
+    let outcome = run_with_threshold(&world, records, 500);
+    assert_eq!(error_of(&outcome).code(), ErrorCode::NoSpace);
+    let notes = outcome
+        .last()
+        .map(|operation| operation.notable.clone())
+        .unwrap_or_default();
+    assert!(
+        notes.iter().all(|note| note.code != Notable::LowSpace),
+        "{notes:?}"
+    );
 }
 
 #[test]
