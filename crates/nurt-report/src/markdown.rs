@@ -11,9 +11,10 @@
 
 //! Renderer of the Markdown format.
 
+use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
 use nurt_contracts::report::{RecordsPage, Report};
-use nurt_contracts::value::{Record, RecordKind};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, correction_line,
@@ -22,14 +23,16 @@ use crate::facts::{
     value_text,
 };
 use crate::lines::single_line;
+use crate::options::RenderOptions;
 use crate::shape::Shaped;
 use crate::tree;
 use crate::units::plural;
+use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
 
 const FENCE: &str = "```";
 
 /// Renders a shaped report as Markdown.
-pub(crate) fn render(shaped: &Shaped) -> String {
+pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
     let mut blocks: Vec<String> = Vec::new();
     blocks.push(format!("### {}", header_parts(report).join(" ")));
@@ -45,10 +48,13 @@ pub(crate) fn render(shaped: &Shaped) -> String {
     changes_block(&mut blocks, shaped);
     diff_block(&mut blocks, shaped);
     bulk_block(&mut blocks, report);
-    exec_block(&mut blocks, report);
+    let trim = options.verbosity != Verbosity::Detailed;
+    exec_block(&mut blocks, report, trim);
     records_block(&mut blocks, report);
+    if let Some(job) = &report.job {
+        job_block(&mut blocks, job, trim);
+    }
     for (label, record) in [
-        ("job", &report.job),
         ("test", &report.test),
         ("analysis", &report.analysis),
         ("git", &report.git),
@@ -229,7 +235,73 @@ fn bulk_block(blocks: &mut Vec<String>, report: &Report) {
     }
 }
 
-fn exec_block(blocks: &mut Vec<String>, report: &Report) {
+/// Whether a run ended with the exit code 0.
+fn succeeded(record: &Record) -> bool {
+    record.get("exit_code").and_then(Value::as_int) == Some(0)
+}
+
+/// Writes the verdict of a run record: the counters and the first errors of
+/// a known tool as a list, then the output of each stream, cut to its last 5
+/// lines when there is a verdict and `trim` is set. With a `digest` of a run
+/// that succeeded the output is the digest and the file with the full
+/// output. A record without `diagnostics` and `digest` is written whole.
+fn run_result(blocks: &mut Vec<String>, record: &Record, trim: bool) {
+    let diagnostics = Diagnostics::of(record);
+    if let Some(found) = &diagnostics {
+        let mut lines = verdict::lines(found, "", MAX_ENTRIES).into_iter();
+        let counters = lines.next().unwrap_or_default();
+        let rest: Vec<String> = lines.collect();
+        let mut block = format!("**diagnostics** {}", single_line(&counters));
+        if !rest.is_empty() {
+            block.push('\n');
+            block.push_str(&list(rest.into_iter()));
+        }
+        blocks.push(block);
+    }
+    if trim
+        && succeeded(record)
+        && let Some(digest) = verdict::digest_of(record)
+    {
+        let mut items = vec![format!("digest {}", code(digest))];
+        items.extend(field_str(record, "output_file").map(|file| format!("full {}", code(file))));
+        blocks.push(list(items.into_iter()));
+        return;
+    }
+    for stream in ["stdout", "stderr"] {
+        let Some(text) = field_str(record, stream).filter(|text| !text.is_empty()) else {
+            continue;
+        };
+        let whole = text.trim_end_matches('\n');
+        let lines: Vec<&str> = whole.lines().collect();
+        let (caption, body) = if trim && diagnostics.is_some() && lines.len() > TAIL_LINES {
+            (
+                format!("{stream} (last {TAIL_LINES} lines)"),
+                lines[lines.len() - TAIL_LINES..].join("\n"),
+            )
+        } else {
+            (stream.to_owned(), whole.to_owned())
+        };
+        let fence = fence_for(&body);
+        blocks.push(format!("**{caption}**\n{fence}\n{body}\n{fence}"));
+    }
+}
+
+/// Writes the record `job` as its fields; a job with a verdict has the fields
+/// that the verdict covers written as the verdict.
+fn job_block(blocks: &mut Vec<String>, job: &Record, trim: bool) {
+    if Diagnostics::of(job).is_none() && verdict::digest_of(job).is_none() {
+        blocks.push(format!("**job** {}", code(&record_text(job))));
+        return;
+    }
+    let mut fields = job.clone();
+    for name in [DIAGNOSTICS_FIELD, DIGEST_FIELD, "stdout", "stderr"] {
+        fields.remove(name);
+    }
+    blocks.push(format!("**job** {}", code(&record_text(&fields))));
+    run_result(blocks, job, trim);
+}
+
+fn exec_block(blocks: &mut Vec<String>, report: &Report, trim: bool) {
     let Some(exec) = &report.exec else {
         return;
     };
@@ -247,13 +319,7 @@ fn exec_block(blocks: &mut Vec<String>, report: &Report) {
         }
     }
     blocks.push(list(items.into_iter()));
-    for stream in ["stdout", "stderr"] {
-        if let Some(text) = field_str(exec, stream).filter(|text| !text.is_empty()) {
-            let body = text.trim_end_matches('\n');
-            let fence = fence_for(body);
-            blocks.push(format!("**{stream}**\n{fence}\n{body}\n{fence}"));
-        }
-    }
+    run_result(blocks, exec, trim);
     if !report.changes.is_empty() {
         let tracking = field_str(exec, "tracking").unwrap_or("none");
         blocks.push(format!(

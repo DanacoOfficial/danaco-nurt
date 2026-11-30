@@ -13,13 +13,14 @@
 
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
-use nurt_contracts::value::Record;
+use nurt_contracts::value::{Record, RecordKind, Value};
 use serde::Serialize;
 
 use crate::facts::{error_facts, json_text, short_hash, value_text};
 use crate::lines::{single_line, visible_controls};
 use crate::options::RenderOptions;
 use crate::shape::Shaped;
+use crate::verdict::{self, DIAGNOSTICS_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
 
 /// Renders a shaped report as one line per record.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
@@ -88,6 +89,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
 
 fn body(lines: &mut Vec<String>, shaped: &Shaped, options: &RenderOptions) {
     let report = &shaped.report;
+    let trim = options.verbosity != Verbosity::Detailed;
     for change in &report.changes {
         lines.push(change_line(change));
     }
@@ -118,12 +120,79 @@ fn body(lines: &mut Vec<String>, shaped: &Shaped, options: &RenderOptions) {
     .into_iter()
     .flatten()
     {
-        lines.push(record_line(record));
+        lines.extend(result_lines(record, trim));
     }
     if let Some(page) = &report.records {
         lines.extend(page.header.iter().map(record_line));
-        lines.extend(page.rows.iter().map(record_line));
+        for row in &page.rows {
+            lines.extend(result_lines(row, trim));
+        }
     }
+}
+
+/// Whether a run ended with the exit code 0.
+fn succeeded(record: &Record) -> bool {
+    record.get("exit_code").and_then(Value::as_int) == Some(0)
+}
+
+/// The lines of a record. A record `exec` or `job` that carries
+/// `diagnostics` or a `digest` is the line of the record without
+/// `diagnostics`, then the line `diagnostics` with the counters of the tool
+/// and one line `diagnostic` for each of the first errors. The output of the
+/// record is cut to its last 5 lines when it has `diagnostics`, and left out
+/// when a run that succeeded has a `digest`; `trim` is false at the verbosity
+/// `detailed`, which cuts nothing. Every other record is one line.
+fn result_lines(record: &Record, trim: bool) -> Vec<String> {
+    let diagnostics = Diagnostics::of(record);
+    let digest = verdict::digest_of(record);
+    if !matches!(record.kind, RecordKind::Exec | RecordKind::Job)
+        || (diagnostics.is_none() && digest.is_none())
+    {
+        return vec![record_line(record)];
+    }
+    let mut shown = record.clone();
+    shown.remove(DIAGNOSTICS_FIELD);
+    if trim && digest.is_some() && succeeded(record) {
+        shown.remove("stdout");
+        shown.remove("stderr");
+    } else if trim && diagnostics.is_some() {
+        for stream in ["stdout", "stderr"] {
+            if let Some(Value::Text(text)) = record.get(stream) {
+                let tail = verdict::last_lines(text, TAIL_LINES).join("\n");
+                shown.set(stream, Value::Text(tail));
+            }
+        }
+    }
+    let mut lines = vec![record_line(&shown)];
+    if let Some(found) = diagnostics {
+        let listed = found.first.len().min(MAX_ENTRIES);
+        let mut head = format!(
+            "diagnostics {} {} {}",
+            pair("tool", &found.tool),
+            pair("errors", &found.errors.to_string()),
+            pair("warnings", &found.warnings.to_string()),
+        );
+        let more = found.remaining(listed);
+        if more > 0 {
+            head.push_str(&format!(" more={more}"));
+        }
+        lines.push(head);
+        for entry in &found.first[..listed] {
+            let mut parts = vec!["diagnostic".to_owned()];
+            if !entry.place.is_empty() {
+                parts.push(pair("at", &entry.place));
+            }
+            if let Some(code) = &entry.code {
+                parts.push(pair("code", code));
+            }
+            parts.push(pair("message", &entry.message));
+            if let Some(count) = entry.count {
+                parts.push(format!("count={count}"));
+            }
+            lines.push(parts.join(" "));
+        }
+    }
+    lines
 }
 
 fn change_line(change: &nurt_contracts::record::Change) -> String {
