@@ -76,6 +76,21 @@ commit with `E_GIT_SIGN` and the problem `program_unavailable` or
 process, without running `ssh-keygen`; `gpg.ssh.program` is not run.
 `sign: false` leaves the commit unsigned whatever `commit.gpgSign` says.
 
+The first line of the result names the commit by its identifier and subject
+and counts the files and lines that the commit records. A preview
+(`preview: true`) answers with the same counts for the commit as planned, and
+without an identifier, because no commit exists yet:
+
+```text
+OK git.commit · 6457e9f "second" · main · 2 files · lines +2 −2 · undo 7
+DECISION git.commit · "second" · main · 2 files · lines +2 −2 · next: preview: false
+```
+
+The files that the repository keeps inside `.git` (the index,
+`COMMIT_EDITMSG`, the branch reference) are the changes that the journal
+records to undo the commit; the result lists them in `changes` and does not
+count them as files of the commit.
+
 A commit whose tree equals the tree of its first parent (the empty tree for
 the first commit of a branch) is refused unless `allow_empty` is true or the
 commit concludes a merge. `exclude` leaves matching paths out: their changes
