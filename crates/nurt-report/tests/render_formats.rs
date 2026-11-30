@@ -124,9 +124,9 @@ fn text_leaves_the_resolution_of_a_relative_path_out_and_the_detailed_text_shows
 
     let detailed = render(&resolved, &with_verbosity(Verbosity::Detailed));
     assert!(
-        detailed.starts_with(
-            "corrected: 1\n  C1 L23    \"notes.txt\" \u{2192} \"/srv/app/notes.txt\"\n\
-             ran: read \"/srv/app/notes.txt\"\n"
+        detailed.contains(
+            "\ncorrected: 1\n  C1 L23    \"notes.txt\" \u{2192} \"/srv/app/notes.txt\"\n\
+             ran: read \"/srv/app/notes.txt\""
         ),
         "{detailed}"
     );
@@ -167,7 +167,7 @@ fn text_is_silent_about_a_correction_that_changed_nothing_the_caller_meant() {
     assert_eq!(text_of(&quoted), text_of(&plain));
 
     let detailed = render(&quoted, &with_verbosity(Verbosity::Detailed));
-    assert!(detailed.starts_with("corrected: 1\n"), "{detailed}");
+    assert!(detailed.contains("\ncorrected: 1\n"), "{detailed}");
     let document = render(&quoted, &options(OutputFormat::Json));
     assert!(document.contains("\"L21\""), "{document}");
     assert!(document.contains("\"ran\""), "{document}");
@@ -177,13 +177,17 @@ fn text_is_silent_about_a_correction_that_changed_nothing_the_caller_meant() {
 fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
     let mut report = golden_report("ok-read");
     report.corrections = vec![rewrite("L03", "Remove", "remove")];
-    assert!(text_of(&report).starts_with("corrected: 1\n  C1 L03    Remove \u{2192} remove\n"));
+    assert!(text_of(&report).contains("\ncorrected: 1\n  C1 L03    Remove \u{2192} remove"));
 
     let from = format!("find {}", "a".repeat(200));
     let to = format!("find {}", "b".repeat(200));
     report.corrections = vec![rewrite("B13", &from, &to)];
     let brief = text_of(&report);
-    let line = brief.lines().nth(1).unwrap();
+    let line = brief
+        .lines()
+        .skip_while(|line| !line.starts_with("corrected:"))
+        .nth(1)
+        .unwrap();
     assert!(line.chars().count() < 160, "{line}");
     assert!(line.contains('\u{2026}'), "{line}");
     let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
@@ -196,6 +200,7 @@ fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [
+        "ERROR replace \u{b7} E_ASSERT \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
         "error E_ASSERT  stage 3  at 2:5  message of the error",
         "  location /srv/app/data.json:4:9",
         "  found remvoe",
@@ -203,7 +208,6 @@ fn text_of_an_error_lists_every_field_and_the_cause() {
         "  help remove",
         "  expected 12",
         "  actual {\"files\":14}",
-        "  fix remove \"/srv/app/a.log\"",
         "  sample (1) /srv/app/a.go",
         "  candidate 1 c1  remove \"/srv/app/a.log\"  (closest command)",
         "  next find \"/srv/app\"",
@@ -241,7 +245,7 @@ fn quiet_level_keeps_summary_and_notable_effects_only() {
     );
     assert!(
         text.starts_with(
-            "replace ok \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} undo id: 18\n"
+            "OK replace \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} 41.2kib \u{2192} 41.3kib \u{b7} undo 18 \u{b7} next: cursor c_5d2e\n"
         ),
         "{text}"
     );
@@ -417,7 +421,7 @@ fn long_output_is_cut_to_its_head_and_tail_except_at_the_detailed_level() {
         tail.join("\n")
     );
     let normal = render(&report, &with_verbosity(Verbosity::Normal));
-    assert!(normal.ends_with(&cut), "{normal}");
+    assert!(normal.contains(&cut), "{normal}");
     assert!(!normal.contains("l10"));
 
     let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
@@ -425,7 +429,7 @@ fn long_output_is_cut_to_its_head_and_tail_except_at_the_detailed_level() {
         detailed.contains("  stdout\n    l0\n    l1\n"),
         "{detailed}"
     );
-    assert!(detailed.ends_with("    l28\n    l29"), "{detailed}");
+    assert!(detailed.contains("    l28\n    l29\n"), "{detailed}");
 }
 
 #[test]
@@ -467,7 +471,7 @@ fn entries_with_a_depth_are_drawn_as_a_tree_in_text() {
         entry("README", 1, false, 12),
     ]);
     let expected = [
-        "tree  matched 5 \u{b7} shown 5",
+        "OK tree \u{b7} matched 5 \u{b7} shown 5",
         "app/",
         "|-- src/",
         "|   |-- a.go  1.1kib",
@@ -490,7 +494,7 @@ fn matches_are_drawn_under_the_directories_of_their_paths() {
         found("/srv/app/src/sub/b.go", 3, 8192),
     ]);
     let expected = [
-        "tree  matched 2 \u{b7} shown 2",
+        "OK tree \u{b7} matched 2 \u{b7} shown 2",
         "`-- src/",
         "    |-- a.go  1.1kib",
         "    `-- sub/",
@@ -519,7 +523,7 @@ fn a_multi_line_value_stays_inside_its_table_cell_in_text() {
     };
     let report = listing(vec![row("a.txt", "one\ntwo\r\n"), row("b.txt", "x")]);
     let expected = [
-        "tree  matched 2 \u{b7} shown 2",
+        "OK tree \u{b7} matched 2 \u{b7} shown 2",
         "name   text",
         "a.txt  one\\ntwo\\r\\n",
         "b.txt  x",
@@ -596,7 +600,7 @@ fn a_fence_in_the_output_does_not_close_the_markdown_block() {
 fn directories_between_the_root_and_a_deep_match_are_drawn_in_every_format() {
     let report = listing(vec![found("/abs/a/b/c/d.txt", 3, 1)]);
     let expected = [
-        "tree  matched 1 \u{b7} shown 1",
+        "OK tree \u{b7} matched 1 \u{b7} shown 1",
         "`-- b/",
         "    `-- c/",
         "        `-- d.txt  1b",
@@ -749,7 +753,7 @@ fn the_fields_option_keeps_the_named_fields_in_the_given_order() {
         ..RenderOptions::default()
     };
     let expected = [
-        "find  matched 148 \u{b7} shown 2 \u{b7} next cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
         "name  size",
         "a.go  1.1kib",
         "b.go  8.0kib",
@@ -793,6 +797,7 @@ fn the_max_chars_option_shortens_bulk_record_fields_but_not_diagnostics() {
 #[test]
 fn compact_output_has_one_record_per_line_without_headings() {
     let expected = [
+        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
         "report kind=find status=ok",
         "entry path=/srv/app/src/a.go name=a.go type=file size=1.1kib modified=2026-11-21T09:12:00Z",
         "entry path=/srv/app/src/b.go name=b.go type=file size=8.0kib modified=2026-11-20T17:40:12Z",
@@ -812,7 +817,7 @@ fn compact_output_writes_a_change_on_one_line() {
     let expected = "change modify /srv/app/src/a.go size=1127>1131 hash=1a2b3c4d>9f8e7d6c \
                     repl=3 added=3 removed=3";
     assert!(text.lines().any(|line| line == expected), "{text}");
-    assert!(text.starts_with("report kind=replace status=ok op=18\n"));
+    assert!(text.contains("\nreport kind=replace status=ok op=18\n"));
 }
 
 #[test]
@@ -829,16 +834,12 @@ fn compact_output_writes_an_error_with_its_facts() {
 #[test]
 fn markdown_output_writes_a_heading_and_a_table_for_a_read() {
     let expected = [
-        "### find ok",
-        "",
-        "**find** \u{b7} matched 148 \u{b7} shown 2",
+        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
         "",
         "| path | name | type | size | modified |",
         "|---|---|---|---|---|",
         "| /srv/app/src/a.go | a.go | file | 1.1kib | 2026-11-21T09:12:00Z |",
         "| /srv/app/src/b.go | b.go | file | 8.0kib | 2026-11-20T17:40:12Z |",
-        "",
-        "next cursor `c_91fe`",
     ]
     .join("\n");
     let text = render(&golden_report("ok-read"), &options(OutputFormat::Markdown));
@@ -851,7 +852,7 @@ fn markdown_output_fences_each_hunk_as_a_diff() {
         &golden_report("planned-replace"),
         &options(OutputFormat::Markdown),
     );
-    assert!(text.starts_with("### preview replace (nothing changed)\n"));
+    assert!(text.starts_with("DECISION replace \u{b7} "), "{text}");
     assert!(text.contains("```diff\n-func oldName(x int) {\n+func newName(x int) {\n```"));
     assert!(text.contains("| `/srv/app/src/a.go` | 3 repl |  |  |"));
 }
@@ -860,7 +861,9 @@ fn markdown_output_fences_each_hunk_as_a_diff() {
 fn json_output_is_the_report_with_a_fixed_order_of_fields() {
     let text = render(&golden_report("ok-replace"), &options(OutputFormat::Json));
     assert!(
-        text.starts_with("{\"nurt\":\"1.0\",\"status\":\"ok\",\"kind\":\"replace\",\"op\":18,")
+        text.starts_with(
+            "{\"nurt\":\"1.0\",\"status\":\"ok\",\"verdict\":\"OK\",\"kind\":\"replace\",\"op\":18,"
+        )
     );
     assert!(!text.contains('\n'));
 }
@@ -874,7 +877,16 @@ fn json_output_of_every_golden_report_equals_the_report_at_detailed_level() {
             verbosity: Verbosity::Detailed,
             ..RenderOptions::default()
         };
-        let rendered: serde_json::Value = serde_json::from_str(&render(&report, &options)).unwrap();
+        let mut rendered: serde_json::Value =
+            serde_json::from_str(&render(&report, &options)).unwrap();
+        let verdict = rendered.as_object_mut().unwrap().remove("verdict");
+        assert!(
+            matches!(
+                verdict.as_ref().and_then(serde_json::Value::as_str),
+                Some("OK" | "ERROR" | "DECISION")
+            ),
+            "{name}: {verdict:?}"
+        );
         assert_eq!(rendered, value, "{name}");
     }
 }
@@ -916,13 +928,27 @@ fn leaked_words(output: &str, input: &str, words: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// The text without the part `undo <operation>` of its first line: the one
+/// place where the text names the operation number for `undo`.
+fn without_undo_hint(text: &str) -> String {
+    let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+    let kept: Vec<&str> = first
+        .split(" \u{b7} ")
+        .filter(|part| {
+            part.strip_prefix("undo ")
+                .is_none_or(|number| number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .collect();
+    format!("{}\n{rest}", kept.join(" \u{b7} "))
+}
+
 #[test]
 fn rendered_results_never_add_words_about_undoing() {
     for (name, value) in golden_reports() {
         let input = value.to_string();
         let report: Report = serde_json::from_value(value).unwrap();
         for format in OutputFormat::ALL {
-            let output = render(&report, &options(*format));
+            let output = without_undo_hint(&render(&report, &options(*format)));
             let leaks = leaked_words(&output, &input, &UNDO_WORDS);
             assert!(leaks.is_empty(), "{name}: {format:?}: {leaks:?}");
         }
@@ -938,7 +964,7 @@ fn rendered_text_of_ordinary_effects_has_no_undo_vocabulary() {
     reports.push(full_error_report(ErrorCode::RolledBack));
     for report in reports {
         for format in OutputFormat::ALL {
-            let output = words_of(&render(&report, &options(*format)));
+            let output = words_of(&without_undo_hint(&render(&report, &options(*format))));
             for word in UNDO_WORDS {
                 assert!(
                     !output.iter().any(|found| found == word),
@@ -1027,7 +1053,7 @@ fn colors_are_written_only_when_asked() {
         ..RenderOptions::default()
     };
     let colored = render(&report, &options);
-    assert!(colored.starts_with("\u{1b}[32mop 18  replace  ok\u{1b}[0m\n"));
+    assert!(colored.starts_with("\u{1b}[32mOK replace \u{b7} "), "{colored}");
     assert!(colored.contains("\u{1b}[2m  - encoding_preserved"));
 }
 
@@ -1051,8 +1077,9 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
             .with_effect_applied(true),
     );
     let text = text_of(&report);
-    assert!(text.starts_with("op 18  replace  ok\n"));
+    assert!(text.starts_with("ERROR replace \u{b7} E_ASSERT \u{b7} effect applied"), "{text}");
     assert!(text.contains("\nerror E_ASSERT  stage 5a  assert failed\n  effect applied"));
+    assert!(text.contains("\n  /srv/app/src/a.go "), "{text}");
 }
 
 fn report_with_result_file() -> Report {
@@ -1806,7 +1833,7 @@ fn a_response_without_records_ends_with_the_hint_on_its_own_line() {
     let mut report = Report::new(ReportStatus::Ok, "run");
     report.continuation = continued(false).continuation;
     let text = render(&report, &RenderOptions::default());
-    assert_eq!(text.lines().last(), Some("more: next"), "{text}");
+    assert_eq!(text, "OK run \u{b7} more: next");
 }
 
 #[test]
@@ -1816,9 +1843,13 @@ fn compact_and_markdown_write_the_continuation_and_the_hint() {
         compact.contains("continuation id=c3 unit=records shown=2 remaining=146 cut_lines=0"),
         "{compact}"
     );
-    assert_eq!(compact.lines().last(), Some("more: next"));
+    assert!(compact.starts_with("OK find \u{b7} "), "{compact}");
+    assert!(compact.lines().next().unwrap().ends_with("more: next"));
     let markdown = render(&continued(true), &options(OutputFormat::Markdown));
-    assert!(markdown.ends_with("more: next c3"), "{markdown}");
+    assert!(
+        markdown.lines().next().unwrap().ends_with("more: next c3"),
+        "{markdown}"
+    );
 }
 
 #[test]

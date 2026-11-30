@@ -33,14 +33,17 @@ fn first_line(report: &Report) -> String {
 fn the_header_names_the_backend_of_an_elevated_operation() {
     let mut report = Report::new(ReportStatus::Ok, "write");
     report.op = Some(4);
-    assert_eq!(first_line(&report), "op 4  write  ok");
+    assert_eq!(first_line(&report), "OK write \u{b7} undo 4");
     report.elevated = true;
     report.backend = Some("sudo".to_owned());
-    assert_eq!(first_line(&report), "op 4  write  ok  elevated sudo");
+    assert_eq!(
+        first_line(&report),
+        "OK write \u{b7} elevated sudo \u{b7} undo 4"
+    );
     report.as_user = Some("deploy".to_owned());
     assert_eq!(
         first_line(&report),
-        "op 4  write  ok  elevated sudo as deploy"
+        "OK write \u{b7} elevated sudo as deploy \u{b7} undo 4"
     );
 }
 

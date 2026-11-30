@@ -9,6 +9,7 @@
   "properties": {
     "nurt": { "type": "string", "pattern": "^1\\.[0-9]+$", "description": "Format version MAJOR.MINOR." },
     "status": { "$ref": "#/$defs/status" },
+    "verdict": { "enum": ["OK", "ERROR", "DECISION"], "description": "Verdict of the result, the first word of its text: ERROR when the answer carries an error or a run, a test run, an analysis or a check did not succeed; DECISION when the result is a plan or a refusal that waits for an approval or a choice; OK otherwise. Set when the report is reduced for a response." },
     "kind": { "type": "string", "minLength": 1, "description": "Kind of operation: the changing command, or the source command of a reading program (replace, remove, write, move, run, find, ...)." },
     "op": { "type": "integer", "minimum": 1, "x-nurt-volatile": true, "description": "Number of the journal entry; absent for reading programs, previews and changing programs without targets." },
     "elevated": { "const": true, "description": "Present only when the operation ran with elevated rights." },

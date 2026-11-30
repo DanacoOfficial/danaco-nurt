@@ -1,0 +1,618 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-report::headline
+// Responsibility:   Verdict of a result and its first line.
+// Dependencies:     nurt_contracts
+// Author:           Danaco Official
+// Version:          0.1.5, 2026-11-30
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Verdict of a result and its first line.
+//!
+//! Every text result opens with one line: the verdict (`OK`, `ERROR` or
+//! `DECISION`), the command, the effect in short, and, when there is
+//! something to do, the next step as a ready program or a call option. The
+//! verdict is a function of the report alone, so that the text formats and the
+//! field `verdict` of the JSON form agree.
+
+use nurt_contracts::error::Error;
+use nurt_contracts::report::{
+    Notable, RecordsPage, Report, ReportStatus, Severity, Summary, Verdict,
+};
+use nurt_contracts::value::{Record, RecordKind, Value};
+
+use crate::facts::{SEPARATOR, count_parts, field_millis, field_str, field_u64, json_text, value_text};
+use crate::lines::single_line;
+use crate::units::{format_count, format_duration, format_size, plural};
+use crate::verdict::{self, Diagnostics};
+
+/// Error codes whose result waits for an approval or a choice.
+const DECISION_CODES: [&str; 3] = ["E_CONFIRM", "E_APPROVAL_REQUIRED", "E_AMBIGUOUS"];
+
+/// Code that is a decision only when its problem is `approval_required`.
+const LIMIT_CODE: &str = "E_LIMIT";
+
+/// Problem of a limit that waits for an approval.
+const APPROVAL_PROBLEM: &str = "approval_required";
+
+/// Conflicting files that the line of a merge names.
+const MAX_CONFLICTS: usize = 3;
+
+/// Digits of a commit that the line shows.
+const COMMIT_DIGITS: usize = 7;
+
+/// Whether an error is a request for a decision: a confirmation, an approval
+/// or a choice among candidates.
+fn decision_error(error: &Error) -> bool {
+    let code = error.code().to_string();
+    DECISION_CODES.contains(&code.as_str())
+        || (code == LIMIT_CODE && error.data().problem.as_deref() == Some(APPROVAL_PROBLEM))
+}
+
+/// Whether a run ended with a signal, a limit or an exit code other than 0.
+/// A record that states none of them did not fail.
+pub(crate) fn exec_failed(exec: &Record) -> bool {
+    let flagged = ["timed_out", "stalled"]
+        .iter()
+        .any(|flag| exec.get(flag).is_some_and(|v| value_text(v) == "true"));
+    flagged
+        || field_str(exec, "signal").is_some()
+        || exec
+            .get("exit_code")
+            .and_then(Value::as_int)
+            .is_some_and(|code| code != 0)
+}
+
+/// Whether a run ended with the exit code 0, by no signal and by no limit.
+pub(crate) fn succeeded(exec: &Record) -> bool {
+    exec.get("exit_code").and_then(Value::as_int) == Some(0) && !exec_failed(exec)
+}
+
+/// The record of a run that a report describes: its `exec`, or the only row
+/// of a finished job.
+pub(crate) fn run_record(report: &Report) -> Option<&Record> {
+    if let Some(exec) = &report.exec {
+        return Some(exec);
+    }
+    let page = report.records.as_ref()?;
+    let [row] = page.rows.as_slice() else {
+        return None;
+    };
+    let finished = row.get("exit_code").is_some() || row.get("signal").is_some();
+    (page.record_type == RecordKind::Job && finished).then_some(row)
+}
+
+/// The record of a kind that the report carries as a field or as the header
+/// of its records.
+fn record_of(report: &Report, kind: RecordKind) -> Option<&Record> {
+    let field = match kind {
+        RecordKind::TestRun => &report.test,
+        RecordKind::Analysis => &report.analysis,
+        _ => &report.git,
+    };
+    field.as_ref().or_else(|| {
+        report
+            .records
+            .as_ref()?
+            .header
+            .as_ref()
+            .filter(|header| header.kind == kind)
+    })
+}
+
+/// The record of a test run of a report.
+pub(crate) fn test_record(report: &Report) -> Option<&Record> {
+    record_of(report, RecordKind::TestRun)
+}
+
+/// Whether a record of a test result is a test that did not pass.
+pub(crate) fn is_failure(row: &Record) -> bool {
+    matches!(field_str(row, "status"), Some("failed" | "error"))
+}
+
+/// The tests that did not pass of a page that lists a whole test run: the
+/// header `test_run` and every `test_result` of it. The counters of the header
+/// state the other tests already. A page that lists only some of the tests
+/// (a filter, a selection of fields) gives `None`, because its rows are what
+/// the caller asked for.
+pub(crate) fn failed_rows(page: &RecordsPage) -> Option<Vec<&Record>> {
+    if page.record_type != RecordKind::TestResult {
+        return None;
+    }
+    let header = page
+        .header
+        .as_ref()
+        .filter(|header| header.kind == RecordKind::TestRun)?;
+    let total: u64 = ["passed", "failed", "skipped", "errors", "todo"]
+        .iter()
+        .filter_map(|name| field_u64(header, name))
+        .sum();
+    let produced = page.matched.unwrap_or(page.rows.len() as u64);
+    (produced == total).then(|| page.rows.iter().filter(|row| is_failure(row)).collect())
+}
+
+fn test_failed(record: &Record) -> bool {
+    matches!(
+        field_str(record, "status"),
+        Some("failed" | "error" | "timed_out")
+    )
+}
+
+fn analysis_failed(record: &Record) -> bool {
+    matches!(record.get("passed"), Some(Value::Bool(false)))
+}
+
+fn member<'a>(item: &'a Value, name: &str) -> Option<&'a Value> {
+    match item {
+        Value::Map(fields) => fields.get(name),
+        Value::Record(record) => record.get(name),
+        _ => None,
+    }
+}
+
+/// Paths of the conflicts that a repository record leaves.
+fn conflict_paths(record: &Record) -> Vec<String> {
+    match record.get("conflicts") {
+        Some(Value::List(items)) => items
+            .iter()
+            .filter_map(|item| member(item, "path").map(value_text))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Number of conflicts that a repository record leaves.
+fn conflict_count(record: &Record) -> usize {
+    match record.get("conflicts") {
+        Some(Value::List(items)) => items.len(),
+        _ => 0,
+    }
+}
+
+/// Computes the verdict of a report: `ERROR` when the answer carries an error
+/// or a run, a test run, an analysis or a check did not succeed, `DECISION`
+/// when the result is a plan, a refusal that waits for an approval or a
+/// choice, or a repository that holds conflicts to resolve, and `OK`
+/// otherwise.
+pub(crate) fn verdict_of(report: &Report) -> Verdict {
+    if let Some(error) = &report.error {
+        return if decision_error(error) {
+            Verdict::Decision
+        } else {
+            Verdict::Error
+        };
+    }
+    match report.status {
+        ReportStatus::Failed | ReportStatus::RolledBack | ReportStatus::Partial => {
+            return Verdict::Error;
+        }
+        ReportStatus::Planned => return Verdict::Decision,
+        _ => {}
+    }
+    let failed = run_record(report).is_some_and(exec_failed)
+        || test_record(report).is_some_and(test_failed)
+        || record_of(report, RecordKind::Analysis).is_some_and(analysis_failed)
+        || crate::check::run_of(report)
+            .is_some_and(|run| matches!(run.get("passed"), Some(Value::Bool(false))));
+    if failed {
+        return Verdict::Error;
+    }
+    if record_of(report, RecordKind::GitEffect).is_some_and(|git| conflict_count(git) > 0) {
+        return Verdict::Decision;
+    }
+    Verdict::Ok
+}
+
+/// Writes the first line of a result: the verdict, the command, the effect in
+/// short and the next step. The file with the full output of a run is named
+/// when `quiet` is set, because the text then has no block of the output that
+/// names it.
+pub(crate) fn line(report: &Report, quiet: bool) -> String {
+    let verdict = verdict_of(report);
+    let mut parts = vec![format!("{verdict} {}", report.kind)];
+    match &report.error {
+        Some(error) if verdict == Verdict::Decision => parts.extend(decision_parts(error)),
+        Some(error) => parts.extend(error_parts(error)),
+        None => parts.extend(result_parts(report, quiet)),
+    }
+    parts.extend(tail_parts(report, verdict));
+    if report.status == ReportStatus::Planned {
+        parts.push("next: preview: false".to_owned());
+    }
+    if report.error.is_none() {
+        parts.extend(next_part(report));
+    }
+    single_line(&parts.join(SEPARATOR))
+}
+
+/// What the line says about a result that is not an error.
+fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
+    let mut parts = Vec::new();
+    if report.elevated {
+        let mut elevated = String::from("elevated");
+        if let Some(backend) = &report.backend {
+            elevated.push(' ');
+            elevated.push_str(backend);
+        }
+        if let Some(user) = &report.as_user {
+            elevated.push_str(" as ");
+            elevated.push_str(user);
+        }
+        parts.push(elevated);
+    }
+    if let Some(job) = report
+        .job
+        .as_ref()
+        .filter(|_| report.status == ReportStatus::Running)
+    {
+        parts.extend(job_parts(job));
+        return parts;
+    }
+    if let Some(run) = run_record(report) {
+        parts.extend(exec_parts(run, quiet));
+        parts.extend(effect_parts(report));
+    } else if let Some(test) = test_record(report) {
+        parts.extend(test_parts(test));
+    } else if let Some(analysis) = record_of(report, RecordKind::Analysis) {
+        parts.extend(analysis_parts(analysis));
+    } else if let Some(git) = record_of(report, RecordKind::GitEffect) {
+        parts.extend(git_parts(git));
+        parts.extend(effect_parts(report));
+    } else if let Some(page) = &report.records {
+        if let Some(matched) = page.matched {
+            parts.push(format!("matched {}", format_count(matched)));
+        }
+        parts.push(format!("shown {}", format_count(page.rows.len() as u64)));
+    } else {
+        parts.extend(effect_parts(report));
+    }
+    parts
+}
+
+/// The state of a program that continues in the background.
+fn job_parts(job: &Record) -> Vec<String> {
+    let mut parts = vec!["running".to_owned()];
+    let id = field_str(job, "id");
+    parts.extend(id.map(|id| format!("job {id}")));
+    parts.extend(
+        field_millis(job, "elapsed")
+            .map(|elapsed| format!("wait {} elapsed", format_duration(elapsed))),
+    );
+    parts.extend(id.map(|id| format!("next: jobs \"{id}\"")));
+    parts
+}
+
+/// The outcome of a run: the exit, the time, the counters of a known tool and
+/// the file with the full output.
+fn exec_parts(exec: &Record, quiet: bool) -> Vec<String> {
+    let mut parts = Vec::new();
+    match (field_str(exec, "signal"), exec.get("exit_code")) {
+        (Some(signal), _) => parts.push(format!("signal {signal}")),
+        (None, Some(code)) => parts.push(format!("exit_code {}", value_text(code))),
+        (None, None) => {}
+    }
+    for flag in ["timed_out", "stalled"] {
+        if exec.get(flag).is_some_and(|v| value_text(v) == "true") {
+            parts.push(flag.to_owned());
+        }
+    }
+    parts.extend(field_millis(exec, "elapsed").map(format_duration));
+    match Diagnostics::of(exec) {
+        Some(found) => parts.push(found.counters()),
+        None => parts.extend(
+            verdict::digest_of(exec)
+                .and_then(verdict::digest_counters)
+                .map(str::to_owned),
+        ),
+    }
+    let full = ["output_file", "stdout_file", "stderr_file"]
+        .iter()
+        .find_map(|name| field_str(exec, name));
+    parts.extend(full.filter(|_| quiet).map(|file| format!("full: {file}")));
+    parts
+}
+
+fn list_len(record: &Record, name: &str) -> u64 {
+    match record.get(name) {
+        Some(Value::List(items)) => items.len() as u64,
+        _ => 0,
+    }
+}
+
+/// The counters of a test run, the time, the identifier of the run and the
+/// file with the full output.
+fn test_parts(test: &Record) -> Vec<String> {
+    let mut parts = Vec::new();
+    let status = field_str(test, "status");
+    if let Some(status) = status.filter(|status| !matches!(*status, "passed" | "failed")) {
+        parts.push(status.to_owned());
+    }
+    for name in ["failed", "errors", "passed", "skipped"] {
+        let count = field_u64(test, name);
+        if name == "passed" || count.is_some_and(|count| count > 0) {
+            parts.push(format!("{} {name}", format_count(count.unwrap_or(0))));
+        }
+    }
+    parts.extend(field_millis(test, "duration").map(format_duration));
+    let regressions = list_len(test, "regressions");
+    if regressions > 0 {
+        parts.push(format!("{} regressions", format_count(regressions)));
+    }
+    parts.extend(field_str(test, "id").map(str::to_owned));
+    parts.extend(field_str(test, "output_file").map(|file| format!("full: {file}")));
+    parts
+}
+
+/// The counters of an analysis and its time.
+fn analysis_parts(analysis: &Record) -> Vec<String> {
+    let count = |name: &str| field_u64(analysis, name).unwrap_or(0);
+    let mut parts = vec![
+        plural(count("errors"), "error", "errors"),
+        plural(count("warnings"), "warning", "warnings"),
+    ];
+    if count("infos") > 0 {
+        parts.push(format!("{} info", format_count(count("infos"))));
+    }
+    parts.extend(field_millis(analysis, "duration").map(format_duration));
+    parts.extend(field_str(analysis, "id").map(str::to_owned));
+    parts
+}
+
+fn short_commit(commit: &str) -> &str {
+    commit.get(..COMMIT_DIGITS).unwrap_or(commit)
+}
+
+/// The outcome of a repository operation: the state, the move of the head,
+/// the branch and the conflicts to resolve.
+fn git_parts(git: &Record) -> Vec<String> {
+    let mut parts = Vec::new();
+    let state = field_str(git, "state");
+    parts.extend(
+        state
+            .filter(|state| *state != "completed")
+            .map(str::to_owned),
+    );
+    let before = field_str(git, "head_before");
+    let after = field_str(git, "head_after");
+    match (before, after) {
+        (Some(before), Some(after)) if before != after => parts.push(format!(
+            "{} \u{2192} {}",
+            short_commit(before),
+            short_commit(after)
+        )),
+        (None, Some(after)) => parts.push(short_commit(after).to_owned()),
+        _ => {}
+    }
+    parts.extend(field_str(git, "branch").map(str::to_owned));
+    let conflicts = conflict_count(git);
+    if conflicts > 0 {
+        parts.push(plural(conflicts as u64, "conflict", "conflicts"));
+        let paths = conflict_paths(git);
+        let shown: Vec<&str> = paths
+            .iter()
+            .take(MAX_CONFLICTS)
+            .map(String::as_str)
+            .collect();
+        let more = if paths.len() > shown.len() {
+            ", \u{2026}"
+        } else {
+            ""
+        };
+        parts.push(format!("resolve: {}{more}", shown.join(", ")));
+    }
+    parts
+}
+
+/// The counts of an effect: replacements, targets, lines, sizes. A program
+/// that had no targets says so.
+pub(crate) fn effect_parts(report: &Report) -> Vec<String> {
+    let nothing = report
+        .notable
+        .iter()
+        .any(|entry| entry.code == Notable::NothingMatched);
+    let empty = report
+        .targets
+        .as_ref()
+        .is_some_and(|targets| targets.count == 0 && report.exec.is_none() && report.job.is_none());
+    if nothing || empty {
+        return vec!["nothing matched".to_owned()];
+    }
+    let mut parts = Vec::new();
+    let summary = report.summary.as_ref();
+    parts.extend(
+        summary
+            .and_then(|summary| summary.replacements)
+            .map(|replacements| format!("{} repl", format_count(replacements))),
+    );
+    if let Some(targets) = report.targets.as_ref().filter(|targets| targets.count > 0) {
+        match (targets.files, targets.directories) {
+            (None, None) => parts.push(plural(targets.count, "target", "targets")),
+            (files, directories) => {
+                parts.extend(files.map(|files| plural(files, "file", "files")));
+                parts.extend(directories.map(|dirs| plural(dirs, "dir", "dirs")));
+            }
+        }
+    }
+    parts.extend(summary.map(size_parts).unwrap_or_default());
+    parts
+}
+
+/// The lines and the bytes of a summary; the counts of files by kind of
+/// change when the summary has no other quantity.
+fn size_parts(summary: &Summary) -> Vec<String> {
+    let mut parts = Vec::new();
+    if summary.lines_added.is_some() || summary.lines_removed.is_some() {
+        parts.push(format!(
+            "lines +{} \u{2212}{}",
+            format_count(summary.lines_added.unwrap_or(0)),
+            format_count(summary.lines_removed.unwrap_or(0))
+        ));
+    }
+    if let (Some(before), Some(after)) = (summary.bytes_before, summary.bytes_after)
+        && before != after
+    {
+        parts.push(format!(
+            "{} \u{2192} {}",
+            format_size(before),
+            format_size(after)
+        ));
+    }
+    parts.extend(
+        summary
+            .bytes_freed
+            .map(|freed| format!("{} freed", format_size(freed))),
+    );
+    if parts.is_empty() && summary.replacements.is_none() {
+        parts.extend(count_parts(summary));
+    }
+    parts
+}
+
+/// What the line says about an error: the code and the way out. The message
+/// is below the line.
+fn error_parts(error: &Error) -> Vec<String> {
+    let data = error.data();
+    let mut parts = vec![error.code().to_string()];
+    if let Some(fix) = data.fix.first() {
+        parts.push(format!("fix: {fix}"));
+    } else if let Some(step) = data.next_steps.first() {
+        parts.push(format!("next: {step}"));
+    } else if let Some(problem) = &data.problem {
+        parts.push(problem.clone());
+    }
+    let counters = data
+        .details
+        .get(verdict::EXEC_DETAIL)
+        .and_then(|exec| exec.get("diagnostics"))
+        .and_then(Diagnostics::of_json);
+    parts.extend(counters.map(|found| found.counters()));
+    if data.effect_applied {
+        parts.push("effect applied".to_owned());
+    }
+    parts
+}
+
+fn detail_count(error: &Error, name: &str) -> Option<u64> {
+    error
+        .data()
+        .details
+        .get(name)
+        .and_then(serde_json::Value::as_u64)
+}
+
+/// What the line says about a request for a decision: the amount at stake
+/// and the call option or the program that gives the decision.
+fn decision_parts(error: &Error) -> Vec<String> {
+    let data = error.data();
+    let code = error.code().to_string();
+    let mut parts = Vec::new();
+    if code == "E_AMBIGUOUS" {
+        parts.push(plural(
+            data.candidates.len() as u64,
+            "candidate",
+            "candidates",
+        ));
+        let reference = data
+            .candidates
+            .iter()
+            .find_map(|candidate| candidate.reference.as_deref());
+        parts.extend(reference.map(|reference| format!("accept: {reference}")));
+        return parts;
+    }
+    if code == "E_CONFIRM" {
+        let counted = [("files", "file", "files"), ("directories", "dir", "dirs")];
+        for (name, one, many) in counted {
+            let count = detail_count(error, name);
+            parts.extend(
+                count
+                    .filter(|count| *count > 0)
+                    .map(|count| plural(count, one, many)),
+            );
+        }
+    } else {
+        let targets = detail_count(error, "targets");
+        parts.extend(targets.map(|count| plural(count, "target", "targets")));
+    }
+    parts.extend(
+        detail_count(error, "bytes")
+            .filter(|bytes| *bytes > 0)
+            .map(format_size),
+    );
+    if let Some(token) = data
+        .details
+        .get("token")
+        .and_then(serde_json::Value::as_str)
+    {
+        parts.push(format!("confirm: \"{token}\""));
+    }
+    let environment = data
+        .details
+        .get("approve")
+        .and_then(|approve| approve.get("env"))
+        .and_then(serde_json::Value::as_object);
+    for (name, value) in environment.into_iter().flatten() {
+        parts.push(format!("approve: {name}={}", json_text(value)));
+    }
+    if parts.is_empty() {
+        parts.push(data.problem.clone().unwrap_or_else(|| data.message.clone()));
+    }
+    parts
+}
+
+/// The warnings, the irreversible effects and the operation to undo.
+fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
+    let mut parts = Vec::new();
+    let ran = run_record(report).is_some();
+    let mut warnings: Vec<String> = Vec::new();
+    for entry in &report.notable {
+        let exit = entry.code == Notable::ExitNonzero && ran;
+        let code = entry.code.to_string();
+        if entry.severity >= Severity::Warning && !exit && !warnings.contains(&code) {
+            warnings.push(code);
+        }
+    }
+    if !warnings.is_empty() {
+        parts.push(format!("warn: {}", warnings.join(", ")));
+    }
+    let mut reasons: Vec<String> = Vec::new();
+    for entry in &report.irreversible {
+        let reason = entry.reason.to_string();
+        if !reasons.contains(&reason) {
+            reasons.push(reason);
+        }
+    }
+    if !reasons.is_empty() {
+        parts.push(format!("irreversible: {}", reasons.join(", ")));
+    }
+    let effect = report
+        .targets
+        .as_ref()
+        .is_some_and(|targets| targets.count > 0);
+    if let Some(op) = report.op
+        && verdict != Verdict::Decision
+        && (!ran || effect)
+    {
+        parts.push(format!("undo {op}"));
+    }
+    parts
+}
+
+/// The call that reads the rest of a shortened result (`more: next`), or the
+/// call option that reads the next page.
+fn next_part(report: &Report) -> Option<String> {
+    if let Some(continuation) = &report.continuation {
+        return continuation
+            .has_more()
+            .then(|| continuation.more_text());
+    }
+    report
+        .next_cursor
+        .as_ref()
+        .map(|cursor| format!("next: cursor {cursor}"))
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl
