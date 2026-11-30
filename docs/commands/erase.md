@@ -159,9 +159,14 @@ erase "/home/user/build-cache"
 ```
 
 ```text
-E_CONFIRM: `erase` would permanently remove 12400 files, 310 directories and 0 links (2.1 GiB) without keeping them in the journal; nothing was removed; repeat the call with `confirm: "3f9c1a7e52b04d68"` to remove them
-fix: erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
+DECISION erase · E_CONFIRM · 12 400 files · 310 dirs · 2.1gib · confirm: "3f9c1a7e52b04d68"
+  sample (3) /home/user/build-cache/a.o · /home/user/build-cache/b.o · /home/user/build-cache/c.o
 ```
+
+The first line carries the numbers and the token; the message of the error, the
+call to repeat (`erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"`) and
+the largest entries are fields of the error, which the verbosity `detailed` and
+the format `json` give.
 
 Step 2, the erasure, with the token of the preview. When the set changed, the
 call fails with `E_CONFIRM` again and gives the new token; nothing is removed:

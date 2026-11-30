@@ -49,7 +49,7 @@ and the file with the whole output). The text of the error writes the cause
 below the line of `E_ROLLED_BACK`, for example:
 
 ```text
-error E_ROLLED_BACK  stage 6  the verification failed and the effect was rolled back
+ERROR verify · E_ROLLED_BACK · stage 6 · the verification failed and the effect was rolled back
   cause E_ASSERT  stage 5a  expected exit code 0, found 101
     exec cargo: 3 errors, 1 warning
     exec error src/a.rs:12:5  E0308  mismatched types
