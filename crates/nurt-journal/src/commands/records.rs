@@ -372,10 +372,19 @@ pub(super) fn outcome<'a>(
 /// Outcome of an effect stage whose output is one `effect` record followed by
 /// rows that describe what the call did; the executor leaves the `effect`
 /// record out of the records of the report and lists the rows.
-pub(super) fn outcome_with_rows<'a>(effect: Effect, rows: Vec<Record>) -> EffectOutcome<'a> {
+pub(super) fn outcome_with_rows<'a>(
+    mut effect: Effect,
+    irreversible: Vec<IrreversibleEntry>,
+    rows: Vec<Record>,
+) -> EffectOutcome<'a> {
+    if !irreversible.is_empty() {
+        effect.irreversible = Some(irreversible.clone());
+    }
     let mut listed = vec![Record::from(effect)];
     listed.extend(rows);
-    EffectOutcome::new(StageOutput::records(RecordStream::from_records(listed)))
+    let mut result = EffectOutcome::new(StageOutput::records(RecordStream::from_records(listed)));
+    result.irreversible = irreversible;
+    result
 }
 
 fn skipped(entry: &SkippedEntry) -> Value {

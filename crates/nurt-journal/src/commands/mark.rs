@@ -200,6 +200,7 @@ impl EffectStage for Mark {
         let marks = store.session_marks(&session)?;
         Ok(records::outcome_with_rows(
             effect(&parsed, &marks, changed.as_ref()),
+            Vec::new(),
             rows(&parsed, &marks, changed.as_ref(), previous.as_ref()),
         ))
     }
