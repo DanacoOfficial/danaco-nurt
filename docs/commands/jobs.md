@@ -152,7 +152,7 @@ files of the jobs of the session that reads it.
 | `view` | `enum(status\|output\|result)` | `status` | State, output, or final result of the job. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
-| `dedupe` | `bool` | `false` | Collapse repeated identical output lines. |
+| `dedupe` | `bool \| enum(off\|identical\|numbers)` | `off` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `all_sessions` | `bool` | `false` | Show the jobs of every session; by default only the jobs of the current session are shown. |
 
 ## Input and output

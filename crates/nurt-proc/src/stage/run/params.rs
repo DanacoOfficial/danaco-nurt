@@ -28,7 +28,7 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, CheckCtx, ExecCtx, ExternalProg
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
-    OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
+    DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
 };
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
 
@@ -669,12 +669,30 @@ fn output_view(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Outpu
         tail: Some(lines(args, ctx, "tail", config.output.tail)?),
         filter: optional_regex(args, ctx, "filter")?,
         context,
-        dedupe: flag(args, ctx, "dedupe")?.unwrap_or(true),
+        dedupe: dedupe_mode(args, ctx)?,
         quiet_on_success: flag(args, ctx, "quiet_on_success")?.unwrap_or(false),
         summary,
         progress: optional_regex(args, ctx, "progress")?,
         encoding: text(args, ctx, "output_encoding")?.filter(|encoding| encoding != "auto"),
     })
+}
+
+/// Parameter `dedupe`: `off`, `identical` (default) or `numbers`; the
+/// booleans `false` and `true` stand for `off` and `identical`.
+fn dedupe_mode(args: &BoundArgs, ctx: &ExecCtx) -> Result<DedupeMode> {
+    match args.eval("dedupe", None, ctx)? {
+        None | Some(Value::Null) => Ok(DedupeMode::Identical),
+        Some(Value::Bool(flag)) => Ok(DedupeMode::from_flag(flag)),
+        Some(Value::Enum(word) | Value::Text(word)) => {
+            DedupeMode::from_word(&word).ok_or_else(|| {
+                invalid(
+                    "dedupe",
+                    &format!("does not accept `{word}`; use off, identical or numbers"),
+                )
+            })
+        }
+        Some(other) => Err(type_error("dedupe", "bool or text", &other)),
+    }
 }
 
 /// Shell that runs the text of `command` when `shell` is given.
