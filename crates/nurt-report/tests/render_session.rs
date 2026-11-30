@@ -16,8 +16,9 @@
 // Test failures report through panics.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, RecordsPage, Report, ReportStatus};
-use nurt_contracts::value::{Fields, Record, RecordKind, Size, Value};
+use nurt_contracts::value::{Fields, Path, Record, RecordKind, Size, Value};
 use nurt_report::{RenderOptions, respond};
 
 fn text(report: &Report, options: &RenderOptions) -> String {
@@ -104,6 +105,36 @@ fn the_changes_of_a_session_are_counted_in_the_first_line_and_listed_without_has
 }
 
 #[test]
+fn the_differences_follow_the_table_as_one_block_of_hunks() {
+    let mut report = changes_report();
+    let rows = ["/home/user/a.txt", "/home/user/b.txt"].map(|path| {
+        let mut change = Change::new(Path::new(path), ChangeAction::Modify);
+        change.added = Some(1);
+        change.removed = Some(1);
+        change.operations = Some(1);
+        change.diff = Some(vec![Hunk {
+            path: Path::new(path),
+            old_start: 1,
+            old_len: 1,
+            new_start: 1,
+            new_len: 1,
+            lines: vec!["-old".to_owned(), "+new".to_owned()],
+            ..Hunk::default()
+        }]);
+        Record::from(change)
+    });
+    report.records.as_mut().unwrap().rows = rows.to_vec();
+    let shown = text(&report, &RenderOptions::default());
+    assert_eq!(shown.matches("diff (2 hunks)").count(), 1, "{shown}");
+    assert!(shown.contains("/home/user/a.txt:1"), "{shown}");
+    assert!(
+        shown.contains("- old") && shown.contains("+ new"),
+        "{shown}"
+    );
+    assert!(!shown.contains("hunk("), "{shown}");
+}
+
+#[test]
 fn the_detailed_text_gives_eight_digits_of_the_hash() {
     let options = RenderOptions {
         verbosity: nurt_contracts::envelope::Verbosity::Detailed,
@@ -152,6 +183,34 @@ fn the_line_of_a_mark_names_the_mark_and_the_operation_it_follows() {
     assert!(text(&listed, &RenderOptions::default()).contains("m1"));
     let told = text(&mark_report(Some("set"), 1), &RenderOptions::default());
     assert_eq!(told.lines().count(), 1, "{told}");
+}
+
+#[test]
+fn the_line_of_journal_limits_names_the_limits_and_the_scope() {
+    let mut report = Report::new(ReportStatus::Ok, "journal.limits");
+    let row = Record::new(RecordKind::Row)
+        .with("age", Value::Text("2h".to_owned()))
+        .with("scope", Value::Enum("session".to_owned()))
+        .with("expiring", Value::Int(0))
+        .with("applied", Value::Bool(true));
+    report.records = Some(RecordsPage {
+        record_type: RecordKind::Row,
+        matched: None,
+        header: None,
+        rows: vec![row.clone()],
+    });
+    assert_eq!(
+        first_line(&report),
+        "OK journal.limits \u{b7} age 2h \u{b7} scope session"
+    );
+    let row = row.with("expiring", Value::Int(3));
+    report.records.as_mut().unwrap().rows = vec![row];
+    assert_eq!(
+        first_line(&report),
+        "OK journal.limits \u{b7} age 2h \u{b7} scope session \u{b7} 3 entries expiring"
+    );
+    let shown = text(&report, &RenderOptions::default());
+    assert_eq!(shown.lines().count(), 1, "{shown}");
 }
 
 #[test]

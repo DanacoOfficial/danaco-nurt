@@ -95,7 +95,7 @@ and a call without `steps`, `age` and `size` only reports.
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none` | `journal_state`, `effect` |
+| default | `none` | `journal_state`, `effect`, `row` |
 
 Without `steps`, `age` and `size` the output is one `journal_state` record per
 selected volume, as from `journal.status`. Otherwise the output is one
@@ -103,7 +103,13 @@ selected volume, as from `journal.status`. Otherwise the output is one
 new limits were set, `after.expiring` lists the entries that expire (or would
 expire with `preview`), `after.expiring_bytes` gives their logical size, and
 `after.volumes` lists the effective limits of each selected volume with their
-sources.
+sources. A `row` record follows it with the limits the call gave (`steps`,
+`age` and `size`, written as the configuration writes them), the `scope`, the
+number of the entries that expire (`expiring`) and whether the limits were
+`applied`.
+The first line of the text is made from the row (`OK journal.limits · age 2h ·
+scope session`, and `· 3 entries expiring` when entries expire) and does not
+say that nothing matched, because the command selects no targets.
 
 ## Effect
 

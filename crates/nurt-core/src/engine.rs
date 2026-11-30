@@ -2686,7 +2686,15 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     }
     let mut stated = false;
     let mut count: Option<u64> = None;
-    for record in records.filter(|record| record.kind == RecordKind::Effect) {
+    for record in records {
+        // `journal.limits` without limits reports the state of the journal: it
+        // selects nothing, so an empty selection is not its outcome.
+        if record.kind == RecordKind::JournalState {
+            return false;
+        }
+        if record.kind != RecordKind::Effect {
+            continue;
+        }
         stated = true;
         if let Some(Value::Int(number)) = record.get("targets") {
             let number = u64::try_from(*number).unwrap_or(0);
@@ -3477,6 +3485,9 @@ mod tests {
         assert!(targets_listed(false, std::iter::empty()));
         let other = Record::new(RecordKind::Job);
         assert!(targets_listed(false, [other].iter()));
+        // A report of the journal state selects no targets.
+        let state = Record::new(RecordKind::JournalState);
+        assert!(!targets_listed(false, [state].iter()));
     }
 
     #[test]

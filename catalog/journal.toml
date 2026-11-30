@@ -107,7 +107,7 @@ reversibility = "reversible"
 effect = "local"
 implementation = "builtin"
 input = ["none"]
-output = ["journal_state", "effect"]
+output = ["journal_state", "effect", "row"]
 summary = "Show the active expiry limits, or change them and report how many entries will expire."
 reversibility_note = "Restoring the previous limits does not bring back entries that expired under the new limits; without parameters the command only reads."
 
