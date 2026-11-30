@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 178
+total = 179
 
 [[file]]
 name = "core"
@@ -100,7 +100,7 @@ commands = 4
 name = "verify"
 file = "verify.toml"
 summary = "Tests and code analysis through typed wrappers of test frameworks and analyzers."
-commands = 8
+commands = 9
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
