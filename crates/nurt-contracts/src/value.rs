@@ -502,6 +502,9 @@ pub struct Record {
     pub fields: Fields,
 }
 
+/// Name of the field of a `row` record that holds its named cells.
+pub const CELLS_FIELD: &str = "cells";
+
 impl Record {
     /// Creates a record of the given kind without fields.
     #[must_use]
@@ -541,6 +544,41 @@ impl Record {
     /// Names of the fields in order.
     pub fn field_names(&self) -> impl Iterator<Item = &str> {
         self.fields.keys().map(String::as_str)
+    }
+
+    /// The value of the field `name`, or, when the record has no such field,
+    /// of the cell `name` of its `cells` field.
+    ///
+    /// A field of the record always has precedence over a cell of the same
+    /// name, so the result does not depend on the order of the fields. Only a
+    /// `cells` field that holds a map or a record has cells.
+    #[must_use]
+    pub fn lookup(&self, name: &str) -> Option<&Value> {
+        self.fields.get(name).or_else(|| self.cell(name))
+    }
+
+    /// The value of the cell `name` of the `cells` field of the record.
+    #[must_use]
+    pub fn cell(&self, name: &str) -> Option<&Value> {
+        match self.fields.get(CELLS_FIELD)? {
+            Value::Map(cells) => cells.get(name),
+            Value::Record(cells) => cells.get(name),
+            _ => None,
+        }
+    }
+
+    /// Names that [`Record::lookup`] resolves, in order: the fields, then the
+    /// cells whose names are not names of fields.
+    #[must_use]
+    pub fn lookup_names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.field_names().collect();
+        let cells: Vec<&str> = match self.fields.get(CELLS_FIELD) {
+            Some(Value::Map(cells)) => cells.keys().map(String::as_str).collect(),
+            Some(Value::Record(cells)) => cells.field_names().collect(),
+            _ => Vec::new(),
+        };
+        names.extend(cells.into_iter().filter(|name| !self.fields.contains_key(*name)));
+        names
     }
 
     /// Number of fields.
