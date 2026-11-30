@@ -66,6 +66,27 @@ and does not prevent the verdict.
 With `stop_on: first_failure` the steps after a failed step are skipped with
 the reason `after_failure`; with `never` every step runs.
 
+The verdict has three states in the field `status` of `check_run`: `passed`
+(every planned step ran and none failed), `failed` (a step failed or ended in
+an error) and `incomplete` (no step failed, but a step did not run). A step
+that did not run is not a step that passed: its `check_step` has `passed:
+false`, so `project.check |> assert all: passed` fails, and the check has
+`passed: false`. The steps that did not run are listed in `not_run`, each as
+`step: reason`, with the reasons `tool_missing` (the program of the step, or a
+tool of the lint step, is not installed), `no_framework` (the project has no
+test framework), `no_tests` (the test run found no tests), `not_planned` (the
+step was asked for in `steps` and the project has no rule or command for it),
+`no_script` (a `node` project without a `build` script) and `after_failure`.
+`hint` says how to make them run: install the program or put it on the search
+path, or give the step a command with `commands:`. A check in which a step
+failed has the status `failed` whatever else was skipped.
+
+In the `lint` step a kind of check for which the project has no tool at all
+does not apply to it and is not counted (a Go project has no type checker of
+its own, so `types` is left out); a tool that the project configures and that
+is not installed is a check that did not run, and the step is skipped with the
+reason `tool_missing`.
+
 `since: last` compares the diagnostics of the steps `build` and `lint` with the
 previous check of the same directory. The key of a diagnostic is the file, the
 code and the message, without the line and the column, so that a diagnostic

@@ -24,7 +24,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::Record;
 
-use crate::analyze::execute::run_captured;
+use crate::analyze::execute::{run_captured, run_in_scratch};
 use crate::analyze::format::{SAMPLE_LINES_MAX, changed_lines};
 use crate::analyze::scope::{Scope, resolve};
 use crate::analyze::tools::{Tool, candidates, resolve_program};
@@ -188,7 +188,7 @@ fn sample_of(ctx: &ExecCtx, dir: &Path, batch: &Batch, file: &str, limit: usize)
     }
     let mut command = vec![batch.program.to_string_lossy().into_owned()];
     command.extend(arguments);
-    let after = if prepared && run_captured(ctx, &scratch, command, None).is_ok() {
+    let after = if prepared && run_in_scratch(ctx, &scratch, command).is_ok() {
         std::fs::read_to_string(&target).ok()
     } else {
         None
@@ -217,7 +217,8 @@ impl EffectStage for Format {
         let mut plan = EffectPlan::new();
         for batch in &batches {
             for file in &batch.files {
-                let mut change = Change::new(file.clone(), ChangeAction::Modify);
+                let target = dir.join(file).to_string_lossy().into_owned();
+                let mut change = Change::new(target, ChangeAction::Modify);
                 let sample = sample_of(ctx, &dir, batch, file, limit);
                 change.added = Some(sample.iter().filter(|l| l.starts_with('+')).count() as u64);
                 change.removed = Some(sample.iter().filter(|l| l.starts_with('-')).count() as u64);

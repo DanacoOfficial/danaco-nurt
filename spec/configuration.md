@@ -397,6 +397,14 @@ cover only what Git does not define.
 
 A project file cannot set `privilege.*`.
 
+### 7.16 `[mcp]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mcp.notify_jobs` | boolean | `false` | when `true`, the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended; the text is one line without the output of the program; the client decides whether the notification reaches the model |
+
+A project file cannot set `mcp.*`.
+
 ## 8. Interface for implementations
 
 The module `nurt_contracts::config` provides:
