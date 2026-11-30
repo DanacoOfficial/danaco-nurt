@@ -26,12 +26,12 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 178;
+const EXPECTED_TOTAL: u32 = 179;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 35] = [
+const CORE_COMMANDS: [&str; 36] = [
     "list",
     "find",
     "info",
@@ -62,6 +62,7 @@ const CORE_COMMANDS: [&str; 35] = [
     "jobs",
     "stop",
     "retry",
+    "session",
     "history",
     "next",
     "undo",
@@ -350,6 +351,7 @@ fn call_parameters_are_not_core_parameters() {
         ("history", "limit"),
         ("run", "timeout"),
         ("retry", "timeout"),
+        ("session", "base"),
         ("write", "format"),
         ("search", "language"),
         ("select", "fields"),
@@ -500,7 +502,7 @@ fn core_categories_match_the_catalog_legend() {
             .filter(|command| command.category == category)
             .count()
     };
-    assert_eq!(count(Category::Source), 8);
+    assert_eq!(count(Category::Source), 9);
     assert_eq!(count(Category::Transform), 7);
     assert_eq!(count(Category::Check), 2);
     assert_eq!(count(Category::Change), 11);
