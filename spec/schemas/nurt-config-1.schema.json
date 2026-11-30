@@ -566,9 +566,9 @@
       "type": "object",
       "properties": {
         "timeout": {
-          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram. Default `120s`.",
+          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram; `0s` is no limit. Default `0s`.",
           "$ref": "#/$defs/DurationSetting",
-          "default": "2m"
+          "default": "0s"
         },
         "wait": {
           "description": "Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the\nforeground before a program continues in the background. Default `3s`.",
@@ -1842,7 +1842,7 @@
       "description": "Programs started with `run`.",
       "$ref": "#/$defs/RunConfig",
       "default": {
-        "timeout": "2m",
+        "timeout": "0s",
         "wait": "3s",
         "idle_timeout": "1m",
         "kill_grace": "5s",
