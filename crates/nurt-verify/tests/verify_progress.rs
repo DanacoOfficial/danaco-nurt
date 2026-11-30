@@ -102,6 +102,32 @@ fn a_test_run_reports_the_counts_and_the_second_run_adds_the_total_and_the_estim
 }
 
 #[test]
+fn a_later_process_reads_the_estimate_of_an_earlier_one_from_the_history_file() {
+    let workspace = go_project(THREE_TESTS, 700);
+    let (first, first_log) = workspace.tracked();
+    apply(&first, "test.run", &test_args(&workspace, &[])).unwrap();
+    let before = first_log.progress_messages();
+    assert!(
+        before.iter().all(|message| !message.contains("est.")),
+        "no estimate before the first run ended: {before:?}"
+    );
+    drop(first);
+
+    // A new context shares nothing with the first one but the state directory,
+    // as the next call of the command line does.
+    for run in 2..=3 {
+        let (next, next_log) = workspace.tracked();
+        apply(&next, "test.run", &test_args(&workspace, &[])).unwrap();
+        let messages = next_log.progress_messages();
+        assert!(!messages.is_empty(), "run {run}: {messages:?}");
+        for message in &messages {
+            assert!(message.contains("/3 tests"), "run {run}: {message}");
+            assert!(message.contains(" · est. "), "run {run}: {message}");
+        }
+    }
+}
+
+#[test]
 fn a_test_run_that_moves_to_the_background_carries_the_line_of_its_progress() {
     let workspace = go_project(ONE_TEST, 1200);
     let (ctx, _log) = workspace.tracked();
