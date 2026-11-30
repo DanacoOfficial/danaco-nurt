@@ -441,6 +441,7 @@ mod tests {
             exclusive_group: None,
             waits: true,
             secret: false,
+            report_default: false,
         }
     }
 

@@ -78,6 +78,13 @@
         "$ref": "#/$defs/Correction"
       }
     },
+    "defaulted": {
+      "description": "Parameters of changing commands that the program did not give and\nthat took the default of the catalog, when the default decides the\neffect (`write` without `mode` creates and never replaces).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DefaultedParam"
+      }
+    },
     "targets": {
       "description": "Targets enumerated by the program.",
       "anyOf": [
@@ -415,6 +422,29 @@
       "required": [
         "line",
         "column"
+      ]
+    },
+    "DefaultedParam": {
+      "description": "A parameter of a changing command that took the default of the catalog.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "Command whose parameter was not given.",
+          "type": "string"
+        },
+        "param": {
+          "description": "Name of the parameter.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value the parameter took, as text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "param",
+        "value"
       ]
     },
     "Targets": {

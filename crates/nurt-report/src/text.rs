@@ -79,6 +79,20 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
     }
 }
 
+/// Writes the parameters of changing commands that took their default, as
+/// `defaulted mode=create`. Verbosity `quiet` leaves the line out.
+fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+    if verbosity == Verbosity::Quiet || report.defaulted.is_empty() {
+        return;
+    }
+    let parts: Vec<String> = report
+        .defaulted
+        .iter()
+        .map(|given| format!("{}={}", given.param, given.value))
+        .collect();
+    out.plain(single_line(&format!("defaulted {}", parts.join(", "))));
+}
+
 /// Renders a shaped report as text.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
@@ -87,6 +101,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         return out.finish(options.width, options.color);
     }
     corrections(&mut out, report, options.verbosity);
+    defaults(&mut out, report, options.verbosity);
     let quiet = options.verbosity == Verbosity::Quiet;
     let one_line = quiet && (quiet_exec(&mut out, report) || quiet_summary(&mut out, report));
     if !one_line {

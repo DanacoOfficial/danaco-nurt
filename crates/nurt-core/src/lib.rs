@@ -28,6 +28,7 @@ pub mod candidates;
 pub mod config;
 pub mod continuation;
 pub mod cursor;
+mod defaults;
 mod elevated;
 pub mod elevation;
 pub mod engine;
