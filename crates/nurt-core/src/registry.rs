@@ -118,6 +118,7 @@ pub(crate) fn registry_with(
     nurt_files::register(&mut compiled)?;
     nurt_doc::register(&mut compiled)?;
     nurt_code::register_with(&mut compiled, components.semantic)?;
+    nurt_code::register_session_summary(&mut compiled)?;
     nurt_proc::register(&mut compiled)?;
     nurt_verify::register(&mut compiled)?;
     nurt_syslog::register(&mut compiled)?;

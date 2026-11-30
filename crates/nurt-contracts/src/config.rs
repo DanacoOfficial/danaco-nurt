@@ -1477,6 +1477,12 @@ pub struct JournalConfig {
     /// Key `journal.pin_max_age`: default duration of `journal.pin`. Default
     /// `24h`.
     pub pin_max_age: DurationSetting,
+    /// Key `journal.session_idle`: time without an operation of a session after
+    /// which the session counts as ended. The entries of a session that has not
+    /// ended are kept whatever their number and age (`max_ops`, `max_age`);
+    /// the entries of an ended session expire by the limits. The size budget and
+    /// the need for free space apply to every entry. Default `4h`.
+    pub session_idle: DurationSetting,
     /// Key `journal.overwrite`, variable `NURT_JOURNAL_OVERWRITE`: keeping
     /// overwritten files (`exchange` or `clone_or_copy`). Default `exchange`.
     pub overwrite: OverwriteStrategy,
@@ -1511,6 +1517,7 @@ impl Default for JournalConfig {
             age_clock: AgeClock::Wall,
             floor: JournalFloor::default(),
             pin_max_age: DurationSetting::from_secs(24 * 3600),
+            session_idle: DurationSetting::from_secs(4 * 3600),
             overwrite: OverwriteStrategy::Exchange,
             count_undo_as_op: true,
             history_keep: 1000,
