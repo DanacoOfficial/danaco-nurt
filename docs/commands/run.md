@@ -187,6 +187,18 @@ program ended by the limit are still recorded; a scan that stops early records
 no changes and says so in a note. A `run` that changes no file does not report
 `nothing_matched`, because the program is not a stage that selects targets.
 
+The text of the report lists the detected changes one file per line, except
+that the files below one directory are reported in one line with the number of
+files, their action and the sum of their sizes, for example
+`+ .git/ 42 files created  4.1kib`; the header counts every file. A directory
+is folded in two cases: it is an internal directory of a tool (`.git`, `.hg` or
+`.svn`), whatever the number of its files, or at least 8 changed files lie
+below it. The number 8 is the constant `FOLD_THRESHOLD` of the report. The
+directory is the first directory below the working directory of the program;
+for a file outside the working directory it is the directory that holds the
+file, and a file directly in the working directory is never folded. The
+format `json` and the verbosity `detailed` list every file.
+
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
 `|> assert exit_code: 0` to fail on it. A program that the console ends
