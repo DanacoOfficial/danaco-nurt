@@ -19,7 +19,7 @@
 
 use nurt_contracts::error::Error;
 use nurt_contracts::report::{
-    Notable, RecordsPage, Report, ReportStatus, Severity, Summary, Verdict,
+    Notable, NotableEntry, RecordsPage, Report, ReportStatus, Severity, Summary, Verdict,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
@@ -472,28 +472,60 @@ fn size_parts(summary: &Summary) -> Vec<String> {
     parts
 }
 
-/// What the line says about an error: the code and the way out. The message
-/// is below the line.
+/// What the line says about an error: the code, the place in the program, the
+/// message and the way out.
 fn error_parts(error: &Error) -> Vec<String> {
+    error_summary(error).0
+}
+
+/// The parts of the first line that state an error and the names of the facts
+/// of the error that the parts already say, so that the lines below the first
+/// do not repeat them: the code, the place in the program, the message, the
+/// first fix (else the first next step, else the problem), the counters of a
+/// known tool in the evidence of a run and the note that the effect was
+/// applied. The first fact of each of the names is the one that the line
+/// carries.
+pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
     let data = error.data();
+    let mut used = Vec::new();
     let mut parts = vec![error.code().to_string()];
+    if let Some(at) = data.at {
+        let mut place = Vec::new();
+        if let Some(stage) = at.stage {
+            place.push(format!("stage {stage}"));
+        }
+        if let (Some(line), Some(column)) = (at.line, at.column) {
+            place.push(format!("at {line}:{column}"));
+        }
+        if !place.is_empty() {
+            parts.push(place.join(" "));
+        }
+    }
+    parts.push(data.message.clone());
     if let Some(fix) = data.fix.first() {
         parts.push(format!("fix: {fix}"));
+        used.push("fix");
     } else if let Some(step) = data.next_steps.first() {
         parts.push(format!("next: {step}"));
+        used.push("next");
     } else if let Some(problem) = &data.problem {
         parts.push(problem.clone());
+        used.push("problem");
     }
     let counters = data
         .details
         .get(verdict::EXEC_DETAIL)
         .and_then(|exec| exec.get("diagnostics"))
         .and_then(Diagnostics::of_json);
-    parts.extend(counters.map(|found| found.counters()));
+    if let Some(found) = counters {
+        parts.push(found.counters());
+        used.push("exec");
+    }
     if data.effect_applied {
         parts.push("effect applied".to_owned());
+        used.push("effect");
     }
-    parts
+    (parts, used)
 }
 
 fn detail_count(error: &Error, name: &str) -> Option<u64> {
@@ -561,6 +593,24 @@ fn decision_parts(error: &Error) -> Vec<String> {
         parts.push(data.problem.clone().unwrap_or_else(|| data.message.clone()));
     }
     parts
+}
+
+/// Whether the first line `line` of a result says an entry of `notable`
+/// completely, so that the block `notable` need not repeat it: the entry has
+/// no path, count or detail of its own, and the line names its code after
+/// `warn:` or, for `nothing_matched`, says `nothing matched`.
+pub(crate) fn says_entry(line: &str, entry: &NotableEntry) -> bool {
+    if entry.path.is_some() || entry.count.is_some() || entry.detail.is_some() {
+        return false;
+    }
+    let code = entry.code.to_string();
+    line.split(SEPARATOR).any(|part| {
+        if entry.code == Notable::NothingMatched {
+            return part == "nothing matched";
+        }
+        part.strip_prefix("warn: ")
+            .is_some_and(|codes| codes.split(", ").any(|named| named == code))
+    })
 }
 
 /// The warnings, the irreversible effects and the operation to undo.

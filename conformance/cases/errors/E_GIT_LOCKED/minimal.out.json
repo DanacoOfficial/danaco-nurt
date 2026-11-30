@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_GIT_LOCKED\nerror E_GIT_LOCKED  stage 4  conformance case",
-  "markdown": "ERROR replace · E_GIT_LOCKED\n\n**error E_GIT_LOCKED stage 4 conformance case**",
-  "compact": "ERROR replace · E_GIT_LOCKED\nreport kind=replace status=failed\nerror code=E_GIT_LOCKED stage=4 message=\"conformance case\""
+  "text": "ERROR replace · E_GIT_LOCKED · stage 4 · conformance case",
+  "markdown": "ERROR replace · E_GIT_LOCKED · stage 4 · conformance case",
+  "compact": "ERROR replace · E_GIT_LOCKED · stage 4 · conformance case\nreport kind=replace status=failed\nerror code=E_GIT_LOCKED stage=4 message=\"conformance case\""
 }
