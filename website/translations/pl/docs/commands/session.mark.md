@@ -38,7 +38,12 @@ Bez `name` polecenie niczego nie zmienia i wymienia znaczniki sesji.
 
 Wynikiem jest jeden rekord `effect`, którego pole `after` wymienia znaczniki sesji
 po wywołaniu, każdy z `name`, `op` (najnowsza operacja w chwili ustawienia
-znacznika) i `time`, a ustawiony znacznik w `mark`. Wywołanie bez sesji kończy się
+znacznika) i `time`, a ustawiony znacznik w `mark`. Rekord `effect` nie podaje liczby celów, ponieważ znacznik nie jest wyborem
+celów, więc tekst nie mówi, że nic nie dopasowano. Następujące po nim rekordy `row`
+zawierają znacznik, który wywołanie ustawiło (`state` to `set`) lub usunęło (`state`
+to `removed`), albo znaczniki sesji, gdy wywołanie nie podaje nazwy, każdy z `name`,
+`op` i `time`. Pierwszy wiersz tekstu nazywa znacznik i operację, po której następuje
+(`OK session.mark · refactor-config · after op 22101`). Wywołanie bez sesji kończy się
 błędem `E_INVALID_VALUE`.
 
 ## Parametry {#parameters}
@@ -52,7 +57,7 @@ błędem `E_INVALID_VALUE`.
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| domyślna | `none` | `effect` |
+| domyślna | `none` | `effect`, `row` |
 
 ## Skutek {#effect}
 

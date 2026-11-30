@@ -163,13 +163,13 @@ Odczyt zdarzeń wszystkich jednostek czasomierzy:
 logs unit: "*.timer" level: debug
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca najpierw zachowane zdarzenia, a
 następnie kontynuuje zapytanie od kursora ostatniego zdarzenia, tak aby części
 nie nakładały się ani nie pomijały zdarzeń, które nadejdą później.
 
 ```text
-shown 50  more: next
+OK logs · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

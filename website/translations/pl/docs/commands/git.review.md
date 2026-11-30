@@ -116,6 +116,14 @@ Reguły `subject` dotyczą pierwszego niepustego wiersza `message`:
 |---|---|---|
 | domyślna | `none` | `finding` |
 
+Tekst wyniku zaczyna się od liczb ustaleń, na przykład
+`ERROR git.review · 2 errors · 1 warning`, albo `OK git.review · no findings`.
+Przegląd, który zawiera ustalenie o wadze `error`, jest `ERROR`, ponieważ zmiany nie
+wolno zatwierdzić w takiej postaci; ustalenia o wadze `warning` i `info` pozostawiają
+werdykt `OK`. Tabela pod pierwszym wierszem ma kolumny `path`, `line`, `severity`,
+`rule` i `message`; pozostałe pola ustalenia (`kind`, `hunk`, `target`) należą do
+szczegółowości `detailed`.
+
 ## Skutek {#effect}
 
 | Właściwość | Wartość |

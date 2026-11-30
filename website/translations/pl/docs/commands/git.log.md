@@ -137,12 +137,12 @@ Wyświetlenie historii jednej funkcji.
 git.log "/home/user/repo" path: "/home/user/repo/src/lib.rs" symbol: "parse_header"
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca następną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 900  shown 50  more: next
+OK git.log · matched 900 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

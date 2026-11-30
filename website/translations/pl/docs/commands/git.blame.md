@@ -93,12 +93,12 @@ Zliczenie opatrzonych adnotacją wierszy według autora.
 git.blame "/home/user/repo/src/parser.rs" revision: "HEAD" |> group author |> sort count order: desc
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca następną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 640  shown 50  more: next
+OK git.blame · matched 640 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

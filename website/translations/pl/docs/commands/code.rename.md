@@ -90,6 +90,9 @@ błędem `E_ROLLED_BACK`. Przy `check_references` wystąpienia starej nazwy
 pozostałe w kodzie, komentarzach, ciągach znaków, dokumentacji, konfiguracji
 i nazwach plików są zgłaszane jako `references_left`; wystąpienia pozostałe
 w kodzie tej samej rodziny języków są zgłaszane także jako `rename_incomplete`.
+Wyszukiwanie pomija pliki wykluczone przez pliki ignorowania projektu oraz katalogi
+kontroli wersji, zależności i budowania (`.git`, `node_modules`, `venv`, `target`,
+`build`, `dist`).
 
 ## Parametry {#parameters}
 

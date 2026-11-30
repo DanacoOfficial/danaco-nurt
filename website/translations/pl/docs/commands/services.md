@@ -80,10 +80,10 @@ Ponowne uruchomienie jednej usługi:
 services name: "nginx" |> restart
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
 
 ```text
-matched 230  shown 50  more: next
+OK services · matched 230 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

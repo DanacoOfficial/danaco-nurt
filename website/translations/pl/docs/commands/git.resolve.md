@@ -13,7 +13,7 @@ since: 0.1.5
 ## Składnia {#synopsis}
 
 ```text
-git.resolve <repo> [name: value]...
+git.resolve <repo> action: <enum(list|resolve)> [name: value]...
 ```
 
 ## Opis {#description}
@@ -123,15 +123,11 @@ Zachowaj bieżącą stronę w pierwszym fragmencie i drugą stronę w drugim. Ni
 zostaje, więc raport wskazuje wywołanie, które kończy scalanie.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1": "ours", "2": "theirs"}
+git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1": ours, "2": theirs}
 ```
 
 ```text expected
 effect.git state: completed conflicts_left: 0 in_progress: merge next_step: "git.merge \"/home/user/project\" action: continue"
-```
-
-```nurt example
-git.merge "/home/user/project" action: continue
 ```
 
 Weź drugą stronę w całym pliku.

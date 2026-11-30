@@ -201,12 +201,12 @@ sql "/home/user/app.db" "select ?2 - ?1 as span, upper(?3) as label" params: [5,
 ] }
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką "more: next" i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca następną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 5000  shown 50  more: next
+OK sql · matched 5000 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

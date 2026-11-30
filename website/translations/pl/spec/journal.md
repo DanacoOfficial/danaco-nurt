@@ -463,7 +463,9 @@ odzyskiwanie miejsca może zwolnić część wpisu, który wtedy staje się `par
 
 Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
 zakończyła. Sesja się zakończyła, gdy najnowszy wpis sesji jest starszy niż
-`journal.session_idle` (czas ścienny zatwierdzenia; domyślnie 4 godziny, `0s`
+`journal.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
+więc uśpienie i wyłączenie zasilania się liczą, a cofnięty zegar ścienny nigdy nie utrzymuje
+otwartej sesji; domyślnie 4 godziny, `0s`
 kończy sesję natychmiast). Wpisy bez sesji nie należą do żadnej sesji. Budżet
 rozmiaru, budżet dla wszystkich woluminów i potrzeba wolnego miejsca dotyczą
 każdego wpisu, więc reguła, że wolne miejsce dla użytkownika ma priorytet, a dziennik
