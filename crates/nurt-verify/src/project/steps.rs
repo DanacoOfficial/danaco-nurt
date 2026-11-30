@@ -22,7 +22,8 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{
-    CheckStatus, CheckStepStatus, FindingKind, Job, TestResult, TestRun, TestRunStatus, TestStatus,
+    AnalysisCheck, CheckStatus, CheckStepStatus, FindingKind, Job, TestResult, TestRun,
+    TestRunStatus, TestStatus,
 };
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::ExecCtx;
@@ -37,6 +38,7 @@ use crate::analyze::check::{CheckOutcome, CheckRequest, perform};
 use crate::analyze::execute::captured_of;
 use crate::analyze::scope::resolve;
 use crate::analyze::verdict::FailOn;
+use crate::analyze::verdict::not_run;
 use crate::complexity::COMPLEXITY_MAX_DEFAULT;
 use crate::stage::analyze_format::format_in_place;
 use crate::stage::test::{
@@ -45,6 +47,9 @@ use crate::stage::test::{
 
 /// Reason of a test step whose project has no recognised test framework.
 const REASON_NO_FRAMEWORK: &str = "no_framework";
+
+/// Reason of a test step whose run found no tests: nothing was tested.
+const REASON_NO_TESTS: &str = "no_tests";
 
 /// Reason of a step that could not be carried out.
 const REASON_FAILED_TO_RUN: &str = "could_not_run";
@@ -180,6 +185,22 @@ fn lint_result(name: &str, outcome: &CheckOutcome) -> StepResult {
     result.keys = diagnostics.iter().map(Diagnostic::key).collect();
     if errors > 0 || (tool_failed && !outcome.analysis.passed) {
         result.status = CheckStepStatus::Failed;
+    }
+    // A kind of check that the project has no tool for at all (`types` in a
+    // Go project) does not apply to it; a detected tool that is not installed
+    // is a check that did not run.
+    let applicable: Vec<AnalysisCheck> = outcome
+        .analysis
+        .checks
+        .iter()
+        .filter(|check| !(check.status == CheckStatus::Missing && check.tool.is_none()))
+        .cloned()
+        .collect();
+    let unrun = not_run(&applicable);
+    if result.status == CheckStepStatus::Passed && !unrun.is_empty() {
+        result.status = CheckStepStatus::Skipped;
+        result.reason = Some(REASON_TOOL_MISSING.to_owned());
+        result.detail = Some(format!("not run: {}", unrun.join("; ")));
     }
     if result.status == CheckStepStatus::Failed && errors == 0 {
         result.errors = 1;
@@ -382,7 +403,11 @@ fn test_result(spec: &CheckSpec, name: &str, finished: &CheckTest) -> StepResult
         result.fixed = Some(run.fixed.as_ref().map_or(0, Vec::len) as u64);
     }
     match run.status {
-        TestRunStatus::Passed | TestRunStatus::NoTests => {}
+        TestRunStatus::Passed => {}
+        TestRunStatus::NoTests => {
+            result.status = CheckStepStatus::Skipped;
+            result.reason = Some(REASON_NO_TESTS.to_owned());
+        }
         TestRunStatus::TimedOut => {
             result.status = CheckStepStatus::Error;
             result.reason = Some(REASON_TIMEOUT.to_owned());

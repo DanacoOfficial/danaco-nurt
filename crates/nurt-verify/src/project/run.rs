@@ -382,7 +382,15 @@ mod tests {
         let ctx = ctx(state.path());
         let data = spec(true, project.path()).envelope(0, None);
         let header = finish_job(&ctx, &ended("", 0), Some(&data)).unwrap();
-        assert_eq!(header.get("passed").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            header.get("passed").and_then(Value::as_bool),
+            Some(false),
+            "the step whose program is missing did not run"
+        );
+        assert_eq!(
+            header.get("status").and_then(Value::as_str),
+            Some("incomplete")
+        );
         let statuses = statuses(&header);
         assert_eq!(statuses[0].1, "passed");
         assert_eq!(statuses[1], ("lint".to_owned(), "skipped".to_owned()));

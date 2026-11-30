@@ -34,15 +34,36 @@ Analyzers are detected from configuration files (`tsconfig.json`, ESLint,
 Biome, Prettier, `pyproject.toml`, `ruff.toml`, `mypy.ini`, `go.mod`,
 `Cargo.toml`) and run with machine-readable output. A program installed in
 `node_modules/.bin` is used before the program on the search path. A check
-whose tool is not installed has the status `missing` and produces the note
-`tool_missing`; the command does not fail.
+whose tool is not installed, or that the project does not configure, has the
+status `missing` and produces the note `tool_missing`; the command does not
+fail, but the verdict is not `passed` (see below).
 
 Complexity and duplication are computed from the data of the code service.
 Without the service both checks have the status `missing`.
 
-The verdict is `passed: false` when a finding has the severity of `fail_on` or
-a higher one. `min_severity` and `max_findings` limit the returned findings
+The verdict has three states in the field `status` of the `analysis` header:
+
+| `status` | `passed` | Meaning |
+|---|---|---|
+| `passed` | `true` | Every requested check ran and no finding has the severity of `fail_on` or a higher one. |
+| `failed` | `false` | A check that ran found a finding of that severity. |
+| `incomplete` | `false` | A requested check did not run: its tool is missing, it is not configured, or it was skipped. Nothing is known about it. |
+
+A check that did not run never gives `passed: true`, so a quality gate that
+reads `passed` does not let code through unchecked. With `status: incomplete`
+the header lists the checks in `not_run`, each as `check (tool): reason`, and
+`hint` says what to do: install the tool or put it on the search path,
+configure it in the project, run `analyze.tools` to see what the project has,
+or provide the code service for complexity and duplication. When no check ran
+at all, `not_run` starts with `no check ran`. `failed` takes precedence over
+`incomplete`. `min_severity` and `max_findings` limit the returned findings
 only; the counts and the verdict cover all findings.
+
+`analyze.format` returns the effect of the formatting and `analyze.tools` the
+list of the tools of the project with `found`; neither returns a verdict, so
+they cannot be taken for a pass: a formatter that is not installed gives the
+note `nothing_matched` and no change, and a tool that is not installed has
+`found: false`.
 
 ## Parameters
 

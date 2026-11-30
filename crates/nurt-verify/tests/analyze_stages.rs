@@ -136,7 +136,7 @@ fn fail_on_selects_the_severity_that_fails_the_verdict() {
 }
 
 #[test]
-fn check_reports_a_missing_tool_without_failing() {
+fn check_reports_a_missing_tool_as_incomplete_and_not_passed() {
     let workspace = Workspace::new();
     workspace.file("tsconfig.json", "{}").file("a.ts", "");
     let ctx = workspace.context();
@@ -145,7 +145,8 @@ fn check_reports_a_missing_tool_without_failing() {
     let header = output.header.unwrap();
     assert!(format!("{:?}", header.get("checks")).contains("missing"));
     assert!(summary.notable.iter().any(|code| code == "tool_missing"));
-    assert_eq!(header.get("passed").and_then(Value::as_bool), Some(true));
+    assert_eq!(header.get("passed").and_then(Value::as_bool), Some(false));
+    assert_eq!(field(&header, "status"), Some("incomplete"));
 }
 
 #[test]

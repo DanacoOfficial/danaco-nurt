@@ -11,7 +11,9 @@
 
 //! Outcome of the steps of a project check and the records of the verdict.
 
-use nurt_contracts::record::{CheckRun, CheckStep, CheckStepStatus, CheckStepSummary};
+use nurt_contracts::record::{
+    CheckRun, CheckStep, CheckStepStatus, CheckStepSummary, VerdictStatus,
+};
 use nurt_contracts::value::{Duration, Instant, Path};
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +24,9 @@ pub(crate) const REASON_AFTER_FAILURE: &str = "after_failure";
 
 /// Reason of a step skipped because its program is not installed.
 pub(crate) const REASON_TOOL_MISSING: &str = "tool_missing";
+
+/// Advice for the steps that did not run.
+const NOT_RUN_HINT: &str = "install the missing tool or put it on the search path, or give the step a command with commands: {<step>: [\"<program>\", \"<argument>\"]}; a step without a program, a framework or a script is not a step that passed";
 
 /// Reason of a step that ended by its time limit.
 pub(crate) const REASON_TIMEOUT: &str = "timeout";
@@ -128,7 +133,7 @@ impl StepResult {
             run: run.to_owned(),
             name: self.name.clone(),
             status: self.status,
-            passed: !self.is_failure(),
+            passed: self.status == CheckStepStatus::Passed,
             duration: millis(self.duration_ms),
             errors: self.errors,
             warnings: self.warnings,
@@ -159,18 +164,37 @@ pub(crate) struct Verdict {
 
 /// Verdict of the steps of a check.
 ///
-/// The check passes when no step failed or ended in an error; a skipped step
-/// does not fail it.
+/// The check passes only when every planned step ran and none failed. A
+/// step that did not run (no tool, no test framework, no script, or skipped
+/// after a failure) is not a step that passed: the verdict is `incomplete`.
 pub(crate) fn conclude(spec: &CheckSpec, results: &[StepResult]) -> Verdict {
     let shown = spec.options.failures;
     let failed = results.iter().find(|step| step.is_failure());
+    let unrun: Vec<String> = results
+        .iter()
+        .filter(|step| step.status == CheckStepStatus::Skipped)
+        .map(|step| {
+            format!(
+                "{}: {}",
+                step.name,
+                step.reason.as_deref().unwrap_or("skipped")
+            )
+        })
+        .collect();
+    let status = if failed.is_some() {
+        VerdictStatus::Failed
+    } else if unrun.is_empty() {
+        VerdictStatus::Passed
+    } else {
+        VerdictStatus::Incomplete
+    };
     let first: Vec<String> = failed
         .map(|step| step.lines.iter().take(shown).cloned().collect())
         .unwrap_or_default();
     let more = failed.map(|step| step.errors.saturating_sub(first.len() as u64));
     let header = CheckRun {
         id: spec.id.clone(),
-        passed: failed.is_none(),
+        passed: status == VerdictStatus::Passed,
         project: spec.plan.project.clone(),
         cwd: Path::new(&spec.dir),
         steps: results.iter().map(StepResult::summary).collect(),
@@ -182,6 +206,9 @@ pub(crate) fn conclude(spec: &CheckSpec, results: &[StepResult]) -> Verdict {
         rerun: failed.map(|step| format!("project.check steps: [{}]", step.name)),
         baseline: spec.baseline.clone(),
         op: None,
+        status: Some(status),
+        hint: (!unrun.is_empty() && failed.is_none()).then(|| NOT_RUN_HINT.to_owned()),
+        not_run: (!unrun.is_empty()).then_some(unrun),
     };
     Verdict {
         header,
@@ -229,17 +256,38 @@ mod tests {
     }
 
     #[test]
-    fn a_check_without_a_failed_step_passes_even_with_skipped_steps() {
+    fn a_check_with_every_step_run_and_clean_passes() {
+        let results = [StepResult::passed("format"), StepResult::passed("lint")];
+        let verdict = conclude(&spec(10), &results);
+        assert!(verdict.header.passed);
+        assert_eq!(verdict.header.status, Some(VerdictStatus::Passed));
+        assert_eq!(verdict.header.not_run, None);
+        assert_eq!(verdict.header.hint, None);
+        assert!(verdict.steps.iter().all(|step| step.passed));
+    }
+
+    #[test]
+    fn a_step_that_did_not_run_makes_the_check_incomplete_and_not_passed() {
         let results = [
             StepResult::passed("format"),
             StepResult::skipped("lint", REASON_TOOL_MISSING),
         ];
         let verdict = conclude(&spec(10), &results);
-        assert!(verdict.header.passed);
+        assert!(!verdict.header.passed);
+        assert_eq!(verdict.header.status, Some(VerdictStatus::Incomplete));
         assert_eq!(verdict.header.failed_step, None);
-        assert_eq!(verdict.header.rerun, None);
-        assert_eq!(verdict.steps.len(), 2);
-        assert!(verdict.steps.iter().all(|step| step.passed));
+        assert_eq!(
+            verdict.header.not_run.as_deref(),
+            Some(&["lint: tool_missing".to_owned()][..])
+        );
+        assert!(
+            verdict
+                .header
+                .hint
+                .is_some_and(|hint| hint.contains("commands:"))
+        );
+        assert!(verdict.steps[0].passed);
+        assert!(!verdict.steps[1].passed, "assert all: passed must fail");
     }
 
     #[test]
@@ -267,7 +315,8 @@ mod tests {
             Some("project.check steps: [build]")
         );
         assert!(!verdict.steps[1].passed);
-        assert!(verdict.steps[2].passed);
+        assert!(!verdict.steps[2].passed);
+        assert_eq!(header.status, Some(VerdictStatus::Failed));
     }
 
     #[test]
