@@ -6,7 +6,7 @@
 // Responsibility:   `find`: entries below a directory, selected by name pattern and attributes.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-30
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `find`: entries below a directory, selected by name pattern and
@@ -56,6 +56,7 @@ const FOLLOW_LINKS: &str = "follow_links";
 const FILE_TYPE: &str = "file_type";
 const FUZZY: &str = "fuzzy";
 const CASE_SENSITIVE: &str = "case_sensitive";
+const VCS: &str = "vcs";
 
 const SORT_VALUES: [&str; 4] = ["path", "modified", "size", "rank"];
 
@@ -120,6 +121,7 @@ struct FindParams {
     kind: KindFilter,
     depth: Option<u32>,
     follow_links: bool,
+    vcs: bool,
     filters: WalkFilters,
     types: Option<TypeFilter>,
     fuzzy: Option<String>,
@@ -156,6 +158,7 @@ impl FindParams {
             kind: kind_param(args, KindFilter::File)?,
             depth: depth_param(args, MIN_DEPTH)?,
             follow_links: args.bool(FOLLOW_LINKS)?.unwrap_or(false),
+            vcs: args.bool(VCS)?.unwrap_or(false),
             filters: walk_filters(args)?,
             types: file_types(args)?,
             fuzzy,
@@ -184,6 +187,9 @@ impl FindParams {
             ..WalkOptions::default()
         };
         self.filters.apply(&mut options);
+        // The sizes view walks every entry to total it; the selection then
+        // leaves the contents of version control directories out.
+        options.skip_vcs_contents = !self.vcs && self.view != View::Sizes;
         let globs = if self.view == View::Sizes {
             compile_globs(&self.globs, self.case_sensitive)?
         } else {
@@ -201,6 +207,7 @@ impl FindParams {
             names: self.types.clone(),
             fuzzy,
             skip_directory_root: self.depth != Some(0),
+            skip_vcs_contents: !self.vcs,
         };
         Ok((options, selection))
     }
@@ -389,7 +396,8 @@ mod tests {
         let directory_child = listed.iter().position(|path| path == "a/b.rs").unwrap();
         let sibling = listed.iter().position(|path| path == "a.txt").unwrap();
         assert!(directory_child < sibling);
-        assert_eq!(listed.len(), 11);
+        assert_eq!(listed.len(), 10);
+        assert!(!listed.iter().any(|path| path.starts_with(".git/")));
         let without_glob = run(&test, &args("/proj", &[])).unwrap();
         assert_eq!(relatives(&without_glob), listed);
     }
@@ -491,11 +499,128 @@ mod tests {
     }
 
     #[test]
+    fn the_contents_of_version_control_directories_are_left_out_by_default() {
+        let test = project();
+        for directory in [
+            "/proj/.hg/store",
+            "/proj/.svn/entries",
+            "/proj/a/.git/config",
+        ] {
+            test.fs().write_file(&abs(directory), b"x").unwrap();
+        }
+        let files = run(&test, &args("/proj", &[(GLOB, glob("**/*"))])).unwrap();
+        let listed = relatives(&files);
+        assert!(
+            !listed.iter().any(|path| {
+                path.starts_with(".git/")
+                    || path.starts_with(".hg/")
+                    || path.starts_with(".svn/")
+                    || path.contains("/.git/")
+            }),
+            "{listed:?}"
+        );
+        assert!(listed.contains(&"a/b.rs".to_owned()));
+
+        let directories = run(
+            &test,
+            &args("/proj", &[("type", choice_value("directory"))]),
+        )
+        .unwrap();
+        let listed = relatives(&directories);
+        for name in [".git", ".hg", ".svn", "a/.git"] {
+            assert!(listed.contains(&name.to_owned()), "{name}: {listed:?}");
+        }
+        assert!(!listed.iter().any(|path| path.starts_with(".git/")));
+    }
+
+    #[test]
+    fn the_parameter_vcs_walks_version_control_directories_again() {
+        let test = project();
+        let all = run(
+            &test,
+            &args("/proj", &[("vcs", Value::Bool(true)), (GLOB, glob("**/*"))]),
+        )
+        .unwrap();
+        assert_eq!(relatives(&all).len(), 11);
+        assert!(relatives(&all).contains(&".git/HEAD".to_owned()));
+        let preset = run(
+            &test,
+            &args(
+                "/proj",
+                &[
+                    ("vcs", Value::Bool(true)),
+                    ("exclude_preset", Value::List(vec![choice_value("vcs")])),
+                ],
+            ),
+        )
+        .unwrap();
+        assert!(!relatives(&preset).contains(&".git/HEAD".to_owned()));
+        let hidden = run(
+            &test,
+            &args(
+                "/proj",
+                &[
+                    ("type", choice_value("directory")),
+                    ("hidden", Value::Bool(false)),
+                ],
+            ),
+        )
+        .unwrap();
+        assert!(!relatives(&hidden).contains(&".git".to_owned()));
+    }
+
+    #[test]
+    fn a_version_control_directory_given_as_the_root_is_searched_normally() {
+        let test = project();
+        let found = run(&test, &args("/proj/.git", &[])).unwrap();
+        assert_eq!(relatives(&found), ["HEAD"]);
+        let found = run(
+            &test,
+            &args(
+                "/proj/.git",
+                &[("depth", Value::Int(0)), ("type", choice_value("any"))],
+            ),
+        )
+        .unwrap();
+        assert_eq!(found.entries.len(), 1);
+        let both = run(&test, &args_in(&["/proj/.git", "/proj/src"], &[])).unwrap();
+        assert_eq!(relatives(&both)[0], "HEAD");
+    }
+
+    #[test]
+    fn the_sizes_view_totals_version_control_directories_but_does_not_list_their_contents() {
+        let test = project();
+        let found = run(
+            &test,
+            &args(
+                "/proj",
+                &[
+                    ("type", choice_value("any")),
+                    ("view", choice_value("sizes")),
+                ],
+            ),
+        )
+        .unwrap();
+        let listed = relatives(&found);
+        assert!(listed.contains(&".git".to_owned()));
+        assert!(!listed.contains(&".git/HEAD".to_owned()));
+        let git = found
+            .entries
+            .iter()
+            .find(|entry| entry.relative.as_deref() == Some(".git"))
+            .unwrap();
+        assert_eq!(git.file_count, Some(1));
+    }
+
+    #[test]
     fn the_root_directory_is_not_a_result_below_depth_zero() {
         let test = project();
         let any = run(
             &test,
-            &args("/proj", &[("type", choice_value("any")), ("depth", Value::Int(1))]),
+            &args(
+                "/proj",
+                &[("type", choice_value("any")), ("depth", Value::Int(1))],
+            ),
         )
         .unwrap();
         assert!(any.entries.iter().all(|entry| entry.depth == Some(1)));
@@ -546,7 +671,10 @@ mod tests {
             ]
         );
         let reversed = run(&test, &args_in(&["/proj/a", "/proj/src"], &[])).unwrap();
-        assert_eq!(paths_of(&reversed)[0], abs("/proj/a/b.rs").to_language_string());
+        assert_eq!(
+            paths_of(&reversed)[0],
+            abs("/proj/a/b.rs").to_language_string()
+        );
         let single = run(&test, &args_in(&["/proj/src"], &[])).unwrap();
         assert_eq!(paths_of(&single), paths_of(&found)[..3]);
     }
@@ -556,7 +684,10 @@ mod tests {
         let test = project();
         let found = run(
             &test,
-            &args_in(&["/proj/src", "/proj", "/proj/src"], &[("depth", Value::Int(1))]),
+            &args_in(
+                &["/proj/src", "/proj", "/proj/src"],
+                &[("depth", Value::Int(1))],
+            ),
         )
         .unwrap();
         let paths = paths_of(&found);

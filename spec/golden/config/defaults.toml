@@ -57,6 +57,7 @@ reserve = "15%"
 reserve_min = "5gib"
 reserve_max = "50gib"
 # The keys soft and margin are computed from the reserve when not set.
+warn_below = "1gib"
 poll_ms = 250
 poll_fast_ms = 50
 heartbeat_ms = 500
@@ -67,7 +68,7 @@ quota_aware = true
 volume_probe_ms = 1500
 
 [run]
-timeout = "2m"
+timeout = "0s"
 wait = "3s"
 idle_timeout = "1m"
 kill_grace = "5s"
@@ -237,3 +238,6 @@ ttl = "1d"
 # The keys backends and group default to the values of the system.
 default = "account"
 allowed = true
+
+[mcp]
+notify_jobs = false

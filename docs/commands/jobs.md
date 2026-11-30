@@ -74,6 +74,10 @@ The record of a job that ended carries the same `diagnostics` and `digest` as
 the `exec` record of a run that was waited for, so the number of errors of a
 background build is read from the job without reading its output.
 
+A `run` that outlives its `wait` returns the record of the job with the
+beginning and the end of the output so far, within the budget of the run, and
+the files of the full output; `jobs "jN"` reads the rest.
+
 A job whose supervising process ended without finishing it has the state
 `lost`: its program may still run, but nothing records its output or
 changes. The state is determined at every read: each supervised job holds a
@@ -179,7 +183,7 @@ for these commands (see `test.run`, `analyze.check` and `project.check`).
 | `view` | `enum(status\|output\|result)` | `status` | State, output, or final result of the job. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
-| `dedupe` | `bool` | `false` | Collapse repeated identical output lines. |
+| `dedupe` | `bool \| enum(off\|identical\|numbers)` | `off` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `all_sessions` | `bool` | `false` | Show the jobs of every session; by default only the jobs of the current session are shown. |
 
 ## Input and output

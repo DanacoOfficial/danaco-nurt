@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents find. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-30 -->
+<!-- Version:          0.1.3, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # find
@@ -52,6 +52,18 @@ sensitive unless `case_sensitive: false`.
 `glob` and `exclude` compare patterns and paths in Unicode normalization
 form C (NFC). A name stored decomposed, as on macOS volumes, matches a
 pattern written composed, and a decomposed pattern matches a composed name.
+
+The contents of version control directories (`.git`, `.hg`, `.svn`) are left
+out by default: such a directory can be a result, for example with `type:
+directory`, but the entries below it are not, so `find "/a" glob: "**/*"` does
+not list the objects and the descriptions of a repository. `vcs: true` walks
+them as any other directory. `hidden` decides whether names that start with a
+dot, `.git` included, are delivered at all (`hidden: false` also hides the
+directory itself), and `exclude_preset: [vcs]` removes the directory too, with
+`vcs: true` as well. A directory that is given as `path`, as in
+`find "/a/.git"`, is searched as any other. The `sizes` view totals every
+file, those below version control directories included, and lists the same
+entries as the flat view.
 
 Entries are excluded before they are matched, and an excluded directory is
 not entered, so `!pattern` cannot restore an entry below an excluded
@@ -176,6 +188,7 @@ for all files below it that pass the exclusions, whether or not they match
 | `depth` | `int` | no limit | Maximum number of directory levels to descend. |
 | `hidden` | `bool` | `true` | Include hidden entries. |
 | `follow_links` | `bool` | `false` | Descend into linked directories. |
+| `vcs` | `bool` | `false` | Descend into version control directories (.git, .hg, .svn). |
 | `gitignore` | `bool` | `false` | Apply the rules of .gitignore files. |
 | `exclude` | `list<glob>` | `[]` | Patterns to exclude, in gitignore syntax; a leading ! restores a match. |
 | `exclude_preset` | `list<enum(vcs\|deps\|build\|cache)>` | `[]` | Predefined exclusions: version control, dependencies, build output, caches. |

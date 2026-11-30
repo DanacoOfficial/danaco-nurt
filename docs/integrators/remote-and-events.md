@@ -62,6 +62,18 @@ The remote instance does not correct the tree again, so the program that runs is
 
 `summary` of `job.finished` is optional and holds the verdict of the job in one line: the identifier, the final job state (`exited`, `failed`, `stopped`, `timed_out`, `stalled`, `limit` or `lost`), the exit code (`exit 101`) or, for a job ended by a signal, the signal (`signal kill`), and, when the output of a recognised tool was found, the tool with its numbers of errors and warnings. The parts are separated by ` · `, for example `j3 failed · exit 101 · cargo 3 errors, 1 warnings` or `j4 exited · exit 0`. A client that shows the end of a background job shows this line instead of reading the job; `id` and `output_file` locate the job and its output file. The field is absent from events of earlier versions, so a client must accept events without it.
 
+### Notifications about jobs in the MCP server
+
+The MCP server of the crate `nurt-mcp` sends the events of a job to the client that started it, so that an agent that started a background job learns that it ended without polling. The setting `mcp.notify_jobs` (boolean, default `false`, not a key of a project file) turns it on. With the setting on:
+
+- `job.started` and `job.finished` of a job that is still running when the call that started it returns are sent as `notifications/message` with the logger `nurt.job` and the level `notice`, also after the call has ended. A job that ends before its call returns is part of the result of the call and is not announced.
+- The text is one line of at most 200 characters, without the output of the program: `<id> started` (with ` · <label>` when the program has a label) and, for the end of the job, `summary` of `job.finished` (`j3 failed · exit 101 · cargo 3 errors, 1 warnings`) or, when the event has none, the identifier, the final state and the exit code or signal (`j3 failed · exit 101`). `<id>` is the job identifier of Nurt, for example `j3`; `jobs "j3" view: result` returns the full result.
+- A connection receives only the jobs started through it: one stdio connection, or one HTTP session. On the HTTP transport the notifications are sent on the stream opened by `GET /mcp`; a session without that stream does not receive them.
+- The notifications are sent until the client chooses a level with `logging/setLevel`; a level above `notice` then stops them. A job that ends after the client disconnected or the session was closed causes no error and no delay.
+- The notification is queued without waiting: a client that does not read its notifications loses the surplus ones, never the result of a call.
+
+Whether a notification reaches the model depends on the MCP client: many clients log `notifications/message` for the user and do not add it to the context of the model. A flow that must not depend on the client reads the job with `jobs`.
+
 A notification in the stream of `nurt serve`:
 
 <!-- schema: rpc -->

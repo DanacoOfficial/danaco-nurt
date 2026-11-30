@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.2, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Effect report and request envelope
@@ -151,7 +151,7 @@ expired ends with `E_CONTINUATION_EXPIRED`.
 | Status | Meaning | Rules |
 |---|---|---|
 | `ok` | the program finished; a changing program applied its effect | may carry `error` for a check that failed after the effect was applied; the effect remains |
-| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_LIMIT` with the problem `approval_required` | no `op` |
+| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op` |
 | `running` | a program started in the background is still running | `job` required |
 | `partial` | the effect was applied to part of the targets, for example the undo of a bulk entry whose preserved content was partly released to free disk space | `op` required; `irreversible` or `error` lists the rest |
 | `rolled_back` | the effect was applied and reverted because a later check failed | `error` required (`E_ROLLED_BACK` with `cause`) |
@@ -216,7 +216,7 @@ command that observed the condition.
 | `size_shrunk` | warning | report | size shrank by `shrink_ratio` (50%, files from 1 KiB) or more |
 | `many_per_file` | notice | report | `per_file_repl` (100) or more replacements in one file |
 | `target_count_high` | notice | report | `targets_high` (500) or more targets |
-| `nothing_matched` | notice | report | a changing stage received no targets; never for `run`, which has no targets to select |
+| `nothing_matched` | notice | report | a changing stage that selects targets (paths or records) received none; never for `run`, which has no targets to select, and never for a command whose effect is not a selection, such as `suspend`, `stop`, `journal.purge` or `git.fetch` |
 | `unchanged` | info | command | a write produced identical content |
 | `binary_target` | warning | command | a binary file was changed |
 | `binary_skipped` | notice | command | binary files were skipped (`count`) |
@@ -295,6 +295,7 @@ command that observed the condition.
 | `limit_reached` | info | command | the output stopped at the number of entries given by `limit` (`count` holds the number of entries left out) |
 | `interactive_program` | notice | command | a program classified as interactive was run (editor, pager, terminal monitor, interpreter without a script); it can wait for terminal input |
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
+| `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 
 ## 7. Irreversible effects (`irreversible`)
 

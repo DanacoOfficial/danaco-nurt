@@ -6,7 +6,7 @@
 // Responsibility:   Pass-through and restoring journals and test admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pass-through and restoring journals and test admission.
@@ -61,9 +61,10 @@ use nurt_contracts::journal::{
     CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, JournalState,
     JournalStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
-    PurgeOutcome, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, RollbackReport,
-    ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec,
-    Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace, VolumeState, VolumeStatus,
+    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
+    RollbackReport, ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace,
+    VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 
@@ -671,6 +672,13 @@ impl JournalStore for NoopJournal {
         })
     }
 
+    fn purge_plan(&self, _request: &PurgeRequest) -> Result<PurgePlan> {
+        self.record(JournalCall::Store {
+            method: "purge_plan",
+        });
+        Ok(PurgePlan::default())
+    }
+
     fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
         self.record(JournalCall::Store { method: "status" });
         Ok(Vec::new())
@@ -850,6 +858,10 @@ impl JournalStore for RecordingJournal {
 
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome> {
         self.inner.purge(request)
+    }
+
+    fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan> {
+        self.inner.purge_plan(request)
     }
 
     fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {

@@ -292,16 +292,22 @@ const STEP_WORDS: &[&str] = &[
 /// A line that stands for `raw` consecutive lines of the output.
 pub(super) type Collapsed = (String, u64);
 
-/// Collapses runs of consecutive non-empty lines that are identical, or that
-/// differ only in numbers, versions and the names after a step word, into
-/// the first line of the run followed by a space, the multiplication sign
-/// U+00D7 and the count in parentheses, for example `ok (` U+00D7 `3)`.
+/// Collapses runs of consecutive non-empty lines that are identical into the
+/// first line of the run followed by a space, the multiplication sign U+00D7
+/// and the count in parentheses, for example `ok (` U+00D7 `3)`.
+///
+/// With [`Dedupe::with_numbers`] a run also holds lines that differ only in
+/// numbers, versions and the names after a step word. Such a run is written
+/// as its first line, a space, the ellipsis U+2026, a space, its last line,
+/// a space and the count, for example `item 1` U+2026 `item 3 (` U+00D7
+/// `3)`, so that neither extreme line of the run is lost.
 ///
 /// Lines that report an error are collapsed only when identical, so that
 /// distinct errors stay visible.
 #[derive(Debug, Default)]
 pub(super) struct Dedupe {
     enabled: bool,
+    numbers: bool,
     errors: Option<&'static ErrorLines>,
     pending: Option<Pending>,
 }
@@ -309,6 +315,8 @@ pub(super) struct Dedupe {
 #[derive(Debug)]
 struct Pending {
     text: String,
+    last: String,
+    identical: bool,
     pattern: Option<String>,
     count: u64,
 }
@@ -318,9 +326,17 @@ impl Dedupe {
     pub(super) fn new(enabled: bool) -> Self {
         Self {
             enabled,
+            numbers: false,
             errors: None,
             pending: None,
         }
+    }
+
+    /// Also collapses lines that differ only in numbers when `numbers` is
+    /// set.
+    pub(super) fn with_numbers(mut self, numbers: bool) -> Self {
+        self.numbers = numbers;
+        self
     }
 
     /// Keeps lines that match the error patterns out of the collapsing of
@@ -339,14 +355,18 @@ impl Dedupe {
         let pattern = self.pattern(&text);
         if let Some(pending) = &mut self.pending
             && !text.is_empty()
-            && (pending.text == text || (pattern.is_some() && pending.pattern == pattern))
+            && (pending.last == text || (pattern.is_some() && pending.pattern == pattern))
         {
+            pending.identical &= pending.text == text;
+            pending.last = text;
             pending.count += 1;
             return None;
         }
         self.pending
             .replace(Pending {
+                last: text.clone(),
                 text,
+                identical: true,
                 pattern,
                 count: 1,
             })
@@ -359,7 +379,7 @@ impl Dedupe {
     }
 
     fn pattern(&self, text: &str) -> Option<String> {
-        if self.errors.is_some_and(|errors| errors.is_error(text)) {
+        if !self.numbers || self.errors.is_some_and(|errors| errors.is_error(text)) {
             return None;
         }
         similarity_pattern(text)
@@ -368,7 +388,18 @@ impl Dedupe {
 
 impl Pending {
     fn collapse(self) -> Collapsed {
-        (collapsed(self.text, self.count), self.count)
+        let count = self.count;
+        if count < 2 || self.identical {
+            return (collapsed(self.text, count), count);
+        }
+        (
+            format!(
+                "{} \u{2026} {} (\u{d7}{count})",
+                self.text,
+                self.last.trim_start()
+            ),
+            count,
+        )
     }
 }
 
@@ -525,22 +556,29 @@ mod tests {
 
     #[test]
     fn collapses_lines_that_differ_only_in_numbers_and_versions() {
-        let out = collapse_all(
-            Dedupe::new(true),
-            &[
-                "test 1 ok in 0.3s",
-                "test 2 ok in 1.7s",
-                "test 3 ok in 0.1s",
-                "done",
-            ],
+        let lines = [
+            "test 1 ok in 0.3s",
+            "test 2 ok in 1.7s",
+            "test 3 ok in 0.1s",
+            "done",
+        ];
+        let out = collapse_all(Dedupe::new(true).with_numbers(true), &lines);
+        assert_eq!(
+            texts(&out),
+            [
+                "test 1 ok in 0.3s \u{2026} test 3 ok in 0.1s (\u{d7}3)",
+                "done"
+            ]
         );
-        assert_eq!(texts(&out), ["test 1 ok in 0.3s (\u{d7}3)", "done"]);
+        assert_eq!(out[0].1, 3);
+        let identical = collapse_all(Dedupe::new(true), &lines);
+        assert_eq!(texts(&identical), lines);
     }
 
     #[test]
     fn collapses_step_lines_with_different_names() {
         let out = collapse_all(
-            Dedupe::new(true),
+            Dedupe::new(true).with_numbers(true),
             &[
                 "   Compiling serde v1.0.200",
                 "   Compiling tokio v1.38.0 (/src/tokio)",
@@ -551,7 +589,7 @@ mod tests {
         assert_eq!(
             texts(&out),
             [
-                "   Compiling serde v1.0.200 (\u{d7}3)",
+                "   Compiling serde v1.0.200 \u{2026} Compiling regex-syntax v0.8.4 (\u{d7}3)",
                 "    Finished `dev` profile"
             ]
         );
@@ -559,7 +597,10 @@ mod tests {
 
     #[test]
     fn does_not_collapse_bare_counters_or_distinct_lines_without_numbers() {
-        let out = collapse_all(Dedupe::new(true), &["1", "2", "3", "alpha", "beta"]);
+        let out = collapse_all(
+            Dedupe::new(true).with_numbers(true),
+            &["1", "2", "3", "alpha", "beta"],
+        );
         assert_eq!(texts(&out), ["1", "2", "3", "alpha", "beta"]);
     }
 
@@ -567,7 +608,7 @@ mod tests {
     fn collapses_error_lines_only_when_identical() {
         let errors = ErrorLines::builtin().unwrap();
         let out = collapse_all(
-            Dedupe::new(true).with_errors(errors),
+            Dedupe::new(true).with_numbers(true).with_errors(errors),
             &[
                 "error: file 1 failed",
                 "error: file 2 failed",
