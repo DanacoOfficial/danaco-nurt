@@ -71,6 +71,75 @@ fn a_changing_program_reports_the_default_that_decides_its_effect() {
 }
 
 #[test]
+fn a_failed_program_reports_no_defaults() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let missing = temp.path().join("missing.txt");
+    let target = temp.path().join("b.txt");
+    let failed = run(
+        &engine,
+        &format!("copy {} to: {}", quoted(&missing), quoted(&target)),
+    );
+    assert_eq!(failed.status, ReportStatus::Failed, "{failed:?}");
+    assert!(failed.defaulted.is_empty(), "{:?}", failed.defaulted);
+
+    let source = temp.path().join("a.txt");
+    std::fs::write(&source, "a").unwrap();
+    let copied = run(
+        &engine,
+        &format!("copy {} to: {}", quoted(&source), quoted(&target)),
+    );
+    assert_eq!(copied.status, ReportStatus::Ok, "{copied:?}");
+    assert_eq!(
+        copied.defaulted,
+        [DefaultedParam {
+            command: "copy".to_owned(),
+            param: "on_conflict".to_owned(),
+            value: "overwrite".to_owned(),
+        }]
+    );
+}
+
+#[test]
+fn copy_and_move_over_an_existing_file_warn_about_the_overwrite() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let target = temp.path().join("b.txt");
+    std::fs::write(&target, "old content").unwrap();
+    let source = temp.path().join("a.txt");
+    std::fs::write(&source, "a").unwrap();
+    let copied = engine.run(&Request::program(format!(
+        "copy {} to: {}",
+        quoted(&source),
+        quoted(&target)
+    )));
+    assert_eq!(
+        copied.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        copied.report
+    );
+    let text = copied.rendered.as_ref().unwrap().text.as_str();
+    let first = text.lines().next().unwrap();
+    assert!(first.starts_with("OK copy · "), "{text}");
+    assert!(first.contains(" · warn: overwrote_existing"), "{text}");
+    assert!(text.contains("replaced 11 bytes"), "{text}");
+
+    let moved_source = temp.path().join("c.txt");
+    std::fs::write(&moved_source, "c").unwrap();
+    let moved = engine.run(&Request::program(format!(
+        "move {} to: {}",
+        quoted(&moved_source),
+        quoted(&target)
+    )));
+    assert_eq!(moved.report.status, ReportStatus::Ok, "{:?}", moved.report);
+    let text = moved.rendered.as_ref().unwrap().text.as_str();
+    let first = text.lines().next().unwrap();
+    assert!(first.starts_with("OK move · "), "{text}");
+    assert!(first.contains(" · warn: overwrote_existing"), "{text}");
+}
+
+#[test]
 fn a_reading_program_reports_no_defaults() {
     let temp = tempfile::tempdir().unwrap();
     let engine = engine(temp.path(), "");
