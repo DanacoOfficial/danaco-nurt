@@ -72,6 +72,10 @@ Only when no place accepts the content does the operation run without any copy. 
 
 A marker that comes from a decision (a disabled journal, a network volume, an operation larger than the limit of an entry, a special file) is not a failure of the journal. No other place is tried, and the alert says so.
 
+## Unreachable volumes
+
+A volume recorded for the journal can be unreachable: an unmounted share or a stalled NFS or SMB server. It does not block the start. Nurt asks each recorded volume for at most `space.volume_probe_ms` milliseconds in total (default `1500`). A volume that does not answer in that time, or fails, is skipped for the session, and Nurt reports it once in a short note, not as an error. The other volumes work as usual, and a change on a skipped volume runs without preservation. An operation whose target lies on a skipped volume fails with `E_TIMEOUT` or `E_IO` and tells you to mount the volume or check the share. The volume stays recorded: Nurt asks it again at the next start and after one minute.
+
 ## Crash safety
 
 An operation on many targets is one journal entry. After a power loss the recovery step rolls back an entry that was not committed.
