@@ -169,7 +169,10 @@ first line of the file. The output file stays in the record (`output_file`,
 yields an `exec` record. A program still running after `wait` continues as a
 background job and the result is a `job` record with `state: running`; the
 stages after the effect are then skipped and the report notes
-`post_stages_deferred`. `background: true` is the same as `wait: 0s`;
+`post_stages_deferred`. `background: true` is the same as `wait: 0s`, except
+that the program has 75 ms to show that it started: a program that ends within
+them, for example one that fails at its start, yields its `exec` record with
+the exit code, and its job is final in `jobs` when the call returns;
 `wait: forever` waits until `timeout`. Parameters the program does not give
 take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,

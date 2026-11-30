@@ -30,6 +30,7 @@ use nurt_contracts::value::{Fields, Record, Value};
 use crate::iface::{
     DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
 };
+use crate::jobs::START_CONFIRMATION;
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
 
 use super::retry::{self, Policy};
@@ -499,7 +500,7 @@ fn optional_duration(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Opti
 
 fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Duration>> {
     if flag(args, ctx, "background")? == Some(true) {
-        return Ok(Some(Duration::ZERO));
+        return Ok(Some(START_CONFIRMATION));
     }
     match given(args, ctx, "wait")? {
         Some(Value::Enum(word) | Value::Text(word)) if word == "forever" => Ok(None),

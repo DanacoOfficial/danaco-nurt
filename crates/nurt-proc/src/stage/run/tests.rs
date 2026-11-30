@@ -573,7 +573,7 @@ mod stage {
         let cases = [
             (
                 vec![("background", Value::Bool(true))],
-                Some(Duration::ZERO),
+                Some(crate::jobs::START_CONFIRMATION),
             ),
             (vec![("wait", Value::Enum("forever".to_owned()))], None),
             (
