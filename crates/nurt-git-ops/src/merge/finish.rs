@@ -124,6 +124,7 @@ pub fn unmerged_error(paths: &[String], repo: &str) -> Error {
         error = error.with_sample(path.clone());
     }
     error
+        .with_fix(format!("git.resolve {} action: list", quote(repo)))
         .with_fix(format!(
             "git.stage {} action: add paths: [{}]",
             quote(repo),
@@ -223,7 +224,10 @@ mod tests {
         assert_eq!(error.data().sample, vec!["f.txt".to_owned()]);
         assert_eq!(
             error.data().fix,
-            vec!["git.stage \"/r\" action: add paths: [\"f.txt\"]".to_owned()]
+            vec![
+                "git.resolve \"/r\" action: list".to_owned(),
+                "git.stage \"/r\" action: add paths: [\"f.txt\"]".to_owned()
+            ]
         );
     }
 }

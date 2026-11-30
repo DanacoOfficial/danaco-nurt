@@ -461,6 +461,7 @@ impl FileStore {
                 .map(|line| nurt_contracts::record::Progress {
                     percent: None,
                     line: line.clone(),
+                    ..nurt_contracts::record::Progress::default()
                 })
         });
         RenderedOutput {

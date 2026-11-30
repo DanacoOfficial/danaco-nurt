@@ -847,10 +847,11 @@ summary = "Text to write."
 
 [[command.param]]
 name = "mode"
-type = "enum(create|overwrite|append|prepend)"
-default = "create"
-values = ["create", "overwrite", "append", "prepend"]
-summary = "Write mode; create fails when the file exists, so a call without mode never replaces content."
+type = "enum(auto|create|overwrite|append|prepend)"
+default = "auto"
+report_default = true
+values = ["auto", "create", "overwrite", "append", "prepend"]
+summary = "Write mode; auto creates a missing file and replaces an existing one with a warning, create fails when the file exists."
 
 [[command.param]]
 name = "from"
@@ -1266,6 +1267,7 @@ summary = "Target directory, created when missing."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
 
@@ -1335,6 +1337,7 @@ summary = "Target directory, created when missing."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
 
@@ -1740,6 +1743,7 @@ name = "cwd"
 type = "path"
 default_from = "base"
 default_note = "the call parameter base, otherwise the current directory of the process"
+report_default = true
 summary = "Working directory of the program."
 
 [[command.param]]
@@ -1829,9 +1833,10 @@ summary = "Lines of context around lines matching filter."
 
 [[command.param]]
 name = "dedupe"
-type = "bool"
-default = "true"
-summary = "Collapse repeated output lines, also lines that differ only in numbers."
+type = "bool | enum(off|identical|numbers)"
+default = "identical"
+values = ["off", "identical", "numbers"]
+summary = "Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers."
 
 [[command.param]]
 name = "quiet_on_success"
@@ -1849,7 +1854,7 @@ summary = "Encoding of the program output; auto detects it."
 name = "watch"
 type = "list<path>"
 default_from = "cwd"
-summary = "Directories in which changes made by the program are detected."
+summary = "Directories observed for changes while the program runs; the list may hold changes of other processes."
 
 [[command.param]]
 name = "track_changes"
@@ -2028,9 +2033,10 @@ summary = "Lines of context around lines matching filter."
 
 [[command.param]]
 name = "dedupe"
-type = "bool"
-default = "false"
-summary = "Collapse repeated identical output lines."
+type = "bool | enum(off|identical|numbers)"
+default = "off"
+values = ["off", "identical", "numbers"]
+summary = "Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers."
 
 [[command.param]]
 name = "all_sessions"

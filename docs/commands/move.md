@@ -41,7 +41,11 @@ record in the stage form.
 Every entry is moved as a whole: a directory with its content, a link as a
 link. Within one volume the entry is renamed. Between volumes the journal
 copies the entry and removes the source after the copy is complete; the
-result reports `cross_device`. A move that changes only the letter case of
+result reports `cross_device`. A move between volumes declares the size of
+the content in its plan (for a directory, the sizes of the files below it),
+so that a destination volume that cannot hold it refuses the move with
+`E_NO_SPACE` before anything changes; a move that replaces an entry declares
+no size. A move that changes only the letter case of
 the name on a volume that does not distinguish case renames the entry
 itself.
 

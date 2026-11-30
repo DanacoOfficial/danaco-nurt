@@ -27,6 +27,8 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, StageData, StageImpl, StageInpu
 use nurt_contracts::value::{Record, Value};
 use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
+use nurt_git::repo::GitRepo;
+use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
 
 use super::*;
 
@@ -584,6 +586,70 @@ fn continue_commits_the_resolution_and_finishes() {
     );
     repo.journal.undo_last();
     assert_eq!(repo.state(), before);
+}
+
+/// A rebase of `topic` onto `main` that stops with two conflicting hunks in
+/// `f.txt`, separated by an unchanged line.
+fn two_hunks() -> Repo {
+    Repo::diverged(
+        &[("f.txt", "m1\n2\nm3\n")],
+        &[("t1", &[("f.txt", "t1\n2\nt3\n")])],
+    )
+}
+
+/// Settles `f.txt` of the stopped rebase through `git.resolve`, in one
+/// journal operation.
+fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
+    let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
+    let request = ResolveRequest {
+        path: "f.txt".into(),
+        take,
+        choices: choices
+            .iter()
+            .map(|(number, side)| (*number, Choice::Side(*side)))
+            .collect(),
+    };
+    let plan = resolve::plan(&git, &request).expect("plan");
+    let mut tx = repo.journal.begin();
+    plan.apply(&git, &mut tx).expect("apply");
+    Box::new(tx).commit().expect("commit");
+}
+
+#[test]
+fn resolved_hunks_of_a_stopped_rebase_are_committed_by_continue() {
+    let repo = two_hunks();
+    repo.run(&repo.start("main")).expect("stop");
+    let marked = repo.read("f.txt");
+    assert_eq!(marked.matches("<<<<<<< HEAD\n").count(), 2);
+    assert!(marked.contains("<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> "));
+    resolve_f(&repo, None, &[(1, Side::Ours), (2, Side::Theirs)]);
+    assert_eq!(repo.read("f.txt"), "m1\n2\nt3\n");
+    let result = repo
+        .run(&repo.request(RebaseAction::Continue))
+        .expect("continue");
+    assert_eq!(result.summary.state, GitEffectState::Completed);
+    let tip = repo.reference("refs/heads/topic");
+    let subjects: Vec<String> = repo.history(tip).into_iter().map(|(s, _)| s).collect();
+    assert_eq!(subjects, vec!["t1", "m1", "base"]);
+    assert_eq!(repo.read("f.txt"), "m1\n2\nt3\n");
+    assert!(!repo.has_git("rebase-merge"));
+}
+
+#[test]
+fn undo_of_a_resolution_restores_the_markers_of_a_stopped_rebase() {
+    let repo = two_hunks();
+    repo.run(&repo.start("main")).expect("stop");
+    let before = repo.state();
+    let marked = repo.read("f.txt");
+    resolve_f(&repo, Some(Side::Theirs), &[]);
+    assert_eq!(repo.read("f.txt"), "t1\n2\nt3\n");
+    repo.journal.undo_last();
+    assert_eq!(repo.state(), before);
+    assert_eq!(repo.read("f.txt"), marked);
+    assert_eq!(
+        repo.stages("f.txt"),
+        vec![Stage::Base, Stage::Ours, Stage::Theirs]
+    );
 }
 
 #[test]

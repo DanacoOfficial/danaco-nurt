@@ -28,6 +28,7 @@
 //!
 //! | Mode | Missing file | Existing file |
 //! |---|---|---|
+//! | `auto` (the default) | created | content replaced as with `overwrite`, with the note `overwrote_existing` that gives the size of the previous content |
 //! | `create` | created | `E_EXISTS` |
 //! | `overwrite` | created | content replaced in the encoding, byte order mark and line endings of the file |
 //! | `append` | created | text added at the end in the encoding and line endings of the file |
@@ -102,7 +103,7 @@ const OFFSET: &str = "offset";
 
 const CONTENT_PARAMS: [&str; 4] = [TEXT, FROM, SIZE, DATA];
 const ITEM_FIELDS: [&str; 3] = [PATH, TEXT, MODE];
-const MODE_VALUES: [&str; 4] = ["create", "overwrite", "append", "prepend"];
+const MODE_VALUES: [&str; 5] = ["auto", "create", "overwrite", "append", "prepend"];
 const FORMAT_VALUES: [&str; 7] = ["auto", "json", "yaml", "toml", "csv", "tsv", "text"];
 const VALUE_TYPES: [&str; 6] = [
     "string",
@@ -499,6 +500,9 @@ pub(crate) fn type_error(command: &str, name: &str, expected: &str) -> Error {
 /// Write mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
+    /// Creates a missing file and replaces an existing one, with a note that
+    /// names the size of the previous content; the default.
+    Auto,
     Create,
     Overwrite,
     Append,
@@ -508,6 +512,7 @@ enum Mode {
 impl Mode {
     fn parse(text: &str) -> Result<Self> {
         match text {
+            "auto" => Ok(Self::Auto),
             "create" => Ok(Self::Create),
             "overwrite" => Ok(Self::Overwrite),
             "append" => Ok(Self::Append),
@@ -525,6 +530,7 @@ impl Mode {
 
     fn as_str(self) -> &'static str {
         match self {
+            Self::Auto => "auto",
             Self::Create => "create",
             Self::Overwrite => "overwrite",
             Self::Append => "append",
@@ -543,10 +549,11 @@ fn mode_param(args: &BoundArgs) -> Result<Option<Mode>> {
         .transpose()
 }
 
-/// The mode of the call; `create` when `mode` is not given, so that a write
-/// without `mode` never replaces existing content.
+/// The mode of the call; `auto` when `mode` is not given: a missing file is
+/// created and an existing one is replaced, with a note about the replaced
+/// content. `mode: create` is the mode that never replaces content.
 fn mode_or_default(args: &BoundArgs) -> Result<Mode> {
-    Ok(mode_param(args)?.unwrap_or(Mode::Create))
+    Ok(mode_param(args)?.unwrap_or(Mode::Auto))
 }
 
 /// Serialization of written records.
@@ -1525,7 +1532,7 @@ impl<'c> Planner<'c> {
         if meta.kind == FileKind::Special {
             return Ok(Existing::Special);
         }
-        let encoding = if mode == Mode::Overwrite {
+        let encoding = if matches!(mode, Mode::Overwrite | Mode::Auto) {
             EncodingParam::Auto
         } else {
             self.settings.encoding
@@ -1566,7 +1573,9 @@ impl<'c> Planner<'c> {
                 Mode::Prepend => {
                     self.rewrite_text(&file, &format!("{text}{}", file.text), text, false)
                 }
-                Mode::Create | Mode::Overwrite => self.rewrite_text(&file, text, text, true),
+                Mode::Auto | Mode::Create | Mode::Overwrite => {
+                    self.rewrite_text(&file, text, text, true)
+                }
             },
         }
     }
@@ -1669,10 +1678,15 @@ impl<'c> Planner<'c> {
         }
     }
 
-    /// `overwrote_existing` for `mode: overwrite`, and the size notes.
+    /// `overwrote_existing` for `mode: overwrite` and `mode: auto`, with the
+    /// size of the replaced content, and the size notes.
     fn replaced(&mut self, path: &AbsPath, before: u64, after: u64, overwrite: bool) {
         if overwrite {
-            self.note(Notable::OverwroteExisting, path, None);
+            self.note(
+                Notable::OverwroteExisting,
+                path,
+                Some(format!("replaced {before} bytes")),
+            );
         }
         self.size_notes(path, before, after);
     }
@@ -1734,7 +1748,9 @@ impl<'c> Planner<'c> {
                 whole.extend(read_bytes(self.ctx, path)?);
                 self.replace_bytes(path, meta, whole, false)
             }
-            Mode::Create | Mode::Overwrite => self.replace_bytes(path, meta, bytes, true),
+            Mode::Auto | Mode::Create | Mode::Overwrite => {
+                self.replace_bytes(path, meta, bytes, true)
+            }
         }
     }
 
@@ -1882,7 +1898,7 @@ fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Resul
     }
     let (action, expect) = match mode_or_default(args)? {
         Mode::Create => (TargetAction::Create, Expect::Absent),
-        Mode::Overwrite => (TargetAction::Modify, Expect::Unchecked),
+        Mode::Auto | Mode::Overwrite => (TargetAction::Modify, Expect::Unchecked),
         other => {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
@@ -2149,16 +2165,35 @@ mod tests {
     }
 
     #[test]
-    fn missing_mode_keeps_an_existing_file() {
+    fn missing_mode_replaces_an_existing_file_and_notes_the_replaced_size() {
         let (test, path) = with_file("/data/a.txt", b"old");
         let given = set(
             set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
             TEXT,
             Value::Text("new".to_owned()),
         );
-        let error = run(&test, &given).unwrap_err();
+        let plan = Write.plan(&given, StageInput::none(), &test.ctx()).unwrap();
+        let entry = plan
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::OverwroteExisting)
+            .unwrap();
+        assert_eq!(entry.detail.as_deref(), Some("replaced 3 bytes"));
+        let run = run(&test, &given).unwrap();
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
+        assert!(run.notable.contains(&Notable::OverwroteExisting));
+        assert_eq!(run.changes[0].action, ChangeAction::Modify);
+        assert_every_change_declared(&test);
+    }
+
+    #[test]
+    fn mode_auto_acts_as_the_default_and_create_still_keeps_an_existing_file() {
+        let (test, path) = with_file("/data/a.txt", b"old");
+        run(&test, &with_text("/data/a.txt", "auto", "new")).unwrap();
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
+        let error = run(&test, &with_text("/data/a.txt", "create", "again")).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Exists);
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"old");
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
     }
 
     #[test]
