@@ -21,7 +21,9 @@ The journal records every operation that changes files, together with the previo
 | Command | Function |
 |---|---|
 | `history` | lists operations; filters by state, path and range |
-| `undo` | reverses one operation, the operations since a point, or the changes of given files |
+| `undo` | reverses one operation, the operations since a point, the operations of a session or a task, or the changes of given files |
+| `session.changes` | lists the files a session changed, with lines added and removed and one difference per file |
+| `session.mark` | names a point of the journal, so that the operations after it form a task |
 | `redo` | applies an undone operation again |
 | `journal.status` | shows whether the journal is on and what it holds |
 | `journal.space` | shows free space and the space held by the journal |
@@ -53,6 +55,24 @@ undo 18 on_conflict: include_later
 ## Retention
 
 The defaults keep the last 30 operations and the operations of the last 30 minutes. The keys `journal.max_ops`, `journal.max_age` and `journal.max_size` change the limits; see [Configuration](configuration.md). An operation whose previous content was not preserved is reported as `irreversible` with the reason.
+
+The step and age limits apply to the operations of a session that has ended. A session has ended when it made no operation for `journal.session_idle` (4 hours by default); until then all its operations stay undoable, whatever their number and age. The size budget and the need for free space apply to every operation: when the volume needs space, the journal releases content as before, never refuses an operation and reports it as `irreversible`.
+
+## A session and a task
+
+`session.changes` lists what the current session changed in one call, `session.mark` names the start of a task, and `undo session: true` or `undo since: "name"` reverses the whole session or the task as one operation that `redo` can bring back. `undo` with `preview: true` lists first which files return to which state, which operations cannot be restored and why, and which files changed after the session.
+
+```nurt example
+session.mark "refactor-config"
+```
+
+```nurt example
+session.changes since: "refactor-config" diff: true
+```
+
+```nurt example
+undo since: "refactor-config" preview: true
+```
 
 ## When the journal cannot keep the previous content
 

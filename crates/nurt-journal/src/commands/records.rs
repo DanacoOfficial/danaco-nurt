@@ -13,8 +13,8 @@
 
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs};
 use nurt_contracts::journal::{
-    Conflict, ItemDetail, OpId, OperationDetails, SkippedEntry, TargetAction, TargetOutcome,
-    TargetPath, UndoOutcome,
+    Conflict, ItemDetail, OpId, OperationDetails, PreviewItem, SkippedEntry, TargetAction,
+    TargetOutcome, TargetPath, UndoOutcome, UndoPreview, Unrestorable,
 };
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::report::{FLAG_DIRECTORY, Irreversible, IrreversibleEntry, tree_flags};
@@ -200,6 +200,128 @@ pub(super) fn reversals(details: &OperationDetails, only: Option<&[TargetPath]>)
         .filter(|item| only.is_none_or(|paths| paths.contains(&item.path)))
         .map(reversal)
         .collect()
+}
+
+/// Planned change of one file that an undo would return to an earlier state.
+fn preview_change(item: &PreviewItem) -> Change {
+    let restored = &item.restored;
+    let present = item.now.as_ref().is_some_and(|now| now.exists);
+    let mut change = match &item.action {
+        TargetAction::Rename { to, .. } => {
+            let mut change = Change::new(target_text(&item.path), ChangeAction::Rename);
+            change.raw_path = target_raw(&item.path);
+            change.from = Some(Path::from(to.to_language_string()));
+            change.raw_from = to.raw_bytes();
+            change.to = Some(change.path.clone());
+            change.raw_to = change.raw_path.clone();
+            change
+        }
+        _ => {
+            let action = match (restored.exists, present) {
+                (true, true) => ChangeAction::Modify,
+                (true, false) => ChangeAction::Create,
+                (false, _) => ChangeAction::Delete,
+            };
+            let mut change = Change::new(target_text(&item.path), action);
+            change.raw_path = target_raw(&item.path);
+            change
+        }
+    };
+    if let Some(now) = &item.now {
+        change.size_before = now.size.map(Size::from_bytes);
+        change.hash_before = now.hash.as_ref().map(ToString::to_string);
+    }
+    change.size_after = restored.size.map(Size::from_bytes);
+    change.hash_after = restored.hash.as_ref().map(ToString::to_string);
+    change.operations = Some(count(item.ops.len()));
+    change
+}
+
+/// Planned changes of an undo: every file with the state it returns to.
+pub(super) fn preview_changes(preview: &UndoPreview) -> Vec<Change> {
+    preview.items.iter().map(preview_change).collect()
+}
+
+/// Items that an undo would leave as they are, as irreversible markers: one
+/// per item, with the operation and the reason.
+pub(super) fn preview_irreversible(preview: &UndoPreview) -> Vec<IrreversibleEntry> {
+    preview
+        .unrestorable
+        .iter()
+        .map(|item| {
+            let reason = match item.reason {
+                Unrestorable::ReleasedForSpace => Irreversible::ReleasedForSpace,
+                Unrestorable::NotKept => item
+                    .irreversible
+                    .unwrap_or(Irreversible::PreviousContentNotKept),
+            };
+            IrreversibleEntry {
+                reason,
+                path: Some(target_text(&item.path)),
+                raw_path: target_raw(&item.path),
+                count: None,
+                detail: Some(format!("operation {}", item.op.0)),
+            }
+        })
+        .collect()
+}
+
+/// `effect` record of the preview of an undo: the scope, the entries, the
+/// differences from the journal, the entries of other sessions that stay
+/// alone, the items that cannot be restored and the entries that expired.
+pub(super) fn preview_record(kind: &str, preview: &UndoPreview) -> Record {
+    let mut after = Fields::new();
+    after.insert(
+        "scope".to_owned(),
+        Value::Enum(preview.scope.as_str().to_owned()),
+    );
+    after.insert("sources".to_owned(), op_list(&preview.sources));
+    after.insert(
+        "conflicts".to_owned(),
+        Value::List(preview.conflicts.iter().map(difference).collect()),
+    );
+    after.insert(
+        "unavailable".to_owned(),
+        Value::List(
+            preview
+                .unrestorable
+                .iter()
+                .map(|item| {
+                    let mut fields = Fields::new();
+                    fields.insert("op".to_owned(), number(item.op.0));
+                    fields.insert("path".to_owned(), Value::Path(target_text(&item.path)));
+                    let reason = match item.reason {
+                        Unrestorable::ReleasedForSpace => "released_for_space",
+                        Unrestorable::NotKept => "not_kept",
+                    };
+                    fields.insert("reason".to_owned(), Value::Enum(reason.to_owned()));
+                    Value::Map(fields)
+                })
+                .collect(),
+        ),
+    );
+    after.insert(
+        "skipped".to_owned(),
+        Value::List(preview.skipped.iter().map(skipped).collect()),
+    );
+    after.insert("expired".to_owned(), op_list(&preview.expired));
+    let summary = [
+        ("operations", preview.sources.len()),
+        ("items_restored", preview.items.len()),
+        ("items_unavailable", preview.unrestorable.len()),
+        ("conflicts", preview.conflicts.len()),
+        ("skipped_operations", preview.skipped.len()),
+        ("expired_operations", preview.expired.len()),
+    ]
+    .into_iter()
+    .map(|(name, len)| (name.to_owned(), count(len)))
+    .collect();
+    Record::from(Effect {
+        targets: Some(count(preview.items.len())),
+        summary: Some(summary),
+        after: Some(Value::Map(after)),
+        ..effect(kind, EffectStatus::Planned)
+    })
 }
 
 /// `effect` record of a journal command.

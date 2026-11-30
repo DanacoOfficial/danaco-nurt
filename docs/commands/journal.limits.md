@@ -42,6 +42,15 @@ An entry expires when any of three limits is exceeded:
 `unlimited` switches a limit off. Free space for the user is protected in
 every case: the journal never keeps data below the space reserve of a volume.
 
+The step limit and the age limit do not expire the entries of a session that
+has not ended: a session has ended when it made no operation for
+`journal.session_idle` (4 hours by default), and until then all its entries
+stay undoable whatever their number and age, also after `steps` or `age` is
+lowered. The size budget and the need for free space apply to every entry, so
+a lack of space still releases content, never refuses an operation, and is
+reported with the usual marker `irreversible`. Entries without a session
+belong to no session and expire by the limits.
+
 Each limit is resolved on its own from seven levels, in increasing
 precedence: built-in defaults, the system file, the user file, the project
 file `.nurt.toml` (only for a trusted project), the file named by

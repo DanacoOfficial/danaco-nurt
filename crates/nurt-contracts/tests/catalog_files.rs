@@ -26,7 +26,7 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 184;
+const EXPECTED_TOTAL: u32 = 187;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
@@ -356,6 +356,7 @@ fn call_parameters_are_not_core_parameters() {
         ("write", "format"),
         ("search", "language"),
         ("select", "fields"),
+        ("undo", "session"),
     ];
     for command in &core.commands {
         for param in &command.params {

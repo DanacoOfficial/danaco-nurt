@@ -234,6 +234,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `journal.floor.max_ops` | step limit | none | lowest step limit (section 4) |
 | `journal.floor.max_age` | age limit | none | lowest age limit (section 4) |
 | `journal.pin_max_age` | duration | `24h` | default duration of `journal.pin` |
+| `journal.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `journal.max_ops` and `journal.max_age` |
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
 | `journal.count_undo_as_op` | boolean | `true` | an undo counts as a step |
 | `journal.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
