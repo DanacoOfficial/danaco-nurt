@@ -6,7 +6,7 @@
 // Responsibility:   Builder of `nurt-report/1` reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of `nurt-report/1` reports.
@@ -48,7 +48,8 @@ enum Mode {
 ///   emitted by commands, and `nothing_matched` when a program that
 ///   finished or was previewed had no targets, unless it runs a program
 ///   ([`ReportBuilder::effect`] with a process effect, or an `exec` or `job`
-///   record);
+///   record) or its command has no list of targets
+///   ([`ReportBuilder::lists_targets`]);
 /// * `irreversible`, from the changes and the entries of commands and the
 ///   journal;
 /// * `diff`, from the hunks carried by the listed changes.
@@ -72,6 +73,7 @@ pub struct ReportBuilder<'c> {
     irreversible: Vec<IrreversibleEntry>,
     list_limit: Option<usize>,
     effect: Option<EffectKind>,
+    lists_targets: bool,
 }
 
 impl<'c> ReportBuilder<'c> {
@@ -102,6 +104,7 @@ impl<'c> ReportBuilder<'c> {
             irreversible: Vec::new(),
             list_limit: None,
             effect: None,
+            lists_targets: true,
         }
     }
 
@@ -112,6 +115,18 @@ impl<'c> ReportBuilder<'c> {
     #[must_use]
     pub fn effect(mut self, effect: EffectKind) -> Self {
         self.effect = Some(effect);
+        self
+    }
+
+    /// States whether the effect of the command has a list of targets. The
+    /// report says `nothing_matched` only for a command that selects targets
+    /// (paths or records) and selected none; with `false`, the effect of the
+    /// command is not a selection, as that of `suspend` or `journal.purge`
+    /// is not, and the report does not say it. A builder lists targets until
+    /// told otherwise.
+    #[must_use]
+    pub fn lists_targets(mut self, lists: bool) -> Self {
+        self.lists_targets = lists;
         self
     }
 
@@ -339,6 +354,7 @@ impl<'c> ReportBuilder<'c> {
             irreversible,
             list_limit,
             effect,
+            lists_targets,
             ..
         } = self;
         let targets = targets.unwrap_or_else(|| count_targets(&changes));
@@ -348,8 +364,10 @@ impl<'c> ReportBuilder<'c> {
             report.bulk = Some(summarize_bulk(&changes));
         }
         let mut derived = derive_notable(ctx, &changes, targets.count, &scope_directories);
-        let matches_targets =
-            effect != Some(EffectKind::Process) && report.exec.is_none() && report.job.is_none();
+        let matches_targets = lists_targets
+            && effect != Some(EffectKind::Process)
+            && report.exec.is_none()
+            && report.job.is_none();
         if matches_targets
             && targets.count == 0
             && matches!(report.status, ReportStatus::Ok | ReportStatus::Planned)
