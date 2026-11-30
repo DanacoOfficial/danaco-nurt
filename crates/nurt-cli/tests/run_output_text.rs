@@ -106,7 +106,11 @@ fn a_long_output_is_cut_to_its_last_lines_and_says_where_the_rest_is() {
         lines[1].starts_with("  stdout last 5 of 40 lines ("),
         "{shown}"
     );
-    assert!(lines[1].contains("next page: cursor "), "{shown}");
+    assert!(lines[1].contains("(full: "), "{shown}");
+    assert!(
+        !shown.contains("next page"),
+        "a finished run has no page after its end: {shown}"
+    );
     assert_eq!(lines[2], "    item 36", "{shown}");
     assert_eq!(lines[6], "    item 40", "{shown}");
     assert!(shown.contains("digest exit 0 in "), "{shown}");

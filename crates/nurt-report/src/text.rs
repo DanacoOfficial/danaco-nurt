@@ -21,7 +21,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
     SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
-    change_marker, correction_line, error_facts, error_head, field_str, field_texts, field_u64,
+    change_marker, correction_line, error_facts_for, error_head, field_str, field_texts, field_u64,
     hunk_location, irreversible_parts, is_cosmetic, json_array, lies_under, notable_parts,
     record_text, relative_to, targets_parts, timing_parts, value_text,
 };
@@ -85,15 +85,22 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 
 /// Writes the parameters of changing commands that took their default, as
 /// `defaulted mode=create`. Verbosity `quiet` leaves the line out.
-fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity, base: Option<&str>) {
     if verbosity == Verbosity::Quiet || report.defaulted.is_empty() {
         return;
     }
     let parts: Vec<String> = report
         .defaulted
         .iter()
+        .filter(|given| {
+            verbosity == Verbosity::Detailed
+                || !(given.param == "cwd" && Some(given.value.to_string().as_str()) == base)
+        })
         .map(|given| format!("{}={}", given.param, given.value))
         .collect();
+    if parts.is_empty() {
+        return;
+    }
     out.plain(single_line(&format!("defaulted {}", parts.join(", "))));
 }
 
@@ -124,7 +131,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         exec_place(&mut out, report, options.verbosity);
     }
     corrections(&mut out, report, options.verbosity);
-    defaults(&mut out, report, options.verbosity);
+    defaults(&mut out, report, options.verbosity, base);
     targets(&mut out, report, options.verbosity);
     for (label, record, detailed_only) in [
         ("test", &report.test, true),
@@ -165,11 +172,24 @@ fn verdict_style(verdict: Verdict) -> Style {
 /// line, because the first line of a decision does not carry the message.
 fn cause(out: &mut Lines, report: &Report, verdict: Verdict, options: &RenderOptions) {
     if let Some(error) = &report.error {
+        let detailed = options.verbosity == Verbosity::Detailed;
         if verdict == Verdict::Error {
             let (_, used) = headline::error_summary(error);
-            error_lines(out, error, "", false, &used);
-        } else {
-            error_lines(out, error, "", true, &[]);
+            error_lines(out, error, "", false, &used, detailed);
+        } else if detailed || !headline::decision_is_complete(error) {
+            error_lines(out, error, "", true, &[], detailed);
+        } else if !error.sample.is_empty() {
+            let base = options.base.as_deref();
+            let shown: Vec<String> = error
+                .sample
+                .iter()
+                .map(|path| relative_to(path, base).to_owned())
+                .collect();
+            out.plain(single_line(&format!(
+                "{INDENT}sample ({}) {}",
+                shown.len(),
+                shown.join(SEPARATOR)
+            )));
         }
         return;
     }
@@ -317,7 +337,10 @@ fn run_result(out: &mut Lines, record: &Record, trim: bool) {
 /// How much of the output of a record the text shows.
 fn cut_of(record: &Record, trim: bool) -> Cut {
     let verdict = Diagnostics::of(record).is_some()
-        || (verdict::digest_of(record).is_some() && headline::succeeded(record));
+        || (headline::succeeded(record)
+            && verdict::digest_of(record)
+                .and_then(verdict::digest_counters)
+                .is_some());
     match (trim, verdict) {
         (false, _) => Cut::Whole,
         (true, true) => Cut::Tail,
@@ -382,6 +405,12 @@ fn output_cut(record: &Record, trim: bool) -> bool {
         .any(|stream| stream_cut(record, stream, how))
 }
 
+/// The file that holds the whole output of a stream of a run: the file of the
+/// stream, else the file of the output of the run.
+fn full_file<'a>(exec: &'a Record, stream: &str) -> Option<&'a str> {
+    field_str(exec, &format!("{stream}_file")).or_else(|| field_str(exec, "output_file"))
+}
+
 fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
     let lines = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
     let mut text = format!("{stream} {}", plural(lines, "line", "lines"));
@@ -432,10 +461,11 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut, both: bo
         let stdout_empty = field_str(exec, "stdout").is_none_or(str::is_empty);
         if cut && (stream == "stdout" || stdout_empty) {
             let mut sources = Vec::new();
-            if let Some(file) = field_str(exec, "output_file") {
+            if let Some(file) = full_file(exec, stream) {
                 sources.push(format!("full: {file}"));
             }
-            if let Some(cursor) = field_str(exec, "output_cursor") {
+            let finished = exec.get("exit_code").is_some() || exec.get("signal").is_some();
+            if let Some(cursor) = field_str(exec, "output_cursor").filter(|_| !finished) {
                 sources.push(format!("next page: cursor {cursor}"));
             }
             if !sources.is_empty() {
@@ -578,6 +608,11 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Content => Some(&["path", "text", "lines", "size"]),
         RecordKind::Line => Some(&["path", "no", "text"]),
         RecordKind::Item => Some(&["path", "key", "value", "value_type", "line"]),
+        RecordKind::GitConflict => Some(&["path", "kind", "markers", "hunks"]),
+        RecordKind::Finding => Some(&["path", "line", "severity", "rule", "message"]),
+        RecordKind::Job => Some(&["id", "state", "exit_code", "elapsed", "label"]),
+        RecordKind::Process => Some(&["pid", "name", "user", "memory"]),
+        RecordKind::Disk => Some(&["mount", "total", "free", "type"]),
         RecordKind::TestRun => Some(&[
             "id",
             "framework",
@@ -685,6 +720,89 @@ fn common_directory(paths: &[&str]) -> Option<(String, Vec<String>)> {
         end = position;
     }
     None
+}
+
+/// The page of rows whose field `cells` is a map in each row (the answer of
+/// `parse` and `split`) with the cells as fields of the row, so that the table
+/// has a column for each cell and not one column of maps. `None` for a page
+/// that is not of such rows.
+fn expand_cells(page: &RecordsPage) -> Option<RecordsPage> {
+    if page.record_type == RecordKind::Content
+        || page.rows.is_empty()
+        || !page
+            .rows
+            .iter()
+            .all(|row| matches!(row.get(CELLS_COLUMN), Some(Value::Map(_))))
+    {
+        return None;
+    }
+    let mut rows = Vec::with_capacity(page.rows.len());
+    for row in &page.rows {
+        let mut expanded = row.clone();
+        expanded.remove(CELLS_COLUMN);
+        if let Some(Value::Map(cells)) = row.get(CELLS_COLUMN) {
+            for (name, value) in cells.iter() {
+                expanded = expanded.with(name.as_str(), value.clone());
+            }
+        }
+        rows.push(expanded);
+    }
+    Some(RecordsPage {
+        rows,
+        ..page.clone()
+    })
+}
+
+/// Fields of the answer of `info` that follow from its `path` or that are
+/// rarely needed; the verbosity `detailed` and `fields` give them.
+const INFO_DERIVED: [&str; 6] = ["name", "stem", "extension", "parent", "created", "accessed"];
+
+/// The hunks of a conflict of a file as `1: 2-6, 2: 21-25` (the number of the
+/// hunk and the lines of the file it spans), for a list of maps that has the
+/// fields `number`, `start` and `end`.
+fn conflict_hunks(value: &Value) -> Option<String> {
+    let Value::List(items) = value else {
+        return None;
+    };
+    let mut parts = Vec::with_capacity(items.len());
+    for item in items {
+        let Value::Map(fields) = item else {
+            return None;
+        };
+        let number = fields.get("number")?;
+        let (start, end) = (fields.get("start")?, fields.get("end")?);
+        parts.push(format!(
+            "{}: {}-{}",
+            value_text(number),
+            value_text(start),
+            value_text(end)
+        ));
+    }
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// The text without the base directory in front of the paths that lie under
+/// it, as the text of a rename names the old and the new path.
+fn strip_base(text: &str, base: Option<&str>) -> String {
+    match base {
+        Some(base) if !base.is_empty() => text.replace(&format!("{}/", base.trim_end_matches('/')), ""),
+        _ => text.to_owned(),
+    }
+}
+
+/// The text of a cell of a table: a path under the base directory of the call
+/// is written relative to it, as the paths of the changes are.
+fn cell_text(value: &Value, base: Option<&str>) -> String {
+    if let Some(hunks) = conflict_hunks(value) {
+        return hunks;
+    }
+    match value {
+        Value::Path(path) | Value::Text(path) if lies_under(path, base) => {
+            relative_to(path, base).to_owned()
+        }
+        Value::List(_) | Value::Map(_) => strip_base(&value_text(value), base),
+        _ => value_text(value),
+    }
 }
 
 /// Name of the only field of a record that holds one value, such as the
@@ -899,7 +1017,11 @@ const RECORD_TABLE_COLUMNS: usize = 8;
 
 /// The fields of the only row as pairs of name and value, when the row has
 /// more than [`RECORD_TABLE_COLUMNS`] fields to show.
-fn single_record(rows: &[Record], names: &[&str]) -> Option<Vec<Vec<String>>> {
+fn single_record(
+    rows: &[Record],
+    names: &[&str],
+    base: Option<&str>,
+) -> Option<Vec<Vec<String>>> {
     let [row] = rows else {
         return None;
     };
@@ -912,7 +1034,9 @@ fn single_record(rows: &[Record], names: &[&str]) -> Option<Vec<Vec<String>>> {
             .map(|name| {
                 vec![
                     (*name).to_owned(),
-                    row.get(name).map(value_text).unwrap_or_default(),
+                    row.get(name)
+                        .map(|value| cell_text(value, base))
+                        .unwrap_or_default(),
                 ]
             })
             .collect(),
@@ -953,7 +1077,10 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
         rows: vec![row],
         ..page.clone()
     };
-    records_page(out, report, &table, options);
+    let finished = headline::run_record(report).is_some();
+    if options.verbosity == Verbosity::Detailed || options.fields.is_some() || !finished {
+        records_page(out, report, &table, options);
+    }
     run_result(out, job, options.verbosity != Verbosity::Detailed);
 }
 
@@ -962,27 +1089,103 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
 /// first line; `verbosity: detailed` lists every test.
 fn failed_tests(out: &mut Lines, failed: &[&Record], base: Option<&str>) {
     for row in failed {
-        let status = field_str(row, "status").unwrap_or_default();
         let name = field_str(row, "id")
             .or_else(|| field_str(row, "name"))
             .unwrap_or_default();
-        let mut head = format!("{status}  {}", single_line(name));
-        if let Some(path) = field_str(row, "path") {
-            head.push_str(&format!("  {}", relative_to(path, base)));
+        let message = field_str(row, "message").unwrap_or_default();
+        let mut place = field_str(row, "path").map(|path| {
+            let mut place = relative_to(path, base).to_owned();
             for part in [field_u64(row, "line"), field_u64(row, "column")]
                 .into_iter()
                 .map_while(|part| part)
             {
-                head.push_str(&format!(":{part}"));
+                place.push_str(&format!(":{part}"));
             }
-        }
-        out.styled(head, Style::Red);
-        if let Some(message) = field_str(row, "message") {
-            for line in message.lines() {
-                out.plain(format!("{INDENT}{}", visible_controls(line)));
+            place
+        });
+        let name = if name == RUN_TEST { "" } else { name };
+        let (head, rest) = match failure_cause(message) {
+            Some(Cause::Compiler { place: at, code, text }) => {
+                place = place.or(at);
+                (format!("{code} {text}"), Vec::new())
             }
+            Some(Cause::Panic { place: at, text, rest }) => {
+                place = place.or(Some(at));
+                (format!("{name}: {text}"), rest)
+            }
+            None => {
+                let mut lines = message.lines();
+                let first = lines.next().unwrap_or_default();
+                (
+                    format!("{name}: {first}"),
+                    lines.map(str::to_owned).collect(),
+                )
+            }
+        };
+        let head = match place {
+            Some(place) => format!("{place} {}", head.trim_start_matches(": ")),
+            None => head.trim_start_matches(": ").to_owned(),
+        };
+        out.styled(single_line(head.trim_end_matches(": ")), Style::Red);
+        for line in rest {
+            out.plain(format!("{INDENT}{}", visible_controls(&line)));
         }
     }
+}
+
+/// Name of the result that stands for a run that produced no test results, as
+/// a build that failed.
+const RUN_TEST: &str = "(run)";
+
+/// Why a test did not pass, read from the message of its result.
+enum Cause {
+    /// A compiler error: where, its code and its text.
+    Compiler {
+        place: Option<String>,
+        code: String,
+        text: String,
+    },
+    /// A panic: where, the first line of its message and the other lines.
+    Panic {
+        place: String,
+        text: String,
+        rest: Vec<String>,
+    },
+}
+
+/// Reads the cause of a failure from the message of a test result: the
+/// location and the message of a Rust panic, or the code, the text and the
+/// location of the first compiler error. `None` for a message of another
+/// shape.
+fn failure_cause(message: &str) -> Option<Cause> {
+    let lines: Vec<&str> = message.lines().collect();
+    if let Some(at) = lines.iter().position(|line| line.starts_with("error[")) {
+        let (code, text) = lines[at]
+            .strip_prefix("error[")?
+            .split_once("]: ")
+            .map(|(code, text)| (code.to_owned(), text.to_owned()))?;
+        let place = lines
+            .get(at + 1)
+            .and_then(|line| line.trim_start().strip_prefix("--> "))
+            .map(str::to_owned);
+        return Some(Cause::Compiler { place, code, text });
+    }
+    let at = lines.iter().position(|line| line.contains(" panicked at "))?;
+    let place = lines[at]
+        .split_once(" panicked at ")?
+        .1
+        .trim_end_matches(':')
+        .to_owned();
+    let mut body = lines[at + 1..]
+        .iter()
+        .take_while(|line| !line.starts_with("note:") && !line.starts_with("stack backtrace"))
+        .map(|line| (*line).to_owned());
+    let text = body.next()?;
+    Some(Cause::Panic {
+        place,
+        text,
+        rest: body.collect(),
+    })
 }
 
 fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &RenderOptions) {
@@ -992,10 +1195,17 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         failed_tests(out, &failed, options.base.as_deref());
         return;
     }
-    if let Some(header) = &page.header {
+    let expanded = expand_cells(page).filter(|_| options.verbosity != Verbosity::Detailed);
+    let page = expanded.as_ref().unwrap_or(page);
+    if let Some(header) = page.header.as_ref().filter(|header| {
+        options.verbosity == Verbosity::Detailed || !headline::stated_by_first_line(header)
+    }) {
         out.plain(single_line(&record_text(header)));
     }
     if page.rows.is_empty() {
+        return;
+    }
+    if options.verbosity != Verbosity::Detailed && headline::single_commit(report).is_some() {
         return;
     }
     if page.record_type == nurt_contracts::value::RecordKind::Entry && tree::is_tree(&page.rows) {
@@ -1026,6 +1236,9 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
             names = kept;
         }
     }
+    if narrowed && report.kind.to_string() == "info" {
+        names.retain(|name| !INFO_DERIVED.contains(name));
+    }
     if narrowed && let Some((row, text)) = single_content(page) {
         content_block(out, report, row, text, options.base.as_deref());
         return;
@@ -1040,7 +1253,7 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         }
         return;
     }
-    if let Some(fields) = single_record(&page.rows, &names) {
+    if let Some(fields) = single_record(&page.rows, &names, options.base.as_deref()) {
         out.table("", &fields);
         body_lines(out, body);
         return;
@@ -1104,7 +1317,10 @@ fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>, base: O
                             .map(value_text)
                             .map(|path| relative_to(&path, base).to_owned())
                             .unwrap_or_default(),
-                        _ => row.get(name).map(value_text).unwrap_or_default(),
+                        _ => row
+                            .get(name)
+                            .map(|value| cell_text(value, base))
+                            .unwrap_or_default(),
                     })
                     .collect(),
             );
@@ -1143,7 +1359,7 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<
                 let cells = change_cells(change);
                 vec![
                     relative_to(change.path.as_str(), base).to_owned(),
-                    cells.detail,
+                    strip_base(&cells.detail, base),
                     cells.sizes,
                     cells.hashes,
                 ]
@@ -1282,9 +1498,10 @@ fn notable(
         .notable
         .iter()
         .filter(|entry| {
-            !(terse
+            !((terse
                 && (headline::says_entry(first, entry)
                     || (entry.code == Notable::DetectionScope && !changed)))
+                || (verbosity == Verbosity::Quiet && entry.severity == Severity::Info))
         })
         .collect();
     if entries.is_empty() {
@@ -1336,7 +1553,14 @@ fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>) {
 /// of the error; without it the facts follow the first line of the result,
 /// which says the code and the message. The first fact of each name in `used`
 /// is left out: the first line carries it already. A cause has its own line.
-fn error_lines(out: &mut Lines, error: &Error, indent: &str, head: bool, used: &[&str]) {
+fn error_lines(
+    out: &mut Lines,
+    error: &Error,
+    indent: &str,
+    head: bool,
+    used: &[&str],
+    detailed: bool,
+) {
     if head {
         let label = if indent.is_empty() { "error" } else { "cause" };
         out.styled(
@@ -1345,7 +1569,7 @@ fn error_lines(out: &mut Lines, error: &Error, indent: &str, head: bool, used: &
         );
     }
     let mut left: Vec<&str> = used.to_vec();
-    for (name, text) in error_facts(error) {
+    for (name, text) in error_facts_for(error, detailed) {
         if let Some(at) = left.iter().position(|used| *used == name) {
             left.remove(at);
             continue;
@@ -1353,7 +1577,14 @@ fn error_lines(out: &mut Lines, error: &Error, indent: &str, head: bool, used: &
         out.plain(single_line(&format!("{indent}{INDENT}{name} {text}")));
     }
     if let Some(cause) = &error.cause {
-        error_lines(out, cause, &format!("{indent}{INDENT}"), true, &[]);
+        error_lines(
+            out,
+            cause,
+            &format!("{indent}{INDENT}"),
+            true,
+            &[],
+            detailed,
+        );
     }
 }
 
