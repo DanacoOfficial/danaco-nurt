@@ -25,6 +25,8 @@ use nurt_contracts::report::Notable;
 use nurt_contracts::stage::StageImpl;
 use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
+use nurt_git::repo::GitRepo;
+use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
 
 use super::fixture::{Fixture, TEST_TIME};
 use super::*;
@@ -671,6 +673,102 @@ fn parses_action_and_fast_forward_values() {
     }
     assert_eq!(MergeAction::default(), MergeAction::Start);
     assert_eq!(FastForward::default(), FastForward::Auto);
+}
+
+/// A repository whose merge of `topic` stops with two conflicting hunks in
+/// `f.txt`, separated by an unchanged line.
+fn two_hunks() -> Repo {
+    Repo::new(&[("f.txt", "m1\n2\nm3\n")], &[("f.txt", "t1\n2\nt3\n")])
+}
+
+/// Settles `f.txt` of the stopped merge through `git.resolve`, in one journal
+/// operation.
+fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
+    let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
+    let request = ResolveRequest {
+        path: "f.txt".into(),
+        take,
+        choices: choices
+            .iter()
+            .map(|(number, side)| (*number, Choice::Side(*side)))
+            .collect(),
+    };
+    let plan = resolve::plan(&git, &request).expect("plan");
+    let mut tx = repo.journal.begin();
+    plan.apply(&git, &mut tx).expect("apply");
+    Box::new(tx).commit().expect("commit");
+}
+
+#[test]
+fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
+    let repo = two_hunks();
+    repo.run(&repo.start("topic")).expect("merge");
+    assert_eq!(
+        repo.read("f.txt"),
+        "<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> topic\n2\n<<<<<<< HEAD\nm3\n=======\nt3\n>>>>>>> topic\n"
+    );
+    resolve_f(&repo, None, &[(1, Side::Ours), (2, Side::Theirs)]);
+    assert_eq!(repo.read("f.txt"), "m1\n2\nt3\n");
+    assert!(
+        repo.stages("f.txt")
+            .iter()
+            .all(|stage| *stage == Stage::Unconflicted)
+    );
+    let result = repo
+        .run(&repo.action(MergeAction::Continue))
+        .expect("continue");
+    let commit = result.commit.expect("merge commit");
+    let (parents, message, tree) = repo.commit_info(commit);
+    assert_eq!(parents, vec![repo.main, repo.topic]);
+    assert_eq!(message, "Merge branch 'topic'\n");
+    assert_eq!(
+        repo.fixture.read(tree, "f.txt").as_deref(),
+        Some("m1\n2\nt3\n")
+    );
+    assert!(!repo.has_git("MERGE_HEAD"));
+}
+
+#[test]
+fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
+    let repo = two_hunks();
+    repo.run(&repo.start("topic")).expect("merge");
+    let before = repo.state();
+    let stages = repo.stages("f.txt");
+    resolve_f(&repo, Some(Side::Theirs), &[]);
+    assert_eq!(repo.read("f.txt"), "t1\n2\nt3\n");
+    repo.journal.undo_last();
+    assert_eq!(repo.state(), before);
+    assert_eq!(repo.stages("f.txt"), stages);
+    assert_eq!(
+        repo.stages("f.txt"),
+        vec![Stage::Base, Stage::Ours, Stage::Theirs]
+    );
+}
+
+#[test]
+fn a_partly_resolved_file_stays_unmerged_and_blocks_continue() {
+    let repo = two_hunks();
+    repo.run(&repo.start("topic")).expect("merge");
+    resolve_f(&repo, None, &[(1, Side::Ours)]);
+    assert_eq!(
+        repo.read("f.txt"),
+        "m1\n2\n<<<<<<< HEAD\nm3\n=======\nt3\n>>>>>>> topic\n"
+    );
+    assert_eq!(repo.stages("f.txt").len(), 3);
+    let error = repo
+        .run(&repo.action(MergeAction::Continue))
+        .expect_err("unmerged");
+    assert_eq!(error.data().problem.as_deref(), Some("unmerged_paths"));
+    assert!(
+        error
+            .data()
+            .fix
+            .iter()
+            .any(|fix| fix.starts_with("git.resolve"))
+    );
+    resolve_f(&repo, None, &[(1, Side::Both)]);
+    repo.run(&repo.action(MergeAction::Continue))
+        .expect("continue");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
