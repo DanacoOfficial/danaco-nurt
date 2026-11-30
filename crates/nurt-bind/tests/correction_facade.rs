@@ -403,9 +403,87 @@ fn reads_a_windows_path_as_written_where_the_parameter_is_a_list_of_paths() {
     .unwrap();
     assert_eq!(two.canonical, "read \"C:/proj/a.txt\" \"C:/temp/new.txt\"");
 
-    let error = corrected_with("read \"src\\q.txt\"", &Config::default(), &windows).unwrap_err();
+    let error = corrected_with("read \"src\\q.txt\"", &Config::default(), &linux()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Escape);
     assert_eq!(error.data().fix, ["read r\"src\\q.txt\""]);
+}
+
+#[test]
+fn reads_a_relative_path_with_backslashes_as_written_on_a_windows_host() {
+    let windows = BindContext::new(Os::Windows).with_base("C:/proj");
+    for (written, canonical) in [
+        ("src\\q.txt", "C:/proj/src/q.txt"),
+        ("dir\\new.txt", "C:/proj/dir/new.txt"),
+        ("sub\\util\\a.txt", "C:/proj/sub/util/a.txt"),
+        ("..\\a.txt", "C:/a.txt"),
+        ("C:\\users\\me\\util.txt", "C:/users/me/util.txt"),
+    ] {
+        let program = format!("read \"{written}\"");
+        let outcome = corrected_with(&program, &Config::default(), &windows).unwrap();
+        assert!(rules(&outcome).contains(&"L24".to_owned()), "{written}");
+        assert_eq!(
+            outcome.canonical,
+            format!("read \"{canonical}\""),
+            "{written}"
+        );
+    }
+}
+
+#[test]
+fn keeps_a_doubled_backslash_path_working_on_a_windows_host() {
+    let windows = BindContext::new(Os::Windows).with_base("C:/proj");
+    let outcome = corrected_with(
+        "read \"C:\\\\proj\\\\a.txt\" \"sub\\\\b.txt\"",
+        &Config::default(),
+        &windows,
+    )
+    .unwrap();
+    assert_eq!(
+        outcome.canonical,
+        "read \"C:/proj/a.txt\" \"C:/proj/sub/b.txt\""
+    );
+    assert!(!rules(&outcome).contains(&"L24".to_owned()));
+}
+
+#[test]
+fn reads_a_windows_path_with_a_u_after_a_backslash() {
+    let windows = BindContext::new(Os::Windows);
+    let outcome = corrected_with("list \"C:\\users\\me\"", &Config::default(), &windows).unwrap();
+    assert_eq!(outcome.canonical, "list \"C:/users/me\"");
+    assert!(rules(&outcome).contains(&"L24".to_owned()));
+}
+
+#[test]
+fn reports_a_u_without_a_brace_in_a_text_place_as_an_unknown_escape() {
+    for context in [linux(), BindContext::new(Os::Windows)] {
+        let error = corrected_with(
+            "write \"/srv/a.txt\" \"a\\u12\" mode: append",
+            &Config::default(),
+            &context,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Escape);
+        assert_eq!(
+            error.data().fix,
+            ["write \"/srv/a.txt\" r\"a\\u12\" mode: append"]
+        );
+    }
+}
+
+#[test]
+fn keeps_a_malformed_unicode_escape_an_error_on_every_host() {
+    for context in [linux(), BindContext::new(Os::Windows)] {
+        let error =
+            corrected_with("list \"C:\\x\\u{D800}\"", &Config::default(), &context).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Escape);
+    }
+}
+
+#[test]
+fn keeps_the_escape_error_of_a_path_with_backslashes_on_a_host_that_is_not_windows() {
+    let error = corrected("list \"src\\q\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Escape);
+    assert_eq!(error.data().fix, ["list r\"src\\q\""]);
 }
 
 #[test]
