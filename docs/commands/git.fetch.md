@@ -104,7 +104,7 @@ git.fetch "/home/user/app"
 ```
 
 ```text expected
-effect  git.fetch  ok  remote:origin  state: completed
+OK git.fetch · irreversible: remote_ref_updated
 ```
 
 Fetches all tags and removes the remote-tracking references of deleted

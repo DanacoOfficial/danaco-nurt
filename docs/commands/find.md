@@ -272,12 +272,12 @@ find "/home/user/notes" glob: "**/café.md"
 ] }
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 1480  shown 50  more: next
+OK find · matched 1480 · shown 50 · more: next
 ```
 
 ## Errors

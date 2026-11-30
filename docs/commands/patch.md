@@ -129,9 +129,8 @@ patch from: "/srv/patches/fix-timeout.diff" root: "/srv/app" strip: 1
 ```
 
 ```text expected
-op 41  patch  ok
-targets 1 file
-  ~ /srv/app/src/config.rs  +1 -1
+OK patch · 1 file · lines +1 −1 · undo 41
+  /srv/app/src/config.rs  +1 −1  3.2kib → 3.2kib  3a4b5c6d → 7e8f9a0b
 ```
 
 Apply a git diff that creates, deletes and renames files.
@@ -141,13 +140,12 @@ patch from: "/srv/patches/layout.diff" root: "/srv/app" strip: 1
 ```
 
 ```text expected
-op 42  patch  ok
-targets 5
-  + /srv/app/docs/
-  + /srv/app/src/support/
-  > /srv/app/src/util.rs -> /srv/app/src/support/util.rs
-  - /srv/app/INSTALL.txt
-  + /srv/app/docs/setup.md  +2
+OK patch · 5 targets · undo 42
+  /srv/app/docs/  create
+  /srv/app/src/support/  create
+  /srv/app/src/support/util.rs  rename from /srv/app/src/util.rs  1.1kib → 1.1kib
+  /srv/app/INSTALL.txt  delete  0.8kib → 0
+  /srv/app/docs/setup.md  create +2  0 → 64b  1d2e3f4a
 ```
 
 Undo the first example.
@@ -163,8 +161,8 @@ patch from: "/srv/patches/fix-timeout.diff" root: "/srv/app" strip: 1
 ```
 
 ```text expected
-error E_PATCH_REJECTED  stage 1  /srv/app/src/config.rs:1
-  hunk 1 does not apply to src/config.rs at line 1; check the file version or raise fuzz
+ERROR patch · E_PATCH_REJECTED · stage 1 · hunk 1 does not apply to src/config.rs at line 1; check the file version or raise fuzz
+  location /srv/app/src/config.rs:1
 ```
 
 A diff that removes the closing brace of `package.json` is rolled back
@@ -175,8 +173,7 @@ patch from: "/srv/patches/bump.diff" root: "/srv/app" strip: 1
 ```
 
 ```text expected
-error E_ROLLED_BACK  stage 1
-  the change adds 1 syntax error to `/srv/app/package.json` and was rolled back: correct the new text or pass `validate: warn`
+ERROR patch · E_ROLLED_BACK · stage 1 · the change adds 1 syntax error to `/srv/app/package.json` and was rolled back: correct the new text or pass `validate: warn`
 ```
 
 The same diff with `validate: warn` is applied, and the new error is

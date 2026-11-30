@@ -107,7 +107,7 @@ git.pull "/home/user/app"
 ```
 
 ```text expected
-effect  git.pull  ok  remote:origin  state: fast_forward
+OK git.pull · fast_forward · 4f2a9c1 → 9d3b7e0 · main · undo 14
 ```
 
 Pulls branch `release` of remote `upstream` and creates a merge commit when
