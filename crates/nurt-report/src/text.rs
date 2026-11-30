@@ -545,6 +545,9 @@ fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
         }
     }
     out.plain(single_line(&parts.join("  ")));
+    if let Some(line) = field_str(job, "progress_line") {
+        out.plain(single_line(line));
+    }
     if report.status == ReportStatus::Running
         && let Some(id) = field_str(job, "id")
     {
