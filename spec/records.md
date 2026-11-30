@@ -450,6 +450,7 @@ Change of one file within an effect.
 | `removed` | int | no | Lines removed. |
 | `replacements` | int | no | Replacements made. |
 | `rows_changed` | int | no | Rows inserted, updated or deleted by SQL statements. |
+| `operations` | int | no | Journal operations of the session that changed the file; present only in the result of `session.changes`. |
 | `flags` | list<text> | no | Notes about the change, for example `crlf_preserved`. |
 | `similarity` | int | no | Similarity of a rename in percent. |
 | `encoding_before` | text | no | Encoding before. |

@@ -156,6 +156,7 @@
         "removed": { "type": "integer", "minimum": 0 },
         "replacements": { "type": "integer", "minimum": 0 },
         "rows_changed": { "type": "integer", "minimum": 0 },
+        "operations": { "type": "integer", "minimum": 0 },
         "flags": { "type": "array", "items": { "type": "string" } },
         "encoding_before": { "type": "string" },
         "encoding_after": { "type": "string" },
