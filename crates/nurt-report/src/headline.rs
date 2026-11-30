@@ -404,13 +404,19 @@ pub(crate) fn single_commit(report: &Report) -> Option<&Record> {
 }
 
 /// What the first line says about a commit: its short identifier, its subject,
-/// its branch and how many files and lines it changed.
+/// its branch and how many files and lines it changed. The commit of a preview
+/// has no identifier yet and is named by its subject alone; the files it counts
+/// are the files that the commit records, never the files inside `.git` that
+/// the journal keeps to undo it.
 fn commit_parts(commit: &Record) -> Vec<String> {
     let mut parts = Vec::new();
     let id = field_str(commit, "short_id").unwrap_or_default();
-    match field_str(commit, "subject") {
-        Some(subject) => parts.push(format!("{id} \"{subject}\"")),
-        None => parts.push(id.to_owned()),
+    let named = field_str(commit, "subject").map(|subject| format!("\"{subject}\""));
+    match (id.is_empty(), named) {
+        (true, Some(named)) => parts.push(named),
+        (false, Some(named)) => parts.push(format!("{id} {named}")),
+        (false, None) => parts.push(id.to_owned()),
+        (true, None) => {}
     }
     parts.extend(field_str(commit, "branch").map(str::to_owned));
     if let Some(stats) = commit.get("stats") {
