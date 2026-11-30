@@ -1171,3 +1171,154 @@ fn history_and_undo_by_number_see_the_entries_of_the_account_only() {
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
+
+#[allow(clippy::cognitive_complexity)] // one assertion per property of the entry, kept in one table
+#[test]
+fn an_erase_entry_keeps_nothing_marks_every_target_and_refuses_undo() {
+    use nurt_contracts::journal::PreserveMode;
+    use nurt_contracts::report::Irreversible;
+
+    let env = Env::new(&json!({}));
+    let a = env.seed(NOTES, b"a0");
+    let b = env.seed(OTHER_FILE, b"b0");
+    let journal = env.journal();
+
+    let mut tx = journal.begin(request("erase"));
+    tx.allow_incremental();
+    for target in [&a, &b] {
+        let op = FileOp::remove(target.clone());
+        tx.savepoint();
+        let kept = tx.preserve(std::slice::from_ref(&op.target)).unwrap();
+        assert_eq!(kept[0].mode, PreserveMode::None);
+        assert_eq!(kept[0].bytes_held, 0);
+        assert_eq!(
+            kept[0].irreversible,
+            Some(Irreversible::PreviousContentNotKept)
+        );
+        tx.apply(kept[0].index, op.mutation).unwrap();
+        tx.release_savepoint();
+    }
+    let handle = tx.commit().unwrap();
+    assert!(!env.exists(&a));
+    assert!(!env.exists(&b));
+    assert!(handle.kind.is_erase());
+    assert_eq!(handle.targets.len(), 2);
+    assert!(
+        handle
+            .targets
+            .iter()
+            .all(|target| target.mode == PreserveMode::None && target.bytes_held == 0)
+    );
+    assert_eq!(handle.irreversible.len(), 2);
+    for marker in &handle.irreversible {
+        assert_eq!(marker.reason, Irreversible::PreviousContentNotKept);
+        let detail = marker.detail.as_deref().unwrap();
+        assert!(detail.contains("erased"), "{detail}");
+        assert!(detail.contains("on request"), "{detail}");
+        assert!(detail.contains("`undo` cannot bring it back"), "{detail}");
+        assert!(
+            !detail.contains("decision of the configuration"),
+            "{detail}"
+        );
+    }
+
+    let op = handle.op.expect("the operation has an entry");
+    let by_number = UndoRequest {
+        selector: UndoSelector::Op(op),
+        ..undo_last()
+    };
+    let error = journal.undo(&by_number).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::JournalNoop);
+    assert_eq!(
+        error.problem.as_deref(),
+        Some("not_kept_on_request"),
+        "{error:?}"
+    );
+    assert!(
+        error.message.contains("not kept on request"),
+        "{}",
+        error.message
+    );
+    // The entry has nothing to restore, so the plain `undo` does not select it.
+    let error = journal.undo(&undo_last()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::JournalNoop);
+    assert!(!env.exists(&a));
+    assert!(!env.exists(&b));
+}
+
+#[test]
+fn an_erase_unit_that_fails_is_dropped_and_the_others_stay_in_the_entry() {
+    use nurt_contracts::fs::{Etag, FileId};
+    use nurt_contracts::journal::{Expect, PreserveMode};
+
+    let env = Env::new(&json!({}));
+    let a = env.seed(NOTES, b"a0");
+    let b = env.seed(OTHER_FILE, b"b0");
+    let c = env.seed("/home/user/docs/third.txt", b"c0");
+    let journal = env.journal();
+
+    let mut tx = journal.begin(request("erase"));
+    tx.allow_incremental();
+    let wrong = Etag {
+        size: 99,
+        modified_ns: 1,
+        file_id: FileId {
+            volume: 0,
+            low: 0,
+            high: 0,
+        },
+        hash: None,
+    };
+    let mut erased = 0;
+    for (target, stale) in [(&a, false), (&b, true), (&c, false)] {
+        let mut op = FileOp::remove(target.clone());
+        if stale {
+            op = op.expect(Expect::Etag(wrong.clone()));
+        }
+        tx.savepoint();
+        let attempt = match tx.preserve(std::slice::from_ref(&op.target)) {
+            Ok(kept) => tx.apply(kept[0].index, op.mutation.clone()).map(drop),
+            Err(error) => Err(error),
+        };
+        match attempt {
+            Ok(()) => {
+                tx.release_savepoint();
+                erased += 1;
+            }
+            Err(error) => {
+                assert!(stale, "{error:?}");
+                assert_eq!(error.code(), ErrorCode::Stale);
+                tx.rollback_to_savepoint().unwrap();
+            }
+        }
+    }
+    assert_eq!(erased, 2);
+    let handle = tx.commit().unwrap();
+    assert!(!env.exists(&a));
+    assert_eq!(env.read(&b), b"b0");
+    assert!(!env.exists(&c));
+    assert_eq!(handle.targets.len(), 2);
+    assert!(
+        handle
+            .targets
+            .iter()
+            .all(|target| target.mode == PreserveMode::None)
+    );
+}
+
+#[test]
+fn only_the_erase_command_asks_the_journal_to_keep_nothing() {
+    let env = Env::new(&json!({}));
+    let a = env.seed(NOTES, b"a0");
+    let journal = env.journal();
+    let mut tx = journal.begin(request("remove"));
+    let op = FileOp::remove(a.clone());
+    let kept = tx.preserve(std::slice::from_ref(&op.target)).unwrap();
+    assert!(kept[0].mode.is_preserved());
+    assert_eq!(kept[0].irreversible, None);
+    tx.apply(kept[0].index, op.mutation).unwrap();
+    let handle = tx.commit().unwrap();
+    assert!(!handle.kind.is_erase());
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&a), b"a0");
+}
