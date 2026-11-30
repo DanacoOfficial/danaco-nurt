@@ -87,7 +87,7 @@ raportuje.
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| domyślna | `none` | `journal_state`, `effect` |
+| domyślna | `none` | `journal_state`, `effect`, `row` |
 
 Bez `steps`, `age` i `size` wyjściem jest jeden rekord `journal_state` na
 wybrany wolumin, jak z `journal.status`. W przeciwnym razie wyjściem jest jeden
@@ -95,7 +95,13 @@ rekord `effect` rodzaju `journal.limits`: `after.applied` podaje, czy nowe
 limity zostały ustawione, `after.expiring` wymienia wpisy, które wygasają (albo
 wygasłyby z `preview`), `after.expiring_bytes` podaje ich rozmiar logiczny, a
 `after.volumes` wymienia obowiązujące limity każdego wybranego woluminu wraz z
-ich źródłami.
+ich źródłami. Po nim następuje rekord `row` z limitami, które podało wywołanie
+(`steps`, `age` i `size`, zapisane tak, jak zapisuje je konfiguracja), `scope`,
+liczbą wpisów, które wygasają (`expiring`), i informacją, czy limity zostały
+ustawione (`applied`).
+Pierwszy wiersz tekstu powstaje z rekordu `row` (`OK journal.limits · age 2h ·
+scope session`, a `· 3 entries expiring`, gdy wpisy wygasają) i nie mówi, że nic nie
+dopasowano, ponieważ polecenie nie wybiera celów.
 
 ## Skutek {#effect}
 

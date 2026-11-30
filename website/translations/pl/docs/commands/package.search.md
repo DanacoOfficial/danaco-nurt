@@ -66,12 +66,12 @@ Wyświetlenie pierwszych dziesięciu dopasowań wraz z ich repozytoriami.
 package.search "json" |> first 10 |> select name version source
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 330  shown 50  more: next
+OK package.search · matched 330 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

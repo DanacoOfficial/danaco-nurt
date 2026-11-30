@@ -28,7 +28,7 @@ Tekst ma te części:
 | Część | Zawartość |
 |---|---|
 | przegląd | liczba plików, ile z nich utworzono, zmieniono, usunięto i przeniesiono, dodane i usunięte wiersze oraz liczba operacji |
-| katalogi | jeden nagłówek dla każdego katalogu, w kolejności ścieżek, z plikami pod nim |
+| katalogi | jeden nagłówek dla każdego katalogu, w kolejności ścieżek, z plikami pod nim; nagłówek jest względny wobec `base`, gdy wywołanie go podaje (`.` to sam `base`), a w przeciwnym razie bezwzględny, a postać strukturalna zawsze nazywa katalog bezwzględny |
 | wiersz pliku | nazwa pliku, co się z nim stało, dodane i usunięte wiersze, liczba operacji oraz uwaga, gdy zawartość jest binarna, plik jest katalogiem albo plik zmieniono poza dziennikiem po sesji |
 | symbole | dla pliku w języku, który ma wbudowaną gramatykę (zob. `code.languages`), symbole, które dodano, usunięto lub zmieniono między zawartością sprzed pierwszej operacji a zawartością teraz; symbol jest taki sam, gdy jego definicja jest tym samym tekstem |
 | zadanie | nazwa najnowszego znacznika (`session.mark`) ustawionego przed pierwszą operacją, która dotknęła pliku |

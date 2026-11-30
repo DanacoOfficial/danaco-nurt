@@ -39,7 +39,7 @@ Każde uruchomienie zwraca opis skutku, a nie tylko informację, że coś się w
 
 ## Szczegółowość i stronicowanie {#verbosity-and-paging}
 
-Parametr wywołania `verbosity` wybiera `quiet`, `normal` lub `detailed`. `limit` ustawia liczbę rekordów lub zmian na stronie, a `cursor` odczytuje następną stronę; ponowny odczyt strony nigdy nie uruchamia ponownie programu zmieniającego. Odpowiedź, która pomija wiersze, rekordy lub końcówki długich wierszy, zawiera pole `continuation`, a jej tekst kończy się `more: next`; polecenie `next` zwraca następną część (`next 200`, `next all`, `next full`). `format` wybiera `text`, `json`, `markdown` lub `compact`.
+Parametr wywołania `verbosity` wybiera `quiet`, `normal` lub `detailed`. `limit` ustawia liczbę rekordów lub zmian na stronie, a `cursor` odczytuje następną stronę; ponowny odczyt strony nigdy nie uruchamia ponownie programu zmieniającego. Odpowiedź, która pomija wiersze, rekordy lub końcówki długich wierszy, zawiera pole `continuation`, a pierwszy wiersz jej tekstu kończy się `more: next`; polecenie `next` zwraca następną część (`next 200`, `next all`, `next full`). `format` wybiera `text`, `json`, `markdown` lub `compact`.
 
 ## Operacje na wielu celach {#operations-on-many-targets}
 

@@ -13,7 +13,7 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-<generowana z katalogu: jeden wiersz na postać, w wariancie A>
+<generated from the catalog: one line per form, in variant A>
 ```
 
 ## Opis {#description}
@@ -45,23 +45,23 @@ a po nim napisane uwagi o zachowaniu dziennika i warunkach odwracalności>
 <Zdanie, które mówi, co robi pierwszy przykład.>
 
 ```nurt example
-<program w wariancie A>
+<program in variant A>
 ```
 
 ```text expected
-<fragment wyniku tekstowego>
+<fragment of the text result>
 ```
 
 <Zdanie, które mówi, co robi drugi przykład.>
 
 ```nurt example
-<program w wariancie A>
+<program in variant A>
 ```
 
 <Zdanie, które mówi, co robi trzeci przykład.>
 
 ```nurt example
-<program w wariancie A>
+<program in variant A>
 ```
 
 ## Błędy {#errors}

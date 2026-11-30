@@ -88,7 +88,8 @@ http.download "https://example.org/dist/tool-1.4.2.tar.gz" "/home/user/tool-1.4.
 ```
 
 ```text expected
-effect  http.download  ok  /home/user/tool-1.4.2.tar.gz  create
+OK http.download · 1 file · created 1 · undo 12
+  /home/user/tool-1.4.2.tar.gz  create  0 → 8.4mib  6c1d9e2a
 ```
 
 Pobierz obraz ponownie od pierwszego bajtu, z dłuższym limitem czasu:

@@ -60,7 +60,7 @@ ograniczany, zapisywany w dzienniku i raportowany dokładnie tak, jakby wysłał
 wywołujący, z tymi samymi parametrami wywołania (`base`, `preview`, `script`,
 `timeout`, `format` i pozostałymi); receptura nie ma własnych uprawnień ani limitów,
 a program, który zmienia świat, wymaga `script: true`, gdy ma kilka potoków, które
-to robią. Wynikiem jest wynik programu, z jednym wierszem przed nim, który nazywa
+to robią. Wynikiem jest wynik programu, z jednym wierszem pod jego pierwszym wierszem (werdyktem), który nazywa
 recepturę, na przykład `recipe build (project)`; z formatem `json` raport jest
 raportem programu i nie ma takiego wiersza. Receptura, która już się nie wiąże, na
 przykład dlatego, że zmieniono nazwę parametru, kończy się zwykłym błędem wiązania,
@@ -169,15 +169,17 @@ recipe remove "disk-use" scope: account
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_MISSING_PARAM` | Brakuje `name`, brakuje `program` dla `save` albo wywołanie nie ma katalogu bazowego dla zakresu `project`. | Podaj parametr albo zapisz na koncie przez `scope: account`. |
+| `E_MISSING_PARAM` | Brakuje `name`, brakuje `program` dla `save` wywołanie nie ma katalogu bazowego dla zakresu `project` albo `with` pomija parametr, któremu deklaracja `params` programu nie nadaje wartości domyślnej. | Podaj parametr albo zapisz na koncie przez `scope: account`. |
 | `E_INVALID_VALUE` | Nazwa lub program jest nieprawidłowy, receptura uruchamia samą siebie albo łańcuch jest głębszy niż 8 receptur (`problem` to `recipe_cycle` lub `recipe_depth`). | Użyj nazwy z małych liter, cyfr, `-` i `_`; usuń pętlę, korzystając z `recipe show`. |
 | `E_EXISTS` | `save` nazwy, która istnieje, bez `mode: overwrite`. | Podaj `mode: overwrite` albo inną nazwę. |
 | `E_NOT_FOUND` | Żadna receptura nie ma tej nazwy; `expected` wymienia istniejące nazwy. | `recipe list` pokazuje receptury. |
 | `E_UNSUPPORTED` | `run` stoi w większym programie. | Uczyń wywołanie całym programem. |
 | `E_FORMAT` | Plik receptur jest nieprawidłowy; komunikat nazywa plik. | Popraw plik albo przywróć go przez `undo`. |
 | `E_CONFIG` | Silnik nie ma katalogu konfiguracji konta. | Zapisz w projekcie przez `scope: project`. |
-| `E_UNKNOWN_PARAM`, `E_MISSING_PARAM`, `E_TYPE` | `with` nie pasuje do deklaracji `params` programu; błąd wymienia deklarację. | Podaj zadeklarowane nazwy i typy. |
-| `E_SYNTAX`, `E_UNKNOWN_COMMAND` i pozostałe błędy wiązania | Program receptury się nie wiąże; komunikat nazywa recepturę i jej plik. | Popraw program i zapisz go z `mode: overwrite`. |
+| `E_UNKNOWN_PARAM` | `with` wskazuje parametr, którego deklaracja `params` programu nie ma; błąd wymienia deklarację. | Podaj zadeklarowane nazwy. |
+| `E_TYPE` | Wartość `with` nie ma typu swojego parametru z deklaracji `params`. | Podaj wartość zadeklarowanego typu. |
+| `E_SYNTAX` | Program receptury się nie parsuje; komunikat nazywa recepturę i jej plik. | Popraw program i zapisz go z `mode: overwrite`. |
+| `E_UNKNOWN_COMMAND` | Program receptury wskazuje polecenie, którego katalog nie ma; pozostałe błędy wiązania są zgłaszane w ten sam sposób, z recepturą i jej plikiem. | Popraw program i zapisz go z `mode: overwrite`. |
 
 ## Powiązane {#related}
 

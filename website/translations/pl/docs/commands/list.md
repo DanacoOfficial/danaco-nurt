@@ -128,12 +128,12 @@ Wyświetlenie plików katalogu, od ostatnio zmienionego:
 list "/home/user/app/src" type: file sort: modified order: desc
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 312  shown 50  more: next
+OK list · matched 312 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

@@ -141,10 +141,10 @@ Wyświetlenie plików z dopasowaniami, najpierw plików z największą liczbą d
 search /\brun\b|\bmain\b/ "/home/user/app" output: files sort: count
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
 
 ```text
-matched 212  shown 50  more: next
+OK search · matched 212 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

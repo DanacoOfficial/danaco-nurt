@@ -44,7 +44,7 @@ dla `session: true`) i nigdy operacji innej sesji, która jest wymieniana w
 `skipped`; `all_sessions` ich nie dotyczy. `since` wskazuje punkt numerem operacji
 albo nazwą znacznika ustawionego przez `session.mark`; operacje po znaczniku są
 zadaniem. Czas w `since` obowiązuje tylko z `file`. Cofnięcie jest jedną
-operacją dziennika, więc `redo` przywraca całą sesję lub zadanie. Wywołanie bez
+operacją dziennika, więc `redo` przywraca całą sesję lub zadanie; pierwszy wiersz tekstu podaje numer wpisu i wywołanie (`OK undo · 1 file · 3b freed · redo 22240`) i nie podaje `redo`, gdy cofnięcie pozostawiło elementy, których nie mogło przywrócić. Wywołanie bez
 sesji kończy się błędem `E_INVALID_VALUE`, ponieważ bez sesji zostałaby wybrana
 każda operacja konta.
 
