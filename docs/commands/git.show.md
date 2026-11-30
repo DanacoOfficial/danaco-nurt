@@ -63,6 +63,7 @@ rename, is one hunk without lines. A binary change is one hunk with
 | `offset` | `int` | none | First line of the file content returned, counted from 1. |
 | `limit` | `int` | none | Maximum number of lines of the file content returned. |
 | `stat` | `bool` | `false` | Only changed files with added and removed lines. |
+| `hunks` | `bool` | `true` | Return the hunks of the changes after each commit; false returns the commit records alone, with the changed files in their details, so that select reads fields such as subject. |
 | `context` | `int` | `3` | Lines of context around each change. |
 | `exclude` | `list<glob>` | `[]` | Paths to leave out; the report counts the excluded files. |
 
@@ -99,6 +100,12 @@ Show the files changed by a merge against its first parent.
 
 ```nurt example
 git.show "/home/user/repo" "HEAD" stat: true
+```
+
+Read the metadata of a commit (`id`, `author`, `time`, `subject`, `message`, `parents`) without its hunks.
+
+```nurt example
+git.show "/home/user/repo" "HEAD" hunks: false |> select subject
 ```
 
 Show a release tag and the commit it tags, without lock files.
