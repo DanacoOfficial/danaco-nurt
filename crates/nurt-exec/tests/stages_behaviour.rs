@@ -1304,12 +1304,12 @@ fn split_cuts_at_a_multibyte_delimiter_and_keeps_the_empty_tail() {
 }
 
 #[test]
-fn verify_needs_a_pipeline_and_a_runner() {
+fn verify_needs_a_pipeline_of_the_right_type_and_a_runner() {
+    // Without `check` the executor runs the project check of the changed
+    // files; the stage passes the records of the effect on.
     let missing = args("verify", &[]);
-    assert_eq!(
-        code(&error_of(&Verify, &missing, Vec::new())),
-        ErrorCode::MissingParam
-    );
+    let passed = records_of(&Verify, &missing, vec![entry("/a", 1)]);
+    assert_eq!(passed, vec![entry("/a", 1)]);
     let wrong = args("verify", &[("check", value(1))]);
     assert_eq!(
         code(&error_of(&Verify, &wrong, Vec::new())),

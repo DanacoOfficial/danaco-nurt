@@ -1,0 +1,7 @@
+{"program": "write \"/home/user/app/a.txt\" text: \"alpha\" mode: overwrite\nwrite \"/home/user/app/b.txt\" text: \"beta\" mode: overwrite\nverify allow_incomplete: true",
+ "command": "verify",
+ "step": "6",
+ "args": {"allow_incomplete": {"kind": "value", "value": {"t": "bool", "v": true}}},
+ "input": [
+  {"kind": "effect", "fields": {"status": {"t": "enum", "v": "ok"}, "changed": {"t": "int", "v": 2}}}
+ ]}
