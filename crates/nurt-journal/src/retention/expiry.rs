@@ -32,9 +32,10 @@
 //! is completed by [`complete_reap`].
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve};
-use nurt_contracts::env::ClockStamp;
+use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
 use nurt_contracts::journal::{
@@ -106,6 +107,12 @@ pub(crate) struct ExpiryInput<'a> {
     pub(crate) max_size_total: Option<u64>,
     /// Entry ages at the moment of the plan.
     pub(crate) ages: AgeEvaluator<'a>,
+    /// Wall time of the plan.
+    pub(crate) now: WallTime,
+    /// Time without an operation after which a session counts as ended
+    /// (`journal.session_idle`). The entries of a session that has not ended
+    /// are exempt from the step and age limits.
+    pub(crate) session_idle: Duration,
     /// Account that runs the call; only its entries (and entries without an
     /// account) are expired.
     pub(crate) account: Option<&'a str>,
@@ -158,8 +165,9 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
     let mut plan = Vec::new();
     let mut taken = BTreeSet::new();
     let distances = Distances::new(input.steps, input.count_undo_as_op);
+    let active = active_sessions(&own, input);
     for (op, parts) in &own {
-        if !removable(parts) {
+        if !removable(parts) || in_active_session(parts, &active) {
             continue;
         }
         let reason = parts
@@ -187,6 +195,40 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
         evict(&own, &mut held, &mut taken, &mut plan, over, |_| true);
     }
     plan
+}
+
+/// Sessions that have not ended: the newest entry of the session is younger
+/// than `journal.session_idle`. The entries of such a session stay undoable
+/// whatever their number and age; the limits apply to them after the session
+/// ends. Entries without a session belong to no session.
+fn active_sessions<'a>(own: &'a Groups<'a>, input: &ExpiryInput<'_>) -> BTreeSet<&'a str> {
+    let mut newest: BTreeMap<&str, WallTime> = BTreeMap::new();
+    for part in own.values().flatten() {
+        let Some(session) = part.session.as_deref() else {
+            continue;
+        };
+        if !expirable(part.state) && part.state != EntryState::Prepared {
+            continue;
+        }
+        let time = newest.entry(session).or_insert(part.time);
+        if part.time > *time {
+            *time = part.time;
+        }
+    }
+    newest
+        .into_iter()
+        .filter(|(_, last)| last.saturating_add(input.session_idle) > input.now)
+        .map(|(session, _)| session)
+        .collect()
+}
+
+/// Whether an entry belongs to a session that has not ended.
+fn in_active_session(parts: &[&EntryFacts], active: &BTreeSet<&str>) -> bool {
+    parts.iter().any(|part| {
+        part.session
+            .as_deref()
+            .is_some_and(|session| active.contains(session))
+    })
 }
 
 fn overdue(
@@ -350,6 +392,8 @@ impl Snapshot {
                 ByteLimit::Unlimited => None,
             },
             ages: AgeEvaluator::new(&self.age, &self.now),
+            now: self.now.wall,
+            session_idle: journal.session_idle.as_std(),
             account: self.account.as_deref(),
         })
     }
@@ -850,7 +894,8 @@ mod tests {
     use nurt_contracts::config::{ConfigLayer, ConfigLevel};
     use serde_json::{Value, json};
 
-    use super::super::testing::{GIB, MIB, MemStore, entry, mount};
+    use super::super::age::EntryTimeBasis;
+    use super::super::testing::{GIB, MIB, MemStore, entry, mount, stamp_at};
     use super::*;
 
     /// Store with the volume `/home` of 500 GiB, 200 GiB free.
@@ -888,6 +933,102 @@ mod tests {
             capacity: 500 * GIB,
             free_with_journal: 200 * GIB,
         })
+    }
+
+    /// Entry of `session` committed `secs` seconds after the start.
+    fn of_session(op: u64, session: Option<&str>, secs: u64) -> EntryFacts {
+        let stamp = stamp_at(secs);
+        let mut facts = entry(op, "/home");
+        facts.session = session.map(str::to_owned);
+        facts.time = stamp.wall;
+        facts.basis = EntryTimeBasis {
+            effective_wall: stamp.wall,
+            active_at_commit: stamp.since_boot_active,
+            committed: stamp,
+        };
+        facts
+    }
+
+    const HOUR: u64 = 3600;
+
+    #[test]
+    fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
+        let store = store();
+        for op in 1..=40 {
+            store.add(of_session(op, Some("s1"), op), StepKind::Operation);
+        }
+        store.set_clock(2 * HOUR);
+        assert!(
+            sweep_store(&store).unwrap().expired.is_empty(),
+            "the session made an operation two hours ago and may be undone"
+        );
+        store.set_clock(5 * HOUR);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(report.expired.len(), 40, "the session ended after 4 hours");
+    }
+
+    #[test]
+    fn only_the_session_that_has_not_ended_is_exempt() {
+        let store = store();
+        for op in 1..=3 {
+            store.add(of_session(op, Some("old"), op * 10), StepKind::Operation);
+        }
+        store.add(of_session(4, Some("now"), 3 * HOUR), StepKind::Operation);
+        store.add(of_session(5, Some("now"), 4 * HOUR), StepKind::Operation);
+        store.add(of_session(6, None, 3 * HOUR), StepKind::Operation);
+        store.set_clock(5 * HOUR);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(
+            expired(&report),
+            [
+                (1, ExpiryReason::Time),
+                (2, ExpiryReason::Time),
+                (3, ExpiryReason::Time),
+                (6, ExpiryReason::Time)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_idle_time_of_a_session_is_configurable_and_zero_ends_it_at_once() {
+        let store = store();
+        store.add(of_session(1, Some("s1"), HOUR), StepKind::Operation);
+        store.set_clock(2 * HOUR);
+        store.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "session_idle": "0s" } }),
+        );
+        assert_eq!(
+            expired(&sweep_store(&store).unwrap()),
+            [(1, ExpiryReason::Time)]
+        );
+
+        let kept = self::store();
+        kept.add(of_session(1, Some("s1"), HOUR), StepKind::Operation);
+        kept.set_clock(2 * HOUR);
+        kept.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "session_idle": "90m" } }),
+        );
+        assert!(sweep_store(&kept).unwrap().expired.is_empty());
+    }
+
+    #[test]
+    fn the_size_budget_still_applies_to_a_session_that_has_not_ended() {
+        let store = store();
+        store.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "max_size": "2gib" } }),
+        );
+        for op in 1..=3 {
+            let mut facts = of_session(op, Some("s1"), op);
+            facts.bytes_held = GIB;
+            facts.bytes_physical = GIB;
+            store.add(facts, StepKind::Operation);
+        }
+        store.set_clock(HOUR);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(expired(&report), [(1, ExpiryReason::Size)]);
     }
 
     #[test]
