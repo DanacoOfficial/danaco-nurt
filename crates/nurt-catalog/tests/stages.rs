@@ -243,7 +243,7 @@ fn unimplemented_commands_shrink_as_implementations_register() {
     assert_eq!(registry.unimplemented_commands().len(), 180);
     registry.register_impl(Fake::any("count")).unwrap();
     let remaining = registry.unimplemented_commands();
-    assert_eq!(remaining.len(), 178);
+    assert_eq!(remaining.len(), 179);
     assert!(!remaining.contains(&"count"));
 }
 
