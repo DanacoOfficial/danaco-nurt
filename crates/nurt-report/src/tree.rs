@@ -11,6 +11,8 @@
 
 //! Drawing of the tree view of records of kind `entry` that carry a depth.
 
+use std::collections::HashMap;
+
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{field_str, value_text};
@@ -126,6 +128,85 @@ fn with_ancestors(rows: &[Record]) -> Vec<Record> {
     completed
 }
 
+/// Place in the tree drawn from the paths of the rows: a directory or a file
+/// below the root of the listing.
+struct Place {
+    /// Path of the place, for a directory that no row lists.
+    path: String,
+    depth: usize,
+    /// Rows that list the place.
+    rows: Vec<usize>,
+    children: Vec<usize>,
+}
+
+impl Place {
+    fn new(path: String, depth: usize) -> Self {
+        Self {
+            path,
+            depth,
+            rows: Vec::new(),
+            children: Vec::new(),
+        }
+    }
+}
+
+/// Names of the components of the path of a row below the root of the
+/// listing, outermost first; `None` when the row has no path or a shorter one
+/// than its depth.
+fn components_of(row: &Record) -> Option<Vec<&str>> {
+    let depth = depth_of(row)?;
+    let path = field_str(row, PATH_FIELD)?.trim_end_matches('/');
+    let mut names: Vec<&str> = path.rsplit('/').take(depth).collect();
+    names.reverse();
+    (names.len() == depth).then_some(names)
+}
+
+/// Rows in the order of a tree, with the directories that they pass through
+/// without listing them. A directory comes before its content and is drawn
+/// once, wherever the rows list it, so that rows in the order of `sort` (a
+/// flat listing of several levels) draw as a tree too. Rows without a path
+/// are completed as [`with_ancestors`] does.
+fn arranged(rows: &[Record]) -> Vec<Record> {
+    let Some(names) = rows
+        .iter()
+        .map(components_of)
+        .collect::<Option<Vec<Vec<&str>>>>()
+    else {
+        return with_ancestors(rows);
+    };
+    let mut places = vec![Place::new(String::new(), 0)];
+    let mut known: HashMap<(usize, &str), usize> = HashMap::new();
+    for (index, (row, parts)) in rows.iter().zip(&names).enumerate() {
+        let path = field_str(row, PATH_FIELD).map_or("", |path| path.trim_end_matches('/'));
+        let mut at = 0;
+        for (level, name) in parts.iter().enumerate() {
+            at = match known.get(&(at, *name)) {
+                Some(&child) => child,
+                None => {
+                    let child = places.len();
+                    let above = ancestor_path(path, parts.len() - level - 1).unwrap_or_default();
+                    places.push(Place::new(above.to_owned(), level + 1));
+                    places[at].children.push(child);
+                    known.insert((at, *name), child);
+                    child
+                }
+            };
+        }
+        places[at].rows.push(index);
+    }
+    let mut arranged = Vec::with_capacity(places.len() + rows.len());
+    let mut open = vec![0];
+    while let Some(at) = open.pop() {
+        let place = &places[at];
+        if place.rows.is_empty() && at != 0 {
+            arranged.push(directory_row(&place.path, place.depth));
+        }
+        arranged.extend(place.rows.iter().map(|index| rows[*index].clone()));
+        open.extend(place.children.iter().rev());
+    }
+    arranged
+}
+
 fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
     rows[index + 1..]
         .iter()
@@ -141,7 +222,7 @@ fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
 /// directories that rows with a `path` pass through without listing them are
 /// drawn too.
 pub(crate) fn draw(rows: &[Record]) -> Vec<String> {
-    let rows = with_ancestors(rows);
+    let rows = arranged(rows);
     let rows = rows.as_slice();
     let mut lines = Vec::with_capacity(rows.len());
     let mut ancestors_last: Vec<bool> = Vec::new();
@@ -242,6 +323,16 @@ mod tests {
                 "        `-- b.go  8.0kib",
             ]
         );
+    }
+
+    #[test]
+    fn draws_a_directory_listed_after_its_content_once() {
+        let rows = [
+            found("/srv/app/a.txt", 1, false, 4),
+            found("/srv/app/sub/deep", 2, true, 0),
+            found("/srv/app/sub", 1, true, 0),
+        ];
+        assert_eq!(draw(&rows), ["|-- a.txt  4b", "`-- sub/", "    `-- deep/"]);
     }
 
     #[test]
