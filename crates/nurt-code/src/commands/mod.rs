@@ -15,11 +15,13 @@ pub mod actions;
 pub mod call_hierarchy;
 pub mod definition;
 pub mod diagnostics;
+pub mod edit;
 pub mod hover;
 pub mod implementations;
 pub mod languages;
 pub mod outline;
 pub mod profile;
+pub mod read;
 pub mod references;
 pub mod rename;
 pub mod symbols;
@@ -50,7 +52,7 @@ use crate::semantic::SemanticProvider;
 ///
 /// let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
 /// nurt_code::register(&mut stages)?;
-/// assert_eq!(stages.len(), 13);
+/// assert_eq!(stages.len(), 15);
 /// assert!(stages.iter().all(|s| s.descriptor().command.starts_with("code.")));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
@@ -75,6 +77,8 @@ pub fn register_with(
 ) -> Result<()> {
     registrar.register(Arc::new(symbols::CodeSymbols::new(semantic.clone())))?;
     registrar.register(Arc::new(outline::CodeOutline::new(semantic.clone())))?;
+    registrar.register(Arc::new(read::CodeRead::new(semantic.clone())))?;
+    registrar.register(Arc::new(edit::CodeEdit::new()))?;
     registrar.register(Arc::new(definition::CodeDefinition::new(semantic.clone())))?;
     registrar.register(Arc::new(references::CodeReferences::new(semantic.clone())))?;
     registrar.register(Arc::new(hover::CodeHover::new(semantic.clone())))?;
