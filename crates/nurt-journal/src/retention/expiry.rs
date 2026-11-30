@@ -34,7 +34,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve};
+use nurt_contracts::config::{
+    AgeClock, AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve,
+};
 use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
@@ -107,11 +109,11 @@ pub(crate) struct ExpiryInput<'a> {
     pub(crate) max_size_total: Option<u64>,
     /// Entry ages at the moment of the plan.
     pub(crate) ages: AgeEvaluator<'a>,
-    /// Wall time of the plan.
-    pub(crate) now: WallTime,
     /// Time without an operation after which a session counts as ended
-    /// (`journal.session_idle`). The entries of a session that has not ended
-    /// are exempt from the step and age limits.
+    /// (`journal.session_idle`), measured by the wall clock as the age of an
+    /// entry is: a wall clock moved backwards never keeps a session open, and
+    /// suspension and power-off count. The entries of a session that has not
+    /// ended are exempt from the step and age limits.
     pub(crate) session_idle: Duration,
     /// Account that runs the call; only its entries (and entries without an
     /// account) are expired.
@@ -202,7 +204,7 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
 /// whatever their number and age; the limits apply to them after the session
 /// ends. Entries without a session belong to no session.
 fn active_sessions<'a>(own: &'a Groups<'a>, input: &ExpiryInput<'_>) -> BTreeSet<&'a str> {
-    let mut newest: BTreeMap<&str, WallTime> = BTreeMap::new();
+    let mut idle: BTreeMap<&str, Duration> = BTreeMap::new();
     for part in own.values().flatten() {
         let Some(session) = part.session.as_deref() else {
             continue;
@@ -210,14 +212,13 @@ fn active_sessions<'a>(own: &'a Groups<'a>, input: &ExpiryInput<'_>) -> BTreeSet
         if !expirable(part.state) && part.state != EntryState::Prepared {
             continue;
         }
-        let time = newest.entry(session).or_insert(part.time);
-        if part.time > *time {
-            *time = part.time;
-        }
+        let age = input.ages.age(AgeClock::Wall, &part.basis);
+        idle.entry(session)
+            .and_modify(|least| *least = (*least).min(age))
+            .or_insert(age);
     }
-    newest
-        .into_iter()
-        .filter(|(_, last)| last.saturating_add(input.session_idle) > input.now)
+    idle.into_iter()
+        .filter(|(_, least)| *least < input.session_idle)
         .map(|(session, _)| session)
         .collect()
 }
@@ -392,7 +393,6 @@ impl Snapshot {
                 ByteLimit::Unlimited => None,
             },
             ages: AgeEvaluator::new(&self.age, &self.now),
-            now: self.now.wall,
             session_idle: journal.session_idle.as_std(),
             account: self.account.as_deref(),
         })
