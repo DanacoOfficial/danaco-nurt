@@ -6,7 +6,7 @@
 // Responsibility:   Staging of resolved conflicts together with the working tree files that hold them.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Staging of resolved conflicts together with the working tree files that

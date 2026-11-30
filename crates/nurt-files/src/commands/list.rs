@@ -6,7 +6,7 @@
 // Responsibility:   `list`: the entries of a directory, and the listing shared with `find`.
 // Dependencies:     globset, nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `list`: the entries of a directory, and the listing shared with `find`.

@@ -6,7 +6,7 @@
 // Responsibility:   Notifications about jobs that outlive the call, over a byte stream.
 // Dependencies:     common, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notifications about jobs that outlive the call, over a byte stream.

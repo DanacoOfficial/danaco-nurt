@@ -6,7 +6,7 @@
 // Responsibility:   Journal on in-memory volumes, execution contexts and catalog signatures for the tests of the journal stages.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal on in-memory volumes, execution contexts and catalog signatures

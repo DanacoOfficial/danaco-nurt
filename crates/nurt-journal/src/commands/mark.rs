@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `session.mark` command: names a point of the journal of the session so that a task can be listed and undone as a unit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `session.mark` command: names a point of the journal of the

@@ -6,7 +6,7 @@
 // Responsibility:   Running of the planned steps in order, the history of checks and the finisher of a check that continues as a job.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running of the planned steps in order, the history of checks and the

@@ -6,7 +6,7 @@
 // Responsibility:   Distance checks on the command catalog.
 // Dependencies:     toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Distance checks on the command catalog: pairs of close names, parameters

@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles of the execution context and of the parts a run uses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles of the execution context and of the parts a run uses.

@@ -6,7 +6,7 @@
 // Responsibility:   File system interface.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system interface.
