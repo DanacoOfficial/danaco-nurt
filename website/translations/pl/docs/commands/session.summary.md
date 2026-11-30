@@ -1,0 +1,113 @@
+---
+command: session.summary
+group: journal
+summary: Podsumowuje zmiany sesji jako markdown dla człowieka: pliki według katalogów, dodane i usunięte wiersze, zmienione symbole oraz przyczyny, które podaje sesja.
+since: 0.1.5
+---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+
+# session.summary
+
+## Składnia {#synopsis}
+
+```text
+session.summary [name: value]...
+```
+
+## Opis {#description}
+
+`session.summary` składa, bez modelu językowego, krótki tekst markdown o tym, co
+zmieniła sesja. Tekst jest gotowy do wklejenia do raportu. Powstaje z danych
+`session.changes` i z niczego innego: część, dla której dziennik nie ma danych,
+jest pomijana, a żadna przyczyna nie jest nigdy zgadywana.
+
+Tekst ma te części:
+
+| Część | Zawartość |
+|---|---|
+| przegląd | liczba plików, ile z nich utworzono, zmieniono, usunięto i przeniesiono, dodane i usunięte wiersze oraz liczba operacji |
+| katalogi | jeden nagłówek dla każdego katalogu, w kolejności ścieżek, z plikami pod nim |
+| wiersz pliku | nazwa pliku, co się z nim stało, dodane i usunięte wiersze, liczba operacji oraz uwaga, gdy zawartość jest binarna, plik jest katalogiem albo plik zmieniono poza dziennikiem po sesji |
+| symbole | dla pliku w języku, który ma wbudowaną gramatykę (zob. `code.languages`), symbole, które dodano, usunięto lub zmieniono między zawartością sprzed pierwszej operacji a zawartością teraz; symbol jest taki sam, gdy jego definicja jest tym samym tekstem |
+| zadanie | nazwa najnowszego znacznika (`session.mark`) ustawionego przed pierwszą operacją, która dotknęła pliku |
+| label, description | `label` i `description` operacji, które dotknęły pliku (`run`) |
+| rewizje | komunikaty rewizji, które sesja zapisała (`git.commit`), tylko pierwszy wiersz, z numerem operacji |
+
+`why` zmiany jest tylko tym, co mówią te dane: nazwa zadania, etykieta lub opis
+podane przez program oraz komunikat rewizji. Plik, którego żadne z nich nie dotyczy,
+nie ma takiego wiersza. Komunikaty rewizji są wymieniane osobno, ponieważ rewizja
+nie nazywa w dzienniku plików, które zawiera.
+
+`format: json` daje te same dane jako strukturę: jeden rekord `group` dla każdego
+katalogu, którego `key` jest katalogiem, `count` liczbą plików, a `items` plikami z
+`path`, `action`, `from`, `operations`, `added`, `removed`, `binary`,
+`changed_outside_nurt`, `symbols` (listy `added`, `removed` i `changed`, każdy wpis z
+`name` i `kind`), `task` i `reasons` (każda z `op`, `kind` i `text`); pole bez danych
+jest nieobecne. Rewizje są w `items` rekordu nagłówka, którego `key` to `commits`.
+
+`since`, `path`, `glob` i `agent` wybierają operacje i pliki tak jak w
+`session.changes`: `since` przyjmuje numer operacji lub nazwę znacznika, plik, który
+zmieniły wygasłe operacje, nie występuje, co tekst stwierdza, a wywołanie bez sesji i
+bez `agent` kończy się błędem `E_INVALID_VALUE`. Plik większy niż 4 MiB, zawartość
+binarna i zawartość, której dziennik nie zachował, nie mają liczników wierszy ani
+symboli. Wynik zależy wyłącznie od dziennika i plików, więc dwa wywołania bez zmiany
+między nimi dają ten sam tekst.
+
+## Parametry {#parameters}
+
+| Parametr | Typ | Wartość domyślna | Opis |
+|---|---|---|---|
+| `since` | `int \| text` | pierwsza operacja sesji | Tylko operacje po tym numerze operacji lub po tym znaczniku sesji. |
+| `path` | `path` | brak | Tylko ten plik albo pliki pod tym katalogiem. |
+| `glob` | `glob` | brak | Tylko pliki, których ścieżka pasuje do wzorca; wzorzec bez separatora pasuje do nazw plików na dowolnej głębokości. |
+| `agent` | `text` | bieżąca sesja | Podsumowuje zmiany zapisane przez tę sesję; sesja identyfikuje agenta. |
+| `format` | `enum(markdown\|json)` | `markdown` | Postać wyniku: jeden tekst markdown albo jeden rekord group na katalog z tymi samymi danymi. |
+
+## Wejście i wyjście {#input-and-output}
+
+| Postać | Wejście | Wyjście |
+|---|---|---|
+| domyślna | `none` | `text`, `group` |
+
+## Skutek {#effect}
+
+| Właściwość | Wartość |
+|---|---|
+| Kategoria | `journal` |
+| Skutek | `read` |
+| Odwracalność | `read` |
+| Implementacja | `builtin` |
+
+## Przykłady {#examples}
+
+Podsumowanie bieżącej sesji:
+
+```nurt example
+session.summary
+```
+
+Podsumowanie zadania, które rozpoczęło się od znacznika:
+
+```nurt example
+session.summary since: "refactor-config"
+```
+
+Podsumowanie jednego katalogu i dane jako struktura:
+
+```nurt example
+session.summary path: "/home/user/app/src" format: json
+```
+
+## Błędy {#errors}
+
+| Kod | Znaczenie | Typowa poprawka |
+|---|---|---|
+| `E_INVALID_VALUE` | wywołanie nie ma sesji ani `agent`, wzorzec jest nieprawidłowy albo `since` lub `format` ma nieprawidłową wartość | ustaw opcję żądania `session` albo podaj `agent` |
+| `E_NOT_FOUND` | sesja nie ma znacznika o tej nazwie | wymień znaczniki za pomocą `session.mark` |
+| `E_IO` | pliku albo zawartości przechowywanej przez dziennik nie można odczytać | sprawdź plik i `journal.status` |
+
+## Powiązane {#related}
+
+`session.changes`, `session.mark`, `history`, `undo`, `code.symbols`.

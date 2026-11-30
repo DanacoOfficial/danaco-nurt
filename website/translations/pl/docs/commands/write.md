@@ -24,8 +24,10 @@ zawartość wskazana przez `from`, bajty `data` lub rekordy wejściowe. `size`
 obcina lub rozszerza plik bez zawartości; `data` z `offset` zapisuje bajty w
 miejscu.
 
-`mode` ma wartość `create`, gdy nie został podany, więc wywołanie bez `mode`
-nigdy nie zastępuje zawartości. `create` kończy się błędem `E_EXISTS`, gdy
+`mode` ma wartość `auto`, gdy nie został podany: brakujący plik jest tworzony,
+a istniejący zastępowany, a wynik zawiera ostrzeżenie `overwrote_existing` z
+rozmiarem zastąpionej zawartości; poprzednia zawartość jest przechowywana w
+dzienniku jak przy `overwrite`. `create` kończy się błędem `E_EXISTS`, gdy
 plik istnieje; `overwrite` zastępuje zawartość; `append` dodaje tekst na
 końcu; `prepend` dodaje go na początku. Każdy tryb tworzy brakujący plik.
 
@@ -69,8 +71,8 @@ zapisuje jeden wiersz na rekord, pole `text`, gdy rekord je ma, w przeciwnym
 razie rekord jako zwięzły JSON. `yaml` i `toml` wymagają grupy documents.
 
 Ścieżka `registry:/` zapisuje wartość rejestru w systemie Windows, typu
-`value_type` (domyślnie `string`); `mode` to `create` (wartość domyślna) lub
-`overwrite`.
+`value_type` (domyślnie `string`); `mode` to `auto` (wartość domyślna, która działa
+jak `overwrite`), `create` lub `overwrite`.
 
 Tekst zapisany do pliku znanego formatu jest sprawdzany po zapisie: format
 dokumentu z grupy documents, w przeciwnym razie język z grupy code. Liczą się
@@ -94,7 +96,7 @@ Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `e
 |---|---|---|---|
 | `path` | `path` | jeden z `target` | Plik do zapisu. |
 | `text` | `text` | brak | Tekst do zapisu. |
-| `mode` | `enum(create\|overwrite\|append\|prepend)` | `create` | Tryb zapisu; `create` kończy się błędem, gdy plik istnieje, więc wywołanie bez `mode` nigdy nie zastępuje zawartości. |
+| `mode` | `enum(auto\|create\|overwrite\|append\|prepend)` | `auto` | Tryb zapisu; auto tworzy brakujący plik i zastępuje istniejący z ostrzeżeniem, create kończy się błędem, gdy plik istnieje. |
 | `from` | `pipeline \| stream<any> \| path` | brak | Potok, nazwany wynik lub plik, którego zawartość jest zapisywana. |
 | `encoding` | `text` | `"auto"` | Kodowanie tekstu; auto zachowuje kodowanie istniejącego pliku. |
 | `line_ending` | `enum(lf\|crlf\|cr\|keep)` | `keep` | Końce wierszy zapisywanego tekstu. |
@@ -155,7 +157,7 @@ write "/home/user/app/config.ini" "[main]\nport = 8080\n" mode: overwrite
 ```
 
 Zapis tekstu zawierającego cudzysłowy bez ich uciekania, jako tekstu surowego
-(`r#"…"#`), z domyślnym trybem `create`:
+(`r#"…"#`), z domyślnym trybem `auto`:
 
 ```nurt example
 write "/home/user/app/settings.json" r#"{"debug": false}"#
@@ -176,7 +178,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` | podaj plik do zapisu |
-| `E_EXISTS` | `mode: create`, podany lub domyślny, a plik istnieje | użyj `mode: overwrite` lub `mode: append` |
+| `E_EXISTS` | `mode: create`, a plik istnieje | użyj `mode: overwrite` lub `mode: append` albo pomiń `mode` |
 | `E_PARAM_CONFLICT` | dwa źródła zawartości, `path` z `files` albo `offset` bez `data` | podaj jedno źródło zawartości |
 | `E_ENCODING` | znak, którego kodowanie pliku nie może przedstawić | najpierw przekonwertuj plik do UTF-8 za pomocą `convert` albo podaj `encoding` |
 | `E_STALE` | plik zmienił się po odczytaniu jego etagu lub po planie, także gdy jest nadpisywany z `mode: overwrite` | odczytaj plik ponownie i użyj nowego etagu albo nadpisz celowo za pomocą `NURT_CONFLICT=force` |

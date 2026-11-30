@@ -1,0 +1,98 @@
+---
+command: session.mark
+group: journal
+summary: Nazywa bieżący punkt dziennika sesji, tak aby operacje po nim tworzyły zadanie, albo wymienia lub usuwa znaczniki.
+since: 0.1.5
+---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+
+# session.mark
+
+## Składnia {#synopsis}
+
+```text
+session.mark [<name>] [name: value]...
+```
+
+## Opis {#description}
+
+`session.mark` nadaje nazwę bieżącemu punktowi dziennika sesji. Operacje o numerze
+większym niż najnowsza operacja w tej chwili tworzą zadanie, które otwiera
+znacznik. `session.changes since: "name"`, `session.summary since: "name"` i
+`undo since: "name"` działają wtedy na operacjach sesji po znaczniku, więc
+zadanie można wymienić, podsumować i cofnąć jako całość bez zapamiętywania numeru.
+
+Znacznik nie zajmuje numeru operacji, nie jest wpisem dziennika i nie liczy się
+jako krok. Jest przechowywany w małym pliku w katalogu stanu konta, po jednym
+pliku na sesję, i przetrwa koniec procesu. Plik znaczników, który nie zmienił się
+przez `session.ttl` (domyślnie 24 godziny), jest usuwany, gdy ustawiany jest
+kolejny znacznik. Znaczniki należą do sesji: inna sesja ich nie widzi.
+
+Znacznik ustawiony pod istniejącą nazwą przesuwa się do bieżącego punktu. Nazwa
+ma do 64 znaków, nie zawiera znaków sterujących i nie jest liczbą, ponieważ
+liczba podana w `since` jest numerem operacji. Sesja ma najwyżej 64 znaczniki.
+`remove: true` usuwa znacznik i kończy się błędem `E_NOT_FOUND`, gdy go nie ma.
+Bez `name` polecenie niczego nie zmienia i wymienia znaczniki sesji.
+
+Wynikiem jest jeden rekord `effect`, którego pole `after` wymienia znaczniki sesji
+po wywołaniu, każdy z `name`, `op` (najnowsza operacja w chwili ustawienia
+znacznika) i `time`, a ustawiony znacznik w `mark`. Wywołanie bez sesji kończy się
+błędem `E_INVALID_VALUE`.
+
+## Parametry {#parameters}
+
+| Parametr | Typ | Wartość domyślna | Opis |
+|---|---|---|---|
+| `name` | `text` | brak; wywołanie tylko wymienia znaczniki | Nazwa znacznika; nazwa niebędąca liczbą, do 64 znaków. |
+| `remove` | `bool` | `false` | Usuwa znacznik zamiast go ustawiać. |
+
+## Wejście i wyjście {#input-and-output}
+
+| Postać | Wejście | Wyjście |
+|---|---|---|
+| domyślna | `none` | `effect` |
+
+## Skutek {#effect}
+
+| Właściwość | Wartość |
+|---|---|
+| Kategoria | `journal` |
+| Skutek | `local` |
+| Odwracalność | `reversible` |
+| Implementacja | `builtin` |
+| Warunki odwracalności | Znacznik jest usuwany przez remove; ponowne ustawienie znacznika pod tą samą nazwą przesuwa go. |
+
+## Przykłady {#examples}
+
+Oznaczenie początku zadania:
+
+```nurt example
+session.mark "refactor-config"
+```
+
+Wymienienie znaczników sesji:
+
+```nurt example
+session.mark
+```
+
+Usunięcie znacznika:
+
+```nurt example
+session.mark "refactor-config" remove: true
+```
+
+## Błędy {#errors}
+
+| Kod | Znaczenie | Typowa poprawka |
+|---|---|---|
+| `E_INVALID_VALUE` | wywołanie nie ma sesji, nazwa jest pusta, za długa, zawiera znaki sterujące lub jest liczbą albo sesja ma 64 znaczniki | ustaw opcję żądania `session` i podaj krótką nazwę, która nie jest liczbą |
+| `E_NOT_FOUND` | `remove` wskazuje znacznik, którego sesja nie ma | wymień znaczniki za pomocą `session.mark` |
+| `E_MISSING_PARAM` | `remove` ustawiono bez nazwy | podaj nazwę znacznika |
+| `E_IO` | pliku znaczników nie można odczytać ani zapisać | sprawdź katalog stanu za pomocą `journal.status` |
+
+## Powiązane {#related}
+
+`session.changes`, `session.summary`, `undo`, `history`, `journal.pin`.
