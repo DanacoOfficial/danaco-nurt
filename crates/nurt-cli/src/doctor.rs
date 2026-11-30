@@ -170,6 +170,9 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
         }
         None => component("journal", engine.space(None).map(|_| ())),
     });
+    if let Some(note) = engine.volume_note() {
+        checks.push(check("volumes", Verdict::Unavailable, note));
+    }
     checks.push(component(
         "language front end",
         engine.describe("core", None).map(|_| ()),

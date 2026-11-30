@@ -45,6 +45,7 @@ use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 use nurt_journal::volumes::{JournalDirectories, Registry};
 use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
+use nurt_space::probe::VolumeProbe;
 use nurt_space::service::{
     JournalMaintenance, RegistryLink, ServiceProbe, SpaceModule, SpaceService, SpaceWorker,
 };
@@ -233,9 +234,10 @@ impl EntryCatalog for LateCatalog {
 
 /// Builds the journal over the state directory `state_root`.
 ///
-/// The second value is the error of the start of the space module, when the
-/// start failed: the journal is then open, and changes run without
-/// preservation until a later start succeeds.
+/// `problem` of the result is the error of the start of the space module,
+/// when the start failed: the journal is then open, and changes run without
+/// preservation until a later start succeeds. `volumes` is the probe of the
+/// recorded volumes: it names the volumes skipped in this session.
 ///
 /// # Errors
 ///
@@ -249,7 +251,7 @@ pub(crate) fn open_journal(
     state_root: &Path,
     registry: Option<Arc<RegistryProvider>>,
     account: Option<&crate::elevation::AccountJournal>,
-) -> std::result::Result<(Arc<dyn JournalStore>, Option<Error>), EngineError> {
+) -> std::result::Result<OpenedJournal, EngineError> {
     build(
         layers,
         loaded,
@@ -259,8 +261,22 @@ pub(crate) fn open_journal(
         registry,
         account,
     )
-    .map(|(journal, problem)| (journal as Arc<dyn JournalStore>, problem))
+    .map(|(journal, problem, volumes)| OpenedJournal {
+        journal: journal as Arc<dyn JournalStore>,
+        problem,
+        volumes,
+    })
     .map_err(|error| EngineError::journal(&error))
+}
+
+/// The journal of the process with what its start found.
+pub(crate) struct OpenedJournal {
+    /// The journal.
+    pub(crate) journal: Arc<dyn JournalStore>,
+    /// Error of the start of the space module, when it failed.
+    pub(crate) problem: Option<Error>,
+    /// Probe of the recorded volumes.
+    pub(crate) volumes: Arc<VolumeProbe>,
 }
 
 /// The file system of the journal: the system file system, or, for a process
@@ -305,7 +321,7 @@ fn build(
     state_root: &Path,
     registry: Option<Arc<RegistryProvider>>,
     account: Option<&crate::elevation::AccountJournal>,
-) -> Result<(Arc<Journal>, Option<Error>)> {
+) -> Result<(Arc<Journal>, Option<Error>, Arc<VolumeProbe>)> {
     let state_dir = AbsPath::new(state_root.to_path_buf()).map_err(Error::from)?;
     let fs: Arc<dyn FsWrite> = journal_fs(account, state_root);
     let reader: Arc<dyn Fs> = fs.clone();
@@ -334,7 +350,7 @@ fn build(
                 starting: starting.clone(),
             }),
         )
-        .with_volume_probe(volumes),
+        .with_volume_probe(volumes.clone()),
         module: module.clone(),
         starting: starting.clone(),
     });
@@ -352,7 +368,8 @@ fn build(
         settings.journal.clone(),
         Registry::new(state_dir.clone()),
         vec![state_dir.clone()],
-    );
+    )
+    .with_availability(volumes.clone());
     let user_limits = state_dir.join_name(USER_LIMITS_FILE).map_err(Error::from)?;
     let builder = JournalBuilder::new(
         fs,
@@ -380,7 +397,7 @@ fn build(
         .max(MIN_START_WAIT);
     let started = module.clone();
     let problem = start_within(&starting, wait, move || locked(&started).start().err());
-    Ok((journal, problem))
+    Ok((journal, problem, volumes))
 }
 
 /// Runs `start` on a helper thread and waits for it no longer than `wait`.

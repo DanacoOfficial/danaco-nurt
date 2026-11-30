@@ -68,6 +68,7 @@ use nurt_plan::{CheckSummary, Plan, PlanOptions};
 use nurt_report::assemble::{ReportBuilder, ReportContext, TargetChange};
 use nurt_report::rules::PathContext;
 use nurt_report::{RenderOptions, respond};
+pub use nurt_space::probe::{SkipReason, SkippedVolume, VolumeProbe};
 use nurt_sys::registry::RegistryProvider;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -167,6 +168,7 @@ pub struct EngineConfig {
     state_dir: Option<PathBuf>,
     use_state_dir: bool,
     elevation: Setup,
+    volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
 }
 
 impl fmt::Debug for EngineConfig {
@@ -204,7 +206,19 @@ impl EngineConfig {
             state_dir: None,
             use_state_dir: true,
             elevation: Setup::default(),
+            volumes: None,
         }
+    }
+
+    /// Probe of the volumes recorded for the journal, for a journal given
+    /// with [`with_journal`](Self::with_journal): a program that changes a
+    /// path on a volume the probe skipped fails with `volume_unavailable`
+    /// instead of waiting for the volume. The journal of the process builds
+    /// its own probe.
+    #[must_use]
+    pub fn with_volume_probe(mut self, probe: Arc<nurt_space::probe::VolumeProbe>) -> Self {
+        self.volumes = Some(probe);
+        self
     }
 
     /// Configuration for the running process: the system clock and host
@@ -502,6 +516,9 @@ pub(crate) struct Inner {
     pub(crate) journal: Option<Arc<dyn JournalStore>>,
     /// Error of the start of the journal of the process, when it failed.
     pub(crate) journal_problem: Option<Error>,
+    /// Probe of the volumes recorded for the journal: names the volumes the
+    /// session skips because they did not answer.
+    pub(crate) volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
     pub(crate) registry_access: Option<Arc<dyn RegistryAccess>>,
     pub(crate) frontend: Arc<dyn Frontend>,
     pub(crate) services: Arc<Services>,
@@ -686,6 +703,7 @@ impl Engine {
         let state = root.map(StateDir::open).transpose()?;
         let windows_registry = config.registry.or_else(system_registry);
         let mut journal_problem = None;
+        let mut volumes = config.volumes;
         let journal = match config.journal {
             Some(journal) => Some(journal),
             None if config.system_journal => {
@@ -696,7 +714,7 @@ impl Engine {
                     .or_else(|| state.as_ref().map(|state| state.root().to_path_buf()));
                 match root {
                     Some(root) => {
-                        let (journal, problem) = crate::journal_setup::open_journal(
+                        let opened = crate::journal_setup::open_journal(
                             loader.layers(),
                             &loaded,
                             false,
@@ -705,8 +723,9 @@ impl Engine {
                             windows_registry.clone(),
                             config.account.as_ref(),
                         )?;
-                        journal_problem = problem;
-                        Some(journal)
+                        journal_problem = opened.problem;
+                        volumes = Some(opened.volumes);
+                        Some(opened.journal)
                     }
                     None => None,
                 }
@@ -768,6 +787,7 @@ impl Engine {
             fs: config.fs,
             journal,
             journal_problem,
+            volumes,
             registry_access: windows_registry.map(|registry| registry as Arc<dyn RegistryAccess>),
             frontend: config.frontend,
             services: Arc::new(services),
@@ -816,6 +836,38 @@ impl Engine {
     #[must_use]
     pub fn journal_problem(&self) -> Option<&Error> {
         self.inner.journal_problem.as_ref()
+    }
+
+    /// One concise note about the volumes recorded for the journal that did
+    /// not answer in time or failed, and are skipped in this session, or
+    /// `None` when every recorded volume answered. It is a warning, not an
+    /// error: the other volumes work as usual, and the skipped ones are asked
+    /// again at the next start.
+    #[must_use]
+    pub fn volume_note(&self) -> Option<String> {
+        self.inner.volumes.as_ref()?.note()
+    }
+
+    /// The error for a program that changes the world when a path it names
+    /// lies on a volume skipped in this session; `None` otherwise. Only
+    /// the paths written in the program are known before it runs.
+    fn unavailable_target(&self, compiled: &Compiled, prepared: &Prepared) -> Option<Error> {
+        let probe = self.inner.volumes.as_ref()?;
+        if probe.skipped().is_empty() {
+            return None;
+        }
+        let plan = self.plan(compiled, prepared).ok()?;
+        let summary = nurt_plan::check(
+            &plan,
+            &self.inner.registry,
+            self.inner.host.as_ref(),
+            prepared.config.config(),
+        )
+        .ok()?;
+        summary.paths.iter().find_map(|path| {
+            let path = nurt_contracts::fs::AbsPath::new(path.as_str()).ok()?;
+            probe.check_target(&path).err()
+        })
     }
 
     /// Services of other command groups.
@@ -1228,6 +1280,12 @@ impl Engine {
                 ErrorCode::OneEffect,
                 "the program has several pipelines that change the world; run them as separate calls or set `script: true`",
             );
+            let report = failure(&reports, &kind, Some(&compiled), error);
+            return self.finish(report, &prepared, None, started);
+        }
+        if kind.changing
+            && let Some(error) = self.unavailable_target(&compiled, &prepared)
+        {
             let report = failure(&reports, &kind, Some(&compiled), error);
             return self.finish(report, &prepared, None, started);
         }

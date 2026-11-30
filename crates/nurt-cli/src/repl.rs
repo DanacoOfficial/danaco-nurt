@@ -780,6 +780,11 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     // the directory the program was started from, also when the lines come
     // from a pipe or a file. An explicit `base` and absolute paths still win.
     session = session.with_base(std::env::current_dir().ok());
+    // A recorded volume that did not answer is skipped for the session. The
+    // warning is shown once, also when the session is not interactive.
+    if let Some(note) = context.engine.volume_note() {
+        let _ = writeln!(err, "nurt: {note}");
+    }
     if banner_for(*terminal).is_some() {
         writeln!(
             out,

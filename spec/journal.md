@@ -299,6 +299,13 @@ or check the share. The volume stays in `volumes.json`; it is asked again at
 the next start and after one minute. The start of the module itself is waited
 for at most four times that limit; a start that takes longer is reported as a
 problem of the journal and admission finds the service down until it ends.
+Recovery and every other read of the journal directories of the account leave
+out a skipped volume, so they do not wait for it. A program that changes a
+path written in it that lies on a skipped volume fails before it runs with the
+problem `volume_unavailable`; a path on an available volume is never refused
+because of another volume. The skipped volumes are named once on the error
+stream of the first call of a process (also with verbosity `quiet`) and by
+`nurt doctor`.
 
 ## 8. Undo and redo
 
