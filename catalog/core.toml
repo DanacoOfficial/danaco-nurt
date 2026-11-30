@@ -1393,6 +1393,57 @@ params = ["on_missing", "check_references"]
 summary = "Remove the input entries, lines, matches, items, nodes or jobs."
 
 [[command]]
+name = "erase"
+category = "change"
+reversibility = "irreversible"
+effect = "local"
+implementation = "builtin"
+input = ["none", "entry"]
+output = ["effect"]
+summary = "Permanently remove files and directory trees without keeping them in the journal, after a preview and a confirmation."
+reversibility_note = "Erased files and directories are not kept anywhere and `undo` cannot bring them back; the journal records only the operation."
+
+[[command.param]]
+name = "path"
+type = "list<path>"
+position = 1
+required = true
+repeated = true
+summary = "Absolute paths to erase in the source form; directories are erased recursively and links are erased as links."
+
+[[command.param]]
+name = "confirm"
+type = "text"
+summary = "Confirmation token of the preview of the same targets; without it nothing is erased and the call returns E_CONFIRM with the token."
+
+[[command.param]]
+name = "one_filesystem"
+type = "bool"
+default = "true"
+summary = "Do not cross into another file system below a target; entries there are skipped and counted."
+
+[[command.param]]
+name = "on_missing"
+type = "enum(skip|error)"
+default = "skip"
+values = ["skip", "error"]
+summary = "Behaviour when a path does not exist."
+
+[[command.form]]
+name = "source"
+input = ["none"]
+positional = ["path"]
+required = ["path"]
+expand = "path"
+summary = "Erase the given paths."
+
+[[command.form]]
+name = "stage"
+input = ["entry"]
+params = ["confirm", "one_filesystem", "on_missing"]
+summary = "Erase the input entries."
+
+[[command]]
 name = "rename"
 category = "change"
 reversibility = "reversible"
