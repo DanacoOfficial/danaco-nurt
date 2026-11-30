@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The setting `mcp.notify_jobs` (default `false`): the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call to the
+  connection that started it as `notifications/message` with the logger
+  `nurt.job`, on stdio and on the HTTP session stream.
 - `project.check` formats, builds, lints and tests a project in one call and
   returns one verdict (`check_run` and `check_step` records): the two lines of
   a pass, or the failed step with its first diagnostics, the skipped steps, the
@@ -64,6 +68,16 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `analyze.format` can be undone: the journal keeps the previous content of the
+  formatted files and no longer holds an operation for the scratch copies that
+  make the preview, so `undo` brings the files back as they were. The report
+  names each file with its absolute path, as the other commands that change
+  files do.
+- The text of `test.list` is a table of the columns that matter (`id`,
+  `framework`, `status`, `passed`, `failed`, `skipped`, `errors`, `duration`,
+  `started`), so that the rows are in the first part of the answer. A table
+  that would fill the budget of a response with its header leaves out its last
+  columns until the first rows fit, names them, and `fields` brings them back.
 - A request with `privilege: elevated` runs with the state directory of the
   account that sent it, instead of failing with "background jobs need a state
   directory"; what the elevated process writes there is given back to the

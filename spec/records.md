@@ -1433,6 +1433,9 @@ Verdict of an analysis.
 | `fingerprint` | text | no | Fingerprint of the state of the code. |
 | `duplication_percent` | number | no | Share of duplicated lines in the analysed files, in percent. |
 | `op` | int | no | Journal operation of the analysis. |
+| `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
+| `not_run` | list<text> | no | Checks that did not run, each as `check: reason`. |
+| `hint` | text | no | What to do so that the checks that did not run can run. |
 
 ### analyze_tool
 
@@ -1552,7 +1555,7 @@ Verdict of a project check.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | text | yes | Identifier, for example `ck-4`. |
-| `passed` | bool | yes | No step failed or ended in an error. |
+| `passed` | bool | yes | Every planned step ran and none failed or ended in an error. |
 | `project` | text | yes | Kind of project the steps were planned for, for example `cargo`. |
 | `cwd` | path | yes | Project directory. |
 | `steps` | list<object [`CheckStepSummary`](#checkstepsummary)> | yes | Outcome of every planned step, in order. |
@@ -1564,6 +1567,9 @@ Verdict of a project check.
 | `rerun` | text | no | Program that runs only the failed step again. |
 | `baseline` | text | no | Earlier check the diagnostics were compared with. |
 | `op` | int | no | Journal operation of the check. |
+| `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
+| `not_run` | list<text> | no | Steps that did not run, each as `step: reason`. |
+| `hint` | text | no | What to do so that the steps that did not run can run. |
 
 ### check_step
 
@@ -1574,7 +1580,7 @@ One step of a project check.
 | `run` | text | yes | Check the step belongs to, for example `ck-4`. |
 | `name` | text | yes | Step, for example `build`. |
 | `status` | enum(passed\|failed\|skipped\|error) | yes | Outcome. |
-| `passed` | bool | yes | The step did not fail: true unless its status is `failed` or `error`. |
+| `passed` | bool | yes | The step ran and passed: true only when its status is `passed`. |
 | `duration` | duration | yes | Time taken. |
 | `errors` | int | yes | Errors found. |
 | `warnings` | int | yes | Warnings found. |

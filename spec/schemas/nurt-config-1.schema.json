@@ -1742,6 +1742,17 @@
           "const": "auto"
         }
       ]
+    },
+    "McpConfig": {
+      "description": "Section `[mcp]`.",
+      "type": "object",
+      "properties": {
+        "notify_jobs": {
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   },
   "title": "Config",
@@ -2128,6 +2139,13 @@
         "allowed": true,
         "backends": null,
         "group": null
+      }
+    },
+    "mcp": {
+      "description": "Model Context Protocol server.",
+      "$ref": "#/$defs/McpConfig",
+      "default": {
+        "notify_jobs": false
       }
     }
   }

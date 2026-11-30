@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::record::{Analysis, AnalysisCheck, CheckStatus, FindingSeverity};
+use nurt_contracts::record::{
+    Analysis, AnalysisCheck, CheckStatus, FindingSeverity, VerdictStatus,
+};
 use nurt_contracts::stage::{BoundArgs, ExecCtx, StageImpl};
 use nurt_contracts::value::{Record, Value};
 use nurt_proc::{JobFinisher, ToolResult};
@@ -101,6 +103,13 @@ impl JobFinisher for AnalysisFinisher {
             fingerprint: None,
             duplication_percent: None,
             op: result.op,
+            status: Some(if passed {
+                VerdictStatus::Passed
+            } else {
+                VerdictStatus::Failed
+            }),
+            not_run: None,
+            hint: None,
         };
         let header = Record::from(analysis);
         verify_store().save(

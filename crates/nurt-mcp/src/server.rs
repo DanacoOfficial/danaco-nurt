@@ -17,11 +17,11 @@
 #![allow(deprecated)]
 
 use std::borrow::Cow;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use nurt_contracts::envelope::Response;
 use nurt_contracts::error::AbiStatus;
-use nurt_contracts::stage::{CancelReason, CancelToken};
+use nurt_contracts::stage::{CancelReason, CancelToken, EventSink};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
     Implementation, JsonObject, ListResourceTemplatesResult, ListResourcesResult, ListToolsResult,
@@ -34,7 +34,7 @@ use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::backend::{Backend, BackendInfo, CallError, CheckOutcome, DescribeSubject, HelpQuery};
-use crate::events::{ChannelSink, Forwarder, LogThreshold};
+use crate::events::{ChannelSink, Forwarder, JobNotices, JobSubscription, LogThreshold};
 use crate::resources::{NurtResource, fixed_resources, resource_templates};
 use crate::tool_schema::{
     CHECK_TOOL, HELP_TOOL, RUN_TOOL, check_request_from_arguments, check_tool,
@@ -65,17 +65,21 @@ pub(crate) struct Shared<B> {
     backend: Arc<B>,
     info: BackendInfo,
     inflight: Arc<Semaphore>,
+    notify_jobs: bool,
 }
 
 impl<B: Backend> Shared<B> {
-    /// Creates the shared state with the limit reported by the engine.
+    /// Creates the shared state with the limit and the job notification
+    /// setting reported by the engine.
     pub(crate) fn new(backend: Arc<B>) -> Arc<Self> {
         let info = backend.info();
+        let notify_jobs = backend.notify_jobs();
         let permits = info.max_inflight.clamp(1, Semaphore::MAX_PERMITS);
         Arc::new(Self {
             backend,
             info,
             inflight: Arc::new(Semaphore::new(permits)),
+            notify_jobs,
         })
     }
 
@@ -114,7 +118,8 @@ impl<B: Backend> Shared<B> {
 pub(crate) struct NurtServer<B> {
     shared: Arc<Shared<B>>,
     session: Option<String>,
-    threshold: LogThreshold,
+    threshold: Arc<LogThreshold>,
+    jobs: Mutex<Option<JobSubscription>>,
 }
 
 impl<B: Backend> NurtServer<B> {
@@ -124,8 +129,23 @@ impl<B: Backend> NurtServer<B> {
         Self {
             shared,
             session,
-            threshold: LogThreshold::new(),
+            threshold: Arc::new(LogThreshold::new()),
+            jobs: Mutex::new(None),
         }
+    }
+
+    /// Tap of the job notifications of this connection, or `None` when the
+    /// engine does not announce jobs. The subscription starts with the first
+    /// call and ends with the handler, that is, with the connection.
+    fn job_notices(&self, context: &RequestContext<RoleServer>) -> Option<Arc<JobNotices>> {
+        if !self.shared.notify_jobs {
+            return None;
+        }
+        let mut jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+        let subscription = jobs.get_or_insert_with(|| {
+            JobSubscription::start(context.peer.clone(), Arc::clone(&self.threshold))
+        });
+        Some(subscription.notices())
     }
 
     /// Engine session of a call that names none: the HTTP session of the
@@ -146,12 +166,16 @@ impl<B: Backend> NurtServer<B> {
         };
         let permit = self.shared.permit()?;
         let backend = Arc::clone(&self.shared.backend);
-        let (sink, mut events) = ChannelSink::channel();
+        let (sink, mut events) = ChannelSink::channel(self.job_notices(&context));
         let cancel = CancelToken::new();
         let engine_cancel = cancel.clone();
+        let request_sink = Arc::clone(&sink);
+        let engine_sink: Arc<dyn EventSink> = sink;
         let mut run = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            backend.run(&request, sink, engine_cancel)
+            let result = backend.run(&request, engine_sink, engine_cancel);
+            request_sink.end_request();
+            result
         });
 
         let progress_token = context.meta.get_progress_token();

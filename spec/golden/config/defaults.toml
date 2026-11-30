@@ -237,3 +237,6 @@ ttl = "1d"
 # The keys backends and group default to the values of the system.
 default = "account"
 allowed = true
+
+[mcp]
+notify_jobs = false

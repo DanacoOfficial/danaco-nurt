@@ -10473,6 +10473,34 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Journal operation of the analysis."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verdict in three states; `passed` is true only for `passed`."
+        },
+        "not_run": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Checks that did not run, each as `check: reason`."
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to do so that the checks that did not run can run."
         }
       },
       "required": [
@@ -10559,6 +10587,26 @@
         }
       ],
       "description": "Outcome of one check of an analysis."
+    },
+    "VerdictStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "passed",
+          "description": "Every requested check ran and found nothing that fails it."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "A check that ran found something that fails it."
+        },
+        {
+          "type": "string",
+          "const": "incomplete",
+          "description": "A requested check did not run, so nothing is known about it; the\nverdict is not `passed`."
+        }
+      ],
+      "description": "Verdict of an analysis or of a project check."
     },
     "GitEffect": {
       "type": "object",
@@ -12730,6 +12778,34 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Journal operation of the check."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verdict in three states; `passed` is true only for `passed`."
+        },
+        "not_run": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Steps that did not run, each as `step: reason`."
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to do so that the steps that did not run can run."
         }
       },
       "required": [
