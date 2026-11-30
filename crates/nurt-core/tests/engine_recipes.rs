@@ -105,10 +105,12 @@ fn a_recipe_runs_as_the_program_it_holds_with_a_header_line() {
     let page = report.records.as_ref().unwrap();
     assert_eq!(page.rows[0].get("value"), Some(&Value::from(2_u64)));
     let text = &response.rendered.as_ref().unwrap().text;
-    assert!(
-        text.starts_with("recipe big (project)\n"),
-        "the header names the recipe: {text}"
+    assert_eq!(
+        text.lines().nth(1),
+        Some("recipe big (project)"),
+        "the header names the recipe below the verdict: {text}"
     );
+    assert!(text.starts_with("OK find"), "the verdict stays first: {text}");
 }
 
 #[test]
