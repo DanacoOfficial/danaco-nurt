@@ -34,6 +34,7 @@ nurt-text = { workspace = true }
 nurt-archive = { workspace = true }
 nurt-notebook = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 regex = { workspace = true }
 fancy-regex = { workspace = true }
 ignore = { workspace = true }
