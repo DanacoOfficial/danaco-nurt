@@ -21,8 +21,9 @@ use crate::facts::{
     SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
     change_marker, correction_line, error_facts, error_head, field_millis, field_str, field_texts,
     field_u64, header_parts, hunk_location, irreversible_parts, is_cosmetic, json_array,
-    marker_counts, notable_parts, record_text, targets_parts, timing_parts, value_text,
+    notable_parts, record_text, targets_parts, timing_parts, value_text,
 };
+use crate::fold::{FoldedDirectory, marker_totals};
 use crate::lines::{Lines, Style, single_line, visible_controls};
 use crate::options::RenderOptions;
 use crate::shape::Shaped;
@@ -89,7 +90,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     if !one_line {
         header(&mut out, report);
         targets(&mut out, report, options.verbosity);
-        exec_block(&mut out, report, options);
+        exec_block(&mut out, report, &shaped.folded, options);
     }
     job_block(&mut out, report, options);
     records(&mut out, report, options);
@@ -353,7 +354,12 @@ fn targets(out: &mut Lines, report: &Report, verbosity: Verbosity) {
     }
 }
 
-fn exec_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
+fn exec_block(
+    out: &mut Lines,
+    report: &Report,
+    folded: &[FoldedDirectory],
+    options: &RenderOptions,
+) {
     let Some(exec) = &report.exec else {
         return;
     };
@@ -377,7 +383,7 @@ fn exec_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
         .join(SEPARATOR),
     );
     run_result(out, exec, options.verbosity != Verbosity::Detailed);
-    run_changes(out, report, exec);
+    run_changes(out, report, folded, exec);
 }
 
 /// How much of a stream of output the text shows.
@@ -478,8 +484,8 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut) {
     }
 }
 
-fn run_changes(out: &mut Lines, report: &Report, exec: &Record) {
-    if report.changes.is_empty() {
+fn run_changes(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], exec: &Record) {
+    if report.changes.is_empty() && folded.is_empty() {
         return;
     }
     let mut head = String::from("changes");
@@ -494,16 +500,24 @@ fn run_changes(out: &mut Lines, report: &Report, exec: &Record) {
     if !scope.is_empty() {
         head.push_str(&format!(" ({})", scope.join("; ")));
     }
-    let count = report.changes.len() as u64;
+    let count =
+        (report.changes.len() + folded.iter().map(FoldedDirectory::files).sum::<usize>()) as u64;
     out.plain(
         [
             head,
             plural(count, "file", "files"),
-            marker_counts(&report.changes),
+            marker_totals(&report.changes, folded),
         ]
         .join(SEPARATOR),
     );
-    let rows: Vec<Vec<String>> = report.changes.iter().map(marker_row).collect();
+    let mut rows: Vec<Vec<String>> = report.changes.iter().map(marker_row).collect();
+    rows.extend(folded.iter().map(|line| {
+        vec![
+            format!("{} {}", line.marker(), line.line()),
+            line.size(),
+            String::new(),
+        ]
+    }));
     out.table(INDENT, &rows);
 }
 
