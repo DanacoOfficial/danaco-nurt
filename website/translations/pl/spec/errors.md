@@ -123,6 +123,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | Osiągnięto limit czasu. |
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | Wykonanie zostało anulowane. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | Osiągnięto limit zasobów. |
+| `E_CONFIRM` | 4 | `NURT_OK` | Trwałe usunięcie wymaga potwierdzenia ze swojego podglądu: wywołanie nie miało `confirm` albo żeton nie pasuje już do celów, bo zbiór wpisów się zmienił; nic nie zostało usunięte. `fix` zawiera wywołanie z bieżącym żetonem. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | Etap zakończył się niepowodzeniem; `partial_read` w `details` może zawierać to, co odczytano. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja się nie powiodła, a skutek został wycofany. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | Wycofanie nie mogło przywrócić wszystkiego; pliki są wymienione wraz z instrukcjami. |
