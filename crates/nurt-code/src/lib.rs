@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 pub mod commands;
+pub mod definitions;
 pub mod enclosing;
 pub mod grammars;
 pub mod index;
@@ -28,6 +29,7 @@ pub mod outline;
 pub mod pattern;
 pub mod profile;
 pub mod registry;
+pub mod root;
 pub mod semantic;
 pub mod service;
 pub mod spans;
