@@ -27,8 +27,8 @@ mod common;
 use std::sync::Arc;
 
 use common::{
-    ORIGINAL, SIZED, SizedWrite, Source, World, count_stage, entry, error_of, pipeline, registry,
-    single, sized_plan, stage,
+    ORIGINAL, SIZED, SizedWrite, Source, World, count_stage, entry, error_of, pipeline, plan,
+    registry, single, sized_plan, stage,
 };
 use nurt_contracts::bound::Phase;
 use nurt_contracts::config::{Config, SizeSetting};
@@ -37,9 +37,11 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::value::{Record, Value};
 use nurt_exec::{APPROVAL_ENV, ApprovalPolicy, ExecEnv, Executor, Outcome};
+use nurt_plan::{OperationPlan, PlanStatement};
 use nurt_testkit::host::TestHost;
 
 const LIST: &str = "mock.list";
+const SECOND: &str = "mock.second";
 
 fn config(targets: u32, bytes: u64) -> Arc<Config> {
     let mut config = Config::default();
@@ -116,7 +118,7 @@ fn a_change_that_reaches_the_target_threshold_returns_its_plan() {
     let outcome = run(&env);
     assert_eq!(outcome.status, ReportStatus::Planned);
     let error = error_of(&outcome);
-    assert_eq!(error.code(), ErrorCode::Limit);
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
     assert_eq!(error.problem.as_deref(), Some("approval_required"));
     let effect = outcome.last().unwrap().effect.as_ref().unwrap();
     assert!(!effect.applied);
@@ -140,12 +142,11 @@ fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
     assert_eq!(error.details["bytes"], 300);
     assert_eq!(error.details["approve_targets"], 3);
     assert_eq!(error.details["approve_bytes"], 0);
+    assert_eq!(error.details["effect_targets"], 3);
     assert_eq!(error.details["approve"]["env"][APPROVAL_ENV], "1");
-    assert!(
-        error.message.contains("NURT_APPROVE=1"),
-        "{}",
-        error.message
-    );
+    assert_eq!(error.details["approve"]["option"]["approve"], true);
+    assert_eq!(error.details["approve"]["flag"], "--approve");
+    assert!(error.message.contains("--approve"), "{}", error.message);
     assert!(
         error.message.contains("nothing was changed"),
         "{}",
@@ -193,6 +194,156 @@ fn the_host_variable_approves_the_call() {
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(outcome.status, ReportStatus::Ok);
     assert_eq!(world.content(&files[2]).len(), 100);
+}
+
+fn with_option(env: ExecEnv, approve: Option<bool>) -> ExecEnv {
+    env.with_options(Arc::new(RequestOptions {
+        approve,
+        ..RequestOptions::default()
+    }))
+}
+
+#[test]
+fn the_call_option_approves_the_call() {
+    let world = World::new();
+    let files = new_files(&world, 3);
+    let env = with_option(
+        env(
+            &world,
+            records(&files, 100),
+            TestHost::linux(),
+            config(3, 0),
+        ),
+        Some(true),
+    );
+    let outcome = run(&env);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(outcome.status, ReportStatus::Ok);
+    assert_eq!(world.content(&files[2]).len(), 100);
+}
+
+#[test]
+fn the_call_option_wins_over_the_variable_and_the_extension_wins_over_both() {
+    let world = World::new();
+    let files = new_files(&world, 3);
+    let host = TestHost::linux().with_var(APPROVAL_ENV, "1");
+    let withheld = with_option(
+        env(&world, records(&files, 100), host, config(3, 0)),
+        Some(false),
+    );
+    assert_eq!(run(&withheld).status, ReportStatus::Planned);
+    untouched(&world, &files);
+
+    let granted = with_option(
+        env(
+            &world,
+            records(&files, 100),
+            TestHost::linux(),
+            config(3, 0),
+        ),
+        Some(false),
+    )
+    .with_extension(Arc::new(ApprovalPolicy::Granted));
+    assert!(run(&granted).is_ok());
+}
+
+#[test]
+fn an_absent_call_option_leaves_the_decision_to_the_variable() {
+    let world = World::new();
+    let files = new_files(&world, 3);
+    let host = TestHost::linux().with_var(APPROVAL_ENV, "1");
+    let env = with_option(env(&world, records(&files, 100), host, config(3, 0)), None);
+    assert!(run(&env).is_ok());
+}
+
+/// A script of two operations, each with its own source of `count` files.
+fn two_operations(
+    world: &World,
+    first: usize,
+    second: usize,
+) -> (ExecEnv, Vec<String>, Vec<String>) {
+    let one = new_files(world, first);
+    let two: Vec<String> = (0..second)
+        .map(|index| world.file(&format!("g{index}.txt")))
+        .collect();
+    let registry = registry(
+        &[LIST, SECOND, SIZED],
+        vec![
+            Arc::new(Source::new(LIST, records(&one, 100))),
+            Arc::new(Source::new(SECOND, records(&two, 100))),
+            Arc::new(SizedWrite),
+        ],
+    );
+    let env = ExecEnv::new(
+        registry,
+        world.vfs.clone(),
+        world.journal.clone(),
+        world.clock.clone(),
+        Arc::new(TestHost::linux()),
+    )
+    .with_config(config(3, 0));
+    (env, one, two)
+}
+
+fn script_of_two() -> nurt_plan::Plan {
+    let operation = |index: u32, source: &str| {
+        PlanStatement::Operation(OperationPlan {
+            index,
+            pipeline: pipeline(
+                None,
+                vec![
+                    stage(source, Phase::Source, Vec::new()),
+                    stage(SIZED, Phase::Mutate, Vec::new()),
+                ],
+            ),
+        })
+    };
+    plan(vec![operation(0, LIST), operation(1, SECOND)])
+}
+
+#[test]
+fn the_sum_of_the_effects_of_a_script_reaches_the_threshold() {
+    // Two targets and then two more: neither effect reaches three targets,
+    // the program does with the second.
+    let world = World::new();
+    let (env, one, two) = two_operations(&world, 2, 2);
+    let outcome = Executor::new().run(&script_of_two(), &env);
+    assert_eq!(outcome.status, ReportStatus::Planned);
+    let error = error_of(&outcome);
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
+    assert_eq!(error.details["targets"], 4);
+    assert_eq!(error.details["effect_targets"], 2);
+    assert_eq!(
+        world.content(&one[0]).len(),
+        100,
+        "the first effect was applied"
+    );
+    assert_eq!(
+        world.content(&two[0]),
+        ORIGINAL,
+        "the second was only planned"
+    );
+    assert_eq!(world.begins(), 1, "the journal began only for the first");
+}
+
+#[test]
+fn an_approved_script_applies_every_effect() {
+    let world = World::new();
+    let (env, one, two) = two_operations(&world, 2, 2);
+    let env = with_option(env, Some(true));
+    let outcome = Executor::new().run(&script_of_two(), &env);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world.content(&one[1]).len(), 100);
+    assert_eq!(world.content(&two[1]).len(), 100);
+}
+
+#[test]
+fn a_script_below_the_threshold_in_total_is_applied() {
+    let world = World::new();
+    let (env, _, two) = two_operations(&world, 1, 1);
+    let outcome = Executor::new().run(&script_of_two(), &env);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world.content(&two[0]).len(), 100);
 }
 
 #[test]

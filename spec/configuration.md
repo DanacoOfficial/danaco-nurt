@@ -184,6 +184,7 @@ behaviour in the meaning column applies.
 | `correction.max_effect` | integer | `4` | correction budget of programs that change something |
 | `correction.require_first_char` | boolean | `true` | fuzzy correction of names keeps the first character |
 | `correction.candidates_ttl` | duration | `10m` | lifetime of candidates that can be accepted after an ambiguous program |
+| `correction.auto_accept` | `none`, `case_only` | `none` | ambiguous programs that run without `accept`; `case_only` runs a program whose only candidate differs from the written program by the letter case of command names, and the report names the correction |
 
 ### 7.3 `[scope]`
 
@@ -194,8 +195,24 @@ behaviour in the meaning column applies.
 | `scope.trusted_projects` | list of paths | `[]` | projects whose `.nurt.toml` may change `journal.*` (section 3) |
 | `scope.approve_targets` | integer | `5000` | number of targets from which a change is not applied without an approval; `0` turns the check off; not a key of a project file |
 | `scope.approve_bytes` | size | `10gib` | size of a change (the larger of the sizes before and after, summed over the targets) from which it is not applied without an approval; `0` turns the check off; not a key of a project file |
+| `scope.zones` | boolean | `true` | the rule of the zones of risk: a change outside the free zone, a command with an external or irreversible effect and an operation with elevated rights need an approval whatever their size; `false` leaves only the thresholds; not a key of a project file |
+| `scope.free_dirs` | list of paths | `[]` | directories added to the free zone: the project directory and the temporary directory are free without being listed; not a key of a project file |
 
-A program whose effect reaches `scope.approve_targets` targets or `scope.approve_bytes` bytes is not applied: the status is `planned`, the report lists the planned changes and `error` is `E_LIMIT` with the problem `approval_required`; `error.details` holds `command`, `targets`, `bytes`, `approve_targets`, `approve_bytes` and `approve`, the way to repeat the program with an approval: the variable `NURT_APPROVE` set to `1` for the call (a host can also set the extension `ApprovalPolicy::Granted` of the executor). A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never gated. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
+A program whose effects reach `scope.approve_targets` targets or `scope.approve_bytes` bytes together are not applied: the executor adds the targets and the bytes of every effect of the program or script, and the effect that brings the sum to a threshold is not applied. The status is `planned`, the report lists the planned changes of that effect and `error` is `E_APPROVAL_REQUIRED` with the problem `approval_required`; `error.details` holds `command`, `targets` and `bytes` (the sum of the program including the stopped effect), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` and `approve`, the ways to repeat the program with an approval: the call option `approve: true` (command line `--approve`) or the variable `NURT_APPROVE` set to `1` for the call; `error.fix` holds the same program. A host can also set the extension `ApprovalPolicy::Granted` of the executor; the extension wins over the option, and the option, also an explicit `approve: false`, over the variable. Effects of the program that were applied before the stopped one stay applied, except in a control construct, which is rolled back as a whole. A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never gated, and the command `erase` is not counted: it asks for its own confirmation with `E_CONFIRM`. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
+
+#### Zones of risk
+
+With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from data, never from the name of a command.
+
+The free zone holds what a program changes without an approval below the thresholds: the project directory (the `base` of the call, the directory of the `.nurt.toml` that applies to it, and `scope.base` and the entries of `scope.project_roots` that the user, the system file, the `NURT_CONFIG` file or the environment set), the entries of `scope.free_dirs` and the temporary directory of the host. A `scope.base` or `scope.project_roots` that the project file itself set does not count: a repository cannot widen the free zone. Everything else needs an approval, whatever the size, when a program
+
+- writes, removes or moves a path outside the free zone: a system directory (`/etc`, `/usr`, `C:/Windows` and the other directories that `system_path` names) and the home directory outside the project always; any other path, such as another volume, when the call declares a project or `scope.free_dirs`;
+- runs a command whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible`, for the selected action of the command: for example `git.push`, `git.pull`, `package.install`, `mount`, `journal.purge`, and `http.request` with `method: post`;
+- runs with elevated rights: `privilege: elevated` or `as_user` in the call or on the stage, and the elevated run of `privilege: auto`.
+
+A call that declares no project, no `scope.free_dirs` and no `base` has no boundary to compare other paths with: the system directories, the home directory, external and irreversible commands and elevated rights need an approval, and a path elsewhere is free. The commands that run a user program (`run`, `test.run`) are not judged by their files, because their effects are known only afterwards. Paths are compared lexically in canonical form; a link that leads out of the free zone is not followed. The command `erase` is outside the rule: it asks for its own confirmation (`E_CONFIRM`).
+
+Without the approval the answer is the same as for a threshold: the status `planned`, the plan of the effect and the error `E_APPROVAL_REQUIRED` with a `fix` that holds the same program. `error.message` states the zone and the reason in one line, for example ``git.push needs approval (zone: approval): external effect; irreversible effect``, and `error.details` holds `zone` (`free` for a threshold in the free zone, `approval` for the rule of the zones), `reason` (the same line without the command), `outside` (the number of changes outside the free zone) and the fields of the thresholds. A project file cannot set `scope.zones` or `scope.free_dirs`: a repository cannot widen the free zone or switch the rule off.
 
 ### 7.4 `[journal]`
 
@@ -231,6 +248,7 @@ A program whose effect reaches `scope.approve_targets` targets or `scope.approve
 | `space.reserve_max` | size | `50gib` | upper clamp of a percentage reserve |
 | `space.soft` | size or percentage | none: reserve plus the larger of 5 % and 2 GiB, no more than reserve plus 20 GiB | threshold at which the service starts releasing journal data |
 | `space.margin` | size or percentage | none: the smaller of 1 % and 1 GiB | margin above the reserve |
+| `space.warn_below` | size or percentage | `1gib` | free space of the volume of a write that is considered low: when the write leaves less than this free on the volume (after the quota of the account, when `space.quota_aware`), the report carries the note `low_space` of the severity `warning`; the write is applied; `0` turns the note off |
 | `space.poll_ms` | integer | `250` | period of free space measurement, in milliseconds |
 | `space.poll_fast_ms` | integer | `50` | measurement period near a threshold, in milliseconds |
 | `space.heartbeat_ms` | integer | `500` | heartbeat period of the service, in milliseconds |
@@ -244,7 +262,7 @@ A program whose effect reaches `scope.approve_targets` targets or `scope.approve
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `run.timeout` | duration | `120s` | time limit of a program |
+| `run.timeout` | duration | `0s` | time limit of a program; `0s` is no limit, so a program that outlives `run.wait` continues as a job until it ends, and only a `timeout` given to the call limits it |
 | `run.wait` | duration | `3s` | time to wait in the foreground before a program continues in the background |
 | `run.idle_timeout` | duration | `60s` | time without output and processor activity after which a program is reported as stalled |
 | `run.kill_grace` | duration | `5s` | time between the termination request and killing the process group |

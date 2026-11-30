@@ -59,6 +59,27 @@ at all, `not_run` starts with `no check ran`. `failed` takes precedence over
 `incomplete`. `min_severity` and `max_findings` limit the returned findings
 only; the counts and the verdict cover all findings.
 
+### Progress and estimated time
+
+Every check that ends is reported as a progress event, so that a long
+analysis shows its place without a call to `jobs`: one event for each external
+tool and each built-in check, with the name of the check, the number of checks
+that ended and the number of checks planned, the elapsed time and the
+estimate. The MCP server forwards each event as a progress notification:
+
+```text
+lint 2/4 checks · elapsed 9s · est. 24s
+```
+
+The estimate `est.` is the median of the durations of the last 5 analyses that
+passed with the same key: the command, the checks asked for (`all` when
+`checks` is omitted) and the project directory. The first analysis of a key
+has no estimate, and an analysis that failed or did not run completely is not
+added to the history. The history is the file `verify/progress.json` in the
+state directory; it holds names and durations and never any output. The
+checks of one call run in parallel, so the order of the lines follows the order
+in which the checks end.
+
 `analyze.format` returns the effect of the formatting and `analyze.tools` the
 list of the tools of the project with `found`; neither returns a verdict, so
 they cannot be taken for a pass: a formatter that is not installed gives the

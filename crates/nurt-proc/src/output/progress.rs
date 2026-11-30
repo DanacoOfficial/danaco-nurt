@@ -68,6 +68,7 @@ impl Observer<'_> {
             self.progress = Some(Progress {
                 percent,
                 line: line.to_owned(),
+                ..Progress::default()
             });
         }
     }

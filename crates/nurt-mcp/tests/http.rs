@@ -688,11 +688,11 @@ async fn malformed_requests_are_rejected() {
             None,
         )
         .await;
-    assert_eq!(reply.status, 415);
+    assert_eq!(reply.status, 400);
     let reply = server
         .post(&[(SESSION, session)], &json!([call(1, "ok")]))
         .await;
-    assert_eq!(reply.status, 415);
+    assert_eq!(reply.status, 400);
     let reply = server
         .post(
             &[(SESSION, session), ("Accept", "application/json")],

@@ -321,6 +321,7 @@ summary = "Only changed files with added and removed lines."
 name = "hunks"
 type = "bool"
 default = "true"
+shape = { value = "false", output = ["commit"] }
 summary = "Return the hunks of the changes after each commit; false returns the commit records alone, with the changed files in their details, so that select reads fields such as subject."
 
 [[command.param]]

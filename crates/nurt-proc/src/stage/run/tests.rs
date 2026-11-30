@@ -1150,6 +1150,290 @@ mod repeated_runs {
     }
 }
 
+mod session_and_shell {
+    use std::collections::BTreeMap;
+
+    use nurt_contracts::error::ErrorCode;
+
+    use super::*;
+    use crate::session_state::{self, SessionState};
+    use crate::spawn::testing::TestClock;
+
+    /// Context with a state directory and a session.
+    fn session_ctx(state: &Path, session: &str, vars: &[(&str, &str)]) -> ExecCtx {
+        ExecCtx::builder(
+            Arc::new(TestClock::new()),
+            Arc::new(TestHost::current(vars)),
+        )
+        .state_dir(state.to_path_buf())
+        .config(Arc::new(Config::default()))
+        .options(Arc::new(RequestOptions {
+            session: Some(session.to_owned()),
+            ..RequestOptions::default()
+        }))
+        .build()
+    }
+
+    /// Context whose environment holds the `PATH` of the test process, so
+    /// that the shells are found.
+    fn with_path() -> ExecCtx {
+        let path = std::env::var("PATH").unwrap_or_default();
+        ctx(&[("PATH", path.as_str())])
+    }
+
+    fn environment(exec: &Exec) -> serde_json::Value {
+        serde_json::from_str(exec.stdout.trim()).unwrap()
+    }
+
+    fn run_env(ctx: &ExecCtx, extra: Vec<(&str, Value)>) -> Exec {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = run_args(&["print-env"], dir.path(), extra);
+        let (records, _, _) = execute(&host, &args, StageInput::none(), ctx).unwrap();
+        exec_of(&records)
+    }
+
+    fn state_of(env: &[(&str, Option<&str>)], venv: Option<&str>) -> SessionState {
+        SessionState {
+            base: None,
+            env: env
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
+                .collect::<BTreeMap<_, _>>(),
+            venv: venv.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn the_environment_of_the_session_reaches_the_program_and_is_not_repeated_in_the_result() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(
+            state.path(),
+            "s-1",
+            &state_of(&[("FROM_SESSION", Some("yes")), ("DROPPED", None)], None),
+        )
+        .unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[("DROPPED", "inherited")]);
+        let exec = run_env(
+            &ctx,
+            vec![(
+                "env",
+                Value::Map(Fields::from_iter([("OWN".to_owned(), text("1"))])),
+            )],
+        );
+        let seen = environment(&exec);
+        assert_eq!(seen["FROM_SESSION"], "yes");
+        assert_eq!(seen["OWN"], "1");
+        assert!(seen.get("DROPPED").is_none(), "{seen}");
+        assert_eq!(exec.env_keys, Some(vec!["OWN".to_owned()]));
+    }
+
+    #[test]
+    fn a_variable_of_the_call_has_precedence_over_the_session() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(
+            state.path(),
+            "s-1",
+            &state_of(&[("A", Some("session"))], None),
+        )
+        .unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[]);
+        let exec = run_env(
+            &ctx,
+            vec![(
+                "env",
+                Value::Map(Fields::from_iter([("A".to_owned(), text("call"))])),
+            )],
+        );
+        assert_eq!(environment(&exec)["A"], "call");
+    }
+
+    #[test]
+    fn the_state_of_another_session_is_not_applied() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(state.path(), "s-1", &state_of(&[("A", Some("1"))], None)).unwrap();
+        let ctx = session_ctx(state.path(), "s-2", &[]);
+        assert!(environment(&run_env(&ctx, Vec::new())).get("A").is_none());
+        assert!(
+            environment(&run_env(&self::ctx(&[]), Vec::new()))
+                .get("A")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_virtual_environment_sets_virtual_env_and_puts_its_bin_directory_first() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(state.path(), "s-1", &state_of(&[], Some("/work/.venv"))).unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[("PATH", "/usr/bin:/bin")]);
+        let seen = environment(&run_env(&ctx, Vec::new()));
+        assert_eq!(seen["VIRTUAL_ENV"], "/work/.venv");
+        let path = seen["PATH"].as_str().unwrap();
+        assert!(path.starts_with("/work/.venv/bin"), "{path}");
+        assert!(path.ends_with("/usr/bin:/bin"), "{path}");
+    }
+
+    #[test]
+    fn a_path_of_the_call_replaces_the_path_of_the_virtual_environment() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(state.path(), "s-1", &state_of(&[], Some("/work/.venv"))).unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[("PATH", "/usr/bin")]);
+        let call = Value::Map(Fields::from_iter([("PATH".to_owned(), text("/only"))]));
+        let seen = environment(&run_env(&ctx, vec![("env", call)]));
+        assert_eq!(seen["PATH"], "/only");
+        assert_eq!(seen["VIRTUAL_ENV"], "/work/.venv");
+    }
+
+    fn timeout_of(extra: Vec<(&str, Value)>) -> Option<Duration> {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Background);
+        let args = run_args(&["print-argv"], dir.path(), extra);
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        host.recorded()[0].0.spawn.limits.timeout
+    }
+
+    #[test]
+    fn a_program_has_no_time_limit_unless_the_call_gives_one() {
+        assert_eq!(Config::default().run.timeout.as_millis(), 0);
+        assert_eq!(timeout_of(Vec::new()), None);
+        assert_eq!(
+            timeout_of(vec![(
+                "timeout",
+                Value::Duration(value::Duration::from_millis(5_000))
+            )]),
+            Some(Duration::from_secs(5))
+        );
+        assert_eq!(
+            timeout_of(vec![(
+                "timeout",
+                Value::Duration(value::Duration::from_millis(0))
+            )]),
+            None
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_line_of_the_shell_runs_with_its_pipes() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = BoundArgs::new("run")
+            .with(
+                "command",
+                ArgValue::Value(Value::List(vec![text("echo hello | tr a-z A-Z")])),
+                false,
+            )
+            .with("cwd", ArgValue::Value(path(dir.path())), false)
+            .with(
+                "shell",
+                ArgValue::Value(Value::Enum("sh".to_owned())),
+                false,
+            );
+        let (records, _, _) = execute(&host, &args, StageInput::none(), &with_path()).unwrap();
+        let exec = exec_of(&records);
+        assert_eq!(exec.stdout.trim(), "HELLO");
+        assert_eq!(exec.exit_code, 0);
+        assert_eq!(
+            exec.command,
+            ["sh", "-c", "echo hello | tr a-z A-Z"].map(str::to_owned)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_exit_code_of_the_line_is_the_exit_code_of_the_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = BoundArgs::new("run")
+            .with("command", ArgValue::Value(text("exit 3")), false)
+            .with("cwd", ArgValue::Value(path(dir.path())), false)
+            .with(
+                "shell",
+                ArgValue::Value(Value::Enum("sh".to_owned())),
+                false,
+            );
+        let (records, notes, _) = execute(&host, &args, StageInput::none(), &with_path()).unwrap();
+        assert_eq!(exec_of(&records).exit_code, 3);
+        assert!(notes.contains(&Notable::ExitNonzero));
+    }
+
+    #[test]
+    fn a_shell_needs_one_text_and_no_input_records() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let two = run_args(
+            &["a", "b"],
+            dir.path(),
+            vec![("shell", Value::Enum("sh".to_owned()))],
+        );
+        assert_eq!(
+            execute(&host, &two, StageInput::none(), &ctx(&[]))
+                .unwrap_err()
+                .code(),
+            ErrorCode::InvalidValue
+        );
+        let one = run_args(
+            &["a"],
+            dir.path(),
+            vec![("shell", Value::Enum("sh".to_owned()))],
+        );
+        assert_eq!(
+            execute(&host, &one, entries(&["x"]), &ctx(&[]))
+                .unwrap_err()
+                .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(host.recorded().len(), 0);
+    }
+
+    #[test]
+    fn an_unknown_shell_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = run_args(
+            &["a"],
+            dir.path(),
+            vec![("shell", Value::Enum("zsh".to_owned()))],
+        );
+        assert_eq!(
+            execute(&host, &args, StageInput::none(), &ctx(&[]))
+                .unwrap_err()
+                .code(),
+            ErrorCode::InvalidValue
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_shell_that_is_not_installed_fails_with_a_fix_that_names_one_that_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = BoundArgs::new("run")
+            .with("command", ArgValue::Value(text("dir | more")), false)
+            .with("cwd", ArgValue::Value(path(dir.path())), false)
+            .with(
+                "shell",
+                ArgValue::Value(Value::Enum("cmd".to_owned())),
+                false,
+            );
+        let error = execute(&host, &args, StageInput::none(), &with_path()).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::ProgramNotFound);
+        assert!(
+            error.message.contains("shells found: "),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.fix.len(), 1, "{error:?}");
+        assert!(
+            error.fix[0].starts_with("run [\"dir | more\"]"),
+            "{}",
+            error.fix[0]
+        );
+        assert!(error.fix[0].contains("shell: "), "{}", error.fix[0]);
+        assert_eq!(host.recorded().len(), 0);
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

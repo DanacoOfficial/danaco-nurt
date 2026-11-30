@@ -194,13 +194,13 @@ impl Scope<'_> {
             )
             .with_found(name)
         })?;
-        match record.get(name) {
+        match record.lookup(name) {
             Some(value) => Ok(value.clone()),
             None if self.env.is_known_field(record.kind, name) => Ok(Value::Null),
             None => Err(unknown_field(
                 name,
                 Some(record.kind.as_str()),
-                record.field_names(),
+                record.lookup_names().into_iter(),
             )),
         }
     }

@@ -559,6 +559,10 @@ pub enum Notable {
     /// A program ran a script given in its arguments, for example `bash -c`
     /// or `python -c`; the effects of the script are not classified.
     OpaqueScript,
+    /// The free space of the volume of a target falls below the threshold
+    /// `space.warn_below` after the write; `path` names the first target on
+    /// the volume and `detail` the numbers.
+    LowSpace,
 }
 
 impl Notable {
@@ -662,6 +666,7 @@ impl Notable {
         Self::LimitReached,
         Self::InteractiveProgram,
         Self::OpaqueScript,
+        Self::LowSpace,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -766,6 +771,7 @@ impl Notable {
             Self::LimitReached => "limit_reached",
             Self::InteractiveProgram => "interactive_program",
             Self::OpaqueScript => "opaque_script",
+            Self::LowSpace => "low_space",
         }
     }
 
@@ -810,7 +816,8 @@ impl Notable {
             | Self::TlsVerificationDisabled
             | Self::PushStatusUnknown
             | Self::HostKeyUnverified
-            | Self::CredentialsInUrl => Severity::Warning,
+            | Self::CredentialsInUrl
+            | Self::LowSpace => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
             | Self::TargetCountHigh
@@ -1111,6 +1118,17 @@ pub struct TextPosition {
     /// Length of the corrected text in Unicode scalar values.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length: Option<u32>,
+}
+
+/// A parameter of a changing command that took the default of the catalog.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DefaultedParam {
+    /// Command whose parameter was not given.
+    pub command: String,
+    /// Name of the parameter.
+    pub param: String,
+    /// Value the parameter took, as text.
+    pub value: String,
 }
 
 /// A correction applied to the program text before it ran.
@@ -1434,6 +1452,11 @@ pub struct Report {
     /// Corrections applied to the program text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub corrections: Vec<Correction>,
+    /// Parameters of changing commands that the program did not give and
+    /// that took the default of the catalog, when the default decides the
+    /// effect (`write` without `mode` creates and never replaces).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defaulted: Vec<DefaultedParam>,
     /// Targets enumerated by the program.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub targets: Option<Targets>,
@@ -1588,6 +1611,7 @@ impl Report {
             ast_hash: None,
             result_file: None,
             corrections: Vec::new(),
+            defaulted: Vec::new(),
             targets: None,
             summary: None,
             changes: Vec::new(),

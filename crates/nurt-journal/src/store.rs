@@ -6,7 +6,7 @@
 // Responsibility:   Journal store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store: construction, shared context and services.
@@ -31,9 +31,9 @@ use nurt_contracts::fs::{
 use nurt_contracts::journal::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason,
     HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome, LimitsRequest,
-    MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest, PurgeOutcome,
-    PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, SessionId, SweepReport, UndoOutcome,
-    UndoRequest, VolumeSpace,
+    MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest, PurgeCandidate,
+    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, SessionId,
+    SweepReport, UndoOutcome, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
@@ -654,6 +654,36 @@ impl JournalStore for Journal {
 
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome> {
         retention::expiry::purge(&self.ctx, request)
+    }
+
+    fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan> {
+        let facts = retention::expiry::purge_plan(&self.ctx, request)?;
+        // The sessions are recorded in the index of the account, so only the
+        // entries of the account have one.
+        let sessions: std::collections::BTreeMap<OpId, SessionId> = history::history(
+            &self.ctx,
+            &HistoryQuery {
+                limit: Some(u32::MAX),
+                ..HistoryQuery::default()
+            },
+        )?
+        .into_iter()
+        .filter_map(|record| Some((OpId(record.id), SessionId(record.session?))))
+        .collect();
+        let candidates = facts
+            .into_iter()
+            .map(|fact| PurgeCandidate {
+                session: fact.own.then(|| sessions.get(&fact.op).cloned()).flatten(),
+                op: fact.op,
+                account: fact.account,
+                own: fact.own,
+                time: fact.time,
+                files: fact.files,
+                bytes: fact.bytes,
+                pinned: fact.pinned,
+            })
+            .collect();
+        Ok(PurgePlan { candidates })
     }
 
     fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
