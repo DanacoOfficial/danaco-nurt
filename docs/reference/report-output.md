@@ -26,6 +26,7 @@ report and the rendered text.
 | `diff` | `none`, `stat`, `unified` | `unified` | Form of differences. |
 | `diff_context` | integer | `3` | Context lines of a difference; fixed when the hunks are produced, not changed by the renderer. |
 | `max_chars` | integer | `0` | Largest number of characters of one text field; `0` means no limit. |
+| `budget_chars` | integer | `0` | Largest number of characters of the whole rendered text; `0` means no limit. |
 | `fields` | list of names | all fields | Fields kept in the rows of a reading program. |
 | `save_to` | absolute path | none | File that receives the full result; the report gives `result_file`. |
 
@@ -41,7 +42,7 @@ shortened to a terminal width.
 
 | Level | Kept | Removed |
 |---|---|---|
-| `quiet` | status, `op`, targets, summary, `notable`, `irreversible`, `error`, `result_file`, records of a reading program | changes, differences, `bulk`, `timing` |
+| `quiet` | the verdict as one line (see Verdict), `notable`, `irreversible`, `error`, `result_file`, records of a reading program | changes, differences, `bulk`, `timing`, `cwd` and `command` of a run, the line `targets 0` |
 | `normal` | everything of `quiet`, changes up to `limit`, differences up to `report.diff_max_hunks` hunks and `report.diff_max_lines` lines, `bulk` | `timing` |
 | `detailed` | everything of `normal`, all differences, `timing` | none |
 
@@ -60,6 +61,38 @@ stay in the changes.
   kept remainder and the text of the response ends with `more: next`; the
   command `next` reads the next part from it.
 - Differences are limited as given under Verbosity.
+
+## Verdict
+
+A run, and a finished job, whose record carries `diagnostics` (the errors of
+a known tool) or a `digest` is written as a verdict instead of the raw output:
+the counters (`cargo: 40 errors, 40 warnings`), up to 10 lines
+`file:line:col  code  message`, a line `… N more errors` and the last 5 lines
+of the output with the file that holds all of it. A successful run with a
+`digest` writes the digest and `full: <file>` and no output. A record without
+these fields is written as before; `markdown` and `compact` write the same
+verdict.
+
+At verbosity `quiet` the verdict is one line:
+
+```text
+run  ok  exit_code 0 · cargo: 0 errors, 3 warnings · full: /spool/j2-stderr.txt
+replace ok · 2 repl · 1 file · undo id: 19775
+```
+
+A run that did not succeed adds below its line the first 3 errors, or the last
+5 lines of the output. At `quiet` an identical note is written once, at most 3
+notes of one code are kept (the rest is one note `+N`) and the note
+`exit_nonzero` is left out for a run. A failed `assert exit_code` on a run
+carries the same evidence in `details.exec`, and `E_ROLLED_BACK` passes it in
+`cause`.
+
+## Character budget
+
+`budget_chars: N` limits the whole rendered text. A longer text is cut after
+the last line that fits and ends with a line
+`[cut to N of M chars; full: <file>; more: next]`; without a file for the full
+result the line advises to raise the budget. The format `json` is never cut.
 
 ## Field shortening
 
