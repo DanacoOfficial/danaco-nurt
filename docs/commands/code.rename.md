@@ -40,6 +40,33 @@ or returns no edits is reported as `semantic_fallback`. Occurrences in
 comments and string literals are renamed only with `include_comments` and
 `include_strings`.
 
+The engine is stated in the result. The preview has `source` (`lsp` or
+`syntax`), `server` and `confidence` in its `map` record, and the `effect`
+record counts the edits in `lsp_edits` or in `syntax_edits`. A rename that
+went by syntax analysis although `source: auto` allows a server carries a
+`semantic_fallback` note with the cause and what to do about it: the server
+was not found in the `PATH` of the engine (install it, or set
+`code.servers.<language>.command`, and check `code.servers_allow`), it gave no
+answer in time (raise `code.timeout`), or it failed (run the call again with
+`source: lsp` to get its error). An engine opened without language servers
+says so in the same note.
+
+The project root decides which files the server knows and which files the
+rename searches and changes: a reference in a directory outside it is neither
+found by the server nor changed. The root is `root` when given. Otherwise it
+is the nearest directory above the file that holds `.git`, `pyproject.toml`,
+`setup.py`, `setup.cfg`, `pyrightconfig.json`, `Pipfile`, `package.json`,
+`tsconfig.json`, `jsconfig.json`, `deno.json`, `go.work`, `go.mod`,
+`Cargo.toml`, `compile_commands.json`, `compile_flags.txt`, `.clangd`,
+`pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`,
+`settings.gradle.kts`, `composer.json`, `Gemfile` or `Package.swift`. Without
+a marker, the root of a Python package is the directory above its outermost
+package (the directories with `__init__.py`), then the base directory of the
+call when the file lies under it, and last the directory of the file. In that
+last case the plan carries a `rename_incomplete` note that names the
+directory, because files in other directories were not searched; give `root`
+or `paths` to include them.
+
 The plan is checked before anything is written:
 
 - an edit outside the scope is not applied and is reported as
@@ -99,8 +126,8 @@ same language family are also reported as `rename_incomplete`.
 
 The `effect` record has `kind: "code.rename"`, the changed files in
 `changes`, the counters `files_modified`, `files_created`, `files_deleted`,
-`files_renamed` and `replacements` in `summary`, and the codes of the
-notable effects in `notable`.
+`files_renamed`, `replacements` and `lsp_edits` or `syntax_edits` in
+`summary`, and the codes of the notable effects in `notable`.
 
 ## Effect
 

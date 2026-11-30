@@ -3264,6 +3264,62 @@
       ]
     },
     {
+      "id": "journal/coverage/code.edit",
+      "kind": "journal",
+      "class": "optional:journal",
+      "requires": [
+        "feature:code"
+      ],
+      "summary": "Undo of a change of a definition by its symbol restores the file.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.py",
+            "type": "file",
+            "content_utf8": "def old_name():\n    pass\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "code.edit \"a.py\" \"old_name\" action: replace_body with: \"return 1\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "code.edit"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.py",
+                "type": "file",
+                "content_utf8": "def old_name():\n    return 1\n"
+              }
+            ]
+          }
+        },
+        {
+          "program": "undo ${step1/report/op}",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.py",
+                "type": "file",
+                "content_utf8": "def old_name():\n    pass\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "journal/coverage/notebook.insert",
       "kind": "journal",
       "class": "optional:journal",
@@ -7791,6 +7847,49 @@
       "step": [
         {
           "program": "code.outline \"a.py\"",
+          "expect": {
+            "report": {
+              "status": "ok"
+            }
+          },
+          "absent": [
+            "/report/op"
+          ]
+        },
+        {
+          "program": "undo",
+          "expect": {
+            "report": {
+              "status": "failed",
+              "error": {
+                "code": "E_JOURNAL_NOOP"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        }
+      ]
+    },
+    {
+      "id": "journal/coverage/code.read",
+      "kind": "journal",
+      "class": "optional:journal",
+      "requires": [
+        "feature:code"
+      ],
+      "summary": "The command code.read only reads and creates no journal entry.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.py",
+            "type": "file",
+            "content_utf8": "class A:\n    def m(self):\n        pass\n\ndef f():\n    pass\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "code.read \"a.py\" \"A.m\"",
           "expect": {
             "report": {
               "status": "ok"

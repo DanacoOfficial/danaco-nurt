@@ -784,6 +784,13 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "code.read"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "code.definition"
 group = "code"
 changes = "Nothing; the command only reads."
@@ -826,6 +833,14 @@ group = "code"
 changes = "Files renamed, created or deleted by the language server edit."
 preserve = ["rename", "created", "moved"]
 coverage = "full"
+
+[[row]]
+command = "code.edit"
+group = "code"
+changes = "Content of one file, the definition of a symbol."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "Written in one operation, as edit writes a file, and undone as a whole."
 
 [[row]]
 command = "code.languages"
