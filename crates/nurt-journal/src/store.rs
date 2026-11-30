@@ -6,7 +6,7 @@
 // Responsibility:   Journal store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-30
+// Version:          0.1.4, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store: construction, shared context and services.
@@ -1065,6 +1065,7 @@ pub(crate) mod test_support {
         transfer_sid: bool,
         cross_device: Vec<PathBuf>,
         locks: HashSet<PathBuf>,
+        holder_scans: u64,
         writes_after_exchange: Vec<(PathBuf, Vec<u8>)>,
     }
 
@@ -1183,6 +1184,13 @@ pub(crate) mod test_support {
         /// Bytes cloned by `clone_file`.
         pub(crate) fn cloned(&self) -> u64 {
             self.state().cloned
+        }
+
+        /// Locks that were refused with the list of the holders of the file,
+        /// which the system file system finds by reading the descriptors of
+        /// every process.
+        pub(crate) fn holder_scans(&self) -> u64 {
+            self.state().holder_scans
         }
 
         /// Fails the next call `op` on a path containing `needle`.
@@ -1485,6 +1493,47 @@ pub(crate) mod test_support {
 
         fn deref(&self) -> &DiskFs {
             &self.0
+        }
+    }
+
+    impl SharedFs {
+        /// Takes the lock of `path`; a lock that is refused counts as a scan
+        /// of the holders when `with_holders`, as on the system file system.
+        fn lock_with(
+            &self,
+            path: &AbsPath,
+            timeout: Duration,
+            with_holders: bool,
+        ) -> FsResult<Box<dyn FileLock>> {
+            self.check("lock_exclusive", path.as_path())?;
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path.as_path())
+                .map_err(|error| fs_error("lock_exclusive", path.as_path(), &error))?;
+            let deadline = Instant::now() + timeout;
+            let mut state = self.state();
+            while state.locks.contains(path.as_path()) {
+                let now = Instant::now();
+                if now >= deadline {
+                    state.holder_scans += u64::from(with_holders);
+                    return Err(FsError::new(
+                        FsErrorKind::InUse,
+                        "lock_exclusive",
+                        Some(path.as_path()),
+                    ));
+                }
+                state = self
+                    .released
+                    .wait_timeout(state, deadline - now)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .0;
+            }
+            state.locks.insert(path.as_path().to_path_buf());
+            Ok(Box::new(DiskLock {
+                path: path.clone(),
+                fs: self.0.clone(),
+            }))
         }
     }
 
@@ -1880,34 +1929,15 @@ pub(crate) mod test_support {
         }
 
         fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
-            self.check("lock_exclusive", path.as_path())?;
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path.as_path())
-                .map_err(|error| fs_error("lock_exclusive", path.as_path(), &error))?;
-            let deadline = Instant::now() + timeout;
-            let mut state = self.state();
-            while state.locks.contains(path.as_path()) {
-                let now = Instant::now();
-                if now >= deadline {
-                    return Err(FsError::new(
-                        FsErrorKind::InUse,
-                        "lock_exclusive",
-                        Some(path.as_path()),
-                    ));
-                }
-                state = self
-                    .released
-                    .wait_timeout(state, deadline - now)
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .0;
-            }
-            state.locks.insert(path.as_path().to_path_buf());
-            Ok(Box::new(DiskLock {
-                path: path.clone(),
-                fs: self.0.clone(),
-            }))
+            self.lock_with(path, timeout, true)
+        }
+
+        fn lock_exclusive_without_holders(
+            &self,
+            path: &AbsPath,
+            timeout: Duration,
+        ) -> FsResult<Box<dyn FileLock>> {
+            self.lock_with(path, timeout, false)
         }
 
         fn mark_hidden(&self, _scope: &TxScope, _path: &AbsPath) -> FsResult<()> {

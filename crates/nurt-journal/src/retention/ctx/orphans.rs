@@ -6,7 +6,7 @@
 // Responsibility:   Removal of lock files that belong to no entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.0, 2026-11-30
+// Version:          0.1.1, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Removal of lock files that belong to no entry.
@@ -116,7 +116,7 @@ fn discard_one(
     if !aged(fs, &path, now_ns) {
         return false;
     }
-    let Ok(lock) = fs.lock_exclusive(&path, Duration::ZERO) else {
+    let Ok(lock) = fs.lock_exclusive_without_holders(&path, Duration::ZERO) else {
         return false;
     };
     let removed = !has_entry(fs, journal, op) && fs.remove_file(scope, &path).is_ok();

@@ -6,7 +6,7 @@
 // Responsibility:   The Linux back end type and its implementation of the file system interface.
 // Dependencies:     nurt_contracts, rustix, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Linux back end type and its implementation of the file system
@@ -108,6 +108,46 @@ impl LinuxFs {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Takes an exclusive lock on `path`, waiting no longer than `timeout`.
+    /// The error of a lock that is not obtained lists the processes that hold
+    /// the file when `with_holders` is set; finding them reads the descriptors
+    /// of every process, so a caller that discards the list asks for none.
+    fn lock_with(
+        &self,
+        path: &AbsPath,
+        timeout: Duration,
+        with_holders: bool,
+    ) -> FsResult<Box<dyn FileLock>> {
+        const OP: &str = "lock_exclusive";
+        let fd = open(
+            path.as_path(),
+            OFlags::RDONLY | OFlags::CREATE | OFlags::NOFOLLOW,
+            NEW_FILE_MODE,
+            OP,
+        )?;
+        let deadline = Instant::now().checked_add(timeout);
+        let mut pause = LOCK_FIRST_PAUSE;
+        loop {
+            match retry(|| rustix::fs::flock(&fd, FlockOperation::NonBlockingLockExclusive)) {
+                Ok(()) => return Ok(Box::new(LinuxFileLock::new(fd, path.clone()))),
+                Err(Errno::WOULDBLOCK) => {
+                    let now = Instant::now();
+                    if deadline.is_some_and(|deadline| now >= deadline) {
+                        let mut error =
+                            kind_error(FsErrorKind::InUse, Errno::WOULDBLOCK, OP, path.as_path());
+                        if with_holders {
+                            error.holders = self.holders(path).unwrap_or_default();
+                        }
+                        return Err(error);
+                    }
+                    thread::sleep(deadline.map_or(pause, |deadline| pause.min(deadline - now)));
+                    pause = (pause * 2).min(LOCK_MAX_PAUSE);
+                }
+                Err(errno) => return Err(sys_error(errno, OP, path.as_path())),
+            }
+        }
     }
 
     /// Entry of the mount table for the mount that contains `path` (the
@@ -733,32 +773,15 @@ impl FsWrite for LinuxFs {
     }
 
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
-        const OP: &str = "lock_exclusive";
-        let fd = open(
-            path.as_path(),
-            OFlags::RDONLY | OFlags::CREATE | OFlags::NOFOLLOW,
-            NEW_FILE_MODE,
-            OP,
-        )?;
-        let deadline = Instant::now().checked_add(timeout);
-        let mut pause = LOCK_FIRST_PAUSE;
-        loop {
-            match retry(|| rustix::fs::flock(&fd, FlockOperation::NonBlockingLockExclusive)) {
-                Ok(()) => return Ok(Box::new(LinuxFileLock::new(fd, path.clone()))),
-                Err(Errno::WOULDBLOCK) => {
-                    let now = Instant::now();
-                    if deadline.is_some_and(|deadline| now >= deadline) {
-                        let mut error =
-                            kind_error(FsErrorKind::InUse, Errno::WOULDBLOCK, OP, path.as_path());
-                        error.holders = self.holders(path).unwrap_or_default();
-                        return Err(error);
-                    }
-                    thread::sleep(deadline.map_or(pause, |deadline| pause.min(deadline - now)));
-                    pause = (pause * 2).min(LOCK_MAX_PAUSE);
-                }
-                Err(errno) => return Err(sys_error(errno, OP, path.as_path())),
-            }
-        }
+        self.lock_with(path, timeout, true)
+    }
+
+    fn lock_exclusive_without_holders(
+        &self,
+        path: &AbsPath,
+        timeout: Duration,
+    ) -> FsResult<Box<dyn FileLock>> {
+        self.lock_with(path, timeout, false)
     }
 
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {

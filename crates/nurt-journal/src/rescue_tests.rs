@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the cascade of preservation paths and of the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-29
+// Version:          0.1.6, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the cascade of preservation paths and of the alert of content
@@ -438,6 +438,29 @@ fn a_decision_of_the_configuration_is_reported_as_such() {
             .as_path()
             .exists()
     );
+}
+
+#[test]
+fn recovery_leaves_a_live_entry_without_listing_the_holders_of_its_lock() {
+    let fixture = Fixture::new();
+    let file = fixture.fs.path("vol-a/a.txt");
+    fixture.write(&file, b"old");
+    let live = fixture.journal();
+    let mut tx = live.begin(request("write"));
+    tx.preserve(&[spec(&file, TargetAction::Modify)]).unwrap();
+    tx.apply(TargetIndex(0), Mutation::WriteBytes(b"new".to_vec()))
+        .unwrap();
+
+    let report = fixture.journal().recover().unwrap();
+
+    assert!(report.rolled_back.is_empty(), "{report:?}");
+    assert_eq!(
+        fixture.fs.holder_scans(),
+        0,
+        "the lock of a live entry is an answer; its holders are not looked for"
+    );
+    tx.commit().unwrap();
+    assert_eq!(fixture.read(&file), b"new");
 }
 
 #[test]
