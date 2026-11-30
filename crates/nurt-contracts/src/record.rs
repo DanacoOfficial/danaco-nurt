@@ -1759,6 +1759,21 @@ text_enum! {
 }
 
 text_enum! {
+    /// Outcome of one step of a project check.
+    CheckStepStatus {
+        /// The step ran and found nothing that fails it.
+        #[default]
+        Passed = "passed",
+        /// The step ran and failed.
+        Failed = "failed",
+        /// The step did not run.
+        Skipped = "skipped",
+        /// The step could not be carried out, for example because it timed out.
+        Error = "error",
+    }
+}
+
+text_enum! {
     /// Check performed by an analysis tool.
     AnalyzeCheck {
         /// Type checking.
@@ -2098,6 +2113,32 @@ object_struct! {
         findings: Option<u64>,
         /// Time taken.
         duration: Option<Duration>,
+    }
+}
+
+object_struct! {
+    /// Outcome of one step in the verdict of a project check.
+    CheckStepSummary {
+        /// Step, for example `build`.
+        name: String,
+        /// Outcome.
+        status: CheckStepStatus,
+        /// Time taken.
+        duration: Option<Duration>,
+        /// Errors found.
+        errors: Option<u64>,
+        /// Warnings found.
+        warnings: Option<u64>,
+        /// Diagnostics that the previous check did not report.
+        new: Option<u64>,
+        /// Diagnostics of the previous check that are gone.
+        fixed: Option<u64>,
+        /// Counts of the step in words, for example `118 passed`.
+        detail: Option<String>,
+        /// Why the step was skipped or could not be carried out.
+        reason: Option<String>,
+        /// File with the complete output of the step.
+        output_file: Option<Path>,
     }
 }
 
@@ -4437,6 +4478,73 @@ record_struct! {
 }
 
 record_struct! {
+    /// Verdict of a project check.
+    CheckRun (CheckRun) {
+        /// Identifier, for example `ck-4`.
+        id: String,
+        /// No step failed or ended in an error.
+        passed: bool,
+        /// Kind of project the steps were planned for, for example `cargo`.
+        project: String,
+        /// Project directory.
+        cwd: Path,
+        /// Outcome of every planned step, in order.
+        steps: Vec<CheckStepSummary>,
+        /// Start time.
+        started: Instant,
+        /// Time taken.
+        duration: Duration,
+        /// First step that failed or ended in an error.
+        failed_step: Option<String>,
+        /// Diagnostics of that step as `file:line:column code message`, as many
+        /// as `failures` allows.
+        first: Option<Vec<String>>,
+        /// Diagnostics of that step that are not listed in `first`.
+        more: Option<u64>,
+        /// Program that runs only the failed step again.
+        rerun: Option<String>,
+        /// Earlier check the diagnostics were compared with.
+        baseline: Option<String>,
+        /// Journal operation of the check.
+        op: Option<u64>,
+    }
+}
+
+record_struct! {
+    /// One step of a project check.
+    CheckStep (CheckStep) {
+        /// Check the step belongs to, for example `ck-4`.
+        run: String,
+        /// Step, for example `build`.
+        name: String,
+        /// Outcome.
+        status: CheckStepStatus,
+        /// The step did not fail: true unless its status is `failed` or `error`.
+        passed: bool,
+        /// Time taken.
+        duration: Duration,
+        /// Errors found.
+        errors: u64,
+        /// Warnings found.
+        warnings: u64,
+        /// Diagnostics that the previous check did not report.
+        new: Option<u64>,
+        /// Diagnostics of the previous check that are gone.
+        fixed: Option<u64>,
+        /// Counts of the step in words, for example `118 passed`.
+        detail: Option<String>,
+        /// Why the step was skipped or could not be carried out.
+        reason: Option<String>,
+        /// First diagnostics as `file:line:column code message`.
+        first: Option<Vec<String>>,
+        /// Command of the step.
+        command: Option<Vec<String>>,
+        /// File with the complete output of the step.
+        output_file: Option<Path>,
+    }
+}
+
+record_struct! {
     /// Tag of a repository.
     GitTag (GitTag) {
         /// Name.
@@ -4709,6 +4817,8 @@ typed_records! {
     GitConflict(GitConflict) = "git_conflict",
     GitEffect(GitEffect) = "git_effect",
     GitTrashEntry(GitTrashEntry) = "git_trash_entry",
+    CheckRun(CheckRun) = "check_run",
+    CheckStep(CheckStep) = "check_step",
 }
 
 #[cfg(test)]
