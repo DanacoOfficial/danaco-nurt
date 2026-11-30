@@ -44,6 +44,7 @@ mod journal_setup;
 pub mod language;
 pub mod paths;
 pub mod readcache;
+mod recipe;
 mod refusal;
 pub mod registry;
 pub mod session;
