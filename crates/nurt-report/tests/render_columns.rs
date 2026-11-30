@@ -61,7 +61,7 @@ fn the_list_of_test_runs_shows_the_columns_that_matter() {
     let report = listing(vec![test_run(2), test_run(1)], RecordKind::TestRun);
     let text = render(&report, &RenderOptions::default());
     let mut lines = text.lines();
-    assert_eq!(lines.next(), Some("test.list  matched 2 \u{b7} shown 2"));
+    assert_eq!(lines.next(), Some("OK test.list \u{b7} matched 2 \u{b7} shown 2"));
     let header = lines.next().unwrap();
     let columns: Vec<&str> = header.split_whitespace().collect();
     assert_eq!(

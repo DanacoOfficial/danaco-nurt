@@ -133,7 +133,7 @@ fn a_check_with_a_step_that_did_not_run_is_incomplete_and_says_why_and_how() {
     };
     assert_eq!(
         text_of(&report_of(&run)),
-        "project.check incomplete  go  1.2s\n\
+        "ERROR project.check \u{b7} incomplete \u{b7} go \u{b7} 1.2s\n\
          format ok \u{b7} lint skipped (tool_missing)\n\
          not run: lint: tool_missing\n\
          hint: install the missing tool or put it on the search path"
@@ -144,7 +144,7 @@ fn a_check_with_a_step_that_did_not_run_is_incomplete_and_says_why_and_how() {
 fn a_check_that_passed_is_two_lines() {
     assert_eq!(
         text_of(&report_of(&passing_run())),
-        "project.check passed  cargo  14.2s\n\
+        "OK project.check \u{b7} cargo \u{b7} 14.2s\n\
          format ok \u{b7} build ok 6.1s \u{b7} lint ok (2 warnings) \u{b7} test ok 8s 118 passed"
     );
 }
@@ -153,7 +153,7 @@ fn a_check_that_passed_is_two_lines() {
 fn a_check_that_failed_shows_the_failed_step_and_the_way_on() {
     assert_eq!(
         text_of(&report_of(&failing_run())),
-        "project.check failed at build  cargo  6.2s\n\
+        "ERROR project.check \u{b7} failed at build \u{b7} cargo \u{b7} 6.2s\n\
          build: 3 errors (2 new, 1 unchanged since ck-4)\n  \
          src/a.rs:12:5  E0308  mismatched types\n  \
          src/b.rs:40:9  E0425  cannot find value `x`\n\
@@ -183,5 +183,5 @@ fn a_report_of_another_command_is_not_changed() {
         header: None,
         rows: Vec::new(),
     });
-    assert_eq!(text_of(&report), "test.run  matched 0 \u{b7} shown 0");
+    assert_eq!(text_of(&report), "OK test.run \u{b7} matched 0 \u{b7} shown 0");
 }

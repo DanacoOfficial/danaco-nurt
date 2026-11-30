@@ -14,21 +14,22 @@
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::error::Error;
 use nurt_contracts::record::Change;
-use nurt_contracts::report::{Correction, RecordsPage, Report, ReportStatus, Severity};
+use nurt_contracts::report::{Correction, RecordsPage, Report, ReportStatus, Severity, Verdict};
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
     SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
-    change_marker, correction_line, error_facts, error_head, field_millis, field_str, field_texts,
-    field_u64, header_parts, hunk_location, irreversible_parts, is_cosmetic, json_array,
-    notable_parts, record_text, targets_parts, timing_parts, value_text,
+    change_marker, correction_line, error_facts, error_head, field_str, field_texts,
+    field_u64, hunk_location, irreversible_parts, is_cosmetic, json_array, lies_under,
+    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
 };
 use crate::fold::{FoldedDirectory, marker_totals};
+use crate::headline;
 use crate::lines::{Lines, Style, single_line, visible_controls};
 use crate::options::RenderOptions;
 use crate::shape::Shaped;
 use crate::tree;
-use crate::units::{format_count, format_duration, format_size, plural};
+use crate::units::{format_count, format_size, plural};
 use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
 
 const ELLIPSIS: &str = "\u{2026}";
@@ -81,49 +82,46 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 }
 
 /// Renders a shaped report as text.
+///
+/// The first line is the verdict (see [`headline`]); what decides the next
+/// step follows it (the cause of a failure, the records, the changes), and the
+/// counters and the other facts about the call come last.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
+    let base = options.base.as_deref();
+    let detailed = options.verbosity == Verbosity::Detailed;
     let mut out = Lines::new();
     if crate::check::render(&mut out, report) {
         return out.finish(options.width, options.color);
     }
-    corrections(&mut out, report, options.verbosity);
-    let quiet = options.verbosity == Verbosity::Quiet;
-    let one_line = quiet && (quiet_exec(&mut out, report) || quiet_summary(&mut out, report));
-    if !one_line {
-        header(&mut out, report);
-        targets(&mut out, report, options.verbosity);
-        exec_block(&mut out, report, &shaped.folded, options);
-    }
+    let verdict = headline::verdict_of(report);
+    out.styled(
+        headline::line(report, options.verbosity == Verbosity::Quiet),
+        verdict_style(verdict),
+    );
+    cause(&mut out, report, verdict, options);
     job_block(&mut out, report, options);
     records(&mut out, report, options);
-    changes(&mut out, shaped, options.verbosity);
-    diff(&mut out, shaped);
+    changes(&mut out, shaped, options.verbosity, base);
+    diff(&mut out, shaped, base);
     bulk(&mut out, report);
-    for (label, record) in [
-        ("test", &report.test),
-        ("analysis", &report.analysis),
-        ("git", &report.git),
+    if options.verbosity != Verbosity::Quiet {
+        exec_output(&mut out, report, &shaped.folded, options, base);
+        exec_place(&mut out, report);
+    }
+    corrections(&mut out, report, options.verbosity);
+    targets(&mut out, report, options.verbosity);
+    for (label, record, detailed_only) in [
+        ("test", &report.test, true),
+        ("analysis", &report.analysis, true),
+        ("git", &report.git, false),
     ] {
-        if let Some(record) = record {
+        if let Some(record) = record.as_ref().filter(|_| detailed || !detailed_only) {
             out.plain(format!("{label}  {}", single_line(&record_text(record))));
         }
     }
-    notable(&mut out, report);
-    irreversible(&mut out, report);
-    if let Some(error) = &report.error {
-        error_lines(&mut out, error, "", "error");
-    }
-    if report.records.is_none()
-        && let Some(cursor) = &report.next_cursor
-    {
-        out.plain(single_line(&format!("next cursor {cursor}")));
-    }
-    if report.records.is_none()
-        && let Some(continuation) = report.continuation.as_ref().filter(|c| c.has_more())
-    {
-        out.plain(continuation.more_text());
-    }
+    notable(&mut out, report, base);
+    irreversible(&mut out, report, base);
     if let Some(path) = &report.result_file {
         out.plain(single_line(&format!("result file {path}")));
     }
@@ -134,149 +132,51 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     out.finish(options.width, options.color)
 }
 
-fn status_style(status: ReportStatus) -> Option<Style> {
-    match status {
-        ReportStatus::Ok => Some(Style::Green),
-        ReportStatus::Failed | ReportStatus::RolledBack => Some(Style::Red),
-        ReportStatus::Planned | ReportStatus::Running | ReportStatus::Partial => {
-            Some(Style::Yellow)
-        }
-        _ => None,
+/// Color of the first line.
+fn verdict_style(verdict: Verdict) -> Style {
+    match verdict {
+        Verdict::Ok => Style::Green,
+        Verdict::Error => Style::Red,
+        Verdict::Decision => Style::Yellow,
     }
 }
 
-fn header(out: &mut Lines, report: &Report) {
-    let style = status_style(report.status);
-    if let Some(page) = report
-        .records
-        .as_ref()
-        .filter(|_| report.status == ReportStatus::Ok)
-    {
-        let line = format!("{}  {}", report.kind, read_summary(page, report));
-        out.plain(line);
+/// Writes the cause of a failure right below the first line: the error, or at
+/// the verbosity `quiet` the first errors or the last lines of a run that did
+/// not succeed. The error repeats nothing that the first line carries.
+fn cause(out: &mut Lines, report: &Report, verdict: Verdict, options: &RenderOptions) {
+    if let Some(error) = &report.error {
+        let data = error.data();
+        let used = if verdict != Verdict::Error {
+            ""
+        } else if !data.fix.is_empty() {
+            "fix"
+        } else if !data.next_steps.is_empty() {
+            "next"
+        } else {
+            ""
+        };
+        error_lines(out, error, "", "error", used);
         return;
     }
-    if report.status == ReportStatus::Failed && report.op.is_none() && report.error.is_some() {
+    if options.verbosity != Verbosity::Quiet {
         return;
     }
-    let mut parts = header_parts(report);
-    if let Some(exec) = &report.exec {
-        parts.extend(exec_outcome(exec, true));
-    }
-    if report.status == ReportStatus::Running
-        && let Some(elapsed) = report
-            .job
-            .as_ref()
-            .and_then(|job| field_millis(job, "elapsed"))
-    {
-        parts.push(format!("(wait {} elapsed)", format_duration(elapsed)));
-    }
-    let text = parts.join("  ");
-    match style {
-        Some(style) => out.styled(text, style),
-        None => out.plain(text),
-    }
-}
-
-fn read_summary(page: &RecordsPage, report: &Report) -> String {
-    let mut parts = Vec::new();
-    if let Some(matched) = page.matched {
-        parts.push(format!("matched {}", format_count(matched)));
-    }
-    parts.push(format!("shown {}", format_count(page.rows.len() as u64)));
-    if report.continuation.is_none()
-        && let Some(cursor) = &report.next_cursor
-    {
-        parts.push(format!("next cursor {cursor}"));
-    }
-    if let Some(continuation) = report.continuation.as_ref().filter(|c| c.has_more()) {
-        parts.push(continuation.more_text());
-    }
-    parts.join(SEPARATOR)
-}
-
-fn exec_outcome(exec: &Record, with_pid: bool) -> Vec<String> {
-    let mut parts = Vec::new();
-    match (field_str(exec, "signal"), exec.get("exit_code")) {
-        (Some(signal), _) => parts.push(format!("signal {signal}")),
-        (None, Some(code)) => parts.push(format!("exit_code {}", value_text(code))),
-        (None, None) => {}
-    }
-    for flag in ["timed_out", "stalled"] {
-        if exec
-            .get(flag)
-            .is_some_and(|value| value_text(value) == "true")
-        {
-            parts.push(flag.to_owned());
-        }
-    }
-    if let Some(elapsed) = field_millis(exec, "elapsed") {
-        parts.push(format_duration(elapsed));
-    }
-    if with_pid && let Some(pid) = field_u64(exec, "pid") {
-        parts.push(format!("pid {pid}"));
-    }
-    parts
-}
-
-/// Whether a run ended with the exit code 0, by no signal and by no limit.
-fn succeeded(exec: &Record) -> bool {
-    exec.get("exit_code").and_then(Value::as_int) == Some(0)
-        && field_str(exec, "signal").is_none()
-        && ["timed_out", "stalled"].iter().all(|flag| {
-            exec.get(flag)
-                .is_none_or(|value| value_text(value) != "true")
-        })
-}
-
-/// Writes a run at verbosity `quiet` as one line: the header, the exit
-/// outcome and the time, the counters of a known tool and where the full
-/// output is. A failed run adds its cause below: the first errors of a known
-/// tool, or else the last lines of the output. Returns whether the report
-/// has a run.
-fn quiet_exec(out: &mut Lines, report: &Report) -> bool {
-    let Some(exec) = &report.exec else {
-        return false;
+    let Some(run) = headline::run_record(report).filter(|run| !headline::succeeded(run)) else {
+        return;
     };
-    let mut head = header_parts(report);
-    head.extend(exec_outcome(exec, false));
-    let mut parts = vec![head.join("  ")];
-    let diagnostics = Diagnostics::of(exec);
-    let counters = match &diagnostics {
-        Some(found) => Some(found.counters()),
-        None => verdict::digest_of(exec)
-            .and_then(verdict::digest_counters)
-            .map(str::to_owned),
-    };
-    parts.extend(counters);
-    let full = ["output_file", "stdout_file", "stderr_file"]
-        .iter()
-        .find_map(|name| field_str(exec, name));
-    parts.extend(full.map(|file| format!("full: {file}")));
-    let line = single_line(&parts.join(SEPARATOR));
-    match status_style(report.status) {
-        Some(style) => out.styled(line, style),
-        None => out.plain(line),
-    }
-    if succeeded(exec) {
-        return true;
-    }
-    match &diagnostics {
+    match Diagnostics::of(run) {
         Some(found) => {
-            for line in verdict::lines(found, INDENT, QUIET_ENTRIES)
-                .into_iter()
-                .skip(1)
-            {
+            for line in verdict::lines(&found, INDENT, QUIET_ENTRIES).into_iter().skip(1) {
                 out.plain(line);
             }
         }
         None => {
-            for line in output_tail(exec, TAIL_LINES) {
+            for line in output_tail(run, TAIL_LINES) {
                 out.plain(format!("{INDENT}{line}"));
             }
         }
     }
-    true
 }
 
 /// The last `count` lines of the standard output followed by the standard
@@ -292,77 +192,35 @@ fn output_tail(exec: &Record, count: usize) -> Vec<String> {
     lines.split_off(from)
 }
 
-/// Writes the report of a change that succeeded at verbosity `quiet` as one
-/// line: the kind and the status, the counts and the operation to undo it
-/// with, for example `replace ok \u{b7} 2 repl \u{b7} 1 file \u{b7} undo id: 19775`.
-/// Returns whether the report is such a change.
-fn quiet_summary(out: &mut Lines, report: &Report) -> bool {
-    let (Some(op), ReportStatus::Ok) = (report.op, report.status) else {
-        return false;
-    };
-    if report.records.is_some()
-        || report.exec.is_some()
-        || report.job.is_some()
-        || report.test.is_some()
-        || report.analysis.is_some()
-        || report.git.is_some()
-        || report.error.is_some()
-    {
-        return false;
-    }
-    let mut parts = vec![format!("{} {}", report.kind, report.status)];
-    if let Some(summary) = &report.summary
-        && let Some(replacements) = summary.replacements
-    {
-        parts.push(format!("{} repl", format_count(replacements)));
-    }
-    if let Some(targets) = &report.targets {
-        match (targets.files, targets.directories) {
-            (None, None) => parts.push(plural(targets.count, "target", "targets")),
-            (files, directories) => {
-                parts.extend(files.map(|files| plural(files, "file", "files")));
-                parts.extend(directories.map(|dirs| plural(dirs, "dir", "dirs")));
-            }
-        }
-    }
-    if let Some(summary) = &report.summary {
-        if summary.lines_added.is_some() || summary.lines_removed.is_some() {
-            parts.push(format!(
-                "lines +{} \u{2212}{}",
-                format_count(summary.lines_added.unwrap_or(0)),
-                format_count(summary.lines_removed.unwrap_or(0))
-            ));
-        }
-        parts.extend(
-            summary
-                .bytes_freed
-                .map(|freed| format!("{} freed", format_size(freed))),
-        );
-    }
-    parts.push(format!("undo id: {op}"));
-    let line = single_line(&parts.join(SEPARATOR));
-    match status_style(report.status) {
-        Some(style) => out.styled(line, style),
-        None => out.plain(line),
-    }
-    true
-}
-
+/// Writes the targets line, which the first line carries in short, at the
+/// verbosity `detailed`.
 fn targets(out: &mut Lines, report: &Report, verbosity: Verbosity) {
     if let Some(targets) = &report.targets
+        && verbosity == Verbosity::Detailed
         && !(report.status == ReportStatus::Failed && report.op.is_none())
-        && !(verbosity == Verbosity::Quiet && targets.count == 0 && report.job.is_some())
     {
         out.plain(targets_parts(targets, report.summary.as_ref()).join(SEPARATOR));
     }
 }
 
-fn exec_block(
+/// Writes what a run produced: the verdict of a known tool and the output,
+/// then the files that it changed.
+fn exec_output(
     out: &mut Lines,
     report: &Report,
     folded: &[FoldedDirectory],
     options: &RenderOptions,
+    base: Option<&str>,
 ) {
+    let Some(exec) = &report.exec else {
+        return;
+    };
+    run_result(out, exec, options.verbosity != Verbosity::Detailed);
+    run_changes(out, report, folded, exec, base);
+}
+
+/// Writes where a run happened and how much it wrote.
+fn exec_place(out: &mut Lines, report: &Report) {
     let Some(exec) = &report.exec else {
         return;
     };
@@ -377,6 +235,9 @@ fn exec_block(
     if let Some(encoding) = field_str(exec, "decoded_as") {
         place.push(format!("decoded {encoding}"));
     }
+    if let Some(pid) = field_u64(exec, "pid") {
+        place.push(format!("pid {pid}"));
+    }
     out.plain(place.join("   "));
     out.plain(
         [
@@ -385,8 +246,6 @@ fn exec_block(
         ]
         .join(SEPARATOR),
     );
-    run_result(out, exec, options.verbosity != Verbosity::Detailed);
-    run_changes(out, report, folded, exec);
 }
 
 /// How much of a stream of output the text shows.
@@ -415,7 +274,7 @@ fn run_result(out: &mut Lines, record: &Record, trim: bool) {
             out.plain(single_line(&line));
         }
     }
-    let digest = verdict::digest_of(record).filter(|_| trim && succeeded(record));
+    let digest = verdict::digest_of(record).filter(|_| trim && headline::succeeded(record));
     if let Some(digest) = digest {
         out.plain(single_line(&format!("digest {digest}")));
         if let Some(file) = field_str(record, "output_file") {
@@ -487,7 +346,13 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut) {
     }
 }
 
-fn run_changes(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], exec: &Record) {
+fn run_changes(
+    out: &mut Lines,
+    report: &Report,
+    folded: &[FoldedDirectory],
+    exec: &Record,
+    base: Option<&str>,
+) {
     let others = field_u64(exec, "other_sessions").filter(|others| *others > 0);
     if report.changes.is_empty() && folded.is_empty() && others.is_none() {
         return;
@@ -514,7 +379,11 @@ fn run_changes(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], exe
         ]
         .join(SEPARATOR),
     );
-    let mut rows: Vec<Vec<String>> = report.changes.iter().map(marker_row).collect();
+    let mut rows: Vec<Vec<String>> = report
+        .changes
+        .iter()
+        .map(|change| marker_row(change, base))
+        .collect();
     rows.extend(folded.iter().map(|line| {
         vec![
             format!("{} {}", line.marker(), line.line()),
@@ -531,10 +400,14 @@ fn run_changes(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], exe
     }
 }
 
-fn marker_row(change: &Change) -> Vec<String> {
+fn marker_row(change: &Change, base: Option<&str>) -> Vec<String> {
     let cells = change_cells(change);
     vec![
-        format!("{} {}", change_marker(change.action), change.path),
+        format!(
+            "{} {}",
+            change_marker(change.action),
+            relative_to(change.path.as_str(), base)
+        ),
         cells.sizes,
         cells.hashes,
     ]
@@ -566,11 +439,6 @@ fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
         }
     }
     out.plain(single_line(&parts.join("  ")));
-    if report.status == ReportStatus::Running
-        && let Some(id) = field_str(job, "id")
-    {
-        out.plain(format!("read the output once with: jobs \"{id}\""));
-    }
     if has_verdict(job) {
         run_result(out, job, options.verbosity != Verbosity::Detailed);
     }
@@ -970,7 +838,41 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     run_result(out, job, options.verbosity != Verbosity::Detailed);
 }
 
+/// Writes the tests of a run that did not pass, each with its place and its
+/// message. The tests that passed or were skipped are in the counters of the
+/// first line; `verbosity: detailed` lists every test.
+fn failed_tests(out: &mut Lines, failed: &[&Record], base: Option<&str>) {
+    for row in failed {
+        let status = field_str(row, "status").unwrap_or_default();
+        let name = field_str(row, "id")
+            .or_else(|| field_str(row, "name"))
+            .unwrap_or_default();
+        let mut head = format!("{status}  {}", single_line(name));
+        if let Some(path) = field_str(row, "path") {
+            head.push_str(&format!("  {}", relative_to(path, base)));
+            for part in [field_u64(row, "line"), field_u64(row, "column")]
+                .into_iter()
+                .map_while(|part| part)
+            {
+                head.push_str(&format!(":{part}"));
+            }
+        }
+        out.styled(head, Style::Red);
+        if let Some(message) = field_str(row, "message") {
+            for line in message.lines() {
+                out.plain(format!("{INDENT}{}", visible_controls(line)));
+            }
+        }
+    }
+}
+
 fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &RenderOptions) {
+    if options.verbosity != Verbosity::Detailed
+        && let Some(failed) = headline::failed_rows(page)
+    {
+        failed_tests(out, &failed, options.base.as_deref());
+        return;
+    }
     if let Some(header) = &page.header {
         out.plain(single_line(&record_text(header)));
     }
@@ -1006,7 +908,7 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         }
     }
     if narrowed && let Some((row, text)) = single_content(page) {
-        content_block(out, report, row, text);
+        content_block(out, report, row, text, options.base.as_deref());
         return;
     }
     let body = single_body(page, &names);
@@ -1035,18 +937,29 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
             omitted.join(", ")
         ));
     }
-    rows_table(out, page, names);
+    rows_table(out, page, names, options.base.as_deref());
     body_lines(out, body);
 }
 
 /// Writes the rows of a page as a table of the columns `names`, with the path
 /// that the rows share written once above it.
-fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>) {
+fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>, base: Option<&str>) {
     let mut relative: Vec<String> = Vec::new();
     match shared_path(&page.rows, &names) {
         Some(SharedPath::Same(path)) => {
-            out.plain(single_line(&format!("{SHARED_COLUMN}  {path}")));
+            let shown = relative_to(&path, base);
+            out.plain(single_line(&format!("{SHARED_COLUMN}  {shown}")));
             names.retain(|name| *name != SHARED_COLUMN);
+        }
+        Some(SharedPath::Under { directory, rest }) if lies_under(&directory, base) => {
+            let shown = relative_to(&directory, base);
+            relative = rest
+                .iter()
+                .map(|path| match shown {
+                    "." => path.clone(),
+                    _ => format!("{shown}/{path}"),
+                })
+                .collect();
         }
         Some(SharedPath::Under { directory, rest }) => {
             out.plain(single_line(&format!("{UNDER_LABEL}  {directory}")));
@@ -1067,6 +980,11 @@ fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>) {
                     .iter()
                     .map(|name| match relative.get(index) {
                         Some(path) if *name == SHARED_COLUMN => path.clone(),
+                        _ if *name == SHARED_COLUMN => row
+                            .get(name)
+                            .map(value_text)
+                            .map(|path| relative_to(&path, base).to_owned())
+                            .unwrap_or_default(),
                         _ => row.get(name).map(value_text).unwrap_or_default(),
                     })
                     .collect(),
@@ -1079,13 +997,13 @@ fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>) {
 /// Writes the only content of a report: its path above the lines when the
 /// report is not that of `read`, then its lines, with a gutter of their
 /// numbers unless the text is not a run of the lines of the file.
-fn content_block(out: &mut Lines, report: &Report, row: &Record, text: &str) {
+fn content_block(out: &mut Lines, report: &Report, row: &Record, text: &str, base: Option<&str>) {
     if report.kind != READ_KIND
         && let Some(path) = row.get(SHARED_COLUMN)
     {
         out.plain(single_line(&format!(
             "{SHARED_COLUMN}  {}",
-            value_text(path)
+            relative_to(&value_text(path), base)
         )));
     }
     let numbers = line_numbers(row, text.lines().count());
@@ -1093,7 +1011,7 @@ fn content_block(out: &mut Lines, report: &Report, row: &Record, text: &str) {
     content_lines(out, text, gutter.then_some(numbers.as_slice()));
 }
 
-fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity) {
+fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<&str>) {
     let report = &shaped.report;
     if report.exec.is_some() {
         return;
@@ -1105,7 +1023,7 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity) {
             .map(|change| {
                 let cells = change_cells(change);
                 vec![
-                    change.path.to_string(),
+                    relative_to(change.path.as_str(), base).to_owned(),
                     cells.detail,
                     cells.sizes,
                     cells.hashes,
@@ -1124,7 +1042,7 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity) {
     }
 }
 
-fn diff(out: &mut Lines, shaped: &Shaped) {
+fn diff(out: &mut Lines, shaped: &Shaped, base: Option<&str>) {
     let report = &shaped.report;
     if report.diff.is_empty() {
         return;
@@ -1140,7 +1058,12 @@ fn diff(out: &mut Lines, shaped: &Shaped) {
         out.plain(format!("diff ({})", plural(shown, "hunk", "hunks")));
     }
     for hunk in &report.diff {
-        out.plain(format!("{INDENT}{}", single_line(&hunk_location(hunk))));
+        let location = hunk_location(hunk);
+        let location = match hunk.path.as_str() {
+            path if lies_under(path, base) => location.replacen(path, relative_to(path, base), 1),
+            _ => location,
+        };
+        out.plain(format!("{INDENT}{}", single_line(&location)));
         for line in &hunk.lines {
             let mut characters = line.chars();
             let marker = characters.next().unwrap_or(' ');
@@ -1173,7 +1096,7 @@ fn bulk(out: &mut Lines, report: &Report) {
     }
 }
 
-fn notable(out: &mut Lines, report: &Report) {
+fn notable(out: &mut Lines, report: &Report, base: Option<&str>) {
     if report.notable.is_empty() {
         return;
     }
@@ -1185,9 +1108,14 @@ fn notable(out: &mut Lines, report: &Report) {
             Severity::Notice => ("!", None),
             Severity::Info => ("-", Some(Style::Dim)),
         };
+        let mut shown = entry.clone();
+        shown.path = entry
+            .path
+            .as_deref()
+            .map(|path| relative_to(path, base).to_owned());
         let text = format!(
             "{INDENT}{mark} {}",
-            single_line(&notable_parts(entry).join("  "))
+            single_line(&notable_parts(&shown).join("  "))
         );
         match style {
             Some(style) => out.styled(text, style),
@@ -1196,29 +1124,41 @@ fn notable(out: &mut Lines, report: &Report) {
     }
 }
 
-fn irreversible(out: &mut Lines, report: &Report) {
+fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>) {
     if report.irreversible.is_empty() {
         return;
     }
     out.plain("irreversible");
     for entry in &report.irreversible {
+        let mut shown = entry.clone();
+        shown.path = entry
+            .path
+            .as_deref()
+            .map(|path| relative_to(path, base).to_owned());
         out.plain(format!(
             "{INDENT}{}",
-            single_line(&irreversible_parts(entry).join("  "))
+            single_line(&irreversible_parts(&shown).join("  "))
         ));
     }
 }
 
-fn error_lines(out: &mut Lines, error: &Error, indent: &str, label: &str) {
+/// Writes an error and its causes. The first fact named `used` is left out:
+/// the first line of the result carries it already.
+fn error_lines(out: &mut Lines, error: &Error, indent: &str, label: &str, used: &str) {
     out.styled(
         single_line(&format!("{indent}{label} {}", error_head(error).join("  "))),
         Style::Red,
     );
+    let mut skip = !used.is_empty();
     for (name, text) in error_facts(error) {
+        if skip && name == used {
+            skip = false;
+            continue;
+        }
         out.plain(single_line(&format!("{indent}{INDENT}{name} {text}")));
     }
     if let Some(cause) = &error.cause {
-        error_lines(out, cause, &format!("{indent}{INDENT}"), "cause");
+        error_lines(out, cause, &format!("{indent}{INDENT}"), "cause", "");
     }
 }
 
