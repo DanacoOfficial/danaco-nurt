@@ -80,9 +80,8 @@ decompress "/srv/app/app.log.gz"
 ```
 
 ```text expected
-op 51  decompress  ok
-targets 1 file
-  + /srv/app/app.log
+OK decompress · 1 file · created 1 · undo 51
+  /srv/app/app.log  create  0 → 14.7kib  2b3c4d5e
 ```
 
 Decompress a zstd file and remove the compressed file.
@@ -92,10 +91,9 @@ decompress "/srv/app/data.csv.zst" keep: false
 ```
 
 ```text expected
-op 52  decompress  ok
-targets 1 file
-  + /srv/app/data.csv
-  - /srv/app/data.csv.zst
+OK decompress · 2 files · created 1 · deleted 1 · undo 52
+  /srv/app/data.csv  create  0 → 88.0kib  6f7a8b9c
+  /srv/app/data.csv.zst  delete  21.5kib → 0  0d1e2f3a
 ```
 
 Decompress a compressed tar file to a tar file, then list its entries.
@@ -105,9 +103,8 @@ decompress "/srv/app/backup.tgz"
 ```
 
 ```text expected
-op 53  decompress  ok
-targets 1 file
-  + /srv/app/backup.tar
+OK decompress · 1 file · created 1 · undo 53
+  /srv/app/backup.tar  create  0 → 2.4mib  7b8c9d0e
 ```
 
 ## Errors
