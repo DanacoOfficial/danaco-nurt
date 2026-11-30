@@ -768,6 +768,7 @@ _ReportRequired = TypedDict(
 _ReportOptional = TypedDict(
     "_ReportOptional",
     {
+        "verdict": Literal["OK", "ERROR", "DECISION"],
         "op": int,
         "elevated": Any,
         "backend": Literal["self", "broker", "sudo", "doas", "run0"],
