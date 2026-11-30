@@ -1890,7 +1890,7 @@
       "description": "Level of detail of the effect report.",
       "oneOf": [
         {
-          "description": "Status, operation number, targets, summary, notable and irreversible\neffects; no list of changes and no differences.",
+          "description": "Status, operation number, targets, summary, notable effects above the\nseverity `info` and irreversible effects; no list of changes and no\ndifferences.",
           "type": "string",
           "const": "quiet"
         },

@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-run <command> [cwd: <path>] [name: value]...
+run <command> [name: value]...
 ```
 
 ## Description
@@ -213,7 +213,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `command` | `list<text>` | required | Program and arguments; the first element is the program. |
-| `cwd` | `path` | the call parameter `base`, otherwise the current directory of the process | Working directory of the program. |
+| `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
 | `stdin` | `text \| path` | none | Text or file given on standard input; the input is empty otherwise. |
