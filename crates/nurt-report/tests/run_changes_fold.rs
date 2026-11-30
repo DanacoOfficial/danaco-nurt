@@ -38,7 +38,11 @@ fn git_init() -> Report {
     report.exec = Some(
         Record::new(RecordKind::Exec)
             .with("cwd", Value::Path("/home/user/repo".to_owned()))
-            .with("tracking", Value::from("scan")),
+            .with("tracking", Value::from("scan"))
+            .with(
+                "watch",
+                Value::List(vec![Value::Path("/home/user/repo".to_owned())]),
+            ),
     );
     for index in 0..42 {
         report.changes.push(created(
@@ -59,6 +63,36 @@ fn the_text_reports_a_tool_directory_in_one_line() {
     assert!(text.contains("+43"), "{text}");
     assert!(text.contains("/home/user/repo/notes.txt"), "{text}");
     assert!(!text.contains("objects/00/object"), "{text}");
+}
+
+#[test]
+fn the_header_says_what_was_observed_and_not_who_changed_it() {
+    let text = render(&git_init(), &options(OutputFormat::Text));
+    assert!(
+        text.contains("changes observed in /home/user/repo while the program ran (scan)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_changes_of_other_sessions_are_counted_in_one_line() {
+    let mut report = git_init();
+    report.changes.truncate(1);
+    if let Some(exec) = report.exec.as_mut() {
+        exec.set("other_sessions", Value::Int(11));
+        exec.set("changes_scope", Value::from("shared"));
+    }
+    let text = render(&report, &options(OutputFormat::Text));
+    assert!(
+        text.contains("11 changes by other sessions not shown"),
+        "{text}"
+    );
+    let none = {
+        let mut report = git_init();
+        report.changes.truncate(1);
+        render(&report, &options(OutputFormat::Text))
+    };
+    assert!(!none.contains("by other sessions"), "{none}");
 }
 
 #[test]

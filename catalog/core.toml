@@ -1839,7 +1839,7 @@ summary = "Encoding of the program output; auto detects it."
 name = "watch"
 type = "list<path>"
 default_from = "cwd"
-summary = "Directories in which changes made by the program are detected."
+summary = "Directories observed for changes while the program runs; the list may hold changes of other processes."
 
 [[command.param]]
 name = "track_changes"

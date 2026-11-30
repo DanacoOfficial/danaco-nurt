@@ -485,20 +485,21 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut) {
 }
 
 fn run_changes(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], exec: &Record) {
-    if report.changes.is_empty() && folded.is_empty() {
+    let others = field_u64(exec, "other_sessions").filter(|others| *others > 0);
+    if report.changes.is_empty() && folded.is_empty() && others.is_none() {
         return;
     }
-    let mut head = String::from("changes");
-    let mut scope = Vec::new();
-    if let Some(tracking) = field_str(exec, "tracking") {
-        scope.push(tracking.to_owned());
-    }
     let watch = field_texts(exec, "watch");
-    if !watch.is_empty() {
-        scope.push(format!("watch {}", watch.join(", ")));
-    }
-    if !scope.is_empty() {
-        head.push_str(&format!(" ({})", scope.join("; ")));
+    let mut head = if watch.is_empty() {
+        String::from("changes observed while the program ran")
+    } else {
+        format!(
+            "changes observed in {} while the program ran",
+            watch.join(", ")
+        )
+    };
+    if let Some(tracking) = field_str(exec, "tracking") {
+        head.push_str(&format!(" ({tracking})"));
     }
     let count =
         (report.changes.len() + folded.iter().map(FoldedDirectory::files).sum::<usize>()) as u64;
@@ -519,6 +520,12 @@ fn run_changes(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], exe
         ]
     }));
     out.table(INDENT, &rows);
+    if let Some(others) = others {
+        out.plain(format!(
+            "{INDENT}{} by other sessions not shown",
+            plural(others, "change", "changes")
+        ));
+    }
 }
 
 fn marker_row(change: &Change) -> Vec<String> {

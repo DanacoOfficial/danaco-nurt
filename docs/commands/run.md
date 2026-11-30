@@ -199,6 +199,24 @@ for a file outside the working directory it is the directory that holds the
 file, and a file directly in the working directory is never folded. The
 format `json` and the verbosity `detailed` list every file.
 
+`watch` observes directories, not the process: the change tracker compares the
+watched directories before and after the program and cannot tell which process
+wrote a file. The text of the report therefore says `changes observed in
+<directory> while the program ran`, and the `exec` record carries
+`changes_scope`: `directory` for the changes observed in the watched
+directories, `shared` when the watched directory is shared with other
+processes, namely the temporary directory of the system (`/tmp`, `/var/tmp` or
+the directory the host reports) or a directory in which other sessions changed
+files while the program ran. A change below a path that the journal records
+with an operation of another session, committed while the program ran, is left
+out of the list; the report counts them in `other_sessions` and writes one line
+`N changes by other sessions not shown`. A report with `changes_scope: shared`
+carries a warning note `detection_scope` that says the list may hold changes of
+other processes and advises narrowing `watch` to the working directory of the
+program, for example `watch: ["/home/user/project"]`. Changes of other
+processes that the journal does not record, such as those of a program run
+outside Nurt, cannot be told apart and stay in the list.
+
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
 `|> assert exit_code: 0` to fail on it. A program that the console ends
@@ -273,7 +291,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `dedupe` | `bool \| enum(off\|identical\|numbers)` | `identical` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `quiet_on_success` | `bool` | `false` | Return no output when the exit code is 0. |
 | `output_encoding` | `text` | `"auto"` | Encoding of the program output; auto detects it. |
-| `watch` | `list<path>` | none | Directories in which changes made by the program are detected. |
+| `watch` | `list<path>` | none | Directories observed for changes while the program runs; the list may hold changes of other processes. |
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |

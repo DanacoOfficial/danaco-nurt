@@ -279,6 +279,10 @@ struct TrackOutcomeDef {
     preimage_entries: u64,
     preimage_bytes: u64,
     notes: Vec<NotableEntry>,
+    #[serde(default)]
+    shared: bool,
+    #[serde(default)]
+    other_sessions: u64,
 }
 
 #[derive(Serialize, Deserialize)]

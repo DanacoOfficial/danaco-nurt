@@ -15,7 +15,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
-use nurt_contracts::record::{Exec, Job, JobState, KilledBy};
+use nurt_contracts::record::{ChangesScope, Exec, Job, JobState, KilledBy, Tracking};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::value::{self, Size};
 
@@ -115,6 +115,12 @@ pub(crate) fn exec_record(request: &RunRequest, result: &RunResult, platform: Pl
         changes: track.changes.clone(),
         tracking: track.tracking,
         watch: track.watch.iter().map(|watched| path(watched)).collect(),
+        changes_scope: (track.tracking != Tracking::None).then_some(if track.shared {
+            ChangesScope::Shared
+        } else {
+            ChangesScope::Directory
+        }),
+        other_sessions: (track.other_sessions > 0).then_some(track.other_sessions),
         launcher: Some(request.spawn.launcher),
         signal: end.signal,
         signal_number: end.signal_number.map(i64::from),

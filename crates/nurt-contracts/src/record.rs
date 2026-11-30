@@ -1065,6 +1065,22 @@ text_enum! {
 }
 
 text_enum! {
+    /// What the list of changes of a run holds. The tracker watches
+    /// directories, not the process: the list is what was observed in the
+    /// watched directories while the program ran.
+    ChangesScope {
+        /// Changes observed in the watched directories while the program ran.
+        #[default]
+        Directory = "directory",
+        /// As `directory`, in a directory shared with other processes, such
+        /// as the temporary directory of the system, or one in which other
+        /// sessions made changes meanwhile; the list may hold changes of
+        /// other processes.
+        Shared = "shared",
+    }
+}
+
+text_enum! {
     /// Previous content kept before a run.
     Preimage {
         /// Nothing kept.
@@ -2862,6 +2878,12 @@ record_struct! {
         tracking: Tracking,
         /// Directories watched for changes.
         watch: Vec<Path>,
+        /// What the list of changes holds; absent when changes are not
+        /// detected.
+        changes_scope: Option<ChangesScope>,
+        /// Number of changes left out of the list because the journal holds
+        /// them as operations of other sessions made while the program ran.
+        other_sessions: Option<u64>,
         /// How the program was started.
         launcher: Option<Launcher>,
         /// Signal that ended the process.
