@@ -184,6 +184,7 @@ behaviour in the meaning column applies.
 | `correction.max_effect` | integer | `4` | correction budget of programs that change something |
 | `correction.require_first_char` | boolean | `true` | fuzzy correction of names keeps the first character |
 | `correction.candidates_ttl` | duration | `10m` | lifetime of candidates that can be accepted after an ambiguous program |
+| `correction.auto_accept` | `none`, `case_only` | `none` | ambiguous programs that run without `accept`; `case_only` runs a program whose only candidate differs from the written program by the letter case of command names, and the report names the correction |
 
 ### 7.3 `[scope]`
 

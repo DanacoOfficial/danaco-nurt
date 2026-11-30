@@ -170,7 +170,14 @@ fn write_without_mode_binds_the_mode_create() {
 fn missing_create_type_is_reported() {
     let error = failed(&single(stage("create", vec![pos(text("/srv/a"))]), vec![]));
     assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(expected_names(&error), ["type"]);
+    let data = error.error();
+    assert!(data.message.contains("`type`"), "{}", data.message);
+    assert_eq!(data.fix.len(), 1, "{error:?}");
+    assert!(data.fix[0].ends_with("type: file"), "{}", data.fix[0]);
+    assert_eq!(
+        expected_names(&error),
+        ["directory", "link", "junction", "fifo", "device"]
+    );
 }
 
 #[test]
