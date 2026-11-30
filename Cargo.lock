@@ -5153,6 +5153,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "similar 3.2.1",
  "tempfile",
  "thiserror",
  "tree-sitter",
@@ -5623,6 +5624,7 @@ version = "0.1.3"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
+ "globset",
  "hex",
  "nurt-contracts",
  "nurt-fs",
@@ -5634,6 +5636,7 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "sha2 0.11.1",
+ "similar 3.2.1",
  "tempfile",
  "toml_edit",
  "uuid",

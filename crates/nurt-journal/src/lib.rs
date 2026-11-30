@@ -41,6 +41,7 @@ mod rescue_tests;
 pub(crate) mod retention;
 pub mod salvage;
 pub(crate) mod seq;
+pub(crate) mod session;
 pub mod store;
 /// Serves only the performance tests.
 #[cfg(feature = "testing")]

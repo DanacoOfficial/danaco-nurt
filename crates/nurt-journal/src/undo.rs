@@ -42,9 +42,10 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::journal::{
     BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, Mutation, MutationTx,
-    OnConflict, OpId, OpKind, PreserveMode, Preserved, RedoRequest, RollbackReason, RollbackReport,
-    SessionId, Since, SkippedEntry, TargetAction, TargetIndex, TargetOutcome, TargetPath,
-    TargetSpec, UndoOutcome, UndoRequest, UndoScope, UndoSelector, UndoneCause,
+    OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem, RedoRequest, RollbackReason,
+    RollbackReport, SessionId, Since, SkippedEntry, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, TargetSpec, UndoOutcome, UndoPreview, UndoRequest, UndoScope, UndoSelector,
+    UndoneCause, Unrestorable, UnrestorableItem,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
@@ -253,6 +254,76 @@ where
     };
     let executed = execute(store, &restore)?;
     Ok(outcome(executed, plan, forced))
+}
+
+/// Effects of the undo selected by the request, computed without writing.
+///
+/// Fails as [`preview_with`].
+pub(crate) fn preview(ctx: &JournalCtx, request: &UndoRequest) -> Result<UndoPreview> {
+    preview_with(ctx, request)
+}
+
+/// Effects of the undo selected by the request: the files that return to an
+/// earlier state, the items that cannot be restored, the differences between
+/// the current state and the journal and the entries of other sessions that
+/// stay alone. Nothing is written and no number is consumed.
+///
+/// Differences and expired entries are reported, not raised: a call of `undo`
+/// with `on_conflict: report` would fail with them. Fails with
+/// `E_JOURNAL_NOOP` when the selection holds nothing at all, and with
+/// `E_JOURNAL_CORRUPT` for a corrupt entry of it.
+pub(crate) fn preview_with<S>(store: &S, request: &UndoRequest) -> Result<UndoPreview>
+where
+    S: UndoBackend + ?Sized,
+{
+    let session = request.session.as_ref();
+    let view = View::load(store, &stop_for(&request.selector, session))?;
+    let (plan, expired) = match &request.selector {
+        UndoSelector::To {
+            after,
+            all_sessions,
+        } => {
+            let (plan, expired) = collect_to(&view, *after, *all_sessions, session)?;
+            if plan.is_empty() && plan.unrestorable.is_empty() && expired.is_empty() {
+                return Err(nothing_after(*after));
+            }
+            (plan, expired)
+        }
+        _ => (select(store, &view, request)?, Vec::new()),
+    };
+    let conflicts = check_plan(store, &view, &plan)?;
+    Ok(UndoPreview {
+        scope: plan.scope,
+        sources: plan.sources(),
+        items: preview_items(&plan),
+        unrestorable: plan.unrestorable.clone(),
+        conflicts,
+        skipped: plan.skipped.clone(),
+        expired,
+    })
+}
+
+/// Items of a plan joined by address: the newest item gives the state the
+/// address has now, the oldest the state it returns to.
+fn preview_items(plan: &Plan) -> Vec<PreviewItem> {
+    let mut joined: BTreeMap<TargetPath, PreviewItem> = BTreeMap::new();
+    for planned in &plan.items {
+        let target = &planned.item.target;
+        joined
+            .entry(target.path.clone())
+            .and_modify(|found| {
+                found.ops.push(planned.op);
+                found.restored = target.before.clone();
+            })
+            .or_insert_with(|| PreviewItem {
+                path: target.path.clone(),
+                ops: vec![planned.op],
+                action: target.action.clone(),
+                now: target.after.clone(),
+                restored: target.before.clone(),
+            });
+    }
+    joined.into_values().collect()
 }
 
 /// Undoes a committed entry because a check after its commit failed.
@@ -513,6 +584,8 @@ struct Plan {
     released_in: Vec<OpId>,
     /// Items whose previous state was never kept.
     unpreserved: Vec<TargetPath>,
+    /// Items that cannot be restored, with their entry and the reason.
+    unrestorable: Vec<UnrestorableItem>,
     /// Ready programs offered with a conflict.
     fixes: Vec<String>,
 }
@@ -527,6 +600,7 @@ impl Plan {
             released: Vec::new(),
             released_in: Vec::new(),
             unpreserved: Vec::new(),
+            unrestorable: Vec::new(),
             fixes: Vec::new(),
         }
     }
@@ -547,9 +621,21 @@ impl Plan {
                 });
             } else if item.released {
                 self.released.push(item.target.path.clone());
+                self.unrestorable.push(UnrestorableItem {
+                    op: entry.op,
+                    path: item.target.path.clone(),
+                    reason: Unrestorable::ReleasedForSpace,
+                    irreversible: item.target.irreversible,
+                });
                 released = true;
             } else {
                 self.unpreserved.push(item.target.path.clone());
+                self.unrestorable.push(UnrestorableItem {
+                    op: entry.op,
+                    path: item.target.path.clone(),
+                    reason: Unrestorable::NotKept,
+                    irreversible: item.target.irreversible,
+                });
             }
         }
         if released {
@@ -633,6 +719,31 @@ fn select_to(
     all_sessions: bool,
     session: Option<&SessionId>,
 ) -> Result<Plan> {
+    let (plan, expired) = collect_to(view, after, all_sessions, session)?;
+    if !expired.is_empty() {
+        return Err(conflict::expired_error(&expired));
+    }
+    if plan.is_empty() {
+        return Err(nothing_after(after));
+    }
+    Ok(plan)
+}
+
+fn nothing_after(after: OpId) -> Error {
+    conflict::nothing_error(&format!(
+        "nothing to undo after operation {}; list operations with history",
+        after.0
+    ))
+}
+
+/// Plan of the entries newer than `after` that the session may undo, and the
+/// entries of the range that expired. Fails only for a corrupt entry.
+fn collect_to(
+    view: &View,
+    after: OpId,
+    all_sessions: bool,
+    session: Option<&SessionId>,
+) -> Result<(Plan, Vec<OpId>)> {
     let bound = Bound::After(after);
     let mut plan = Plan::new(UndoScope::To);
     let mut expired = Vec::new();
@@ -655,16 +766,7 @@ fn select_to(
             _ => {}
         }
     }
-    if !expired.is_empty() {
-        return Err(conflict::expired_error(&expired));
-    }
-    if plan.is_empty() {
-        return Err(conflict::nothing_error(&format!(
-            "nothing to undo after operation {}; list operations with history",
-            after.0
-        )));
-    }
-    Ok(plan)
+    Ok((plan, expired))
 }
 
 fn select_file<S>(store: &S, view: &View, path: &AbsPath, since: Option<&Since>) -> Result<Plan>
