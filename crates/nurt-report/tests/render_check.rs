@@ -16,7 +16,9 @@
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use nurt_contracts::record::{CheckRun, CheckStep, CheckStepStatus, CheckStepSummary};
+use nurt_contracts::record::{
+    CheckRun, CheckStep, CheckStepStatus, CheckStepSummary, VerdictStatus,
+};
 use nurt_contracts::report::{RecordsPage, Report, ReportStatus};
 use nurt_contracts::value::{Duration, Path, Record, RecordKind};
 use nurt_report::{RenderOptions, render};
@@ -112,6 +114,30 @@ fn report_of(run: &CheckRun) -> Report {
 
 fn text_of(report: &Report) -> String {
     render(report, &RenderOptions::default())
+}
+
+#[test]
+fn a_check_with_a_step_that_did_not_run_is_incomplete_and_says_why_and_how() {
+    let mut lint = summary("lint", CheckStepStatus::Skipped, 0);
+    lint.reason = Some("tool_missing".to_owned());
+    let run = CheckRun {
+        id: "ck-3".to_owned(),
+        passed: false,
+        project: "go".to_owned(),
+        steps: vec![summary("format", CheckStepStatus::Passed, 90), lint],
+        duration: Duration::from_millis(1200),
+        status: Some(VerdictStatus::Incomplete),
+        not_run: Some(vec!["lint: tool_missing".to_owned()]),
+        hint: Some("install the missing tool or put it on the search path".to_owned()),
+        ..CheckRun::default()
+    };
+    assert_eq!(
+        text_of(&report_of(&run)),
+        "project.check incomplete  go  1.2s\n\
+         format ok \u{b7} lint skipped (tool_missing)\n\
+         not run: lint: tool_missing\n\
+         hint: install the missing tool or put it on the search path"
+    );
 }
 
 #[test]
