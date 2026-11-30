@@ -388,6 +388,52 @@ their own version numbers, described in the specification.
 - `nurt script <file>` prints exactly one result per pipeline, in source
   order, and no result of the program itself.
 - `list "." depth: 2` draws a subdirectory once.
+- The counters of the first line of a tree (`find "<dir>" "*"`, `list view:
+  tree`) match the page: `matched` is the number of hits and `shown` the
+  number of entries drawn, the directories above the hits included.
+- `run [...] background: true` reports the state known when the call
+  returns: a program that ends within 75 ms is reported with its exit code,
+  and its job is final in the job table before the call returns.
+- The command line starts the detached supervisor of `spec/supervisor.md`
+  (the hidden subcommand `job-host`), so a run that outlives its `wait` goes
+  on as a job after the command line exits instead of ending as `lost`, and
+  the second `test.run` of a project shows the estimate of its time.
+  `nurt serve` and `nurt mcp` keep supervising their runs themselves.
+- The first line of `code.rename` names the engine that made the changes:
+  `engine lsp`, `engine syntax`, or both with their counts.
+- The first line of the preview of `git.commit` counts the files that the
+  commit records; the files inside `.git` stay in the journal and in
+  `changes`.
+- The expiry review at the start of a program runs at most once a minute
+  unless the account made an operation, the retention settings changed or
+  the machine was restarted, and it reads only the manifest of an entry of
+  another account: `nurt 'pwd'` on a volume whose shared journal holds
+  3 300 entries of other accounts starts in 38 ms instead of 275 ms. The
+  space service, `journal.purge`, `journal.limits` and `journal.pin` still
+  enforce every limit; an entry can outlive its age limit by at most that
+  minute.
+- A truncation, a shorter text or another rewrite that makes an existing file
+  no larger runs on a volume without room: the content is written into the
+  file itself after its previous content was kept, instead of ending with
+  `E_NO_SPACE`. The removal of a target kept by moving it and the replacement
+  of the destination of a rename no longer stop when the journal entry has no
+  room; the content is kept through the cascade of preservation. A change
+  that makes a file larger than the room of its own volume still fails with
+  `E_NO_SPACE`, before anything changed.
+- The barrier directories of the change detection of `run` lie in the
+  private directory `nurt-track-barriers` of the account, and every watch
+  removes up to 64 of them that are older than a day, so a run stopped by a
+  signal no longer leaves its directory behind for good.
+- With `language: pl`, `help commands`, `help <command>` and `help group:`
+  answer in Polish throughout (descriptions, labels, effect, errors) instead
+  of English after a Polish notice; the Polish pages of the commands are
+  embedded into the help.
+- A start of the program no longer lists the holders of the lock of a live
+  journal entry, which scanned `/proc/<pid>/fd` of every process of the
+  machine at each start while an entry of another account was in progress.
+- An in-place write of the last step of the cascade that stops half way is
+  rolled back into the same file, so a second name or an open handle of the
+  target sees the previous content again.
 
 ### Security
 
