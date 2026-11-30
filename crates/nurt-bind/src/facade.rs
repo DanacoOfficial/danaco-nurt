@@ -619,16 +619,7 @@ impl Request<'_> {
 /// a name that is not a stage of the program is judged by the catalog.
 fn effecting_stage(bound: &BoundDocument, catalog: &Catalog, name: &str) -> bool {
     let mut found = false;
-    for pipeline in bound
-        .program
-        .statements
-        .iter()
-        .filter_map(|statement| match statement {
-            BoundStatement::Let(binding) => Some(&binding.value),
-            BoundStatement::Pipeline(pipeline) => Some(pipeline),
-            _ => None,
-        })
-    {
+    for pipeline in program_pipelines(&bound.program.statements) {
         for (stage, phase) in stage_phases(pipeline) {
             if stage == name {
                 if matches!(phase, Phase::Mutate | Phase::Run) {
@@ -639,6 +630,20 @@ fn effecting_stage(bound: &BoundDocument, catalog: &Catalog, name: &str) -> bool
         }
     }
     !found && catalog.command(name).is_some_and(is_effecting)
+}
+
+/// The pipelines of the top level and of the `steps` blocks.
+fn program_pipelines(statements: &[BoundStatement]) -> Vec<&BoundPipeline> {
+    let mut found = Vec::new();
+    for statement in statements {
+        match statement {
+            BoundStatement::Let(binding) => found.push(&binding.value),
+            BoundStatement::Pipeline(pipeline) => found.push(pipeline),
+            BoundStatement::Steps(steps) => found.extend(program_pipelines(&steps.body)),
+            _ => {}
+        }
+    }
+    found
 }
 
 fn stage_phases(pipeline: &BoundPipeline) -> impl Iterator<Item = (&str, Phase)> {
