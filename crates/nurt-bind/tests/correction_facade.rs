@@ -137,7 +137,7 @@ fn accepts_an_unquoted_path_in_a_path_place() {
     for (written, canonical) in [
         ("info /tmp", "info \"/tmp\""),
         ("info /tmp/a*.txt", "info \"/tmp/a*.txt\""),
-        ("info /home/u/f[1].txt", "info \"/home/u/f[1].txt\""),
+        ("info /home/user/f[1].txt", "info \"/home/user/f[1].txt\""),
         ("list /srv", "list \"/srv\""),
     ] {
         let outcome = corrected(written).unwrap();
