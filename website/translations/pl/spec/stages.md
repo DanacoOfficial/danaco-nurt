@@ -148,6 +148,15 @@ skutku. Nigdy nie zmieniają świata. Nieudany `assert` w kroku 5a zgłasza
 `E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie jest
 wycofywany. Wycofuje tylko `verify` (krok 6).
 
+`verify`, które kończy blok `steps` albo skrypt, jest krokiem 6 całego bloku.
+Wykonawca zatwierdza jedyny wpis bloku, uruchamia sprawdzenie na jego skutku i,
+gdy sprawdzenie zawodzi, wycofuje zatwierdzony wpis z dziennika dokładnie tak jak
+dla `verify` jednego potoku; błędem jest `E_ROLLED_BACK` z przyczyną sprawdzenia i
+różnicą wycofanych zmian. Bez `check` sprawdzeniem jest `project.check` projektu
+każdego zmienionego pliku; przed pierwszą zmianą wykonawca planuje kroki, aby
+poznać ich cele, i kończy z `E_MISSING_PARAM`, gdy żaden projekt nie zawiera
+żadnego z nich.
+
 ## 8. Kontekst wykonania {#8-execution-context}
 
 Etap sięga do świata wyłącznie przez swój kontekst wykonania:

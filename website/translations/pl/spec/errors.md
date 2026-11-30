@@ -192,7 +192,7 @@ Program z `fix` jest kompletny i w wariancie A, więc jest wysyłany bez zmian.
 
 ## Parametry, które przyjęły wartość domyślną {#parameters-that-took-their-default}
 
-Program, który coś zmienia i nie podaje parametru, którego wartość domyślna decyduje o skutku, ma tę wartość zgłoszoną: raport tekstowy przy szczegółowości `normal` ma wiersz `defaulted mode=create` dla `write` bez `mode` oraz `defaulted cwd=/srv/app` dla `run` bez `cwd`. Lista jest składnikiem `defaulted` raportu (`command`, `param`, `value`). Parametry tego rodzaju są w katalogu oznaczone `report_default`. Program, który tylko czyta, nie ma takiego wiersza, a szczegółowość `quiet` go pomija.
+Program, który coś zmienia i nie podaje parametru, którego wartość domyślna decyduje o skutku, ma tę wartość zgłoszoną: raport tekstowy przy szczegółowości `normal` ma wiersz `defaulted mode=auto` dla `write` bez `mode` oraz `defaulted cwd=/srv/app` dla `run` bez `cwd`. Lista jest składnikiem `defaulted` raportu (`command`, `param`, `value`). Parametry tego rodzaju są w katalogu oznaczone `report_default`. Program, który tylko czyta, nie ma takiego wiersza, a szczegółowość `quiet` go pomija.
 
 ## Błędy przed pierwszą zmianą: miejsce {#errors-before-the-first-change-space}
 

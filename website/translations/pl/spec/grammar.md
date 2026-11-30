@@ -68,6 +68,17 @@ jest czasem trwania lub liczbą iteracji. Opcja zapisana bez wartości ma warto�
 steps       = "steps" , block ;
 ```
 
+Ostatnią instrukcją bloku `steps` albo skryptu może być samodzielne `verify`,
+czyli potok z jednego etapu `verify` (`verify`, `verify (check)`,
+`verify allow_incomplete: true`). Nie jest ono krokiem: jest sprawdzeniem
+wszystkich poprzedzających je kroków. Powiązanie wyjmuje je z bloku i wiąże jako
+etap `verify` konstrukcji `steps`; skrypt złożony z kilku instrukcji, który
+kończy się takim `verify`, jest wiązany jako jeden blok `steps`, po
+początkowych instrukcjach `params` i `define`. Nie dodaje się żadnej produkcji:
+ta postać jest istniejącym potokiem z jednego etapu. `verify` tego rodzaju w
+bloku wewnątrz innej konstrukcji oraz blok zawierający wyłącznie `verify` kończą
+się błędem `E_ARG`.
+
 ## 5. Funkcje {#5-functions}
 
 ```ebnf
