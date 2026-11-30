@@ -176,7 +176,7 @@ recipe remove "disk-use" scope: account
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_MISSING_PARAM` | `name` is missing, `program` is missing for `save`, or the call has no base directory for the scope `project`. | Give the parameter, or save in the account with `scope: account`. |
+| `E_MISSING_PARAM` | `name` is missing, `program` is missing for `save`, the call has no base directory for the scope `project`, or `with` leaves out a parameter that the `params` declaration of the program gives no default. | Give the parameter, or save in the account with `scope: account`. |
 | `E_INVALID_VALUE` | The name or the program is not valid, a recipe runs itself or a chain is deeper than 8 recipes (`problem` is `recipe_cycle` or `recipe_depth`). | Use a name of lower-case letters, digits, `-` and `_`; remove the loop with `recipe show`. |
 | `E_EXISTS` | `save` of a name that exists without `mode: overwrite`. | Give `mode: overwrite` or another name. |
 | `E_NOT_FOUND` | No recipe has the name; `expected` lists the names that exist. | `recipe list` shows the recipes. |
@@ -184,9 +184,9 @@ recipe remove "disk-use" scope: account
 | `E_FORMAT` | A recipe file is not valid; the message names the file. | Correct the file or restore it with `undo`. |
 | `E_CONFIG` | The engine has no configuration directory of the account. | Save in the project with `scope: project`. |
 | `E_UNKNOWN_PARAM` | `with` names a parameter that the `params` declaration of the program does not have; the error lists the declaration. | Give the declared names. |
-| `E_MISSING_PARAM` | `with` leaves out a parameter that the `params` declaration gives no default; the error lists the declaration. | Give every parameter without a default. |
 | `E_TYPE` | A value of `with` does not have the type of its parameter in the `params` declaration. | Give a value of the declared type. |
-| `E_SYNTAX`, `E_UNKNOWN_COMMAND` and the other binding errors | The program of the recipe does not bind; the message names the recipe and its file. | Correct the program and save it with `mode: overwrite`. |
+| `E_SYNTAX` | The program of the recipe does not parse; the message names the recipe and its file. | Correct the program and save it with `mode: overwrite`. |
+| `E_UNKNOWN_COMMAND` | The program of the recipe names a command that the catalog does not have; the other binding errors are reported in the same way, with the recipe and its file. | Correct the program and save it with `mode: overwrite`. |
 
 ## Related
 
