@@ -67,8 +67,13 @@ Wyłączne utworzenie znacznika `pending/<N>` rozstrzyga, kto jest właściciele
 numeru. Transakcja, która przegrywa to zajęcie (znacznik lub wpis o tym numerze
 już istnieje), pobiera nowy numer i próbuje ponownie, co najwyżej osiem razy,
 dopóki nie ma jeszcze otwartej żadnej części; dopiero wtedy dziennik jest
-porzucany dla tej operacji, a cel jest oznaczany jako nieodwracalny z
-`journal_error`.
+porzucany dla tej operacji. Poprzednia zawartość jest wtedy zachowywana przez
+kaskadę ścieżek zachowania (inne miejsce na woluminie, katalog stanu, inny
+wolumin, wynik, plik obok wyniku, pamięć) i, gdy przechowuje ją plik, jest
+wskazana przez wpis. Dopiero gdy żadna ścieżka jej nie przyjmuje, cel jest
+oznaczany jako nieodwracalny z `journal_error` lub `no_space_for_copy`, a
+`detail` znacznika zawiera pełny alarm: że operacji nie można cofnąć, dlaczego oraz
+każdą wypróbowaną ścieżkę.
 
 ## 3. Protokół transakcji {#3-transaction-protocol}
 
@@ -293,6 +298,26 @@ Dziennik jest domyślnie nieaktywny na woluminach sieciowych, wymiennych i
 opartych na pamięci oraz na woluminach bez trwałych metadanych; jest aktywny
 na woluminach overlay, gdzie wpisy warstw niższych są zachowywane przez
 kopię.
+
+Niedostępny wolumin zapisany w `volumes.json` (odmontowany zasób, zablokowany
+serwer NFS lub SMB) nigdy nie blokuje uruchomienia. Moduł miejsca odpytuje każdy
+zapisany wolumin w wątku pomocniczym i czeka na wszystkie odpowiedzi nie dłużej
+niż `space.volume_probe_ms` (domyślnie `1500`) łącznie. Wolumin, który nie
+odpowiada w tym czasie albo odpowiada błędem, jest pomijany do końca sesji z
+jedną zwięzłą notatką, a nie błędem; pozostałe woluminy działają jak zwykle.
+Operacja, której cel leży na pominiętym woluminie, kończy się błędem `E_TIMEOUT`
+(brak odpowiedzi) lub `E_IO` (błąd), problemem `volume_unavailable` i wskazówką, aby
+zamontować wolumin lub sprawdzić zasób. Wolumin pozostaje w `volumes.json`; jest
+odpytywany ponownie przy następnym uruchomieniu i po minucie. Na uruchomienie
+samego modułu czeka się co najwyżej czterokrotność tego limitu; uruchomienie, które
+trwa dłużej, jest zgłaszane jako problem dziennika, a dopuszczenie uznaje usługę
+za wyłączoną do jego zakończenia. Odzyskiwanie i każdy inny odczyt katalogów
+dziennika konta pomijają pominięty wolumin, więc nie czekają na niego. Program,
+który zmienia zapisaną w nim ścieżkę leżącą na pominiętym woluminie, kończy się
+niepowodzeniem przed uruchomieniem z problemem `volume_unavailable`; ścieżka na
+dostępnym woluminie nigdy nie jest odrzucana z powodu innego woluminu. Pominięte
+woluminy są wymieniane raz na strumieniu błędów pierwszego wywołania procesu
+(także przy szczegółowości `quiet`) oraz przez `nurt doctor`.
 
 ## 8. Cofnięcie i ponowienie {#8-undo-and-redo}
 

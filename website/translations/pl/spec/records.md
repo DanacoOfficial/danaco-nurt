@@ -119,6 +119,8 @@ Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `
 | [`git_ref_update`](#git_ref_update) | Aktualizacja referencji przez transfer. |
 | [`git_conflict`](#git_conflict) | Konflikt pozostawiony przez scalenie. |
 | [`git_trash_entry`](#git_trash_entry) | Zachowana kopia usuniętej gałęzi lub odrzuconego wpisu schowka. |
+| [`check_run`](#check_run) | Werdykt kontroli projektu. |
+| [`check_step`](#check_step) | Jeden krok kontroli projektu. |
 | `map` | Rekord pól obliczanych lub zdefiniowanych w źródle, bez ustalonego rodzaju, na przykład wynik `select` z polami obliczanymi. |
 
 ### entry {#entry}
@@ -515,6 +517,9 @@ Wynik zakończonego uruchomienia programu.
 | `job` | text | nie | Identyfikator zadania, gdy uruchomienie było kontynuowane w tle. |
 | `diagnostics` | object [`ExecDiagnostics`](#execdiagnostics) | nie | Błędy i ostrzeżenia rozpoznanego narzędzia. |
 | `digest` | text | nie | Jeden wiersz o udanym uruchomieniu: kod wyjścia, czas, wiersze i bajty. |
+| `attempts` | int | nie | Liczba prób, gdy `retry` dopuściło więcej niż jedną. |
+| `retried` | list<text> | nie | Przyczyna każdej powtórzonej próby, po kolei: nazwa dopasowanej reguły `nurt-transient-rules/1` albo `exit N` dla `retry_codes`. |
+| `retry_of` | text | nie | Zadanie, które to uruchomienie powtarza, dla uruchomienia rozpoczętego przez `retry`. |
 
 ### job {#job}
 
@@ -537,6 +542,7 @@ Zadanie w tle.
 | `killed_by` | enum(timeout\|idle\|limit\|stop\|cancel) | nie | Kto zakończył proces. |
 | `finished` | instant | nie | Czas zakończenia. |
 | `progress` | object [`Progress`](#progress) | nie | Ostatni postęp. |
+| `progress_line` | text | nie | Postęp działającego zadania weryfikacji jako jeden wiersz z czasami, na przykład `running · 41/118 tests · elapsed 12s · est. 30s`; nieobecny dla innych zadań i po zakończeniu. |
 | `stdout` | text | nie | Standardowe wyjście, gdy zażądano. |
 | `stderr` | text | nie | Standardowe wyjście błędów, gdy zażądano. |
 | `stdout_bytes` | int | nie | Bajty standardowego wyjścia. |
@@ -552,6 +558,10 @@ Zadanie w tle.
 | `changes` | list<record [`change`](#change)> | nie | Zmienione pliki, po zakończeniu. |
 | `session` | text | nie | Sesja, która uruchomiła zadanie. |
 | `suspended_total` | duration | nie | Łączny czas zawieszenia. |
+| `diagnostics` | object [`ExecDiagnostics`](#execdiagnostics) | nie | Błędy i ostrzeżenia rozpoznanego narzędzia, po zakończeniu. |
+| `digest` | text | nie | Jeden wiersz o udanym uruchomieniu: kod wyjścia, czas, wiersze i bajty. |
+| `attempts` | int | nie | Liczba prób, gdy `retry` dopuściło więcej niż jedną. |
+| `retried` | list<text> | nie | Przyczyna każdej powtórzonej próby, po kolei. |
 
 ### process {#process}
 
@@ -1422,6 +1432,9 @@ Werdykt analizy.
 | `fingerprint` | text | nie | Odcisk stanu kodu. |
 | `duplication_percent` | number | nie | Udział zduplikowanych wierszy w analizowanych plikach, w procentach. |
 | `op` | int | nie | Operacja dziennika dla analizy. |
+| `status` | enum(passed\|failed\|incomplete) | nie | Werdykt w trzech stanach; `passed` ma wartość prawda tylko dla `passed`. |
+| `not_run` | list<text> | nie | Kontrole, które nie zostały uruchomione, każda w postaci `check: reason`. |
+| `hint` | text | nie | Co zrobić, aby kontrole, które nie zostały uruchomione, mogły zostać uruchomione. |
 
 ### analyze_tool {#analyzetool}
 
@@ -1534,6 +1547,50 @@ Zachowana kopia usuniętej gałęzi lub odrzuconego wpisu schowka.
 | `time` | instant | tak | Czas usunięcia. |
 | `subject` | text | nie | Pierwszy wiersz komunikatu commitu. |
 
+### check_run {#checkrun}
+
+Werdykt kontroli projektu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `id` | text | tak | Identyfikator, na przykład `ck-4`. |
+| `passed` | bool | tak | Każdy zaplanowany krok został wykonany i żaden nie zawiódł ani nie zakończył się błędem. |
+| `project` | text | tak | Rodzaj projektu, dla którego zaplanowano kroki, na przykład `cargo`. |
+| `cwd` | path | tak | Katalog projektu. |
+| `steps` | list<object [`CheckStepSummary`](#checkstepsummary)> | tak | Wynik każdego zaplanowanego kroku, po kolei. |
+| `started` | instant | tak | Czas rozpoczęcia. |
+| `duration` | duration | tak | Czas, który upłynął. |
+| `failed_step` | text | nie | Pierwszy krok, który zawiódł lub zakończył się błędem. |
+| `first` | list<text> | nie | Diagnostyki tego kroku jako `file:line:column code message`, tyle, ile dopuszcza `failures`. |
+| `more` | int | nie | Diagnostyki tego kroku, których nie wymieniono w `first`. |
+| `rerun` | text | nie | Program, który uruchamia ponownie tylko nieudany krok. |
+| `baseline` | text | nie | Wcześniejsza kontrola, z którą porównano diagnostyki. |
+| `op` | int | nie | Operacja dziennika dla kontroli. |
+| `status` | enum(passed\|failed\|incomplete) | nie | Werdykt w trzech stanach; `passed` ma wartość prawda tylko dla `passed`. |
+| `not_run` | list<text> | nie | Kroki, które nie zostały wykonane, każdy w postaci `step: reason`. |
+| `hint` | text | nie | Co zrobić, aby kroki, które nie zostały wykonane, mogły zostać wykonane. |
+
+### check_step {#checkstep}
+
+Jeden krok kontroli projektu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `run` | text | tak | Kontrola, do której należy krok, na przykład `ck-4`. |
+| `name` | text | tak | Krok, na przykład `build`. |
+| `status` | enum(passed\|failed\|skipped\|error) | tak | Wynik. |
+| `passed` | bool | tak | Krok został wykonany i zakończył się powodzeniem: prawda tylko wtedy, gdy jego stan to `passed`. |
+| `duration` | duration | tak | Czas, który upłynął. |
+| `errors` | int | tak | Znalezione błędy. |
+| `warnings` | int | tak | Znalezione ostrzeżenia. |
+| `new` | int | nie | Diagnostyki, których poprzednia kontrola nie zgłosiła. |
+| `fixed` | int | nie | Diagnostyki poprzedniej kontroli, które znikły. |
+| `detail` | text | nie | Liczniki kroku słowami, na przykład `118 passed`. |
+| `reason` | text | nie | Dlaczego krok pominięto lub nie można go było wykonać. |
+| `first` | list<text> | nie | Pierwsze diagnostyki jako `file:line:column code message`. |
+| `command` | list<text> | nie | Polecenie kroku. |
+| `output_file` | path | nie | Plik z pełnym wyjściem kroku. |
+
 ## Obiekty zagnieżdżone {#nested-objects}
 
 ### ContentImage {#contentimage}
@@ -1621,7 +1678,13 @@ Postęp uruchomienia.
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
 | `percent` | number | nie | Wartość procentowa, gdy wyjście ją pokazuje. |
-| `line` | text | tak | Ostatni wiersz postępu. |
+| `line` | text | tak | Ostatni wiersz postępu. Dla polecenia weryfikacji (`test.run`, `analyze.check`, `analyze.format`, `project.check`) wiersz zawiera liczniki bez czasów, na przykład `41/118 tests`, aby nie starzał się, gdy zadanie działa. |
+| `done` | int | nie | Zakończone jednostki (testy, kontrole lub kroki), dla polecenia weryfikacji. |
+| `total` | int | nie | Wszystkie jednostki, gdy są znane. |
+| `passed` | int | nie | Testy zakończone powodzeniem, dla przebiegu testowego. |
+| `failed` | int | nie | Testy zakończone niepowodzeniem, dla przebiegu testowego. |
+| `estimate` | duration | nie | Szacowany całkowity czas uruchomienia, z historii wcześniejszych uruchomień. |
+| `begun` | instant | nie | Początek całego polecenia, gdy program zadania jest jego jednym krokiem (`project.check`); pokazany czas, który upłynął, liczy się od niego, a nie od początku zadania. |
 
 ### Batch {#batch}
 
@@ -1669,6 +1732,23 @@ Jedna kontrola analizy.
 | `status` | enum(ok\|failed\|skipped\|missing) | tak | Wynik. |
 | `findings` | int | nie | Liczba ustaleń. |
 | `duration` | duration | nie | Czas, który upłynął. |
+
+### CheckStepSummary {#checkstepsummary}
+
+Wynik jednego kroku w werdykcie kontroli projektu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `name` | text | tak | Krok, na przykład `build`. |
+| `status` | enum(passed\|failed\|skipped\|error) | tak | Wynik. |
+| `duration` | duration | nie | Czas, który upłynął. |
+| `errors` | int | nie | Znalezione błędy. |
+| `warnings` | int | nie | Znalezione ostrzeżenia. |
+| `new` | int | nie | Diagnostyki, których poprzednia kontrola nie zgłosiła. |
+| `fixed` | int | nie | Diagnostyki poprzedniej kontroli, które zniknęły. |
+| `detail` | text | nie | Liczniki kroku słowami, na przykład `118 passed`. |
+| `reason` | text | nie | Dlaczego krok pominięto lub nie można go było wykonać. |
+| `output_file` | path | nie | Plik z pełnym wyjściem kroku. |
 
 ### Trigger {#trigger}
 

@@ -159,7 +159,7 @@ kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 | Status | Znaczenie | Reguły |
 |---|---|---|
 | `ok` | program zakończył się; program zmieniający zastosował swój skutek | może nieść `error` dla sprawdzenia, które zawiodło po zastosowaniu skutku; skutek pozostaje |
-| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono | brak `op` |
+| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także zmiana, która osiąga `scope.approve_targets` lub `scope.approve_bytes` bez zatwierdzenia i zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op` |
 | `running` | program uruchomiony w tle nadal działa | wymagane `job` |
 | `partial` | skutek zastosowano do części celów, na przykład cofnięcie wpisu zbiorczego, którego zachowana zawartość została częściowo zwolniona dla miejsca na dysku | wymagane `op`; `irreversible` lub `error` wymienia resztę |
 | `rolled_back` | skutek zastosowano i cofnięto, ponieważ późniejsze sprawdzenie zawiodło | wymagane `error` (`E_ROLLED_BACK` z `cause`) |
@@ -223,7 +223,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `size_shrunk` | warning | report | rozmiar zmalał o `shrink_ratio` (50%, pliki od 1 KiB) lub więcej |
 | `many_per_file` | notice | report | `per_file_repl` (100) lub więcej zamian w jednym pliku |
 | `target_count_high` | notice | report | `targets_high` (500) lub więcej celów |
-| `nothing_matched` | notice | report | etap zmieniający nie otrzymał celów; nigdy dla `run`, które nie ma celów do wyboru |
+| `nothing_matched` | notice | report | etap zmieniający, który wybiera cele (ścieżki lub rekordy), nie otrzymał żadnego; nigdy dla `run`, które nie ma celów do wyboru, i nigdy dla polecenia, którego skutek nie jest wyborem, takiego jak `suspend`, `stop`, `journal.purge` lub `git.fetch` |
 | `unchanged` | info | command | zapis dał identyczną zawartość |
 | `binary_target` | warning | command | zmieniono plik binarny |
 | `binary_skipped` | notice | command | pominięto pliki binarne (`count`) |
@@ -398,6 +398,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `diff` | `none`, `stat` lub `unified`, `unified` | postać różnic |
 | `diff_context` | int, `3` | wiersze kontekstu różnic |
 | `max_chars` | int, `0` | największa liczba znaków jednego pola tekstowego; `0` oznacza brak limitu; skrócone pola są oznaczane `truncated: true` |
+| `budget_chars` | int, `0` | największa liczba znaków wyrenderowanego tekstu odpowiedzi; `0` oznacza brak limitu. Dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się wierszem `[cut to N of M chars; full: <file>; more: next]`, który wskazuje plik z pełnym wynikiem (`result_file` albo plik wyjścia uruchomienia lub zadania) albo, gdy go nie ma, radzi podnieść budżet; format `json` nigdy nie jest obcinany |
 | `save_to` | ścieżka bezwzględna | plik, który otrzymuje pełny wynik; raport podaje `result_file` |
 | `timeout` | czas trwania, `120s` | limit czasu całego programu, na przykład `250ms`, `30s`, `5m`, `1h30m` lub `7d` |
 | `session` | tekst | identyfikator sesji zapisywany w dzienniku |
