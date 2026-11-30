@@ -48,7 +48,11 @@ impl Engine {
         }
         let candidate = error.candidates[0].program.as_str();
         let corrections = self.case_corrections(text, candidate, variant, &config)?;
-        let mut compiled = self.inner.frontend.compile(candidate, variant, &config).ok()?;
+        let mut compiled = self
+            .inner
+            .frontend
+            .compile(candidate, variant, &config)
+            .ok()?;
         if !compiled.corrections.is_empty() {
             return None;
         }
