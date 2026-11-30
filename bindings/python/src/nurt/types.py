@@ -433,6 +433,7 @@ NotableCode = Literal[
     "limit_reached",
     "interactive_program",
     "opaque_script",
+    "low_space",
 ]
 
 
@@ -547,6 +548,7 @@ ErrorCode = Literal[
     "E_CANCELLED",
     "E_LIMIT",
     "E_CONFIRM",
+    "E_APPROVAL_REQUIRED",
     "E_STAGE_FAILED",
     "E_ROLLED_BACK",
     "E_ROLLBACK_FAILED",
@@ -767,6 +769,7 @@ _ReportRequired = TypedDict(
 _ReportOptional = TypedDict(
     "_ReportOptional",
     {
+        "verdict": Literal["OK", "ERROR", "DECISION"],
         "op": int,
         "elevated": Any,
         "backend": Literal["self", "broker", "sudo", "doas", "run0"],
@@ -814,6 +817,7 @@ _RequestOptionsOptional = TypedDict(
     "_RequestOptionsOptional",
     {
         "preview": bool,
+        "approve": bool,
         "base": str,
         "limit": int,
         "fields": List[str],
@@ -907,6 +911,7 @@ class ResponseData(_ResponseDataRequired, _ResponseDataOptional):
 
 REQUEST_OPTIONS: Tuple[str, ...] = (
     "preview",
+    "approve",
     "base",
     "limit",
     "fields",

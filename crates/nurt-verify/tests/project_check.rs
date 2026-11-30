@@ -231,10 +231,12 @@ fn a_step_whose_program_is_not_installed_is_skipped_with_the_reason() {
     let ctx = workspace.context();
     let (output, _) = apply(&ctx, "project.check", &check_args(&workspace, &[])).unwrap();
     let header = output.header.unwrap();
-    assert_eq!(flag(&header, "passed"), Some(true));
+    assert_eq!(flag(&header, "passed"), Some(false));
+    assert_eq!(field(&header, "status"), Some("incomplete"));
     let build = step(&output.records, "build");
     assert_eq!(field(build, "status"), Some("skipped"));
     assert_eq!(field(build, "reason"), Some("tool_missing"));
+    assert_eq!(flag(build, "passed"), Some(false));
     assert_eq!(
         field(step(&output.records, "test"), "status"),
         Some("skipped")

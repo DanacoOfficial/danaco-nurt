@@ -105,6 +105,17 @@ fn rerun_names(request: &PlanRequest<'_>) -> (Vec<String>, bool) {
     (names, skipped)
 }
 
+/// Outcome of a test when `line` is a result line of the test harness; the
+/// line of a test that is still running is not one.
+pub(crate) fn line_status(line: &str) -> Option<TestStatus> {
+    let captures = RESULT_LINE.as_ref()?.captures(line)?;
+    Some(match &captures[2] {
+        "ok" => TestStatus::Passed,
+        "FAILED" => TestStatus::Failed,
+        _ => TestStatus::Skipped,
+    })
+}
+
 /// Reads the text output of the test harness.
 pub(crate) fn parse(input: &ParseInput<'_>) -> Result<Vec<TestResult>, ParseError> {
     let (Some(result_line), Some(block_start)) = (RESULT_LINE.as_ref(), BLOCK_START.as_ref())

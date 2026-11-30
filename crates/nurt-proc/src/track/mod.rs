@@ -53,6 +53,7 @@ mod journal;
 mod preimage;
 mod prepared;
 mod scan;
+mod sessions;
 mod watch_events;
 
 #[cfg(test)]
@@ -265,6 +266,7 @@ impl Tracker {
             deadline,
             foreign: scanned.foreign,
             skipped: None,
+            journal_mark: sessions::journal_mark(ctx),
         };
         Ok(Prepared {
             state,

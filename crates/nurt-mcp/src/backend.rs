@@ -39,6 +39,14 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// Whether the server announces the start and the end of the jobs of a
+    /// session to that session, also after the call that started the job has
+    /// ended (the setting `mcp.notify_jobs`); `false` unless the backend
+    /// says otherwise.
+    fn notify_jobs(&self) -> bool {
+        false
+    }
+
     /// Runs a request and returns the response.
     ///
     /// Progress, output of launched programs and log messages are emitted to

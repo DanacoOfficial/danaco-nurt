@@ -30,11 +30,25 @@ record whose `cells` are the named groups of the match, as text; a group that
 does not take part in the match is `null`. Groups are named with
 `(?<name>…)`. The row keeps the `path` of its input record.
 
+The named groups are addressed directly in the stages that follow:
+`group level`, `select level message` and `filter level == "ERROR"` read the
+cell `level`, and the written form `cells.level` keeps working. When a row has
+a field and a cell of the same name, the field has precedence; the fields of
+a row are `path`, `no` and `table`. A name that is neither a field nor a cell
+fails with `E_UNKNOWN_FIELD`, and the error lists the fields together with the
+cells.
+
 | Input | Text | Rows |
 |---|---|---|
 | `line` | `text` | one row for the first match, numbered by the line |
 | `match` | `line`, the whole line of the match | one row for the first match, numbered by the line |
-| `content` | `text` | one row per match, numbered by the line where the match starts |
+| `content` | `text`, read line by line | one row for the first match of each line, numbered by the line |
+
+A `content` record, which `read` gives, is processed exactly as the `line`
+records of `lines` are: a pattern is matched against one line at a time, so
+`read "/home/user/app.log" |> parse …` and `lines "/home/user/app.log" |> parse …`
+give the same rows. When the `content` record holds a range of lines, the
+numbering starts at the start of the range.
 
 Records the pattern does not match give no row. The stage is lazy and keeps
 the header of the stream.
@@ -66,6 +80,18 @@ Split log lines into a level and a message:
 
 ```nurt example
 lines "/home/user/app.log" |> parse /(?<level>[A-Z]+) (?<message>.*)/
+```
+
+Count the log lines of each level; `level` is a named group of the pattern:
+
+```nurt example
+read "/home/user/app.log" |> parse /^(?<level>[A-Z]+) (?<message>.*)$/ |> group level
+```
+
+Keep the messages of the lines with the level `ERROR`:
+
+```nurt example
+lines "/home/user/app.log" |> parse /(?<level>[A-Z]+) (?<message>.*)/ |> filter level == "ERROR" |> select level message
 ```
 
 Read the settings of an environment file:

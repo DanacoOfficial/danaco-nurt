@@ -4837,6 +4837,26 @@
           },
           "description": "Directories watched for changes."
         },
+        "changes_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangesScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the list of changes holds; absent when changes are not\ndetected."
+        },
+        "other_sessions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of changes left out of the list because the journal holds\nthem as operations of other sessions made while the program ran."
+        },
         "launcher": {
           "anyOf": [
             {
@@ -5166,6 +5186,21 @@
       ],
       "description": "How file changes of a run are detected."
     },
+    "ChangesScope": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "directory",
+          "description": "Changes observed in the watched directories while the program ran."
+        },
+        {
+          "type": "string",
+          "const": "shared",
+          "description": "As `directory`, in a directory shared with other processes, such\nas the temporary directory of the system, or one in which other\nsessions made changes meanwhile; the list may hold changes of\nother processes."
+        }
+      ],
+      "description": "What the list of changes of a run holds. The tracker watches\ndirectories, not the process: the list is what was observed in the\nwatched directories while the program ran."
+    },
     "Launcher": {
       "oneOf": [
         {
@@ -5368,7 +5403,65 @@
         },
         "line": {
           "type": "string",
-          "description": "Last progress line."
+          "description": "Last progress line. For a verification command (`test.run`,\n`analyze.check`, `analyze.format`, `project.check`) the line holds\nthe counts without times, for example `41/118 tests`, so that it\ndoes not age while the job runs."
+        },
+        "done": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Units finished (tests, checks or steps), for a verification command."
+        },
+        "total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Units in all, when known."
+        },
+        "passed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Tests that passed, for a test run."
+        },
+        "failed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Tests that failed, for a test run."
+        },
+        "estimate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Estimated total time of the run, from the history of earlier runs."
+        },
+        "begun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Start of the whole command when the program of the job is one step\nof it (`project.check`); the elapsed time shown with the line\ncounts from it, not from the start of the job."
         }
       },
       "required": [
@@ -5641,6 +5734,13 @@
             }
           ],
           "description": "Last progress."
+        },
+        "progress_line": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Progress of a running verification job as one line with its times,\nfor example `running · 41/118 tests · elapsed 12s · est. 30s`;\nabsent for other jobs and after the end."
         },
         "stdout": {
           "type": [
@@ -10482,6 +10582,34 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Journal operation of the analysis."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verdict in three states; `passed` is true only for `passed`."
+        },
+        "not_run": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Checks that did not run, each as `check: reason`."
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to do so that the checks that did not run can run."
         }
       },
       "required": [
@@ -10568,6 +10696,26 @@
         }
       ],
       "description": "Outcome of one check of an analysis."
+    },
+    "VerdictStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "passed",
+          "description": "Every requested check ran and found nothing that fails it."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "A check that ran found something that fails it."
+        },
+        {
+          "type": "string",
+          "const": "incomplete",
+          "description": "A requested check did not run, so nothing is known about it; the\nverdict is not `passed`."
+        }
+      ],
+      "description": "Verdict of an analysis or of a project check."
     },
     "GitEffect": {
       "type": "object",
@@ -12739,6 +12887,34 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Journal operation of the check."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verdict in three states; `passed` is true only for `passed`."
+        },
+        "not_run": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Steps that did not run, each as `step: reason`."
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to do so that the steps that did not run can run."
         }
       },
       "required": [
@@ -13416,6 +13592,11 @@
           "type": "string",
           "const": "E_CONFIRM",
           "description": "A permanent removal needs the confirmation of its preview: the call\ncarried no `confirm`, or the token does not match the targets any more\nbecause the set of entries changed; nothing was removed. `fix` holds\nthe call with the current token."
+        },
+        {
+          "type": "string",
+          "const": "E_APPROVAL_REQUIRED",
+          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`)."
         },
         {
           "type": "string",

@@ -25,7 +25,7 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::envelope::Privilege;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::kinds::Category;
+use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamSpec, ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
 
@@ -63,6 +63,22 @@ const LITERAL_MODE: &str = "literal";
 
 /// Mode of a regular expression pattern.
 const REGEX_MODE: &str = "regex";
+
+/// Options of the call (parameters of the request) that a program cannot
+/// carry as parameters of a command.
+const CALL_OPTIONS: [&str; 11] = [
+    "limit",
+    "max_chars",
+    "save_to",
+    "cursor",
+    "format",
+    "verbosity",
+    "diff",
+    "diff_context",
+    "language",
+    "base",
+    "accept",
+];
 
 /// Largest length of a chain of parameters whose default is another
 /// parameter.
@@ -289,8 +305,12 @@ impl<'a> Binder<'a> {
             match arg.name.as_deref() {
                 None => positional.push((index, arg)),
                 Some(name) => {
-                    assign_named(stage, spec, accepted, (index, arg), name, &mut written)
-                        .map_err(|error| self.with_call_option_fix(error, name))?;
+                    assign_named(stage, spec, accepted, (index, arg), name, &mut written).map_err(
+                        |error| {
+                            let error = self.with_call_option_fix(error, name);
+                            self.call_option_error(error, spec, name, arg)
+                        },
+                    )?;
                 }
             }
         }
@@ -527,6 +547,7 @@ impl<'a> Binder<'a> {
         } else {
             format!("write `{}:`", param.name)
         };
+        let values = param.ty.enum_values();
         let mut error = BindError::new(
             ErrorCode::MissingParam,
             format!(
@@ -535,14 +556,62 @@ impl<'a> Binder<'a> {
             ),
         )
         .at(stage.span)
-        .expected(std::slice::from_ref(&param.name))
         .help(spec.name.clone());
-        for value in param.ty.enum_values().into_iter().take(EXPECTED_LIMIT) {
-            if let Some(program) = self.program_with(&param.name, value) {
-                error = error.fix(program);
-            }
+        let Some(safest) = safest_value(spec, &values) else {
+            return error.expected(std::slice::from_ref(&param.name));
+        };
+        let others: Vec<String> = values
+            .iter()
+            .filter(|value| **value != safest)
+            .take(EXPECTED_LIMIT)
+            .map(|value| (*value).to_owned())
+            .collect();
+        error = error.expected(&others);
+        if let Some(program) = self.program_with(&param.name, safest) {
+            error = error.fix(program);
         }
         error
+    }
+
+    /// Turns the refusal of a parameter that is an option of the call (a
+    /// parameter of the request such as `limit` or `save_to`) into an error
+    /// that says so, with the program without the argument as `fix` and the
+    /// name of the option in `details.call_option`. Any other error is
+    /// returned unchanged.
+    fn call_option_error(
+        &self,
+        error: BindError,
+        spec: &StageSpec,
+        name: &str,
+        arg: &Arg,
+    ) -> BindError {
+        if error.code() != ErrorCode::UnknownParam
+            || !CALL_OPTIONS.contains(&name)
+            || spec.param(name).is_some()
+        {
+            return error;
+        }
+        if name == CALL_LIMIT {
+            // The message and the program of `limit` come from
+            // `with_call_option_fix`; the name of the option is added here.
+            return error.detail("call_option", serde_json::Value::from(name));
+        }
+        let mut refused = BindError::new(
+            ErrorCode::UnknownParam,
+            format!(
+                "`{name}` is an option of the call, not a parameter of `{}`; give it to the call and remove it from the program",
+                spec.name
+            ),
+        )
+        .at(arg.span)
+        .found(name.to_owned())
+        .expected(&expected_names(&error))
+        .detail("call_option", serde_json::Value::from(name))
+        .help(spec.name.clone());
+        if let Some(program) = self.program_without_arg(arg.span) {
+            refused = refused.fix(program);
+        }
+        refused
     }
 }
 
@@ -941,6 +1010,73 @@ fn missing_group(stage: &Stage, spec: &StageSpec, group: &str, members: &[&str])
     .help(spec.name.clone())
 }
 
+/// Words that mark an enumeration value as one that destroys or replaces
+/// data; such a value is never the one a `fix` proposes while another exists.
+const DESTRUCTIVE_WORDS: [&str; 14] = [
+    "delete",
+    "remove",
+    "overwrite",
+    "replace",
+    "force",
+    "hard",
+    "yes",
+    "purge",
+    "reset",
+    "wipe",
+    "kill",
+    "destroy",
+    "drop",
+    "erase",
+];
+
+/// The value of an enumeration that a `fix` proposes: the one that changes
+/// nothing, or else the one that is least destructive.
+///
+/// The order is the risk that the catalog declares for the value (an entry of
+/// `effects` for the value, or the effect and reversibility of the command),
+/// then whether the value names a destructive operation, then the order of
+/// the values in the catalog.
+fn safest_value<'v>(spec: &StageSpec, values: &[&'v str]) -> Option<&'v str> {
+    values.iter().copied().min_by_key(|value| {
+        let destructive = DESTRUCTIVE_WORDS.iter().any(|word| value.contains(word));
+        (value_risk(spec, value), destructive)
+    })
+}
+
+/// Risk of an action of a command, from 0 for one that only reads to 3 for
+/// one that cannot be undone.
+fn value_risk(spec: &StageSpec, value: &str) -> u8 {
+    let (effect, reversibility) = spec
+        .effects
+        .iter()
+        .find(|action| action.action == value)
+        .map_or((spec.effect, spec.reversibility), |action| {
+            (action.effect, action.reversibility)
+        });
+    match (effect, reversibility) {
+        (EffectKind::Read, _) | (_, Reversibility::Read) => 0,
+        (_, Reversibility::Reversible) => 1,
+        (_, Reversibility::ReversibleIfPreserved) => 2,
+        _ => 3,
+    }
+}
+
+/// Names listed in `expected` of an error, when it lists names.
+fn expected_names(error: &BindError) -> Vec<String> {
+    error
+        .error()
+        .expected
+        .as_ref()
+        .and_then(serde_json::Value::as_array)
+        .map(|names| {
+            names
+                .iter()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn given_twice(spec: &StageSpec, name: &str, arg: &Arg) -> BindError {
     BindError::new(
         ErrorCode::Arity,
@@ -988,10 +1124,10 @@ fn unknown_param(spec: &StageSpec, accepted: &Accepted<'_>, name: &str, arg: &Ar
         format!("`{}` has no parameter `{name}`", spec.name)
     };
     BindError::new(ErrorCode::UnknownParam, message)
-    .at(arg.span)
-    .found(name.to_owned())
-    .expected(&accepted.nearest(name))
-    .help(spec.name.clone())
+        .at(arg.span)
+        .found(name.to_owned())
+        .expected(&accepted.nearest(name))
+        .help(spec.name.clone())
 }
 
 fn too_many(

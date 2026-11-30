@@ -27,7 +27,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{CheckStepStatus, Job};
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Record, RecordKind, Value};
-use nurt_proc::{JobFinisher, ToolResult};
+use nurt_proc::{JobFinisher, ToolProgress, ToolResult};
 
 use super::diag::compare;
 use super::plan::Action;
@@ -35,6 +35,7 @@ use super::result::{REASON_AFTER_FAILURE, StepResult, Verdict, conclude};
 use super::spec::{CheckSpec, envelope_of, is_check};
 use super::steps::{Ran, command_result, finished_test_result, run_step, time_left};
 use crate::iface::{EntryKind, StoredEntry, verify_store};
+use crate::progress::check as check_progress;
 
 /// Checks of the same directory that are searched for an earlier check.
 const HISTORY_DEPTH: usize = 20;
@@ -83,6 +84,7 @@ pub(crate) fn run_from(
             continue;
         }
         let left = time_left(wait, ctx.clock().monotonic().saturating_sub(began));
+        check_progress::announce(ctx, spec, index);
         match run_step(ctx, spec, index, left)? {
             Ran::Done(result) => spec.done.push(*result),
             Ran::Pending(job) => return Ok(Progress::Pending(job)),
@@ -193,6 +195,10 @@ pub(crate) fn finalize(ctx: &ExecCtx, spec: &CheckSpec) -> Result<Verdict> {
     }
     let verdict = conclude(spec, &results);
     save(ctx, spec, &results, &verdict)?;
+    if verdict.header.passed {
+        let took = u64::try_from(verdict.header.duration.as_millis()).unwrap_or(0);
+        check_progress::record(ctx, spec, Duration::from_millis(took));
+    }
     Ok(verdict)
 }
 
@@ -251,6 +257,21 @@ struct CheckAware {
 }
 
 impl JobFinisher for CheckAware {
+    fn progress(
+        &self,
+        ctx: &ExecCtx,
+        data: Option<&serde_json::Value>,
+    ) -> Option<Box<dyn ToolProgress>> {
+        let Some(envelope) = envelope_of(data) else {
+            return self.other.progress(ctx, data);
+        };
+        let tests = envelope
+            .test
+            .as_ref()
+            .and_then(|data| crate::stage::test::reader_of(ctx, data));
+        Some(check_progress::reader(ctx, &envelope, tests))
+    }
+
     fn finish(
         &self,
         ctx: &ExecCtx,
@@ -382,7 +403,15 @@ mod tests {
         let ctx = ctx(state.path());
         let data = spec(true, project.path()).envelope(0, None);
         let header = finish_job(&ctx, &ended("", 0), Some(&data)).unwrap();
-        assert_eq!(header.get("passed").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            header.get("passed").and_then(Value::as_bool),
+            Some(false),
+            "the step whose program is missing did not run"
+        );
+        assert_eq!(
+            header.get("status").and_then(Value::as_str),
+            Some("incomplete")
+        );
         let statuses = statuses(&header);
         assert_eq!(statuses[0].1, "passed");
         assert_eq!(statuses[1], ("lint".to_owned(), "skipped".to_owned()));

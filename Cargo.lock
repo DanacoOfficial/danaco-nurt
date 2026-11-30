@@ -5350,6 +5350,7 @@ dependencies = [
  "nurt-catalog",
  "nurt-contracts",
  "nurt-plan",
+ "nurt-report",
  "nurt-testkit",
  "nurt-types",
  "rayon",

@@ -192,7 +192,7 @@ fn the_selection_and_the_limits_reach_the_run_host() {
         (
             Some("warn"),
             2,
-            true,
+            crate::iface::DedupeMode::Identical,
             true,
             Some("(\\d+)%"),
             ["passed".to_owned()].as_slice(),
@@ -305,7 +305,7 @@ fn rejects_values_the_stage_cannot_use() {
         ("max_cpu", text("1s"), ErrorCode::Type),
         ("max_memory", Value::Int(1_024), ErrorCode::Type),
         ("merge_stderr", text("yes"), ErrorCode::Type),
-        ("dedupe", text("no"), ErrorCode::Type),
+        ("dedupe", Value::Int(2), ErrorCode::Type),
         ("batch", text("2"), ErrorCode::Type),
         ("parallel", Value::Int(0), ErrorCode::InvalidValue),
         ("head", Value::Int(-1), ErrorCode::InvalidValue),
