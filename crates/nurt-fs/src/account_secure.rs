@@ -6,7 +6,7 @@
 // Responsibility:   Creates, reads, moves and removes journal entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Access to journal entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).
@@ -614,6 +614,104 @@ pub(crate) fn list_entries(dir: &OwnedFd) -> io::Result<Vec<(OsString, FileType)
     Ok(entries)
 }
 
+/// Makes sure that the directory `name` of `dir` exists and belongs to the
+/// account: a missing directory is created and given to the account, an
+/// existing one is checked without following a link.
+///
+/// # Errors
+///
+/// Fails with the error of the system call; an existing entry that is not a
+/// directory of the account gives `ENOTDIR`, `ELOOP` or `EPERM`.
+pub(crate) fn ensure_dir_in(
+    owner: &Owner<'_>,
+    dir: &OwnedFd,
+    name: &OsStr,
+    mode: u32,
+) -> io::Result<()> {
+    match create_dir_in(owner, dir, name, mode) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            let existing = open_entry(dir, name, libc::O_RDONLY | libc::O_DIRECTORY)?;
+            verify_directory(&existing, owner)
+        }
+        other => other,
+    }
+}
+
+/// Gives every entry below `dir` that the account does not own to the account
+/// and returns how many entries were changed.
+///
+/// The entries are named relative to the descriptor of their directory and
+/// changed with `fchownat(AT_SYMLINK_NOFOLLOW)`, so a link is given away, never
+/// followed; a subdirectory is opened with `O_NOFOLLOW` and a mount point is
+/// not entered. An entry that disappears or is replaced while the tree is
+/// walked is skipped.
+///
+/// # Errors
+///
+/// Fails with the error of the first system call that failed other than a
+/// vanished entry.
+pub(crate) fn hand_over_tree(owner: &Owner<'_>, dir: &OwnedFd) -> io::Result<u64> {
+    hand_over_in(owner, dir, 0)
+}
+
+fn hand_over_in(owner: &Owner<'_>, dir: &OwnedFd, depth: usize) -> io::Result<u64> {
+    if depth >= TREE_DEPTH_MAX {
+        return Err(io::Error::from_raw_os_error(libc::ELOOP));
+    }
+    let mut given = 0;
+    for (name, _) in list_entries(dir)? {
+        let info = match stat_entry(dir, &name) {
+            Ok(info) => info,
+            Err(error) if error.raw_os_error() == Some(libc::ENOENT) => continue,
+            Err(error) => return Err(error),
+        };
+        if info.st_uid != owner.uid || info.st_gid != owner.gid {
+            let text = cstring(&name)?;
+            // SAFETY: `text` is a valid C string and `dir` is an open
+            // descriptor; the entry itself is changed, never what a link
+            // points to.
+            let changed = check(unsafe {
+                libc::fchownat(
+                    dir.as_raw_fd(),
+                    text.as_ptr(),
+                    owner.uid,
+                    owner.gid,
+                    libc::AT_SYMLINK_NOFOLLOW,
+                )
+            });
+            match changed {
+                Ok(_) => given += 1,
+                Err(error) if error.raw_os_error() == Some(libc::ENOENT) => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        if !is_directory(&info) {
+            continue;
+        }
+        let child = match open_entry(dir, &name, libc::O_RDONLY | libc::O_DIRECTORY) {
+            Ok(child) => child,
+            Err(error)
+                if matches!(
+                    error.raw_os_error(),
+                    Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP)
+                ) =>
+            {
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        // SAFETY: an all-zero `stat` is a valid buffer for `fstat` to fill.
+        let mut opened: libc::stat = unsafe { std::mem::zeroed() };
+        // SAFETY: `child` is open and `opened` is a valid buffer.
+        check(unsafe { libc::fstat(child.as_raw_fd(), &raw mut opened) })?;
+        if opened.st_dev != info.st_dev {
+            continue;
+        }
+        given += hand_over_in(owner, &child, depth + 1)?;
+    }
+    Ok(given)
+}
+
 /// Opens the lock file `name` of `dir`, creating it for the account when it
 /// does not exist, and refuses an entry that is not a regular file.
 ///
@@ -711,6 +809,40 @@ mod tests {
         assert_eq!(file_meta.permissions().mode() & 0o777, 0o640);
         assert_eq!((file_meta.uid(), file_meta.gid()), (owner.uid, owner.gid));
         assert_eq!(dir_meta.uid(), owner.uid);
+    }
+
+    #[test]
+    fn a_directory_is_ensured_once_and_a_link_in_its_place_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        let state = root.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        let elsewhere = root.path().join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, state.join("linked")).unwrap();
+        let owner = me(&state);
+        let dir = open_dir(&owner, &state).unwrap();
+        ensure_dir_in(&owner, &dir, OsStr::new("jobs"), 0o700).unwrap();
+        ensure_dir_in(&owner, &dir, OsStr::new("jobs"), 0o700).unwrap();
+        let meta = std::fs::metadata(state.join("jobs")).unwrap();
+        assert_eq!(meta.uid(), owner.uid);
+        assert_eq!(meta.permissions().mode() & 0o777, 0o700);
+        assert!(ensure_dir_in(&owner, &dir, OsStr::new("linked"), 0o700).is_err());
+    }
+
+    #[test]
+    fn handing_over_a_tree_of_the_account_changes_nothing_and_follows_no_link() {
+        let root = tempfile::tempdir().unwrap();
+        let state = root.path().join("state");
+        std::fs::create_dir_all(state.join("results/pages")).unwrap();
+        std::fs::write(state.join("results/pages/one"), b"page").unwrap();
+        let outside = root.path().join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("kept"), b"kept").unwrap();
+        std::os::unix::fs::symlink(&outside, state.join("results/link")).unwrap();
+        let owner = me(&state);
+        let dir = open_dir(&owner, &state).unwrap();
+        assert_eq!(hand_over_tree(&owner, &dir).unwrap(), 0);
+        assert_eq!(std::fs::read(outside.join("kept")).unwrap(), b"kept");
     }
 
     #[test]
