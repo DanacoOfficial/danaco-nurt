@@ -6,7 +6,7 @@
 // Responsibility:   `list`: the entries of a directory, and the listing shared with `find`.
 // Dependencies:     globset, nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-30
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `list`: the entries of a directory, and the listing shared with `find`.
@@ -198,6 +198,7 @@ impl ListParams {
                 names: None,
                 fuzzy: None,
                 skip_directory_root: false,
+                skip_vcs_contents: false,
             },
             sort: self.sort,
         }
@@ -297,6 +298,20 @@ pub(crate) struct Selection {
     pub(crate) fuzzy: Option<FuzzyQuery>,
     /// The root of the walk is not a record when it is a directory.
     pub(crate) skip_directory_root: bool,
+    /// An entry below a version control directory is not a record; the
+    /// directory itself is.
+    pub(crate) skip_vcs_contents: bool,
+}
+
+/// Whether `relative` lies below a version control directory: a directory of
+/// [`walk::VCS_DIRS`] is one of its parents.
+fn inside_vcs(relative: &Path) -> bool {
+    let mut parents = relative.components();
+    parents.next_back();
+    parents.any(|part| {
+        matches!(part, Component::Normal(name)
+            if name.to_str().is_some_and(|name| walk::VCS_DIRS.contains(&name)))
+    })
 }
 
 impl Selection {
@@ -305,6 +320,9 @@ impl Selection {
             && entry.depth == 0
             && entry.effective_kind() == FileKind::Directory
         {
+            return false;
+        }
+        if self.skip_vcs_contents && inside_vcs(&entry.relative) {
             return false;
         }
         let target = if entry.depth == 0 {

@@ -4,7 +4,7 @@ cwd /srv/app   command ["go","test","./..."]   decoded utf-8
 stdout 482 lines 23.1kib · stderr 0 lines
   stdout (full: /home/user/.local/state/nurt/spool/20-stdout.txt)
     ok  	example.com/app	0.412s
-changes (scan; watch /srv/app) · 2 files · +1 ~1
+changes observed in /srv/app while the program ran (scan) · 2 files · +1 ~1
   + /srv/app/.cache/go-test.json  0b → 2.1kib
   ~ /srv/app/go.sum               1.2kib → 1.3kib  a1a1a1a1 → b2b2b2b2
 notable

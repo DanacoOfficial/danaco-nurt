@@ -505,6 +505,11 @@
           ],
           "default": null
         },
+        "warn_below": {
+          "description": "Key `space.warn_below`: free space of the volume of a target below\nwhich a write is reported with the note `low_space`, measured after the\nwrite (size or percentage of capacity). `0` turns the note off.\nDefault `1gib`.",
+          "$ref": "#/$defs/SizeOrPercent",
+          "default": "1gib"
+        },
         "poll_ms": {
           "description": "Key `space.poll_ms`, variable `NURT_SPACE_POLL_MS`: period of free\nspace measurement in milliseconds. Default `250`.",
           "type": "integer",
@@ -566,9 +571,9 @@
       "type": "object",
       "properties": {
         "timeout": {
-          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram. Default `120s`.",
+          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram; `0s` is no limit. Default `0s`.",
           "$ref": "#/$defs/DurationSetting",
-          "default": "2m"
+          "default": "0s"
         },
         "wait": {
           "description": "Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the\nforeground before a program continues in the background. Default `3s`.",
@@ -1742,6 +1747,17 @@
           "const": "auto"
         }
       ]
+    },
+    "McpConfig": {
+      "description": "Section `[mcp]`.",
+      "type": "object",
+      "properties": {
+        "notify_jobs": {
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   },
   "title": "Config",
@@ -1817,6 +1833,7 @@
         "reserve_max": "50gib",
         "soft": null,
         "margin": null,
+        "warn_below": "1gib",
         "poll_ms": 250,
         "poll_fast_ms": 50,
         "heartbeat_ms": 500,
@@ -1831,7 +1848,7 @@
       "description": "Programs started with `run`.",
       "$ref": "#/$defs/RunConfig",
       "default": {
-        "timeout": "2m",
+        "timeout": "0s",
         "wait": "3s",
         "idle_timeout": "1m",
         "kill_grace": "5s",
@@ -2128,6 +2145,13 @@
         "allowed": true,
         "backends": null,
         "group": null
+      }
+    },
+    "mcp": {
+      "description": "Model Context Protocol server.",
+      "$ref": "#/$defs/McpConfig",
+      "default": {
+        "notify_jobs": false
       }
     }
   }
