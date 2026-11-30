@@ -18,11 +18,32 @@ use nurt_contracts::envelope::Language;
 /// Canonical sentence that describes the product.
 pub const TAGLINE: &str = "Command shell and language where every change can be undone";
 
+/// Polish rendering of the canonical sentence that describes the product.
+pub const TAGLINE_PL: &str = "Powłoka poleceń i język, w którym każdą zmianę można cofnąć";
+
+/// Line that opens an answer that is available only in English, in Polish: it
+/// tells the reader that the answer below is in English.
+pub const ENGLISH_ONLY_NOTICE: &str = "Ten temat jest dostępny tylko po angielsku.";
+
 /// First line of the `help` output: the product name, the package version
 /// and the canonical sentence.
 #[must_use]
 pub fn first_line() -> String {
-    let mut chars = TAGLINE.chars();
+    product_line(TAGLINE)
+}
+
+/// First line of the overview in a language: [`first_line`] in English, and
+/// the same line with [`TAGLINE_PL`] in Polish.
+#[must_use]
+pub fn first_line_in(language: Language) -> String {
+    match language {
+        Language::Pl => product_line(TAGLINE_PL),
+        _ => first_line(),
+    }
+}
+
+fn product_line(tagline: &str) -> String {
+    let mut chars = tagline.chars();
     let lowered: String = chars
         .next()
         .map(|first| first.to_lowercase().chain(chars).collect())
@@ -114,10 +135,11 @@ const PROGRAM: Block = Block {
             en: "Arguments: positional first, then `name: value`. Enum values are bare words (order: desc).",
             pl: "Argumenty: najpierw pozycyjne, potem `name: value`. Wartości wyliczeniowe to gołe słowa (order: desc).",
         },
-        Line::same(
-            1,
-            "Expressions (filter, assert, select): record fields, == != < <= > >= ~ (regex) !~ in and or not + - * /, functions lower upper len trim contains(a,b) starts_with(a,b) ends_with(a,b) ago(d) now().",
-        ),
+        Line {
+            priority: 1,
+            en: "Expressions (filter, assert, select): record fields, == != < <= > >= ~ (regex) !~ in and or not + - * /, functions lower upper len trim contains(a,b) starts_with(a,b) ends_with(a,b) ago(d) now().",
+            pl: "Wyrażenia (filter, assert, select): pola rekordu, == != < <= > >= ~ (regex) !~ in and or not + - * /, funkcje lower upper len trim contains(a,b) starts_with(a,b) ends_with(a,b) ago(d) now().",
+        },
     ],
 };
 
@@ -231,10 +253,11 @@ const RECORDS: Block = Block {
     header_en: None,
     header_pl: None,
     programs: false,
-    lines: &[Line::same(
-        2,
-        "RECORDS (fields): entry(path name stem extension parent type size modified created mode owner link_target encoding line_ending binary hash etag) · content(path text lines etag encoding line_ending) · line(path no text) · match(path no column text line groups) · exec(command cwd exit_code signal timed_out stdout stderr changes) · job(id state exit_code elapsed stdout stderr) · operation(id time kind summary state files irreversible)",
-    )],
+    lines: &[Line {
+        priority: 2,
+        en: "RECORDS (fields): entry(path name stem extension parent type size modified created mode owner link_target encoding line_ending binary hash etag) · content(path text lines etag encoding line_ending) · line(path no text) · match(path no column text line groups) · exec(command cwd exit_code signal timed_out stdout stderr changes) · job(id state exit_code elapsed stdout stderr) · operation(id time kind summary state files irreversible)",
+        pl: "REKORDY (pola): entry(path name stem extension parent type size modified created mode owner link_target encoding line_ending binary hash etag) · content(path text lines etag encoding line_ending) · line(path no text) · match(path no column text line groups) · exec(command cwd exit_code signal timed_out stdout stderr changes) · job(id state exit_code elapsed stdout stderr) · operation(id time kind summary state files irreversible)",
+    }],
 };
 
 const CALLS: Block = Block {

@@ -35,13 +35,97 @@ const COMMAND: &str = "git.tag";
 /// Default revision of a new tag.
 const DEFAULT_REVISION: &str = "HEAD";
 
+/// Values of the parameter `action`.
+const LIST: &str = "list";
+const CREATE: &str = "create";
+const DELETE: &str = "delete";
+
 /// Implementation of `git.tag` for the executor.
 ///
-/// Without `name` and `delete` the command runs as a read stage and returns
-/// `git_tag` records; with `name` it creates a tag and returns its
-/// `git_tag` record, with `delete` it returns one `effect` record.
+/// `action: list`, the default, runs as a read stage and returns `git_tag`
+/// records; `action: create` with `name` creates a tag and returns its
+/// `git_tag` record, and `action: delete` with `name` returns one `effect`
+/// record. Without `action`, the previous forms still select the action:
+/// `name` alone creates a tag and `delete` deletes one. Both forms together
+/// are accepted when they mean the same and fail with the problem
+/// `param_conflict` when they differ.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GitTagCommand;
+
+/// Action of a call and the tag it applies to.
+enum Request {
+    List,
+    Create(String),
+    Delete(String),
+}
+
+fn conflict(message: &str) -> Error {
+    Error::new(ErrorCode::Arg, message).with_problem("param_conflict")
+}
+
+fn missing_name(action: &str) -> Error {
+    Error::new(
+        ErrorCode::MissingParam,
+        format!("action: {action} needs the tag it applies to; pass name"),
+    )
+    .with_problem("missing_name")
+}
+
+/// Resolves the action of the call from `action`, `name` and the previous
+/// form `delete`.
+///
+/// # Errors
+///
+/// `E_ARG` with the problem `param_conflict` when the parameters select
+/// different actions or name different tags, and `E_MISSING_PARAM` when
+/// `action` needs a tag and none is given.
+fn request(args: &BoundArgs) -> Result<Request> {
+    let name = args::text(args, "name")?;
+    let delete = args::text(args, "delete")?;
+    let explicit = if args.is_given("action") {
+        args::text(args, "action")?
+    } else {
+        None
+    };
+    match explicit.as_deref() {
+        None => match (name, delete) {
+            (Some(_), Some(_)) => Err(conflict(
+                "name and delete exclude each other; pass one of them per call",
+            )),
+            (Some(name), None) => Ok(Request::Create(name)),
+            (None, Some(delete)) => Ok(Request::Delete(delete)),
+            (None, None) => Ok(Request::List),
+        },
+        Some(LIST) => {
+            if name.is_some() || delete.is_some() {
+                return Err(conflict(
+                    "action: list takes no tag; pass action: create or delete with name",
+                ));
+            }
+            Ok(Request::List)
+        }
+        Some(CREATE) => {
+            if delete.is_some() {
+                return Err(conflict(
+                    "action: create conflicts with delete, the previous form of action: delete; pass one of them",
+                ));
+            }
+            name.map(Request::Create)
+                .ok_or_else(|| missing_name(CREATE))
+        }
+        Some(DELETE) => match (name, delete) {
+            (Some(name), Some(delete)) if name != delete => Err(conflict(
+                "name and delete name different tags; pass one of them",
+            )),
+            (Some(target), _) | (None, Some(target)) => Ok(Request::Delete(target)),
+            (None, None) => Err(missing_name(DELETE)),
+        },
+        Some(other) => Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!("`action` must be list, create or delete, not {other}"),
+        )),
+    }
+}
 
 /// Plan carried from [`EffectStage::plan`] to [`EffectStage::apply`].
 struct Planned {
@@ -77,6 +161,12 @@ impl ReadStage for GitTagCommand {
         if let Some(action) = ["name", "delete"].iter().find(|name| args.is_given(name)) {
             return Err(args::not_a_read(action));
         }
+        if args.is_given("action") {
+            let action = args::text(args, "action")?.unwrap_or_default();
+            if action != LIST {
+                return Err(args::not_a_read(&action));
+            }
+        }
         let repo = open_repo(args, ctx)?;
         let records = list(repo.gix())?.into_iter().map(Record::from).collect();
         Ok(StageOutput::records(RecordStream::from_records(records)))
@@ -90,22 +180,14 @@ impl EffectStage for GitTagCommand {
         _input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
-        let name = args::text(args, "name")?;
-        let delete = args::text(args, "delete")?;
+        let request = request(args)?;
         let repo = open_repo(args, ctx)?;
         let gix = repo.gix();
         let tagger = committer(gix, ctx);
-        let plan = match (name, delete) {
-            (Some(_), Some(_)) => {
-                return Err(Error::new(
-                    ErrorCode::Arg,
-                    "name and delete exclude each other; pass one of them per call",
-                )
-                .with_problem("param_conflict"));
-            }
-            (None, None) => return Err(args::not_an_effect("list")),
-            (None, Some(delete)) => plan_delete(gix, &delete, tagger)?,
-            (Some(name), None) => {
+        let plan = match request {
+            Request::List => return Err(args::not_an_effect(LIST)),
+            Request::Delete(delete) => plan_delete(gix, &delete, tagger)?,
+            Request::Create(name) => {
                 let revision =
                     args::text(args, "revision")?.unwrap_or_else(|| DEFAULT_REVISION.to_owned());
                 let message = args::text(args, "message")?;
@@ -270,6 +352,108 @@ mod tests {
         assert_eq!(error.code, ErrorCode::StageFailed);
         let error = GitTagCommand
             .plan(&args(&repo, &[]), StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::StageFailed);
+    }
+
+    #[test]
+    fn action_selects_create_and_delete_with_name() {
+        let repo = TestRepo::new();
+        repo.commit("first");
+        let created = run(
+            &repo,
+            &args(
+                &repo,
+                &[("action", "create"), ("name", "v1"), ("message", "one")],
+            ),
+        );
+        assert_eq!(
+            GitTag::try_from(created).unwrap().kind,
+            GitTagKind::Annotated
+        );
+        assert!(repo.path("refs/tags/v1").exists());
+        let deleted = run(&repo, &args(&repo, &[("action", "delete"), ("name", "v1")]));
+        let deleted = GitEffect::try_from(deleted).unwrap();
+        assert_eq!(deleted.state, GitEffectState::Completed);
+        assert!(!repo.path("refs/tags/v1").exists());
+    }
+
+    fn resolve(repo: &TestRepo, pairs: &[(&str, &str)]) -> Result<Request> {
+        request(&args(repo, pairs))
+    }
+
+    #[test]
+    fn new_and_previous_forms_of_a_create_resolve_to_the_same_request() {
+        let repo = TestRepo::new();
+        assert!(matches!(resolve(&repo, &[]), Ok(Request::List)));
+        assert!(matches!(
+            resolve(&repo, &[("action", "list")]),
+            Ok(Request::List)
+        ));
+        for pairs in [
+            &[("name", "a")][..],
+            &[("action", "create"), ("name", "a")][..],
+        ] {
+            assert!(matches!(
+                resolve(&repo, pairs),
+                Ok(Request::Create(name)) if name == "a"
+            ));
+        }
+    }
+
+    #[test]
+    fn new_and_previous_forms_of_a_delete_resolve_to_the_same_request() {
+        let repo = TestRepo::new();
+        let resolve = |pairs: &[(&str, &str)]| resolve(&repo, pairs);
+        assert!(matches!(
+            resolve(&[("delete", "a")]),
+            Ok(Request::Delete(name)) if name == "a"
+        ));
+        for pairs in [
+            &[("action", "delete"), ("name", "a")][..],
+            &[("action", "delete"), ("delete", "a")][..],
+            &[("action", "delete"), ("name", "a"), ("delete", "a")][..],
+        ] {
+            assert!(matches!(
+                resolve(pairs),
+                Ok(Request::Delete(name)) if name == "a"
+            ));
+        }
+    }
+
+    #[test]
+    fn contradicting_forms_are_a_conflict() {
+        let repo = TestRepo::new();
+        repo.commit("first");
+        let ctx = test_ctx();
+        for pairs in [
+            &[("action", "create"), ("name", "a"), ("delete", "b")][..],
+            &[("action", "delete"), ("name", "a"), ("delete", "b")][..],
+            &[("action", "list"), ("name", "a")][..],
+            &[("action", "list"), ("delete", "a")][..],
+        ] {
+            let error = GitTagCommand
+                .plan(&args(&repo, pairs), StageInput::none(), &ctx)
+                .unwrap_err();
+            assert_eq!(error.problem.as_deref(), Some("param_conflict"));
+        }
+        for action in ["create", "delete"] {
+            let error = GitTagCommand
+                .plan(
+                    &args(&repo, &[("action", action)]),
+                    StageInput::none(),
+                    &ctx,
+                )
+                .unwrap_err();
+            assert_eq!(error.code, ErrorCode::MissingParam);
+            assert_eq!(error.problem.as_deref(), Some("missing_name"));
+        }
+        let error = GitTagCommand
+            .execute(
+                &args(&repo, &[("action", "delete"), ("name", "a")]),
+                StageInput::none(),
+                &ctx,
+            )
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::StageFailed);
     }

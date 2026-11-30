@@ -106,6 +106,14 @@ summary = "Document to change."
 A bare-word default (`asc`, `auto`) is one of `values`; the word `all` is also
 accepted for parameters whose type contains `range` (the whole range).
 
+The operation of a command with several operations is chosen by the parameter
+`action: enum(…)`, and a `bool` parameter with the name of an operation, such
+as `create` of `git.switch` and of `set`, is a flag ("create when missing")
+that never chooses the operation. A parameter that chose the operation by its
+presence before `action` existed (`create`, `rename`, `delete` and `purge` of
+`git.branch`, `delete` of `git.tag`) stays accepted, and its summary starts
+with "Previous form of action: …".
+
 ## 2. Call parameters are not command parameters
 
 The following parameters belong to the call envelope (`nurt-request/1`,

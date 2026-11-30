@@ -20,7 +20,7 @@ use nurt_contracts::envelope::Language;
 use nurt_contracts::error::ErrorCode;
 use nurt_help::help::{self, HelpFormat, HelpQuery, TopicKind};
 use nurt_help::tokens::{EstimateCounter, TokenCounter};
-use nurt_help::{TAGLINE, first_line};
+use nurt_help::{ENGLISH_ONLY_NOTICE, TAGLINE, first_line, first_line_in};
 
 fn text(query: &HelpQuery) -> String {
     help::render(query, &common::catalog()).unwrap().body
@@ -219,23 +219,143 @@ fn json_documents_exist_for_every_kind_of_topic() {
     }
 }
 
-#[test]
-fn polish_overview_translates_the_labels_only() {
-    let query = HelpQuery::new().with_language(Language::Pl);
-    let body = text(&query);
-    assert_eq!(body.lines().next().unwrap(), first_line());
-    assert!(body.contains("polecenia: list find info read"));
-    assert!(body.contains("Program jest potokiem"));
+/// Labels and headings of the Polish help; none of them may appear in an
+/// answer that is English throughout.
+const POLISH_LABELS: [&str; 7] = [
+    "parametry:",
+    "wejście:",
+    "wyjście:",
+    "skutek:",
+    "przykłady:",
+    "naprawa:",
+    "polecenia:",
+];
+
+/// Asserts that the answer starts with the Polish notice and is English
+/// throughout after it: no Polish label and no Polish letter is left.
+fn assert_english_after_the_notice(body: &str, what: &str) {
+    let mut lines = body.lines();
+    assert_eq!(lines.next(), Some(ENGLISH_ONLY_NOTICE), "{what}");
+    let rest: Vec<&str> = lines.collect();
+    assert!(!rest.is_empty(), "{what}");
+    let rest = rest.join("\n");
+    assert!(!rest.contains(ENGLISH_ONLY_NOTICE), "{what}");
+    for label in POLISH_LABELS {
+        assert!(!rest.contains(label), "{what}: {label}");
+    }
+    assert!(
+        !rest.contains(['ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż']),
+        "{what}: {rest}"
+    );
 }
 
 #[test]
-fn polish_error_topic_keeps_english_meaning_and_fix_under_polish_labels() {
+fn polish_overview_is_polish_throughout() {
+    let query = HelpQuery::new().with_language(Language::Pl);
+    let body = text(&query);
+    assert_eq!(body.lines().next().unwrap(), first_line_in(Language::Pl));
+    assert!(body.starts_with(&format!(
+        "Danaco Nurt {} - powłoka poleceń",
+        env!("CARGO_PKG_VERSION")
+    )));
+    assert!(body.contains("polecenia: list find info read"));
+    assert!(body.contains("Program jest potokiem"));
+    assert!(!body.contains(ENGLISH_ONLY_NOTICE));
+    assert!(!body.contains(TAGLINE));
+    assert!(!body.contains("A program is a pipeline"));
+}
+
+#[test]
+fn polish_error_topic_is_english_throughout_after_a_polish_notice() {
     let query = HelpQuery::topic("E_ASSERT").with_language(Language::Pl);
     let body = text(&query);
-    assert!(body.starts_with("E_ASSERT — an assertion does not hold"));
-    assert!(body.contains("\netap: 3 check"));
-    assert!(body.contains("\nnaprawa: "));
-    assert!(!body.contains("\nfix: "));
+    assert!(body.starts_with(&format!(
+        "{ENGLISH_ONLY_NOTICE}\nE_ASSERT — an assertion does not hold"
+    )));
+    assert!(body.contains("\nstage: 3 check"));
+    assert!(body.contains("\nfix: "));
+    assert!(!body.contains("\nnaprawa: "));
+    assert_english_after_the_notice(&body, "E_ASSERT");
+}
+
+#[test]
+fn polish_answers_without_a_polish_text_are_english_throughout() {
+    let catalog = common::catalog();
+    let english_only = [
+        HelpQuery::topic("git.tag"),
+        HelpQuery::topic("replace"),
+        HelpQuery::topic("git"),
+        HelpQuery::topic("bash-migration"),
+        HelpQuery::topic("E_STALE"),
+        HelpQuery::topic("commands"),
+        HelpQuery::topic("git.tag").with_kind(TopicKind::Command),
+        HelpQuery {
+            group: Some("git".to_owned()),
+            ..HelpQuery::new()
+        },
+        HelpQuery {
+            skill: Some("bash-migration".to_owned()),
+            ..HelpQuery::new()
+        },
+        HelpQuery {
+            search: Some("delete a tag".to_owned()),
+            ..HelpQuery::new()
+        },
+    ];
+    for query in english_only {
+        let polish = help::render(&query.clone().with_language(Language::Pl), &catalog)
+            .unwrap()
+            .body;
+        let english = help::render(&query, &catalog).unwrap().body;
+        assert_english_after_the_notice(&polish, &format!("{query:?}"));
+        assert_eq!(
+            polish.strip_prefix(&format!("{ENGLISH_ONLY_NOTICE}\n")),
+            Some(english.as_str()),
+            "{query:?}"
+        );
+    }
+}
+
+#[test]
+fn polish_topics_with_a_polish_text_are_polish_throughout() {
+    for topic in [
+        "syntax",
+        "corrections",
+        "pipelines",
+        "let",
+        "paths",
+        "records",
+        "lists",
+    ] {
+        let polish = text(&HelpQuery::topic(topic).with_language(Language::Pl));
+        let english = text(&HelpQuery::topic(topic));
+        assert_ne!(polish, english, "{topic}");
+        assert!(!polish.contains(ENGLISH_ONLY_NOTICE), "{topic}");
+    }
+    let syntax = text(&HelpQuery::topic("syntax").with_language(Language::Pl));
+    assert!(syntax.contains("Wyrażenia (filter, assert, select): pola rekordu"));
+    assert!(!syntax.contains("Expressions ("));
+    let records = text(&HelpQuery::topic("records").with_language(Language::Pl));
+    assert!(records.contains("REKORDY (pola): entry("));
+}
+
+#[test]
+fn english_only_json_answer_names_its_language_and_notice() {
+    let query = HelpQuery::topic("git.tag")
+        .with_format(HelpFormat::Json)
+        .with_language(Language::Pl);
+    let body = help::render(&query, &common::catalog()).unwrap().body;
+    let document: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(document["language"], "en");
+    assert_eq!(document["notice"], ENGLISH_ONLY_NOTICE);
+    assert_eq!(document["command"], "git.tag");
+    let overview = HelpQuery::new()
+        .with_format(HelpFormat::Json)
+        .with_language(Language::Pl);
+    let body = help::render(&overview, &common::catalog()).unwrap().body;
+    let document: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(document["language"], "pl");
+    assert!(document.get("notice").is_none());
 }
 
 #[test]
@@ -438,10 +558,10 @@ fn commands_topic_is_a_json_document_of_groups() {
 }
 
 #[test]
-fn commands_topic_follows_the_language() {
+fn commands_topic_is_english_with_a_polish_notice_under_polish() {
     let query = HelpQuery::topic("commands").with_language(Language::Pl);
     let body = text(&query);
-    assert!(body.starts_with("polecenia według grup"));
+    assert!(body.starts_with(&format!("{ENGLISH_ONLY_NOTICE}\ncommands by group")));
     assert!(text(&HelpQuery::topic("commands")).starts_with("commands by group"));
 }
 
