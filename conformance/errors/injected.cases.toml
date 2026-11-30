@@ -315,6 +315,40 @@ expect = { report = { status = "failed", error = { code = "E_LIMIT" } } }
 fs_after = "unchanged"
 
 [[case]]
+id = "errors/injected/confirm"
+kind = "error"
+class = "optional:testkit"
+code = "E_CONFIRM"
+summary = "A request for a confirmation ends the execution as failed and changes nothing."
+
+[[case.step]]
+method = "testkit.failpoint.set"
+params = { stage = "read", code = "E_CONFIRM" }
+expect = {}
+
+[[case.step]]
+program = 'find "."'
+expect = { report = { status = "failed", error = { code = "E_CONFIRM" } } }
+fs_after = "unchanged"
+
+[[case]]
+id = "errors/injected/approval-required"
+kind = "error"
+class = "optional:testkit"
+code = "E_APPROVAL_REQUIRED"
+summary = "A change that needs an approval ends the execution as failed and changes nothing."
+
+[[case.step]]
+method = "testkit.failpoint.set"
+params = { stage = "read", code = "E_APPROVAL_REQUIRED" }
+expect = {}
+
+[[case.step]]
+program = 'find "."'
+expect = { report = { status = "failed", error = { code = "E_APPROVAL_REQUIRED" } } }
+fs_after = "unchanged"
+
+[[case]]
 id = "errors/injected/stage-failed"
 kind = "error"
 class = "optional:testkit"

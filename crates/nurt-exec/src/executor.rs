@@ -801,10 +801,7 @@ impl<'e> Execution<'e> {
                     .map(|target| target_text(&target.path))
                     .collect();
                 outcome.status = ReportStatus::RolledBack;
-                outcome.error = Some(with_difference(
-                    rolled_back(check, &restored),
-                    difference,
-                ));
+                outcome.error = Some(with_difference(rolled_back(check, &restored), difference));
                 report.rollback = Some(undo);
             }
             Err(failure) => {

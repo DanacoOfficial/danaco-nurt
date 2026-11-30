@@ -218,7 +218,10 @@ fn verify_without_pipeline_leaves_the_check_to_the_executor() {
     };
     let verify = operation.pipeline.stages.last().expect("the verify stage");
     assert_eq!(verify.command(), "verify");
-    assert!(verify.check.is_none(), "no pipeline is planned for the check");
+    assert!(
+        verify.check.is_none(),
+        "no pipeline is planned for the check"
+    );
 }
 
 #[test]

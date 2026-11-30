@@ -345,7 +345,9 @@ impl Binder<'_> {
         }
         let head = statements
             .iter()
-            .take_while(|statement| matches!(statement, Statement::Params(_) | Statement::Define(_)))
+            .take_while(|statement| {
+                matches!(statement, Statement::Params(_) | Statement::Define(_))
+            })
             .count();
         if statements.len() - head < 2 {
             return None;
