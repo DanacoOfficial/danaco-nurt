@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the coverage table against the catalog and against the coverage cases; they need no journal implementation and always run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the coverage table against the catalog and against the coverage

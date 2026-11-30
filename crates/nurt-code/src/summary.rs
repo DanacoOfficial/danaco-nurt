@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic summary of the changes of a session: files grouped by directory, line counts, changed symbols and the stated reasons.
 // Dependencies:     nurt_contracts, similar
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic summary of the changes of a session: files grouped by

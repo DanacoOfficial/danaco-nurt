@@ -6,7 +6,7 @@
 // Responsibility:   Pre-flight checks and conflict detection around the transaction of an effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pre-flight checks and conflict detection around the transaction of an

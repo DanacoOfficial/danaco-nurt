@@ -6,7 +6,7 @@
 // Responsibility:   Repository access for differences and status.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access for differences and status: opening without external

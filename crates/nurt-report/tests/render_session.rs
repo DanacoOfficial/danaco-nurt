@@ -6,7 +6,7 @@
 // Responsibility:   The text form of the results of the session commands and of an undo is compact.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.0, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The text form of the results of the session commands and of an undo is

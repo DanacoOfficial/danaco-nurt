@@ -6,7 +6,7 @@
 // Responsibility:   Reduction of a report to the level of detail that a call asked for.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reduction of a report to the level of detail that a call asked for.

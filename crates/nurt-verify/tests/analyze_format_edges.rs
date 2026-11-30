@@ -6,7 +6,7 @@
 // Responsibility:   Edge cases of `analyze.format`: tools that do not format, programs that are not installed, formatters without files in scope and very large rewrites.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Edge cases of `analyze.format`: tools that do not format, programs that

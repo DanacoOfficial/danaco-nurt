@@ -6,7 +6,7 @@
 // Responsibility:   Source code analysis for Danaco Nurt.
 // Dependencies:     commands
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Source code analysis for Danaco Nurt.

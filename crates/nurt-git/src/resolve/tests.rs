@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `git.resolve` on repositories in temporary directories, with a recording journal that can undo each resolution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `git.resolve` on repositories in temporary directories, with a

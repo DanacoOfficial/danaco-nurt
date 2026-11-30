@@ -6,7 +6,7 @@
 // Responsibility:   One journal for the entries of the account and of the elevated operations.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! One journal for the entries of the account and of the elevated operations:

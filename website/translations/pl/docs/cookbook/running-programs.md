@@ -10,7 +10,7 @@ title: Uruchamianie programów i zadania w tle
 <!-- Responsibility:   Documents Running programs and background jobs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Uruchamianie programów i zadania w tle {#running-programs-and-background-jobs}
 

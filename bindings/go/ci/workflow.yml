@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of bindings/go/ci/workflow.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.3, 2026-11-29
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: go-binding
@@ -149,7 +149,7 @@ jobs:
           cat > "$RUNNER_TEMP/pkgconfig/nurt.pc" <<PC
           Name: nurt
           Description: C interface of the Danaco Nurt library
-          Version: 0.1.3
+          Version: 0.1.5
           Cflags: -I$GITHUB_WORKSPACE/crates/nurt-ffi/include
           Libs: -L$GITHUB_WORKSPACE/target/release -lnurt_ffi
           PC
