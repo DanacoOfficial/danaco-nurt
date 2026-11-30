@@ -3446,6 +3446,11 @@
           "const": "E_CONFIRM"
         },
         {
+          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`).",
+          "type": "string",
+          "const": "E_APPROVAL_REQUIRED"
+        },
+        {
           "description": "A stage failed; `partial_read` in `details` may carry what was read.",
           "type": "string",
           "const": "E_STAGE_FAILED"

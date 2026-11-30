@@ -34,6 +34,10 @@
           "default": false,
           "description": "Only compute targets and effect; change nothing."
         },
+        "approve": {
+          "type": "boolean",
+          "description": "Approve a change that reaches scope.approve_targets or scope.approve_bytes; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one."
+        },
         "base": {
           "type": "string",
           "description": "Absolute directory against which relative paths are resolved."
@@ -88,6 +92,12 @@
           "minimum": 0,
           "default": 0,
           "description": "Largest number of characters of a single text field; 0 means no limit."
+        },
+        "budget_chars": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Largest number of characters of the rendered text of the response; 0 means no limit."
         },
         "save_to": {
           "type": "string",

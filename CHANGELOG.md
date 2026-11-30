@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The call option `approve` (command line `--approve`) approves a change that
+  reaches `scope.approve_targets` or `scope.approve_bytes`; a change that
+  needs approval ends with the error `E_APPROVAL_REQUIRED` instead of
+  `E_LIMIT`, and its `fix` repeats the same program. The thresholds apply to
+  the sum of the effects of a program or script, not to each effect. `erase`
+  keeps its own confirmation (`E_CONFIRM`).
 - The website of Danaco Nurt (`website/`): the sources of
   `nurt.danaco-group.pl` in English and Polish, its components and the Polish
   translation of the documentation.

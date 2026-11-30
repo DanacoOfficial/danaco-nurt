@@ -87,6 +87,7 @@ internal static class WireFormat
     private static EnvelopeOptions Options(RunOptions? options, NurtClientOptions client) => new()
     {
         Preview = options?.Preview,
+        Approve = options?.Approve,
         Base = options?.Base,
         Limit = options?.Limit,
         Fields = options?.Fields,

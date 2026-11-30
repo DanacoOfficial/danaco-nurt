@@ -47,7 +47,7 @@ An operation with 200 or more targets is a bulk operation. The description shows
 
 ## Large changes need approval
 
-A program that reads only returns its result. A change that stays below the thresholds is applied and reported. A change that reaches `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) is not applied: the report has the status `planned`, lists the planned changes as a preview does, and carries the error `E_LIMIT` with the problem `approval_required`. Nothing changes and the journal gets no entry.
+A program that reads only returns its result. A change that stays below the thresholds is applied and reported. Changes that together reach `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) in one program or script are not applied: the effect that brings the sum to a threshold is stopped, and the report has the status `planned`, lists its planned changes as a preview does, and carries the error `E_APPROVAL_REQUIRED` with the problem `approval_required`. That effect changes nothing and the journal gets no entry for it. Repeat the same program with the call option `approve: true` (command line `--approve`) to apply it; `erase` is not subject to this check and asks for its own confirmation with `E_CONFIRM`.
 
 The error says how to repeat the program with an approval: set the environment variable `NURT_APPROVE` to `1` for the call. `0` for either threshold turns that check off, and the thresholds are not keys of a project file, so a project cannot lower them. A call with `preview: true` is never stopped.
 

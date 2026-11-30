@@ -1567,6 +1567,15 @@ impl Engine {
                 config.privilege.allowed,
             ));
         }
+        if report.error.as_ref().is_some_and(|error| {
+            error.code() == ErrorCode::ApprovalRequired && error.fix.is_empty()
+        }) && let Some(text) = program.and_then(|program| program.text.as_deref())
+            && let Some(error) = report.error.take()
+        {
+            // The program is the same; the approval is the call option
+            // `approve: true`, named in `details.approve`.
+            report.error = Some(error.with_fix(text));
+        }
         if !prepared.options.preview() {
             self.keep_inverse(&mut report);
         }
@@ -2100,6 +2109,7 @@ fn effective_options(
 ) -> RequestOptions {
     RequestOptions {
         preview: Some(options.preview()),
+        approve: options.approve,
         base: options.base.clone().or_else(|| config.scope.base.clone()),
         limit: Some(options.limit()),
         fields: options.fields.clone(),

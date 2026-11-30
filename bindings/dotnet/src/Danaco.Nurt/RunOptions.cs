@@ -23,6 +23,9 @@ public sealed class RunOptions
     /// <summary>Only computes targets and effect; changes nothing (<c>preview</c>).</summary>
     public bool? Preview { get; init; }
 
+    /// <summary>Approves a change that reaches the thresholds of a large change; without it the change is planned and not applied (<c>approve</c>).</summary>
+    public bool? Approve { get; init; }
+
     /// <summary>Absolute directory against which relative paths are resolved (<c>base</c>).</summary>
     public string? Base { get; init; }
 
