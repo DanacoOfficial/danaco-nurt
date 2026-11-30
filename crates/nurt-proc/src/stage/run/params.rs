@@ -28,8 +28,7 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, CheckCtx, ExecCtx, ExternalProg
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode,
-    TrackSpec,
+    DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
 };
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
 

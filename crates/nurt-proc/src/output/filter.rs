@@ -565,7 +565,10 @@ mod tests {
         let out = collapse_all(Dedupe::new(true).with_numbers(true), &lines);
         assert_eq!(
             texts(&out),
-            ["test 1 ok in 0.3s \u{2026} test 3 ok in 0.1s (\u{d7}3)", "done"]
+            [
+                "test 1 ok in 0.3s \u{2026} test 3 ok in 0.1s (\u{d7}3)",
+                "done"
+            ]
         );
         assert_eq!(out[0].1, 3);
         let identical = collapse_all(Dedupe::new(true), &lines);
