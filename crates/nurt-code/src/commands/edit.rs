@@ -830,7 +830,7 @@ impl Edited {
                 })
             }
             Action::InsertAfter => {
-                let at = after_line(text, end);
+                let at = after_range(text, end);
                 let prefix = if at == text.len() && !text.ends_with('\n') {
                     "\n"
                 } else {
@@ -847,7 +847,7 @@ impl Edited {
             }
             Action::Remove => {
                 let mut from = leading_start(text, start);
-                let to = after_line(text, end);
+                let to = after_range(text, end);
                 if blank_line_before(text, from) && (to >= text.len() || blank_line_at(text, to)) {
                     from = previous_line_start(text, from);
                 }
@@ -1058,14 +1058,22 @@ fn line_start(text: &str, byte: usize) -> usize {
 /// of the text for the last line.
 fn after_line(text: &str, byte: usize) -> usize {
     let byte = byte.min(text.len());
-    let from = if byte > 0 && text.as_bytes()[byte - 1] == b'\n' {
-        byte - 1
-    } else {
-        byte
-    };
-    text[from..]
+    text[byte..]
         .find('\n')
-        .map_or(text.len(), |at| from + at + 1)
+        .map_or(text.len(), |at| byte + at + 1)
+}
+
+/// Offset after the line that ends a range that stops at `end`, exclusive: `end`
+/// itself when the range includes its last line ending, else the offset after
+/// the line that holds `end`. [`after_line`] would take the line below for a
+/// range that ends at the start of a line.
+fn after_range(text: &str, end: usize) -> usize {
+    let end = end.min(text.len());
+    if end > 0 && text.as_bytes()[end - 1] == b'\n' {
+        end
+    } else {
+        after_line(text, end)
+    }
 }
 
 /// Whitespace the line that holds `byte` starts with.
@@ -1279,6 +1287,8 @@ mod tests {
         // An offset right after a line ending is the end of the line before.
         assert_eq!(after_line(text, 2), 2);
         assert_eq!(after_line(text, 7), text.len());
+        assert_eq!(after_range(text, 2), 2);
+        assert_eq!(after_range(text, 4), 5);
         assert_eq!(leading_space("x\n  y", 3), "  ");
     }
 
