@@ -214,6 +214,7 @@ coverage_cases! {
     split_changes_nothing => Table(&[("split", None)]), Plain, procedure::round_trip;
     code_symbols_changes_nothing => Table(&[("code.symbols", None)]), Plain, procedure::round_trip;
     code_outline_changes_nothing => Table(&[("code.outline", None)]), Plain, procedure::round_trip;
+    code_read_changes_nothing => Table(&[("code.read", None)]), Plain, procedure::round_trip;
     code_definition_changes_nothing => Table(&[("code.definition", None)]), Plain, procedure::round_trip;
     code_references_changes_nothing => Table(&[("code.references", None)]), Plain, procedure::round_trip;
     code_hover_changes_nothing => Table(&[("code.hover", None)]), Plain, procedure::round_trip;
@@ -221,6 +222,7 @@ coverage_cases! {
     code_rename_lsp_is_undone_and_redone => Table(&[("code.rename", None)]), Plain, procedure::round_trip;
     code_rename_syntax_is_undone_and_redone => Table(&[("code.rename", None)]), Plain, procedure::round_trip;
     code_rename_fileops_is_undone_and_redone => Table(&[("code.rename", Some("file_operations"))]), Plain, procedure::round_trip;
+    code_edit_is_undone_and_redone => Table(&[("code.edit", None)]), Plain, procedure::round_trip;
     code_languages_changes_nothing => Table(&[("code.languages", None)]), Plain, procedure::round_trip;
     code_implementations_changes_nothing => Table(&[("code.implementations", None)]), Plain, procedure::round_trip;
     code_type_definition_changes_nothing => Table(&[("code.type_definition", None)]), Plain, procedure::round_trip;
@@ -256,6 +258,8 @@ coverage_cases! {
     git_stage_hunks_is_undone_and_redone => Table(&[("git.stage", Some("add"))]), Plain, procedure::round_trip;
     git_stage_unstage_is_undone_and_redone => Table(&[("git.stage", Some("unstage"))]), Plain, procedure::round_trip;
     git_stage_changes_nothing => Table(&[("git.stage", Some("list"))]), Plain, procedure::round_trip;
+    git_resolve_is_undone_and_redone => Table(&[("git.resolve", Some("resolve"))]), Plain, procedure::round_trip;
+    git_resolve_list_changes_nothing => Table(&[("git.resolve", Some("list"))]), Plain, procedure::round_trip;
     git_checkpoint_create_is_undone_and_redone => Table(&[("git.checkpoint", Some("create"))]), Plain, procedure::round_trip;
     git_checkpoint_keep_is_undone_and_redone => Table(&[("git.checkpoint", Some("keep"))]), Plain, procedure::round_trip;
     git_checkpoint_restore_is_undone_and_redone => Table(&[("git.checkpoint", Some("restore"))]), Plain, procedure::round_trip;
@@ -365,6 +369,9 @@ coverage_cases! {
     journal_limits_changes_nothing => Table(&[("journal.limits", None)]), Plain, journal_rows::journal_limits_changes_nothing;
     journal_limits_session_is_undone_or_marked_irreversible => Table(&[("journal.limits", Some("session"))]), Plain, journal_rows::journal_limits_session_is_undone_or_marked_irreversible;
     journal_limits_user_is_undone_or_marked_irreversible => Table(&[("journal.limits", Some("user"))]), Plain, journal_rows::journal_limits_user_is_undone_or_marked_irreversible;
+    session_changes_changes_nothing => Table(&[("session.changes", None)]), Plain, procedure::round_trip;
+    session_summary_changes_nothing => Table(&[("session.summary", None)]), Plain, procedure::round_trip;
+    session_mark_is_undone_and_redone => Table(&[("session.mark", None)]), Plain, procedure::round_trip;
     program_find_changes_nothing => Table(&[("program.find", None)]), Plain, procedure::round_trip;
     program_search_changes_nothing => Table(&[("program.search", None)]), Plain, procedure::round_trip;
     program_describe_changes_nothing => Table(&[("program.describe", None)]), Plain, procedure::round_trip;

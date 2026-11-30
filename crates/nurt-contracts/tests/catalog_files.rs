@@ -26,12 +26,12 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 180;
+const EXPECTED_TOTAL: u32 = 187;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 36] = [
+const CORE_COMMANDS: [&str; 37] = [
     "list",
     "find",
     "info",
@@ -63,6 +63,7 @@ const CORE_COMMANDS: [&str; 36] = [
     "stop",
     "retry",
     "session",
+    "recipe",
     "history",
     "next",
     "undo",
@@ -355,6 +356,7 @@ fn call_parameters_are_not_core_parameters() {
         ("write", "format"),
         ("search", "language"),
         ("select", "fields"),
+        ("undo", "session"),
     ];
     for command in &core.commands {
         for param in &command.params {
@@ -375,12 +377,17 @@ fn core_signatures_keep_the_safety_rules() {
     let core = load_core();
     let write = core.command("write").unwrap();
     let mode = write.param("mode").unwrap();
-    // A write without `mode` creates a file and fails when the file exists,
-    // so the default never replaces content.
+    // A write without `mode` creates a missing file and replaces an existing
+    // one with a warning; `mode: create` stays the mode that fails when the
+    // file exists.
     assert!(!mode.required);
     assert_eq!(
         mode.default.as_ref().map(DefaultValue::as_str),
-        Some("create")
+        Some("auto")
+    );
+    assert_eq!(
+        mode.values,
+        ["auto", "create", "overwrite", "append", "prepend"]
     );
     let create = core.command("create").unwrap();
     let kind = create.param("type").unwrap();

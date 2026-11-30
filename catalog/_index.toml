@@ -10,13 +10,13 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 180
+total = 187
 
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, the journal and help."
-commands = 36
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
+commands = 37
 
 [[file]]
 name = "documents"
@@ -34,7 +34,7 @@ commands = 11
 name = "code"
 file = "code.toml"
 summary = "Source code symbols, definitions, references, diagnostics, renaming and repository profile."
-commands = 13
+commands = 15
 
 [[file]]
 name = "notebook"
@@ -46,7 +46,7 @@ commands = 10
 name = "git"
 file = "git.toml"
 summary = "Git repositories."
-commands = 22
+commands = 23
 
 [[file]]
 name = "archive"
@@ -87,8 +87,8 @@ commands = 7
 [[file]]
 name = "journal"
 file = "journal.toml"
-summary = "Management of the journal, its space, limits, state and pinned entries."
-commands = 5
+summary = "Management of the journal, its space, limits, state, pinned entries, and the changes, marks and summary of a session."
+commands = 8
 
 [[file]]
 name = "program"

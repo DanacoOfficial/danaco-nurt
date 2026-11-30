@@ -810,8 +810,13 @@ reversibility_note = "A failed check rolls back the preceding change from the jo
 name = "check"
 type = "pipeline"
 position = 1
-required = true
-summary = "Pipeline that checks the result of the change."
+summary = "Pipeline that checks the result of the change; project.check of the project of the changed files when omitted."
+
+[[command.param]]
+name = "allow_incomplete"
+type = "bool"
+default = "false"
+summary = "Keep the change when the default check did not run every step."
 
 # Changes of files and content.
 
@@ -842,11 +847,11 @@ summary = "Text to write."
 
 [[command.param]]
 name = "mode"
-type = "enum(create|overwrite|append|prepend)"
-default = "create"
+type = "enum(auto|create|overwrite|append|prepend)"
+default = "auto"
 report_default = true
-values = ["create", "overwrite", "append", "prepend"]
-summary = "Write mode; create fails when the file exists, so a call without mode never replaces content."
+values = ["auto", "create", "overwrite", "append", "prepend"]
+summary = "Write mode; auto creates a missing file and replaces an existing one with a warning, create fails when the file exists."
 
 [[command.param]]
 name = "from"
@@ -2119,6 +2124,65 @@ default = "false"
 summary = "Forget the state of the session before the other parameters apply."
 
 [[command]]
+name = "recipe"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect", "any"]
+summary = "Save a program under a name, and list, show, run or remove saved programs."
+reversibility_note = "Saving and removing change one recipe file, which the journal keeps. A run has the effects, and the reversibility, of the program of the recipe."
+effects = [
+  { action = "list", effect = "read", reversibility = "read" },
+  { action = "show", effect = "read", reversibility = "read" },
+  { action = "run", effect = "process", reversibility = "reversible_if_preserved", note = "The program of the recipe replaces the call and has its own effects." },
+]
+
+[[command.param]]
+name = "action"
+type = "enum(save|list|show|run|remove)"
+position = 1
+required = true
+values = ["save", "list", "show", "run", "remove"]
+summary = "Operation: save keeps a program under a name, list shows the recipes, show prints one program, run runs it and remove deletes it."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+summary = "Name of the recipe: lower-case letters, digits, - and _, at most 64 characters; needed by every action but list."
+
+[[command.param]]
+name = "program"
+type = "text"
+summary = "With save: the program of the recipe as text; a program with quotes is written as a raw text r#\"...\"#, and a program that declares params { ... } takes values in run."
+
+[[command.param]]
+name = "description"
+type = "text"
+summary = "With save: one line that tells what the recipe does; list shows it."
+
+[[command.param]]
+name = "scope"
+type = "enum(project|account)"
+values = ["project", "account"]
+default_note = "with save the project; with the other actions the project and then the account"
+summary = "Where the recipe is kept: in the file .nurt.recipes.toml of the project or in the configuration directory of the account; a name is looked up in the project first."
+
+[[command.param]]
+name = "mode"
+type = "enum(create|overwrite)"
+default = "create"
+values = ["create", "overwrite"]
+summary = "With save: create fails when the recipe exists, so a call without mode never replaces a recipe."
+
+[[command.param]]
+name = "with"
+type = "map<any>"
+summary = "With run: values for the parameters that the program declares with params; they are bound to the declared types."
+
+[[command]]
 name = "history"
 category = "journal"
 reversibility = "read"
@@ -2253,9 +2317,16 @@ exclusive_group = "selection"
 summary = "Undo every change of this file since the given point."
 
 [[command.param]]
+name = "session"
+type = "bool"
+default = "false"
+exclusive_group = "selection"
+summary = "Undo every operation of the current session, latest first, in one transaction; operations of other sessions are never undone."
+
+[[command.param]]
 name = "since"
-type = "int | instant"
-summary = "Operation or time from which changes of file are undone."
+type = "int | instant | text"
+summary = "Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file."
 
 [[command.param]]
 name = "paths"

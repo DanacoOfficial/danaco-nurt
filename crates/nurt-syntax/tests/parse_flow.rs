@@ -270,6 +270,32 @@ fn nested_constructs_parse_to_the_same_tree_in_every_variant_that_prints() {
 }
 
 #[test]
+fn a_verify_statement_ends_a_steps_block_and_a_script() {
+    let document = parse_a(
+        "steps {\n    write \"/a\" \"1\" mode: overwrite\n    write \"/b\" \"2\" mode: overwrite\n    verify (lines \"/a\" |> assert contains: \"1\")\n}\n",
+    );
+    assert_eq!(kinds(&document), ["steps"]);
+    let Statement::Steps(steps) = &document.program.statements[0] else {
+        panic!("a steps block");
+    };
+    assert_eq!(steps.body.len(), 3, "the verify is the last statement");
+    let bare = parse_a(
+        "steps {\n    write \"/a\" \"1\" mode: overwrite\n    verify allow_incomplete: true\n}\n",
+    );
+    assert_eq!(kinds(&bare), ["steps"]);
+    let script = parse_a(
+        "write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite\nverify\n",
+    );
+    assert_eq!(kinds(&script), ["pipeline", "pipeline", "pipeline"]);
+    let printed = nurt_syntax::print::try_print(&document, Variant::A).unwrap();
+    let again = parse_a(&printed);
+    assert_eq!(
+        nurt_syntax::hash::ast_hash(&document).unwrap(),
+        nurt_syntax::hash::ast_hash(&again).unwrap()
+    );
+}
+
+#[test]
 fn a_call_of_a_function_reads_in_every_variant() {
     for (variant, text) in [
         (Variant::A, "define f(a: int) {\n  find \"/a\"\n}\nf(1)\n"),

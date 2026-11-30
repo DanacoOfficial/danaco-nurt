@@ -62,6 +62,9 @@ pub struct RenderOptions {
     pub budget_chars: usize,
     /// Fields of the records to keep, in this order; `None` keeps all.
     pub fields: Option<Vec<String>>,
+    /// Absolute directory that the call gave as `base`; the text formats
+    /// write the paths under it relative to it.
+    pub base: Option<String>,
     /// Terminal width for the text format; longer lines are shortened.
     pub width: Option<usize>,
     /// Whether the text format uses ANSI colors; only for a terminal.
@@ -92,6 +95,7 @@ impl RenderOptions {
             max_chars: usize::try_from(options.max_chars()).unwrap_or(usize::MAX),
             budget_chars: usize::try_from(options.budget_chars()).unwrap_or(usize::MAX),
             fields: options.fields.clone(),
+            base: options.base.clone(),
             width: None,
             color: false,
         }
@@ -114,6 +118,7 @@ mod tests {
         assert_eq!(options.max_chars, 0);
         assert_eq!(options.budget_chars, 0);
         assert!(options.fields.is_none());
+        assert!(options.base.is_none());
         assert!(!options.color);
     }
 
@@ -124,9 +129,11 @@ mod tests {
             max_chars: Some(80),
             budget_chars: Some(600),
             fields: Some(vec!["path".to_owned()]),
+            base: Some("/home/user/app".to_owned()),
             ..RequestOptions::default()
         };
         let options = RenderOptions::from_request(&request);
+        assert_eq!(options.base.as_deref(), Some("/home/user/app"));
         assert_eq!(options.verbosity, Verbosity::Quiet);
         assert_eq!(options.max_chars, 80);
         assert_eq!(options.budget_chars, 600);

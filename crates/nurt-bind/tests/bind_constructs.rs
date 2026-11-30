@@ -19,7 +19,7 @@ mod bind_support;
 
 use bind_support::{bound, failed};
 use nurt_contracts::ast::AstDocument;
-use nurt_contracts::bound::{BoundExpr, BoundHead, BoundStatement};
+use nurt_contracts::bound::{BoundExpr, BoundHead, BoundStatement, Phase};
 use nurt_contracts::error::ErrorCode;
 use nurt_syntax::parse::{ParseOptions, Variant, parse};
 use nurt_syntax::validate::validate_bound;
@@ -48,6 +48,36 @@ fn constructs_bind_and_the_bound_tree_is_valid() {
         let document = bound(&tree(text));
         validate_bound(&document).unwrap_or_else(|error| panic!("{text}\n{error:?}"));
     }
+}
+
+#[test]
+fn a_verify_that_ends_a_steps_block_or_a_script_checks_all_the_steps() {
+    let programs = [
+        "steps {\n  remove \"/srv/a\"\n  remove \"/srv/b\"\n  verify (find \"/srv\" |> assert count: 0)\n}\n",
+        "steps {\n  remove \"/srv/a\"\n  remove \"/srv/b\"\n  verify allow_incomplete: true\n}\n",
+        "remove \"/srv/a\"\nremove \"/srv/b\"\nverify\n",
+    ];
+    for text in programs {
+        let document = bound(&tree(text));
+        assert_eq!(document.program.statements.len(), 1, "{text}");
+        let BoundStatement::Steps(steps) = &document.program.statements[0] else {
+            panic!("a steps block: {text}");
+        };
+        assert_eq!(steps.body.len(), 2, "{text}");
+        let verify = steps.verify.as_ref().expect("the verify stage of the block");
+        assert_eq!(verify.name, "verify", "{text}");
+        assert_eq!(verify.phase, Phase::Verify, "{text}");
+        validate_bound(&document).unwrap_or_else(|error| panic!("{text}\n{error:?}"));
+    }
+}
+
+#[test]
+fn a_verify_without_a_step_before_it_or_inside_another_construct_is_refused() {
+    assert_eq!(code("steps {\n  verify\n}\n"), ErrorCode::Arg);
+    assert_eq!(
+        code("when exists \"/srv/a\" {\n  steps {\n    remove \"/srv/a\"\n    verify\n  }\n}\n"),
+        ErrorCode::Arg
+    );
 }
 
 #[test]

@@ -582,6 +582,23 @@ mod tagged {
             .map(|StageNode::Stage(stage)| stage)
             .collect())
     }
+
+    pub(super) fn serialize_optional_stage<S: Serializer>(
+        stage: &Option<BoundStage>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match stage {
+            Some(stage) => StageRef::Stage(stage).serialize(serializer),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub(super) fn deserialize_optional_stage<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<BoundStage>, D::Error> {
+        let node = Option::<StageNode>::deserialize(deserializer)?;
+        Ok(node.map(|StageNode::Stage(stage)| stage))
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

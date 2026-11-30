@@ -240,52 +240,148 @@ fn binary_content_skips_the_line_checks() {
     fixture.write_bytes("data.bin", b"\0\x01<<<<<<< x \n");
     let output = run(&request(&fixture, Scope::All, &Check::ALL));
     let rules: Vec<String> = summary(&output).into_iter().map(|item| item.1).collect();
-    assert_eq!(rules, ["binary", "secrets_skipped"]);
+    assert_eq!(rules, ["binary"]);
     assert_eq!(output.findings[0].kind, FindingKind::Binary);
 }
 
+/// A synthetic access key identifier, joined from parts.
+fn access_key() -> String {
+    ["AKIA", "Q7WXZ3M5N2LPD4RT"].concat()
+}
+
 #[test]
-fn secrets_without_a_rule_service_are_noted_and_not_checked() {
+fn secrets_are_found_without_a_rule_service_and_never_shown_whole() {
     let fixture = Fixture::new();
-    fixture.write("cfg.txt", "key = tok_0123abcd\n");
+    let key = access_key();
+    fixture.write("cfg.txt", &format!("user = me\naws = \"{key}\"\n"));
     let output = run(&request(&fixture, Scope::All, &[Check::Secrets]));
-    assert!(has_note(&output, Notable::SourceUnavailable));
-    // The skipped check is part of the result, with the reason and the way out.
-    assert_eq!(output.findings.len(), 1);
-    let skipped = &output.findings[0];
-    assert_eq!(skipped.rule.as_deref(), Some("secrets_skipped"));
-    assert_eq!(skipped.severity, FindingSeverity::Info);
-    assert!(skipped.message.contains("no review rule service"));
-    assert!(skipped.message.contains("leave `secrets` out of `checks`"));
+    assert_eq!(summary(&output), [entry("cfg.txt", "aws_access_key_id", 2)]);
+    let finding = &output.findings[0];
+    assert_eq!(finding.severity, FindingSeverity::Error);
+    assert_eq!(finding.kind, FindingKind::Secrets);
+    assert!(finding.message.contains("(value AKIA... (20 characters))"));
+    assert!(!finding.message.contains(&key));
+    assert_eq!(finding.sample, None);
+    assert!(!has_note(&output, Notable::SourceUnavailable));
 }
 
 #[test]
-fn a_missing_rule_service_does_not_hide_the_findings_of_the_other_checks() {
+fn the_built_in_rules_cover_keys_tokens_and_assigned_secrets() {
     let fixture = Fixture::new();
-    fixture.write("a.txt", "<<<<<<< HEAD\n");
-    let output = run(&request(
-        &fixture,
-        Scope::All,
-        &[Check::Secrets, Check::ConflictMarkers],
-    ));
-    let rules: Vec<String> = summary(&output).into_iter().map(|item| item.1).collect();
-    assert_eq!(rules, ["conflict_markers", "secrets_skipped"]);
+    let pem = ["-----BEGIN ", "RSA ", "PRIVATE KEY-----"].concat();
+    let token = ["ghp_", "Kd83LmQ0vZx71BnT5pRwY2sHcJ6uAe94GfXo"].concat();
+    let assigned = ["db_password = \"", "Zq8rT4vXm2LpW9sD", "\""].concat();
+    let placeholder = "db_password = \"changeme123456\"";
+    fixture.write(
+        "cfg.txt",
+        &format!("{pem}\ntoken: {token}\n{assigned}\n{placeholder}\nname = \"plain\"\n"),
+    );
+    let output = run(&request(&fixture, Scope::All, &[Check::Secrets]));
+    assert_eq!(
+        summary(&output),
+        [
+            entry("cfg.txt", "private_key", 1),
+            entry("cfg.txt", "github_token", 2),
+            entry("cfg.txt", "secret_assignment", 3),
+        ]
+    );
+    for finding in &output.findings {
+        assert!(!finding.message.contains(&token), "{}", finding.message);
+        assert!(!finding.message.contains("Zq8rT4vXm2LpW9sD"));
+    }
+    assert_eq!(output.findings[2].severity, FindingSeverity::Warning);
 }
 
 #[test]
-fn secret_findings_name_the_rule_and_never_the_value() {
+fn secrets_in_removed_and_unchanged_lines_are_not_reported() {
     let fixture = Fixture::new();
-    fixture.write("cfg.txt", "user = me\nkey = tok_0123abcd\n");
+    let key = access_key();
+    let content = format!("aws = {key}\nname = a\n");
+    fixture.commit(&[("cfg.txt", content.as_str())]);
+    fixture.write("cfg.txt", "name = b\n");
+    let output = run(&request(&fixture, Scope::All, &[Check::Secrets]));
+    assert!(output.findings.is_empty());
+}
+
+#[test]
+fn work_markers_in_added_lines_are_warnings_with_the_marker_named() {
+    let fixture = Fixture::new();
+    let marker = ["TO", "DO"].concat();
+    fixture.write(
+        "main.rs",
+        &format!("fn main() {{}}\n// {marker}: handle the error\n// done\n"),
+    );
+    let output = run(&request(&fixture, Scope::All, &[Check::WorkMarkers]));
+    assert_eq!(summary(&output), [entry("main.rs", "work_marker", 2)]);
+    let finding = &output.findings[0];
+    assert_eq!(finding.severity, FindingSeverity::Warning);
+    assert!(finding.message.contains(&format!("(`{marker}`)")));
+    assert_eq!(finding.kind, FindingKind::Other);
+}
+
+#[test]
+fn conflict_markers_at_the_end_of_a_line_are_found_too() {
+    let fixture = Fixture::new();
+    fixture.write("a.txt", "a\n<<<<<<<\nb\n>>>>>>>\n");
+    let output = run(&request(&fixture, Scope::All, &[Check::ConflictMarkers]));
+    assert_eq!(
+        summary(&output),
+        [
+            entry("a.txt", "conflict_markers", 2),
+            entry("a.txt", "conflict_markers", 4)
+        ]
+    );
+}
+
+#[test]
+fn the_verdict_is_one_line_with_the_counts_by_severity() {
+    let fixture = Fixture::new();
+    let output = run(&request(&fixture, Scope::All, &Check::ALL));
+    assert_eq!(output.verdict(), "review passed: no findings");
+    fixture.write("a.txt", "x \n<<<<<<< HEAD\n");
+    fixture.write("b.txt", "y \n");
+    let output = run(&request(&fixture, Scope::All, &Check::ALL));
+    assert_eq!(
+        output.verdict(),
+        "review failed: 1 error, 2 warnings in 2 files"
+    );
+    let clean = ReviewOutput {
+        findings: vec![Finding {
+            severity: FindingSeverity::Warning,
+            ..Finding::default()
+        }],
+        notes: Vec::new(),
+    };
+    assert_eq!(
+        clean.verdict(),
+        "review passed with findings: 1 warning in 1 file"
+    );
+}
+
+#[test]
+fn the_rules_of_a_service_complement_the_built_in_rules() {
+    let fixture = Fixture::new();
+    let key = access_key();
+    fixture.write(
+        "cfg.txt",
+        &format!("user = me\naws = {key}\nkey = tok_0123abcd\n"),
+    );
     let provider: Arc<dyn ReviewRuleProvider> =
         Arc::new(Rules(vec![token_rule("tok_[0-9a-f]{8}")]));
     let review = request(&fixture, Scope::All, &[Check::Secrets]);
     let output = run_review(&review, &context(Some(provider))).unwrap();
-    assert_eq!(summary(&output), [entry("cfg.txt", "test_token", 2)]);
-    let finding = &output.findings[0];
+    assert_eq!(
+        summary(&output),
+        [
+            entry("cfg.txt", "aws_access_key_id", 2),
+            entry("cfg.txt", "test_token", 3)
+        ]
+    );
+    let finding = &output.findings[1];
     assert_eq!(finding.severity, FindingSeverity::Error);
     assert_eq!(finding.kind, FindingKind::Secrets);
     assert!(!finding.message.contains("tok_0123abcd"));
-    assert_eq!(finding.sample, None);
+    assert!(finding.message.contains("tok... (12 characters)"));
     assert!(!has_note(&output, Notable::SourceUnavailable));
 }
 
@@ -447,7 +543,6 @@ fn errors_come_before_warnings_and_message_findings_name_the_root() {
             ("conflict_markers".to_owned(), FindingSeverity::Error),
             ("conventional_header".to_owned(), FindingSeverity::Error),
             ("whitespace".to_owned(), FindingSeverity::Warning),
-            ("secrets_skipped".to_owned(), FindingSeverity::Info),
         ]
     );
     let message = &output.findings[1];

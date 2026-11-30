@@ -151,7 +151,7 @@ fn expands_copy_with_a_named_destination() {
 }
 
 #[test]
-fn write_without_mode_binds_the_mode_create() {
+fn write_without_mode_binds_the_mode_auto() {
     let tree = bound(&single(
         stage("write", vec![pos(text("/srv/a.txt")), pos(text("x"))]),
         vec![],
@@ -161,7 +161,7 @@ fn write_without_mode_binds_the_mode_create() {
     assert_eq!(
         arg(write, "mode").value,
         BoundExpr::Enum {
-            v: "create".to_owned()
+            v: "auto".to_owned()
         }
     );
 }

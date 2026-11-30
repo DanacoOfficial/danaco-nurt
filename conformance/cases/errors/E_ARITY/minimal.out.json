@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "error E_ARITY  stage 1  conformance case",
-  "markdown": "### replace failed\n\n**error E_ARITY stage 1 conformance case**",
-  "compact": "report kind=replace status=failed\nerror code=E_ARITY stage=1 message=\"conformance case\""
+  "text": "ERROR replace · E_ARITY\nerror E_ARITY  stage 1  conformance case",
+  "markdown": "ERROR replace · E_ARITY\n\n**error E_ARITY stage 1 conformance case**",
+  "compact": "ERROR replace · E_ARITY\nreport kind=replace status=failed\nerror code=E_ARITY stage=1 message=\"conformance case\""
 }

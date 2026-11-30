@@ -509,6 +509,34 @@ irreversible = ["previous_content_not_kept", "external_effect", "network", "data
 exception = "Covered as run: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
 
 [[row]]
+command = "recipe"
+action = "save"
+group = "core"
+changes = "A recipe file: created with its missing directories, or replaced with the new recipe added."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The previous file is kept in the journal entry; undo restores it or removes the new file."
+
+[[row]]
+command = "recipe"
+action = "remove"
+group = "core"
+changes = "A recipe file: replaced without the recipe, or deleted with its last recipe."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The previous file is kept in the journal entry; undo restores it."
+
+[[row]]
+command = "recipe"
+action = "run"
+group = "core"
+changes = "As the program of the recipe, which runs in place of the call."
+preserve = ["clone", "copy", "created", "none", "external"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect", "network", "database"]
+exception = "Covered as the program of the recipe: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
+
+[[row]]
 command = "history"
 group = "core"
 changes = "Nothing; the command only reads."
@@ -756,6 +784,13 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "code.read"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "code.definition"
 group = "code"
 changes = "Nothing; the command only reads."
@@ -798,6 +833,14 @@ group = "code"
 changes = "Files renamed, created or deleted by the language server edit."
 preserve = ["rename", "created", "moved"]
 coverage = "full"
+
+[[row]]
+command = "code.edit"
+group = "code"
+changes = "Content of one file, the definition of a symbol."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "Written in one operation, as edit writes a file, and undone as a whole."
 
 [[row]]
 command = "code.languages"
@@ -1033,6 +1076,23 @@ command = "git.stage"
 action = "list"
 group = "git"
 changes = "Nothing; staged changes are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.resolve"
+action = "resolve"
+group = "git"
+changes = "The conflicted file of the working tree and the index of the repository."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The file and the index are preserved together; one undo restores the markers and the conflict stages."
+
+[[row]]
+command = "git.resolve"
+action = "list"
+group = "git"
+changes = "Nothing; the conflicts are listed."
 preserve = []
 coverage = "no_effect"
 
@@ -1839,6 +1899,28 @@ preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"
 coverage = "partial"
 irreversible = ["journal_entries_expired"]
 exception = "The configuration file is preserved as for an overwrite; entries expired by lowered limits are not restored when the limits are raised."
+
+[[row]]
+command = "session.changes"
+group = "journal"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "session.summary"
+group = "journal"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "session.mark"
+group = "journal"
+changes = "Mark file of the session in the state directory, outside the entry manifest."
+preserve = ["value"]
+coverage = "full"
+note = "A mark takes no operation number; the previous mark of the same name is returned by the command and set again by repeating it."
 
 # Group program.
 
