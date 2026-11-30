@@ -10,7 +10,7 @@ order: 7
 <!-- Responsibility:   Documents Journal and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.2, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Journal and undo
 
@@ -91,6 +91,10 @@ Content kept in a file in places 2 to 4 is named by the journal entry, so `undo`
 Only when no place accepts the content does the operation run without any copy. The target keeps the marker `irreversible` and the report carries a complete alert in the `detail` of the marker: that the operation cannot be undone, why, and every place that was tried with its cause, for example `no space left`. Content that was kept in the result, in a file next to the result or in memory is outside any journal entry: the alert says where it is, and `undo` does not bring it back.
 
 A marker that comes from a decision (a disabled journal, a network volume, an operation larger than the limit of an entry, a special file) is not a failure of the journal. No other place is tried, and the alert says so.
+
+The lack of room for the journal never refuses an operation, whatever step of the change meets it: the copy of the previous content, the move of the previous file or of a replaced destination into the journal entry, and the commit of the entry. The content is kept at the first place of the list above that accepts it, otherwise the target is marked `irreversible` with the alert, and the operation runs.
+
+A change that replaces the content of an existing file writes the new content to a temporary file next to it and switches it in, which needs room for the whole new content on the volume of the target. When that volume has no room and the new content makes the file no larger (a truncation, a shorter text, an overwrite of at most the same size, a copy of a file that is not larger), Nurt writes the content into the file itself as the last step, after the previous content was kept at the first place of the list that accepts it, so that the change needs no room at all. A change that makes the file larger than the room of its own volume allows fails with `E_NO_SPACE` before anything was changed: the target itself has no room, which is not a lack of room for the journal. A write that streams its content through a staging file (a large input of `write`, `compress`, `extract`) still needs the room next to the target.
 
 ## Unreachable volumes
 
