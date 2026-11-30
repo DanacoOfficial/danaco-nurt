@@ -282,10 +282,18 @@ impl RebaseSummary {
     /// with the effect applied; `None` when it did not stop.
     #[must_use]
     pub fn stop_error(&self, repo: &str) -> Option<Error> {
+        self.stop_error_in(repo, None)
+    }
+
+    /// [`RebaseSummary::stop_error`] for the working tree at `root`: the
+    /// sample names each conflicting file with the number of hunks left in
+    /// it (`f.txt (2 hunks)`).
+    #[must_use]
+    pub fn stop_error_in(&self, repo: &str, root: Option<&Path>) -> Option<Error> {
         let label = self.stopped_at.clone().unwrap_or_default();
         let (error, paths) = match self.state {
             GitEffectState::Conflicts => {
-                let paths: Vec<String> = self.conflicts.iter().map(|c| text(&c.path)).collect();
+                let paths: Vec<String> = self.conflicts.iter().map(|c| c.label(root)).collect();
                 let error = Error::new(
                     ErrorCode::GitConflict,
                     format!(
@@ -316,12 +324,10 @@ impl RebaseSummary {
             error = error.with_sample(path.clone());
         }
         if !self.conflicts.is_empty() {
-            if let Ok(records) = serde_json::to_value(self.records()) {
-                error = error.with_detail("conflicts", records);
-            }
-            let list = paths
+            let list = self
+                .conflicts
                 .iter()
-                .map(|path| quote(path))
+                .map(|conflict| quote(&text(&conflict.path)))
                 .collect::<Vec<_>>()
                 .join(", ");
             error = error

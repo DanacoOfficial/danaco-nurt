@@ -51,8 +51,10 @@ directory `rebase-merge/` and the files `REBASE_HEAD`, `MERGE_MSG`,
 `AUTO_MERGE` and `ORIG_HEAD` are written in the format of Git 2.53, so that
 Git can continue the rebase as well, and a rebase stopped by Git can be
 continued here. The call fails with `E_GIT_CONFLICT` and
-`effect_applied: true`; the details hold the conflicts and the step
-(`done`, `total`). A commit whose result would overwrite an untracked file
+`effect_applied: true`; the details hold the step (`done`, `total`), and the
+conflicting files are listed once with their number of hunks. The report is
+a `DECISION` with `next: git.resolve "<repo>" action: list`; the success of
+`action: continue` is `OK git.rebase · rebased <short>`. A commit whose result would overwrite an untracked file
 stops the rebase in the same way with `E_GIT_DIRTY`
 (`untracked_overwritten`); the commit stays first in the todo list.
 

@@ -188,7 +188,7 @@ JSON form carries the same word in the field `verdict`.
 | Verdict | When |
 |---|---|
 | `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished; a list of findings (`git.review`) that holds a finding of the severity `error` |
-| `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation that stopped with conflicts to resolve |
+| `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation (`git.merge`, `git.rebase`, `git.pull`) that stopped with conflicts to resolve, error `E_GIT_CONFLICT` with the effect applied |
 | `OK` | every other result |
 
 The rest of the line is, in this order, where the result has it:
@@ -219,6 +219,11 @@ The rest of the line is, in this order, where the result has it:
 - for a test run: the counters (`2 failed`, `116 passed`), the time and the
   identifier of the run; for an analysis the counters of its findings; for a
   repository operation the move of the head, the branch and the conflicts;
+  a conflict is `E_GIT_CONFLICT · N conflicts · next: git.resolve "<repo>" action: list`, and
+  the files with their hunk counts come below the line, not in a second copy
+  of the same list; an operation that made a commit names it by the verb of
+  the operation and its short hash (`merged 3f2a9c1`, `rebased 3f2a9c1`) and
+  has no `nothing matched`;
 - for an analysis that did not pass although it found no error: the checks
   that did not end with the status `ok`, each as its name and its status
   (`lint missing`);

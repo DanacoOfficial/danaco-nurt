@@ -48,7 +48,12 @@ holds stages 1, 2 and 3 of each conflicting path, and the state files
 `MERGE_HEAD`, `MERGE_MSG`, `MERGE_MODE`, `AUTO_MERGE` and `ORIG_HEAD` are
 written in the format of Git, so Git can conclude the merge as well. The
 call then fails with `E_GIT_CONFLICT` and `effect_applied: true`; the
-`effect.git` record lists the conflicts.
+`effect.git` record lists the conflicts. The report is a `DECISION`, not an
+`ERROR`: its first line is
+`DECISION git.merge · E_GIT_CONFLICT · 2 conflicts · next: git.resolve "<repo>" action: list`,
+and the files follow once, each with its number of hunks
+(`f.txt (1 hunk)`). The success of `action: continue` is
+`OK git.merge · merged <short>`.
 
 A stopped merge is settled in three steps. `git.resolve action: list` reads
 the conflicts: for each file the hunks between the markers with the lines of
