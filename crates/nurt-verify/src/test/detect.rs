@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the test frameworks of a project directory.
 // Dependencies:     regex, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the test frameworks of a project directory.

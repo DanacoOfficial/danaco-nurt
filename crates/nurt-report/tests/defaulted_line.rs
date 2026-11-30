@@ -6,7 +6,7 @@
 // Responsibility:   The line `defaulted` of the text report.
 // Dependencies:     nurt_contracts, nurt_report
 // Author:           Danaco Official
-// Version:          0.1.0, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

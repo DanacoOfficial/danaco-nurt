@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `undo` command: restores the state that preceded selected journal entries, as a new journal entry.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `undo` command: restores the state that preceded selected

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents `nurt serve` protocol reference (`nurt-rpc/1`). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Referencja protokołu `nurt serve` (`nurt-rpc/1`) {#nurt-serve-protocol-reference-nurt-rpc1}

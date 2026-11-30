@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `journal.limits` command: reports the effective expiry limits, or sets them and reports the entries that expire.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `journal.limits` command: reports the effective expiry

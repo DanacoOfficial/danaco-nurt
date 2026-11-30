@@ -6,7 +6,7 @@
 // Responsibility:   Setup of the recovery measurement of `tests/perf.rs`; it serves only the performance tests and is not part of the interface of the crate.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Setup of the recovery measurement of `tests/perf.rs`; it serves only the

@@ -6,7 +6,7 @@
 // Responsibility:   Undo check: comparison of the current state of items with the journal.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo check: comparison of the current state of items with the journal.

@@ -6,7 +6,7 @@
 // Responsibility:   Statements about a report that the text, Markdown and compact renderers have in common.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements about a report that the text, Markdown and compact renderers

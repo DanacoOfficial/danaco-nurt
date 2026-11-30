@@ -6,7 +6,7 @@
 // Responsibility:   The `attributes` command: permissions, account and group, times, read-only and hidden attributes, extended attributes and access control of entries.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `attributes` command: permissions, account and group, times,

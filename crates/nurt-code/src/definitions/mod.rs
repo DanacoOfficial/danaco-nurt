@@ -6,7 +6,7 @@
 // Responsibility:   Definitions found by name, their body, and the closest names.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Definitions found by name, shared by `code.read` and `code.edit`.

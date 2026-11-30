@@ -6,7 +6,7 @@
 // Responsibility:   Diagnostics of the steps of a project check: parsing of build output, text and comparison keys.
 // Dependencies:     regex, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-30
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Diagnostics of the steps of a project check.

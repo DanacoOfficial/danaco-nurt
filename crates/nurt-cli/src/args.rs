@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the command line and parsing of the options.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the command line and parsing of the options.

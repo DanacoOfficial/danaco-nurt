@@ -6,7 +6,7 @@
 // Responsibility:   Effect kinds, execution phases, waiting and the rule of one effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect kinds, execution phases, waiting and the rule of one effect.
