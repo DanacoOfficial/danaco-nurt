@@ -145,6 +145,7 @@ fn options_cover_every_shared_call_parameter() {
         "diff",
         "diff_context",
         "max_chars",
+        "budget_chars",
         "save_to",
         "timeout",
         "session",

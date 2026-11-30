@@ -2050,6 +2050,7 @@ fn effective_options(
         diff: Some(options.diff()),
         diff_context: Some(options.diff_context()),
         max_chars: Some(options.max_chars()),
+        budget_chars: options.budget_chars,
         save_to: options.save_to.clone(),
         timeout: Some(
             options

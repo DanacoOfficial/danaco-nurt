@@ -42,6 +42,7 @@
         "diff": { "enum": ["none", "stat", "unified"], "default": "unified" },
         "diff_context": { "type": "integer", "minimum": 0, "default": 3 },
         "max_chars": { "type": "integer", "minimum": 0, "default": 0, "description": "Largest number of characters of a single text field; 0 means no limit." },
+        "budget_chars": { "type": "integer", "minimum": 0, "default": 0, "description": "Largest number of characters of the rendered text of the response; 0 means no limit." },
         "save_to": { "type": "string", "description": "Absolute path of a file that receives the full result instead of the response." },
         "timeout": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h|d))+$", "default": "120s", "description": "Time limit of the whole program." },
         "session": { "type": "string", "minLength": 1, "description": "Session identifier recorded in the journal." },
