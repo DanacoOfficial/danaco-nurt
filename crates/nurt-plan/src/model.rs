@@ -532,6 +532,10 @@ pub enum ConstructShape {
     Steps {
         /// Planned steps.
         body: Vec<PlanStatement>,
+        /// The `verify` that ends the block; it checks the effect of every
+        /// step, and a failed check rolls back all of them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        verify: Option<BoundStage>,
     },
     /// `define name(…) { … }`.
     Define {
@@ -606,7 +610,7 @@ impl ConstructPlan {
             ConstructShape::Each { body, .. }
             | ConstructShape::Repeat { body, .. }
             | ConstructShape::While { body, .. }
-            | ConstructShape::Steps { body }
+            | ConstructShape::Steps { body, .. }
             | ConstructShape::Define { body, .. } => vec![body.as_slice()],
             _ => Vec::new(),
         }
