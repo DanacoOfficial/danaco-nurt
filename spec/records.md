@@ -119,6 +119,8 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 | [`git_ref_update`](#git_ref_update) | Update of a reference by a transfer. |
 | [`git_conflict`](#git_conflict) | Conflict left by a merge. |
 | [`git_trash_entry`](#git_trash_entry) | Preserved copy of a deleted branch or a dropped stash entry. |
+| [`check_run`](#check_run) | Verdict of a project check. |
+| [`check_step`](#check_step) | One step of a project check. |
 | `map` | Record of computed or source-defined fields without a fixed kind, for example the result of `select` with computed fields. |
 
 ### entry
@@ -1543,6 +1545,47 @@ Preserved copy of a deleted branch or a dropped stash entry.
 | `time` | instant | yes | Time of the deletion. |
 | `subject` | text | no | First line of the message of the commit. |
 
+### check_run
+
+Verdict of a project check.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Identifier, for example `ck-4`. |
+| `passed` | bool | yes | No step failed or ended in an error. |
+| `project` | text | yes | Kind of project the steps were planned for, for example `cargo`. |
+| `cwd` | path | yes | Project directory. |
+| `steps` | list<object [`CheckStepSummary`](#checkstepsummary)> | yes | Outcome of every planned step, in order. |
+| `started` | instant | yes | Start time. |
+| `duration` | duration | yes | Time taken. |
+| `failed_step` | text | no | First step that failed or ended in an error. |
+| `first` | list<text> | no | Diagnostics of that step as `file:line:column code message`, as many as `failures` allows. |
+| `more` | int | no | Diagnostics of that step that are not listed in `first`. |
+| `rerun` | text | no | Program that runs only the failed step again. |
+| `baseline` | text | no | Earlier check the diagnostics were compared with. |
+| `op` | int | no | Journal operation of the check. |
+
+### check_step
+
+One step of a project check.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `run` | text | yes | Check the step belongs to, for example `ck-4`. |
+| `name` | text | yes | Step, for example `build`. |
+| `status` | enum(passed\|failed\|skipped\|error) | yes | Outcome. |
+| `passed` | bool | yes | The step did not fail: true unless its status is `failed` or `error`. |
+| `duration` | duration | yes | Time taken. |
+| `errors` | int | yes | Errors found. |
+| `warnings` | int | yes | Warnings found. |
+| `new` | int | no | Diagnostics that the previous check did not report. |
+| `fixed` | int | no | Diagnostics of the previous check that are gone. |
+| `detail` | text | no | Counts of the step in words, for example `118 passed`. |
+| `reason` | text | no | Why the step was skipped or could not be carried out. |
+| `first` | list<text> | no | First diagnostics as `file:line:column code message`. |
+| `command` | list<text> | no | Command of the step. |
+| `output_file` | path | no | File with the complete output of the step. |
+
 ## Nested objects
 
 ### ContentImage
@@ -1678,6 +1721,23 @@ One check of an analysis.
 | `status` | enum(ok\|failed\|skipped\|missing) | yes | Outcome. |
 | `findings` | int | no | Number of findings. |
 | `duration` | duration | no | Time taken. |
+
+### CheckStepSummary
+
+Outcome of one step in the verdict of a project check.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | Step, for example `build`. |
+| `status` | enum(passed\|failed\|skipped\|error) | yes | Outcome. |
+| `duration` | duration | no | Time taken. |
+| `errors` | int | no | Errors found. |
+| `warnings` | int | no | Warnings found. |
+| `new` | int | no | Diagnostics that the previous check did not report. |
+| `fixed` | int | no | Diagnostics of the previous check that are gone. |
+| `detail` | text | no | Counts of the step in words, for example `118 passed`. |
+| `reason` | text | no | Why the step was skipped or could not be carried out. |
+| `output_file` | path | no | File with the complete output of the step. |
 
 ### Trigger
 
