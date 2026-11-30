@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.2, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Journal and file system contract
@@ -221,6 +221,19 @@ rejects version 2 and changes nothing.
 
 `JournalStore::recover` runs before the first transaction of a process and
 before the first operation after a reboot; it also expires overdue entries.
+The expiry pass reads every entry of every journal volume, including the
+entries of other accounts, so a host that starts often may set a review
+interval (`JournalBuilder::review_interval`; the program `nurt` sets 60
+seconds). Within the interval after a review `recover` skips the expiry pass,
+unless the boot changed, the account made an operation (the length of its
+operation index changed) or the retention settings changed. The record of the
+last review is the file `review-stamp.json` in the state directory. The space
+service, `sweep`, `journal.limits`, `journal.pin` and `journal.purge` do not
+consult the interval. An entry can therefore outlive its age limit by at most
+the interval, and entries that other accounts add can exceed a size budget for
+that time. The expiry pass reads the manifest of an entry of another account
+but not its state file, because it expires only the entries of its own
+account.
 File systems without durable metadata after a flush have the journal disabled
 by default.
 

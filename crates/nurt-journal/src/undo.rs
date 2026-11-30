@@ -4924,6 +4924,7 @@ mod journal_ctx_tests {
                     overwrite: OverwriteStrategy::Exchange,
                     lock_timeout: Duration::from_millis(50),
                     reference_schemes: Vec::new(),
+                    review_interval: std::time::Duration::ZERO,
                 },
                 space: None,
                 startup: OnceLock::new(),

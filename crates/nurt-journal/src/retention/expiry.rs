@@ -51,6 +51,7 @@ use super::ctx::CtxStore;
 use super::limits::runtime_limits;
 use super::port::{Area, EntryFacts, RetentionStore, StepKind, StepMark, VolumeFacts};
 use super::resolve::{ResolutionInput, RetentionResolver, RuntimeLimits};
+use super::review;
 use super::tomb::{self, Tombstone};
 use crate::store::JournalCtx;
 
@@ -323,6 +324,21 @@ impl Snapshot {
     /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
     /// store cannot be read.
     pub(crate) fn load(store: &dyn RetentionStore) -> Result<Self> {
+        Self::read(store, false)
+    }
+
+    /// Reads the state of the store for an expiry review, which expires only
+    /// the entries of the account: the entries of other accounts are read as
+    /// [`RetentionStore::review_entries`] gives them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Snapshot::load`].
+    pub(crate) fn load_for_review(store: &dyn RetentionStore) -> Result<Self> {
+        Self::read(store, true)
+    }
+
+    fn read(store: &dyn RetentionStore, review: bool) -> Result<Self> {
         let resolved = resolve_config(store)?;
         let now = store.clock();
         let runtime = runtime_limits(store, &resolved, &now)?;
@@ -333,7 +349,11 @@ impl Snapshot {
         let volumes = store.volumes()?;
         let mut entries = Vec::new();
         for volume in &volumes {
-            entries.extend(store.entries(&volume.mount)?);
+            entries.extend(if review {
+                store.review_entries(&volume.mount)?
+            } else {
+                store.entries(&volume.mount)?
+            });
         }
         Ok(Self {
             resolved,
@@ -623,7 +643,7 @@ fn discard_orphan_locks<'a>(
 /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
 /// store cannot be read or an entry cannot be reclaimed.
 pub(crate) fn sweep_store(store: &dyn RetentionStore) -> Result<SweepReport> {
-    let mut snapshot = Snapshot::load(store)?;
+    let mut snapshot = Snapshot::load_for_review(store)?;
     let limits = snapshot.limits();
     let mut expired = snapshot.plan(&limits);
     let reclaimed = snapshot.execute_free(store, &expired)?;
@@ -810,6 +830,29 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
 /// cannot be read or an entry cannot be reclaimed.
 pub(crate) fn sweep(ctx: &JournalCtx) -> Result<SweepReport> {
     sweep_store(&CtxStore(ctx))
+}
+
+/// The expiry review of the start of a program: as [`sweep`], unless a review
+/// ended less than the review interval of the journal (`JournalBuilder::review_interval`)
+/// ago and nothing it depended on changed (see [`review`]), in which case
+/// nothing is read and nothing expires. A zero interval always reviews. A
+/// review that ran is recorded.
+///
+/// # Errors
+///
+/// As [`sweep`].
+pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
+    let store = CtxStore(ctx);
+    let interval = ctx.settings.review_interval;
+    if review::is_fresh(&store, interval) {
+        return Ok(SweepReport::default());
+    }
+    let report = sweep_store(&store)?;
+    if !interval.is_zero() {
+        // A record that cannot be written only makes the next start review.
+        let _ = review::record(&store);
+    }
+    Ok(report)
 }
 
 /// Completes the reclaim of an entry of the journal store moved to
