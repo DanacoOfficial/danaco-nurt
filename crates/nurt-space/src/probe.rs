@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 use nurt_contracts::config::SpaceConfig;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{AbsPath, Fs, FsError, FsErrorKind, FsResult, VolumeInfo};
-use nurt_journal::volumes::VolumeRecord;
+use nurt_journal::volumes::{VolumeAvailability, VolumeRecord};
 
 /// Shortest time limit of a probe, whatever the setting `space.volume_probe_ms`
 /// says.
@@ -73,6 +73,12 @@ pub struct SkippedVolume {
 }
 
 impl SkippedVolume {
+    /// Volume mounted at `mount` that is left out for the reason `reason`.
+    #[must_use]
+    pub fn new(mount: AbsPath, reason: SkipReason) -> Self {
+        Self { mount, reason }
+    }
+
     /// Error of an operation whose target lies on the skipped volume. The code
     /// is `E_TIMEOUT` when the volume did not answer and `E_IO` otherwise; the
     /// message names the volume and says what to do.
@@ -131,6 +137,8 @@ struct ProbeState {
     silent: HashMap<AbsPath, Duration>,
     /// Volumes skipped by the latest scan.
     skipped: Vec<SkippedVolume>,
+    /// Mount points of the volumes that answered in the latest scan.
+    mounted: Vec<AbsPath>,
 }
 
 enum Slot {
@@ -175,6 +183,14 @@ impl VolumeProbe {
     #[must_use]
     pub fn with_retry_after(mut self, retry: Duration) -> Self {
         self.retry = retry;
+        self
+    }
+
+    /// Probe that starts with the volumes already known to be unavailable,
+    /// until the next scan replaces them.
+    #[must_use]
+    pub fn with_skipped(self, skipped: Vec<SkippedVolume>) -> Self {
+        lock(&self.state).skipped = skipped;
         self
     }
 
@@ -277,6 +293,11 @@ impl VolumeProbe {
         let mut state = lock(&self.state);
         state.silent = silent;
         state.skipped.clone_from(&scan.skipped);
+        state.mounted = scan
+            .mounted
+            .iter()
+            .map(|(volume, _)| volume.mount.clone())
+            .collect();
         scan
     }
 
@@ -300,20 +321,35 @@ impl VolumeProbe {
     }
 
     /// Error for an operation whose target is `path`, when the path lies on a
-    /// volume skipped by the latest scan; the volume with the longest mount
-    /// point wins when several hold the path.
+    /// volume skipped by the latest scan. A path that lies on a volume mounted
+    /// below the skipped one, which answered, is not refused: an operation on
+    /// an available volume is never refused because of another volume.
     ///
     /// # Errors
     ///
     /// Fails with `E_TIMEOUT` or `E_IO` and the problem `volume_unavailable`.
     pub fn check_target(&self, path: &AbsPath) -> Result<(), Error> {
         let state = lock(&self.state);
+        let depth = |mount: &AbsPath| mount.to_string().len();
         let holder = state
             .skipped
             .iter()
             .filter(|skipped| path.starts_with(&skipped.mount))
-            .max_by_key(|skipped| skipped.mount.to_string().len());
-        holder.map_or(Ok(()), |skipped| Err(skipped.error()))
+            .max_by_key(|skipped| depth(&skipped.mount));
+        let Some(holder) = holder else {
+            return Ok(());
+        };
+        let nested = state
+            .mounted
+            .iter()
+            .any(|mount| path.starts_with(mount) && depth(mount) > depth(&holder.mount));
+        if nested { Ok(()) } else { Err(holder.error()) }
+    }
+}
+
+impl VolumeAvailability for VolumeProbe {
+    fn unavailable(&self, path: &AbsPath) -> bool {
+        self.check_target(path).is_err()
     }
 }
 

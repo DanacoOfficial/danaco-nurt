@@ -35,6 +35,7 @@ use nurt_contracts::envelope::{Language, Response};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_core::config::ConfigSources;
+use nurt_core::engine::{SkipReason, SkippedVolume, VolumeProbe};
 use nurt_core::fixtures::FixtureFrontend;
 use nurt_core::{Compiled, Corrected, Engine, EngineConfig, EngineError, Frontend};
 use nurt_testkit::clock::VirtualClock;
@@ -83,7 +84,7 @@ fn source(temp: &tempfile::TempDir) -> TestSource {
     }
 }
 
-fn invoke(source: &TestSource, args: &[&str], stdin: &str, terminal: Terminal) -> Outcome {
+fn invoke(source: &dyn EngineSource, args: &[&str], stdin: &str, terminal: Terminal) -> Outcome {
     let words: Vec<String> = args.iter().map(|word| (*word).to_owned()).collect();
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut input = stdin.as_bytes();
@@ -977,6 +978,74 @@ fn editor_lines_are_created_for_an_engine_catalog() {
     let vocabulary = Vocabulary::from_engine(&engine);
     let _ = EditorLines::without_history(&vocabulary);
     assert!(EditorLines::new(&vocabulary, temp.path().join("history.txt")).is_ok());
+}
+
+/// Source whose engine skips one recorded volume that did not answer.
+struct SilentSource(TestSource);
+
+impl EngineSource for SilentSource {
+    fn open(&self) -> Result<Engine, EngineError> {
+        let lookup = |path: &nurt_contracts::fs::AbsPath| {
+            Err(nurt_contracts::fs::FsError::new(
+                nurt_contracts::fs::FsErrorKind::Io,
+                "volume",
+                Some(path.as_path()),
+            ))
+        };
+        let skipped = SkippedVolume::new(
+            nurt_contracts::fs::AbsPath::for_test("/mnt/silent"),
+            SkipReason::NoAnswer {
+                limit: Duration::from_millis(1500),
+            },
+        );
+        let probe = VolumeProbe::with_lookup(
+            Arc::new(lookup),
+            &nurt_contracts::config::SpaceConfig::default(),
+        )
+        .with_skipped(vec![skipped]);
+        Engine::open(
+            EngineConfig::new(Arc::new(VirtualClock::new()), self.host())
+                .with_sources(ConfigSources::isolated())
+                .with_state_dir(&self.0.state)
+                .with_frontend(Arc::new(self.0.frontend.clone()))
+                .with_volume_probe(Arc::new(probe)),
+        )
+    }
+
+    fn host(&self) -> Arc<dyn Host> {
+        self.0.host()
+    }
+}
+
+#[test]
+fn skipped_volume_is_a_warning_on_the_error_stream_also_when_quiet() {
+    let temp = tempfile::tempdir().unwrap();
+    let silent = SilentSource(source(&temp));
+    for args in [
+        &["exec", "find \"/srv\""][..],
+        &["exec", "--verbosity", "quiet", "find \"/srv\""],
+    ] {
+        let outcome = invoke(&silent, args, "", Terminal::default());
+        assert_eq!(outcome.err.matches("/mnt/silent").count(), 1, "{args:?}");
+        assert!(outcome.err.starts_with("nurt: "), "{args:?}");
+        assert!(!outcome.out.contains("/mnt/silent"), "{args:?}");
+    }
+    let plain = invoke(
+        &source(&temp),
+        &["exec", "find \"/srv\""],
+        "",
+        Terminal::default(),
+    );
+    assert!(!plain.err.contains("skipped"));
+}
+
+#[test]
+fn doctor_names_the_skipped_volumes() {
+    let temp = tempfile::tempdir().unwrap();
+    let silent = SilentSource(source(&temp));
+    let outcome = invoke(&silent, &["doctor"], "", Terminal::default());
+    assert!(outcome.out.contains("volumes"), "{}", outcome.out);
+    assert!(outcome.out.contains("/mnt/silent"), "{}", outcome.out);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

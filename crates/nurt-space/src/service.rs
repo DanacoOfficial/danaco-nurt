@@ -310,6 +310,10 @@ impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         if self.running {
             return Ok(());
         }
+        // The probe runs first: recovery then leaves out the volumes that did
+        // not answer, so it does not wait for them. A volume that did not
+        // answer is not asked again at once, so the second round is quick.
+        self.volumes();
         self.journal.recover()?;
         let volumes = self.volumes();
         self.calibrate(&volumes);
@@ -506,6 +510,7 @@ mod tests {
     use crate::heartbeat::{self, RunState, testing::TestProbe};
     use crate::measure::MIN_POLL_PERIOD;
     use crate::probe::{SkipReason, VolumeProbe};
+    use nurt_journal::volumes::VolumeAvailability;
 
     type Events = Arc<Mutex<Vec<String>>>;
 
@@ -1233,6 +1238,87 @@ mod tests {
         assert!(began.elapsed() < Duration::from_secs(2));
         assert_eq!(volumes.len(), 1);
         assert_eq!(volumes[0].mount, abs("/home"));
+    }
+
+    /// Journal that records how many volumes were skipped when recovery ran.
+    struct ProbeAwareJournal {
+        probe: Arc<VolumeProbe>,
+        seen: Mutex<Option<usize>>,
+    }
+
+    impl JournalMaintenance for ProbeAwareJournal {
+        fn recover(&self) -> Result<RecoveryReport> {
+            *self.seen.lock().unwrap() = Some(self.probe.skipped().len());
+            Ok(RecoveryReport::default())
+        }
+
+        fn sweep(&self) -> Result<SweepReport> {
+            Ok(SweepReport::default())
+        }
+    }
+
+    #[test]
+    fn recovery_runs_after_the_probe_so_it_can_leave_out_silent_volumes() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let journal = Arc::new(ProbeAwareJournal {
+            probe: probe.clone(),
+            seen: Mutex::new(None),
+        });
+        let mut module = SpaceModule::new(
+            Arc::new(world.fs.clone()),
+            world.clock.clone(),
+            journal.clone(),
+            TestWorker::new(&events, &[]),
+            world.registry.clone(),
+            probing_config(),
+        )
+        .with_volume_probe(probe);
+        let began = Instant::now();
+        module.start().unwrap();
+        assert!(began.elapsed() < Duration::from_secs(2));
+        assert_eq!(*journal.seen.lock().unwrap(), Some(1));
+    }
+
+    #[test]
+    fn a_volume_mounted_below_a_silent_one_is_not_refused() {
+        let clock = Arc::new(VirtualClock::default());
+        let fs = MemFs::builder()
+            .clock(clock)
+            .volume(VolumeSpec::posix(abs("/home")).with_uuid("home"))
+            .volume(VolumeSpec::posix(abs("/mnt/data")).with_uuid("data"))
+            .volume(VolumeSpec::posix(abs("/mnt/data/sub")).with_uuid("sub"))
+            .build()
+            .unwrap();
+        fs.seed_dir(&abs("/home/user")).unwrap();
+        let registry = Registry::new(abs("/home/user/.local/state/nurt"));
+        for target in ["/home/user/a", "/mnt/data/a", "/mnt/data/sub/b"] {
+            resolve(&fs, &JournalConfig::default(), &registry, &abs(target)).unwrap();
+        }
+        let records = registry.load(&fs).unwrap();
+        assert_eq!(records.len(), 3);
+        let slow = abs("/mnt/data");
+        let lookup_fs = fs.clone();
+        let probe = VolumeProbe::with_lookup(
+            Arc::new(move |mount: &AbsPath| {
+                if *mount == slow {
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+                lookup_fs.volume(mount)
+            }),
+            &probing_config(),
+        );
+        let scan = probe.scan(records, Duration::ZERO);
+        assert_eq!(scan.skipped.len(), 1);
+        assert_eq!(scan.mounted.len(), 2);
+        assert!(probe.check_target(&abs("/mnt/data/a")).is_err());
+        assert!(probe.check_target(&abs("/mnt/data/sub/b")).is_ok());
+        assert!(probe.unavailable(&abs("/mnt/data/a")));
+        assert!(!probe.unavailable(&abs("/mnt/data/sub/b")));
+        assert!(!probe.unavailable(&abs("/home/user/a")));
     }
 }
 
