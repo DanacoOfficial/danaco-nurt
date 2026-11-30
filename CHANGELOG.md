@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The setting `mcp.notify_jobs` (default `false`): the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call to the
+  connection that started it as `notifications/message` with the logger
+  `nurt.job`, on stdio and on the HTTP session stream.
 - The website of Danaco Nurt (`website/`): the sources of
   `nurt.danaco-group.pl` in English and Polish, its components and the Polish
   translation of the documentation.
