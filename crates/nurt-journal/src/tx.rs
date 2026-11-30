@@ -701,7 +701,15 @@ impl<'a> Tx<'a> {
 
     /// Part of `volume`, opened on first use; `Err` names the reason why the
     /// journal cannot be used there.
-    fn part_for(&mut self, volume: &VolumeInfo) -> std::result::Result<usize, Located> {
+    ///
+    /// `near` is the path the operation changes on the volume. A volume whose
+    /// mount point the account cannot write gets its journal in the highest
+    /// writable ancestor of that path.
+    fn part_for(
+        &mut self,
+        volume: &VolumeInfo,
+        near: Option<&AbsPath>,
+    ) -> std::result::Result<usize, Located> {
         if let Some(position) = self.parts.iter().position(|p| p.volume.id == volume.id) {
             return if self.parts[position].broken {
                 Err(Located::Skip(Irreversible::JournalError))
@@ -722,7 +730,11 @@ impl<'a> Tx<'a> {
         if self.ctx.admission.liveness() == ServiceLiveness::Down {
             return skip(self, Irreversible::JournalInactive);
         }
-        let dir = match self.ctx.journals.locate(volume) {
+        let location = match near {
+            Some(path) => self.ctx.journals.locate_near(volume, path),
+            None => self.ctx.journals.locate(volume),
+        };
+        let dir = match location {
             JournalLocation::Active(dir) => dir,
             JournalLocation::Inactive(reason) => return skip(self, reason.irreversible()),
         };
@@ -1347,10 +1359,10 @@ impl Tx<'_> {
         };
         let action = self.targets[position].spec.action.clone();
         if let TargetAction::Rename { to, .. } = &action {
-            self.plan_rename(position, &volume, to, op_size)?;
+            self.plan_rename(position, &volume, &path, to, op_size)?;
             return Ok(());
         }
-        let part = match self.part_for(&volume) {
+        let part = match self.part_for(&volume, Some(&path)) {
             Ok(part) => part,
             Err(Located::Halt) => return Err(Fault::Halt),
             Err(Located::Skip(_)) if erased => {
@@ -1599,6 +1611,7 @@ impl Tx<'_> {
         &mut self,
         position: usize,
         volume: &VolumeInfo,
+        from: &AbsPath,
         to: &AbsPath,
         op_size: u64,
     ) -> std::result::Result<(), Fault> {
@@ -1608,7 +1621,7 @@ impl Tx<'_> {
             .map_or_else(|| ctx.fs.volume(to), |parent| ctx.fs.volume(&parent))
             .ok();
         let cross = dest_volume.as_ref().is_none_or(|v| v.id != volume.id);
-        let part = self.part_for(volume);
+        let part = self.part_for(volume, Some(from));
         let index = self.targets[position].index();
         match part {
             Ok(part) => {
@@ -1628,7 +1641,7 @@ impl Tx<'_> {
             Err(Located::Skip(reason)) => self.lose(position, reason),
         }
         let dest_part = match (&dest_volume, cross) {
-            (Some(dest), true) => self.part_for(dest),
+            (Some(dest), true) => self.part_for(dest, Some(to)),
             (_, false) => part,
             (None, true) => Err(Located::Skip(Irreversible::JournalError)),
         };
@@ -1937,7 +1950,7 @@ impl Tx<'_> {
             .volume(ctx.state.root())
             .map_err(|_| Located::Skip(Irreversible::JournalError));
         let part = match volume {
-            Ok(volume) => self.part_for(&volume),
+            Ok(volume) => self.part_for(&volume, None),
             Err(skip) => Err(skip),
         };
         match part {
@@ -2965,7 +2978,7 @@ impl Tx<'_> {
     /// cannot hold a journal entry.
     fn state_part(&mut self) -> Option<usize> {
         let volume = self.ctx.fs.volume(self.ctx.state.root()).ok()?;
-        match self.part_for(&volume) {
+        match self.part_for(&volume, None) {
             Ok(part) if !self.parts[part].broken => Some(part),
             Err(Located::Halt) => {
                 self.halt_pending = true;
@@ -3456,7 +3469,7 @@ impl Tx<'_> {
             if self.op.is_some() && self.parts.is_empty() {
                 let volume = fs.volume(ctx.state.root()).ok();
                 if let Some(volume) = volume {
-                    match self.part_for(&volume) {
+                    match self.part_for(&volume, None) {
                         Ok(part) => {
                             if let Err(Fault::Halt) = self.write_prepared(part) {
                                 return Err(self.halt());
