@@ -448,8 +448,13 @@ impl EffectStage for CodeEdit {
         })?;
         if planned.changed {
             ctx.checkpoint()?;
-            tx.preserve(std::slice::from_ref(&planned.spec))?;
-            tx.apply(TargetIndex(0), Mutation::WriteBytes(planned.bytes))?;
+            // In a block the transaction already holds the targets of the
+            // earlier steps, so the target is addressed by the index it got.
+            let kept = tx.preserve(std::slice::from_ref(&planned.spec))?;
+            let index = kept
+                .first()
+                .map_or(TargetIndex(0), |preserved| preserved.index);
+            tx.apply(index, Mutation::WriteBytes(planned.bytes))?;
         }
         let changes = plan.changes;
         let effect = Effect {
@@ -521,7 +526,7 @@ impl CodeEdit {
 /// `before`; every error of `before` is the counterpart of one error only.
 fn added(before: &[SyntaxIssue], after: Vec<SyntaxIssue>) -> Vec<SyntaxIssue> {
     let is_error = |issue: &SyntaxIssue| matches!(issue.severity, IssueSeverity::Error);
-    let mut known: Vec<&SyntaxIssue> = before.iter().filter(|issue| is_error(*issue)).collect();
+    let mut known: Vec<&SyntaxIssue> = before.iter().filter(|issue| is_error(issue)).collect();
     let mut new = Vec::new();
     for issue in after.into_iter().filter(|issue| is_error(issue)) {
         let counterpart = known
@@ -1270,7 +1275,9 @@ mod tests {
         let text = "a\nbb\nccc";
         assert_eq!(line_of(text, 3), 2);
         assert_eq!(line_start(text, 4), 2);
-        assert_eq!(after_line(text, 2), 5);
+        assert_eq!(after_line(text, 3), 5);
+        // An offset right after a line ending is the end of the line before.
+        assert_eq!(after_line(text, 2), 2);
         assert_eq!(after_line(text, 7), text.len());
         assert_eq!(leading_space("x\n  y", 3), "  ");
     }
