@@ -577,7 +577,11 @@ impl Record {
             Some(Value::Record(cells)) => cells.field_names().collect(),
             _ => Vec::new(),
         };
-        names.extend(cells.into_iter().filter(|name| !self.fields.contains_key(*name)));
+        names.extend(
+            cells
+                .into_iter()
+                .filter(|name| !self.fields.contains_key(*name)),
+        );
         names
     }
 

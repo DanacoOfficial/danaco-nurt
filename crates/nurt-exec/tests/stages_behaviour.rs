@@ -1176,7 +1176,13 @@ fn parse_cells_are_addressed_as_fields_by_group_select_and_filter() {
         "filter",
         &[(
             "condition",
-            expr(bin(BinOp::Eq, field("level"), BoundExpr::Text { v: "ERROR".to_owned() })),
+            expr(bin(
+                BinOp::Eq,
+                field("level"),
+                BoundExpr::Text {
+                    v: "ERROR".to_owned(),
+                },
+            )),
         )],
     );
     let kept = records_of(&Filter, &errors, rows.clone());
@@ -1196,10 +1202,16 @@ fn split_cells_are_addressed_as_fields_by_select() {
         "split",
         &[
             ("delimiter", value(",")),
-            ("names", value(Value::List(vec![Value::from("id"), Value::from("role")]))),
+            (
+                "names",
+                value(Value::List(vec![Value::from("id"), Value::from("role")])),
+            ),
         ],
     );
-    let input = vec![line("/data/a.csv", 1, "7,admin"), line("/data/a.csv", 2, "8,guest")];
+    let input = vec![
+        line("/data/a.csv", 1, "7,admin"),
+        line("/data/a.csv", 2, "8,guest"),
+    ];
     let rows = records_of(&Split, &split, input);
     let select = args("select", &[("fields", fields(&["role", "id"]))]);
     let selected = records_of(&Select, &select, rows);
@@ -1213,7 +1225,10 @@ fn a_field_of_a_row_has_precedence_over_a_cell_of_the_same_name() {
         "split",
         &[
             ("delimiter", value(",")),
-            ("names", value(Value::List(vec![Value::from("no"), Value::from("name")]))),
+            (
+                "names",
+                value(Value::List(vec![Value::from("no"), Value::from("name")])),
+            ),
         ],
     );
     let rows = records_of(&Split, &split, vec![line("/data/a.csv", 5, "cell,ada")]);
@@ -1250,8 +1265,15 @@ fn parse_reads_a_content_record_line_by_line_like_lines() {
             Value::from("INFO: started\nplain\nERROR: disk full: sda1\nINFO: x: y\n"),
         );
     let from_content = records_of(&Parse, &parse, vec![content]);
-    assert_eq!(from_content.len(), 3, "one row for the first match of a line");
-    let numbers: Vec<_> = from_content.iter().map(|row| row.get("no").cloned().unwrap()).collect();
+    assert_eq!(
+        from_content.len(),
+        3,
+        "one row for the first match of a line"
+    );
+    let numbers: Vec<_> = from_content
+        .iter()
+        .map(|row| row.get("no").cloned().unwrap())
+        .collect();
     assert_eq!(numbers, [Value::Int(1), Value::Int(3), Value::Int(4)]);
     let lines = vec![
         line("/var/log/app.log", 1, "INFO: started"),
@@ -1263,7 +1285,10 @@ fn parse_reads_a_content_record_line_by_line_like_lines() {
     let ranged = Record::new(RecordKind::Content)
         .with("path", Value::Path("/var/log/app.log".to_owned()))
         .with("text", Value::from("plain\nERROR: disk full\n"))
-        .with("range", Value::Range(Range::new(Some(10), Some(11)).unwrap()));
+        .with(
+            "range",
+            Value::Range(Range::new(Some(10), Some(11)).unwrap()),
+        );
     let rows = records_of(&Parse, &parse, vec![ranged]);
     assert_eq!(rows[0].get("no"), Some(&Value::Int(11)));
 }
