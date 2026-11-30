@@ -110,7 +110,10 @@ fn a_recipe_runs_as_the_program_it_holds_with_a_header_line() {
         Some("recipe big (project)"),
         "the header names the recipe below the verdict: {text}"
     );
-    assert!(text.starts_with("OK find"), "the verdict stays first: {text}");
+    assert!(
+        text.starts_with("OK find"),
+        "the verdict stays first: {text}"
+    );
 }
 
 #[test]
