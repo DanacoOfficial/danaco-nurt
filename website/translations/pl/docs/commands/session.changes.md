@@ -1,0 +1,141 @@
+---
+command: session.changes
+group: journal
+summary: Wymienia pliki zmienione w sesji wraz z liczbą operacji, dodanymi i usuniętymi wierszami oraz jedną różnicą na plik.
+since: 0.1.5
+---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+
+# session.changes
+
+## Składnia {#synopsis}
+
+```text
+session.changes [name: value]...
+```
+
+## Opis {#description}
+
+`session.changes` odpowiada w jednym wywołaniu na pytanie „co zmieniła ta sesja”.
+Czyta wpisy dziennika sesji i wymienia każdy plik, który sesja zmieniła, raz, w
+kolejności ścieżek: zmianę netto od stanu, jaki plik miał przed pierwszą operacją
+sesji, do stanu, jaki ma teraz. Plik, który zmieniono i zmieniono z powrotem, nie
+jest wymieniany. Nic nie jest zmieniane, żaden numer operacji nie jest zużywany, a
+żaden model nie musi śledzić operacji.
+
+Każdy plik jest jednym rekordem `change` z tymi polami:
+
+| Pole | Znaczenie |
+|---|---|
+| `path`, `action` | plik i jego zmiana netto: `create`, `modify`, `delete` lub `rename` |
+| `from`, `to` | źródło i miejsce docelowe przeniesionego pliku |
+| `operations` | liczba operacji sesji, które dotknęły pliku |
+| `added`, `removed` | wiersze dodane i usunięte między pierwszą a bieżącą zawartością; nieobecne dla zawartości binarnej, dla pliku większego niż 4 MiB i gdy dziennik nie zachował poprzedniej zawartości |
+| `size_before`, `size_after`, `hash_before`, `hash_after` | rozmiar i skrót zawartości przed pierwszą operacją i teraz |
+| `flags` | uwagi o zmianie, wymienione niżej |
+| `diff` | z `diff: true` jedna różnica unified na plik |
+
+`diff` pliku jest jedną różnicą między jego zawartością sprzed pierwszej operacji
+zakresu a jego bieżącą zawartością; nie jest ciągiem różnic operacji. Plik
+utworzony ma różnicę względem pustej zawartości, a plik usunięty względem swojej
+ostatniej zawartości.
+
+Flagi to `changed_outside_nurt` (bieżąca zawartość różni się od zawartości
+pozostawionej przez ostatnią operację sesji, więc program lub człowiek zmienił
+plik po sesji: liczniki i różnica opisują bieżącą zawartość), `binary`,
+`too_large_to_compare`, `previous_content_not_kept` (dziennik nie mógł zachować
+poprzedniej zawartości, więc liczniki nie są podawane) oraz `directory`.
+
+Pierwszy rekord strumienia opisuje cały wynik: `summary` zlicza operacje, pliki i
+pliki według działania, pliki zmienione poza dziennikiem oraz operacje zakresu,
+które wygasły, a `after` nazywa sesję, pierwszą i ostatnią operację oraz wygasłe
+operacje. Pliki, które zmieniły wygasłe operacje, nie występują na liście, co ten
+rekord uwidacznia; sesja jest zachowywana niezależnie od wieku, dopóki jest aktywna
+(`journal.session_idle`), więc operacje aktywnej sesji nie wygasają przez limity
+kroków i wieku.
+
+Operacje są porządkowane według numeru, nigdy według czasu, więc wynik nie zależy od
+zegara systemu.
+
+`since` ogranicza zakres do operacji po numerze operacji lub po znaczniku
+ustawionym przez `session.mark`; nieznany znacznik kończy się błędem `E_NOT_FOUND`.
+`path` zachowuje pliki w ścieżce lub poniżej niej. `glob` zachowuje pliki, których
+ścieżka pasuje do wzorca; wzorzec bez separatora, taki jak `*.rs`, pasuje do nazw
+plików na dowolnej głębokości. `agent` wybiera sesję innego agenta; bez niego jest
+używana sesja wywołania, jak w `history`. Wywołanie bez sesji i bez `agent` kończy
+się błędem `E_INVALID_VALUE`.
+
+Cele, które nie są plikami (wartości rejestru, odwołania repozytorium), nie są
+wymieniane. Polecenie czyta pliki, które sesja zmieniła; plik, którego nie można
+odczytać, kończy wywołanie błędem `E_IO`.
+
+## Parametry {#parameters}
+
+| Parametr | Typ | Wartość domyślna | Opis |
+|---|---|---|---|
+| `since` | `int \| text` | pierwsza operacja sesji | Tylko operacje po tym numerze operacji lub po tym znaczniku sesji. |
+| `path` | `path` | brak | Tylko ten plik albo pliki pod tym katalogiem. |
+| `glob` | `glob` | brak | Tylko pliki, których ścieżka pasuje do wzorca; wzorzec bez separatora pasuje do nazw plików na dowolnej głębokości. |
+| `diff` | `bool` | `false` | Dodaje jedną różnicę na plik, od jego zawartości przed pierwszą operacją do jego bieżącej zawartości. |
+| `agent` | `text` | bieżąca sesja | Wymienia zmiany zapisane przez tę sesję; sesja identyfikuje agenta. |
+
+## Wejście i wyjście {#input-and-output}
+
+| Postać | Wejście | Wyjście |
+|---|---|---|
+| domyślna | `none` | `change` |
+
+## Skutek {#effect}
+
+| Właściwość | Wartość |
+|---|---|
+| Kategoria | `journal` |
+| Skutek | `read` |
+| Odwracalność | `read` |
+| Implementacja | `builtin` |
+
+## Przykłady {#examples}
+
+Wymienienie tego, co zmieniła bieżąca sesja:
+
+```nurt example
+session.changes
+```
+
+Wymienienie zmian z jedną różnicą na plik:
+
+```nurt example
+session.changes diff: true
+```
+
+Wymienienie zmian wykonanych od ustawienia znacznika `build`:
+
+```nurt example
+session.changes since: "build"
+```
+
+Wymienienie plików Rust, które sesja zmieniła pod jednym katalogiem:
+
+```nurt example
+session.changes path: "/home/user/app/src" glob: "*.rs"
+```
+
+Wymienienie tego, co zmienił inny agent:
+
+```nurt example
+session.changes agent: "agent-a"
+```
+
+## Błędy {#errors}
+
+| Kod | Znaczenie | Typowa poprawka |
+|---|---|---|
+| `E_INVALID_VALUE` | wywołanie nie ma sesji ani `agent`, wzorzec jest nieprawidłowy albo `since` jest puste | ustaw opcję żądania `session` albo podaj `agent` |
+| `E_NOT_FOUND` | sesja nie ma znacznika o tej nazwie | wymień znaczniki za pomocą `session.mark` |
+| `E_IO` | pliku albo zawartości przechowywanej przez dziennik nie można odczytać | sprawdź plik i `journal.status` |
+
+## Powiązane {#related}
+
+`session.mark`, `session.summary`, `history`, `undo`, `journal.status`.
