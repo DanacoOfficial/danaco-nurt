@@ -26,7 +26,7 @@ use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
     StageImpl, StageInput, StaticInfo,
 };
-use nurt_contracts::value::{Fields, Instant, Value};
+use nurt_contracts::value::{Fields, Instant, Record, RecordKind, Value};
 
 use super::{Params, records};
 
@@ -66,8 +66,48 @@ fn mark_value(mark: &SessionMark) -> Value {
     Value::Map(fields)
 }
 
+/// Row of a mark: its name, the operation it follows and the time it was set.
+/// `state` tells what the call did to the mark: `set` or `removed`; a listed
+/// mark has none.
+fn mark_row(mark: &SessionMark, state: Option<&str>) -> Record {
+    let row = Record::new(RecordKind::Row)
+        .with("name", Value::Text(mark.name.clone()))
+        .with("op", records::number(mark.op.0))
+        .with(
+            "time",
+            Value::Instant(Instant::saturating_from_wall(mark.time)),
+        );
+    match state {
+        Some(state) => row.with("state", Value::Enum(state.to_owned())),
+        None => row,
+    }
+}
+
+/// Rows of a call: the marks of the session when it only lists them, otherwise
+/// the one mark that was set, moved or removed.
+fn rows(
+    parsed: &MarkArgs,
+    marks: &[SessionMark],
+    changed: Option<&SessionMark>,
+    previous: Option<&SessionMark>,
+) -> Vec<Record> {
+    match (&parsed.name, parsed.remove) {
+        (None, _) => marks.iter().map(|mark| mark_row(mark, None)).collect(),
+        (Some(_), true) => previous
+            .map(|mark| mark_row(mark, Some("removed")))
+            .into_iter()
+            .collect(),
+        (Some(_), false) => changed
+            .map(|mark| mark_row(mark, Some("set")))
+            .into_iter()
+            .collect(),
+    }
+}
+
 /// `effect` record of a call: the marks of the session after it, and the mark
-/// that was set, moved or removed.
+/// that was set, moved or removed. The record states no number of targets: a
+/// mark is not a selection of targets, so the report does not say that nothing
+/// matched.
 fn effect(parsed: &MarkArgs, marks: &[SessionMark], changed: Option<&SessionMark>) -> Effect {
     let mut after = Fields::new();
     after.insert(
@@ -87,7 +127,6 @@ fn effect(parsed: &MarkArgs, marks: &[SessionMark], changed: Option<&SessionMark
         .map(|(name, len)| (name.to_owned(), records::count(len)))
         .collect();
     Effect {
-        targets: Some(u64::from(changed.is_some())),
         summary: Some(summary),
         action: Some(action.to_owned()),
         after: Some(Value::Map(after)),
@@ -147,22 +186,21 @@ impl EffectStage for Mark {
         let parsed = parse(args)?;
         let session = session_of(ctx)?;
         let store = super::store(ctx)?;
-        let changed = match &parsed.name {
-            None => None,
+        let (changed, previous) = match &parsed.name {
+            None => (None, None),
             Some(name) => {
                 let outcome = store.mark_session(&MarkRequest {
                     session: session.clone(),
                     name: name.clone(),
                     remove: parsed.remove,
                 })?;
-                outcome.mark
+                (outcome.mark, outcome.previous)
             }
         };
         let marks = store.session_marks(&session)?;
-        Ok(records::outcome(
+        Ok(records::outcome_with_rows(
             effect(&parsed, &marks, changed.as_ref()),
-            Vec::new(),
-            Vec::new(),
+            rows(&parsed, &marks, changed.as_ref(), previous.as_ref()),
         ))
     }
 }
@@ -231,6 +269,39 @@ mod tests {
         let removed = apply(&env, &Mark, &args, &ctx).unwrap();
         assert_eq!(marks_of(&removed), [("test".to_owned(), 2)]);
         assert_eq!(env.available(), 2, "marks are not entries");
+    }
+
+    #[test]
+    fn the_rows_say_what_the_call_did_and_the_effect_states_no_targets() {
+        let env = Env::new();
+        let a = env.seed("a.txt", b"a");
+        env.write(&a, b"A");
+        let ctx = env.ctx(NAME);
+        let set = apply(&env, &Mark, &call(NAME, &[("name", text("build"))]), &ctx).unwrap();
+        assert_eq!(set.records.len(), 2);
+        let effect = Effect::try_from(set.records[0].clone()).unwrap();
+        assert_eq!(effect.targets, None, "a mark is not a selection of targets");
+        let row = &set.records[1];
+        assert_eq!(row.kind, RecordKind::Row);
+        assert_eq!(row.get("name"), Some(&text("build")));
+        assert_eq!(row.get("op"), Some(&Value::Int(1)));
+        assert_eq!(row.get("state"), Some(&Value::Enum("set".to_owned())));
+
+        let listed = apply(&env, &Mark, &call(NAME, &[]), &ctx).unwrap();
+        assert_eq!(listed.records.len(), 2);
+        assert_eq!(listed.records[1].get("state"), None);
+
+        let args = call(
+            NAME,
+            &[("name", text("build")), ("remove", Value::Bool(true))],
+        );
+        let removed = apply(&env, &Mark, &args, &ctx).unwrap();
+        assert_eq!(removed.records.len(), 2);
+        assert_eq!(removed.records[1].get("name"), Some(&text("build")));
+        assert_eq!(
+            removed.records[1].get("state"),
+            Some(&Value::Enum("removed".to_owned()))
+        );
     }
 
     #[test]

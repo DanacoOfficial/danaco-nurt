@@ -369,6 +369,15 @@ pub(super) fn outcome<'a>(
     result
 }
 
+/// Outcome of an effect stage whose output is one `effect` record followed by
+/// rows that describe what the call did; the executor leaves the `effect`
+/// record out of the records of the report and lists the rows.
+pub(super) fn outcome_with_rows<'a>(effect: Effect, rows: Vec<Record>) -> EffectOutcome<'a> {
+    let mut listed = vec![Record::from(effect)];
+    listed.extend(rows);
+    EffectOutcome::new(StageOutput::records(RecordStream::from_records(listed)))
+}
+
 fn skipped(entry: &SkippedEntry) -> Value {
     let mut fields = Fields::new();
     fields.insert("op".to_owned(), number(entry.op.0));
