@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "DECISION erase · conformance case\nerror E_CONFIRM  stage 2  conformance case",
-  "markdown": "DECISION erase · conformance case\n\n**error E_CONFIRM stage 2 conformance case**",
-  "compact": "DECISION erase · conformance case\nreport kind=erase status=failed\nerror code=E_CONFIRM stage=2 message=\"conformance case\""
+  "text": "DECISION erase · E_CONFIRM · conformance case",
+  "markdown": "DECISION erase · E_CONFIRM · conformance case\n\n**error E_CONFIRM stage 2 conformance case**",
+  "compact": "DECISION erase · E_CONFIRM · conformance case\nreport kind=erase status=failed\nerror code=E_CONFIRM stage=2 message=\"conformance case\""
 }
