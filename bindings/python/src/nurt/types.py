@@ -432,6 +432,7 @@ NotableCode = Literal[
     "limit_reached",
     "interactive_program",
     "opaque_script",
+    "low_space",
 ]
 
 

@@ -1,0 +1,8 @@
+{
+  "schema_valid": true,
+  "json_round_trip": true,
+  "cbor_round_trip": true,
+  "text": "error E_CONFIRM  stage 4  conformance case",
+  "markdown": "### erase failed\n\n**error E_CONFIRM stage 4 conformance case**",
+  "compact": "report kind=erase status=failed\nerror code=E_CONFIRM stage=4 message=\"conformance case\""
+}

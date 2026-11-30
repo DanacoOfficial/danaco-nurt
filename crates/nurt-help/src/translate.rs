@@ -371,6 +371,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::OpaqueScript => {
             "program uruchomił skrypt podany w argumentach, na przykład bash -c lub python -c; skutki skryptu nie są sklasyfikowane"
         }
+        Notable::LowSpace => {
+            "po zapisie na woluminie zostaje mniej wolnego miejsca niż wartość space.warn_below; zapis wykonano"
+        }
         _ => return None,
     })
 }

@@ -57,6 +57,10 @@ The count includes the files and directories below a removed directory when the 
 
 Before the first change of an effect, Nurt adds up the bytes that its changes add on each volume and compares the sum with the free space of the volume, after the quota of the account when `space.quota_aware` is `true`. A write that does not fit ends with `E_NO_SPACE` before anything changes; the error names the volume and the first target and gives the numbers in `details`: `needed`, `available` and `missing`, in bytes.
 
+A write that fits but leaves less free space than `space.warn_below` (default `1gib`; `0` turns the note off) is applied, and the report carries the note `low_space` of the severity `warning`, which stays at the verbosity `quiet`. Only the space of the write itself can stop an operation; the space for the previous content in the journal never does: without it the operation runs and is marked irreversible.
+
+The check covers the commands that know the size of what they write before they write it: `write`, `edit`, `patch`, `convert`, `copy` (not a block clone), `move` between volumes, `archive.extract` and the notebook commands. `compress`, `decompress`, `archive.create`, `download` and `git.clone` write an amount that depends on the compression or on the remote side, so they are not checked.
+
 The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
 
 The space that the [journal](journal.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.

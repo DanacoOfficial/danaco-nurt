@@ -2893,6 +2893,11 @@
           "description": "A program ran a script given in its arguments, for example `bash -c`\nor `python -c`; the effects of the script are not classified.",
           "type": "string",
           "const": "opaque_script"
+        },
+        {
+          "description": "The free space of the volume of a target falls below the threshold\n`space.warn_below` after the write; `path` names the first target on\nthe volume and `detail` the numbers.",
+          "type": "string",
+          "const": "low_space"
         }
       ]
     },

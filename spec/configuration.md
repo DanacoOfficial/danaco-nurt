@@ -231,6 +231,7 @@ A program whose effects reach `scope.approve_targets` targets or `scope.approve_
 | `space.reserve_max` | size | `50gib` | upper clamp of a percentage reserve |
 | `space.soft` | size or percentage | none: reserve plus the larger of 5 % and 2 GiB, no more than reserve plus 20 GiB | threshold at which the service starts releasing journal data |
 | `space.margin` | size or percentage | none: the smaller of 1 % and 1 GiB | margin above the reserve |
+| `space.warn_below` | size or percentage | `1gib` | free space of the volume of a write that is considered low: when the write leaves less than this free on the volume (after the quota of the account, when `space.quota_aware`), the report carries the note `low_space` of the severity `warning`; the write is applied; `0` turns the note off |
 | `space.poll_ms` | integer | `250` | period of free space measurement, in milliseconds |
 | `space.poll_fast_ms` | integer | `50` | measurement period near a threshold, in milliseconds |
 | `space.heartbeat_ms` | integer | `500` | heartbeat period of the service, in milliseconds |
