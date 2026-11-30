@@ -200,8 +200,7 @@ fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [
-        "ERROR replace \u{b7} E_ASSERT \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
-        "error E_ASSERT  stage 3  at 2:5  message of the error",
+        "ERROR replace \u{b7} E_ASSERT \u{b7} stage 3 at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
         "  location /srv/app/data.json:4:9",
         "  found remvoe",
         "  problem not_merged",
@@ -211,7 +210,6 @@ fn text_of_an_error_lists_every_field_and_the_cause() {
         "  sample (1) /srv/app/a.go",
         "  candidate 1 c1  remove \"/srv/app/a.log\"  (closest command)",
         "  next find \"/srv/app\"",
-        "  effect applied",
         "  detail path /srv/app",
         "  cause E_IO  read failed",
         "    detail os_error 13",
@@ -266,8 +264,17 @@ fn quiet_level_leaves_out_the_notes_of_the_severity_info() {
     let quiet = render(&report, &with_verbosity(Verbosity::Quiet));
     assert!(!quiet.contains("detection_scope"), "{quiet}");
     assert!(quiet.contains("system_path"), "{quiet}");
+    // The first line names the warning, and the block does not repeat it.
+    assert!(
+        quiet.lines().next().unwrap().contains("warn: system_path"),
+        "{quiet}"
+    );
+    // Nothing changed that the run could observe, so `detection_scope` is a
+    // fact of the detailed text only.
     let normal = render(&report, &with_verbosity(Verbosity::Normal));
-    assert!(normal.contains("detection_scope"), "{normal}");
+    assert!(!normal.contains("detection_scope"), "{normal}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("detection_scope"), "{detailed}");
 
     let mut only_info = Report::new(ReportStatus::Ok, "run");
     only_info
@@ -425,17 +432,16 @@ fn long_output_is_cut_to_its_head_and_tail_except_at_the_detailed_level() {
     assert!(!normal.contains("l10"));
 
     let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
-    assert!(
-        detailed.contains("  stdout\n    l0\n    l1\n"),
-        "{detailed}"
-    );
-    assert!(detailed.contains("    l28\n    l29\n"), "{detailed}");
+    assert!(detailed.contains("\n  l0\n  l1\n"), "{detailed}");
+    assert!(detailed.contains("\n  l28\n  l29\n"), "{detailed}");
 }
 
 #[test]
 fn output_of_twenty_lines_is_not_cut() {
     let text = render(&report_with_output(20), &with_verbosity(Verbosity::Normal));
-    assert!(text.contains("    l10\n"), "{text}");
+    // A stream that is not cut and is alone has no caption.
+    assert!(text.contains("\n  l10\n"), "{text}");
+    assert!(!text.contains("stdout"), "{text}");
     assert!(!text.contains('\u{2026}'), "{text}");
 }
 
@@ -1080,10 +1086,14 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
     );
     let text = text_of(&report);
     assert!(
-        text.starts_with("ERROR replace \u{b7} E_ASSERT \u{b7} effect applied"),
+        text.starts_with(
+            "ERROR replace \u{b7} E_ASSERT \u{b7} stage 5a \u{b7} assert failed \u{b7} effect applied \u{b7} "
+        ),
         "{text}"
     );
-    assert!(text.contains("\nerror E_ASSERT  stage 5a  assert failed\n  effect applied"));
+    // The first line says the code, the message and the applied effect once.
+    assert_eq!(text.matches("E_ASSERT").count(), 1, "{text}");
+    assert_eq!(text.matches("effect applied").count(), 1, "{text}");
     assert!(text.contains("\n  /srv/app/src/a.go "), "{text}");
 }
 
@@ -1778,16 +1788,20 @@ fn notes_without_a_detail_show_the_message_of_their_code() {
         NotableEntry::new(Notable::NothingMatched),
         NotableEntry::new(Notable::DetectionScope),
     ];
+    // The first line says `nothing matched`, so the block does not repeat the
+    // note, and a run that changed nothing has no use for `detection_scope`.
     let text = text_of(&report);
+    assert_eq!(text, "OK remove \u{b7} nothing matched");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
     assert!(
-        text.contains("nothing_matched  the program had no targets, so nothing was changed"),
-        "{text}"
+        detailed.contains("nothing_matched  the program had no targets, so nothing was changed"),
+        "{detailed}"
     );
     assert!(
-        text.contains(
+        detailed.contains(
             "detection_scope  changes made by the program outside the watched directories are not detected"
         ),
-        "{text}"
+        "{detailed}"
     );
 }
 
@@ -1799,7 +1813,7 @@ fn a_note_with_a_detail_keeps_its_own_text() {
     entry.detail = Some("changes outside /srv/app are not detected".to_owned());
     let mut report = Report::new(ReportStatus::Ok, "run");
     report.notable = vec![entry];
-    let text = text_of(&report);
+    let text = render(&report, &with_verbosity(Verbosity::Detailed));
     assert!(text.contains("detection_scope  changes outside /srv/app are not detected"));
     assert!(!text.contains("outside the watched directories"));
 }
