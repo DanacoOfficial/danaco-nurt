@@ -32,6 +32,8 @@ use crate::iface::{
 };
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
 
+use super::retry::{self, Policy};
+
 /// Settings of one `run` stage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Settings {
@@ -52,6 +54,8 @@ pub(super) struct Settings {
     pub(super) batch: Option<usize>,
     pub(super) parallel: usize,
     pub(super) bail: bool,
+    /// Policy of repeating a run after a transient failure.
+    pub(super) retry: Policy,
 }
 
 impl Settings {
@@ -124,7 +128,72 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         parallel: count(args, ctx, "parallel")?
             .unwrap_or_else(|| usize::try_from(config.run.parallel.max(1)).unwrap_or(1)),
         bail: flag(args, ctx, "bail")?.unwrap_or(false),
+        retry: retry_policy(args, ctx)?,
         cwd,
+    })
+}
+
+/// Policy of the parameters `retry`, `retry_on`, `retry_codes` and
+/// `retry_delay`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type and `E_INVALID_VALUE` for
+/// `retry` outside 0 to 3, an unknown `retry_on`, `retry_on: codes` without
+/// `retry_codes`, `retry_codes` with `retry_on: transient`, and a negative
+/// `retry_delay`.
+fn retry_policy(args: &BoundArgs, ctx: &ExecCtx) -> Result<Policy> {
+    let retries = match given(args, ctx, "retry")? {
+        None | Some(Value::Null) => 0,
+        Some(Value::Int(number)) => u32::try_from(number)
+            .ok()
+            .filter(|retries| *retries <= retry::MAX_RETRIES)
+            .ok_or_else(|| invalid("retry", "must be from 0 to 3"))?,
+        Some(other) => return Err(type_error("retry", "int", &other)),
+    };
+    let on = match text(args, ctx, "retry_on")?.as_deref() {
+        None | Some("transient") => retry::On::Transient,
+        Some("codes") => retry::On::Codes,
+        Some(other) => {
+            return Err(invalid(
+                "retry_on",
+                &format!("does not accept `{other}`; use transient or codes"),
+            ));
+        }
+    };
+    let codes = match given(args, ctx, "retry_codes")? {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::List(items)) => items
+            .iter()
+            .map(|item| match item {
+                Value::Int(code) => Ok(*code),
+                other => Err(type_error("retry_codes", "list<int>", other)),
+            })
+            .collect::<Result<Vec<_>>>()?,
+        Some(other) => return Err(type_error("retry_codes", "list<int>", &other)),
+    };
+    match (on, codes.is_empty()) {
+        (retry::On::Codes, true) => {
+            return Err(invalid(
+                "retry_codes",
+                "needs at least one exit code with `retry_on: codes`",
+            ));
+        }
+        (retry::On::Transient, false) => {
+            return Err(invalid(
+                "retry_codes",
+                "is used only with `retry_on: codes`; add it or remove `retry_codes`",
+            ));
+        }
+        _ => {}
+    }
+    let delay =
+        duration_or(args, ctx, "retry_delay", retry::DEFAULT_DELAY)?.min(retry::DELAY_LIMIT);
+    Ok(Policy {
+        retries,
+        on,
+        codes,
+        delay,
     })
 }
 
@@ -151,7 +220,8 @@ pub(super) fn static_info(args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<Static
         ));
     }
     let mut info = StaticInfo {
-        waits: waits(args, config),
+        waits: waits(args, config)
+            || matches!(args.value("retry"), Some(Value::Int(retries)) if *retries > 0),
         ..StaticInfo::default()
     };
     if let Some(command) = constant_command(args)
