@@ -1494,6 +1494,7 @@ impl Engine {
         };
         let mut env = base
             .with_extension(Arc::clone(&self.inner.read_cache))
+            .with_extension(Arc::new(nurt_verify::job_finishers()))
             .with_config(Arc::new(prepared.config.config().clone()))
             .with_options(Arc::new(prepared.options.clone()))
             .with_services(Arc::clone(&self.inner.services))
