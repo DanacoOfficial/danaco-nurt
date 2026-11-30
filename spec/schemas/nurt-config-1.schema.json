@@ -539,6 +539,13 @@
           "description": "Key `space.quota_aware`: take quotas of the account into account.\nDefault `true`.",
           "type": "boolean",
           "default": true
+        },
+        "volume_probe_ms": {
+          "description": "Key `space.volume_probe_ms`: time limit for asking the recorded\nvolumes at start, in milliseconds. A volume that does not answer in\ntime is skipped for the session. Default `1500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1500
         }
       }
     },
@@ -1797,7 +1804,8 @@
         "heartbeat_max_age_ms": 2000,
         "sync_budget_ms": 1500,
         "settle_ms": 1000,
-        "quota_aware": true
+        "quota_aware": true,
+        "volume_probe_ms": 1500
       }
     },
     "run": {

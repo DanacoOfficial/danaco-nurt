@@ -1556,6 +1556,10 @@ pub struct SpaceConfig {
     /// Key `space.quota_aware`: take quotas of the account into account.
     /// Default `true`.
     pub quota_aware: bool,
+    /// Key `space.volume_probe_ms`: time limit for asking the recorded
+    /// volumes at start, in milliseconds. A volume that does not answer in
+    /// time is skipped for the session. Default `1500`.
+    pub volume_probe_ms: u32,
 }
 
 impl Default for SpaceConfig {
@@ -1573,6 +1577,7 @@ impl Default for SpaceConfig {
             sync_budget_ms: 1500,
             settle_ms: 1000,
             quota_aware: true,
+            volume_probe_ms: 1500,
         }
     }
 }

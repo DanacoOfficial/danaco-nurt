@@ -287,6 +287,19 @@ The journal is inactive by default on network, removable and memory-backed
 volumes and on volumes without durable metadata; it is active on overlay
 volumes, where entries of lower layers are preserved by copy.
 
+An unreachable volume recorded in `volumes.json` (an unmounted share, a
+stalled NFS or SMB server) never blocks the start. The space module asks every
+recorded volume on a helper thread and waits for all answers no longer than
+`space.volume_probe_ms` (default `1500`) in total. A volume that does not
+answer in that time, or answers with an error, is skipped for the session with
+one concise note, not an error; the other volumes work as usual. An operation
+whose target lies on a skipped volume fails with `E_TIMEOUT` (no answer) or
+`E_IO` (error), the problem `volume_unavailable` and a hint to mount the volume
+or check the share. The volume stays in `volumes.json`; it is asked again at
+the next start and after one minute. The start of the module itself is waited
+for at most four times that limit; a start that takes longer is reported as a
+problem of the journal and admission finds the service down until it ends.
+
 ## 8. Undo and redo
 
 | Selector | Semantics | Entry |
