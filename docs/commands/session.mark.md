@@ -47,8 +47,14 @@ Without `name` the command changes nothing and lists the marks of the session.
 
 The result is one `effect` record whose `after` field lists the marks of the
 session after the call, each with `name`, `op` (the newest operation at the
-time of the mark) and `time`, and the mark that was set in `mark`. A call
-without a session fails with `E_INVALID_VALUE`.
+time of the mark) and `time`, and the mark that was set in `mark`. The
+`effect` record states no number of targets, because a mark is not a selection
+of targets, so the text does not say that nothing matched. The `row` records
+that follow it hold the mark that the call set (`state` is `set`) or removed
+(`state` is `removed`), or the marks of the session when the call gives no
+name, each with `name`, `op` and `time`. The first line of the text names the
+mark and the operation it follows (`OK session.mark · refactor-config · after
+op 22101`). A call without a session fails with `E_INVALID_VALUE`.
 
 ## Parameters
 
@@ -61,7 +67,7 @@ without a session fails with `E_INVALID_VALUE`.
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none` | `effect` |
+| default | `none` | `effect`, `row` |
 
 ## Effect
 

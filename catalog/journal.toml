@@ -186,7 +186,7 @@ reversibility = "reversible"
 effect = "local"
 implementation = "builtin"
 input = ["none"]
-output = ["effect"]
+output = ["effect", "row"]
 summary = "Name the current point of the journal of the session, so that the operations after it form a task, or list or remove the marks."
 reversibility_note = "A mark is removed with remove; setting a mark again under the same name moves it."
 
