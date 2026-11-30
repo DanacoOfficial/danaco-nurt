@@ -1,6 +1,5 @@
+OK remove · 1 file · 3.2kib freed · undo 21
+  /srv/app/build/old.log  delete  3.2kib  3c3c3c3c
 corrected: 1
   C1 L03  1:1  Remove → remove
 ran: remove "/srv/app/build/old.log"
-op 21  remove  ok
-targets 1 file · 3.2kib freed
-  /srv/app/build/old.log  delete  3.2kib  3c3c3c3c

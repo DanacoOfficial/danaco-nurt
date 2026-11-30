@@ -295,7 +295,10 @@ fn a_shortened_run_carries_the_continuation_and_the_hint() {
             home.path().display()
         ),
     );
-    assert_eq!(shown.lines().last(), Some("more: next"));
+    assert!(
+        shown.lines().next().unwrap().ends_with("more: next"),
+        "{shown}"
+    );
 }
 
 #[test]

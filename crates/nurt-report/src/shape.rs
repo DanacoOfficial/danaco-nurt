@@ -13,7 +13,7 @@
 
 use nurt_contracts::envelope::{DiffMode, OutputFormat, Verbosity};
 use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, Severity};
-use nurt_contracts::value::{Fields, Record, Value};
+use nurt_contracts::value::{Fields, Record, RecordKind, Value};
 
 use crate::fold::{FoldedDirectory, fold_changes};
 use crate::options::RenderOptions;
@@ -87,6 +87,7 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
     let mut report = report.clone();
     let mut omitted = Omitted::default();
     let mut folded = Vec::new();
+    report.verdict = Some(crate::headline::verdict_of(&report));
     shorten_texts(&mut report, options.max_chars);
     select_fields(&mut report, options.fields.as_deref());
     limit_rows(&mut report, options.limit, &mut omitted);
@@ -216,8 +217,41 @@ fn limit_rows(report: &mut Report, limit: usize, omitted: &mut Omitted) {
         && page.rows.len() > limit
     {
         omitted.rows = page.rows.len() - limit;
-        page.rows.truncate(limit);
+        if page
+            .header
+            .as_ref()
+            .is_some_and(|header| header.kind == RecordKind::TestRun)
+        {
+            keep_failures_first(&mut page.rows, limit);
+        } else {
+            page.rows.truncate(limit);
+        }
     }
+}
+
+/// Keeps `limit` rows of a test run, the tests that failed before the others,
+/// in their order.
+fn keep_failures_first(rows: &mut Vec<Record>, limit: usize) {
+    use crate::headline::is_failure;
+    let failures = rows.iter().filter(|row| is_failure(row)).count();
+    let mut spare = limit.saturating_sub(failures);
+    let mut kept = 0;
+    let mut room = limit;
+    rows.retain(|row| {
+        let keep = if is_failure(row) {
+            room > 0
+        } else if spare > 0 {
+            spare -= 1;
+            true
+        } else {
+            false
+        };
+        if keep {
+            kept += 1;
+            room = limit.saturating_sub(kept);
+        }
+        keep
+    });
 }
 
 fn select_fields(report: &mut Report, names: Option<&[String]>) {
