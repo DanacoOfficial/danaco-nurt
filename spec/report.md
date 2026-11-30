@@ -61,7 +61,7 @@ name never appears in the output of a program.
 | `result_file` | path | file holding the full result (UTF-8) when the result was written to a file (`save_to` or `output.results_dir`) |
 | `corrections` | list | corrections applied to the program text: `id`, `rule` (`L`, `T`, `V`, `B` or `P` and two digits), `class` (`C`, `S`, `F`, `P`), `at` (`line`, `column`, `length`), `from`, `to`, `kind`, `alternatives` |
 | `targets` | object | `count` (required), `files`, `directories`, `bytes`, `listed` (number of entries of `changes` on this page) |
-| `summary` | object | `files_created`, `files_modified`, `files_deleted`, `files_renamed`, `directories_created`, `directories_deleted`, `replacements`, `lines_added`, `lines_removed`, `bytes_before`, `bytes_after`, `bytes_freed` |
+| `summary` | object | `files_created`, `files_modified`, `files_deleted`, `files_renamed`, `directories_created`, `directories_deleted`, `replacements`, `lines_added`, `lines_removed`, `bytes_before`, `bytes_after`, `bytes_freed`, `lsp_edits`, `syntax_edits` (the edits that each engine of `code.rename` made; the first line of the result says `engine lsp`, `engine syntax` or `engine lsp N + syntax M`) |
 | `changes` | list | changed targets on this page, section 5 |
 | `diff` | list | hunks of unified differences: `path`, `raw_path`, `old_start`, `old_len`, `new_start`, `new_len`, `lines` (prefix `+`, `-` or space, or the marker line `\ No newline at end of file`), `header` |
 | `bulk` | object | summary of a bulk operation: `by_directory` and `by_extension` (largest first, with `count` and `bytes`; a directory that is not valid Unicode also has `raw_directory`), `sample_head`, `sample_tail` (and `raw_sample_head`, `raw_sample_tail` when a sampled target is not valid Unicode) |
