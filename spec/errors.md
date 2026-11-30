@@ -123,6 +123,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | A time limit was reached. |
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | The execution was cancelled. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | A resource limit was reached. |
+| `E_CONFIRM` | 4 | `NURT_OK` | A permanent removal needs the confirmation of its preview: the call carried no `confirm`, or the token does not match the targets any more because the set of entries changed; nothing was removed. `fix` holds the call with the current token. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | A stage failed; `partial_read` in `details` may carry what was read. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | The verification failed and the effect was rolled back. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | A rollback could not restore everything; the files are listed with instructions. |
