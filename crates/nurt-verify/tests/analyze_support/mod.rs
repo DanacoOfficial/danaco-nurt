@@ -23,7 +23,7 @@ mod services;
 pub(crate) use services::{DiskFiles, FakeCode, FakeGit};
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use nurt_contracts::env::{BootId, Clock, ClockStamp, WallTime};
@@ -32,8 +32,8 @@ use nurt_contracts::error::Result;
 use nurt_contracts::journal::JournalStore;
 use nurt_contracts::services::Services;
 use nurt_contracts::stage::{
-    ArgValue, BoundArgs, CancelReason, CancelToken, EffectOutcome, EffectStage, ExecCtx, StageData,
-    StageInput, StageOutput,
+    ArgValue, BoundArgs, CancelReason, CancelToken, EffectOutcome, EffectStage, Event, EventSink,
+    ExecCtx, Extensions, StageData, StageInput, StageOutput,
 };
 use nurt_contracts::value::{Record, Value};
 use nurt_testkit::clock::VirtualClock;
@@ -119,6 +119,36 @@ fn compile_fixture() -> PathBuf {
     output
 }
 
+/// Events of a context, in the order they were emitted.
+#[derive(Default)]
+pub(crate) struct EventLog(Mutex<Vec<Event>>);
+
+impl EventLog {
+    /// Messages of the progress events emitted so far.
+    pub(crate) fn progress_messages(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|event| match event {
+                Event::Progress(progress) => progress.message.clone(),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Forgets the events emitted so far.
+    pub(crate) fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+}
+
+impl EventSink for EventLog {
+    fn emit(&self, event: Event) {
+        self.0.lock().unwrap().push(event);
+    }
+}
+
 /// Directories of one test: a project, a state directory and a directory of
 /// tool programs that the context puts on the search path.
 pub(crate) struct Workspace {
@@ -163,6 +193,20 @@ impl Workspace {
     /// Context with the project as the base directory.
     pub(crate) fn context(&self) -> ExecCtx {
         self.builder(self.bin.path().as_os_str()).build()
+    }
+
+    /// Context that registers the finishers of the background runs of the
+    /// crate and records the events of the commands.
+    pub(crate) fn tracked(&self) -> (ExecCtx, Arc<EventLog>) {
+        let log = Arc::new(EventLog::default());
+        let mut extensions = Extensions::new();
+        extensions.insert::<nurt_proc::JobFinishers>(Arc::new(nurt_verify::job_finishers()));
+        let ctx = self
+            .builder(self.bin.path().as_os_str())
+            .events(log.clone())
+            .extensions(extensions)
+            .build();
+        (ctx, log)
     }
 
     /// Context that searches the programs of the system.

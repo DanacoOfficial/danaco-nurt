@@ -16,12 +16,12 @@ use nurt_contracts::error::Error;
 use nurt_contracts::report::{RecordsPage, Report};
 use nurt_contracts::value::{Record, RecordKind, Value};
 
+use crate::facts::lies_under;
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, correction_line,
-    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_parts,
-    json_array, notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
+    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_parts, json_array,
+    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
 };
-use crate::facts::lies_under;
 use crate::headline;
 use crate::lines::single_line;
 use crate::options::RenderOptions;
@@ -36,7 +36,10 @@ const FENCE: &str = "```";
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
     let mut blocks: Vec<String> = Vec::new();
-    blocks.push(headline::line(report, options.verbosity == Verbosity::Quiet));
+    blocks.push(headline::line(
+        report,
+        options.verbosity == Verbosity::Quiet,
+    ));
     if let Some(error) = &report.error {
         blocks.push(error_block(error, "error"));
     }
@@ -352,7 +355,10 @@ fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOpti
                 code(name.unwrap_or_default())
             );
             if let Some(path) = field_str(row, "path") {
-                head.push_str(&format!(" {}", code(relative_to(path, options.base.as_deref()))));
+                head.push_str(&format!(
+                    " {}",
+                    code(relative_to(path, options.base.as_deref()))
+                ));
             }
             if let Some(message) = field_str(row, "message") {
                 head.push_str(&format!("\n{}", fenced(message)));

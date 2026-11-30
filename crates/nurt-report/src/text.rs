@@ -19,9 +19,9 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{
     SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
-    change_marker, correction_line, error_facts, error_head, field_str, field_texts,
-    field_u64, hunk_location, irreversible_parts, is_cosmetic, json_array, lies_under,
-    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
+    change_marker, correction_line, error_facts, error_head, field_str, field_texts, field_u64,
+    hunk_location, irreversible_parts, is_cosmetic, json_array, lies_under, notable_parts,
+    record_text, relative_to, targets_parts, timing_parts, value_text,
 };
 use crate::fold::{FoldedDirectory, marker_totals};
 use crate::headline;
@@ -81,6 +81,20 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
     }
 }
 
+/// Writes the parameters of changing commands that took their default, as
+/// `defaulted mode=create`. Verbosity `quiet` leaves the line out.
+fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+    if verbosity == Verbosity::Quiet || report.defaulted.is_empty() {
+        return;
+    }
+    let parts: Vec<String> = report
+        .defaulted
+        .iter()
+        .map(|given| format!("{}={}", given.param, given.value))
+        .collect();
+    out.plain(single_line(&format!("defaulted {}", parts.join(", "))));
+}
+
 /// Renders a shaped report as text.
 ///
 /// The first line is the verdict (see [`headline`]); what decides the next
@@ -110,6 +124,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         exec_place(&mut out, report);
     }
     corrections(&mut out, report, options.verbosity);
+    defaults(&mut out, report, options.verbosity);
     targets(&mut out, report, options.verbosity);
     for (label, record, detailed_only) in [
         ("test", &report.test, true),
@@ -167,7 +182,10 @@ fn cause(out: &mut Lines, report: &Report, verdict: Verdict, options: &RenderOpt
     };
     match Diagnostics::of(run) {
         Some(found) => {
-            for line in verdict::lines(&found, INDENT, QUIET_ENTRIES).into_iter().skip(1) {
+            for line in verdict::lines(&found, INDENT, QUIET_ENTRIES)
+                .into_iter()
+                .skip(1)
+            {
                 out.plain(line);
             }
         }
@@ -439,6 +457,9 @@ fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
         }
     }
     out.plain(single_line(&parts.join("  ")));
+    if let Some(line) = field_str(job, "progress_line") {
+        out.plain(single_line(line));
+    }
     if has_verdict(job) {
         run_result(out, job, options.verbosity != Verbosity::Detailed);
     }

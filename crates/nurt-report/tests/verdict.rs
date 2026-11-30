@@ -108,8 +108,7 @@ fn a_run_with_diagnostics_shows_the_verdict_and_the_last_five_lines() {
     let shown = text(&failed_build(), Verbosity::Normal);
     let lines: Vec<&str> = shown.lines().collect();
     assert_eq!(
-        lines[0],
-        "ERROR run \u{b7} exit_code 101 \u{b7} cargo: 40 errors, 40 warnings",
+        lines[0], "ERROR run \u{b7} exit_code 101 \u{b7} cargo: 40 errors, 40 warnings",
         "{shown}"
     );
     let at = lines
@@ -279,7 +278,9 @@ fn quiet_writes_a_successful_run_as_exactly_one_line() {
     let shown = text(&report_of(exec), Verbosity::Quiet);
     assert_eq!(
         shown,
-        format!("OK run \u{b7} exit_code 0 \u{b7} cargo: 0 errors, 3 warnings \u{b7} full: {SPOOL}")
+        format!(
+            "OK run \u{b7} exit_code 0 \u{b7} cargo: 0 errors, 3 warnings \u{b7} full: {SPOOL}"
+        )
     );
     let mut quiet_notes = report_of(run_record(0, 1));
     quiet_notes
@@ -300,7 +301,10 @@ fn quiet_leaves_the_exit_note_to_the_line_of_the_run_and_the_normal_text_keeps_i
     report.notable.push(NotableEntry::new(Notable::ExitNonzero));
     let quiet = text(&report, Verbosity::Quiet);
     assert!(!quiet.contains("exit_nonzero"), "{quiet}");
-    assert!(quiet.starts_with("ERROR run \u{b7} exit_code 101"), "{quiet}");
+    assert!(
+        quiet.starts_with("ERROR run \u{b7} exit_code 101"),
+        "{quiet}"
+    );
     let normal = text(&report, Verbosity::Normal);
     assert!(normal.contains("exit_nonzero"), "{normal}");
     assert!(normal.contains("cwd /srv/app"), "{normal}");
@@ -325,7 +329,10 @@ fn quiet_writes_a_change_as_one_line_with_the_operation_to_undo() {
     );
     // The normal text opens with the same line.
     let normal = text(&report, Verbosity::Normal);
-    assert_eq!(normal, "OK replace \u{b7} 2 repl \u{b7} 1 file \u{b7} undo 19775");
+    assert_eq!(
+        normal,
+        "OK replace \u{b7} 2 repl \u{b7} 1 file \u{b7} undo 19775"
+    );
 }
 
 #[test]

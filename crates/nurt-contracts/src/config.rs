@@ -1348,6 +1348,11 @@ pub struct CorrectionConfig {
     /// Key `correction.candidates_ttl`: lifetime of candidates that can be
     /// accepted after an ambiguous program. Default `10m`.
     pub candidates_ttl: DurationSetting,
+    /// Key `correction.auto_accept`: which ambiguous programs run without
+    /// `accept`. `none` accepts nothing; `case_only` runs a program whose
+    /// only candidate differs from the written program by the letter case of
+    /// command names, and reports the correction. Default `none`.
+    pub auto_accept: AutoAccept,
 }
 
 impl Default for CorrectionConfig {
@@ -1358,8 +1363,21 @@ impl Default for CorrectionConfig {
             max_effect: 4,
             require_first_char: true,
             candidates_ttl: DurationSetting::from_secs(10 * 60),
+            auto_accept: AutoAccept::None,
         }
     }
+}
+
+/// Ambiguous programs that run without `accept`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoAccept {
+    /// No ambiguous program runs without `accept`.
+    #[default]
+    None,
+    /// The only candidate differs from the program by the letter case of
+    /// command names.
+    CaseOnly,
 }
 
 /// Section `[scope]`.
@@ -1389,6 +1407,17 @@ pub struct ScopeConfig {
     /// applied without an explicit approval. `0` turns the check off. Not a
     /// key of a project file. Default `10gib`.
     pub approve_bytes: SizeSetting,
+    /// Key `scope.zones`: the rule of the zones of risk. With `true` a
+    /// program needs an approval, whatever its size, when it writes, removes
+    /// or moves a path outside the free zone (the project directory, the
+    /// entries of `scope.free_dirs` and the temporary directory), has an
+    /// external or irreversible effect according to the catalog, or runs with
+    /// elevated rights; `false` leaves only the thresholds. Not a key of a
+    /// project file. Default `true`.
+    pub zones: bool,
+    /// Key `scope.free_dirs`: directories added to the free zone, absolute
+    /// paths. Not a key of a project file. Default empty.
+    pub free_dirs: Vec<String>,
 }
 
 impl Default for ScopeConfig {
@@ -1399,6 +1428,8 @@ impl Default for ScopeConfig {
             trusted_projects: Vec::new(),
             approve_targets: 5000,
             approve_bytes: SizeSetting::from_gib(10),
+            zones: true,
+            free_dirs: Vec::new(),
         }
     }
 }

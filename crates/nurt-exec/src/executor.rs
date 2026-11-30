@@ -573,9 +573,7 @@ impl<'e> Execution<'e> {
             outcome.effect = Some(report);
             return;
         }
-        if let Some(error) =
-            approval::required(&self.ctx, &self.approvals, effect_stage.command(), &plan)
-        {
+        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, &plan) {
             // The plan is returned like a preview, with the error that tells
             // how to approve it; nothing changes.
             outcome.status = ReportStatus::Planned;

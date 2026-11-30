@@ -20,6 +20,7 @@
     "ast_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "result_file": { "type": "string", "minLength": 1, "x-nurt-volatile": true, "description": "Path of the file holding the full result (UTF-8), when the result was written to a file (save_to or output.results_dir)." },
     "corrections": { "type": "array", "items": { "$ref": "#/$defs/correction" } },
+    "defaulted": { "type": "array", "items": { "$ref": "#/$defs/defaulted" }, "description": "Parameters of changing commands that took the default of the catalog when the default decides the effect; absent when there are none." },
     "targets": { "$ref": "#/$defs/targets" },
     "summary": { "$ref": "#/$defs/summary" },
     "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
@@ -108,6 +109,16 @@
         "to": { "type": "string" },
         "kind": { "type": "string" },
         "alternatives": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "defaulted": {
+      "type": "object",
+      "required": ["command", "param", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "command": { "type": "string" },
+        "param": { "type": "string" },
+        "value": { "type": "string" }
       }
     },
     "targets": {

@@ -29,6 +29,7 @@ nurt-contracts = { workspace = true }
 nurt-types = { workspace = true }
 nurt-plan = { workspace = true }
 nurt-catalog = { workspace = true }
+nurt-report = { workspace = true }
 rayon = { workspace = true }
 crossbeam-channel = { workspace = true }
 regex = { workspace = true }

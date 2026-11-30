@@ -48,6 +48,21 @@ pub(crate) fn job_finisher() -> Arc<dyn JobFinisher> {
     Arc::new(finish::TestFinisher)
 }
 
+/// Reader of the progress of the test run whose data a job kept; `None` when
+/// the data are not those of a test run.
+pub(crate) fn reader_of(
+    ctx: &ExecCtx,
+    data: &serde_json::Value,
+) -> Option<crate::progress::test::TestReader> {
+    let spec: launch::RunSpec = serde_json::from_value(data.clone()).ok()?;
+    let framework = crate::test::Framework::from_name(&spec.framework)
+        .unwrap_or(crate::test::Framework::Custom);
+    let expected = crate::progress::history::expect(ctx, &spec.history_key());
+    Some(crate::progress::test::TestReader::new(
+        "test.run", framework, expected,
+    ))
+}
+
 /// What a project check asks of a test run.
 pub(crate) struct CheckTestRequest {
     /// Project directory.
