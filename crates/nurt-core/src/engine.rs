@@ -2515,9 +2515,9 @@ fn pipeline_kinds(bound: &BoundDocument) -> Vec<ProgramKind> {
 }
 
 /// Attaches the reports of the pipelines of a script to the response and
-/// puts their rendered text before the text of the program, so that the text
-/// reads in the order of the pipelines in the source and the part that
-/// concerns the program as a whole comes last.
+/// replaces the text of the program by the text of its pipelines, one result
+/// each in the order of the source, followed by the lines that concern the
+/// program as a whole (see [`program_lines`]).
 fn attach_pipelines(response: &mut Response, pipelines: &[Report], options: &RequestOptions) {
     let mut blocks: Vec<String> = Vec::new();
     for report in pipelines {
@@ -2530,9 +2530,32 @@ fn attach_pipelines(response: &mut Response, pipelines: &[Report], options: &Req
     if let Some(rendered) = response.rendered.as_mut()
         && !blocks.is_empty()
     {
-        blocks.push(std::mem::take(&mut rendered.text));
+        let program = program_lines(&rendered.text);
+        if !program.is_empty() {
+            blocks.push(program);
+        }
         rendered.text = blocks.join("\n");
     }
+}
+
+/// Lines of the text of a script that belong to the program and to none of
+/// its pipelines: the corrections, the program that ran, the defaulted
+/// parameters and the timing. The verdict line, the notable and the
+/// irreversible effects of the operations are written with their own
+/// pipelines, so the program does not give a result of its own.
+fn program_lines(text: &str) -> String {
+    const OWN: [&str; 4] = ["corrected:", "ran:", "defaulted ", "timing "];
+    let mut kept: Vec<&str> = Vec::new();
+    let mut listing = false;
+    for line in text.lines() {
+        let heads = OWN.iter().any(|head| line.starts_with(head));
+        let continued = listing && line.starts_with(' ');
+        listing = line.starts_with("corrected:") || continued;
+        if heads || continued {
+            kept.push(line);
+        }
+    }
+    kept.join("\n")
 }
 
 /// Report of one pipeline of a script, with its own kind, status, error and
