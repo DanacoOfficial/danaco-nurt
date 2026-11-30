@@ -1901,6 +1901,30 @@ type = "bool"
 default = "false"
 summary = "Stop starting batches after the first failed batch."
 
+[[command.param]]
+name = "retry"
+type = "int"
+default = "0"
+summary = "Number of repeated attempts, 0 to 3, after a transient failure; compiler errors and failed tests are never repeated."
+
+[[command.param]]
+name = "retry_on"
+type = "enum(transient|codes)"
+default = "transient"
+values = ["transient", "codes"]
+summary = "Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes."
+
+[[command.param]]
+name = "retry_codes"
+type = "list<int>"
+summary = "Exit codes that are repeated with retry_on: codes."
+
+[[command.param]]
+name = "retry_delay"
+type = "duration"
+default = "2s"
+summary = "Pause before the first repeated attempt; doubled for each further one, at most 30s."
+
 [[command]]
 name = "jobs"
 category = "source"
@@ -1951,7 +1975,20 @@ name = "wait"
 type = "duration"
 default = "0s"
 waits = true
-summary = "Time to wait for the job to finish."
+summary = "Time to wait for the job to finish; without id, for the jobs of until, up to run.max_wait."
+
+[[command.param]]
+name = "until"
+type = "enum(any_finished|all_finished|output)"
+values = ["any_finished", "all_finished", "output"]
+waits = true
+default_note = "any_finished when wait is given; without id only"
+summary = "Condition that ends the wait for the running jobs: one ended, all ended, or an output line that matches."
+
+[[command.param]]
+name = "match"
+type = "regex"
+summary = "Pattern of the output line to wait for with until: output."
 
 [[command.param]]
 name = "view"
