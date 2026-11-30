@@ -311,7 +311,7 @@ fn output_view_passes_head_tail_filter_context_and_dedupe() {
             Some(3),
             Some("(?i)line"),
             1,
-            true
+            crate::iface::DedupeMode::Identical
         )
     );
     let result = BoundArgs::new("jobs")
@@ -324,7 +324,7 @@ fn output_view_passes_head_tail_filter_context_and_dedupe() {
     assert_eq!(view.show, ShowMode::Stderr);
     assert_eq!(view.filter.as_deref(), Some("failure"));
     assert_eq!((view.head, view.tail, view.context), (None, None, 0));
-    assert!(!view.dedupe);
+    assert_eq!(view.dedupe, crate::iface::DedupeMode::Off);
 }
 
 #[test]

@@ -832,6 +832,35 @@ fn a_literal_that_can_be_compared_with_the_field_binds() {
     }
 }
 
+#[test]
+fn the_cells_of_parse_and_split_bind_as_fields_of_the_next_stage() {
+    for program in [
+        "lines \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> group level",
+        "lines \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> select level msg",
+        "read \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> filter level == \"ERROR\"",
+        "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> select id role",
+        "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> group cells.role",
+    ] {
+        bound(&parsed(program));
+    }
+}
+
+#[test]
+fn dedupe_binds_the_booleans_and_the_words_of_its_modes() {
+    for (written, tag) in [
+        ("true", "bool"),
+        ("false", "bool"),
+        ("off", "enum"),
+        ("identical", "enum"),
+        ("numbers", "enum"),
+    ] {
+        let program = format!("run [\"ls\"] dedupe: {written}");
+        let tree = serde_json::to_string(&bound(&parsed(&program))).unwrap();
+        let expected = format!("\"name\":\"dedupe\",\"value\":{{\"t\":\"{tag}\"");
+        assert!(tree.contains(&expected), "{program}: {tree}");
+    }
+}
+
 /// Binding fails with the code, in stage `1` and at a place of the program.
 fn assert_rejected(program: &str, code: ErrorCode) {
     let error = failed(&parsed(program));

@@ -39,7 +39,7 @@ use super::formats::{Collector, MAX_ERRORS_LISTED, entry_bytes};
 use super::progress::{self, Observer, Watch};
 use super::spool::{Snapshot, Source, io_error};
 use super::window::{HeadTail, ShownLine, Window, allocate};
-use crate::iface::{LinesContinuation, OutputView, RenderedOutput, ShowMode};
+use crate::iface::{DedupeMode, LinesContinuation, OutputView, RenderedOutput, ShowMode};
 
 /// Lines of a stream that `show: auto` returns whole after a failure;
 /// longer output returns its error lines when it has any.
@@ -192,7 +192,9 @@ impl<'a> Pipeline<'a> {
         };
         Self {
             lines,
-            dedupe: Dedupe::new(view.dedupe).with_errors(matchers.errors),
+            dedupe: Dedupe::new(view.dedupe != DedupeMode::Off)
+                .with_numbers(view.dedupe == DedupeMode::Numbers)
+                .with_errors(matchers.errors),
             plain,
             select,
             scanned: 0,
