@@ -156,7 +156,7 @@ text is cut after the last line that fits and ends with a line
 
 When the response leaves lines out or cuts lines, the report carries the field
 `continuation` (`id`, `unit: lines`, `shown`, `remaining`, `cut_lines`) and the
-text ends with the hint "more: next". `next` returns the lines left out from the output
+first line of the text ends with the hint "more: next". `next` returns the lines left out from the output
 file in parts of the size of the first response, `next 200` returns 200 lines,
 `next all` everything that is left and `next full` the lines that the response
 cut, whole; the program does not run again. Line numbers are those of the
@@ -458,12 +458,14 @@ Fail when the program exits with a code other than zero:
 run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0
 ```
 
-A response that leaves lines out ends with the hint "more: next" and carries the field
+A response that leaves lines out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-exit 1  3000 lines  more: next
+ERROR run · exit_code 1 · 41.2s · more: next
+  stdout last 5 of 3000 lines (full: /home/user/.local/state/nurt/spool/j3-stdout.txt)
+    ./internal/server/handler.go:88:2: undefined: Serve
 ```
 
 ## Errors

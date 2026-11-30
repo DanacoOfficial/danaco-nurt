@@ -110,12 +110,12 @@ Show the first line of every text file found.
 find "/home/user/app" glob: "*.txt" |> lines 1
 ```
 
-A response that leaves lines out ends with the hint "more: next" and carries the field
+A response that leaves lines out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-shown 50  more: next
+OK lines · shown 50 · more: next
 ```
 
 ## Errors

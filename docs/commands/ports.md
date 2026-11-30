@@ -92,12 +92,12 @@ List all sockets with their states and processes:
 ports state: all
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 85  shown 50  more: next
+OK ports · matched 85 · shown 50 · more: next
 ```
 
 ## Errors

@@ -112,9 +112,8 @@ Asking the stream of hunks for a field of a commit is a refusal that names the w
 
 ```text
 git.show "/home/user/repo" "HEAD" |> select subject
-error E_UNKNOWN_FIELD  unknown field `subject` of hunk records; `git.show` returns records with it when `hunks` is `false`
+ERROR git.show · E_UNKNOWN_FIELD · unknown field `subject` of hunk records; `git.show` returns records with it when `hunks` is `false` · fix: git.show "/home/user/repo" "HEAD" hunks: false |> select subject
   expected the fields of a hunk record (`path`, `old_start`, `header`, …)
-  fix git.show "/home/user/repo" "HEAD" hunks: false |> select subject
 ```
 
 Show a release tag and the commit it tags, without lock files.
