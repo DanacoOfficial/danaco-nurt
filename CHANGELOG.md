@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- Version:          0.1.4, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -42,6 +42,8 @@ their own version numbers, described in the specification.
   text of the preceding terminal.
 - A path in a place of type `path` may be written without quotes.
 - `insert … in` accepts a list of paths.
+- `find` accepts a directory or a list of directories in `path`, searches them
+  in the order given and reports an entry that several of them reach once.
 - `rename` takes `on_missing` and walks a directory when it is given one.
 - `history` takes the filter `agent`, which lists the operations of one
   session; a session identifies an agent.
@@ -72,6 +74,17 @@ their own version numbers, described in the specification.
   `started`), so that the rows are in the first part of the answer. A table
   that would fill the budget of a response with its header leaves out its last
   columns until the first rows fit, names them, and `fields` brings them back.
+- A request with `privilege: elevated` runs with the state directory of the
+  account that sent it, instead of failing with "background jobs need a state
+  directory"; what the elevated process writes there is given back to the
+  account, so the account can keep working with it.
+- `find` no longer returns the directory it searches as a result, except with
+  `depth: 0`; `limit` written as a parameter of a command that has none is
+  reported with the call option it is and the program without it.
+- A text with an unknown escape that a place of type `regex` reads as a regular
+  expression (`name ~ "\d+"`) is the one reading of that place, so a program
+  that changes the world no longer answers `E_AMBIGUOUS` with a candidate that
+  fails with `E_TYPE`.
 - A selected or explicitly sized text, such as a read of an explicit range, is
   given whole and no longer cut to `output.first_chars`. The records of the
   effect, of errors and of diagnostics are not shortened, and finite listings
