@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "ERROR replace · E_AST_SCHEMA\nerror E_AST_SCHEMA  stage 0  conformance case",
-  "markdown": "ERROR replace · E_AST_SCHEMA\n\n**error E_AST_SCHEMA stage 0 conformance case**",
-  "compact": "ERROR replace · E_AST_SCHEMA\nreport kind=replace status=failed\nerror code=E_AST_SCHEMA stage=0 message=\"conformance case\""
+  "text": "ERROR replace · E_AST_SCHEMA · stage 0 · conformance case",
+  "markdown": "ERROR replace · E_AST_SCHEMA · stage 0 · conformance case",
+  "compact": "ERROR replace · E_AST_SCHEMA · stage 0 · conformance case\nreport kind=replace status=failed\nerror code=E_AST_SCHEMA stage=0 message=\"conformance case\""
 }

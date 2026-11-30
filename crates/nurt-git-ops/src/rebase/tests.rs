@@ -58,20 +58,24 @@ struct Repo {
     repo: gix::Repository,
     journal: RecordingJournal,
     files: BTreeMap<String, String>,
+    /// The files of the base commit.
+    base: &'static [(&'static str, &'static str)],
 }
 
 impl Repo {
-    fn new() -> Self {
+    /// Repository whose base commit holds the files `base`.
+    fn over(base: &'static [(&'static str, &'static str)]) -> Self {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = nurt_git::testutil::init_isolated(dir.path()).expect("repository");
         Self {
             dir,
             repo,
             journal: RecordingJournal::new(),
-            files: BASE
+            files: base
                 .iter()
                 .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
                 .collect(),
+            base,
         }
     }
 
@@ -79,7 +83,16 @@ impl Repo {
     /// over `base`, and whose `topic` has one commit per entry of `topic`;
     /// `topic` is checked out.
     fn diverged(main: Changes<'_>, topic: &[(&str, Changes<'_>)]) -> Self {
-        let mut repo = Self::new();
+        Self::diverged_over(BASE, main, topic)
+    }
+
+    /// Like [`Repo::diverged`], with the base commit holding the files `base`.
+    fn diverged_over(
+        base: &'static [(&'static str, &'static str)],
+        main: Changes<'_>,
+        topic: &[(&str, Changes<'_>)],
+    ) -> Self {
+        let mut repo = Self::over(base);
         let base = repo.commit(None, &[], "base");
         let main_tip = if main.is_empty() {
             base
@@ -99,7 +112,8 @@ impl Repo {
     }
 
     fn reset_files(&mut self) {
-        self.files = BASE
+        self.files = self
+            .base
             .iter()
             .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
             .collect();
@@ -588,12 +602,17 @@ fn continue_commits_the_resolution_and_finishes() {
     assert_eq!(repo.state(), before);
 }
 
+/// The base of [`two_hunks`]: the file `f.txt` has nine lines.
+const NINE_LINES: &[(&str, &str)] = &[("a.txt", "a\n"), ("f.txt", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")];
+
 /// A rebase of `topic` onto `main` that stops with two conflicting hunks in
-/// `f.txt`, separated by an unchanged line.
+/// `f.txt`, the first and the last line, separated by seven unchanged lines:
+/// changes closer to each other make one hunk.
 fn two_hunks() -> Repo {
-    Repo::diverged(
-        &[("f.txt", "m1\n2\nm3\n")],
-        &[("t1", &[("f.txt", "t1\n2\nt3\n")])],
+    Repo::diverged_over(
+        NINE_LINES,
+        &[("f.txt", "m1\n2\n3\n4\n5\n6\n7\n8\nm9\n")],
+        &[("t1", &[("f.txt", "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n")])],
     )
 }
 
@@ -623,7 +642,7 @@ fn resolved_hunks_of_a_stopped_rebase_are_committed_by_continue() {
     assert_eq!(marked.matches("<<<<<<< HEAD\n").count(), 2);
     assert!(marked.contains("<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> "));
     resolve_f(&repo, None, &[(1, Side::Ours), (2, Side::Theirs)]);
-    assert_eq!(repo.read("f.txt"), "m1\n2\nt3\n");
+    assert_eq!(repo.read("f.txt"), "m1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
     let result = repo
         .run(&repo.request(RebaseAction::Continue))
         .expect("continue");
@@ -631,7 +650,7 @@ fn resolved_hunks_of_a_stopped_rebase_are_committed_by_continue() {
     let tip = repo.reference("refs/heads/topic");
     let subjects: Vec<String> = repo.history(tip).into_iter().map(|(s, _)| s).collect();
     assert_eq!(subjects, vec!["t1", "m1", "base"]);
-    assert_eq!(repo.read("f.txt"), "m1\n2\nt3\n");
+    assert_eq!(repo.read("f.txt"), "m1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
     assert!(!repo.has_git("rebase-merge"));
 }
 
@@ -642,7 +661,7 @@ fn undo_of_a_resolution_restores_the_markers_of_a_stopped_rebase() {
     let before = repo.state();
     let marked = repo.read("f.txt");
     resolve_f(&repo, Some(Side::Theirs), &[]);
-    assert_eq!(repo.read("f.txt"), "t1\n2\nt3\n");
+    assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
     repo.journal.undo_last();
     assert_eq!(repo.state(), before);
     assert_eq!(repo.read("f.txt"), marked);
