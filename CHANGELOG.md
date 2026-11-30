@@ -62,6 +62,16 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `analyze.format` can be undone: the journal keeps the previous content of the
+  formatted files and no longer holds an operation for the scratch copies that
+  make the preview, so `undo` brings the files back as they were. The report
+  names each file with its absolute path, as the other commands that change
+  files do.
+- The text of `test.list` is a table of the columns that matter (`id`,
+  `framework`, `status`, `passed`, `failed`, `skipped`, `errors`, `duration`,
+  `started`), so that the rows are in the first part of the answer. A table
+  that would fill the budget of a response with its header leaves out its last
+  columns until the first rows fit, names them, and `fields` brings them back.
 - A selected or explicitly sized text, such as a read of an explicit range, is
   given whole and no longer cut to `output.first_chars`. The records of the
   effect, of errors and of diagnostics are not shortened, and finite listings
