@@ -358,6 +358,33 @@ pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart
     Ok((parts, damaged))
 }
 
+/// Whether the manifest of the entry names another account than the one of
+/// the context. Only the manifest of the first part found is read, so an
+/// entry of another account costs one small file and not its states and
+/// items; the journal directory of a volume is shared by all accounts, and a
+/// listing would otherwise read every entry of the others whole to drop it.
+/// An entry without a readable manifest or without an account is not
+/// decided here.
+fn made_by_another_account(ctx: &JournalCtx, op: OpId) -> bool {
+    let fs = ctx.fs.as_ref();
+    let account = ctx.state.account_id();
+    for journal in ctx.active_journals() {
+        let Ok(entry) = journal.entry(op) else {
+            continue;
+        };
+        let Ok(path) = entry.manifest() else {
+            continue;
+        };
+        if let Ok(found) = manifest::read_manifest(fs, &path) {
+            return found
+                .account
+                .as_deref()
+                .is_some_and(|recorded| recorded != account);
+        }
+    }
+    false
+}
+
 /// Records of the targets of an entry by target index, with the directory
 /// of their part.
 pub(crate) type RecordIndex<'a> = HashMap<TargetIndex, (&'a EntryLayout, &'a TargetRecord)>;
@@ -439,6 +466,9 @@ impl EntrySource for JournalCtx {
     }
 
     fn load(&self, op: OpId) -> Result<Option<JournalEntry>> {
+        if made_by_another_account(self, op) {
+            return Ok(None);
+        }
         let (parts, damaged) = stored_parts(self, op)?;
         if !damaged && !parts.is_empty() {
             let commits = Commits::new(self);
