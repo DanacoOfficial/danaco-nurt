@@ -2774,6 +2774,13 @@ fn add_operation<'c>(
                 builder = match record.kind {
                     RecordKind::Exec => builder.exec(record.clone()),
                     RecordKind::Job => builder.job(record.clone()),
+                    // The effect of a repository operation (the move of the
+                    // head, the conflicts left) is the record of the report
+                    // that the first line states.
+                    RecordKind::Effect => match record.get("git") {
+                        Some(Value::Record(git)) => builder.git(git.clone()),
+                        _ => builder,
+                    },
                     _ => builder,
                 };
             }

@@ -327,6 +327,15 @@ impl MergeResult {
     /// abort the merge.
     #[must_use]
     pub fn conflict_error(&self, repo: &str) -> Option<Error> {
+        self.conflict_error_in(repo, None)
+    }
+
+    /// [`MergeResult::conflict_error`] for the working tree at `root`: the
+    /// sample names each conflicting file with the number of hunks left in
+    /// it (`f.txt (2 hunks)`), and the records of the conflicts, which
+    /// `git.resolve` lists, are not repeated in the error.
+    #[must_use]
+    pub fn conflict_error_in(&self, repo: &str, root: Option<&Path>) -> Option<Error> {
         if self.conflicts.is_empty() {
             return None;
         }
@@ -334,6 +343,11 @@ impl MergeResult {
             .conflicts
             .iter()
             .map(|conflict| conflict.path.to_str_lossy().into_owned())
+            .collect();
+        let labels: Vec<String> = self
+            .conflicts
+            .iter()
+            .map(|conflict| conflict.label(root))
             .collect();
         let mut error = Error::new(
             ErrorCode::GitConflict,
@@ -344,11 +358,8 @@ impl MergeResult {
         )
         .with_problem("conflicts")
         .with_effect_applied(true);
-        for path in &paths {
-            error = error.with_sample(path.clone());
-        }
-        if let Ok(records) = serde_json::to_value(self.records()) {
-            error = error.with_detail("conflicts", records);
+        for label in labels {
+            error = error.with_sample(label);
         }
         let list = paths
             .iter()

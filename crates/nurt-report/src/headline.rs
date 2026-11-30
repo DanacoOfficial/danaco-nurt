@@ -23,9 +23,7 @@ use nurt_contracts::report::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
-use crate::facts::{
-    SEPARATOR, count_parts, field_millis, field_str, field_u64, value_text,
-};
+use crate::facts::{SEPARATOR, count_parts, field_millis, field_str, field_u64, value_text};
 use crate::lines::single_line;
 use crate::units::{format_count, format_duration, format_size, plural};
 use crate::verdict::{self, Diagnostics};
@@ -35,6 +33,11 @@ const DECISION_CODES: [&str; 3] = ["E_CONFIRM", "E_APPROVAL_REQUIRED", "E_AMBIGU
 
 /// Code that is a decision only when its problem is `approval_required`.
 const LIMIT_CODE: &str = "E_LIMIT";
+
+/// Code of a repository operation that stopped with conflicts to resolve; it
+/// is a decision when the operation changed the repository (`effect_applied`),
+/// and an error when it refused to start.
+const CONFLICT_CODE: &str = "E_GIT_CONFLICT";
 
 /// Problem of a limit that waits for an approval.
 const APPROVAL_PROBLEM: &str = "approval_required";
@@ -48,12 +51,16 @@ const COMMIT_DIGITS: usize = 7;
 /// Command whose entry is restored by `redo`.
 const UNDO: &str = "undo";
 
+/// What the line says of a program that had no targets.
+const NOTHING_MATCHED: &str = "nothing matched";
+
 /// Whether an error is a request for a decision: a confirmation, an approval
 /// or a choice among candidates.
 fn decision_error(error: &Error) -> bool {
     let code = error.code().to_string();
     DECISION_CODES.contains(&code.as_str())
         || (code == LIMIT_CODE && error.data().problem.as_deref() == Some(APPROVAL_PROBLEM))
+        || (code == CONFLICT_CODE && error.data().effect_applied)
 }
 
 /// Whether an error is a request for an approval of the call, which the call
@@ -313,13 +320,21 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
         parts.extend(test_parts(test));
     } else if let Some(analysis) = record_of(report, RecordKind::Analysis) {
         parts.extend(analysis_parts(analysis));
+    } else if let Some(commit) = single_commit(report) {
+        // A commit is named by its identifier and subject; the record `git`
+        // that the engine lifts for it adds nothing to that.
+        parts.extend(commit_parts(commit));
     } else if let Some(git) = record_of(report, RecordKind::GitEffect) {
-        parts.extend(git_parts(git));
-        parts.extend(effect_parts(report));
+        parts.extend(git_parts(git, &report.kind));
+        // The head that moved says what happened; a repository operation
+        // that writes no file is not one that matched nothing.
+        parts.extend(
+            effect_parts(report)
+                .into_iter()
+                .filter(|part| part != NOTHING_MATCHED),
+        );
     } else if let Some(counts) = finding_counts(report) {
         parts.extend(finding_parts(report, counts));
-    } else if let Some(commit) = single_commit(report) {
-        parts.extend(commit_parts(commit));
     } else if let Some(page) = &report.records {
         if let Some(matched) = page.matched {
             parts.push(format!("matched {}", format_count(matched)));
@@ -363,7 +378,9 @@ fn finding_parts(report: &Report, counts: [u64; 3]) -> Vec<String> {
         parts.push(format!("{} info", format_count(others)));
     }
     if let Some(page) = &report.records
-        && let Some(matched) = page.matched.filter(|matched| *matched > page.rows.len() as u64)
+        && let Some(matched) = page
+            .matched
+            .filter(|matched| *matched > page.rows.len() as u64)
     {
         parts.push(format!(
             "shown {} of {}",
@@ -529,9 +546,21 @@ fn short_commit(commit: &str) -> &str {
     commit.get(..COMMIT_DIGITS).unwrap_or(commit)
 }
 
+/// What a repository operation that moved the head to a new commit did, by
+/// the command of the report.
+fn made_commit(kind: &str) -> Option<&'static str> {
+    match kind {
+        "git.merge" => Some("merged"),
+        "git.rebase" => Some("rebased"),
+        "git.commit" => Some("committed"),
+        _ => None,
+    }
+}
+
 /// The outcome of a repository operation: the state, the move of the head,
-/// the branch and the conflicts to resolve.
-fn git_parts(git: &Record) -> Vec<String> {
+/// the branch and the conflicts to resolve. A completed merge, rebase or
+/// commit names the commit that it made (`merged 1a2b3c4`).
+fn git_parts(git: &Record, kind: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let state = field_str(git, "state");
     parts.extend(
@@ -541,13 +570,18 @@ fn git_parts(git: &Record) -> Vec<String> {
     );
     let before = field_str(git, "head_before");
     let after = field_str(git, "head_after");
-    match (before, after) {
-        (Some(before), Some(after)) if before != after => parts.push(format!(
+    let done = made_commit(kind).filter(|_| state.is_none_or(|state| state == "completed"));
+    match (before, after, done) {
+        (Some(before), Some(after), None) if before != after => parts.push(format!(
             "{} \u{2192} {}",
             short_commit(before),
             short_commit(after)
         )),
-        (None, Some(after)) => parts.push(short_commit(after).to_owned()),
+        (before, Some(after), Some(done)) if before != Some(after) => {
+            parts.push(format!("{done} {}", short_commit(after)));
+            return parts;
+        }
+        (None, Some(after), _) => parts.push(short_commit(after).to_owned()),
         _ => {}
     }
     parts.extend(field_str(git, "branch").map(str::to_owned));
@@ -724,6 +758,13 @@ fn decision_parts(error: &Error) -> Vec<String> {
         return parts;
     }
     parts.push(code.clone());
+    if code == CONFLICT_CODE {
+        let conflicts = data.sample.len() as u64;
+        parts.extend((conflicts > 0).then(|| plural(conflicts, "conflict", "conflicts")));
+        let step = data.fix.first().or_else(|| data.next_steps.first());
+        parts.extend(step.map(|step| format!("next: {step}")));
+        return parts;
+    }
     if code == "E_CONFIRM" {
         let counted = [("files", "file", "files"), ("directories", "dir", "dirs")];
         for (name, one, many) in counted {

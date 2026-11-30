@@ -136,7 +136,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     for (label, record, detailed_only) in [
         ("test", &report.test, true),
         ("analysis", &report.analysis, true),
-        ("git", &report.git, false),
+        ("git", &report.git, true),
     ] {
         if let Some(record) = record.as_ref().filter(|_| detailed || !detailed_only) {
             out.plain(format!("{label}  {}", single_line(&record_text(record))));
@@ -785,7 +785,9 @@ fn conflict_hunks(value: &Value) -> Option<String> {
 /// it, as the text of a rename names the old and the new path.
 fn strip_base(text: &str, base: Option<&str>) -> String {
     match base {
-        Some(base) if !base.is_empty() => text.replace(&format!("{}/", base.trim_end_matches('/')), ""),
+        Some(base) if !base.is_empty() => {
+            text.replace(&format!("{}/", base.trim_end_matches('/')), "")
+        }
         _ => text.to_owned(),
     }
 }
@@ -1017,11 +1019,7 @@ const RECORD_TABLE_COLUMNS: usize = 8;
 
 /// The fields of the only row as pairs of name and value, when the row has
 /// more than [`RECORD_TABLE_COLUMNS`] fields to show.
-fn single_record(
-    rows: &[Record],
-    names: &[&str],
-    base: Option<&str>,
-) -> Option<Vec<Vec<String>>> {
+fn single_record(rows: &[Record], names: &[&str], base: Option<&str>) -> Option<Vec<Vec<String>>> {
     let [row] = rows else {
         return None;
     };
@@ -1105,11 +1103,19 @@ fn failed_tests(out: &mut Lines, failed: &[&Record], base: Option<&str>) {
         });
         let name = if name == RUN_TEST { "" } else { name };
         let (head, rest) = match failure_cause(message) {
-            Some(Cause::Compiler { place: at, code, text }) => {
+            Some(Cause::Compiler {
+                place: at,
+                code,
+                text,
+            }) => {
                 place = place.or(at);
                 (format!("{code} {text}"), Vec::new())
             }
-            Some(Cause::Panic { place: at, text, rest }) => {
+            Some(Cause::Panic {
+                place: at,
+                text,
+                rest,
+            }) => {
                 place = place.or(Some(at));
                 (format!("{name}: {text}"), rest)
             }
@@ -1170,7 +1176,9 @@ fn failure_cause(message: &str) -> Option<Cause> {
             .map(str::to_owned);
         return Some(Cause::Compiler { place, code, text });
     }
-    let at = lines.iter().position(|line| line.contains(" panicked at "))?;
+    let at = lines
+        .iter()
+        .position(|line| line.contains(" panicked at "))?;
     let place = lines[at]
         .split_once(" panicked at ")?
         .1
