@@ -52,7 +52,10 @@ another session, which is listed in `skipped`; `all_sessions` does not apply to
 them. `since` names the point by an operation number or by the name of a mark
 set with `session.mark`; the operations after the mark are the task. A
 time in `since` applies only with `file`. The undo is one operation of the
-journal, so `redo` brings the whole session or task back. A call without a
+journal, so `redo` brings the whole session or task back; the first line of the
+text gives the number of the entry and the call (`OK undo · 1 file · 3b freed ·
+redo 22240`), and gives no `redo` when the undo left items that it could not
+restore. A call without a
 session fails with `E_INVALID_VALUE`, because without a session every
 operation of the account would be selected.
 
