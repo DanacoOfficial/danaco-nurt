@@ -17,17 +17,28 @@
 //! the engine holds the text of the program: the same program with the
 //! parameter that resolves the conflict, or with the path of the nearest entry
 //! of the directory that exists.
+//!
+//! An `E_UNKNOWN_FIELD` about a field that the records of another shape of the
+//! same command have gets the program with the parameter that selects that
+//! shape. The shapes are data of the catalog (`shape` of a parameter), not a
+//! list of commands in the code.
 
 use std::path::{Component, Path, PathBuf};
 
 use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, Stage, Statement};
+use nurt_contracts::bound::BoundHead;
 use nurt_contracts::envelope::Request;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::record::TypedRecord;
 use nurt_contracts::report::Report;
+use nurt_contracts::spec::{IoSpec, ParamType, ScalarType};
+use nurt_contracts::value::RecordKind;
+use serde_json::json;
 
-use crate::engine::{Engine, Prepared, request_config};
+use crate::defaults::value_text;
+use crate::engine::{Engine, Prepared, nested_pipelines, request_config};
 use crate::frontend::Compiled;
 
 /// Parameters that decide what happens to an existing target.
@@ -44,9 +55,9 @@ const APPEND: &str = "append";
 const MAX_NAME_DISTANCE: usize = 2;
 
 impl Engine {
-    /// Gives the `E_EXISTS` or `E_NOT_FOUND` of the report that has no `fix`
-    /// the programs that resolve it. The report stays as it is when the
-    /// program cannot be read again or has no such program.
+    /// Gives the `E_EXISTS`, `E_NOT_FOUND` or `E_UNKNOWN_FIELD` of the report
+    /// that has no `fix` the programs that resolve it. The report stays as it
+    /// is when the program cannot be read again or has no such program.
     pub(crate) fn add_refusal_fix(
         &self,
         report: &mut Report,
@@ -58,7 +69,12 @@ impl Engine {
             return;
         };
         let code = error.code();
-        if !error.fix.is_empty() || !matches!(code, ErrorCode::Exists | ErrorCode::NotFound) {
+        let refusals = [
+            ErrorCode::Exists,
+            ErrorCode::NotFound,
+            ErrorCode::UnknownField,
+        ];
+        if !error.fix.is_empty() || !refusals.contains(&code) {
             return;
         }
         let Some(text) = compiled.ran.clone().or_else(|| request.program.clone()) else {
@@ -75,6 +91,27 @@ impl Engine {
             .base
             .clone()
             .or_else(|| config.scope.base.clone());
+        if code == ErrorCode::UnknownField {
+            let fix = error
+                .found
+                .as_deref()
+                .and_then(|field| self.shape_fix(&document, compiled, field));
+            if let (Some(fix), Some(error)) = (fix, report.error.as_mut()) {
+                error.message = format!(
+                    "{}; `{}` returns records with it when `{}` is `{}`",
+                    error.message, fix.command, fix.param, fix.value
+                );
+                error.fix.push(fix.program);
+                error.details.insert(
+                    "shape".to_owned(),
+                    json!({"command": fix.command, "param": fix.param, "value": fix.value}),
+                );
+                if error.expected.is_none() {
+                    error.expected = Some(json!(fix.current));
+                }
+            }
+            return;
+        }
         let fixes = if code == ErrorCode::Exists {
             self.exists_fixes(&document, &report.kind)
         } else {
@@ -83,6 +120,56 @@ impl Engine {
         if let Some(error) = report.error.as_mut() {
             error.fix.extend(fixes);
         }
+    }
+
+    /// The program with the parameter that selects the shape of records that
+    /// has `field`, taken from the `shape` of the parameters of the command
+    /// that produced the records; `None` when no parameter selects such a
+    /// shape or the parameter already has that value.
+    fn shape_fix(
+        &self,
+        document: &AstDocument,
+        compiled: &Compiled,
+        field: &str,
+    ) -> Option<ShapeFix> {
+        let mut pipelines = Vec::new();
+        nested_pipelines(&compiled.bound.program.statements, &mut pipelines);
+        for pipeline in pipelines {
+            let BoundHead::Stage(stage) = &pipeline.head else {
+                continue;
+            };
+            let Some(spec) = self.inner.registry.command(&stage.name) else {
+                continue;
+            };
+            for param in &spec.params {
+                let Some(shape) = &param.shape else {
+                    continue;
+                };
+                let current = stage
+                    .args
+                    .iter()
+                    .find(|arg| arg.name == param.name)
+                    .and_then(value_text);
+                let has: Vec<&str> = shape.output.iter().flat_map(kind_fields).collect();
+                if current.as_deref() == Some(shape.value.as_str()) || !has.contains(&field) {
+                    continue;
+                }
+                let value = literal_for(&param.ty, &shape.value)?;
+                let mut copy = document.clone();
+                let location = locate_all(&copy)
+                    .into_iter()
+                    .find(|location| stage_name(&copy, *location) == Some(stage.name.as_str()))?;
+                set_param(stage_at_mut(&mut copy, location)?, &param.name, value);
+                return Some(ShapeFix {
+                    program: self.print_program(&copy)?,
+                    command: stage.name.clone(),
+                    param: param.name.clone(),
+                    value: shape.value.clone(),
+                    current: spec.output.iter().flat_map(kind_fields).collect(),
+                });
+            }
+        }
+        None
     }
 
     /// The program with the conflict parameter of the command set to
@@ -232,6 +319,55 @@ impl Engine {
             .ok()
             .map(|text| text.trim_end().to_owned())
     }
+}
+
+/// The program and the facts of the fix of an `E_UNKNOWN_FIELD`.
+struct ShapeFix {
+    program: String,
+    command: String,
+    param: String,
+    value: String,
+    /// Fields of the records the command returns by default.
+    current: Vec<&'static str>,
+}
+
+/// Names of the fields of a record kind; empty for a kind without a typed
+/// structure.
+fn kind_fields(kind: &IoSpec) -> Vec<&'static str> {
+    let IoSpec::Record(name) = kind else {
+        return Vec::new();
+    };
+    name.parse::<RecordKind>()
+        .ok()
+        .and_then(TypedRecord::field_types)
+        .map(|fields| fields.iter().map(|&(field, _)| field).collect())
+        .unwrap_or_default()
+}
+
+/// The literal of a parameter of type `ty` that writes `value`.
+fn literal_for(ty: &ParamType, value: &str) -> Option<Expr> {
+    if matches!(ty, ParamType::Scalar(ScalarType::Bool)) {
+        return value
+            .parse::<bool>()
+            .ok()
+            .map(|v| Expr::Bool { v, span: None });
+    }
+    if ty.enum_values().contains(&value) {
+        return Some(Expr::Ident {
+            v: value.to_owned(),
+            span: None,
+        });
+    }
+    if matches!(ty, ParamType::Scalar(ScalarType::Int)) {
+        return value
+            .parse::<i64>()
+            .ok()
+            .map(|v| Expr::Int { v, span: None });
+    }
+    Some(Expr::Text {
+        v: value.to_owned(),
+        span: None,
+    })
 }
 
 /// Whether the entry exists, without following a link.
