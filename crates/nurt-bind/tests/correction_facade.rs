@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.4, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -450,6 +450,43 @@ fn reads_an_unknown_escape_together_with_a_lexical_correction() {
     assert!(found.contains(&"L03".to_owned()), "{found:?}");
     assert!(found.contains(&"L24".to_owned()), "{found:?}");
     assert_eq!(outcome.canonical, "search /\\d+/ \"/srv/app\"");
+}
+
+#[test]
+fn reads_a_regex_text_of_a_filter_as_the_one_reading_in_a_changing_program() {
+    for (written, pattern) in [
+        (
+            "find \"/srv/app\" |> filter name ~ \"^(a|b)\\d+\\.log$\" |> remove",
+            "/^(a|b)\\d+\\.log$/",
+        ),
+        (
+            "find \"/srv/app\" |> filter name !~ \"[a-z]+\\.tmp\" |> remove",
+            "/[a-z]+\\.tmp/",
+        ),
+        (
+            "lines \"/srv/a.log\" |> filter text ~ \"^\\s*(#|$)\" |> remove",
+            "/^\\s*(#|$)/",
+        ),
+    ] {
+        let outcome = corrected(written).unwrap_or_else(|error| panic!("{written}: {error:?}"));
+        assert_eq!(rules(&outcome), ["L24"], "{written}");
+        assert!(outcome.corrections[0].alternatives.is_empty(), "{written}");
+        assert!(outcome.canonical.contains(pattern), "{}", outcome.canonical);
+    }
+    let read = corrected("find \"/srv/app\" |> filter name ~ \"\\d+\"").unwrap();
+    assert!(read.corrections[0].alternatives.is_empty());
+}
+
+#[test]
+fn offers_only_programs_that_run_when_a_regex_text_has_a_second_reading() {
+    let error = corrected("replace \"\\d+\" \"N\" in: [\"/srv/a.txt\"]").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Ambiguous);
+    assert_eq!(error.candidates.len(), 2);
+    for candidate in &error.candidates {
+        let outcome = corrected(&candidate.program)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", candidate.program));
+        assert!(outcome.corrections.is_empty(), "{}", candidate.program);
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
