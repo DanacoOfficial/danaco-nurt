@@ -95,7 +95,8 @@ impl EffectStage for MergeCommand {
         let repo = GitRepo::open(&planned.root, ctx)?;
         let apply_ctx = ApplyContext::open(repo.gix())?;
         let result = apply_merge(tx, &apply_ctx, planned.plan)?;
-        if let Some(error) = result.conflict_error(&planned.label) {
+        if let Some(error) = result.conflict_error_in(&planned.label, Some(planned.root.as_path()))
+        {
             return Err(error);
         }
         Ok(outcome(&planned.root, &result))
