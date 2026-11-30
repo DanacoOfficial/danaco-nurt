@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents journal.purge. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-30 -->
+<!-- Version:          0.1.3, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # journal.purge
@@ -47,6 +47,12 @@ its metrics remains for `history`. Committed, partial and undone entries are
 released; entries that are already expired, being reclaimed or corrupt are not
 changed. The release is recorded in the audit log of the account; it creates
 no journal entry and consumes no step.
+
+The call also removes the lock files (`lock/<N>.lock`) of the selected volumes
+that belong to no entry and that no process holds. A lock file younger than ten
+minutes is kept. Such files hold no data; they are not entries, are not counted
+in the result and carry no marker. The expiry pass that runs at the start of a
+program removes them as well, at most 512 per volume in one pass.
 
 ## Parameters
 

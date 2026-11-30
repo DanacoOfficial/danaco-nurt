@@ -6,7 +6,7 @@
 // Responsibility:   Retention over the shared context of the journal store.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention over the shared context of the journal store.
@@ -43,6 +43,8 @@ use crate::manifest::{self, Manifest, ReadError, StateRecord};
 use crate::pin::PinSet;
 use crate::store::{Fault, JournalCtx, scope};
 use crate::{recovery, tx};
+
+mod orphans;
 
 /// File in the entry directory that records why the entry expires.
 pub(crate) const EXPIRY_FILE: &str = "EXPIRY";
@@ -525,6 +527,10 @@ impl RetentionStore for CtxStore<'_> {
             .lock_exclusive(&layout.entry_lock(op)?, self.0.settings.lock_timeout)?)
     }
 
+    fn discard_orphan_locks(&self, volume: &AbsPath, limit: usize) -> Result<usize> {
+        orphans::discard(self, volume, limit)
+    }
+
     fn begin_reap(&self, volume: &AbsPath, op: OpId, reason: ExpiryReason) -> Result<()> {
         let layout = self.journal(volume)?;
         let entry = layout.entry(op)?;
@@ -745,7 +751,9 @@ mod tests {
     use nurt_fs::mem::{MemFs, VolumeSpec};
     use serde_json::{Value, json};
 
-    use super::super::expiry::{BudgetAdmission, admit_size, complete_reap, purge, sweep};
+    use super::super::expiry::{
+        BudgetAdmission, ORPHAN_LOCKS_PER_PASS, admit_size, complete_reap, purge, sweep,
+    };
     use super::super::limits::{SESSION_DIR, limits, status};
     use super::super::resolve::ConfiguredLimits;
     use super::*;
@@ -1116,6 +1124,113 @@ mod tests {
             !env.exists(&journal.entry_lock(OpId(1)).unwrap()),
             "the lock file of a reclaimed entry is removed with it"
         );
+    }
+
+    /// Creates the empty lock file of entry `op` in the journal of `HOME`.
+    fn seed_lock(env: &Env, op: u64) -> AbsPath {
+        let path = journal_of(HOME).entry_lock(OpId(op)).unwrap();
+        env.fs.seed_file(&path, b"").unwrap();
+        path
+    }
+
+    fn seed_locks(env: &Env, ops: std::ops::RangeInclusive<u64>) -> Vec<AbsPath> {
+        ops.map(|op| seed_lock(env, op)).collect()
+    }
+
+    #[test]
+    fn sweep_removes_the_lock_files_that_belong_to_no_entry() {
+        let env = Env::new(json!({ "max_age": "7d" }));
+        env.commit_all(HOME, 1..=3);
+        let live = seed_locks(&env, 1..=3);
+        let orphans = seed_locks(&env, 100..=102);
+        let journal_lock = journal_of(HOME).journal_lock().unwrap();
+        env.fs.seed_file(&journal_lock, b"").unwrap();
+        env.clock.advance(Duration::from_secs(HOUR));
+        assert!(sweep(&env.ctx()).unwrap().expired.is_empty());
+        for path in &orphans {
+            assert!(!env.exists(path), "{path} is an orphan");
+        }
+        for path in live.iter().chain([&journal_lock]) {
+            assert!(env.exists(path), "{path} belongs to the journal");
+        }
+    }
+
+    #[test]
+    fn sweep_keeps_a_young_lock_file_and_a_lock_file_that_is_held() {
+        let env = Env::new(json!({}));
+        let held = seed_lock(&env, 100);
+        env.clock.advance(Duration::from_secs(HOUR));
+        let young = seed_lock(&env, 101);
+        let lock = env
+            .fs
+            .lock_exclusive(&held, LOCK_TIMEOUT)
+            .expect("the lock of the orphan is free");
+        let ctx = env.ctx();
+        sweep(&ctx).unwrap();
+        assert!(env.exists(&held), "a file that a process holds is kept");
+        assert!(env.exists(&young), "a young file is not examined");
+        drop(lock);
+        sweep(&ctx).unwrap();
+        assert!(!env.exists(&held), "a released orphan is removed");
+        assert!(env.exists(&young), "a young file is still not examined");
+        env.clock.advance(Duration::from_secs(HOUR));
+        sweep(&ctx).unwrap();
+        assert!(!env.exists(&young), "the file is removed once it is old");
+    }
+
+    #[test]
+    fn sweep_keeps_the_lock_file_of_every_kind_of_entry() {
+        let env = Env::new(json!({}));
+        let journal = journal_of(HOME);
+        env.fs
+            .seed_file(&journal.pending(OpId(200)).unwrap(), b"")
+            .unwrap();
+        env.fs
+            .seed_dir(journal.entry_tmp(OpId(201)).unwrap().dir())
+            .unwrap();
+        env.fs
+            .seed_dir(journal.reaped(OpId(202)).unwrap().dir())
+            .unwrap();
+        env.fs
+            .seed_dir(journal.entry(OpId(203)).unwrap().dir())
+            .unwrap();
+        let locks = seed_locks(&env, 200..=203);
+        env.clock.advance(Duration::from_secs(HOUR));
+        sweep(&env.ctx()).unwrap();
+        for path in &locks {
+            assert!(env.exists(path), "{path} belongs to an entry");
+        }
+    }
+
+    #[test]
+    fn a_pass_examines_a_limited_number_of_lock_files() {
+        let env = Env::new(json!({}));
+        let total = u64::try_from(ORPHAN_LOCKS_PER_PASS).unwrap() + 5;
+        let orphans = seed_locks(&env, 1..=total);
+        env.clock.advance(Duration::from_secs(HOUR));
+        let ctx = env.ctx();
+        sweep(&ctx).unwrap();
+        let left: Vec<&AbsPath> = orphans.iter().filter(|path| env.exists(path)).collect();
+        assert_eq!(left, orphans.iter().rev().take(5).rev().collect::<Vec<_>>());
+        sweep(&ctx).unwrap();
+        assert!(orphans.iter().all(|path| !env.exists(path)));
+    }
+
+    #[test]
+    fn purge_removes_every_orphaned_lock_file_of_the_selected_volume() {
+        let env = Env::new(json!({}));
+        let total = u64::try_from(ORPHAN_LOCKS_PER_PASS).unwrap() * 2;
+        let orphans = seed_locks(&env, 1..=total);
+        let other = journal_of(DATA).entry_lock(OpId(1)).unwrap();
+        env.fs.seed_file(&other, b"").unwrap();
+        env.clock.advance(Duration::from_secs(HOUR));
+        let request = PurgeRequest {
+            volume: Some(mount(HOME)),
+            selector: PurgeSelector::All,
+        };
+        purge(&env.ctx(), &request).unwrap();
+        assert!(orphans.iter().all(|path| !env.exists(path)));
+        assert!(env.exists(&other), "the other volume is not selected");
     }
 
     #[test]
