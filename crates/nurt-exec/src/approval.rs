@@ -11,18 +11,25 @@
 
 //! Approval of changes that reach the thresholds of a large change.
 //!
-//! A program whose effect reaches `scope.approve_targets` targets or
-//! `scope.approve_bytes` bytes is not applied unless the call is approved:
-//! the executor stops after the plan, as it does for a preview, and the
-//! operation ends with the status `planned` and the error `E_LIMIT` (problem
-//! `approval_required`), which carries the way to repeat the program with the
-//! approval. Nothing changes and the journal is not asked to begin.
+//! A program whose effects reach `scope.approve_targets` targets or
+//! `scope.approve_bytes` bytes together are not applied unless the call is
+//! approved: the executor counts the targets and the bytes of every effect of
+//! the program or script ([`ApprovalTotals`]), and the effect that brings the
+//! sum to a threshold stops after its plan, as a preview does. The operation
+//! then ends with the status `planned` and the error `E_APPROVAL_REQUIRED`,
+//! which carries the way to repeat the program with the approval. The effect
+//! that was stopped changes nothing and the journal is not asked to begin
+//! for it; effects of the program that were applied before it stay applied,
+//! except in a control construct, which is rolled back as a whole.
 //!
-//! The approval is the host variable [`APPROVAL_ENV`] set to a true value, or
-//! the extension [`ApprovalPolicy`] of the execution context, which wins over
-//! the variable. A call below both thresholds, a call with the request option
-//! `preview` and a configuration that sets both thresholds to `0` are never
-//! stopped.
+//! The approval is, in this order: the extension [`ApprovalPolicy`] of the
+//! execution context, the request option `approve`, the host variable
+//! [`APPROVAL_ENV`] set to a true value. A call below both thresholds, a call
+//! with the request option `preview` and a configuration that sets both
+//! thresholds to `0` are never stopped. The command `erase` has its own
+//! confirmation and is not counted.
+
+use std::sync::{Mutex, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::Change;
@@ -31,6 +38,11 @@ use nurt_contracts::stage::{EffectPlan, ExecCtx};
 use serde_json::json;
 
 use crate::space::size_text;
+
+/// Commands that confirm their own effect with a token of their preview
+/// (`E_CONFIRM`); the approval of a large change does not apply to them and
+/// they are not counted in the sum of the program.
+const OWN_CONFIRMATION: &[&str] = &["erase"];
 
 /// Name of the host variable that approves a large change for the call: `1`,
 /// `true` or `yes` approves, `0`, `false` or `no` does not.
@@ -83,11 +95,18 @@ impl ApprovalPolicy {
 }
 
 /// Policy of the call: the extension of the execution context when the host
-/// set one, otherwise the variable [`APPROVAL_ENV`], and
-/// [`ApprovalPolicy::Required`] when neither is set.
+/// set one, otherwise the request option `approve`, otherwise the variable
+/// [`APPROVAL_ENV`], and [`ApprovalPolicy::Required`] when none is set.
 fn policy_of(ctx: &ExecCtx) -> ApprovalPolicy {
     if let Some(policy) = ctx.extensions().get::<ApprovalPolicy>() {
         return *policy;
+    }
+    if let Some(approve) = ctx.options().approve {
+        return if approve {
+            ApprovalPolicy::Granted
+        } else {
+            ApprovalPolicy::Required
+        };
     }
     ctx.host()
         .env_var(APPROVAL_ENV)
@@ -101,6 +120,29 @@ pub(crate) struct Extent {
     pub(crate) targets: u64,
     pub(crate) bytes: u64,
 }
+
+impl Extent {
+    const NONE: Self = Self {
+        targets: 0,
+        bytes: 0,
+    };
+
+    fn plus(self, other: Self) -> Self {
+        Self {
+            targets: self.targets.saturating_add(other.targets),
+            bytes: self.bytes.saturating_add(other.bytes),
+        }
+    }
+}
+
+/// Sum of the extents of the effects that the executor let through in one
+/// program or script.
+///
+/// The sum is shared by the parts of a control construct, also those that run
+/// on other threads, so that the threshold applies to the program and not to
+/// each effect.
+#[derive(Debug, Default)]
+pub(crate) struct ApprovalTotals(Mutex<Option<Extent>>);
 
 /// Size of the planned changes.
 ///
@@ -127,45 +169,72 @@ pub(crate) fn extent(changes: &[Change]) -> Extent {
 }
 
 /// The error that stops a large change, or `None` when the change may be
-/// applied: it is below both thresholds, both thresholds are off, or the call
-/// is approved.
-pub(crate) fn required(ctx: &ExecCtx, command: &str, plan: &EffectPlan) -> Option<Error> {
+/// applied: the program stays below both thresholds with it, both thresholds
+/// are off, or the call is approved. A change that may be applied is added to
+/// the sum of the program; a change that is stopped is not.
+///
+/// The check and the addition are one step under the lock, so effects that
+/// run on several threads cannot pass the threshold together.
+pub(crate) fn required(
+    ctx: &ExecCtx,
+    totals: &ApprovalTotals,
+    command: &str,
+    plan: &EffectPlan,
+) -> Option<Error> {
     let scope = &ctx.config().scope;
     let limit_targets = u64::from(scope.approve_targets);
     let limit_bytes = scope.approve_bytes.bytes();
-    if limit_targets == 0 && limit_bytes == 0 {
+    if (limit_targets == 0 && limit_bytes == 0) || OWN_CONFIRMATION.contains(&command) {
         return None;
     }
-    let extent = extent(&plan.changes);
-    let by_targets = limit_targets > 0 && extent.targets >= limit_targets;
-    let by_bytes = limit_bytes > 0 && extent.bytes >= limit_bytes;
-    if !(by_targets || by_bytes) || policy_of(ctx).is_granted() {
-        return None;
+    let own = extent(&plan.changes);
+    let mut sum = totals.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let total = sum.unwrap_or(Extent::NONE).plus(own);
+    let by_targets = limit_targets > 0 && total.targets >= limit_targets;
+    let by_bytes = limit_bytes > 0 && total.bytes >= limit_bytes;
+    if (by_targets || by_bytes) && !policy_of(ctx).is_granted() {
+        return Some(refusal(command, total, own, limit_targets, limit_bytes));
     }
-    Some(refusal(command, extent, limit_targets, limit_bytes))
+    *sum = Some(total);
+    None
 }
 
-fn refusal(command: &str, extent: Extent, limit_targets: u64, limit_bytes: u64) -> Error {
+fn refusal(
+    command: &str,
+    total: Extent,
+    own: Extent,
+    limit_targets: u64,
+    limit_bytes: u64,
+) -> Error {
     let limits = match (limit_targets, limit_bytes) {
         (0, bytes) => size_text(bytes),
         (targets, 0) => format!("{targets} targets"),
         (targets, bytes) => format!("{targets} targets or {}", size_text(bytes)),
     };
     Error::new(
-        ErrorCode::Limit,
+        ErrorCode::ApprovalRequired,
         format!(
-            "`{command}` would change {} targets and {}; from {limits} a change needs approval: nothing was changed and the plan is shown; repeat the program with {APPROVAL_ENV}=1 to apply it",
-            extent.targets,
-            size_text(extent.bytes),
+            "`{command}` brings the program to {} targets and {}; from {limits} the changes of a program need approval: nothing was changed by this effect and its plan is shown; repeat the same program with approve: true (command line: --approve) to apply it",
+            total.targets,
+            size_text(total.bytes),
         ),
     )
     .with_problem("approval_required")
     .with_detail("command", json!(command))
-    .with_detail("targets", json!(extent.targets))
-    .with_detail("bytes", json!(extent.bytes))
+    .with_detail("targets", json!(total.targets))
+    .with_detail("bytes", json!(total.bytes))
+    .with_detail("effect_targets", json!(own.targets))
+    .with_detail("effect_bytes", json!(own.bytes))
     .with_detail("approve_targets", json!(limit_targets))
     .with_detail("approve_bytes", json!(limit_bytes))
-    .with_detail("approve", json!({ "env": { (APPROVAL_ENV): "1" } }))
+    .with_detail(
+        "approve",
+        json!({
+            "option": { "approve": true },
+            "flag": "--approve",
+            "env": { (APPROVAL_ENV): "1" },
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -230,15 +299,22 @@ mod tests {
                 targets: 6000,
                 bytes: 3 << 30,
             },
+            Extent {
+                targets: 10,
+                bytes: 20,
+            },
             5000,
             0,
         );
-        assert_eq!(error.code(), ErrorCode::Limit);
+        assert_eq!(error.code(), ErrorCode::ApprovalRequired);
         assert_eq!(error.problem.as_deref(), Some("approval_required"));
-        assert!(error.message.contains("from 5000 targets a change"));
-        assert!(error.message.contains("NURT_APPROVE=1"));
+        assert!(error.message.contains("from 5000 targets the changes"));
+        assert!(error.message.contains("--approve"));
         assert_eq!(error.details["approve"]["env"]["NURT_APPROVE"], "1");
+        assert_eq!(error.details["approve"]["option"]["approve"], true);
+        assert_eq!(error.details["approve"]["flag"], "--approve");
         assert_eq!(error.details["targets"], 6000);
+        assert_eq!(error.details["effect_targets"], 10);
     }
 }
 

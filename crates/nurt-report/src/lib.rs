@@ -30,6 +30,7 @@ mod check;
 mod columns;
 mod compact;
 mod facts;
+mod fold;
 mod lines;
 mod markdown;
 mod options;
@@ -40,6 +41,7 @@ mod tree;
 mod units;
 mod verdict;
 
+pub use fold::{FOLD_THRESHOLD, FoldedDirectory, TOOL_DIRECTORIES, fold_changes};
 pub use options::{DEFAULT_DIFF_MAX_HUNKS, DEFAULT_DIFF_MAX_LINES, RenderOptions};
 pub use render::{render, respond};
 pub use shape::{Omitted, Shaped, shape};

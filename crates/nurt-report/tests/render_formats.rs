@@ -274,6 +274,18 @@ fn quiet_level_leaves_out_the_notes_of_the_severity_info() {
 }
 
 #[test]
+fn quiet_level_keeps_the_note_about_low_free_space() {
+    let mut report = Report::new(ReportStatus::Ok, "copy");
+    report.notable.push(NotableEntry::new(Notable::LowSpace));
+    report
+        .notable
+        .push(NotableEntry::new(Notable::DetectionScope));
+    let quiet = render(&report, &with_verbosity(Verbosity::Quiet));
+    assert!(quiet.contains("low_space"), "{quiet}");
+    assert!(!quiet.contains("detection_scope"), "{quiet}");
+}
+
+#[test]
 fn normal_level_shows_changes_and_differences_without_timing() {
     let text = render(
         &replacement_with_timing(),

@@ -559,6 +559,10 @@ pub enum Notable {
     /// A program ran a script given in its arguments, for example `bash -c`
     /// or `python -c`; the effects of the script are not classified.
     OpaqueScript,
+    /// The free space of the volume of a target falls below the threshold
+    /// `space.warn_below` after the write; `path` names the first target on
+    /// the volume and `detail` the numbers.
+    LowSpace,
 }
 
 impl Notable {
@@ -662,6 +666,7 @@ impl Notable {
         Self::LimitReached,
         Self::InteractiveProgram,
         Self::OpaqueScript,
+        Self::LowSpace,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -766,6 +771,7 @@ impl Notable {
             Self::LimitReached => "limit_reached",
             Self::InteractiveProgram => "interactive_program",
             Self::OpaqueScript => "opaque_script",
+            Self::LowSpace => "low_space",
         }
     }
 
@@ -810,7 +816,8 @@ impl Notable {
             | Self::TlsVerificationDisabled
             | Self::PushStatusUnknown
             | Self::HostKeyUnverified
-            | Self::CredentialsInUrl => Severity::Warning,
+            | Self::CredentialsInUrl
+            | Self::LowSpace => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
             | Self::TargetCountHigh

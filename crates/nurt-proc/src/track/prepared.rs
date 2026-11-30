@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{MutationTx, PreserveMode};
+use nurt_contracts::journal::{MutationTx, OpId, PreserveMode};
 use nurt_contracts::record::{Preimage as KeptContent, Tracking};
 use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::stage::ExecCtx;
@@ -26,6 +26,7 @@ use super::diff;
 use super::journal::Recorder;
 use super::preimage::Preimage;
 use super::scan::{Bound, Racy, ScanLimits, Scope, Snapshot, Stop, has_name, refresh, scan};
+use super::sessions;
 use super::watch_events::EventWatch;
 use crate::iface::{PreparedScan, TrackOutcome};
 
@@ -81,6 +82,9 @@ pub(super) struct State {
     pub(super) foreign: u64,
     /// Why automatic detection was skipped, for the `detection_scope` note.
     pub(super) skipped: Option<String>,
+    /// Newest journal entry when the run started; `None` when the journal
+    /// could not be read, so that no change is attributed to other sessions.
+    pub(super) journal_mark: Option<Option<OpId>>,
 }
 
 impl State {
@@ -104,6 +108,7 @@ impl State {
             deadline: None,
             foreign: 0,
             skipped: None,
+            journal_mark: None,
         }
     }
 
@@ -195,6 +200,32 @@ impl State {
             detail.push_str(&format!("; {denied} unreadable directories were skipped"));
         }
         NotableEntry {
+            detail: Some(detail),
+            ..NotableEntry::new(Notable::DetectionScope)
+        }
+    }
+
+    /// Warning that the list of changes may hold changes of other processes,
+    /// with the way to narrow it.
+    fn shared_note(&self, other_sessions: u64) -> NotableEntry {
+        let watched: Vec<String> = self
+            .watch
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        let mut detail = format!(
+            "{} is shared with other processes: the changes are those observed there while \
+             the program ran, not only those the program made, and the list may hold changes \
+             of other processes; narrow `watch` to the working directory of the program",
+            watched.join(", ")
+        );
+        if other_sessions > 0 {
+            detail.push_str(&format!(
+                "; {other_sessions} changes by other sessions are not shown"
+            ));
+        }
+        NotableEntry {
+            severity: Severity::Warning,
             detail: Some(detail),
             ..NotableEntry::new(Notable::DetectionScope)
         }
@@ -295,7 +326,24 @@ impl PreparedScan for Prepared {
             });
             return Ok(outcome);
         }
-        let detected = diff::compare(&state.snapshot, &after);
+        let mut detected = diff::compare(&state.snapshot, &after);
+        let others = state
+            .journal_mark
+            .map(|mark| sessions::other_session_paths(ctx, mark))
+            .unwrap_or_default();
+        if !others.is_empty() {
+            let found = detected.len();
+            detected.retain(|change| {
+                let renamed_from = match &change.action {
+                    diff::Action::Rename { from, .. } => Some(from.as_path()),
+                    _ => None,
+                };
+                !(sessions::covered(&others, &change.path)
+                    || renamed_from.is_some_and(|from| sessions::covered(&others, from)))
+            });
+            outcome.other_sessions = u64::try_from(found - detected.len()).unwrap_or(u64::MAX);
+        }
+        outcome.shared = outcome.other_sessions > 0 || sessions::is_shared(ctx, &state.watch);
         let not_kept = |path: &Path| state.not_kept(path);
         let recorder = Recorder {
             preimage: &state.preimage,
@@ -305,6 +353,11 @@ impl PreparedScan for Prepared {
         outcome.changes = recorder.record(&detected, tx)?;
         outcome.tracking = tracking;
         outcome.notes = state.notes(tracking, ignored, denied, foreign);
+        if outcome.shared {
+            outcome
+                .notes
+                .push(state.shared_note(outcome.other_sessions));
+        }
         Ok(outcome)
     }
 }

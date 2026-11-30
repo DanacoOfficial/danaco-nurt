@@ -29,6 +29,7 @@ const DELIMITER: &str = "delimiter";
 const NAMES: &str = "names";
 const TEXT_FIELD: &str = "text";
 const LINE_FIELD: &str = "line";
+const RANGE_FIELD: &str = "range";
 
 /// Compiles a regular expression value with its flags.
 fn compile(args: &BoundArgs, name: &str, regex: &Regex) -> Result<regex::Regex> {
@@ -85,6 +86,19 @@ fn source<'r>(record: &'r Record, text_field: &str) -> Result<Source<'r>> {
     })
 }
 
+/// Number of the first line of the text of a content record: the start of
+/// its `range` when it holds one, otherwise 1.
+fn first_line_of(record: &Record) -> u64 {
+    match record.get(RANGE_FIELD) {
+        Some(Value::Range(range)) => range
+            .start()
+            .and_then(|start| u64::try_from(start).ok())
+            .filter(|start| *start >= 1)
+            .unwrap_or(1),
+        _ => 1,
+    }
+}
+
 fn row(path: Path, no: u64, cells: Fields) -> Record {
     Record::from(Row {
         path,
@@ -137,24 +151,28 @@ impl Pattern {
             .collect()
     }
 
-    /// Rows of one record: one per match for content, the first match for a
-    /// line or a search match; nothing when the pattern does not match.
+    /// Rows of one record: the first match of each line of a content record
+    /// and the first match of a line or a search match; nothing for a line
+    /// the pattern does not match.
     fn rows(&self, record: &Record) -> Result<Vec<Record>> {
         match record.kind {
             RecordKind::Line => Ok(self.first_row(source(record, TEXT_FIELD)?)),
             RecordKind::Match => Ok(self.first_row(source(record, LINE_FIELD)?)),
             RecordKind::Content => {
                 let source = source(record, TEXT_FIELD)?;
-                Ok(self
-                    .regex
-                    .captures_iter(source.text)
-                    .map(|captures| {
-                        let start = captures.get(0).map_or(0, |found| found.start());
-                        let line = source.text.get(..start).unwrap_or_default().matches('\n');
-                        let no = u64::try_from(line.count())
-                            .unwrap_or(u64::MAX)
-                            .saturating_add(1);
-                        row(source.path.clone(), no, self.cells(&captures))
+                let first = first_line_of(record);
+                Ok(source
+                    .text
+                    .lines()
+                    .zip(first..)
+                    .filter_map(|(text, no)| {
+                        self.first_row(Source {
+                            path: source.path.clone(),
+                            no,
+                            text,
+                        })
+                        .into_iter()
+                        .next()
                     })
                     .collect())
             }
@@ -177,9 +195,13 @@ impl Pattern {
 /// Each named group becomes a cell of a `row` record, as text, or `null`
 /// when the group did not take part in the match. A `line` record gives one
 /// row for the first match in its `text`; a `match` record one row for the
-/// first match in its `line`; a `content` record one row per match, numbered
-/// by the line where the match starts. Records the pattern does not match
-/// give no row. The row keeps the `path` of its input record. A pattern
+/// first match in its `line`; a `content` record, as the result of `read`,
+/// is read line by line like the `line` records of `lines`, one row for the
+/// first match of each line, numbered by the line (from the start of its
+/// `range` when it has one). Records the pattern does not match give no row.
+/// The cells are also addressed as fields of the row: `group "level"` reads
+/// the same as `group "cells.level"`, and a field of the row has precedence
+/// over a cell of the same name. The row keeps the `path` of its input record. A pattern
 /// without named groups fails with `E_INVALID_VALUE`, one that does not
 /// compile with `E_REGEX`.
 #[derive(Debug, Clone, Copy, Default)]

@@ -22,6 +22,19 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The note `low_space` (severity `warning`) reports a write that leaves less
+  free space on its volume than the new key `space.warn_below` (default `1gib`;
+  `0` turns it off); the write is applied and the note stays at the verbosity
+  `quiet`. The check of the free space before a write now also covers `copy`
+  (not a block clone) and `move` between volumes; `compress`, `decompress`,
+  `archive.create`, `download` and `git.clone` cannot tell the size of their
+  output in advance and are not checked.
+- The call option `approve` (command line `--approve`) approves a change that
+  reaches `scope.approve_targets` or `scope.approve_bytes`; a change that
+  needs approval ends with the error `E_APPROVAL_REQUIRED` instead of
+  `E_LIMIT`, and its `fix` repeats the same program. The thresholds apply to
+  the sum of the effects of a program or script, not to each effect. `erase`
+  keeps its own confirmation (`E_CONFIRM`).
 - The preview of `journal.purge` returns the plan: the number of entries, the
   range of operation numbers and dates, the bytes freed, the division into the
   entries of the current session, of other sessions and of other accounts (also

@@ -134,7 +134,7 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 98);
+    assert_eq!(Notable::ALL.len(), 99);
     assert_eq!(
         Notable::ProjectConfigIgnored.as_str(),
         "project_config_ignored"
@@ -152,6 +152,9 @@ fn severities_are_ordered() {
     assert_eq!(Notable::ForcePush.default_severity(), Severity::Alert);
     assert_eq!(Notable::MassDelete.default_severity(), Severity::Warning);
     assert_eq!(Notable::DeleteTree.default_severity(), Severity::Notice);
+    assert_eq!(Notable::LowSpace.default_severity(), Severity::Warning);
+    assert!(!Notable::LowSpace.computed_by_report());
+    assert_eq!(Notable::LowSpace.as_str(), "low_space");
     assert_eq!(
         Notable::EncodingPreserved.default_severity(),
         Severity::Info

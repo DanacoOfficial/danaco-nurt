@@ -1828,9 +1828,10 @@ summary = "Lines of context around lines matching filter."
 
 [[command.param]]
 name = "dedupe"
-type = "bool"
-default = "true"
-summary = "Collapse repeated output lines, also lines that differ only in numbers."
+type = "bool | enum(off|identical|numbers)"
+default = "identical"
+values = ["off", "identical", "numbers"]
+summary = "Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers."
 
 [[command.param]]
 name = "quiet_on_success"
@@ -1848,7 +1849,7 @@ summary = "Encoding of the program output; auto detects it."
 name = "watch"
 type = "list<path>"
 default_from = "cwd"
-summary = "Directories in which changes made by the program are detected."
+summary = "Directories observed for changes while the program runs; the list may hold changes of other processes."
 
 [[command.param]]
 name = "track_changes"
@@ -2027,9 +2028,10 @@ summary = "Lines of context around lines matching filter."
 
 [[command.param]]
 name = "dedupe"
-type = "bool"
-default = "false"
-summary = "Collapse repeated identical output lines."
+type = "bool | enum(off|identical|numbers)"
+default = "off"
+values = ["off", "identical", "numbers"]
+summary = "Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers."
 
 [[command.param]]
 name = "all_sessions"

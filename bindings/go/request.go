@@ -112,6 +112,10 @@ const (
 type Options struct {
 	// Preview computes targets and effect without changing anything.
 	Preview bool `json:"preview,omitempty"`
+	// Approve approves a change that reaches the thresholds of a large change
+	// (scope.approve_targets, scope.approve_bytes); without it such a change
+	// is planned and not applied (E_APPROVAL_REQUIRED).
+	Approve bool `json:"approve,omitempty"`
 	// Base is the absolute directory against which relative paths are
 	// resolved.
 	Base string `json:"base,omitempty"`

@@ -80,6 +80,11 @@ reports `nothing_matched`.
 | `preserve` | `bool` | `true` | Keep times, permissions and attributes. |
 | `clone` | `enum(auto\|always\|never)` | `auto` | Use file system clones when available, always or never. |
 
+A copy that writes the content declares the size of each file in its plan, so
+that a volume that cannot hold the copy refuses it with `E_NO_SPACE` before
+anything changes; a block clone shares the blocks of the source and declares
+no size.
+
 ## Input and output
 
 | Form | Input | Output |
