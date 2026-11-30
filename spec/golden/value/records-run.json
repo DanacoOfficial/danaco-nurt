@@ -260,5 +260,45 @@
       "after": {"t": "enum", "v": "running"},
       "git": {"repo": "/home/user/project", "state": "up_to_date"}
     }
+  },
+  {
+    "kind": "check_run",
+    "record": {
+      "id": "ck-5",
+      "passed": false,
+      "project": "cargo",
+      "cwd": "/home/user/project",
+      "steps": [
+        {"name": "format", "status": "passed", "duration": 120},
+        {"name": "build", "status": "failed", "duration": 6100, "errors": 3, "warnings": 0, "new": 2, "fixed": 0, "detail": "exit 101", "output_file": "/home/user/.local/state/nurt/verify/checks/ck-5-build.txt"},
+        {"name": "lint", "status": "skipped", "reason": "after_failure"},
+        {"name": "test", "status": "skipped", "reason": "after_failure"}
+      ],
+      "started": "2026-11-21T10:14:07Z",
+      "duration": 6220,
+      "failed_step": "build",
+      "first": ["src/a.rs:12:5  E0308  mismatched types", "src/b.rs:40:9  E0425  cannot find value `x`"],
+      "more": 1,
+      "rerun": "project.check steps: [build]",
+      "baseline": "ck-4"
+    }
+  },
+  {
+    "kind": "check_step",
+    "record": {
+      "run": "ck-5",
+      "name": "build",
+      "status": "failed",
+      "passed": false,
+      "duration": 6100,
+      "errors": 3,
+      "warnings": 0,
+      "new": 2,
+      "fixed": 0,
+      "detail": "exit 101",
+      "first": ["src/a.rs:12:5  E0308  mismatched types", "src/b.rs:40:9  E0425  cannot find value `x`"],
+      "command": ["cargo", "build", "--workspace", "--message-format=short"],
+      "output_file": "/home/user/.local/state/nurt/verify/checks/ck-5-build.txt"
+    }
   }
 ]
