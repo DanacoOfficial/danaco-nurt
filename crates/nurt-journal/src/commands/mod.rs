@@ -193,6 +193,13 @@ impl<'a> Params<'a> {
             .map(Some)
     }
 
+    /// Whether the bound tree carries the argument `name`. A tree bound with
+    /// an earlier catalog has no argument for a parameter added later; such
+    /// a parameter is read as not given instead of failing the stage.
+    fn has(&self, name: &str) -> bool {
+        self.args.get(name).is_some()
+    }
+
     fn flag(&self, name: &str) -> Result<bool> {
         match self.value(name)? {
             None => Ok(false),

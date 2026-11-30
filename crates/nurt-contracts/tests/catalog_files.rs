@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 
 use nurt_contracts::kinds::{Category, EffectKind, Implementation, Reversibility};
 use nurt_contracts::spec::{
-    CATALOG_FORMAT, CORE_GROUP, CatalogFile, CatalogIndex, DefaultKind, IoSpec, ParamSpec,
-    ParamType, ScalarType, check_catalog,
+    CATALOG_FORMAT, CORE_GROUP, CatalogFile, CatalogIndex, DefaultKind, DefaultValue, IoSpec,
+    ParamSpec, ParamType, ScalarType, check_catalog,
 };
 
 /// Number of commands in the whole catalog.
@@ -372,7 +372,13 @@ fn core_signatures_keep_the_safety_rules() {
     let core = load_core();
     let write = core.command("write").unwrap();
     let mode = write.param("mode").unwrap();
-    assert!(mode.required && mode.default.is_none());
+    // A write without `mode` creates a file and fails when the file exists,
+    // so the default never replaces content.
+    assert!(!mode.required);
+    assert_eq!(
+        mode.default.as_ref().map(DefaultValue::as_str),
+        Some("create")
+    );
     let create = core.command("create").unwrap();
     let kind = create.param("type").unwrap();
     assert!(kind.required && kind.default.is_none());
@@ -430,7 +436,7 @@ fn derived_defaults_and_source_expansions_are_data() {
     let core = load_core();
     let run = core.command("run").unwrap();
     let cwd = run.param("cwd").unwrap();
-    assert!(cwd.required);
+    assert!(!cwd.required);
     assert_eq!(cwd.default_from.as_deref(), Some("base"));
     assert_eq!(
         run.param("watch").unwrap().default_from.as_deref(),

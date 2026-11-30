@@ -43,10 +43,16 @@ fn call(home: &Path, args: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
-/// Output of one call with the built-in configuration, in which the text of a
-/// response is given in parts.
+/// Output of one call in which the text of a response is given in parts of
+/// 500 characters (`output.first_chars = 500`), so that a short text of a
+/// test is long enough to be continued.
 fn call_in_parts(home: &Path, args: &[&str]) -> std::process::Output {
-    command(home, args).output().unwrap()
+    let config = home.join("text-in-parts.toml");
+    std::fs::write(&config, "[output]\nfirst_chars = 500\n").unwrap();
+    command(home, args)
+        .env("NURT_CONFIG", &config)
+        .output()
+        .unwrap()
 }
 
 fn command(home: &Path, args: &[&str]) -> Command {
