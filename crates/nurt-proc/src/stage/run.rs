@@ -23,6 +23,7 @@
 
 mod params;
 mod record;
+mod retry;
 #[cfg(test)]
 mod tests;
 
@@ -101,6 +102,7 @@ struct RunPlan {
     wait: Option<Duration>,
     parallel: usize,
     bail: bool,
+    retry: retry::Policy,
 }
 
 impl StageImpl for RunStage {
@@ -131,6 +133,13 @@ impl EffectStage for RunStage {
         let settings = params::read(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
         let batched = !input.is_none();
+        if batched && settings.retry.retries > 0 {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`retry` applies to a single run; a run over input records cannot repeat its batches",
+            )
+            .with_fix("remove `retry`, or give the command without input records"));
+        }
         let (command, processes) = processes(args, input, ctx, &settings)?;
         let env = ChildEnv::build(
             settings.platform,
@@ -167,6 +176,7 @@ impl EffectStage for RunStage {
             wait: settings.wait,
             parallel: settings.parallel,
             bail: settings.bail,
+            retry: settings.retry.clone(),
         }))
     }
 
@@ -411,30 +421,56 @@ fn run_single<'a>(host: &dyn RunHost, ctx: &ExecCtx, state: RunPlan) -> Result<E
         )));
     };
     let irreversible: Vec<_> = external_effect(&launch.request).into_iter().collect();
-    match host.run(ctx, launch.request.clone(), state.wait)? {
-        RunWait::Finished(result) => {
-            let exec = exec_record(&launch.request, &result, launch.info.platform);
-            if let Some(error) = record::termination_error(&launch.info, &result.end, &exec) {
-                return Err(error);
+    let policy = &state.retry;
+    let mut causes: Vec<String> = Vec::new();
+    let mut changes = Vec::new();
+    loop {
+        match host.run(ctx, launch.request.clone(), state.wait)? {
+            RunWait::Finished(result) => {
+                let mut exec = exec_record(&launch.request, &result, launch.info.platform);
+                if let Some(error) = record::termination_error(&launch.info, &result.end, &exec) {
+                    return Err(error);
+                }
+                changes.extend(result.track.changes.iter().cloned());
+                if causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
+                    && let Some(cause) = retry::cause(policy, &launch.request.command, &result)
+                {
+                    ctx.sleep(policy.pause(causes.len()))?;
+                    causes.push(cause);
+                    continue;
+                }
+                if policy.retries > 0 {
+                    exec.attempts = Some(attempts(&causes));
+                    exec.retried = (!causes.is_empty()).then(|| causes.clone());
+                }
+                continuation::offer(ctx, &result.output);
+                let mut outcome = one_record(Record::from(exec));
+                outcome.changes = changes;
+                outcome.notable = record::notes(&result, &launch.request.view);
+                outcome.irreversible = irreversible;
+                return Ok(outcome);
             }
-            let changes = result.track.changes.clone();
-            continuation::offer(ctx, &result.output);
-            let mut outcome = one_record(Record::from(exec));
-            outcome.changes = changes;
-            outcome.notable = record::notes(&result);
-            outcome.irreversible = irreversible;
-            Ok(outcome)
-        }
-        RunWait::Background(job) => {
-            let mut outcome = one_record(Record::from(*job));
-            outcome.detached = true;
-            outcome
-                .notable
-                .push(NotableEntry::new(Notable::PostStagesDeferred));
-            outcome.irreversible = irreversible;
-            Ok(outcome)
+            RunWait::Background(job) => {
+                let mut job = *job;
+                if policy.retries > 0 {
+                    job.attempts = Some(attempts(&causes));
+                    job.retried = (!causes.is_empty()).then(|| causes.clone());
+                }
+                let mut outcome = one_record(Record::from(job));
+                outcome.detached = true;
+                outcome
+                    .notable
+                    .push(NotableEntry::new(Notable::PostStagesDeferred));
+                outcome.irreversible = irreversible;
+                return Ok(outcome);
+            }
         }
     }
+}
+
+/// Number of attempts after `causes.len()` repetitions.
+fn attempts(causes: &[String]) -> u64 {
+    u64::try_from(causes.len()).map_or(u64::MAX, |repeated| repeated.saturating_add(1))
 }
 
 /// The result of a run that has to end before the call returns.
@@ -504,6 +540,9 @@ fn run_batches<'a>(
         notable.extend(run.result.output.notes.iter().cloned());
         notable.extend(run.result.track.notes.iter().cloned());
         irreversible.extend(external_effect(run.request));
+    }
+    if let Some(first) = runs.first() {
+        record::quiet_on_success(&mut notable, &first.request.view, exec.exit_code);
     }
     let mut outcome = one_record(Record::from(exec));
     outcome.changes = changes;
