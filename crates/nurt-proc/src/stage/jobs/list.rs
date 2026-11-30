@@ -207,7 +207,10 @@ fn dedupe_mode(args: &BoundArgs) -> Result<DedupeMode> {
         }
         Some(other) => Err(Error::new(
             ErrorCode::Type,
-            format!("`jobs` expects bool or text for `dedupe`, not {}", other.type_name()),
+            format!(
+                "`jobs` expects bool or text for `dedupe`, not {}",
+                other.type_name()
+            ),
         )),
     }
 }

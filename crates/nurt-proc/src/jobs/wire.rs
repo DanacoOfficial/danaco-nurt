@@ -31,8 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage, RunKind,
-    RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome, TrackSpec,
+    DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage,
+    RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome,
+    TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
