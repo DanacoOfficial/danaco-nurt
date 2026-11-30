@@ -810,6 +810,7 @@ mod records;
 mod start;
 mod tools;
 mod transactions;
+mod waiting;
 
 mod jobs_table {
     use super::*;
@@ -1100,7 +1101,25 @@ mod jobs_jobs_views {
     }
 
     #[test]
-    fn status_shows_the_last_five_lines() {
+    fn the_status_of_a_running_job_shows_the_last_five_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let job = background(&ctx, &components, gated(dir.path(), 8));
+        let args = BoundArgs::new("jobs").with("id", text(&job.id), false);
+        let (jobs, _) = read_jobs(&components, &ctx, &args).unwrap();
+        assert_eq!(jobs[0].state, JobState::Running);
+        assert_eq!(
+            jobs[0].stdout.as_deref(),
+            Some("line 4\nline 5\nline 6\nline 7\nline 8\n")
+        );
+        assert_eq!(jobs[0].stdout_lines, Some(8));
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+    }
+
+    #[test]
+    fn the_status_of_a_finished_job_shows_the_output_the_run_showed() {
         let dir = tempfile::tempdir().unwrap();
         let (ctx, _) = context(dir.path());
         let components = components();
@@ -1108,11 +1127,16 @@ mod jobs_jobs_views {
         wait_finished(dir.path(), &job.id);
         let args = BoundArgs::new("jobs").with("id", text(&job.id), false);
         let (jobs, _) = read_jobs(&components, &ctx, &args).unwrap();
-        assert_eq!(
-            jobs[0].stdout.as_deref(),
-            Some("line 4\nline 5\nline 6\nline 7\nline 8\n")
-        );
+        let expected: String = (1..=8).map(|line| format!("line {line}\n")).collect();
+        assert_eq!(jobs[0].state, JobState::Exited);
+        assert_eq!(jobs[0].exit_code, Some(0));
+        assert_eq!(jobs[0].stdout.as_deref(), Some(expected.as_str()));
         assert_eq!(jobs[0].stdout_lines, Some(8));
+        let last_two = args
+            .clone()
+            .with("tail", ArgValue::Value(Value::Int(2)), false);
+        let (jobs, _) = read_jobs(&components, &ctx, &last_two).unwrap();
+        assert_eq!(jobs[0].stdout.as_deref(), Some("line 7\nline 8\n"));
     }
 
     #[test]

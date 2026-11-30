@@ -318,6 +318,12 @@ default = "false"
 summary = "Only changed files with added and removed lines."
 
 [[command.param]]
+name = "hunks"
+type = "bool"
+default = "true"
+summary = "Return the hunks of the changes after each commit; false returns the commit records alone, with the changed files in their details, so that select reads fields such as subject."
+
+[[command.param]]
 name = "context"
 type = "int"
 default = "3"

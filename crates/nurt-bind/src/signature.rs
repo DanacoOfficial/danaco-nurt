@@ -6,7 +6,7 @@
 // Responsibility:   Binding of one stage to its command signature.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.2, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of one stage to its command signature.
@@ -47,6 +47,10 @@ const BASE_PARAMETER: &str = "base";
 
 /// Parameter whose value `auto` is resolved from the kind of the pattern.
 const MODE_PARAMETER: &str = "mode";
+
+/// Option of the call that sets the number of records per page; it is not a
+/// parameter of a command that does not declare it.
+const CALL_LIMIT: &str = "limit";
 
 /// Parameter that holds the pattern of a search or a replacement.
 const PATTERN_PARAMETER: &str = "pattern";
@@ -285,7 +289,8 @@ impl<'a> Binder<'a> {
             match arg.name.as_deref() {
                 None => positional.push((index, arg)),
                 Some(name) => {
-                    assign_named(stage, spec, accepted, (index, arg), name, &mut written)?
+                    assign_named(stage, spec, accepted, (index, arg), name, &mut written)
+                        .map_err(|error| self.with_call_option_fix(error, name))?;
                 }
             }
         }
@@ -501,6 +506,18 @@ impl<'a> Binder<'a> {
                 .is_some_and(|other| {
                     written[other].is_some() || spec.params[other].default.is_some()
                 }),
+        }
+    }
+
+    /// Adds the program without the call option that was written as a
+    /// parameter of a command that has no such parameter.
+    fn with_call_option_fix(&self, error: BindError, name: &str) -> BindError {
+        if name != CALL_LIMIT || error.code() != ErrorCode::UnknownParam {
+            return error;
+        }
+        match self.program_without(name) {
+            Some(program) => error.fix(program),
+            None => error,
         }
     }
 
@@ -958,10 +975,19 @@ fn not_accepted(
 }
 
 fn unknown_param(spec: &StageSpec, accepted: &Accepted<'_>, name: &str, arg: &Arg) -> BindError {
-    BindError::new(
-        ErrorCode::UnknownParam,
-        format!("`{}` has no parameter `{name}`", spec.name),
-    )
+    let message = if name == CALL_LIMIT {
+        let count = match &arg.value {
+            Expr::Int { v, .. } => v.to_string(),
+            _ => "N".to_owned(),
+        };
+        format!(
+            "`{}` has no parameter `limit`; `limit` is an option of the call that sets the number of records per page, so give it beside the program and not inside it, or keep the first records in the program with `|> first {count}`",
+            spec.name
+        )
+    } else {
+        format!("`{}` has no parameter `{name}`", spec.name)
+    };
+    BindError::new(ErrorCode::UnknownParam, message)
     .at(arg.span)
     .found(name.to_owned())
     .expected(&accepted.nearest(name))

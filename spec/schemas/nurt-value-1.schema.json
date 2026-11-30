@@ -873,6 +873,16 @@
         },
         {
           "type": "string",
+          "const": "check_run",
+          "description": "Verdict of a project check (`project.check`)."
+        },
+        {
+          "type": "string",
+          "const": "check_step",
+          "description": "One step of a project check (`project.check`)."
+        },
+        {
+          "type": "string",
           "const": "map",
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`)."
         }
@@ -2068,6 +2078,42 @@
           ],
           "additionalProperties": false,
           "description": "Record of kind `git_trash_entry`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "check_run"
+            },
+            "record": {
+              "$ref": "#/$defs/CheckRun"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `check_run`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "check_step"
+            },
+            "record": {
+              "$ref": "#/$defs/CheckStep"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `check_step`."
         }
       ],
       "description": "Typed record of any kind.\n\nThe JSON form is `{\"kind\": \"entry\", \"record\": {…}}`."
@@ -5040,6 +5086,32 @@
             "null"
           ],
           "description": "One line about a successful run: exit code, time, lines and bytes."
+        },
+        "attempts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of attempts, when `retry` allowed more than one."
+        },
+        "retried": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Cause of each repeated attempt, in order: the name of the matched\nrule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`."
+        },
+        "retry_of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Job this run repeats, for a run started by `retry`."
         }
       },
       "required": [
@@ -5694,6 +5766,43 @@
             }
           ],
           "description": "Total time suspended."
+        },
+        "diagnostics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Errors and warnings of a recognised tool, after the end."
+        },
+        "digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One line about a successful run: exit code, time, lines and bytes."
+        },
+        "attempts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of attempts, when `retry` allowed more than one."
+        },
+        "retried": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Cause of each repeated attempt, in order."
         }
       },
       "required": [
@@ -10364,6 +10473,34 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Journal operation of the analysis."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verdict in three states; `passed` is true only for `passed`."
+        },
+        "not_run": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Checks that did not run, each as `check: reason`."
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to do so that the checks that did not run can run."
         }
       },
       "required": [
@@ -10450,6 +10587,26 @@
         }
       ],
       "description": "Outcome of one check of an analysis."
+    },
+    "VerdictStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "passed",
+          "description": "Every requested check ran and found nothing that fails it."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "A check that ran found something that fails it."
+        },
+        {
+          "type": "string",
+          "const": "incomplete",
+          "description": "A requested check did not run, so nothing is known about it; the\nverdict is not `passed`."
+        }
+      ],
+      "description": "Verdict of an analysis or of a project check."
     },
     "GitEffect": {
       "type": "object",
@@ -12538,6 +12695,354 @@
         }
       ],
       "description": "Kind of a preserved copy of a deleted reference."
+    },
+    "CheckRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier, for example `ck-4`."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "No step failed or ended in an error."
+        },
+        "project": {
+          "type": "string",
+          "description": "Kind of project the steps were planned for, for example `cargo`."
+        },
+        "cwd": {
+          "$ref": "#/$defs/Path",
+          "description": "Project directory."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckStepSummary"
+          },
+          "description": "Outcome of every planned step, in order."
+        },
+        "started": {
+          "$ref": "#/$defs/Instant",
+          "description": "Start time."
+        },
+        "duration": {
+          "$ref": "#/$defs/Duration",
+          "description": "Time taken."
+        },
+        "failed_step": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "First step that failed or ended in an error."
+        },
+        "first": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Diagnostics of that step as `file:line:column code message`, as many\nas `failures` allows."
+        },
+        "more": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Diagnostics of that step that are not listed in `first`."
+        },
+        "rerun": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Program that runs only the failed step again."
+        },
+        "baseline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Earlier check the diagnostics were compared with."
+        },
+        "op": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Journal operation of the check."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verdict in three states; `passed` is true only for `passed`."
+        },
+        "not_run": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Steps that did not run, each as `step: reason`."
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to do so that the steps that did not run can run."
+        }
+      },
+      "required": [
+        "id",
+        "passed",
+        "project",
+        "cwd",
+        "steps",
+        "started",
+        "duration"
+      ],
+      "description": "Verdict of a project check."
+    },
+    "CheckStepSummary": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Step, for example `build`."
+        },
+        "status": {
+          "$ref": "#/$defs/CheckStepStatus",
+          "description": "Outcome."
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Time taken."
+        },
+        "errors": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Errors found."
+        },
+        "warnings": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Warnings found."
+        },
+        "new": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Diagnostics that the previous check did not report."
+        },
+        "fixed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Diagnostics of the previous check that are gone."
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Counts of the step in words, for example `118 passed`."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why the step was skipped or could not be carried out."
+        },
+        "output_file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Path"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "File with the complete output of the step."
+        }
+      },
+      "required": [
+        "name",
+        "status"
+      ],
+      "description": "Outcome of one step in the verdict of a project check."
+    },
+    "CheckStepStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "passed",
+          "description": "The step ran and found nothing that fails it."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "The step ran and failed."
+        },
+        {
+          "type": "string",
+          "const": "skipped",
+          "description": "The step did not run."
+        },
+        {
+          "type": "string",
+          "const": "error",
+          "description": "The step could not be carried out, for example because it timed out."
+        }
+      ],
+      "description": "Outcome of one step of a project check."
+    },
+    "CheckStep": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "Check the step belongs to, for example `ck-4`."
+        },
+        "name": {
+          "type": "string",
+          "description": "Step, for example `build`."
+        },
+        "status": {
+          "$ref": "#/$defs/CheckStepStatus",
+          "description": "Outcome."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "The step did not fail: true unless its status is `failed` or `error`."
+        },
+        "duration": {
+          "$ref": "#/$defs/Duration",
+          "description": "Time taken."
+        },
+        "errors": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Errors found."
+        },
+        "warnings": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Warnings found."
+        },
+        "new": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Diagnostics that the previous check did not report."
+        },
+        "fixed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Diagnostics of the previous check that are gone."
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Counts of the step in words, for example `118 passed`."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why the step was skipped or could not be carried out."
+        },
+        "first": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "First diagnostics as `file:line:column code message`."
+        },
+        "command": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Command of the step."
+        },
+        "output_file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Path"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "File with the complete output of the step."
+        }
+      },
+      "required": [
+        "run",
+        "name",
+        "status",
+        "passed",
+        "duration",
+        "errors",
+        "warnings"
+      ],
+      "description": "One step of a project check."
     },
     "Error": {
       "$ref": "#/$defs/ErrorData"

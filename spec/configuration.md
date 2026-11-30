@@ -245,7 +245,7 @@ A program whose effects reach `scope.approve_targets` targets or `scope.approve_
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `run.timeout` | duration | `120s` | time limit of a program |
+| `run.timeout` | duration | `0s` | time limit of a program; `0s` is no limit, so a program that outlives `run.wait` continues as a job until it ends, and only a `timeout` given to the call limits it |
 | `run.wait` | duration | `3s` | time to wait in the foreground before a program continues in the background |
 | `run.idle_timeout` | duration | `60s` | time without output and processor activity after which a program is reported as stalled |
 | `run.kill_grace` | duration | `5s` | time between the termination request and killing the process group |
@@ -262,6 +262,7 @@ A program whose effects reach `scope.approve_targets` targets or `scope.approve_
 | `run.spool_max` | byte limit | `1gib` | largest output kept per program: its first part and, up to a quarter of the limit (at most 64 MiB), its last part; the bytes between them are omitted, marked with a line `[... N bytes omitted ...]` in the spool file and reported with the note `spool_limit`; the counters and the hash cover all output; `unlimited` keeps everything and can be set at any level, including the run-time level for one run |
 | `run.supervisor` | `auto`, `none` | `auto` | supervision of programs that continue in the background after the command line exits; `none` allows background programs only inside a long-lived process |
 | `run.waits_threshold` | duration | `3s` | waiting time above which a program is listed among the waits of a checked program |
+| `run.max_wait` | duration | `10m` | longest time one call of `jobs` waits for jobs (`wait` with `until`); a longer `wait` is shortened to it and the result carries a note |
 
 ### 7.7 `[output]`
 
@@ -396,6 +397,14 @@ cover only what Git does not define.
 | `privilege.group` | text | none: `sudo` or `wheel` (Linux), `admin` (macOS) | group allowed to connect to the service `nurt-elevation` |
 
 A project file cannot set `privilege.*`.
+
+### 7.16 `[mcp]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mcp.notify_jobs` | boolean | `false` | when `true`, the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended; the text is one line without the output of the program; the client decides whether the notification reaches the model |
+
+A project file cannot set `mcp.*`.
 
 ## 8. Interface for implementations
 

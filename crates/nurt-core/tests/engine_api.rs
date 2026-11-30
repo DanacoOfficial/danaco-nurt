@@ -656,10 +656,10 @@ fn each_base_directory_uses_its_project_file() {
         .unwrap();
     assert_eq!(again.config().run.timeout.to_string(), "5m");
     let plain = h.engine.context(&Request::program(FIND)).unwrap();
-    assert_eq!(plain.config().run.timeout.to_string(), "2m");
+    assert_eq!(plain.config().run.timeout.to_string(), "0s");
     assert_eq!(
         h.engine.loaded_config().config().run.timeout.to_string(),
-        "2m"
+        "0s"
     );
 }
 
@@ -675,6 +675,46 @@ fn invalid_project_file_fails_the_request() {
     };
     let response = h.engine.run(&Request::program(FIND).with_options(options));
     assert_eq!(error_of(&response).code, ErrorCode::Config);
+}
+
+#[test]
+fn a_call_without_base_takes_the_base_of_the_state_of_its_session() {
+    let h = harness();
+    let work = h.temp.path().join("work");
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join(".nurt.toml"), "[run]\ntimeout = \"7m\"\n").unwrap();
+    let work_text = work.to_string_lossy().into_owned();
+    let state = nurt_proc::session_state::SessionState {
+        base: Some(work_text.clone()),
+        ..nurt_proc::session_state::SessionState::default()
+    };
+    nurt_proc::session_state::store(h.engine.state_dir().unwrap().root(), "s-1", &state).unwrap();
+
+    let ctx = h
+        .engine
+        .context(&in_session(Request::program(FIND), "s-1"))
+        .unwrap();
+    assert_eq!(ctx.options().base.as_deref(), Some(work_text.as_str()));
+    assert_eq!(ctx.config().run.timeout.to_string(), "7m");
+
+    let own = RequestOptions {
+        base: Some("/srv/own".to_owned()),
+        session: Some("s-1".to_owned()),
+        ..RequestOptions::default()
+    };
+    let explicit = h
+        .engine
+        .context(&Request::program(FIND).with_options(own))
+        .unwrap();
+    assert_eq!(explicit.options().base.as_deref(), Some("/srv/own"));
+
+    let other = h
+        .engine
+        .context(&in_session(Request::program(FIND), "s-2"))
+        .unwrap();
+    assert_eq!(other.options().base, None);
+    let none = h.engine.context(&Request::program(FIND)).unwrap();
+    assert_eq!(none.options().base, None);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

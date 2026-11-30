@@ -23,7 +23,13 @@ Polecenie odczytuje pliki i tworzy jeden rekord `content` dla każdego pliku alb
 
 Plik jest dekodowany w wykrytym dla niego kodowaniu albo w kodowaniu podanym w `encoding`. Zawartość, która nie jest tekstem w żadnym obsługiwanym kodowaniu, kończy się błędem `E_BINARY`, chyba że podano `view: hex`. Pole `etag` rekordu zawiera skrót SHA-256 bajtów pliku i może być przekazane do `if_match` poleceń zmieniających.
 
+Tekst odpowiedzi pokazuje, co odczytano. Zawartość jednego pliku jest zapisana jako jego wiersze, poniżej wiersza nagłówka i bez tabeli oraz bez ścieżki, którą nazwało wywołanie. Po zawartości, która nie kończy się zakończeniem wiersza, następuje wiersz `[no line ending at the end]`, a zawartość bez znaków jest wierszem `[empty]`. Gdy plik odczytuje późniejszy etap, jak w `find "/app" glob: "**/notes.txt" |> read`, wiersz `path  <path>` stoi nad zawartością. Zawartości kilku plików są tabelą z kolumnami `path`, `text`, `lines` i `size`, a tabela klucza dokumentu (`key`) ma kolumny `path`, `key`, `value`, `value_type` i `line`. Pola opisujące plik (`path`, `lines`, `size`, `etag`, `encoding`, `bom`, `line_ending`, `total_lines`, zakresy bajtów) są częścią rekordu w formacie `json` i pojawiają się w tekście z `verbosity: detailed` albo gdy parametr wywołania `fields` je wymienia, na przykład `fields: ["text", "etag"]`. Rekord bez `text` (obraz, plik binarny) jest pokazywany ze wszystkimi polami.
+
 Wiersze są liczone od 1 i kończą się znakiem nowego wiersza; znak powrotu karetki przed nowym wierszem należy do zakończenia wiersza. `search` liczy wiersze tak samo. Tekst rekordu zachowuje oryginalne zakończenia wierszy.
+
+`line_numbers: true` poprzedza każdy wiersz `text` jego numerem w pliku, także wiersze `lines`, `last`, `around`, `symbol` i `section`, dzięki czemu numery można podać do `lines`, `insert` i `edit`. Domyślnie jest `false`, ponieważ przedrostek zmienia `text`, z którym `replace` i pozostałe polecenia zmieniające dopasowują plik.
+
+Raport tekstowy `read` pokazuje wiersze tekstu z marginesem ich numerów, bez zmiany `text` rekordu: numery zaczynają się od pierwszego wiersza `range`, a dla całego pliku od 1; wiersze `ranges` zachowują numery swoich zakresów. Zarys, symbole, nagłówek i komórki notatnika są pokazywane bez marginesu, podobnie jak tekst, który już niesie swoje numery z powodu `line_numbers: true`.
 
 Wywołanie przyjmuje co najwyżej jeden selektor:
 
@@ -37,6 +43,8 @@ Wywołanie przyjmuje co najwyżej jeden selektor:
 | `symbol` | definicja symbolu kodu; nazwa kwalifikowana, taka jak `Server.start`, zawęża kontener |
 | `key` | rekordy `item` wartości pod ścieżką klucza dokumentu strukturalnego, rozwinięte do `depth` poziomów |
 | `cell` | jedna komórka notatnika, według indeksu od 0 lub identyfikatora |
+
+Selektor nazwany w wywołaniu zwraca swój wynik w całości. Tekst `read` z `lines`, `around`, `symbol`, `section`, `cell` lub `last` nie jest skracany do części `output.first_chars` znaków (domyślnie 100000), podobnie jak tekst `read` z `max_chars` lub `save_to`. Odczyt pliku bez selektora jest również podawany w całości, do jednej części i połowy następnej (150000 znaków): zwykły plik, README lub plik źródłowy, to jedna odpowiedź. Dopiero większy tekst jest podawany w częściach po `output.first_chars` znaków, a `next` zwraca resztę. `max_chars: 0` podane w wywołaniu oznacza brak limitu: cały tekst, nigdy w częściach, niezależnie od rozmiaru. `limit` podane w wywołaniu to największa liczba wierszy tekstu poniżej wiersza nagłówka; wiersze poza nim są zachowane dla `next`, w częściach po `output.first_chars` znaków. Wiersz wybranego wyniku jest cięty wyłącznie przez `max_line`. Limity tekstu odpowiedzi opisuje `next`.
 
 Rekord ma `range` dla jednego zakresu wierszy i `ranges` dla żadnego lub kilku. `total_lines` to liczba wierszy pliku, a `lines` liczba wierszy w `text`.
 

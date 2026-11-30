@@ -239,7 +239,8 @@ fn binary_content_skips_the_line_checks() {
     let fixture = Fixture::new();
     fixture.write_bytes("data.bin", b"\0\x01<<<<<<< x \n");
     let output = run(&request(&fixture, Scope::All, &Check::ALL));
-    assert_eq!(summary(&output).len(), 1);
+    let rules: Vec<String> = summary(&output).into_iter().map(|item| item.1).collect();
+    assert_eq!(rules, ["binary", "secrets_skipped"]);
     assert_eq!(output.findings[0].kind, FindingKind::Binary);
 }
 
@@ -248,8 +249,27 @@ fn secrets_without_a_rule_service_are_noted_and_not_checked() {
     let fixture = Fixture::new();
     fixture.write("cfg.txt", "key = tok_0123abcd\n");
     let output = run(&request(&fixture, Scope::All, &[Check::Secrets]));
-    assert!(output.findings.is_empty());
     assert!(has_note(&output, Notable::SourceUnavailable));
+    // The skipped check is part of the result, with the reason and the way out.
+    assert_eq!(output.findings.len(), 1);
+    let skipped = &output.findings[0];
+    assert_eq!(skipped.rule.as_deref(), Some("secrets_skipped"));
+    assert_eq!(skipped.severity, FindingSeverity::Info);
+    assert!(skipped.message.contains("no review rule service"));
+    assert!(skipped.message.contains("leave `secrets` out of `checks`"));
+}
+
+#[test]
+fn a_missing_rule_service_does_not_hide_the_findings_of_the_other_checks() {
+    let fixture = Fixture::new();
+    fixture.write("a.txt", "<<<<<<< HEAD\n");
+    let output = run(&request(
+        &fixture,
+        Scope::All,
+        &[Check::Secrets, Check::ConflictMarkers],
+    ));
+    let rules: Vec<String> = summary(&output).into_iter().map(|item| item.1).collect();
+    assert_eq!(rules, ["conflict_markers", "secrets_skipped"]);
 }
 
 #[test]
@@ -427,6 +447,7 @@ fn errors_come_before_warnings_and_message_findings_name_the_root() {
             ("conflict_markers".to_owned(), FindingSeverity::Error),
             ("conventional_header".to_owned(), FindingSeverity::Error),
             ("whitespace".to_owned(), FindingSeverity::Warning),
+            ("secrets_skipped".to_owned(), FindingSeverity::Info),
         ]
     );
     let message = &output.findings[1];

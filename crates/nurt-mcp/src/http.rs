@@ -381,7 +381,7 @@ fn same_token(given: &[u8], expected: &[u8]) -> bool {
 mod tests {
     use std::net::SocketAddr;
 
-    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, same_token};
+    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, non_empty_token, same_token};
 
     #[test]
     fn tokens_match_only_when_equal() {

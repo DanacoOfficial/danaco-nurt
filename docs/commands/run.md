@@ -164,6 +164,65 @@ take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
 
+`run` starts the program without a shell, so a line with pipes, redirections
+or `&&` needs the parameter `shell` (`sh`, `bash`, `powershell` or `cmd`;
+default `none`). With a shell, `command` is one text, the line of the shell,
+and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
+-NonInteractive -Command` or `powershell` where `pwsh` is not installed,
+`cmd /C`). The run has the jobs, the verdict, the limits, `cwd`, `env` and the
+state of the session of any other `run`; the record shows the command line
+that ran. The effect is classified as for a program that nurt does not know:
+the changes of files are detected and kept, other effects are not known. A
+shell that is not installed fails with `E_PROGRAM_NOT_FOUND` and a `fix` with a
+shell that is; `shell` with input records is refused with `E_INVALID_VALUE`.
+
+A program that outlives `wait` is not ended: it continues as a job. Without a
+`timeout` of the call the program has no time limit (`run.timeout` is `0s`,
+and `timeout: 0s` is the same); a `timeout` ends the program with `E_TIMEOUT`
+as before. The result of the move to the background is the `job` record with
+the identifier, the beginning and the end of the output so far within the
+budget of the run (`head`, `tail`, `max_bytes`) and the files of the full
+output (`output_file`, or `stdout_file` and `stderr_file`).
+
+The session of the call can set the directory, variables and virtual
+environment of every `run` (see `session`): the order of precedence of the
+working directory is `cwd`, the call parameter `base`, the `base` of the
+session, the current directory of the process; the variables of the session
+come before `env` of the call, and the result of `run` does not repeat them.
+
+A run that fails with a transient cause can repeat itself: `retry: N` (0 to 3,
+default 0, which keeps the behaviour of a run without it) allows up to `N`
+repeated attempts. The attempts are one logical run: the result is the `exec`
+record of the last attempt with `attempts` (the number of attempts) and
+`retried` (the cause of each repetition, in order, for example
+`["ETIMEDOUT", "ETIMEDOUT"]`); `retried` is absent when no attempt was
+repeated. The output files of every attempt stay in the state directory. After
+an attempt that exited with a code other than 0 the last 200 lines of its
+output are matched against the table `nurt-transient-rules/1`, which holds the
+causes `ETIMEDOUT`, `ECONNRESET`, `EAI_AGAIN` (`Temporary failure in name
+resolution`), `registry_5xx` (answers 502, 503 and 504 of package registries),
+`file_lock` (`Blocking waiting for file lock`), `text_file_busy` and
+`database_locked`. `retry_on: transient` (the default) repeats an attempt that
+matches one of them; `retry_on: codes` repeats an attempt whose exit code is in
+`retry_codes`, which it requires (`retry_codes` is refused with
+`retry_on: transient`). The pause before the first repetition is `retry_delay`
+(default `2s`); it doubles for each further repetition and is at most `30s`.
+
+An attempt is repeated only when all of these hold: it exited with a code
+other than 0 on its own (a run ended by `timeout`, `idle_timeout`, a resource
+limit or cancellation is not repeated); its output holds no compiler error
+(`error[E0308]`, `error TS2322`, `file.c:3:5: error:`, `SyntaxError`) and no
+failed test (`test result: FAILED`, `--- FAIL:`, `FAILED tests/x.py::t`), even
+when a transient cause appears in the same output; no error of a recognised
+tool was found in it; and it changed no file, or the command line is
+classified as idempotent in the table (`cargo fetch`, `npm ci`, `git fetch`,
+`pip install` and similar, also behind wrappers such as `sudo` or `timeout`).
+An attempt of a run whose changes are not detected (`track_changes: none`)
+counts as one that may have changed files. A run over input records (`batch`)
+is not repeated and `retry` with input records is refused. A call with `retry`
+above 0 counts as waiting for the static check, because it may sleep between
+attempts. A run that moves to the background after `wait` is not repeated.
+
 Changes made by the program are detected with `track_changes`. The mode
 `auto` is bounded so that it never stalls a run: it does not scan the file
 system root, does not enter directories of other file systems, and gives up
@@ -182,6 +241,9 @@ after the program may exceed `timeout` by up to 5 s, so that the changes of a
 program ended by the limit are still recorded; a scan that stops early records
 no changes and says so in a note. A `run` that changes no file does not report
 `nothing_matched`, because the program is not a stage that selects targets.
+With `quiet_on_success: true` and exit code 0 the report adds no note of
+informational severity (`detection_scope`, `ignored`) to the result; notes of
+higher severity, and every note of a run with another exit code, stay.
 
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
@@ -238,12 +300,12 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `command` | `list<text>` | required | Program and arguments; the first element is the program. |
+| `command` | `list<text>` | required | Program and arguments; the first element is the program. With shell, one text: the line of the shell. |
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
 | `stdin` | `text \| path` | none | Text or file given on standard input; the input is empty otherwise. |
-| `timeout` | `duration` | `120s` | Time limit of the program. |
+| `timeout` | `duration` | `0s` | Time limit of the program; 0s is no limit. |
 | `idle_timeout` | `duration` | `60s` | Time limit without output. |
 | `wait` | `duration \| enum(forever)` | `3s` | Time to wait for the program before it continues as a job; forever waits until timeout. |
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
@@ -269,6 +331,11 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `batch` | `int` | none | Run the program once per batch of this many input arguments. |
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
+| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `retry` | `int` | `0` | Number of repeated attempts, 0 to 3, after a transient failure; compiler errors and failed tests are never repeated. |
+| `retry_on` | `enum(transient\|codes)` | `transient` | Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes. |
+| `retry_codes` | `list<int>` | none | Exit codes that are repeated with retry_on: codes. |
+| `retry_delay` | `duration` | `2s` | Pause before the first repeated attempt; doubled for each further one, at most 30s. |
 
 ## Input and output
 
@@ -324,6 +391,26 @@ Give text on standard input, with an environment of its own:
 run ["sort"] cwd: "/home/user" stdin: "b\na\n" inherit_env: none env: {"LC_ALL": "C", "PATH": "/usr/bin:/bin"}
 ```
 
+Download the dependencies, repeating the run up to twice when the network fails
+for a moment:
+
+```nurt example
+run ["cargo", "fetch"] cwd: "/home/user/app" retry: 2 retry_delay: 5s
+```
+
+Repeat a run that exits with code 75, which the program uses for a busy
+resource:
+
+```nurt example
+run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
+```
+
+Run a pipeline of the shell:
+
+```nurt example
+run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+```
+
 Fail when the program exits with a code other than zero:
 
 ```nurt example
@@ -348,6 +435,9 @@ exit 1  3000 lines  more: next
 | `E_MISSING_PARAM` | Neither `cwd` nor `base` is given and the console process has no current directory. | Add `cwd`. |
 | `E_PATH_RELATIVE` | `cwd` is relative and `base` is not given. | Give an absolute `cwd`. |
 | `E_INVALID_VALUE` | `batch` or `parallel` is below 1, or `batch` is used with a `command` computed per record. | Give a count of 1 or more; remove `batch`. |
+| `E_INVALID_VALUE` | `retry` is outside 0 to 3, `retry_on` is unknown, `retry_on: codes` has no `retry_codes`, `retry_codes` is given with `retry_on: transient`, or `retry` is used with input records. | Give `retry` from 0 to 3 and the matching `retry_on` and `retry_codes`; remove `retry` for a run over input records. |
+| `E_PROGRAM_NOT_FOUND` | With `shell`, no program of the shell is installed; the `fix` names an installed shell. | Run the `fix`. |
+| `E_INVALID_VALUE` | `shell` is used with input records, or `command` is not one text. | Remove `shell`, or give one text. |
 | `E_NOT_FOUND` | The `stdin` file does not exist. | Give an existing file or a text. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |

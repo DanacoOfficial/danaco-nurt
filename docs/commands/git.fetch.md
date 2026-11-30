@@ -47,6 +47,12 @@ remote is fetched. With `prune: true`, or `fetch.prune` or
 `remote.<name>.prune` set, the local references that match the right-hand
 side of a refspec and no longer exist on the remote are deleted.
 
+When no object was received and no reference moved, the state is `up_to_date`:
+the report carries the note `unchanged`, neither `nothing_matched` nor the
+irreversible effect `remote_ref_updated`, because nothing changed. The
+effect `remote_ref_updated` is reported only for a fetch that received objects
+or moved a reference. `git.pull` follows the same rule for its transfer.
+
 `depth` limits the fetched history to that many commits from each fetched
 tip and records the boundary in `shallow`; a larger depth deepens a
 shallow repository.

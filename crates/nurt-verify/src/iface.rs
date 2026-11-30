@@ -24,16 +24,19 @@ pub(crate) enum EntryKind {
     TestRun,
     /// Analysis with its findings.
     Analysis,
+    /// Project check with its steps and the keys of its diagnostics.
+    Check,
 }
 
-/// Stored test run or analysis.
+/// Stored test run, analysis or project check.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct StoredEntry {
     /// Identifier.
     pub(crate) id: String,
-    /// Header record (`test_run` or `analysis`).
+    /// Header record (`test_run`, `analysis` or `check_run`).
     pub(crate) header: Record,
-    /// Item records (`test_result` or `finding`), in output order.
+    /// Item records (`test_result`, `finding`, or `check_step` followed by the
+    /// diagnostic keys), in output order.
     pub(crate) items: Vec<Record>,
 }
 
