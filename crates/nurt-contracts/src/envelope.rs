@@ -272,6 +272,11 @@ pub struct RequestOptions {
     /// `0` means no limit. Shortened fields are marked `truncated: true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_chars: Option<u64>,
+    /// Largest number of characters of the rendered text of the response; `0`
+    /// means no limit. A longer text is cut at the end of a line and ends
+    /// with a note that names the full result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget_chars: Option<u64>,
     /// Absolute path of a file that receives the full result (UTF-8) instead
     /// of the response; the report then gives `result_file`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -347,6 +352,12 @@ impl RequestOptions {
     #[must_use]
     pub fn max_chars(&self) -> u64 {
         self.max_chars.unwrap_or(0)
+    }
+
+    /// Effective `budget_chars`; `0` means no limit.
+    #[must_use]
+    pub fn budget_chars(&self) -> u64 {
+        self.budget_chars.unwrap_or(0)
     }
 
     /// Effective `script`.
