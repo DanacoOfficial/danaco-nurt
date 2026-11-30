@@ -31,8 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage, RunKind,
-    RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome, TrackSpec,
+    DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage,
+    RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome,
+    TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -147,7 +148,8 @@ struct OutputViewDef {
     tail: Option<u32>,
     filter: Option<String>,
     context: u32,
-    dedupe: bool,
+    #[serde(with = "dedupe_wire")]
+    dedupe: DedupeMode,
     #[serde(default)]
     max_bytes: u32,
     #[serde(default)]
@@ -156,6 +158,33 @@ struct OutputViewDef {
     summary: Vec<String>,
     progress: Option<String>,
     encoding: Option<String>,
+}
+
+/// Wire form of `dedupe`: the word of the mode; a boolean written by an
+/// earlier version is read as `identical` or `off`.
+mod dedupe_wire {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use crate::iface::DedupeMode;
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Flag(bool),
+        Word(String),
+    }
+
+    pub(super) fn serialize<S: Serializer>(mode: &DedupeMode, out: S) -> Result<S::Ok, S::Error> {
+        out.serialize_str(mode.word())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<DedupeMode, D::Error> {
+        match Stored::deserialize(input)? {
+            Stored::Flag(flag) => Ok(DedupeMode::from_flag(flag)),
+            Stored::Word(word) => DedupeMode::from_word(&word)
+                .ok_or_else(|| serde::de::Error::custom(format!("unknown dedupe mode `{word}`"))),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -250,6 +279,10 @@ struct TrackOutcomeDef {
     preimage_entries: u64,
     preimage_bytes: u64,
     notes: Vec<NotableEntry>,
+    #[serde(default)]
+    shared: bool,
+    #[serde(default)]
+    other_sessions: u64,
 }
 
 #[derive(Serialize, Deserialize)]

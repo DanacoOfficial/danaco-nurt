@@ -3,6 +3,7 @@
   "report": {
     "nurt": "1.0",
     "status": "ok",
+    "verdict": "OK",
     "kind": "remove",
     "op": 21,
     "targets": { "count": 1, "files": 1, "bytes": 3277, "listed": 1 },
@@ -13,6 +14,6 @@
   },
   "rendered": {
     "format": "text",
-    "text": "op 21  remove  ok\ntargets 1 file, 3.2kb freed\n  - /srv/app/build/old.log  3.2kb\n"
+    "text": "OK remove · 1 file · 3.2kib freed · undo 21\n  /srv/app/build/old.log  delete  3.2kib\n"
   }
 }

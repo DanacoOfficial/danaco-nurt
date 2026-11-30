@@ -19,6 +19,9 @@ internal sealed class EnvelopeOptions
     [JsonPropertyName("preview")]
     public bool? Preview { get; set; }
 
+    [JsonPropertyName("approve")]
+    public bool? Approve { get; set; }
+
     [JsonPropertyName("base")]
     public string? Base { get; set; }
 

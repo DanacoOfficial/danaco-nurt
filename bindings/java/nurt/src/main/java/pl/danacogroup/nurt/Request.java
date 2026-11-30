@@ -238,6 +238,19 @@ public final class Request {
     }
 
     /**
+     * Approve a change that reaches the thresholds of a large change
+     * ({@code scope.approve_targets}, {@code scope.approve_bytes}); without
+     * the approval such a change is planned and not applied
+     * ({@code E_APPROVAL_REQUIRED}).
+     *
+     * @param approve whether to approve
+     * @return this request
+     */
+    public Request approve(boolean approve) {
+        return option("approve", approve);
+    }
+
+    /**
      * Absolute directory against which relative paths are resolved.
      *
      * @param base the directory

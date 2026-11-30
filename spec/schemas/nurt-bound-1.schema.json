@@ -832,6 +832,9 @@
         "body": {
           "$ref": "#/$defs/block"
         },
+        "verify": {
+          "$ref": "#/$defs/stage"
+        },
         "span": {
           "$ref": "#/$defs/span"
         }

@@ -211,6 +211,9 @@ impl<'a> Binder<'a> {
                 .with_stage(ExecStage::Parse),
             ));
         }
+        if let Some(script) = self.script_steps(&document.program.statements) {
+            return script;
+        }
         let mut bound = Vec::with_capacity(document.program.statements.len());
         for (index, statement) in document.program.statements.iter().enumerate() {
             bound.push(self.statement(index, statement)?);
@@ -432,6 +435,18 @@ impl<'a> Binder<'a> {
         self.program_edited(|stage| {
             let before = stage.args.len();
             stage.args.retain(|arg| arg.name.as_deref() != Some(param));
+            stage.args.len() != before
+        })
+    }
+
+    /// Returns the program without the argument written at `span` in the
+    /// stage being bound, printed in variant A; `None` inside a
+    /// sub-pipeline or when no argument has that span.
+    pub(crate) fn program_without_arg(&self, span: Option<Span>) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            let before = stage.args.len();
+            stage.args.retain(|arg| arg.span != Some(span));
             stage.args.len() != before
         })
     }

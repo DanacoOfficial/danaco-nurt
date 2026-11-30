@@ -151,7 +151,7 @@ fn expands_copy_with_a_named_destination() {
 }
 
 #[test]
-fn write_without_mode_binds_the_mode_create() {
+fn write_without_mode_binds_the_mode_auto() {
     let tree = bound(&single(
         stage("write", vec![pos(text("/srv/a.txt")), pos(text("x"))]),
         vec![],
@@ -161,7 +161,7 @@ fn write_without_mode_binds_the_mode_create() {
     assert_eq!(
         arg(write, "mode").value,
         BoundExpr::Enum {
-            v: "create".to_owned()
+            v: "auto".to_owned()
         }
     );
 }
@@ -170,7 +170,14 @@ fn write_without_mode_binds_the_mode_create() {
 fn missing_create_type_is_reported() {
     let error = failed(&single(stage("create", vec![pos(text("/srv/a"))]), vec![]));
     assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(expected_names(&error), ["type"]);
+    let data = error.error();
+    assert!(data.message.contains("`type`"), "{}", data.message);
+    assert_eq!(data.fix.len(), 1, "{error:?}");
+    assert!(data.fix[0].ends_with("type: file"), "{}", data.fix[0]);
+    assert_eq!(
+        expected_names(&error),
+        ["directory", "link", "junction", "fifo", "device"]
+    );
 }
 
 #[test]
@@ -829,6 +836,35 @@ fn a_literal_that_can_be_compared_with_the_field_binds() {
         "processes |> filter name ~ /a/",
     ] {
         bound(&parsed(program));
+    }
+}
+
+#[test]
+fn the_cells_of_parse_and_split_bind_as_fields_of_the_next_stage() {
+    for program in [
+        "lines \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> group level",
+        "lines \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> select level msg",
+        "read \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> filter level == \"ERROR\"",
+        "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> select id role",
+        "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> group cells.role",
+    ] {
+        bound(&parsed(program));
+    }
+}
+
+#[test]
+fn dedupe_binds_the_booleans_and_the_words_of_its_modes() {
+    for (written, tag) in [
+        ("true", "bool"),
+        ("false", "bool"),
+        ("off", "enum"),
+        ("identical", "enum"),
+        ("numbers", "enum"),
+    ] {
+        let program = format!("run [\"ls\"] dedupe: {written}");
+        let tree = serde_json::to_string(&bound(&parsed(&program))).unwrap();
+        let expected = format!("\"name\":\"dedupe\",\"value\":{{\"t\":\"{tag}\"");
+        assert!(tree.contains(&expected), "{program}: {tree}");
     }
 }
 

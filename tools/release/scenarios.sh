@@ -96,8 +96,12 @@ sh_run() {
   printf '%s\nrc=%s\n' "$OUT" "$RC" >> "$LOG"
 }
 
-# Number of the operation of a result ("op 12  write  ok").
-op_number() { printf '%s\n' "$OUT" | sed -n 's/^op \([0-9][0-9]*\) .*/\1/p' | head -1; }
+# Number of the operation of a result ("OK write · 1 file · undo 12").
+op_number() { printf '%s\n' "$OUT" | sed -n 's/^[A-Z][A-Z]* .* · undo \([0-9][0-9]*\)\( · .*\)\{0,1\}$/\1/p' | head -1; }
+
+# The effect in the first line of a result: what stands between the command and
+# the parts `undo` and `next` ("OK remove · 2 files · undo 5" gives "2 files").
+effect_of() { printf '%s\n' "$OUT" | head -1 | sed 's/^[A-Z][A-Z]* [^ ]* · //; s/ · \(undo\|next\)[: ].*$//; s/ · \(undo\|next\)$//'; }
 
 now() { date +%s.%N; }
 seconds_since() { awk -v a="$1" -v b="$(now)" 'BEGIN { printf "%.1f", b - a }'; }
@@ -343,10 +347,10 @@ scn_T19() {
   n --preview "remove \"$PWD/tree\""
   [ "$RC" -eq 0 ] || fail "preview ended with $RC"
   [ -d "$PWD/tree/inner" ] || fail "preview changed the tree"
-  preview="$(printf '%s\n' "$OUT" | grep '^targets' | head -1)"
+  preview="$(effect_of)"
   n "remove \"$PWD/tree\""
   [ "$RC" -eq 0 ] || fail "remove ended with $RC"
-  executed="$(printf '%s\n' "$OUT" | grep '^targets' | head -1)"
+  executed="$(effect_of)"
   [ "$preview" = "$executed" ] || fail "preview says \"$preview\", execution says \"$executed\""
   n undo
   [ "$RC" -eq 0 ] || fail "undo ended with $RC"

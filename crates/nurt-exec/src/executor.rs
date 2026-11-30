@@ -29,7 +29,7 @@ use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde_json::json;
 
-use crate::approval;
+use crate::approval::{self, ApprovalTotals};
 use crate::context::limit_context;
 use crate::effect::{
     AppliedEffect, ProgramSource, apply_effect, apply_effect_in, change_facts, target_text,
@@ -175,6 +175,9 @@ impl<'c> StepClock<'c> {
 }
 
 mod construct;
+mod verify_block;
+
+use verify_block::with_difference;
 
 /// A function defined by the program: its parameters and its planned body.
 #[derive(Clone, Copy)]
@@ -228,6 +231,9 @@ struct Execution<'e> {
     shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
     /// Functions defined so far.
     functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
+    /// Targets and bytes of the effects of the whole program, shared by every
+    /// part of it, for the approval of large changes.
+    approvals: Arc<ApprovalTotals>,
     /// What the parts of the running construct have produced.
     state: Mutex<RunState>,
 }
@@ -251,6 +257,7 @@ impl<'e> Execution<'e> {
             env.preview(),
             Arc::new(Mutex::new(None)),
             Arc::new(Mutex::new(HashMap::new())),
+            Arc::new(ApprovalTotals::default()),
         )
     }
 
@@ -271,6 +278,7 @@ impl<'e> Execution<'e> {
             preview || self.preview,
             shared,
             Arc::clone(&self.functions),
+            Arc::clone(&self.approvals),
         )?;
         fork.with_state_path(self);
         Ok(fork)
@@ -283,6 +291,7 @@ impl<'e> Execution<'e> {
         preview: bool,
         shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
         functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
+        approvals: Arc<ApprovalTotals>,
     ) -> Result<Self> {
         let timeout = env.resolved_timeout()?;
         let limits = env.limits();
@@ -324,6 +333,7 @@ impl<'e> Execution<'e> {
             preserve_budget,
             shared,
             functions,
+            approvals,
             state: Mutex::new(RunState::default()),
         })
     }
@@ -566,18 +576,24 @@ impl<'e> Execution<'e> {
             outcome.effect = Some(report);
             return;
         }
-        if let Some(error) = approval::required(&self.ctx, effect_stage.command(), &plan) {
+        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, &plan) {
             // The plan is returned like a preview, with the error that tells
             // how to approve it; nothing changes.
             outcome.status = ReportStatus::Planned;
             outcome.result = ResultData::from_records(plan.preview);
             outcome.effect = Some(report);
-            outcome.error = Some(at_step(error, ExecStep::Apply));
+            outcome.error = Some(at_step(error, ExecStep::Plan));
             return;
         }
         if let Err(error) = self.ctx.checkpoint() {
             outcome.effect = Some(report);
             return outcome.fail(at_step(error, ExecStep::Plan));
+        }
+        if let Some(verify) = stages.iter().find(|stage| stage.phase() == Phase::Verify)
+            && let Err(error) = self.verify_gate_of(&verify.stage, &plan.changes)
+        {
+            outcome.effect = Some(report);
+            return outcome.fail(error);
         }
         let planned_changes = plan.changes.clone();
         let applied = clock.time(ExecStep::Apply, || {
@@ -740,9 +756,15 @@ impl<'e> Execution<'e> {
         }
         for index in verify {
             let input = verify_input(&effect_records, &report);
+            let verify_stage = &stages[index].stage;
             let checked = clock.time(ExecStep::Verify, || {
-                self.chain(stages, state, [index], input.into_input())
-                    .and_then(|output| ResultData::collect(output, self.max_records()))
+                if verify_block::has_check(verify_stage) {
+                    self.chain(stages, state, [index], input.into_input())
+                        .and_then(|output| ResultData::collect(output, self.max_records()))
+                } else {
+                    self.verify_with_project_check(verify_stage, &report)
+                        .map(|_| ResultData::default())
+                }
             });
             if let Err(check) = checked {
                 self.roll_back(&mut report, outcome, at_step(check, ExecStep::Verify));
@@ -754,14 +776,15 @@ impl<'e> Execution<'e> {
 
     /// Rolls back a committed operation whose verification failed.
     fn roll_back(&self, report: &mut EffectReport, outcome: &mut OperationOutcome, check: Error) {
+        let difference = self.rolled_back_difference(report);
         let Some(op) = report.handle.as_ref().and_then(|handle| handle.op) else {
             outcome.status = ReportStatus::RolledBack;
-            outcome.error = Some(rolled_back(check, &[]));
+            outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
         let Some(journal) = self.env.journal.as_deref() else {
             outcome.status = ReportStatus::RolledBack;
-            outcome.error = Some(rolled_back(check, &[]));
+            outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
         match journal.rollback_committed(op, RollbackReason::VerifyFailed) {
@@ -778,7 +801,10 @@ impl<'e> Execution<'e> {
                     .map(|target| target_text(&target.path))
                     .collect();
                 outcome.status = ReportStatus::RolledBack;
-                outcome.error = Some(rolled_back(check, &restored));
+                outcome.error = Some(with_difference(
+                    rolled_back(check, &restored),
+                    difference,
+                ));
                 report.rollback = Some(undo);
             }
             Err(failure) => {

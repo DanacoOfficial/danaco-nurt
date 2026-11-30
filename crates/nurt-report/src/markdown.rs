@@ -16,12 +16,13 @@ use nurt_contracts::error::Error;
 use nurt_contracts::report::{RecordsPage, Report};
 use nurt_contracts::value::{Record, RecordKind, Value};
 
+use crate::facts::lies_under;
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, correction_line,
-    error_facts, error_head, field_str, field_texts, header_parts, hunk_location,
-    irreversible_parts, json_array, notable_parts, record_text, targets_parts, timing_parts,
-    value_text,
+    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_parts, json_array,
+    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
 };
+use crate::headline;
 use crate::lines::single_line;
 use crate::options::RenderOptions;
 use crate::shape::Shaped;
@@ -35,22 +36,32 @@ const FENCE: &str = "```";
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let report = &shaped.report;
     let mut blocks: Vec<String> = Vec::new();
-    blocks.push(format!("### {}", header_parts(report).join(" ")));
+    blocks.push(headline::line(
+        report,
+        options.verbosity == Verbosity::Quiet,
+    ));
+    if let Some(error) = &report.error {
+        blocks.push(error_block(error, "error"));
+    }
     if !report.corrections.is_empty() {
         blocks.push(list(report.corrections.iter().map(correction_line)));
     }
     if let Some(ran) = &report.ran {
         blocks.push(format!("ran: {}", code(ran)));
     }
-    if let Some(targets) = &report.targets {
+    if let Some(targets) = report
+        .targets
+        .as_ref()
+        .filter(|_| options.verbosity == Verbosity::Detailed)
+    {
         blocks.push(targets_parts(targets, report.summary.as_ref()).join(SEPARATOR));
     }
-    changes_block(&mut blocks, shaped);
-    diff_block(&mut blocks, shaped);
+    changes_block(&mut blocks, shaped, options.base.as_deref());
+    diff_block(&mut blocks, shaped, options.base.as_deref());
     bulk_block(&mut blocks, report);
     let trim = options.verbosity != Verbosity::Detailed;
     exec_block(&mut blocks, report, trim);
-    records_block(&mut blocks, report);
+    records_block(&mut blocks, report, options);
     if let Some(job) = &report.job {
         job_block(&mut blocks, job, trim);
     }
@@ -83,17 +94,6 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
                     .map(|entry| irreversible_parts(entry).join(" "))
             )
         ));
-    }
-    if let Some(error) = &report.error {
-        blocks.push(error_block(error, "error"));
-    }
-    if report.continuation.is_none()
-        && let Some(cursor) = &report.next_cursor
-    {
-        blocks.push(format!("next cursor {}", code(cursor)));
-    }
-    if let Some(continuation) = report.continuation.as_ref().filter(|c| c.has_more()) {
-        blocks.push(continuation.more_text());
     }
     if let Some(path) = &report.result_file {
         blocks.push(format!("result file {}", code(path)));
@@ -145,7 +145,7 @@ fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     lines.join("\n")
 }
 
-fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped) {
+fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) {
     let report = &shaped.report;
     if report.changes.is_empty() {
         return;
@@ -156,7 +156,7 @@ fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped) {
         .map(|change| {
             let cells = change_cells(change);
             vec![
-                code(change.path.as_str()),
+                code(relative_to(change.path.as_str(), base)),
                 cells.detail,
                 cells.sizes,
                 cells.hashes,
@@ -172,7 +172,7 @@ fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped) {
     }
 }
 
-fn diff_block(blocks: &mut Vec<String>, shaped: &Shaped) {
+fn diff_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) {
     let report = &shaped.report;
     if report.diff.is_empty() {
         return;
@@ -188,7 +188,12 @@ fn diff_block(blocks: &mut Vec<String>, shaped: &Shaped) {
         let fence = fence_for(&body);
         blocks.push(format!(
             "{}\n{fence}diff\n{body}\n{fence}",
-            code(&hunk_location(hunk))
+            code(&match hunk.path.as_str() {
+                path if lies_under(path, base) => {
+                    hunk_location(hunk).replacen(path, relative_to(path, base), 1)
+                }
+                _ => hunk_location(hunk),
+            })
         ));
     }
 }
@@ -198,6 +203,12 @@ fn diff_block(blocks: &mut Vec<String>, shaped: &Shaped) {
 /// the block.
 fn fence_for(text: &str) -> String {
     "`".repeat((longest_backtick_run(text) + 1).max(FENCE.len()))
+}
+
+/// The text in a fenced block.
+fn fenced(text: &str) -> String {
+    let fence = fence_for(text);
+    format!("{fence}\n{text}\n{fence}")
 }
 
 /// Length of the longest run of backticks in `text`.
@@ -329,14 +340,33 @@ fn exec_block(blocks: &mut Vec<String>, report: &Report, trim: bool) {
     }
 }
 
-fn records_block(blocks: &mut Vec<String>, report: &Report) {
+fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
     };
-    let mut summary = vec![format!("**{}**", report.kind)];
-    summary.extend(page.matched.map(|matched| format!("matched {matched}")));
-    summary.push(format!("shown {}", page.rows.len()));
-    blocks.push(summary.join(SEPARATOR));
+    if options.verbosity != Verbosity::Detailed
+        && let Some(failed) = headline::failed_rows(page)
+    {
+        for row in failed {
+            let name = field_str(row, "id").or_else(|| field_str(row, "name"));
+            let mut head = format!(
+                "**{}** {}",
+                field_str(row, "status").unwrap_or_default(),
+                code(name.unwrap_or_default())
+            );
+            if let Some(path) = field_str(row, "path") {
+                head.push_str(&format!(
+                    " {}",
+                    code(relative_to(path, options.base.as_deref()))
+                ));
+            }
+            if let Some(message) = field_str(row, "message") {
+                head.push_str(&format!("\n{}", fenced(message)));
+            }
+            blocks.push(head);
+        }
+        return;
+    }
     if let Some(header) = &page.header {
         blocks.push(code(&record_text(header)));
     }

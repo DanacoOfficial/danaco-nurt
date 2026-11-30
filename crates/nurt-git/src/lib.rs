@@ -33,6 +33,7 @@ pub mod message;
 pub mod query;
 pub mod refs_tx;
 pub mod repo;
+pub mod resolve;
 pub mod review;
 pub mod revwalk;
 pub mod show;

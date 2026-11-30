@@ -18,9 +18,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::Result;
-use nurt_contracts::record::{Exec, Job};
+use nurt_contracts::record::{Exec, Job, Progress};
 use nurt_contracts::services::{EnvVar, ProcessHost};
-use nurt_contracts::stage::{ExecCtx, StageImpl};
+use nurt_contracts::stage::{ExecCtx, OutputStream, StageImpl};
 use nurt_contracts::value::Record;
 
 use crate::iface::{Components, RunHost};
@@ -30,6 +30,7 @@ use crate::iface::{Components, RunHost};
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     let mut stages = crate::stage::run::stages();
     stages.extend(crate::stage::jobs::stages());
+    stages.extend(crate::stage::session::stages());
     stages
 }
 
@@ -106,8 +107,47 @@ pub fn run_tool(ctx: &ExecCtx, run: ToolRun, wait: Option<Duration>) -> Result<T
     crate::stage::run::run_tool(ctx, &run_host(ctx), run, wait)
 }
 
+/// What a running tool reports about its progress: the record that the job
+/// keeps and the names the progress event carries.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolProgressReport {
+    /// Command that reports, for example `test.run`.
+    pub command: String,
+    /// Phase of the progress event, for example `tests`.
+    pub phase: String,
+    /// Progress record of the job; `line` holds the counts without times.
+    pub progress: Progress,
+}
+
+/// Reader of the progress of a running tool, fed with the lines the tool
+/// writes.
+///
+/// A tool run that has a reader reports its progress as progress events, at
+/// most one every few seconds, and keeps the last report in the record of its
+/// job, so that `jobs` and the result of a call that moved to the background
+/// show it.
+pub trait ToolProgress: Send {
+    /// Reads new complete lines of one stream, in the order they were written.
+    fn observe(&mut self, stream: OutputStream, lines: &[String]);
+
+    /// Progress after `elapsed` of running time; `None` when there is nothing
+    /// to report yet.
+    fn report(&self, elapsed: Duration) -> Option<ToolProgressReport>;
+}
+
 /// Produces the final record of a background tool job when the tool ends.
 pub trait JobFinisher: Send + Sync {
+    /// Reader of the progress of the tool run whose job data are `data`, or
+    /// `None` when the run reports no progress. The job runner asks once, when
+    /// the tool starts.
+    fn progress(
+        &self,
+        _ctx: &ExecCtx,
+        _data: Option<&serde_json::Value>,
+    ) -> Option<Box<dyn ToolProgress>> {
+        None
+    }
+
     /// Builds the final record of the job from the finished run and the data
     /// given in [`ToolRun::finish_data`]. A test job yields a test run record.
     ///

@@ -30,10 +30,20 @@ formatters on exactly those files. The formatters are Prettier, Biome, Ruff,
 `gofmt` and `rustfmt`. The set of files is determined before any formatter
 starts: each formatter is first run in its check mode on the requested files.
 
-The result lists the files and shows up to `sample_lines` changed lines per
-file as `-old` and `+new` lines.
+The result lists the files, each with its absolute path as the other commands
+that change files do, and shows up to `sample_lines` changed lines per file as
+`-old` and `+new` lines. The previous content of each file is kept in the
+journal, so `undo` brings the files back as they were before the formatting.
+The samples are made by formatting a copy of the file in a scratch directory;
+the copy is not watched and the journal has no operation for it.
 
 Files changed outside the determined set are detected as for `run`.
+
+Each formatter that ends is reported as a progress event, for example
+`prettier 1/2 formatters · elapsed 3s · est. 8s`, which the MCP server forwards
+as a progress notification. The estimate is the median of the durations of the
+last 5 formatting passes of the directory that ended without an error; the
+first pass has no estimate (see `analyze.check`).
 
 ## Parameters
 

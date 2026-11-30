@@ -69,6 +69,10 @@ impl Backend for Engine {
         Some(Engine::catalog_rev(self).to_owned())
     }
 
+    fn notify_jobs(&self) -> bool {
+        Engine::config(self).mcp.notify_jobs
+    }
+
     fn run(
         &self,
         request: &Request,

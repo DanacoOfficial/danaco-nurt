@@ -45,6 +45,11 @@ fn verdict_of(report: &Report) -> Option<&Record> {
         .find(|record| record.kind == RecordKind::CheckRun)
 }
 
+/// The header record of a project check of a report, when it holds one.
+pub(crate) fn run_of(report: &Report) -> Option<&Record> {
+    verdict_of(report)
+}
+
 /// Writes the verdict of a project check when the report holds one; `false`
 /// when it does not.
 pub(crate) fn render(out: &mut Lines, report: &Report) -> bool {
@@ -104,7 +109,7 @@ pub(crate) fn verdict_lines(run: &Record) -> Vec<(String, Option<Style>)> {
     let mut lines = Vec::new();
     if passed {
         let head = join_parts([
-            "project.check passed",
+            "OK project.check",
             project,
             time.as_deref().unwrap_or_default(),
         ]);
@@ -115,7 +120,39 @@ pub(crate) fn verdict_lines(run: &Record) -> Vec<(String, Option<Style>)> {
         }
         return lines;
     }
+    if field_str(run, "status") == Some("incomplete") {
+        lines.extend(incomplete_lines(run, project, time.as_deref()));
+        return lines;
+    }
     lines.extend(failure_lines(run, project, time.as_deref()));
+    lines
+}
+
+/// A check in which a step did not run is not a check that passed: the steps
+/// that ran, the steps that did not and the way to make them run.
+fn incomplete_lines(
+    run: &Record,
+    project: &str,
+    time: Option<&str>,
+) -> Vec<(String, Option<Style>)> {
+    let head = join_parts([
+        "ERROR project.check",
+        "incomplete",
+        project,
+        time.unwrap_or_default(),
+    ]);
+    let mut lines = vec![(head, Some(Style::Yellow))];
+    let summary: Vec<String> = steps_of(run).into_iter().map(passed_step).collect();
+    if !summary.is_empty() {
+        lines.push((summary.join(SEPARATOR), None));
+    }
+    let not_run = field_texts(run, "not_run");
+    if !not_run.is_empty() {
+        lines.push((format!("not run: {}", not_run.join("; ")), None));
+    }
+    if let Some(hint) = field_str(run, "hint") {
+        lines.push((format!("hint: {hint}"), None));
+    }
     lines
 }
 
@@ -124,7 +161,7 @@ fn join_parts<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
         .into_iter()
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
-        .join("  ")
+        .join(SEPARATOR)
 }
 
 /// A step in the summary line of a check that passed.
@@ -172,7 +209,7 @@ fn failure_lines(run: &Record, project: &str, time: Option<&str>) -> Vec<(String
     let failed = field_str(run, "failed_step").unwrap_or_default();
     let baseline = field_str(run, "baseline");
     let head = join_parts([
-        &format!("project.check failed at {failed}"),
+        &format!("ERROR project.check{SEPARATOR}failed at {failed}"),
         project,
         time.unwrap_or_default(),
     ]);
@@ -314,7 +351,7 @@ mod tests {
         ];
         assert_eq!(
             text(run(true, steps)),
-            "project.check passed  cargo  14.2s\n\
+            "OK project.check \u{b7} cargo \u{b7} 14.2s\n\
              format ok \u{b7} build ok 6.1s \u{b7} lint ok (2 warnings) \u{b7} test ok 3s 118 passed"
         );
     }
@@ -362,7 +399,7 @@ mod tests {
         failed.rerun = Some("project.check steps: [build]".to_owned());
         assert_eq!(
             text(failed),
-            "project.check failed at build  cargo  6.2s\n\
+            "ERROR project.check \u{b7} failed at build \u{b7} cargo \u{b7} 6.2s\n\
              build: 3 errors (2 new, 1 unchanged since ck-4)\n  \
              src/a.rs:12:5  E0308  mismatched types\n  \
              src/b.rs:40:9  E0425  cannot find value `x`\n\

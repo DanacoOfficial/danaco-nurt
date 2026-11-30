@@ -79,12 +79,33 @@ pub(crate) fn run_captured(
     command: Vec<String>,
     exact: Option<Vec<PathBuf>>,
 ) -> Result<Captured> {
+    run_watching(ctx, dir, command, vec![dir.to_path_buf()], exact)
+}
+
+/// Runs a program in a scratch directory and captures its output, without
+/// watching the directory: what the program writes there is not a change of
+/// the user's files, so the journal must not hold an operation for it.
+///
+/// # Errors
+///
+/// Fails when the program cannot be started or continues in the background.
+pub(crate) fn run_in_scratch(ctx: &ExecCtx, dir: &Path, command: Vec<String>) -> Result<Captured> {
+    run_watching(ctx, dir, command, Vec::new(), None)
+}
+
+fn run_watching(
+    ctx: &ExecCtx,
+    dir: &Path,
+    command: Vec<String>,
+    watch: Vec<PathBuf>,
+    exact: Option<Vec<PathBuf>>,
+) -> Result<Captured> {
     let run = ToolRun {
         command,
         cwd: dir.to_path_buf(),
         env: environment(),
         timeout: COMMAND_TIMEOUT,
-        watch: vec![dir.to_path_buf()],
+        watch,
         exact,
         kind: ToolKind::Analyze,
         label: None,
