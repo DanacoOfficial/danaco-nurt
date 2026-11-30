@@ -128,6 +128,7 @@ pub(crate) fn registry_with(
     nurt_sched::register(&mut compiled)?;
     nurt_programs::register(&mut compiled)?;
     crate::builtin::register(&mut compiled)?;
+    crate::recipe::register(&mut compiled)?;
     for stage in extra {
         registry.register_impl(Arc::clone(stage))?;
     }
