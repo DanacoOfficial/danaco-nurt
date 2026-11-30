@@ -83,10 +83,10 @@ retention limits and the state of the journal are reported by
 | `before` | `int` | none | List only operations older than this one. |
 | `since` | `int` | none | List only operations newer than this one. |
 | `path` | `path` | none | List only operations that touched this file. |
-| `agent` | `text` | none | List only operations recorded by this session; a session identifies an agent. |
-| `all_sessions` | `bool` | `false` | List operations of every session; by default only the current session is listed. |
 | `deleted` | `bool` | `false` | List only operations that removed files. |
 | `details` | `bool` | `false` | Include the changes and differences of each operation. |
+| `agent` | `text` | none | List only operations recorded by this session; a session identifies an agent. |
+| `all_sessions` | `bool` | `false` | List operations of every session; by default only the current session is listed. |
 
 ## Input and output
 

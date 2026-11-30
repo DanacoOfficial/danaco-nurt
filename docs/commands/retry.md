@@ -101,9 +101,9 @@ jobs state: failed |> retry wait: 0s
 | `E_PROGRAM_NOT_FOUND` | The program cannot be started again. | Check the program and the working directory. |
 | `E_SPAWN` | The program cannot be started again. | Check the program and the working directory. |
 | `E_IO` | The stored environment and standard input of the job are missing or unreadable. | Start the command again with `run`. |
-| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; `details.exec` holds the record. | Raise the limit or repeat with `wait: 0s`. |
-| `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`; `details.exec` holds the record. | Start the command again with a higher limit. |
-| `E_CANCELLED` | The call was cancelled while the program ran; `details.exec` holds the record. | Repeat the call. |
+| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output. | Raise the limit or repeat with `wait: 0s`. |
+| `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output. | Start the command again with a higher limit. |
+| `E_CANCELLED` | The call was cancelled while the program ran; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output. | Repeat the call. |
 
 ## Related
 
