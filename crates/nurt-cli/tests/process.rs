@@ -156,7 +156,7 @@ fn check_accepts_arguments_whose_value_the_run_computes() {
 
 #[test]
 fn check_still_rejects_a_wrong_literal_argument() {
-    let output = nurt(&["check", "-e", "undo since: 18"], "");
+    let output = nurt(&["check", "-e", "undo file: \"\""], "");
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("E_INVALID_VALUE"));
 }
@@ -989,6 +989,100 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     for name in names {
         assert!(!work.path().join(name).exists(), "{name} was removed");
     }
+    if let Some(user_home) = std::env::var_os("HOME") {
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
+    }
+}
+
+/// A task of a session: a mark names its start, the preview of the undo lists
+/// the files that return, the changes of the session are one short table and
+/// the undo says how to bring the task back.
+#[cfg(unix)]
+#[test]
+fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
+    let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let journal_name = format!(
+        ".nurt-journal-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    );
+    let config_dir = home.path().join("config").join("nurt");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("nurt.toml"),
+        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+    )
+    .unwrap();
+    let run = |program: &str| -> String {
+        let output = command(&[program], home.path())
+            .env("NURT_BASE", work.path())
+            .env("NURT_SESSION", "task-session")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{program}: {}",
+            stdout(&output)
+        );
+        stdout(&output)
+    };
+    let first_line = |text: &str| text.lines().next().unwrap_or_default().to_owned();
+
+    run("write \"q1.txt\" \"one\"");
+    let marked = first_line(&run("session.mark \"m\""));
+    assert!(
+        marked.starts_with("OK session.mark \u{b7} m \u{b7} after op "),
+        "{marked}"
+    );
+    assert!(!marked.contains("nothing matched"), "{marked}");
+    run("write \"q2.txt\" \"two\"");
+
+    // The preview lists what the undo does and changes nothing.
+    let preview = run("undo since: \"m\" preview: true");
+    let line = first_line(&preview);
+    assert!(line.starts_with("DECISION undo \u{b7} 1 file"), "{preview}");
+    assert!(line.ends_with("next: preview: false"), "{preview}");
+    assert!(preview.contains("q2.txt"), "{preview}");
+    assert!(work.path().join("q2.txt").exists());
+    let whole = run("undo session: true preview: true");
+    assert!(
+        first_line(&whole).starts_with("DECISION undo \u{b7} 2 files"),
+        "{whole}"
+    );
+    assert!(
+        whole.contains("q1.txt") && whole.contains("q2.txt"),
+        "{whole}"
+    );
+
+    // The changes of the session are counted in the first line and listed
+    // without the hashes of the contents.
+    let changes = run("session.changes");
+    let line = first_line(&changes);
+    assert!(
+        line.starts_with(
+            "OK session.changes \u{b7} 2 files \u{b7} 2 created \u{b7} +2 \u{2212}0 \u{b7} ops "
+        ),
+        "{changes}"
+    );
+    assert!(!changes.contains("effect("), "{changes}");
+    assert!(!changes.contains("sha256:"), "{changes}");
+    assert!(
+        changes.contains("q1.txt") && changes.contains("q2.txt"),
+        "{changes}"
+    );
+
+    // The undo of the task names its entry and the call that brings it back.
+    let undone = run("undo since: \"m\"");
+    let line = first_line(&undone);
+    assert!(line.starts_with("OK undo \u{b7} 1 file"), "{undone}");
+    assert!(line.contains(" \u{b7} redo "), "{undone}");
+    assert!(!work.path().join("q2.txt").exists(), "{undone}");
+    assert!(work.path().join("q1.txt").exists(), "{undone}");
     if let Some(user_home) = std::env::var_os("HOME") {
         let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
     }

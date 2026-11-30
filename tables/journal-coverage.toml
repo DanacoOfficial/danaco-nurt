@@ -509,6 +509,13 @@ irreversible = ["previous_content_not_kept", "external_effect", "network", "data
 exception = "Covered as run: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
 
 [[row]]
+command = "session"
+group = "core"
+changes = "Nothing in the journal; the command shows the state of the session or changes it in memory, outside the file system."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "recipe"
 action = "save"
 group = "core"

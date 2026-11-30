@@ -31,7 +31,9 @@ use nurt_contracts::value::{Record, Value};
 
 use crate::commands::definition::shared;
 use crate::registry::Registry;
-use crate::summary::{SessionFacts, commit_values, directory_values, render_markdown, summarize};
+use crate::summary::{
+    SessionFacts, commit_values, directory_values, render_markdown_in, summarize,
+};
 
 const COMMAND: &str = "session.summary";
 
@@ -287,7 +289,10 @@ impl ReadStage for SessionSummary {
             },
         );
         match parsed.form {
-            Form::Markdown => Ok(StageOutput::value(Value::Text(render_markdown(&summary)))),
+            Form::Markdown => Ok(StageOutput::value(Value::Text(render_markdown_in(
+                &summary,
+                ctx.options().base.as_deref(),
+            )))),
             Form::Json => {
                 let groups: Vec<Record> = directory_values(&summary)
                     .into_iter()
