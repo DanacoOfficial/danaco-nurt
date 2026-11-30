@@ -132,8 +132,11 @@ impl EffectStage for Control {
         let store = JobStore::open(ctx, &self.components)?;
         let mut plan = EffectPlan::new();
         let mut ids = Vec::new();
+        let session = ctx.options().session.as_deref();
+        let mut own = true;
         for job in input_jobs(input)? {
             let file = store.get(&job.id)?;
+            own &= file.record.session.as_deref() == session;
             check_action(file.id(), file.record.state, self.kind.action())?;
             plan.preview.push(Record::from(store.record(&file)));
             let mut change = Change::new(format!("job:{}", job.id), ChangeAction::State);
@@ -144,6 +147,12 @@ impl EffectStage for Control {
         }
         plan.irreversible = ids.iter().map(|id| marker(self.kind, id)).collect();
         plan.bulk = ids.len() > 1;
+        // The jobs of the own session were started by this session: acting
+        // on them reaches no file and needs no approval. A job of another
+        // session stays under the rule of the catalog.
+        if own {
+            plan = plan.confined_to(Vec::<String>::new());
+        }
         Ok(plan.with_state(ids))
     }
 

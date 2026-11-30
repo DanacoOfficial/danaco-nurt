@@ -34,6 +34,15 @@
 //! - an operation run with elevated rights (`privilege: elevated`, `as_user`,
 //!   or the elevated run of `privilege: auto`).
 //!
+//! A stage can state what its effect reaches ([`EffectPlan::reach`]): a fetch
+//! writes in one repository and changes nothing on the remote, a pull changes
+//! the working tree of one repository, and a stop of a job of the own session
+//! reaches no file. The rule then leaves out the external and the irreversible
+//! class of the catalog entry and judges the effect by the planned changes and
+//! by the paths that the stage states, so that such a command needs an
+//! approval only outside the free zone. A push does not state it: it updates a
+//! remote, which cannot be undone, and always needs an approval.
+//!
 //! A call that declares no project, no `scope.free_dirs` and no `base` has no
 //! boundary to compare other paths with: the system directories, the home
 //! directory, external and irreversible commands and elevated rights need
@@ -251,10 +260,15 @@ pub(crate) fn review(ctx: &ExecCtx, stage: &PlannedStage, plan: &EffectPlan) -> 
         return None;
     }
     let mut reasons = Vec::new();
-    if stage.stage.effect == EffectKind::External {
+    // A stage that states what it reaches is judged by that, not by the
+    // effect and the reversibility of its catalog entry: a fetch or a pull
+    // writes in one repository, and a stop of a job of the own session
+    // reaches no file.
+    let confined = plan.reach.is_some();
+    if stage.stage.effect == EffectKind::External && !confined {
         reasons.push(Reason::ExternalEffect);
     }
-    if stage.reversibility == Reversibility::Irreversible {
+    if stage.reversibility == Reversibility::Irreversible && !confined {
         reasons.push(Reason::IrreversibleEffect);
     }
     if elevated(ctx, stage) {
@@ -263,14 +277,25 @@ pub(crate) fn review(ctx: &ExecCtx, stage: &PlannedStage, plan: &EffectPlan) -> 
     let zone = FreeZone::of(ctx);
     let mut outside = 0_u64;
     let mut first: Option<Reason> = None;
+    let judge = |path: &str| match zone.place(path) {
+        Place::Free => None,
+        Place::System => Some(Reason::SystemPath(path.to_owned())),
+        Place::Home => Some(Reason::HomePath(path.to_owned())),
+        Place::Outside => Some(Reason::OutsidePath(path.to_owned())),
+    };
     for change in &plan.changes {
-        let found = touched(change).find_map(|path| match zone.place(path) {
-            Place::Free => None,
-            Place::System => Some(Reason::SystemPath(path.to_owned())),
-            Place::Home => Some(Reason::HomePath(path.to_owned())),
-            Place::Outside => Some(Reason::OutsidePath(path.to_owned())),
-        });
+        // The target of a confined effect that is no file (`job:j1`) has no
+        // place in the zones.
+        let found = touched(change)
+            .filter(|path| !confined || is_fs_path(path))
+            .find_map(&judge);
         if let Some(reason) = found {
+            outside += 1;
+            first.get_or_insert(reason);
+        }
+    }
+    for path in plan.reach.iter().flatten() {
+        if let Some(reason) = judge(path) {
             outside += 1;
             first.get_or_insert(reason);
         }
