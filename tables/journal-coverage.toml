@@ -1840,6 +1840,28 @@ coverage = "partial"
 irreversible = ["journal_entries_expired"]
 exception = "The configuration file is preserved as for an overwrite; entries expired by lowered limits are not restored when the limits are raised."
 
+[[row]]
+command = "session.changes"
+group = "journal"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "session.summary"
+group = "journal"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "session.mark"
+group = "journal"
+changes = "Mark file of the session in the state directory, outside the entry manifest."
+preserve = ["value"]
+coverage = "full"
+note = "A mark takes no operation number; the previous mark of the same name is returned by the command and set again by repeating it."
+
 # Group program.
 
 [[row]]

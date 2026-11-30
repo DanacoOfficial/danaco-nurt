@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "journal"
-summary = "Management of the journal, its space, limits, state and pinned entries."
+summary = "Management of the journal, its space, limits, state, pinned entries, and the changes, marks and summary of a session."
 
 [[command]]
 name = "journal.purge"
@@ -140,6 +140,107 @@ summary = "Change the limits for this session or persistently for the account."
 name = "volume"
 type = "path"
 summary = "Only the journal of the volume that contains this path."
+
+[[command]]
+name = "session.changes"
+category = "journal"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["change"]
+summary = "List the files changed in a session with the number of operations, the lines added and removed, and one difference per file."
+
+[[command.param]]
+name = "since"
+type = "int | text"
+default_note = "the first operation of the session"
+summary = "Only operations after this operation number or after this mark of the session."
+
+[[command.param]]
+name = "path"
+type = "path"
+summary = "Only this file, or the files below this directory."
+
+[[command.param]]
+name = "glob"
+type = "glob"
+summary = "Only files whose path matches the pattern; a pattern without a separator matches file names at any depth."
+
+[[command.param]]
+name = "diff"
+type = "bool"
+default = "false"
+summary = "Add one difference per file, from its content before the first operation to its current content."
+
+[[command.param]]
+name = "agent"
+type = "text"
+default_note = "the current session"
+summary = "List the changes recorded by this session; a session identifies an agent."
+
+[[command]]
+name = "session.mark"
+category = "journal"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Name the current point of the journal of the session, so that the operations after it form a task, or list or remove the marks."
+reversibility_note = "A mark is removed with remove; setting a mark again under the same name moves it."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+default_note = "none; the call only lists the marks"
+summary = "Name of the mark; a name that is not a number, up to 64 characters."
+
+[[command.param]]
+name = "remove"
+type = "bool"
+default = "false"
+summary = "Remove the mark instead of setting it."
+
+[[command]]
+name = "session.summary"
+category = "journal"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["text", "group"]
+summary = "Summarize the changes of a session as markdown for a person: files by directory, lines added and removed, changed symbols, and the reasons the session states."
+
+[[command.param]]
+name = "since"
+type = "int | text"
+default_note = "the first operation of the session"
+summary = "Only operations after this operation number or after this mark of the session."
+
+[[command.param]]
+name = "path"
+type = "path"
+summary = "Only this file, or the files below this directory."
+
+[[command.param]]
+name = "glob"
+type = "glob"
+summary = "Only files whose path matches the pattern; a pattern without a separator matches file names at any depth."
+
+[[command.param]]
+name = "agent"
+type = "text"
+default_note = "the current session"
+summary = "Summarize the changes recorded by this session; a session identifies an agent."
+
+[[command.param]]
+name = "format"
+type = "enum(markdown|json)"
+default = "markdown"
+values = ["markdown", "json"]
+summary = "Form of the result: one markdown text, or one group record per directory with the same data."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
