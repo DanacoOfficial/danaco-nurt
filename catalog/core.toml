@@ -1722,7 +1722,7 @@ type = "list<text>"
 position = 1
 required = true
 per_record = true
-summary = "Program and arguments; the first element is the program."
+summary = "Program and arguments; the first element is the program. With shell, one text: the line of the shell."
 
 [[command.param]]
 name = "cwd"
@@ -1751,8 +1751,8 @@ summary = "Text or file given on standard input; the input is empty otherwise."
 [[command.param]]
 name = "timeout"
 type = "duration"
-default = "120s"
-summary = "Time limit of the program."
+default = "0s"
+summary = "Time limit of the program; 0s is no limit."
 
 [[command.param]]
 name = "idle_timeout"
@@ -1900,6 +1900,13 @@ name = "bail"
 type = "bool"
 default = "false"
 summary = "Stop starting batches after the first failed batch."
+
+[[command.param]]
+name = "shell"
+type = "enum(none|sh|bash|powershell|cmd)"
+default = "none"
+values = ["none", "sh", "bash", "powershell", "cmd"]
+summary = "Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell."
 
 [[command.param]]
 name = "retry"
@@ -2067,6 +2074,37 @@ values = ["forever"]
 waits = true
 default_note = "the default wait of run"
 summary = "Time to wait for the program before it continues as a job."
+
+[[command]]
+name = "session"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "Show or change the state of the session: base directory, environment variables and virtual environment."
+
+[[command.param]]
+name = "base"
+type = "path"
+summary = "Directory for relative paths and for cwd in the later calls of the session that give no base."
+
+[[command.param]]
+name = "env"
+type = "map<text>"
+summary = "Variables added to the environment of every run of the session; an empty value removes the variable."
+
+[[command.param]]
+name = "venv"
+type = "path"
+summary = "Virtual environment to activate: sets VIRTUAL_ENV and puts its bin directory (Scripts on Windows) first in PATH."
+
+[[command.param]]
+name = "reset"
+type = "bool"
+default = "false"
+summary = "Forget the state of the session before the other parameters apply."
 
 [[command]]
 name = "history"

@@ -32,7 +32,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 | [Journal and undo](journal.md) | Recording, undoing and redoing changes |
 | [Configuration](configuration.md) | Files, levels and keys |
 | [Integration](integration.md) | Tool definitions, MCP and libraries |
-| [Commands](../commands/README.md) | One page for each of the 179 commands |
+| [Commands](../commands/README.md) | One page for each of the 180 commands |
 | [Cookbook](../cookbook/README.md) | Programs for common tasks |
 | [Cheat sheets](../cheatsheets/nurt-for-bash-users.md) | Habits of bash and PowerShell and their forms in Nurt |
 | [Specification](../../spec/catalog.md) | Language, catalog, report, journal and configuration |
@@ -42,7 +42,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 
 ## Commands
 
-The catalog has 179 commands. The 35 core commands cover files, text, records, programs, the journal and help. The other commands belong to 14 optional groups such as `git`, `code`, `archive` and `network`.
+The catalog has 180 commands. The 36 core commands cover files, text, records, programs, the journal and help. The other commands belong to 14 optional groups such as `git`, `code`, `archive` and `network`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
