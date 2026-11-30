@@ -4828,6 +4828,26 @@
           },
           "description": "Directories watched for changes."
         },
+        "changes_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangesScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the list of changes holds; absent when changes are not\ndetected."
+        },
+        "other_sessions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of changes left out of the list because the journal holds\nthem as operations of other sessions made while the program ran."
+        },
         "launcher": {
           "anyOf": [
             {
@@ -5156,6 +5176,21 @@
         }
       ],
       "description": "How file changes of a run are detected."
+    },
+    "ChangesScope": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "directory",
+          "description": "Changes observed in the watched directories while the program ran."
+        },
+        {
+          "type": "string",
+          "const": "shared",
+          "description": "As `directory`, in a directory shared with other processes, such\nas the temporary directory of the system, or one in which other\nsessions made changes meanwhile; the list may hold changes of\nother processes."
+        }
+      ],
+      "description": "What the list of changes of a run holds. The tracker watches\ndirectories, not the process: the list is what was observed in the\nwatched directories while the program ran."
     },
     "Launcher": {
       "oneOf": [

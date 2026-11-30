@@ -305,21 +305,6 @@ pub(crate) fn change_marker(action: ChangeAction) -> &'static str {
     }
 }
 
-/// Writes the counts of the markers of a list of changes: `+1 ~1`.
-pub(crate) fn marker_counts(changes: &[Change]) -> String {
-    ["+", "~", "-", ">"]
-        .into_iter()
-        .filter_map(|marker| {
-            let count = changes
-                .iter()
-                .filter(|change| change_marker(change.action) == marker)
-                .count();
-            (count > 0).then(|| format!("{marker}{count}"))
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 /// Writes the location of a hunk: `path:line`.
 pub(crate) fn hunk_location(hunk: &Hunk) -> String {
     format!("{}:{}", hunk.path, hunk.new_start)
@@ -718,16 +703,6 @@ mod tests {
         let cells = change_cells(&deleted);
         assert_eq!(cells.detail, "delete");
         assert_eq!(cells.sizes, "12b");
-    }
-
-    #[test]
-    fn counts_markers_of_changes() {
-        let changes = [
-            Change::new("/a", ChangeAction::Create),
-            Change::new("/b", ChangeAction::Modify),
-            Change::new("/c", ChangeAction::Modify),
-        ];
-        assert_eq!(marker_counts(&changes), "+1 ~2");
     }
 
     #[test]
