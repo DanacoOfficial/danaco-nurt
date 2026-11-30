@@ -1,0 +1,7 @@
+{"program": "steps {\n    replace /oldName\\(/ \"newName(\" in: [\"/home/user/app/src/main.go\", \"/home/user/app/src/util.go\"]\n    write \"/home/user/app/VERSION\" text: \"1.4.0\" mode: overwrite\n    verify\n}",
+ "command": "verify",
+ "step": "6",
+ "args": {},
+ "input": [
+  {"kind": "effect", "fields": {"status": {"t": "enum", "v": "ok"}, "changed": {"t": "int", "v": 3}}}
+ ]}
