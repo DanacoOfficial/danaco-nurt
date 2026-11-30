@@ -144,16 +144,19 @@ fn expands_copy_with_a_named_destination() {
 }
 
 #[test]
-fn missing_write_mode_offers_ready_programs() {
-    let error = failed(&single(
+fn write_without_mode_binds_the_mode_create() {
+    let tree = bound(&single(
         stage("write", vec![pos(text("/srv/a.txt")), pos(text("x"))]),
         vec![],
     ));
-    assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(error.error().stage(), Some(ExecStage::Bind));
-    let fixes = &error.error().fix;
-    assert_eq!(fixes.len(), 4);
-    assert!(fixes.iter().any(|fix| fix.contains("mode: append")));
+    let write = stages_of(&tree, 0)[0];
+    assert!(arg(write, "mode").default);
+    assert_eq!(
+        arg(write, "mode").value,
+        BoundExpr::Enum {
+            v: "create".to_owned()
+        }
+    );
 }
 
 #[test]
@@ -256,9 +259,8 @@ fn home_directory_expands() {
 #[test]
 fn run_working_directory_defaults_to_base() {
     let document = single(stage("run", vec![pos(list(vec![text("make")]))]), vec![]);
-    let error = failed(&document);
-    assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(expected_names(&error), ["cwd"]);
+    let without_base = bound(&document);
+    assert!(arg(stages_of(&without_base, 0)[0], "cwd").default);
     let tree = bind_with(&document, &linux().with_base("/srv/app")).unwrap();
     let run = stages_of(&tree, 0)[0];
     assert_eq!(arg(run, "cwd").value, path("/srv/app"));
