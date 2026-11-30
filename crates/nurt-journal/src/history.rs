@@ -564,6 +564,15 @@ pub(crate) fn history(ctx: &JournalCtx, query: &HistoryQuery) -> Result<Vec<Oper
     history_with(ctx, query)
 }
 
+/// Number of the newest entry or tombstone of the active journals, read from
+/// the names of the entries and so without loading any of them. The number
+/// counts whatever the account and the state of the entry.
+///
+/// Fails with the error of the listing of a journal directory.
+pub(crate) fn newest_op(ctx: &JournalCtx) -> Result<Option<OpId>> {
+    Ok(EntrySource::entry_ids(ctx)?.into_iter().max())
+}
+
 /// Details of one entry of the journal of the account.
 ///
 /// Fails as [`details_with`].

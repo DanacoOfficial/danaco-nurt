@@ -2125,6 +2125,21 @@ pub trait JournalStore: Send + Sync {
     /// Fails with `E_IO` when the journal index cannot be read.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>>;
 
+    /// Number of the newest entry of the journal, `None` for an empty
+    /// journal. A store answers from the numbers of its entries, without
+    /// reading them; the default reads one entry of the history.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when the journal index cannot be read.
+    fn newest_op(&self) -> Result<Option<OpId>> {
+        let query = HistoryQuery {
+            limit: Some(1),
+            ..HistoryQuery::default()
+        };
+        Ok(self.history(&query)?.first().map(|entry| OpId(entry.id)))
+    }
+
     /// Details of one entry.
     ///
     /// # Errors
