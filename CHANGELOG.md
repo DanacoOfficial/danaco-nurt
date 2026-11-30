@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.4, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -22,6 +22,22 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The preview of `journal.purge` returns the plan: the number of entries, the
+  range of operation numbers and dates, the bytes freed, the division into the
+  entries of the current session, of other sessions and of other accounts (also
+  per session and per account), a sample of the oldest and of the largest
+  entries, and the operations that can no longer be undone. The result of the
+  release carries the same counters. The default selection is unchanged: it
+  takes every entry of the selected volumes.
+- `find` leaves the contents of version control directories (`.git`, `.hg`,
+  `.svn`) out by default, so `find "**/*"` no longer lists the objects of a
+  repository; the directory itself can still be a result. The parameter `vcs:
+  true` walks them again, and a directory given as `path` is searched as any
+  other.
+- The note `nothing_matched` is made only for a command that selects targets
+  and selected none. `suspend`, `resume`, `stop`, `journal.purge` and
+  `git.fetch` act on something that is not a list of paths or records, and the
+  report no longer says that nothing matched when they did their work.
 - The setting `mcp.notify_jobs` (default `false`): the MCP server sends
   `job.started` and `job.finished` of a job that outlives its call to the
   connection that started it as `notifications/message` with the logger

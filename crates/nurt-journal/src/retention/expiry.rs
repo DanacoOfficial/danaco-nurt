@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -34,7 +34,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve};
-use nurt_contracts::env::ClockStamp;
+use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
 use nurt_contracts::journal::{
@@ -570,6 +570,86 @@ pub(crate) fn sweep_store(store: &dyn RetentionStore) -> Result<SweepReport> {
     })
 }
 
+/// Entries a purge releases, in ascending order: the committed, partial and
+/// undone entries of the selected volumes that the selector names.
+fn purge_selection(snapshot: &Snapshot, request: &PurgeRequest) -> Result<Vec<OpId>> {
+    let selected: BTreeSet<AbsPath> = select_volumes(&snapshot.volumes, request.volume.as_ref())?
+        .into_iter()
+        .map(|volume| volume.mount.clone())
+        .collect();
+    let chosen = |op: OpId| match &request.selector {
+        PurgeSelector::All => true,
+        PurgeSelector::UpTo(last) => op <= *last,
+        PurgeSelector::Ids(ids) => ids.contains(&op),
+    };
+    Ok(snapshot
+        .entries
+        .iter()
+        .filter(|part| {
+            selected.contains(&part.volume)
+                && !part.rolled_back
+                && expirable(part.state)
+                && chosen(part.op)
+        })
+        .map(|part| part.op)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect())
+}
+
+/// Facts of an entry that a purge would release.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PurgeFacts {
+    /// Operation number.
+    pub(crate) op: OpId,
+    /// Account that made the operation.
+    pub(crate) account: Option<String>,
+    /// The entry belongs to the account that runs the call.
+    pub(crate) own: bool,
+    /// Commit time.
+    pub(crate) time: WallTime,
+    /// Number of items.
+    pub(crate) files: u64,
+    /// Logical bytes the release frees, as [`purge_store`] reports them.
+    pub(crate) bytes: u64,
+    /// Some part of the entry is pinned.
+    pub(crate) pinned: bool,
+}
+
+/// The entries [`purge_store`] would release for the request, with the bytes
+/// it would free, without releasing anything.
+///
+/// # Errors
+///
+/// Returns `E_NOT_FOUND` when no volume contains the requested path and
+/// `E_IO` when the journal cannot be read.
+pub(crate) fn purge_plan_store(
+    store: &dyn RetentionStore,
+    request: &PurgeRequest,
+) -> Result<Vec<PurgeFacts>> {
+    let snapshot = Snapshot::load(store)?;
+    let released = purge_selection(&snapshot, request)?;
+    let groups = grouped(snapshot.entries.iter());
+    Ok(released
+        .into_iter()
+        .filter_map(|op| {
+            let parts = groups.get(&op)?;
+            let first = parts.first()?;
+            Some(PurgeFacts {
+                op,
+                account: parts.iter().find_map(|part| part.account.clone()),
+                own: is_own(parts, snapshot.account.as_deref()),
+                time: first.time,
+                files: parts.iter().map(|part| part.files).max().unwrap_or(0),
+                bytes: parts
+                    .iter()
+                    .fold(0_u64, |sum, part| sum.saturating_add(part.bytes_held)),
+                pinned: parts.iter().any(|part| part.pinned),
+            })
+        })
+        .collect())
+}
+
 /// Releases the selected entries immediately, pinned entries included.
 ///
 /// An entry spanning several volumes is released on all of them. The
@@ -585,28 +665,7 @@ pub(crate) fn purge_store(
     request: &PurgeRequest,
 ) -> Result<PurgeOutcome> {
     let mut snapshot = Snapshot::load(store)?;
-    let selected: BTreeSet<AbsPath> = select_volumes(&snapshot.volumes, request.volume.as_ref())?
-        .into_iter()
-        .map(|volume| volume.mount.clone())
-        .collect();
-    let chosen = |op: OpId| match &request.selector {
-        PurgeSelector::All => true,
-        PurgeSelector::UpTo(last) => op <= *last,
-        PurgeSelector::Ids(ids) => ids.contains(&op),
-    };
-    let released: Vec<OpId> = snapshot
-        .entries
-        .iter()
-        .filter(|part| {
-            selected.contains(&part.volume)
-                && !part.rolled_back
-                && expirable(part.state)
-                && chosen(part.op)
-        })
-        .map(|part| part.op)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
+    let released = purge_selection(&snapshot, request)?;
     let plan: Vec<ExpiredEntry> = released
         .iter()
         .map(|op| ExpiredEntry {
@@ -708,6 +767,16 @@ pub(crate) fn complete_reap(ctx: &JournalCtx, op: OpId) -> Result<ExpiredEntry> 
 /// written.
 pub(crate) fn purge(ctx: &JournalCtx, request: &PurgeRequest) -> Result<PurgeOutcome> {
     purge_store(&CtxStore(ctx), request)
+}
+
+/// The entries `journal.purge` would release, without releasing them.
+///
+/// # Errors
+///
+/// Returns `E_NOT_FOUND` when no journal volume contains the requested path
+/// and `E_IO` when the journal cannot be read.
+pub(crate) fn purge_plan(ctx: &JournalCtx, request: &PurgeRequest) -> Result<Vec<PurgeFacts>> {
+    purge_plan_store(&CtxStore(ctx), request)
 }
 
 /// Decision of the size budget for new journal data on one volume.
@@ -1287,6 +1356,44 @@ mod tests {
         assert_eq!(outcome.released, [OpId(4)]);
         assert_eq!(store.live("/home"), [1, 2, 3, 5]);
         assert!(store.steps().unwrap().len() == 5);
+    }
+
+    #[test]
+    fn the_plan_of_a_purge_names_the_entries_and_bytes_that_the_purge_releases() {
+        let store = store();
+        store.commit("/home", 1..=5);
+        let request = PurgeRequest {
+            volume: None,
+            selector: PurgeSelector::UpTo(OpId(3)),
+        };
+        let plan = purge_plan_store(&store, &request).unwrap();
+        assert_eq!(
+            plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
+            [OpId(1), OpId(2), OpId(3)]
+        );
+        assert_eq!(
+            store.live("/home"),
+            [1, 2, 3, 4, 5],
+            "the plan releases nothing"
+        );
+        let outcome = purge_store(&store, &request).unwrap();
+        assert_eq!(
+            plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
+            outcome.released
+        );
+        assert_eq!(
+            plan.iter().map(|facts| facts.bytes).sum::<u64>(),
+            outcome.bytes
+        );
+        let error = purge_plan_store(
+            &store,
+            &PurgeRequest {
+                volume: Some(mount("/srv")),
+                selector: PurgeSelector::All,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
     #[test]
