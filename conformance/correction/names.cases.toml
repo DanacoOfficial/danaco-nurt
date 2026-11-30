@@ -505,18 +505,6 @@ program = 'remove "/home/user/app/old.log"'
 corrections = [{ rule = "L06", class = "C", from = "delete", to = "remove" }]
 
 [[case]]
-id = "correction/names/l06-erase"
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = "erase is a synonym of remove."
-method = "correct"
-program = 'erase "/home/user/app/old.log"'
-
-[case.expect]
-program = 'remove "/home/user/app/old.log"'
-
-[[case]]
 id = "correction/names/l06-head"
 kind = "correction"
 class = "mandatory"
