@@ -126,8 +126,8 @@ wywołania, które je uruchamia.
 ### 5.2 Wynik {#52-result}
 
 Wynikiem jest wynik programu receptury. Pierwszy wiersz wyrenderowanego tekstu
-(formaty `text`, `markdown` i `compact`) nazywa receptury, które zostały
-uruchomione, od najbardziej zewnętrznej:
+(formaty `text`, `markdown` i `compact`) jest werdyktem tego programu, a drugi wiersz
+nazywa receptury, które zostały uruchomione, od najbardziej zewnętrznej:
 
 ```text
 recipe build (project)

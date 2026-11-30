@@ -70,7 +70,7 @@ krok jako gotowy program albo opcja wywołania. Części są oddzielone ` · `.
 | Werdykt | Znaczenie |
 |---|---|
 | `OK` | program się zakończył; nic nie czeka na wywołującego |
-| `ERROR` | odpowiedź zawiera błąd, który nie prosi o decyzję, uruchomienie nie zakończyło się kodem 0, przebieg testów zawiódł albo się nie odbył, analiza nie przeszła albo kontrola projektu zawiodła |
+| `ERROR` | odpowiedź zawiera błąd, który nie prosi o decyzję, uruchomienie nie zakończyło się kodem 0, przebieg testów zawiódł albo się nie odbył, analiza nie przeszła, kontrola projektu zawiodła albo przegląd zawiera ustalenie o wadze `error` |
 | `DECISION` | plan (`preview: true`), odmowa czekająca na zatwierdzenie (`E_CONFIRM`, `E_APPROVAL_REQUIRED`, `E_LIMIT` z `approval_required`), wybór między kandydatami (`E_AMBIGUOUS`) albo repozytorium z konfliktami do rozstrzygnięcia |
 
 Te trzy słowa nigdy nie są tłumaczone. Raport JSON ma to samo słowo w polu
@@ -82,26 +82,51 @@ OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
-DECISION erase · 30 000 files · confirm: "<token>"
+DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
 DECISION replace · 7 repl · 3 files · next: preview: false
-ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR git.review · 2 errors · 1 warning
+OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
+ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
 ERROR run · exit_code 101 · cargo: 40 errors, 40 warnings
 ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 ```
 
 `warn:` wymienia kody notatek o ważności `warning` i `alert`, `irreversible:`
-przyczyny bloku `irreversible`, `undo <op>` numer operacji. Program odczytu
+przyczyny bloku `irreversible`, `undo <op>` numer operacji; wynik, którego nie można
+cofnąć (zatrzymane zadanie, zmieniony zasób zdalny), go nie ma. Program odczytu
 zapisuje `matched` i `shown` oraz wywołanie, które czyta dalej (`next: cursor <c>`,
-`more: next`).
+`more: next`). Zakończone zadanie zaczyna się od `job <id>`; lista ustaleń zapisuje
+swoje liczby błędów i ostrzeżeń; analiza, która nie przeszła bez błędu, nazywa
+kontrole, które nie zakończyły się stanem `ok`.
 
-To, co rozstrzyga o następnym kroku, stoi bezpośrednio pod wierszem: błąd wraz z
-jego faktami, pierwsze błędy znanego narzędzia, testy przebiegu testowego, które
-nie przeszły, z `path:line:column` i komunikatem każdego, a następnie rekordy i
-zmiany. Fakty o wywołaniu (`corrected`, `ran`, `cwd`, `command`, `pid`, rozmiary
-strumieni, `notable`, `irreversible`, `result file`, `timing`) stoją na końcu.
-Testy, które przeszły lub zostały pominięte, są w licznikach wiersza;
-szczegółowość `detailed` albo strona, która wymienia tylko część testów, pokazuje
-je wszystkie.
+Pierwszy wiersz `ERROR` podaje kod, miejsce w programie, komunikat i wyjście z błędu,
+więc wiersze pod nim zawierają tylko pozostałe fakty błędu i jego przyczyny i nie
+powtarzają kodu ani komunikatu. Pierwszy wiersz zatwierdzenia lub potwierdzenia
+podaje kod, ilość, przyczynę i opcję wywołania, która daje decyzję, a po nim nie
+następuje nic poza próbką ścieżek `erase` i planem; strefa, limity i pozostałe
+szczegóły odmowy należą do szczegółowości `detailed`, podobnie jak szczegóły błędu,
+które powtarzają pola uruchomienia.
+
+To, co rozstrzyga o następnym kroku, stoi bezpośrednio pod wierszem: fakty błędu,
+pierwsze błędy znanego narzędzia, testy przebiegu testowego, które nie przeszły
+(`path:line:column test: assertion`, a dla nieudanego budowania `path:line:column
+E0308 text`, pozostałe wiersze komunikatu pod spodem), a następnie rekordy, zmiany i
+wyjście uruchomienia. Tabela zadań ma kolumny `id`, `state`, `exit_code`, `elapsed` i
+`label`, tabela procesów `pid`, `name`, `user` i `memory`, tabela dysków `mount`,
+`total`, `free` i `type`, tabela ustaleń `path`, `line`, `severity`, `rule` i
+`message`; pozostałe kolumny należą do `detailed` albo do `fields`. Komórki `parse` i
+`split` są kolumnami. Fakty o wywołaniu (`corrected`, `ran`, `defaulted`, `notable`,
+`irreversible`, `result file`, `timing`) stoją na końcu; `cwd`, `command`, `decoded`,
+`pid` i rozmiary strumieni należą do szczegółowości `detailed`. Testy, które przeszły
+lub zostały pominięte, są w licznikach wiersza; szczegółowość `detailed` albo strona,
+która wymienia tylko część testów, pokazuje je wszystkie.
+
+Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi w całości: wpisu bez
+ścieżki, liczby i szczegółu, którego kod wiersz nazywa po `warn:`, oraz
+`nothing_matched`, gdy wiersz mówi `nothing matched`. Przy `normal` uwaga
+`detection_scope` jest zapisywana tylko wtedy, gdy uruchomienie zmieniło pliki, które
+zaobserwowano.
 
 ## Ścieżki względne wobec `base` {#paths-relative-to-base}
 
@@ -114,12 +139,19 @@ leży pod `base`. Ścieżka poza `base` pozostaje bezwzględna. Postać JSON zac
 ## Werdykt uruchomienia {#verdict-of-a-run}
 
 Uruchomienie i zakończone zadanie, których rekord zawiera `diagnostics` (błędy
-znanego narzędzia) albo `digest`, jest zapisywane jako werdykt zamiast surowego
-wyjścia: liczniki (`cargo: 40 errors, 40 warnings`), do 10 wierszy
-`file:line:col  code  message`, wiersz `… N more errors` oraz ostatnie 5 wierszy
-wyjścia wraz z plikiem, który zawiera całe wyjście. Udane uruchomienie z `digest`
-zapisuje skrót i `full: <file>` oraz nie zapisuje wyjścia. Rekord bez tych pól jest
-zapisywany jak dotąd; `markdown` i `compact` zapisują ten sam werdykt.
+znanego narzędzia), jest zapisywane z werdyktem na początku: liczniki (`cargo: 40
+errors, 40 warnings`), do 10 wierszy `file:line:col  code  message`, wiersz `… N more
+errors` oraz ostatnie 5 wierszy wyjścia wraz z plikiem, który zawiera całe wyjście.
+Wyjście uruchomienia jest zawsze zapisywane tak, jak zawiera je rekord: uruchomienie,
+które zakończyło się kodem 0 i ma liczniki znanego narzędzia, zawiera ostatnie 5
+wierszy każdego strumienia, a tekst je zapisuje; strumień z pominiętymi wierszami ma
+podpis `stdout last N of M lines (full: <file>)`, a plik jest wskazywany tylko wtedy;
+zadanie, które nadal działa, dodaje `next page: cursor <c>`, a uruchomienie, które się
+zakończyło, nie ma strony po swoim końcu. Wiersz `digest <text>` następuje po wyjściu
+tylko wtedy, gdy wiersze są pomijane. `jobs "<id>"` zakończonego zadania zapisuje jego
+wyjście pod jego pierwszym wierszem i nie zapisuje tabeli jego pól, które należą do
+`detailed`. Rekord bez tych pól jest zapisywany jak dotąd; `markdown` i `compact`
+zapisują ten sam werdykt.
 
 Przy szczegółowości `quiet` werdyktem jest sam pierwszy wiersz, dla uruchomienia z
 `full: <file>`:

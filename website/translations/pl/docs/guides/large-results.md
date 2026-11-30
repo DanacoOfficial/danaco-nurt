@@ -22,7 +22,7 @@ Wynik jest ograniczony parametrem wywołania `limit`, wartością domyślną jes
 
 ## Kontynuacja skróconego wyniku {#continuing-a-shortened-result}
 
-Odpowiedź, która pomija wiersze, rekordy lub końce długich wierszy, zawiera pole `continuation` i kończy się wskazówką "more: next". Wywołanie `next` zwraca kolejną część, w tym samym typie rekordu co pierwsza odpowiedź, aż `remaining` wyniesie 0; program nie jest uruchamiany ponownie, a części są spójne z pierwszą odpowiedzią.
+Odpowiedź, która pomija wiersze, rekordy lub końce długich wierszy, zawiera pole `continuation`, a pierwszy wiersz jej tekstu kończy się wskazówką "more: next". Wywołanie `next` zwraca kolejną część, w tym samym typie rekordu co pierwsza odpowiedź, aż `remaining` wyniesie 0; program nie jest uruchamiany ponownie, a części są spójne z pierwszą odpowiedzią.
 
 ```nurt
 next

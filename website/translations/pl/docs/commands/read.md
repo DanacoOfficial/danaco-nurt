@@ -233,10 +233,10 @@ read "/srv/site/logo.png" view: header
 image: {mime: image/png, width: 64, height: 32}
 ```
 
-Odpowiedź, która pomija wiersze, kończy się wskazówką „more: next” i zawiera pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
+Odpowiedź, która pomija wiersze, zawiera `more: next` w pierwszym wierszu oraz pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
 
 ```text
-shown 50  more: next
+OK read · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

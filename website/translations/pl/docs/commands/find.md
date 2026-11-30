@@ -261,12 +261,12 @@ find "/home/user/notes" glob: "**/café.md"
 ] }
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca następną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 1480  shown 50  more: next
+OK find · matched 1480 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

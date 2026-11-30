@@ -146,12 +146,12 @@ Wyświetl operacje, które usunęły pliki i nadal można je cofnąć:
 history deleted: true state: available
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera pole
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz pole
 `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania
 polecenia.
 
 ```text
-matched 90  shown 20  more: next
+OK history · matched 90 · shown 20 · more: next
 ```
 
 ## Błędy {#errors}

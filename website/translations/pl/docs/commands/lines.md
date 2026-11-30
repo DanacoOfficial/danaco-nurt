@@ -103,12 +103,12 @@ Wyświetlenie pierwszego wiersza każdego znalezionego pliku tekstowego.
 find "/home/user/app" glob: "*.txt" |> lines 1
 ```
 
-Odpowiedź, która pomija wiersze, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija wiersze, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-shown 50  more: next
+OK lines · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

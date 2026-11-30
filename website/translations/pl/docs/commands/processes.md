@@ -87,10 +87,10 @@ Wybór procesów według wzorca nazwy:
 processes /^python[0-9.]*$/
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego uruchamiania polecenia.
 
 ```text
-matched 410  shown 50  more: next
+OK processes · matched 410 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

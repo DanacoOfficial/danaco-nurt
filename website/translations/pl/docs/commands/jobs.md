@@ -49,7 +49,11 @@ Z `id` polecenie zwraca jeden rekord zadania, wypełniony zgodnie z `view`:
   postaci, w jakiej pokazało go uruchomienie: obowiązują `head`, `tail`, `show`
   i `max_bytes` uruchomienia, a `head` i `tail` tego wywołania je zastępują. Dla
   zadania uruchomionego rekord zawiera jego stan i ostatnie 5 wierszy każdego
-  strumienia wyjścia;
+  strumienia wyjścia. Tekstem zakończonego zadania jest jego pierwszy wiersz
+  (`OK jobs · job j6 · exit_code 0 · 4s`) i wyjście pod nim, wraz z plikiem, który
+  zawiera całe wyjście, gdy wiersze są pomijane, bez tabeli pól rekordu, którą daje
+  szczegółowość `detailed`. Tabela listy zadań ma kolumny `id`, `state`, `exit_code`,
+  `elapsed` i `label`;
 * `output`: kompletne wiersze zapisane po kursorze `since` albo całe wyjście
   bez `since`; `output_cursor` wyniku jest kursorem do następnego odczytu.
   `stream`, `head`, `tail`, `filter`, `context` i `dedupe` wybierają wiersze;

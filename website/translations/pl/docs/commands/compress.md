@@ -71,9 +71,8 @@ compress "/srv/app/app.log"
 ```
 
 ```text expected
-op 41  compress  ok
-targets 1 file
-  + /srv/app/app.log.gz
+OK compress · 1 file · created 1 · undo 41
+  /srv/app/app.log.gz  create  0 → 3.1kib  914de846
 ```
 
 Skompresowanie dwóch plików za pomocą zstd na poziomie 19 i usunięcie oryginałów.
@@ -83,12 +82,11 @@ compress "/srv/app/a.csv" "/srv/app/b.csv" algorithm: zstd level: 19 keep: false
 ```
 
 ```text expected
-op 42  compress  ok
-targets 2 files
-  + /srv/app/a.csv.zst
-  + /srv/app/b.csv.zst
-  - /srv/app/a.csv
-  - /srv/app/b.csv
+OK compress · 4 files · created 2 · deleted 2 · undo 42
+  /srv/app/a.csv.zst  create  0 → 6.0kib  1c2d3e4f
+  /srv/app/b.csv.zst  create  0 → 9.3kib  5a6b7c8d
+  /srv/app/a.csv  delete  41.2kib → 0  9e8d7c6b
+  /srv/app/b.csv  delete  63.8kib → 0  0a1b2c3d
 ```
 
 Skompresowanie starych dzienników katalogu za pomocą xz.
@@ -98,9 +96,8 @@ find "/srv/app/logs" glob: "*.log" type: file |> compress algorithm: xz
 ```
 
 ```text expected
-op 43  compress  ok
-targets 1 file
-  + /srv/app/logs/2026-01.log.xz
+OK compress · 1 file · created 1 · undo 43
+  /srv/app/logs/2026-01.log.xz  create  0 → 12.4kib  4e5f6a7b
 ```
 
 ## Błędy {#errors}

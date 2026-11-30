@@ -85,12 +85,12 @@ Wyświetlenie wszystkich gniazd wraz z ich stanami i procesami:
 ports state: all
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 85  shown 50  more: next
+OK ports · matched 85 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}
