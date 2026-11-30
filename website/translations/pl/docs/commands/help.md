@@ -64,15 +64,21 @@ Parametr wywołania `language: pl`, albo `output.language = "pl"`, gdy wywołani
 go nie podaje, wybiera język polski dla `help`; parametr wywołania ma
 pierwszeństwo przed konfiguracją. Jedna odpowiedź jest zapisana w jednym języku.
 Temat, którego cały tekst istnieje po polsku, jest w całości odpowiadany po
-polsku: przegląd, `syntax`, `corrections` oraz tematy częściowe `pipelines`,
-`let`, `paths`, `records` i `lists`. Każdy inny temat (polecenie, grupa,
-przewodnik, kod błędu, `commands` albo wyszukiwanie) nie ma polskiego tekstu
-swoich opisów, parametrów, przykładów i przewodników, więc cała odpowiedź jest
-po angielsku, razem z etykietami i nagłówkami, i zaczyna się jednym polskim
-wierszem, który mówi, że temat jest dostępny tylko po angielsku; odpowiedź JSON zawiera
-ten sam tekst w składniku `notice` oraz `en` w składniku `language`. Nazwy
-poleceń, parametry, pola rekordów i kody błędów są takie same w obu językach.
-`describe` stosuje się do `language: pl` w swoich stałych tekstach.
+polsku: przegląd, `syntax`, `corrections`, tematy częściowe `pipelines`, `let`,
+`paths`, `records` i `lists`, polecenie (`help "replace"`), grupa
+(`help group: "git"`) oraz lista poleceń (`help "commands"`). W tych
+odpowiedziach po polsku są jednozdaniowe opisy poleceń, ich postaci i grup,
+etykiety (`parametry:`, `wejście:`, `wyjście:`, `skutek:`, `przykłady:`,
+`błędy:`, `powiązane:`), opis skutku oraz znaczenia błędów polecenia; opisy
+poleceń i znaczenia błędów pochodzą z polskich tłumaczeń stron poleceń. Nazwy
+poleceń, parametrów i wartości, pola rekordów, kody błędów oraz programy
+przykładów pozostają angielskie. Każdy inny temat (przewodnik, kod błędu albo
+wyszukiwanie) nie ma polskiego tekstu swoich opisów i przewodników, więc cała
+odpowiedź jest po angielsku, razem z etykietami i nagłówkami, i zaczyna się
+jednym polskim wierszem, który mówi, że temat jest dostępny tylko po
+angielsku; odpowiedź JSON zawiera ten sam tekst w składniku `notice` oraz `en`
+w składniku `language`. `describe` stosuje się do `language: pl` w swoich
+stałych tekstach i w opisach poleceń oraz grup, które wymienia.
 
 `language: pl` ustawia także komunikaty wyniku na język polski: `message` błędu
 to polskie znaczenie jego kodu, po którym następują `found`, `expected` i

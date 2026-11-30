@@ -282,17 +282,8 @@ fn polish_error_topic_is_english_throughout_after_a_polish_notice() {
 fn polish_answers_without_a_polish_text_are_english_throughout() {
     let catalog = common::catalog();
     let english_only = [
-        HelpQuery::topic("git.tag"),
-        HelpQuery::topic("replace"),
-        HelpQuery::topic("git"),
         HelpQuery::topic("bash-migration"),
         HelpQuery::topic("E_STALE"),
-        HelpQuery::topic("commands"),
-        HelpQuery::topic("git.tag").with_kind(TopicKind::Command),
-        HelpQuery {
-            group: Some("git".to_owned()),
-            ..HelpQuery::new()
-        },
         HelpQuery {
             skill: Some("bash-migration".to_owned()),
             ..HelpQuery::new()
@@ -341,14 +332,14 @@ fn polish_topics_with_a_polish_text_are_polish_throughout() {
 
 #[test]
 fn english_only_json_answer_names_its_language_and_notice() {
-    let query = HelpQuery::topic("git.tag")
+    let query = HelpQuery::topic("E_STALE")
         .with_format(HelpFormat::Json)
         .with_language(Language::Pl);
     let body = help::render(&query, &common::catalog()).unwrap().body;
     let document: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(document["language"], "en");
     assert_eq!(document["notice"], ENGLISH_ONLY_NOTICE);
-    assert_eq!(document["command"], "git.tag");
+    assert_eq!(document["code"], "E_STALE");
     let overview = HelpQuery::new()
         .with_format(HelpFormat::Json)
         .with_language(Language::Pl);
@@ -558,10 +549,11 @@ fn commands_topic_is_a_json_document_of_groups() {
 }
 
 #[test]
-fn commands_topic_is_english_with_a_polish_notice_under_polish() {
+fn commands_topic_is_polish_under_polish() {
     let query = HelpQuery::topic("commands").with_language(Language::Pl);
     let body = text(&query);
-    assert!(body.starts_with(&format!("{ENGLISH_ONLY_NOTICE}\ncommands by group")));
+    assert!(body.starts_with("polecenia według grup;"), "{body}");
+    assert!(!body.contains(ENGLISH_ONLY_NOTICE));
     assert!(text(&HelpQuery::topic("commands")).starts_with("commands by group"));
 }
 
