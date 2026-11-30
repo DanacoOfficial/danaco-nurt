@@ -16,7 +16,9 @@ use std::sync::LazyLock;
 use std::time::Duration as StdDuration;
 
 use nurt_contracts::error::Result;
-use nurt_contracts::record::{Analysis, AnalysisCheck, CheckStatus, Finding, FindingKind};
+use nurt_contracts::record::{
+    Analysis, AnalysisCheck, CheckStatus, Finding, FindingKind, VerdictStatus,
+};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Duration, Instant, Path as RecordPath};
@@ -24,7 +26,9 @@ use nurt_contracts::value::{Duration, Instant, Path as RecordPath};
 use crate::analyze::execute::run_captured;
 use crate::analyze::scope::Scope;
 use crate::analyze::tools::{PATH_ARGUMENTS_MAX, Tool, candidates, resolve_program};
-use crate::analyze::verdict::{Counts, FINDINGS_STORED_MAX, FailOn, order_findings};
+use crate::analyze::verdict::{
+    Counts, FINDINGS_STORED_MAX, FailOn, NOT_RUN_HINT, not_run, order_findings, status_of,
+};
 use crate::complexity;
 use crate::duplication::{self, DUPLICATION_MIN_LINES, SourceTokens};
 
@@ -370,9 +374,11 @@ pub(crate) fn perform(
         item.analysis = Some(id.to_owned());
     }
     checks.sort_by_key(|c| c.check.clone());
+    let unrun = not_run(&checks);
+    let status = status_of(counts.passed(request.fail_on), &unrun);
     let analysis = Analysis {
         id: id.to_owned(),
-        passed: counts.passed(request.fail_on),
+        passed: status == VerdictStatus::Passed,
         fail_on: request.fail_on.as_str().to_owned(),
         errors: counts.errors,
         warnings: counts.warnings,
@@ -389,6 +395,9 @@ pub(crate) fn perform(
         fingerprint: None,
         duplication_percent: builtin.duplication_percent,
         op: None,
+        status: Some(status),
+        hint: (!unrun.is_empty()).then(|| NOT_RUN_HINT.to_owned()),
+        not_run: (!unrun.is_empty()).then_some(unrun),
     };
     Ok(CheckOutcome {
         analysis,
