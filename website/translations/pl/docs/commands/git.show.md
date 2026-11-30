@@ -58,6 +58,7 @@ jest jednym fragmentem bez wierszy. Zmiana binarna jest jednym fragmentem z
 | `offset` | `int` | brak | Pierwszy zwracany wiersz zawartości pliku, liczony od 1. |
 | `limit` | `int` | brak | Maksymalna liczba zwracanych wierszy zawartości pliku. |
 | `stat` | `bool` | `false` | Tylko zmienione pliki z liczbą dodanych i usuniętych wierszy. |
+| `hunks` | `bool` | `true` | Zwraca fragmenty zmian po każdej rewizji; false zwraca same rekordy rewizji, ze zmienionymi plikami w ich szczegółach, więc select odczytuje pola takie jak subject. |
 | `context` | `int` | `3` | Liczba wierszy kontekstu wokół każdej zmiany. |
 | `exclude` | `list<glob>` | `[]` | Ścieżki do pominięcia; raport zlicza pominięte pliki. |
 
@@ -96,6 +97,21 @@ Pokaż pliki zmienione przez scalenie względem jego pierwszego rodzica.
 git.show "/home/user/repo" "HEAD" stat: true
 ```
 
+Odczytaj metadane rewizji (`id`, `author`, `time`, `subject`, `message`, `parents`) bez jej fragmentów zmian.
+
+```nurt example
+git.show "/home/user/repo" "HEAD" hunks: false |> select subject
+```
+
+Pytanie strumienia fragmentów zmian o pole rewizji jest odmową, która wskazuje wyjście.
+
+```text
+git.show "/home/user/repo" "HEAD" |> select subject
+error E_UNKNOWN_FIELD  unknown field `subject` of hunk records; `git.show` returns records with it when `hunks` is `false`
+  expected the fields of a hunk record (`path`, `old_start`, `header`, …)
+  fix git.show "/home/user/repo" "HEAD" hunks: false |> select subject
+```
+
 Pokaż znacznik wydania i rewizję, którą wskazuje, bez plików blokad.
 
 ```nurt example
@@ -117,6 +133,7 @@ git.show "/home/user/repo" "HEAD~2" file: "/home/user/repo/src/main.rs" offset: 
 | `E_NOT_FOUND` | `file` nie istnieje w danej rewizji. | Znajdź rewizje pliku poleceniem `git.log` |
 | `E_INVALID_VALUE` | `file` wskazuje katalog lub podmoduł, `file` z `revs`, `paths` lub `stat`, `offset` lub `limit` bez `file` albo `offset: 0`. | Usuń kolidujący argument |
 | `E_TYPE` | `exclude` nie jest listą wzorców. | Podaj wzorce glob |
+| `E_UNKNOWN_FIELD` | Etap po `git.show` odczytuje pole, które mają tylko rekordy rewizji (`subject`, `author`, `message`, `parents`), gdy `hunks` ma wartość `true`. `fix` jest programem z `hunks: false`, `expected` wymienia pola fragmentów zmian, a `details.shape` wskazuje parametr. | Wyślij program z `fix` |
 | `E_IO` | Nie można odczytać obiektu repozytorium. | Sprawdź repozytorium poleceniem `git.status` |
 
 ## Powiązane {#related}

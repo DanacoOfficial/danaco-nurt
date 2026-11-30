@@ -30,7 +30,10 @@ każdy klucz jest opcjonalny: pusty plik jest konfiguracją wbudowaną.
 | macOS | `/Library/Application Support/Nurt/nurt.toml` | `~/Library/Application Support/Nurt/nurt.toml` | `~/Library/Application Support/Nurt/` |
 | Windows | `%PROGRAMDATA%\Nurt\nurt.toml` | `%APPDATA%\Nurt\nurt.toml` | `%LOCALAPPDATA%\Nurt\` |
 
-Plik projektu nazywa się `.nurt.toml` i leży w katalogu projektu. Zmienna
+Plik projektu nazywa się `.nurt.toml` i leży w katalogu projektu. Receptury
+zapisane poleceniem `recipe` nie są konfiguracją: są przechowywane w
+`recipes.toml` w katalogu pliku użytkownika oraz w `.nurt.recipes.toml`
+projektu, w formacie z [`recipes.md`](recipes.md). Zmienna
 `NURT_CONFIG` wskazuje jeszcze jeden plik. Aplikacja osadzająca bibliotekę może
 przekazać konfigurację w JSON przy otwieraniu silnika (`nurt_engine_open`); jest
 ona stosowana na poziomie pliku `NURT_CONFIG`, po tym pliku.
@@ -198,6 +201,26 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `scope.base` | ścieżka | brak | katalog bezwzględny dla ścieżek względnych |
 | `scope.project_roots` | lista ścieżek | `[]` | katalogi projektów; zmiany poza nimi są raportowane jako `outside_project` |
 | `scope.trusted_projects` | lista ścieżek | `[]` | projekty, których `.nurt.toml` może zmieniać `journal.*` (sekcja 3) |
+| `scope.approve_targets` | liczba całkowita | `5000` | liczba celów, od której zmiana nie jest stosowana bez zatwierdzenia; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
+| `scope.approve_bytes` | rozmiar | `10gib` | rozmiar zmiany (większy z rozmiarów przed zmianą i po niej, zsumowany po celach), od którego zmiana nie jest stosowana bez zatwierdzenia; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
+| `scope.zones` | wartość logiczna | `true` | reguła stref ryzyka: zmiana poza strefą wolną, polecenie ze skutkiem zewnętrznym lub nieodwracalnym i operacja z podwyższonymi uprawnieniami wymagają zatwierdzenia niezależnie od rozmiaru; `false` pozostawia tylko progi; nie jest kluczem pliku projektu |
+| `scope.free_dirs` | lista ścieżek | `[]` | katalogi dodane do strefy wolnej: katalog projektu i katalog tymczasowy są wolne bez wymieniania; nie jest kluczem pliku projektu |
+
+Program, którego skutki razem osiągają `scope.approve_targets` celów lub `scope.approve_bytes` bajtów, nie jest stosowany: wykonawca sumuje cele i bajty każdego skutku programu lub skryptu, a skutek, który doprowadza sumę do progu, nie jest stosowany. Status to `planned`, raport wymienia zaplanowane zmiany tego skutku, a `error` to `E_APPROVAL_REQUIRED` z problemem `approval_required`; `error.details` zawiera `command`, `targets` i `bytes` (suma programu wraz z zatrzymanym skutkiem), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` oraz `approve`, czyli sposoby powtórzenia programu z zatwierdzeniem: opcję wywołania `approve: true` (wiersz poleceń `--approve`) albo zmienną `NURT_APPROVE` ustawioną na `1` dla wywołania; `error.fix` zawiera ten sam program. Host może też ustawić rozszerzenie `ApprovalPolicy::Granted` wykonawcy; rozszerzenie ma pierwszeństwo przed opcją, a opcja, także jawne `approve: false`, przed zmienną. Skutki programu zastosowane przed zatrzymanym pozostają zastosowane, z wyjątkiem konstrukcji sterującej, która jest wycofywana w całości. Cel liczy się raz, podobnie pliki i katalogi pod usuwanym katalogiem, które zmiana zgłasza. Program z `preview: true` nigdy nie jest zatrzymywany, a polecenie `erase` nie jest liczone: prosi o własne potwierdzenie błędem `E_CONFIRM`. Zmienna nie jest kluczem konfiguracji: jest czytana wyłącznie ze środowiska wywołania, a plik konfiguracji nie może jej ustawić.
+
+#### Strefy ryzyka {#zones-of-risk}
+
+Z `scope.zones = true` (wartość domyślna) zatwierdzenie nie zależy wyłącznie od rozmiaru. Reguła jest deterministyczna i czyta swoje fakty z danych, nigdy z nazwy polecenia.
+
+Strefa wolna zawiera to, co program zmienia bez zatwierdzenia poniżej progów: katalog projektu (`base` wywołania, katalog pliku `.nurt.toml`, który go dotyczy, oraz `scope.base` i wpisy `scope.project_roots` ustawione przez użytkownika, plik systemowy, plik `NURT_CONFIG` lub środowisko), wpisy `scope.free_dirs` i katalog tymczasowy hosta. `scope.base` lub `scope.project_roots` ustawione przez sam plik projektu się nie liczą: repozytorium nie może rozszerzyć strefy wolnej. Wszystko inne wymaga zatwierdzenia, niezależnie od rozmiaru, gdy program
+
+- zapisuje, usuwa lub przenosi ścieżkę poza strefą wolną: zawsze katalog systemowy (`/etc`, `/usr`, `C:/Windows` i pozostałe katalogi, które wskazuje `system_path`) oraz katalog domowy poza projektem; każdą inną ścieżkę, na przykład inny wolumin, gdy wywołanie deklaruje projekt lub `scope.free_dirs`;
+- uruchamia polecenie, którego `effect` w katalogu to `external` albo którego `reversibility` to `irreversible`, dla wybranego działania polecenia: na przykład `git.push`, `git.pull`, `package.install`, `mount`, `journal.purge` oraz `http.request` z `method: post`;
+- działa z podwyższonymi uprawnieniami: `privilege: elevated` lub `as_user` w wywołaniu albo na etapie oraz podwyższone uruchomienie `privilege: auto`.
+
+Wywołanie, które nie deklaruje projektu, `scope.free_dirs` ani `base`, nie ma granicy, z którą można porównać inne ścieżki: katalogi systemowe, katalog domowy, polecenia zewnętrzne i nieodwracalne oraz podwyższone uprawnienia wymagają zatwierdzenia, a ścieżka gdzie indziej jest wolna. Polecenia uruchamiające program użytkownika (`run`, `test.run`) nie są oceniane według swoich plików, ponieważ ich skutki są znane dopiero po fakcie. Ścieżki są porównywane leksykalnie w postaci kanonicznej; dowiązanie prowadzące poza strefę wolną nie jest śledzone. Polecenie `erase` leży poza tą regułą: prosi o własne potwierdzenie (`E_CONFIRM`).
+
+Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, plan skutku i błąd `E_APPROVAL_REQUIRED` z `fix` zawierającym ten sam program. `error.message` podaje strefę i przyczynę w jednym wierszu, na przykład ``git.push needs approval (zone: approval): external effect; irreversible effect``, a `error.details` zawiera `zone` (`free` dla progu w strefie wolnej, `approval` dla reguły stref), `reason` (ten sam wiersz bez polecenia), `outside` (liczba zmian poza strefą wolną) oraz pola progów. Plik projektu nie może ustawić `scope.zones` ani `scope.free_dirs`: repozytorium nie może rozszerzyć strefy wolnej ani wyłączyć reguły.
 
 ### 7.4 `[journal]` {#74-journal}
 
@@ -216,6 +239,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `journal.floor.max_ops` | limit kroków | brak | najniższy limit kroków (sekcja 4) |
 | `journal.floor.max_age` | limit wieku | brak | najniższy limit wieku (sekcja 4) |
 | `journal.pin_max_age` | czas trwania | `24h` | domyślny czas trwania `journal.pin` |
+| `journal.session_idle` | czas trwania | `4h` | czas bez operacji, po którym sesja jest uznawana za zakończoną; wpisy sesji, która się nie zakończyła, są wyłączone spod `journal.max_ops` i `journal.max_age` |
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | zachowywanie nadpisywanych plików |
 | `journal.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
 | `journal.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |
@@ -241,12 +265,13 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `space.sync_budget_ms` | liczba całkowita | `1500` | budżet synchronicznego zwalniania przed zapisem, w milisekundach |
 | `space.settle_ms` | liczba całkowita | `1000` | oczekiwanie na wzrost wolnego miejsca po zwolnieniu, w milisekundach |
 | `space.quota_aware` | wartość logiczna | `true` | uwzględnianie limitów (quot) konta |
+| `space.volume_probe_ms` | liczba całkowita | `1500` | limit czasu odpytywania zapisanych woluminów przy uruchomieniu, w milisekundach; wolumin, który nie odpowiada w tym czasie, jest pomijany do końca sesji |
 
 ### 7.6 `[run]` {#76-run}
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `run.timeout` | czas trwania | `120s` | limit czasu programu |
+| `run.timeout` | czas trwania | `0s` | limit czasu programu; `0s` oznacza brak limitu, więc program, który działa dłużej niż `run.wait`, jest kontynuowany jako zadanie aż do swojego zakończenia, a ogranicza go tylko `timeout` podany w wywołaniu |
 | `run.wait` | czas trwania | `3s` | czas oczekiwania na pierwszym planie, zanim program będzie kontynuowany w tle |
 | `run.idle_timeout` | czas trwania | `60s` | czas bez wyjścia i aktywności procesora, po którym program jest raportowany jako zablokowany |
 | `run.kill_grace` | czas trwania | `5s` | czas między żądaniem zakończenia a zabiciem grupy procesów |
@@ -263,6 +288,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `run.spool_max` | limit bajtów | `1gib` | największe wyjście zachowywane na program: jego pierwsza część oraz, do jednej czwartej limitu (najwyżej 64 MiB), jego ostatnia część; bajty między nimi są pomijane, oznaczane wierszem `[... N bytes omitted ...]` w pliku buforowym i raportowane z uwagą `spool_limit`; liczniki i skrót obejmują całe wyjście; `unlimited` zachowuje wszystko i może być ustawione na dowolnym poziomie, łącznie z poziomem czasu wykonania dla jednego przebiegu |
 | `run.supervisor` | `auto`, `none` | `auto` | nadzór nad programami, które kontynuują w tle po zakończeniu wiersza poleceń; `none` dopuszcza programy w tle wyłącznie wewnątrz długo żyjącego procesu |
 | `run.waits_threshold` | czas trwania | `3s` | czas oczekiwania, powyżej którego program jest wymieniany wśród oczekiwań sprawdzanego programu |
+| `run.max_wait` | czas trwania | `10m` | najdłuższy czas, przez który jedno wywołanie `jobs` czeka na zadania (`wait` z `until`); dłuższy `wait` jest skracany do tej wartości, a wynik zawiera notatkę |
 
 ### 7.7 `[output]` {#77-output}
 
@@ -273,6 +299,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `output.head` | liczba całkowita | `20` | pierwsze wiersze wyjścia programu pokazywane w odpowiedzi |
 | `output.tail` | liczba całkowita | `40` | ostatnie wiersze wyjścia programu pokazywane w odpowiedzi |
 | `output.max_bytes` | liczba całkowita | `4096` | bajty tekstu jednego strumienia wyjścia programu pokazywane w odpowiedzi; `0` oznacza brak limitu |
+| `output.first_chars` | liczba całkowita | `100000` | znaki części tekstu odpowiedzi; tekst dłuższy niż część i jej połowa jest obcinany na tej części, kończy się wierszem podsumowania i jest kontynuowany przez `next`; `0` oznacza brak limitu |
 | `output.spool_ttl` | czas trwania | `1h` | czas życia plików z pełnym wyjściem programu |
 | `output.results_dir` | ścieżka | brak: `results` w katalogu stanu | katalog pełnych wyników zapisanych do plików |
 
@@ -395,6 +422,14 @@ klucze obejmują tylko to, czego Git nie definiuje.
 | `privilege.group` | tekst | brak: `sudo` lub `wheel` (Linux), `admin` (macOS) | grupa uprawniona do łączenia się z usługą `nurt-elevation` |
 
 Plik projektu nie może ustawiać `privilege.*`.
+
+### 7.16 `[mcp]` {#716-mcp}
+
+| Klucz | Typ | Wartość domyślna | Znaczenie |
+|---|---|---|---|
+| `mcp.notify_jobs` | wartość logiczna | `false` | gdy `true`, serwer MCP wysyła zdarzenia `job.started` i `job.finished` zadań sesji do tej sesji jako `notifications/message` (rejestrator `nurt.job`, poziom `notice`), także po zakończeniu wywołania, które uruchomiło zadanie; tekst jest jednym wierszem bez wyjścia programu; to klient decyduje, czy powiadomienie dociera do modelu |
+
+Plik projektu nie może ustawiać `mcp.*`.
 
 ## 8. Interfejs dla implementacji {#8-interface-for-implementations}
 

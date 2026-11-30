@@ -56,6 +56,14 @@ po rekordzie, i zatrzymują go tymi samymi błędami. Wartość pola `null` daje
 zapisany: `and` i `or` nie ukrywają przed `check` błędu w swoim prawym
 operandzie.
 
+Prawy operand `~` i `!~` jest wyrażeniem regularnym. Literał `/…/` wiąże się tak,
+jak został zapisany, niezależnie od znaków, które zawiera (`|`, `(`, `)`, `[`,
+`]`, `.`, `*`, `?`, `\d`, kotwice), i nigdy nie jest poprawiany. Tekst z nieznaną
+sekwencją ucieczki w tym miejscu, jak w `name ~ "\d+"`, nie ma innego odczytania,
+więc jest odczytywany jako wyrażenie regularne z tymi samymi znakami (poprawka
+`L24`) w programach, które odczytują, i w programach, które zmieniają; wynik
+zgłasza poprawkę, a program nie jest niejednoznaczny.
+
 Etap jest leniwy: odczytuje następny rekord wejścia dopiero wtedy, gdy
 kolejny etap o niego poprosi, więc `filter … |> first 10` przestaje czytać
 źródło po dziesiątym dopasowaniu. Kolejność rekordów, nagłówek strumienia i

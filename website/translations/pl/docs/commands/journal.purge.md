@@ -28,6 +28,12 @@ z powodu kroków, wieku i rozmiaru, a nie przed jawnym zwolnieniem. Operacja
 obejmująca kilka woluminów jest zwalniana na wszystkich, aby żaden wpis nie
 pozostał częściowo możliwy do cofnięcia.
 
+Dziennik woluminu jest wspólny dla kont i sesji, które do niego zapisują, a wybór
+domyślny obejmuje każdy wpis wybranych woluminów, tak jak dotąd; zakres domyślny
+jest zachowany, aby udokumentowane działanie polecenia się nie zmieniło. Podgląd
+pokazuje, czyje wpisy obejmiełoby wywołanie (zob. niżej), więc czyszczenie wpisów
+innych sesji jest widoczne przed jego wykonaniem.
+
 Zwolniony wpis przyjmuje stan `expired` z przyczyną `purge`; dla `history`
 pozostaje znacznik usunięcia z jego metrykami. Zwalniane są wpisy zatwierdzone,
 częściowe i cofnięte; wpisy już wygasłe, odzyskiwane lub uszkodzone nie są
@@ -52,6 +58,26 @@ Rekord `effect` rodzaju `journal.purge` wymienia numery zwolnionych wpisów w
 `after.released` i ich rozmiar logiczny w `after.bytes`; `summary.released`
 zlicza je, a `irreversible` zawiera `purged`, gdy zwolniono co najmniej jeden
 wpis.
+
+Podgląd (`preview: true`) niczego nie zwalnia i zwraca plan w polu `after` rekordu
+ze statusem `planned`, z tymi samymi licznikami, które wynik zawiera po zwolnieniu:
+
+| Pole `after` | Zawartość |
+|---|---|
+| `entries` | Liczba wpisów, które wywołanie by zwolniło. |
+| `first_op`, `last_op` | Zakres numerów operacji. |
+| `oldest`, `newest` | Daty najstarszego i najnowszego wpisu. |
+| `bytes` | Rozmiar logiczny, który zwolnienie uwalnia. |
+| `pinned` | Ile z wpisów jest przypiętych. |
+| `by_owner` | `entries` i `bytes` dla `own_session` (sesja wywołania), `other_sessions` (to samo konto, inna sesja lub brak zapisanej sesji) i `other_accounts` (inne konta współdzielące dziennik woluminu). |
+| `by_session`, `by_account` | `entries` i `bytes` dla każdej sesji i każdego konta. |
+| `oldest_entries`, `largest_entries` | Do pięciu wpisów każdy, z `op`, `time`, `files`, `bytes`, `owner`, `session` i `pinned`. |
+| `cannot_be_undone` | Numery operacji (co najwyżej 200), których po zwolnieniu nie można już cofnąć. |
+
+`targets` rekordu jest liczbą wpisów. Znacznik `purged` w `irreversible` zawiera tę
+samą liczbę i `detail`, który wskazuje zakres operacji i podział według właściciela
+oraz stwierdza, że wpisy są usuwane na zawsze, a operacji nie można już cofnąć.
+Wybór, który nie zawiera żadnego wpisu, daje `targets: 0` i brak znacznika.
 
 ## Skutek {#effect}
 

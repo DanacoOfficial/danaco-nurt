@@ -29,11 +29,11 @@ lub niższej warstwy, a graf jest acykliczny.
 | kontrakt | `nurt-contracts` | typy, cechy i schematy wspólne dla każdej skrzynki; nie zależy od żadnej skrzynki przestrzeni roboczej |
 | fundament | `nurt-types`, `nurt-catalog` | wartości języka i rejestr poleceń |
 | baza | `nurt-fs`, `nurt-syntax`, `nurt-testkit` | warstwa systemu plików, składnia, wsparcie testów |
-| biblioteka | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract` | usługi wielokrotnego użytku |
-| komponent | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched` | polecenia, wiązanie, wykonanie, punkty rozszerzeń |
+| biblioteka | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | usługi wielokrotnego użytku |
+| komponent | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-tooldef` | polecenia, wiązanie, wykonanie, punkty rozszerzeń |
 | host | `nurt-core`, `nurt-service` | złożenie wszystkich komponentów: fasada silnika i usługa w tle |
-| interfejs | `nurt-ffi`, `nurt-cli`, `nurt-mcp` | punkty wejścia: interfejs C, wiersz poleceń, serwer Model Context Protocol |
-| narzędzie | `nurt-conformance`, `nurt-bench` | zestaw zgodności i benchmark |
+| interfejs | `nurt-ffi`, `nurt-cli`, `nurt-mcp`, `nurt-node`, `nurt` | punkty wejścia: interfejs C, wiersz poleceń, serwer Model Context Protocol, dodatek Node.js, opublikowana fasada |
+| narzędzie | `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-docgen` | zestaw zgodności, benchmark, testy różnicowe poleceń Git, generator witryny dokumentacji i stron podręcznika |
 
 ```
 contract     nurt-contracts
@@ -43,15 +43,16 @@ foundation   nurt-types  nurt-catalog
 base         nurt-fs  nurt-syntax  nurt-testkit
                  |
 library      journal space report plan correct text doc code proc git-transport syslog
+             pdf-extract crashfs jaq-json
                  |
 component    bind help langserver migrate exec ext archive notebook files
-             lspclient verify git git-ops sys net sched
+             lspclient verify git git-ops sys net sched programs tooldef
                  |
 host         nurt-core  nurt-service
                  |
-interface    nurt-ffi  nurt-cli  nurt-mcp
+interface    nurt-ffi  nurt-cli  nurt-mcp  nurt-node  nurt
                  |
-tool         nurt-conformance  nurt-bench
+tool         nurt-conformance  nurt-bench  nurt-git-difftest  nurt-docgen
 ```
 
 ## Obszary i skrzynki wspólne {#areas-and-shared-crates}
@@ -82,10 +83,12 @@ obszarów i są zwolnione z reguły obszarów.
 ## Nazwy zarezerwowane {#reserved-names}
 
 Wpisy oznaczone w tabeli `reserved = true` nazywają skrzynki, które są planowane,
-ale nie ma ich jeszcze w przestrzeni roboczej: `nurt-programs`, `nurt-tooldef`, `nurt-docgen`,
-`nurt-crashfs` oraz opublikowaną fasadę `nurt`. Test kończy się niepowodzeniem, gdy taka
-skrzynka pojawi się w `crates/`, a oznaczenie nadal jest obecne, aby jej wpis
-został przejrzany przy tworzeniu skrzynki.
+ale nie ma ich jeszcze w przestrzeni roboczej. W wydaniu 0.1.3 żaden wpis nie ma
+tego oznaczenia: skrzynki `nurt-programs`, `nurt-tooldef`, `nurt-docgen`,
+`nurt-crashfs` oraz opublikowana fasada `nurt`, które były wcześniej
+zarezerwowane, istnieją w `crates/`. Test kończy się niepowodzeniem, gdy skrzynka
+pojawi się w `crates/`, a oznaczenie nadal jest obecne, aby jej wpis został
+przejrzany przy tworzeniu skrzynki.
 
 ## Widoczność {#visibility}
 

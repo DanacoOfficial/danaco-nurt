@@ -54,7 +54,7 @@ Nazwa narzędzia to `nurt` w każdym formacie. Argumentami są dane wejściowe i
 | `ast` | obiekt | drzewo składni `nurt-ast/1`, równoważne `program` |
 | `cursor` | tekst | kursor dalszej strony wcześniejszego wyniku |
 | `accept` | tekst | identyfikator kandydata z wcześniejszego błędu `E_AMBIGUOUS` |
-| `preview`, `base`, `limit`, `fields`, `format`, `verbosity`, `diff`, `diff_context`, `max_chars`, `save_to`, `timeout`, `session`, `language`, `script` | jak w `nurt-request/1` | opcje wywołania |
+| `preview`, `base`, `limit`, `fields`, `format`, `verbosity`, `diff`, `diff_context`, `max_chars`, `budget_chars`, `save_to`, `timeout`, `session`, `language`, `script` | jak w `nurt-request/1` | opcje wywołania |
 
 Podawane jest dokładnie jedno z `program`, `ast`, `cursor` i `accept`. Pola koperty `nurt` (wersja formatu) i `variant` (wariant notacji, wykrywany przez konsolę) nie są argumentami.
 

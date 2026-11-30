@@ -31,9 +31,10 @@ nigdy nie pojawia się w wyjściu programu.
    nietypowe skutki.
 2. Raport niesie numer operacji `op` i nic więcej o dzienniku. Żadne pole,
    flaga ani zdanie raportu nie podaje, czy, jak ani do kiedy operację można
-   cofnąć; nie ma stanu dziennika ani wygaśnięcia. Stan wpisów dziennika
-   pokazuje wyłącznie jawne zapytanie `history`. Raport `undo` i `redo` jest
-   zwykłym raportem skutków.
+   cofnąć; nie ma stanu dziennika ani wygaśnięcia. Pierwszy wiersz tekstu podaje ten numer jako `undo <op>`,
+   operand polecenia `undo`, i nic więcej. Stan wpisów dziennika pokazuje
+   wyłącznie jawne zapytanie `history`. Raport `undo` i `redo` jest zwykłym
+   raportem skutków.
 3. `irreversible` jest obecne tylko wtedy, gdy skutek jest nieodwracalny. Jego
    brak nie niesie żadnej informacji o cofnięciu.
 4. `notable` opisuje nietypowe skutki. Nigdy niczego nie blokuje; polityka
@@ -47,6 +48,7 @@ nigdy nie pojawia się w wyjściu programu.
 |---|---|---|
 | `nurt` | tekst, wymagane | wersja formatu `1.<minor>` |
 | `status` | kod, wymagane | wynik, sekcja 3 |
+| `verdict` | `OK`, `ERROR`, `DECISION` | werdykt wyniku, sekcja 4.1; ustawiany, gdy raport jest redukowany do odpowiedzi, nieobecny w raporcie takim, jaki buduje wykonawca |
 | `kind` | tekst, wymagane | polecenie zmieniające albo polecenie źródłowe programu odczytującego (`replace`, `remove`, `run`, `find`); `request` dla błędów koperty wykrytych, zanim znany jest jakikolwiek program |
 | `op` | liczba całkowita od 1 | wpis dziennika operacji; nieobecne dla programów odczytujących, podglądów i programów zmieniających bez celów |
 | `ran` | tekst | kanoniczny tekst programu, który się wykonał; obecne tylko wtedy, gdy zastosowano poprawki |
@@ -141,7 +143,7 @@ wierszy, niesie pole `continuation`:
 | `remaining` | liczba całkowita | jednostki jeszcze niepodane; `-1`, gdy nie jest to znane z góry (zapytanie kontynuowane po kursorze, takie jak `logs`) |
 | `cut_lines` | liczba całkowita | wiersze pokazanej części, które zostały skrócone przez `max_line` lub `max_chars` |
 
-Jednowierszowy tekst odpowiedzi kończy się `more: next`, gdy kontynuacja jest
+Pierwszy wiersz tekstu odpowiedzi kończy się `more: next`, gdy kontynuacja jest
 najnowsza, a w przeciwnym razie `more: next c3`. Polecenie `next` zwraca
 następną część i nigdy nie oblicza wyniku ponownie. Powiadomienia
 `truncated_lines` i `limit_reached` pozostają i zyskują opcjonalne pole
@@ -159,7 +161,7 @@ kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 | Status | Znaczenie | Reguły |
 |---|---|---|
 | `ok` | program zakończył się; program zmieniający zastosował swój skutek | może nieść `error` dla sprawdzenia, które zawiodło po zastosowaniu skutku; skutek pozostaje |
-| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono | brak `op` |
+| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także zmiana, która osiąga `scope.approve_targets` lub `scope.approve_bytes` bez zatwierdzenia i zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
 | `running` | program uruchomiony w tle nadal działa | wymagane `job` |
 | `partial` | skutek zastosowano do części celów, na przykład cofnięcie wpisu zbiorczego, którego zachowana zawartość została częściowo zwolniona dla miejsca na dysku | wymagane `op`; `irreversible` lub `error` wymienia resztę |
 | `rolled_back` | skutek zastosowano i cofnięto, ponieważ późniejsze sprawdzenie zawiodło | wymagane `error` (`E_ROLLED_BACK` z `cause`) |
@@ -172,14 +174,94 @@ się `failed` i błędem `E_TIMEOUT`, `E_LIMIT` lub `E_CANCELLED`.
 
 | Poziom | Zawartość |
 |---|---|
-| `quiet` | `status`, `op`, `targets`, `summary`, `notable`, `irreversible`; bez zmian i bez różnic |
-| `normal` (domyślny) | `summary`, zmiany do `limit` (domyślnie 50), próbka różnic do `report.diff_max_hunks` (20) fragmentów i `report.diff_max_lines` (200) wierszy, `bulk` dla operacji zbiorczych |
-| `detailed` | wszystkie zmiany i różnice, stronicowane przez kursor, oraz `timing` |
+| `quiet` | pierwszy wiersz, sekcja 4.1, i nic poza notatkami: uruchomienie (`exec`) to `OK run · exit_code 0 · 3.2s · cargo: 0 errors, 3 warnings · full: <file>`, udana zmiana to `OK replace · 2 repl · 1 file · undo 19775`; bez `cwd` i `command` uruchomienia, co najwyżej 3 notatki jednego kodu (pozostałe są jedną notatką `+N`), identyczna notatka raz, bez notatki `exit_nonzero` dla uruchomienia (jego wiersz podaje kod zakończenia), bez wpisów o ważności `info`; bez zmian i bez różnic. Uruchomienie, które nie zakończyło się powodzeniem, dodaje pod swoim wierszem pierwsze 3 błędy znanego narzędzia albo ostatnie 5 wierszy wyjścia |
+| `normal` (domyślny) | pierwszy wiersz, przyczyna lub zawartość, zmiany do `limit` (domyślnie 50), próbka różnic do `report.diff_max_hunks` (20) fragmentów i `report.diff_max_lines` (200) wierszy, `bulk` dla operacji zbiorczych, a następnie fakty o wywołaniu, sekcja 4.2 |
+| `detailed` | wszystkie zmiany i różnice, stronicowane przez kursor, wiersz `targets`, każdy test przebiegu testowego oraz `timing` |
 
 Operacja jest operacją zbiorczą od `report.mass_threshold` (200) celów. Na
 poziomie `normal` pokazuje sumy, dziesięć największych katalogów i
 rozszerzeń, pięć celów od początku i dwa od końca oraz `notable`. Pełna lista
 celów jest zawsze dostępna przez kursor; nic nie jest ukrywane.
+
+### 4.1 Pierwszy wiersz i werdykt {#41-first-line-and-verdict}
+
+Pierwszy wiersz każdego wyniku tekstowego (`text`, `markdown` i `compact`) jest
+werdyktem, jednym z trzech wzajemnie wykluczających się słów, po którym następują
+polecenie, skutek w skrócie oraz, gdy jest coś do zrobienia, następny krok jako
+gotowy program albo opcja wywołania. Części są oddzielone ` · `. Słowa `OK`,
+`ERROR` i `DECISION` są takie same w każdym języku tekstu. Postać JSON niesie to
+same słowo w polu `verdict`.
+
+| Werdykt | Kiedy |
+|---|---|
+| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył |
+| `DECISION` | wynik czeka na zatwierdzenie lub wybór: status `planned`; błąd `E_CONFIRM`, `E_APPROVAL_REQUIRED` lub `E_AMBIGUOUS`; `E_LIMIT` z problemem `approval_required`; operacja repozytorium, która zatrzymała się z konfliktami do rozstrzygnięcia |
+| `OK` | każdy inny wynik |
+
+Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
+
+- dla błędu: kod, następnie pierwszy `fix` błędu, w przeciwnym razie jego pierwszy
+  następny krok, w przeciwnym razie jego problem, liczniki znanego narzędzia w
+  dowodach uruchomienia oraz `effect applied`; komunikat i pozostałe fakty następują
+  pod wierszem;
+- dla prośby o decyzję: stawka (cele, pliki, bajty) i sposób podjęcia decyzji:
+  `confirm: "<token>"` dla `E_CONFIRM`, `approve: NURT_APPROVE=1` dla odmowy
+  czekającej na zatwierdzenie, `accept: <ref>` dla kandydatów `E_AMBIGUOUS`,
+  `next: preview: false` dla planu;
+- dla zmiany: liczniki skutku (`2 repl`, `1 file`, `lines +7 −7`,
+  `41.2kib → 41.3kib`, `3.4gib freed`) albo `nothing matched`, gdy program nie
+  miał celów;
+- dla uruchomienia: `exit_code`, czas i liczniki znanego narzędzia; przy
+  szczegółowości `quiet` także `full: <file>`;
+- dla przebiegu testów: liczniki (`2 failed`, `116 passed`), czas i identyfikator
+  przebiegu; dla analizy liczniki jej ustaleń; dla operacji repozytorium przesunięcie
+  głowy, gałąź i konflikty;
+- dla odczytu: `matched` i `shown`;
+- `warn: <codes>`: kody notatek o ważności `warning` lub `alert`, aby ostrzeżenie
+  nie czekało na blok `notable`;
+- `irreversible: <reasons>`: przyczyny wpisów `irreversible`;
+- `undo <op>` dla wyniku, który ma numer operacji i nie jest prośbą o decyzję;
+  uruchomienie, które nie zmieniło żadnego pliku, go nie ma;
+- wywołanie, które czyta dalej: `more: next` (sekcja 2.1) albo `next: cursor <c>`.
+
+Przykłady:
+
+```text
+OK replace · 2 repl · 1 file · undo 19775
+OK remove · nothing matched
+OK git.push · irreversible: remote_ref_updated
+DECISION erase · 30 000 files · confirm: "<token>"
+ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
+```
+
+### 4.2 Kolejność tekstu {#42-order-of-the-text}
+
+Dane, które rozstrzygają o następnym kroku, stoją bezpośrednio pod pierwszym
+wierszem; liczniki i fakty o wywołaniu stoją na końcu:
+
+1. pierwszy wiersz;
+2. przyczyna niepowodzenia: błąd z komunikatem i faktami albo pierwsze błędy
+   znanego narzędzia i koniec wyjścia uruchomienia, albo testy przebiegu testów,
+   które nie przeszły, każdy ze swoim miejscem (`path:line:column`) i komunikatem;
+3. zawartość: rekordy odczytu, zmiany, różnice, podsumowanie zbiorcze i wyjście
+   uruchomienia;
+4. fakty o wywołaniu: `corrected`, `ran`, `cwd`, `command`, `pid`, rozmiary
+   strumieni, `targets` (przy szczegółowości `detailed`), `notable`,
+   `irreversible`, `result file` i `timing`.
+
+Testy przebiegu testów, które przeszły lub zostały pominięte, są liczone w
+pierwszym wierszu i wymieniane tylko przy szczegółowości `detailed` albo gdy
+strona zawiera część testów przebiegu (filtr lub wybór pól).
+
+### 4.3 Ścieżki względne wobec `base` {#43-paths-relative-to-base}
+
+Gdy wywołanie podaje `base`, ścieżka tekstu leżąca pod nim jest zapisywana względem
+niego (sam katalog to `.`), a wiersz `under <directory>`, który nazywa wspólny
+przedrostek tabeli, nie jest zapisywany, gdy przedrostek leży pod `base`. Ścieżka
+poza `base` pozostaje bezwzględna. Bez `base` tekst zachowuje ścieżki bezwzględne i
+wiersz `under <directory>` dla tabeli, której ścieżki mają wspólny katalog. Postać
+JSON zachowuje ścieżki bezwzględne.
 
 ## 5. Zmiany {#5-changes}
 
@@ -223,7 +305,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `size_shrunk` | warning | report | rozmiar zmalał o `shrink_ratio` (50%, pliki od 1 KiB) lub więcej |
 | `many_per_file` | notice | report | `per_file_repl` (100) lub więcej zamian w jednym pliku |
 | `target_count_high` | notice | report | `targets_high` (500) lub więcej celów |
-| `nothing_matched` | notice | report | etap zmieniający nie otrzymał celów; nigdy dla `run`, które nie ma celów do wyboru |
+| `nothing_matched` | notice | report | etap zmieniający, który wybiera cele (ścieżki lub rekordy), nie otrzymał żadnego; nigdy dla `run`, które nie ma celów do wyboru, i nigdy dla polecenia, którego skutek nie jest wyborem, takiego jak `suspend`, `stop`, `journal.purge` lub `git.fetch` |
 | `unchanged` | info | command | zapis dał identyczną zawartość |
 | `binary_target` | warning | command | zmieniono plik binarny |
 | `binary_skipped` | notice | command | pominięto pliki binarne (`count`) |
@@ -398,6 +480,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `diff` | `none`, `stat` lub `unified`, `unified` | postać różnic |
 | `diff_context` | int, `3` | wiersze kontekstu różnic |
 | `max_chars` | int, `0` | największa liczba znaków jednego pola tekstowego; `0` oznacza brak limitu; skrócone pola są oznaczane `truncated: true` |
+| `budget_chars` | int, `0` | największa liczba znaków wyrenderowanego tekstu odpowiedzi; `0` oznacza brak limitu. Dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się wierszem `[cut to N of M chars; full: <file>; more: next]`, który wskazuje plik z pełnym wynikiem (`result_file` albo plik wyjścia uruchomienia lub zadania) albo, gdy go nie ma, radzi podnieść budżet; format `json` nigdy nie jest obcinany |
 | `save_to` | ścieżka bezwzględna | plik, który otrzymuje pełny wynik; raport podaje `result_file` |
 | `timeout` | czas trwania, `120s` | limit czasu całego programu, na przykład `250ms`, `30s`, `5m`, `1h30m` lub `7d` |
 | `session` | tekst | identyfikator sesji zapisywany w dzienniku |
@@ -419,8 +502,8 @@ otrzymuje odpowiedź w postaci raportu ze statusem `failed` i błędem `E_ARG`.
 ```json
 {
   "nurt": "1.0",
-  "report": { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21 },
-  "rendered": { "format": "text", "text": "op 21  remove  ok\n" }
+  "report": { "nurt": "1.0", "status": "ok", "verdict": "OK", "kind": "remove", "op": 21 },
+  "rendered": { "format": "text", "text": "OK remove · undo 21" }
 }
 ```
 

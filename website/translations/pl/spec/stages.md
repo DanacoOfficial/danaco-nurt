@@ -148,6 +148,15 @@ skutku. Nigdy nie zmieniają świata. Nieudany `assert` w kroku 5a zgłasza
 `E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie jest
 wycofywany. Wycofuje tylko `verify` (krok 6).
 
+`verify`, które kończy blok `steps` albo skrypt, jest krokiem 6 całego bloku.
+Wykonawca zatwierdza jedyny wpis bloku, uruchamia sprawdzenie na jego skutku i,
+gdy sprawdzenie zawodzi, wycofuje zatwierdzony wpis z dziennika dokładnie tak jak
+dla `verify` jednego potoku; błędem jest `E_ROLLED_BACK` z przyczyną sprawdzenia i
+różnicą wycofanych zmian. Bez `check` sprawdzeniem jest `project.check` projektu
+każdego zmienionego pliku; przed pierwszą zmianą wykonawca planuje kroki, aby
+poznać ich cele, i kończy z `E_MISSING_PARAM`, gdy żaden projekt nie zawiera
+żadnego z nich.
+
 ## 8. Kontekst wykonania {#8-execution-context}
 
 Etap sięga do świata wyłącznie przez swój kontekst wykonania:
@@ -227,6 +236,17 @@ typ w składniku `t`:
 | `job.progress` | `id`, `percent`, `line` |
 | `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
 | `log` | `level`, `message`, `source` |
+
+Zdarzenie `progress` poleceń weryfikacji zgłasza, co zrobiła długa kontrola, aby wywołujący nie musiał ani odpytywać, ani czytać wyjścia:
+
+| `command` | `phase` | `done` i `total` | `message` (przykłady) |
+|---|---|---|---|
+| `test.run`, `test.failed` | `tests` | testy, które się zakończyły; wszystkie testy, z historii wcześniejszych przebiegów, gdy są znane | `41/118 tests · 2 failed · elapsed 12s · est. 30s` |
+| `analyze.check` | `checks` | kontrole, które się zakończyły; kontrole zaplanowane | `lint 2/4 checks · elapsed 9s · est. 24s` |
+| `analyze.format` | `formatters` | formatery, które się zakończyły; formatery zaplanowane | `prettier 1/2 formatters · elapsed 3s` |
+| `project.check` | `step` | kroki, które zakończyły się przed krokiem, który działa; kroki planu | `project.check step 2/4 build · elapsed 14s · est. 41s` |
+
+`message` zawiera liczniki, czas od początku (kontroli, dla `project.check`) oraz, gdy historia wcześniejszych przebiegów tego samego klucza zawiera przebiegi zakończone powodzeniem, szacowany łączny czas. Gdy liczniki nie są znane (framework testowy, który zapisuje raport po zakończeniu), `done` i `total` są upłyniętym i szacowanym czasem w sekundach. Program przebiegu testów lub kroku `project.check` emituje zdarzenie najwyżej raz na 2 sekundy i tylko gdy ukończony udział zmienił się o 5 procent lub więcej (gdy udział nie jest znany, gdy liczniki się zmieniły); `analyze.check`, `analyze.format` i początek kroku `project.check` emitują jedno zdarzenie dla każdej jednostki. Ten sam wiersz, ze stanem zadania na początku, jest `progress_line` rekordu `job`.
 
 Każdy uruchomiony program ma identyfikator zadania od początku, więc te same
 zdarzenia opisują program kończący się na pierwszym planie i program trwający w

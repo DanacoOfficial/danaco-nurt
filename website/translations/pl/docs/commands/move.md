@@ -34,9 +34,12 @@ każdego rekordu wejściowego.
 Każdy wpis jest przenoszony w całości: katalog wraz z zawartością, dowiązanie
 jako dowiązanie. W obrębie jednego woluminu wpis jest przemianowywany. Między
 woluminami dziennik kopiuje wpis i usuwa źródło po zakończeniu kopiowania;
-wynik zgłasza `cross_device`. Przeniesienie, które zmienia tylko wielkość liter
-w nazwie na woluminie nierozróżniającym wielkości liter, przemianowuje sam
-wpis.
+wynik zgłasza `cross_device`. Przeniesienie między woluminami deklaruje w swoim
+planie rozmiar zawartości (dla katalogu rozmiary plików pod nim), więc wolumin
+docelowy, który jej nie pomieści, odrzuca przeniesienie błędem `E_NO_SPACE`,
+zanim cokolwiek się zmieni; przeniesienie, które zastępuje wpis, nie deklaruje
+rozmiaru. Przeniesienie, które zmienia tylko wielkość liter w nazwie na
+woluminie nierozróżniającym wielkości liter, przemianowuje sam wpis.
 
 `on_conflict` rozstrzyga, co dzieje się z istniejącym plikiem lub dowiązaniem
 w miejscu docelowym: `overwrite` zastępuje go, `skip` zachowuje go i pozostawia

@@ -26,6 +26,10 @@ Format to `nurt-config/1`. Pełna lista kluczy z typami i wartościami domyślny
 
 Projekt może zawierać `.nurt.toml`.
 
+## Receptury {#recipes}
+
+Programy zapisane poleceniem `recipe` są przechowywane w dwóch plikach: `recipes.toml` w katalogu pliku użytkownika konfiguracji, dla konta, oraz `.nurt.recipes.toml` w projekcie, który jest przeznaczony do zatwierdzania razem z nim. Nazwa jest wyszukiwana najpierw w projekcie, a potem na koncie. Pliki zapisują `recipe save` i `recipe remove`, które dziennik może cofnąć, a człowiek może je czytać i edytować; format `nurt-recipes/1` jest w [specyfikacji](../../spec/recipes.md). Receptura projektu pochodzi z repozytorium i działa pod kontrolami każdego programu: `recipe show` wypisuje ją, zanim `recipe run` ją uruchomi.
+
 ## Pierwszeństwo {#precedence}
 
 Późniejsze poziomy nadpisują wcześniejsze:
@@ -52,7 +56,8 @@ Późniejsze poziomy nadpisują wcześniejsze:
 | `journal.enabled` | `NURT_JOURNAL` | `true` | dziennik zmian |
 | `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | liczba przechowywanych operacji |
 | `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | wiek przechowywanych operacji |
-| `run.timeout` | `NURT_RUN_TIMEOUT` | `"120s"` | limit czasu `run` |
+| `journal.session_idle` | brak | `"4h"` | czas bez operacji, po którym sesja się zakończyła; powyższe limity nie dotyczą sesji, która się nie zakończyła |
+| `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | limit czasu `run`; `0s` oznacza brak limitu |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | język `help`, `describe`, komunikatów błędów i uwag w wyniku (`en` lub `pl`); kody i programy nigdy nie są tłumaczone |
 | `output.color` | `NURT_COLOR` | `"auto"` | kolory dla człowieka |
 | `session.id` | `NURT_SESSION` | brak | identyfikator sesji w dzienniku |

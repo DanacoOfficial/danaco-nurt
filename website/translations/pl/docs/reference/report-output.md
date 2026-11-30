@@ -26,6 +26,7 @@ wyrenderowany tekst.
 | `diff` | `none`, `stat`, `unified` | `unified` | Postać różnic. |
 | `diff_context` | liczba całkowita | `3` | Wiersze kontekstu różnicy; ustalane przy tworzeniu fragmentów, renderer ich nie zmienia. |
 | `max_chars` | liczba całkowita | `0` | Największa liczba znaków jednego pola tekstowego; `0` oznacza brak limitu. |
+| `budget_chars` | liczba całkowita | `0` | Największa liczba znaków całego wyrenderowanego tekstu; `0` oznacza brak limitu. |
 | `fields` | lista nazw | wszystkie pola | Pola zachowane w wierszach programu odczytu. |
 | `save_to` | ścieżka bezwzględna | brak | Plik, który otrzymuje pełny wynik; raport podaje `result_file`. |
 
@@ -41,9 +42,9 @@ terminala.
 
 | Poziom | Zachowane | Usunięte |
 |---|---|---|
-| `quiet` | status, `op`, cele, podsumowanie, `notable`, `irreversible`, `error`, `result_file`, rekordy programu odczytu | zmiany, różnice, `bulk`, `timing` |
-| `normal` | wszystko z `quiet`, zmiany do `limit`, różnice do `report.diff_max_hunks` fragmentów i `report.diff_max_lines` wierszy, `bulk` | `timing` |
-| `detailed` | wszystko z `normal`, wszystkie różnice, `timing` | brak |
+| `quiet` | pierwszy wiersz (zob. Pierwszy wiersz), `notable`, `irreversible`, `error`, `result_file`, rekordy programu odczytu | zmiany, różnice, `bulk`, `timing`, `cwd` i `command` uruchomienia, wiersz `targets` |
+| `normal` | wszystko z `quiet`, zmiany do `limit`, różnice do `report.diff_max_hunks` fragmentów i `report.diff_max_lines` wierszy, `bulk`, `cwd` i `command` uruchomienia | `timing`, wiersz `targets`, testy przebiegu testowego, które przeszły |
+| `detailed` | wszystko z `normal`, wszystkie różnice, wiersz `targets`, każdy test przebiegu testowego, `timing` | brak |
 
 Liczba pominiętych zmian jest zapisywana jako wiersz `… N more changes`;
 nagłówek różnic podaje łączną liczbę fragmentów. Tryb różnic inny niż `unified`
@@ -56,9 +57,91 @@ usuwa różnice; liczby dodanych i usuniętych wierszy pozostają w zmianach.
 - Wiersze programu odczytu ponad `limit` są liczone, a nie wymieniane. Kursorem
   następnej strony jest `next_cursor`, ustawiany przez silnik. Pole
   `continuation` (`id`, `unit`, `shown`, `remaining`, `cut_lines`) nazywa
-  zachowaną resztę, a tekst odpowiedzi kończy się `more: next`; polecenie `next`
+  zachowaną resztę, a pierwszy wiersz tekstu kończy się `more: next`; polecenie `next`
   odczytuje z niego następną część.
 - Różnice są ograniczane tak, jak podano w sekcji Szczegółowość.
+
+## Pierwszy wiersz {#first-line}
+
+Każdy wynik tekstowy (`text`, `markdown` i `compact`) otwiera jeden wiersz:
+werdykt, polecenie, skutek w skrócie oraz, gdy jest coś do zrobienia, następny
+krok jako gotowy program albo opcja wywołania. Części są oddzielone ` · `.
+
+| Werdykt | Znaczenie |
+|---|---|
+| `OK` | program się zakończył; nic nie czeka na wywołującego |
+| `ERROR` | odpowiedź zawiera błąd, który nie prosi o decyzję, uruchomienie nie zakończyło się kodem 0, przebieg testów zawiódł albo się nie odbył, analiza nie przeszła albo kontrola projektu zawiodła |
+| `DECISION` | plan (`preview: true`), odmowa czekająca na zatwierdzenie (`E_CONFIRM`, `E_APPROVAL_REQUIRED`, `E_LIMIT` z `approval_required`), wybór między kandydatami (`E_AMBIGUOUS`) albo repozytorium z konfliktami do rozstrzygnięcia |
+
+Te trzy słowa nigdy nie są tłumaczone. Raport JSON ma to samo słowo w polu
+`verdict`. Wiersz niesie też to, co bloki `notable` i `irreversible` oraz liczniki
+skutku, aby żadnego z nich nie trzeba było szukać w tekście:
+
+```text
+OK replace · 2 repl · 1 file · undo 19775
+OK remove · nothing matched
+OK git.push · irreversible: remote_ref_updated
+OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
+DECISION erase · 30 000 files · confirm: "<token>"
+DECISION replace · 7 repl · 3 files · next: preview: false
+ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR run · exit_code 101 · cargo: 40 errors, 40 warnings
+ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
+```
+
+`warn:` wymienia kody notatek o ważności `warning` i `alert`, `irreversible:`
+przyczyny bloku `irreversible`, `undo <op>` numer operacji. Program odczytu
+zapisuje `matched` i `shown` oraz wywołanie, które czyta dalej (`next: cursor <c>`,
+`more: next`).
+
+To, co rozstrzyga o następnym kroku, stoi bezpośrednio pod wierszem: błąd wraz z
+jego faktami, pierwsze błędy znanego narzędzia, testy przebiegu testowego, które
+nie przeszły, z `path:line:column` i komunikatem każdego, a następnie rekordy i
+zmiany. Fakty o wywołaniu (`corrected`, `ran`, `cwd`, `command`, `pid`, rozmiary
+strumieni, `notable`, `irreversible`, `result file`, `timing`) stoją na końcu.
+Testy, które przeszły lub zostały pominięte, są w licznikach wiersza;
+szczegółowość `detailed` albo strona, która wymienia tylko część testów, pokazuje
+je wszystkie.
+
+## Ścieżki względne wobec `base` {#paths-relative-to-base}
+
+Gdy wywołanie podaje `base`, ścieżki formatu tekstowego leżące pod nim są
+zapisywane względem niego, sam katalog jako `.`, a wiersz `under <directory>`
+tabeli, której ścieżki mają wspólny katalog, nie jest zapisywany, gdy ten katalog
+leży pod `base`. Ścieżka poza `base` pozostaje bezwzględna. Postać JSON zachowuje
+ścieżki bezwzględne.
+
+## Werdykt uruchomienia {#verdict-of-a-run}
+
+Uruchomienie i zakończone zadanie, których rekord zawiera `diagnostics` (błędy
+znanego narzędzia) albo `digest`, jest zapisywane jako werdykt zamiast surowego
+wyjścia: liczniki (`cargo: 40 errors, 40 warnings`), do 10 wierszy
+`file:line:col  code  message`, wiersz `… N more errors` oraz ostatnie 5 wierszy
+wyjścia wraz z plikiem, który zawiera całe wyjście. Udane uruchomienie z `digest`
+zapisuje skrót i `full: <file>` oraz nie zapisuje wyjścia. Rekord bez tych pól jest
+zapisywany jak dotąd; `markdown` i `compact` zapisują ten sam werdykt.
+
+Przy szczegółowości `quiet` werdyktem jest sam pierwszy wiersz, dla uruchomienia z
+`full: <file>`:
+
+```text
+OK run · exit_code 0 · cargo: 0 errors, 3 warnings · full: /spool/j2-stderr.txt
+OK replace · 2 repl · 1 file · undo 19775
+```
+
+Uruchomienie, które nie zakończyło się powodzeniem, dodaje pod swoim wierszem
+pierwsze 3 błędy albo ostatnie 5 wierszy wyjścia. Przy `quiet` identyczna
+notatka jest zapisywana raz, zachowywane są co najwyżej 3 notatki jednego kodu
+(reszta jest jedną notatką `+N`), a notatka `exit_nonzero` jest pomijana dla
+uruchomienia. Nieudane `assert exit_code` na uruchomieniu zawiera te same dowody w
+`details.exec`, a `E_ROLLED_BACK` przekazuje je w `cause`.
+
+## Budżet znaków {#character-budget}
+
+`budget_chars: N` ogranicza cały wyrenderowany tekst. Dłuższy tekst jest obcinany
+po ostatnim wierszu, który się mieści, i kończy się wierszem
+`[cut to N of M chars; full: <file>; more: next]`; bez pliku z pełnym wynikiem
+wiersz radzi podnieść budżet. Format `json` nigdy nie jest obcinany.
 
 ## Skracanie pól {#field-shortening}
 
@@ -77,15 +160,16 @@ rekordy raportu nie są dotknięte.
 
 ### text {#text}
 
-Jeden blok na część raportu, w stałej kolejności: poprawki, `ran`, nagłówek,
-cele, blok programu lub zadania, rekordy, zmiany, różnice, podsumowanie masowe,
-rekordy testu, analizy i git, `notable`, `irreversible`, błąd, następny kursor,
-plik wyniku, pomiar czasu. Liczby są grupowane spacją co trzy cyfry. Rozmiary
-używają jednostek binarnych (`b`, `kib`, `mib`, `gib`, `tib`).
+Pierwszy wiersz (zob. Pierwszy wiersz), a następnie jeden blok na część raportu, w
+stałej kolejności: błąd, blok zadania, rekordy, zmiany, różnice, podsumowanie
+masowe, wyjście uruchomienia, miejsce uruchomienia, poprawki i `ran`, `targets`
+(szczegółowość `detailed`), rekordy `test`, `analysis` (szczegółowość `detailed`)
+i `git`, `notable`, `irreversible`, plik wyniku, pomiar czasu. Liczby są
+grupowane spacją co trzy cyfry. Rozmiary używają jednostek binarnych (`b`, `kib`,
+`mib`, `gib`, `tib`).
 
 ```
-op 18  replace  ok
-targets 3 files · replacements 7 · lines +7 −7 · 41.2kib → 41.3kib
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -93,19 +177,51 @@ diff (3 hunks)
     + func newName(x int) {
 notable
   ! many_per_file  /srv/app/src/c/d.go  2  many replacements in one file
-next cursor c_5d2e
 ```
 
 Wiersz `notable` zawiera kod, cel, liczbę i szczegół wpisu. Wpis bez szczegółu
 pokazuje standardowy komunikat swojego kodu.
 
-Program odczytu zapisuje nagłówek `<kind>  matched N · shown N · next cursor
-C` oraz tabelę wierszy. Tabela rekordów `operation` (`history`), `match`
+Blok poprawek składa się z wiersza `corrected: N`, jednego wiersza na poprawkę
+(`C1 L03  1:1  Remove → remove`) i wiersza `ran: <program>` z programem, który
+został uruchomiony. Poprawka, która rozwiązuje ścieżkę względną względem
+parametru wywołania `base` (reguła `L23`), jest tym, o co poprosił wywołujący: przy
+szczegółowości `normal` jej wiersz nie jest zapisywany, a `ran` nie jest
+zapisywane, gdy program nie ma innej poprawki. Rekordy i cele zmiany podają w
+każdym przypadku ścieżki bezwzględne, a drzewo jest względne wobec katalogu, który
+wskazał wywołujący. Szczegółowość `detailed` oraz formaty `json`, `compact` i
+`markdown` pokazują każdą poprawkę i `ran`.
+
+Program zmieniający, który nie podaje parametru, którego wartość domyślna decyduje
+o skutku, otrzymuje wiersz `defaulted <name>=<value>` (`defaulted mode=auto` dla
+`write` bez `mode`, `defaulted cwd=/srv/app` dla `run` bez `cwd`). Katalog oznacza
+takie parametry jako `report_default`. Wiersz jest zapisywany przy szczegółowości
+`normal` i `detailed`, nie przy `quiet`, i nigdy dla programu, który tylko czyta.
+Raport JSON wymienia je w `defaulted` jako obiekty z `command`, `param` i `value`.
+
+Program odczytu zapisuje pierwszy wiersz `OK <kind> · matched N · shown N ·
+next: cursor C` oraz tabelę wierszy. Tabela rekordów `operation` (`history`), `match`
 (`search`) i `response` (`http.request`) zawiera wyłącznie kolumny podstawowe;
 szczegółowość `detailed` lub opcja `fields` pokazuje pozostałe, a postać JSON
-zawsze zawiera wszystkie pola. Nieudany program bez numeru operacji zaczyna się
-od wiersza `error <code>`. Raport ze statusem `ok` i błędem (niepowodzenie po
-skutku) zapisuje najpierw skutek, a po nim blok błędu z wierszem `effect applied`.
+zawsze zawiera wszystkie pola. Tabela `content` (`read` kilku plików) ma kolumny
+`path`, `text`, `lines` i `size`, tabela `line` (`lines`) kolumny `path`, `no` i
+`text`, a tabela `item` (klucz dokumentu) kolumny `path`, `key`, `value`,
+`value_type` i `line`, według tej samej reguły. Jeden rekord `content` z tekstem
+(`read` jednego pliku) jest zapisywany jako wiersze tego tekstu, bez tabeli:
+po zawartości, która nie kończy się zakończeniem wiersza, następuje wiersz `[no
+line ending at the end]`, zawartość bez znaków jest wierszem `[empty]`, a wiersz
+`path  <path>` stoi nad zawartością, gdy źródłem programu nie jest `read`. Ścieżka,
+którą wspólnie mają wszystkie wiersze, jest zapisywana raz nad tabelą jako `path
+<path>`. Kolumny są wyrównywane do 32 znaków szerokości; dłuższa komórka jest
+zapisywana w całości. Jeden rekord z więcej niż ośmioma polami do pokazania, taki
+jak wynik `info` dla jednego pliku, jest zapisywany jako jeden wiersz na pole,
+`<name>  <value>`, aby pierwsza część skróconej odpowiedzi zawierała wartości, a
+nie wiersz nazw. Wynik będący jedną wartością tekstową, taki jak odpowiedź
+`help`, jest zapisywany jako wiersze tego tekstu. Nieudany program zapisuje pod swoim pierwszym wierszem
+wiersz `error <code>` z komunikatem i faktami błędu; poprawka lub następny krok,
+które podaje pierwszy wiersz, nie są powtarzane. Raport ze statusem `ok` i błędem
+(niepowodzenie po skutku) zapisuje blok błędu z wierszem `effect applied` pod
+pierwszym wierszem, a skutek po nim.
 
 Wiersz `result file <path>` pojawia się, gdy wynik został zapisany do pliku.
 
@@ -125,15 +241,16 @@ dla tego formatu, ponieważ wynikiem jest sam raport.
 
 ### markdown {#markdown}
 
-Nagłówki, tabele z kreskami pionowymi i bloki ogrodzone dla różnic i drzew.
-Części są te same co w formacie `text`. Plik wyniku jest zapisywany jako
+Pierwszy wiersz formatu `text`, a następnie tabele z kreskami pionowymi i bloki
+ogrodzone dla różnic i drzew. Części są te same co w formacie `text`. Plik wyniku
+jest zapisywany jako
 ``result file `<path>` ``.
 
 ### compact {#compact}
 
-Jeden rekord na wiersz, bez nagłówków. Pierwszy wiersz to
-`report kind=<kind> status=<status>` z `op` i `ran`, gdy są obecne. Kolejne
-wiersze zaczynają się od nazwy części: `correction`, `targets`, `summary`,
+Jeden rekord na wiersz, bez nagłówków. Pierwszy wiersz jest wierszem werdyktu
+formatu `text`; drugi to `report kind=<kind> status=<status>` z `op` i `ran`, gdy
+są obecne. Kolejne wiersze zaczynają się od nazwy części: `correction`, `targets`, `summary`,
 wiersz zmiany, `diff <path>:<line> <text>`, `bulk`, `notable`, `irreversible`,
 `error`, `next cursor=<cursor>`, `result file=<path>`, `timing`. Wartość jest
 zapisywana jako `key=value`; wartość pusta lub zawierająca spację, cudzysłów

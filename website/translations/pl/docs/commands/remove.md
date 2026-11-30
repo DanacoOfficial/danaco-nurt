@@ -21,6 +21,8 @@ entry|registry_value|line|match|item|node|job |> remove [name: value]...
 
 `remove` usuwa pliki, dowiązania symboliczne, punkty połączenia i katalogi podane przez ścieżkę lub rekordy `entry`. Katalog jest usuwany wraz z całą zawartością jako jeden cel, bez osobnego potwierdzenia. Dowiązanie jest usuwane jako dowiązanie; jego cel pozostaje. Ścieżka wewnątrz innej usuwanej ścieżki jest usuwana jeden raz, wraz z obejmującym ją katalogiem.
 
+W odróżnieniu od kosza systemu `remove` niczego nie przenosi do katalogu kosza, który użytkownik przegląda: zachowuje usuniętą zawartość w dzienniku pod numerem operacji `op` wyniku, a `undo <op>` ją przywraca.
+
 W ścieżce zapisanej w programie `..` występujące po dowiązaniu symbolicznym jest odrzucane błędem `E_INVALID_VALUE` z poprawką w postaci ścieżki bez `..`: system kontynuowałby od celu dowiązania, a język od katalogu, który je zawiera, a `remove` nie może usunąć innego wpisu niż zapisany. Ta sama reguła obowiązuje dla `move`, miejsca docelowego `copy`, `write`, `edit`, `insert`, `create`, `replace`, `attributes`, `convert` i `compress`; polecenia, które tylko czytają, zachowują leksykalne znaczenie `..`.
 
 `on_missing` rozstrzyga, co dzieje się ze ścieżką, która nie istnieje: `skip` liczy ją jako `missing` i kontynuuje, `error` kończy się błędem `E_NOT_FOUND` przed jakąkolwiek zmianą. Rekord `entry` z `exists: false`, taki jaki tworzy `info`, jest brakującą ścieżką.
@@ -28,6 +30,8 @@ W ścieżce zapisanej w programie `..` występujące po dowiązaniu symbolicznym
 Rekordy `line`, takie jak tworzą `lines` i `read`, usuwają całe wiersze wraz z ich zakończeniami wierszy; rekordy `match`, takie jak tworzy `search`, usuwają dopasowany tekst w jego wierszu i kolumnie. Wszystkie wiersze i dopasowania jednego pliku są usuwane jednym zapisem, który zachowuje kodowanie, znacznik kolejności bajtów i zakończenia wierszy pliku. Pliku nie można usunąć i edytować w tym samym wywołaniu. Rekordy `item`, `node` i `job` są usuwane przez etapy poleceń dokumentów, składni i zadań.
 
 `check_references: true` przeszukuje pliki poniżej katalogu bazowego lub poniżej katalogu pierwszej usuwanej ścieżki w poszukiwaniu wystąpień całych słów usuniętych nazw oraz nazw bez ostatniego rozszerzenia i zgłasza je jako `references_left` z maksymalnie 20 lokalizacjami. Ukryte wpisy, kontrola wersji, katalogi zależności, kompilacji i pamięci podręcznej, pliki binarne oraz pliki większe niż 1 MiB nie są przeszukiwane.
+
+`remove` zachowuje w dzienniku każdy usunięty wpis, więc `undo` go przywraca, ale zachowana kopia zajmuje miejsce na dysku, a bardzo duże usunięcie jest powolne. Aby od razu zwolnić miejsce na dysku, niczego nie zachowując, użyj `erase`, które usuwa pliki i drzewa katalogów trwale, po podglądzie i tokenie potwierdzenia. `remove` się nie zmienia.
 
 Rekord z `etag` musi nadal mieć ten znacznik jednostki; zmieniony wpis lub plik kończy się błędem `E_STALE` przed jakąkolwiek zmianą. Gdy nic nie zostanie usunięte, wynik zgłasza `nothing_matched`.
 
@@ -105,4 +109,4 @@ lines "/home/user/notes.txt" 2..3 |> remove
 
 ## Powiązane {#related}
 
-`move`, `rename`, `copy`, `lines`, `search`, `find`, `undo`.
+`erase`, `move`, `rename`, `copy`, `lines`, `search`, `find`, `undo`.
