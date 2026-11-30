@@ -61,6 +61,7 @@ public sealed class WireFormatTests
             Diff = DiffMode.Stat,
             DiffContext = 1,
             MaxChars = 200,
+            BudgetChars = 900,
             SaveTo = "/home/user/result.json",
             Timeout = TimeSpan.FromMinutes(2),
             Session = "run-1",
@@ -79,6 +80,7 @@ public sealed class WireFormatTests
         Assert.AreEqual("stat", sent.GetProperty("diff").GetString());
         Assert.AreEqual(1, sent.GetProperty("diff_context").GetInt32());
         Assert.AreEqual(200, sent.GetProperty("max_chars").GetInt32());
+        Assert.AreEqual(900, sent.GetProperty("budget_chars").GetInt32());
         Assert.AreEqual("/home/user/result.json", sent.GetProperty("save_to").GetString());
         Assert.AreEqual("120000ms", sent.GetProperty("timeout").GetString());
         Assert.AreEqual("run-1", sent.GetProperty("session").GetString());
