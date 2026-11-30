@@ -123,7 +123,11 @@ fn format_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep) -> StepResul
         Ok(found) => {
             let mut passed = StepResult::passed(&step.name);
             if !found.files.is_empty() {
-                passed.detail = Some(format!("{} formatted", count_of(found.files.len(), "file")));
+                passed.detail = Some(format!(
+                    "{} formatted: {}",
+                    count_of(found.files.len(), "file"),
+                    names_of(&found.files)
+                ));
             }
             passed
         }
@@ -131,6 +135,23 @@ fn format_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep) -> StepResul
     };
     result.duration_ms = elapsed_ms(ctx, started);
     result
+}
+
+/// Files that a step names in its detail.
+const NAMED_FILES: usize = 5;
+
+/// The first files, comma separated, and `…` when there are more.
+fn names_of(files: &[String]) -> String {
+    let mut text = files
+        .iter()
+        .take(NAMED_FILES)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    if files.len() > NAMED_FILES {
+        text.push_str(", \u{2026}");
+    }
+    text
 }
 
 fn count_of(count: usize, noun: &str) -> String {
