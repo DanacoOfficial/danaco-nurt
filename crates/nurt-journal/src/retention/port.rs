@@ -148,6 +148,19 @@ pub(crate) trait RetentionStore {
     /// Returns `E_IO` when the journal directory cannot be read.
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>>;
 
+    /// Entry parts of a volume as an expiry review needs them. A review
+    /// expires only the entries of the account, so the state of an entry made
+    /// by another account need not be read: it counts as committed, which is
+    /// enough for the bytes it holds. The default implementation returns
+    /// [`RetentionStore::entries`].
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when the journal directory cannot be read.
+    fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
+        self.entries(volume)
+    }
+
     /// Identifier of the account that runs the retention call, compared with
     /// `EntryFacts::account`; `None` when the store does not tell, and then
     /// every entry counts as the account's own.
@@ -213,6 +226,18 @@ pub(crate) trait RetentionStore {
     ///
     /// Returns `E_IO` when the file exists and cannot be read.
     fn read_file(&self, area: Area<'_>, name: &str) -> Result<Option<Vec<u8>>>;
+
+    /// Length in bytes of a file; `None` when it does not exist. The default
+    /// implementation reads the file.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when the file exists and cannot be inspected.
+    fn file_len(&self, area: Area<'_>, name: &str) -> Result<Option<u64>> {
+        Ok(self
+            .read_file(area, name)?
+            .map(|content| u64::try_from(content.len()).unwrap_or(u64::MAX)))
+    }
 
     /// Replaces a file atomically and durably, creating its directory.
     ///

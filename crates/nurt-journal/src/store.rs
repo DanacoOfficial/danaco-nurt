@@ -6,7 +6,7 @@
 // Responsibility:   Journal store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-30
+// Version:          0.1.3, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store: construction, shared context and services.
@@ -274,6 +274,10 @@ pub(crate) struct Settings {
     /// Provider schemes whose values are repository references and index
     /// (preserve mode `ref`); every other provider uses `value`.
     pub(crate) reference_schemes: Vec<ProviderScheme>,
+    /// Time during which the expiry review of [`JournalStore::recover`] is
+    /// skipped after a review (see [`JournalBuilder::review_interval`]); zero
+    /// reviews at every call.
+    pub(crate) review_interval: Duration,
 }
 
 /// Context shared by all modules of the journal store.
@@ -411,6 +415,7 @@ impl JournalBuilder {
                     overwrite: OverwriteStrategy::default(),
                     lock_timeout: DEFAULT_LOCK_TIMEOUT,
                     reference_schemes: Vec::new(),
+                    review_interval: Duration::ZERO,
                 },
                 space: None,
                 startup: OnceLock::new(),
@@ -437,6 +442,22 @@ impl JournalBuilder {
     #[must_use]
     pub fn lock_timeout(mut self, timeout: Duration) -> Self {
         self.ctx.settings.lock_timeout = timeout;
+        self
+    }
+
+    /// Sets the time during which [`JournalStore::recover`] does not repeat
+    /// the expiry review after a review ended. The review reads every entry of
+    /// every journal volume, so a program that starts often sets an interval
+    /// to avoid its cost at every start.
+    ///
+    /// The review is repeated earlier when the boot changed, when the account
+    /// made an operation, when the retention settings changed or when the
+    /// record of the last review is missing or unreadable. The default is
+    /// zero: the review runs at every call. The space service, `sweep`,
+    /// `purge` and `limits` do not consult the interval.
+    #[must_use]
+    pub fn review_interval(mut self, interval: Duration) -> Self {
+        self.ctx.settings.review_interval = interval;
         self
     }
 
@@ -605,8 +626,9 @@ impl JournalStore for Journal {
     /// Recovery runs first and reads only entries that are not terminal;
     /// `elapsed_ms` covers recovery alone. The expiry pass runs after it as a
     /// separate step, reads every entry and lists the entries it expired in
-    /// `expired`. The first call of the process also serves as the recovery
-    /// before the first transaction.
+    /// `expired`; within the review interval of the builder after a review it
+    /// reads nothing and `expired` is empty. The first call of the process
+    /// also serves as the recovery before the first transaction.
     ///
     /// # Errors
     ///
@@ -620,7 +642,7 @@ impl JournalStore for Journal {
         // the first transaction.
         let _ = self.ctx.startup.set(recovered.clone());
         let mut report = recovered?;
-        let swept = retention::expiry::sweep(&self.ctx).map_err(|error| {
+        let swept = retention::expiry::sweep_if_due(&self.ctx).map_err(|error| {
             error.with_detail(
                 "recovered",
                 serde_json::to_value(&report).unwrap_or_default(),
@@ -2154,6 +2176,7 @@ pub(crate) mod test_support {
                     overwrite: nurt_contracts::config::OverwriteStrategy::Exchange,
                     lock_timeout: Duration::from_millis(200),
                     reference_schemes: vec![ProviderScheme("gitref".to_owned())],
+                    review_interval: Duration::ZERO,
                 },
                 space: None,
                 startup: OnceLock::new(),

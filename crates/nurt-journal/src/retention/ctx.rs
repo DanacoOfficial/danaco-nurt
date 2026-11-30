@@ -145,6 +145,102 @@ impl CtxStore<'_> {
         }
     }
 
+    /// State of an entry and whether it was rolled back before its commit;
+    /// `None` for an entry whose state file is gone.
+    fn entry_state(
+        &self,
+        entry: &EntryLayout,
+        op: OpId,
+        commits: &Commits<'_>,
+    ) -> Result<Option<(EntryState, bool)>> {
+        match manifest::read_state(self.fs(), &entry.state()?) {
+            Ok(record) => Ok(Some((record.state, commits.rolled_back(op, &record)))),
+            Err(ReadError::Format(_)) => Ok(Some((EntryState::Corrupt, false))),
+            Err(error) => read_error(error).map_or(Ok(None), Err),
+        }
+    }
+
+    /// Entry parts of a volume. With `review` the state file of an entry made
+    /// by another account is not read: the review does not expire such an
+    /// entry and counts its bytes as held whatever its state is, so the entry
+    /// is taken as committed.
+    fn collect_entries(&self, volume: &AbsPath, review: bool) -> Result<Vec<EntryFacts>> {
+        let layout = self.journal(volume)?;
+        let now = self.0.clock.stamp();
+        let age = self.age_state()?;
+        let (pins, pins_damaged) = self.pins(&layout)?;
+        let fs = self.fs();
+        let account = self.0.state.account_id();
+        let commits = Commits::new(self.0);
+        let mut entries = Vec::new();
+        let ops_dir = layout.ops_dir()?;
+        for op in layout::entries(fs, &layout)? {
+            let entry = EntryLayout::new(ops_dir.join_name(&layout::entry_name(op))?);
+            // The manifest is read first: an entry directory without a usable
+            // manifest is skipped, so its state file is never opened.
+            let manifest = match manifest::read_manifest(fs, &entry.manifest()?) {
+                Ok(manifest) => manifest,
+                Err(error) => match read_error(error) {
+                    Some(error) => return Err(error),
+                    None => continue,
+                },
+            };
+            let foreign = manifest
+                .account
+                .as_deref()
+                .is_some_and(|owner| owner != account);
+            let state = if review && foreign {
+                Some((EntryState::Committed, false))
+            } else {
+                self.entry_state(&entry, op, &commits)?
+            };
+            let Some((state, rolled_back)) = state else {
+                continue;
+            };
+            let part = PartState {
+                volume,
+                op,
+                state,
+                reason: None,
+                pinned: pins_damaged || pins.is_pinned(op, now.wall),
+                rolled_back,
+            };
+            entries.push(facts_of(
+                &part,
+                &manifest,
+                basis_of(&manifest.time_basis, &age, &now),
+            ));
+        }
+        for op in self.reaped_ops(&layout)? {
+            let entry = layout.reaped(op)?;
+            let rolled_back = manifest::read_state(fs, &entry.state()?)
+                .is_ok_and(|record| commits.rolled_back(op, &record));
+            let part = PartState {
+                volume,
+                op,
+                state: EntryState::Expiring,
+                reason: self.reason(&entry)?,
+                pinned: false,
+                rolled_back,
+            };
+            match manifest::read_manifest(fs, &entry.manifest()?) {
+                Ok(manifest) => {
+                    let basis = basis_of(&manifest.time_basis, &age, &now);
+                    entries.push(facts_of(&part, &manifest, basis));
+                }
+                Err(error) => {
+                    if let Some(error) = read_error(error) {
+                        return Err(error);
+                    }
+                    if let Some(tombstone) = tomb::read(self, volume, op)? {
+                        entries.push(facts_of_tombstone(&part, &tombstone, &now));
+                    }
+                }
+            }
+        }
+        Ok(entries)
+    }
+
     fn reaped_ops(&self, layout: &JournalLayout) -> Result<Vec<OpId>> {
         let mut ops: Vec<OpId> = list_names(self.fs(), &layout.reap_dir()?)?
             .iter()
@@ -431,75 +527,22 @@ impl RetentionStore for CtxStore<'_> {
     }
 
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
-        let layout = self.journal(volume)?;
-        let now = self.0.clock.stamp();
-        let age = self.age_state()?;
-        let (pins, pins_damaged) = self.pins(&layout)?;
-        let fs = self.fs();
-        let commits = Commits::new(self.0);
-        let mut entries = Vec::new();
-        let ops_dir = layout.ops_dir()?;
-        for op in layout::entries(fs, &layout)? {
-            let entry = EntryLayout::new(ops_dir.join_name(&layout::entry_name(op))?);
-            // The manifest is read first: an entry directory without a usable
-            // manifest is skipped, so its state file is never opened.
-            let manifest = match manifest::read_manifest(fs, &entry.manifest()?) {
-                Ok(manifest) => manifest,
-                Err(error) => match read_error(error) {
-                    Some(error) => return Err(error),
-                    None => continue,
-                },
-            };
-            let (state, rolled_back) = match manifest::read_state(fs, &entry.state()?) {
-                Ok(record) => (record.state, commits.rolled_back(op, &record)),
-                Err(ReadError::Format(_)) => (EntryState::Corrupt, false),
-                Err(error) => match read_error(error) {
-                    Some(error) => return Err(error),
-                    None => continue,
-                },
-            };
-            let part = PartState {
-                volume,
-                op,
-                state,
-                reason: None,
-                pinned: pins_damaged || pins.is_pinned(op, now.wall),
-                rolled_back,
-            };
-            entries.push(facts_of(
-                &part,
-                &manifest,
-                basis_of(&manifest.time_basis, &age, &now),
-            ));
+        self.collect_entries(volume, false)
+    }
+
+    fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
+        self.collect_entries(volume, true)
+    }
+
+    fn file_len(&self, area: Area<'_>, name: &str) -> Result<Option<u64>> {
+        match self
+            .fs()
+            .metadata(&self.path(area, name)?, Follow::NoFollow)
+        {
+            Ok(meta) => Ok(Some(meta.size)),
+            Err(error) if error.kind == FsErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
         }
-        for op in self.reaped_ops(&layout)? {
-            let entry = layout.reaped(op)?;
-            let rolled_back = manifest::read_state(fs, &entry.state()?)
-                .is_ok_and(|record| commits.rolled_back(op, &record));
-            let part = PartState {
-                volume,
-                op,
-                state: EntryState::Expiring,
-                reason: self.reason(&entry)?,
-                pinned: false,
-                rolled_back,
-            };
-            match manifest::read_manifest(fs, &entry.manifest()?) {
-                Ok(manifest) => {
-                    let basis = basis_of(&manifest.time_basis, &age, &now);
-                    entries.push(facts_of(&part, &manifest, basis));
-                }
-                Err(error) => {
-                    if let Some(error) = read_error(error) {
-                        return Err(error);
-                    }
-                    if let Some(tombstone) = tomb::read(self, volume, op)? {
-                        entries.push(facts_of_tombstone(&part, &tombstone, &now));
-                    }
-                }
-            }
-        }
-        Ok(entries)
     }
 
     fn steps(&self) -> Result<Vec<StepMark>> {
@@ -907,6 +950,7 @@ mod tests {
                     overwrite: OverwriteStrategy::default(),
                     lock_timeout: LOCK_TIMEOUT,
                     reference_schemes: Vec::new(),
+                    review_interval: std::time::Duration::ZERO,
                 },
                 space: None,
                 startup: OnceLock::new(),
@@ -917,6 +961,12 @@ mod tests {
         /// Commits entry `op` with one part of the given logical size per
         /// volume and appends its row to the operation index.
         fn commit(&self, op: u64, parts: &[(&str, u64)]) {
+            self.commit_by(op, parts, None);
+        }
+
+        /// As [`Env::commit`], for an entry made by `account`; the index of
+        /// the account under test has no row for the entry of another one.
+        fn commit_by(&self, op: u64, parts: &[(&str, u64)], account: Option<&str>) {
             let stamp = self.clock.stamp();
             for (volume, bytes) in parts {
                 let entry = journal_of(volume).entry(OpId(op)).unwrap();
@@ -929,7 +979,7 @@ mod tests {
                     time_basis: stamp.clone(),
                     kind: OpKind::command("write"),
                     session: None,
-                    account: None,
+                    account: account.map(str::to_owned),
                     ast_hash: ContentHash([0; 32]),
                     ast: serde_json::Value::Null,
                     corrections: Vec::new(),
@@ -957,6 +1007,9 @@ mod tests {
                         &StateRecord::new(EntryState::Committed).encode(),
                     )
                     .unwrap();
+            }
+            if account.is_some_and(|owner| owner != STATE_DIR) {
+                return;
             }
             let row = IndexRow {
                 op: OpId(op),
@@ -1021,6 +1074,67 @@ mod tests {
         fn volume(&self, path: &str) -> VolumeInfo {
             self.fs.volume(&mount(path)).unwrap()
         }
+    }
+
+    /// Account that shares the journal of `HOME` with the one under test.
+    const OTHER_ACCOUNT: &str = "/home/other/.local/state/nurt";
+
+    fn states(facts: &[EntryFacts]) -> Vec<(u64, EntryState)> {
+        facts.iter().map(|part| (part.op.0, part.state)).collect()
+    }
+
+    #[test]
+    fn a_review_does_not_read_the_state_of_an_entry_of_another_account() {
+        let env = Env::new(json!({}));
+        env.commit_by(1, &[(HOME, MIB)], Some(OTHER_ACCOUNT));
+        env.commit_by(2, &[(HOME, MIB)], Some(STATE_DIR));
+        env.commit_by(3, &[(HOME, MIB)], None);
+        for op in 1..=3 {
+            env.corrupt_state(HOME, op);
+        }
+        let ctx = env.ctx();
+        let store = CtxStore(&ctx);
+        let full = store.entries(&mount(HOME)).unwrap();
+        let review = store.review_entries(&mount(HOME)).unwrap();
+        assert_eq!(
+            states(&full),
+            [
+                (1, EntryState::Corrupt),
+                (2, EntryState::Corrupt),
+                (3, EntryState::Corrupt)
+            ]
+        );
+        assert_eq!(
+            states(&review),
+            [
+                (1, EntryState::Committed),
+                (2, EntryState::Corrupt),
+                (3, EntryState::Corrupt)
+            ],
+            "only the state of the entry of the other account is not read"
+        );
+        assert_eq!(review[0].bytes_held, full[0].bytes_held);
+        assert_eq!(review[0].account.as_deref(), Some(OTHER_ACCOUNT));
+    }
+
+    #[test]
+    fn a_review_expires_only_own_entries_and_counts_the_bytes_of_the_others() {
+        let env = Env::new(json!({ "max_size": "4mib" }));
+        for op in 1..=3 {
+            env.commit_by(op, &[(HOME, MIB)], Some(OTHER_ACCOUNT));
+        }
+        for op in 4..=6 {
+            env.commit_by(op, &[(HOME, MIB)], Some(STATE_DIR));
+        }
+        let report = sweep(&env.ctx()).unwrap();
+        assert_eq!(
+            report.expired,
+            [
+                expired(4, ExpiryReason::Size),
+                expired(5, ExpiryReason::Size)
+            ]
+        );
+        assert_eq!(env.live(HOME), [1, 2, 3, 6]);
     }
 
     #[test]
