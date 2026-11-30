@@ -521,7 +521,7 @@ impl CodeEdit {
 /// `before`; every error of `before` is the counterpart of one error only.
 fn added(before: &[SyntaxIssue], after: Vec<SyntaxIssue>) -> Vec<SyntaxIssue> {
     let is_error = |issue: &SyntaxIssue| matches!(issue.severity, IssueSeverity::Error);
-    let mut known: Vec<&SyntaxIssue> = before.iter().filter(|issue| is_error(*issue)).collect();
+    let mut known: Vec<&SyntaxIssue> = before.iter().filter(|issue| is_error(issue)).collect();
     let mut new = Vec::new();
     for issue in after.into_iter().filter(|issue| is_error(issue)) {
         let counterpart = known
