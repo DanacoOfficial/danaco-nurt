@@ -69,7 +69,13 @@ const SIGNATURES: &[(&str, &[Param])] = &[
             ("if_match", "text", None, false, CONDITION),
         ],
     ),
-    ("verify", &[("check", "pipeline", None, true, None)]),
+    (
+        "verify",
+        &[
+            ("check", "pipeline", None, false, None),
+            ("allow_incomplete", "bool", Some("false"), false, None),
+        ],
+    ),
     (
         "group",
         &[

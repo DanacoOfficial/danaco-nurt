@@ -152,6 +152,16 @@ on the records of the effect. They never change the world. A failed `assert`
 in step 5a reports `E_ASSERT` with step `5a` next to the full effect report;
 the effect is not rolled back. Only `verify` (step 6) rolls back.
 
+A `verify` that ends a `steps` block or a script is the step 6 of the whole
+block. The executor commits the one entry of the block, runs the check on its
+effect and, when the check fails, rolls the committed entry back from the
+journal exactly as it does for the `verify` of one pipeline; the error is
+`E_ROLLED_BACK` with the cause of the check and the difference of the changes
+that were rolled back. Without a `check` the check is `project.check` of the
+project of every changed file; before the first change the executor plans the
+steps to learn their targets and ends with `E_MISSING_PARAM` when no project
+holds any of them.
+
 ## 8. Execution context
 
 A stage reaches the world only through its execution context:
