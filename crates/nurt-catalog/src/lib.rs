@@ -31,7 +31,7 @@
 //! let registry = Registry::load_embedded()?;
 //! let remove = registry.command("remove").expect("remove is a core command");
 //! assert_eq!(remove.effect, EffectKind::Local);
-//! assert_eq!(registry.commands().count(), 178);
+//! assert_eq!(registry.commands().count(), 179);
 //! # Ok::<(), nurt_contracts::error::Error>(())
 //! ```
 
