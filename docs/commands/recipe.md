@@ -183,7 +183,9 @@ recipe remove "disk-use" scope: account
 | `E_UNSUPPORTED` | `run` stands in a larger program. | Make the call the whole program. |
 | `E_FORMAT` | A recipe file is not valid; the message names the file. | Correct the file or restore it with `undo`. |
 | `E_CONFIG` | The engine has no configuration directory of the account. | Save in the project with `scope: project`. |
-| `E_UNKNOWN_PARAM`, `E_MISSING_PARAM`, `E_TYPE` | `with` does not fit the `params` declaration of the program; the error lists the declaration. | Give the declared names and types. |
+| `E_UNKNOWN_PARAM` | `with` names a parameter that the `params` declaration of the program does not have; the error lists the declaration. | Give the declared names. |
+| `E_MISSING_PARAM` | `with` leaves out a parameter that the `params` declaration gives no default; the error lists the declaration. | Give every parameter without a default. |
+| `E_TYPE` | A value of `with` does not have the type of its parameter in the `params` declaration. | Give a value of the declared type. |
 | `E_SYNTAX`, `E_UNKNOWN_COMMAND` and the other binding errors | The program of the recipe does not bind; the message names the recipe and its file. | Correct the program and save it with `mode: overwrite`. |
 
 ## Related

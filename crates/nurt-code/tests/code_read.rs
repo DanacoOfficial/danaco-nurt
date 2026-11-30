@@ -183,7 +183,7 @@ fn every_definition_of_an_ambiguous_name_is_read() {
 #[test]
 fn a_single_request_lists_the_candidates_without_an_error() {
     let workspace = project();
-    let mut all = vec![
+    let all = vec![
         ("path", path_value(&workspace.path("src/stack.py"))),
         ("symbol", text("push")),
         ("single", Value::Bool(true)),

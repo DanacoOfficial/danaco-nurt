@@ -25,11 +25,9 @@
 
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::bound::{
-    BoundArg, BoundExpr, BoundHead, BoundPipeline, BoundStage, Phase,
-};
+use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, BoundStage, Phase};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, Fs, Follow};
+use nurt_contracts::fs::{AbsPath, Follow, Fs};
 use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::record::Change;
 use nurt_contracts::stage::{Demand, ExecStep, StageFrame};
@@ -92,9 +90,10 @@ fn check_of(verify: &BoundStage) -> Check<'_> {
 }
 
 fn allows_incomplete(verify: &BoundStage) -> bool {
-    verify.args.iter().any(|arg| {
-        arg.name == ALLOW_INCOMPLETE && matches!(arg.value, BoundExpr::Bool { v: true })
-    })
+    verify
+        .args
+        .iter()
+        .any(|arg| arg.name == ALLOW_INCOMPLETE && matches!(arg.value, BoundExpr::Bool { v: true }))
 }
 
 /// Paths that the changes touched: the target of every change, and the
@@ -223,7 +222,9 @@ struct Verdict {
 }
 
 fn judge(dir: &Path, records: &[Record]) -> Verdict {
-    let run = records.iter().find(|record| record.kind == RecordKind::CheckRun);
+    let run = records
+        .iter()
+        .find(|record| record.kind == RecordKind::CheckRun);
     let steps: Vec<&Record> = records
         .iter()
         .filter(|record| record.kind == RecordKind::CheckStep)
@@ -271,22 +272,16 @@ fn judge(dir: &Path, records: &[Record]) -> Verdict {
 }
 
 fn has_failure(steps: &[&Record]) -> bool {
-    steps.iter().any(|step| {
-        matches!(
-            text_of(step, "status").as_deref(),
-            Some("failed" | "error")
-        )
-    })
+    steps
+        .iter()
+        .any(|step| matches!(text_of(step, "status").as_deref(), Some("failed" | "error")))
 }
 
 /// The error of the first step that failed or ended in an error.
 fn failure_of(dir: &Path, run: Option<&Record>, steps: &[&Record]) -> Option<Error> {
-    let step = steps.iter().find(|step| {
-        matches!(
-            text_of(step, "status").as_deref(),
-            Some("failed" | "error")
-        )
-    })?;
+    let step = steps
+        .iter()
+        .find(|step| matches!(text_of(step, "status").as_deref(), Some("failed" | "error")))?;
     let name = text_of(step, "name").unwrap_or_default();
     let detail = text_of(step, "detail");
     let reason = text_of(step, "reason");
@@ -338,7 +333,9 @@ fn incomplete_error(verdicts: &[(PathBuf, Verdict)]) -> Option<Error> {
     if lines.is_empty() {
         return None;
     }
-    let hint = verdicts.iter().find_map(|(_, verdict)| verdict.hint.clone());
+    let hint = verdicts
+        .iter()
+        .find_map(|(_, verdict)| verdict.hint.clone());
     let mut message = format!(
         "the project check did not run completely: {}",
         lines.join("; ")
@@ -542,8 +539,14 @@ impl<'e> Execution<'e> {
         op: Option<i64>,
     ) -> Record {
         let mut record = Record::new(RecordKind::Map)
-            .with("steps", Value::Int(i64::try_from(steps).unwrap_or(i64::MAX)))
-            .with("files", Value::Int(i64::try_from(files).unwrap_or(i64::MAX)))
+            .with(
+                "steps",
+                Value::Int(i64::try_from(steps).unwrap_or(i64::MAX)),
+            )
+            .with(
+                "files",
+                Value::Int(i64::try_from(files).unwrap_or(i64::MAX)),
+            )
             .with(
                 "changes",
                 Value::Int(i64::try_from(changes).unwrap_or(i64::MAX)),
@@ -656,7 +659,7 @@ impl<'e> Execution<'e> {
             Check::Pipeline(pipeline) => {
                 let input = super::verify_input(&ResultData::default(), report);
                 let output = runner.run(pipeline, input.into_input(), &ctx)?;
-                ResultData::collect(output, max)?;
+                ResultData::collect(output.into(), max)?;
                 Ok("check pipeline passed".to_owned())
             }
             Check::Project => {
@@ -664,12 +667,9 @@ impl<'e> Execution<'e> {
                 let mut verdicts: Vec<(PathBuf, Verdict)> = Vec::new();
                 for dir in dirs {
                     let pipeline = project_check(&dir);
-                    let output = runner.run(
-                        &pipeline,
-                        nurt_contracts::stage::StageInput::none(),
-                        &ctx,
-                    )?;
-                    let data = ResultData::collect(output, max)?;
+                    let output =
+                        runner.run(&pipeline, nurt_contracts::stage::StageInput::none(), &ctx)?;
+                    let data = ResultData::collect(output.into(), max)?;
                     let mut verdict = judge(&dir, &data.records);
                     if let Some(error) = verdict.failure.take() {
                         return Err(error);
@@ -771,7 +771,11 @@ mod tests {
 
     #[test]
     fn the_project_is_the_nearest_directory_with_a_project_file() {
-        let vfs = vfs_with(&["/work/Cargo.toml", "/work/inner/go.mod", "/work/inner/src/a.go"]);
+        let vfs = vfs_with(&[
+            "/work/Cargo.toml",
+            "/work/inner/go.mod",
+            "/work/inner/src/a.go",
+        ]);
         let outer = project_of(&vfs, Path::new("/work/src/lib.rs"));
         assert_eq!(outer, Some(PathBuf::from("/work")));
         let inner = project_of(&vfs, Path::new("/work/inner/src/a.go"));
@@ -824,22 +828,34 @@ mod tests {
             .with("detail", Value::Text("3 errors".to_owned()))
             .with(
                 "first",
-                Value::List(vec![Value::Text("src/a.rs:12:5  E0308  mismatched types".to_owned())]),
+                Value::List(vec![Value::Text(
+                    "src/a.rs:12:5  E0308  mismatched types".to_owned(),
+                )]),
             );
         let records = vec![
-            run("cargo").with("rerun", Value::Text("project.check steps: [build]".to_owned())),
+            run("cargo").with(
+                "rerun",
+                Value::Text("project.check steps: [build]".to_owned()),
+            ),
             failed,
             skipped("lint", "after_failure"),
         ];
         let verdict = judge(Path::new("/p"), &records);
         let error = verdict.failure.expect("the build failed");
         assert_eq!(error.code(), ErrorCode::Assert);
-        assert!(error.message.contains("failed at build: 3 errors"), "{}", error.message);
+        assert!(
+            error.message.contains("failed at build: 3 errors"),
+            "{}",
+            error.message
+        );
         assert_eq!(error.fix, ["project.check steps: [build]"]);
         let check = &error.details["check"];
         assert_eq!(check["status"], "failed");
         assert_eq!(check["failed_step"], "build");
-        assert_eq!(check["diagnostics"][0], "src/a.rs:12:5  E0308  mismatched types");
+        assert_eq!(
+            check["diagnostics"][0],
+            "src/a.rs:12:5  E0308  mismatched types"
+        );
     }
 
     #[test]
@@ -855,8 +871,16 @@ mod tests {
         assert_eq!(verdict.missing, ["lint: tool_missing", "test: no_tests"]);
         let error = incomplete_error(&[(PathBuf::from("/p"), verdict)]).expect("incomplete");
         assert_eq!(error.code(), ErrorCode::Assert);
-        assert!(error.message.contains("lint: tool_missing"), "{}", error.message);
-        assert!(error.message.contains("install clippy"), "{}", error.message);
+        assert!(
+            error.message.contains("lint: tool_missing"),
+            "{}",
+            error.message
+        );
+        assert!(
+            error.message.contains("install clippy"),
+            "{}",
+            error.message
+        );
         assert_eq!(error.details["check"]["status"], "incomplete");
     }
 
@@ -878,7 +902,11 @@ mod tests {
         let records = vec![run("python"), skipped("build", "not_planned")];
         let verdict = judge(Path::new("/p"), &records);
         assert_eq!(verdict.missing, ["no step ran"]);
-        assert!(judge(Path::new("/p"), &[]).missing.contains(&"no step ran".to_owned()));
+        assert!(
+            judge(Path::new("/p"), &[])
+                .missing
+                .contains(&"no step ran".to_owned())
+        );
     }
 
     #[test]
@@ -902,7 +930,11 @@ mod tests {
             v: "format".to_owned()
         }));
         assert!(stage.args.iter().any(|arg| {
-            arg.name == "wait" && arg.value == BoundExpr::Enum { v: "forever".to_owned() }
+            arg.name == "wait"
+                && arg.value
+                    == BoundExpr::Enum {
+                        v: "forever".to_owned(),
+                    }
         }));
     }
 

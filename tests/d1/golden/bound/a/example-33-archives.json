@@ -1,7 +1,7 @@
 {
   "nurt": "1.1",
   "bound": "1.1",
-  "catalog_rev": "sha256:d7cd9aa49106302fa3fc287d2e51f410d4c8130fde2404a0051be6e5db196661",
+  "catalog_rev": "sha256:014dc63c72494639479055868f7a9b53a39d034e69a0aa78365e4c70d9520a72",
   "corr_rev": "sha256:fe02a80527013854e8b00944d5331f20d6e82228f1f07beb95c7510faebf1f3f",
   "program": {
     "statements": [
@@ -105,8 +105,13 @@
             {
               "name": "path",
               "value": {
-                "t": "path",
-                "v": "/srv/app/dist"
+                "t": "list",
+                "items": [
+                  {
+                    "t": "path",
+                    "v": "/srv/app/dist"
+                  }
+                ]
               },
               "span": [
                 2,
@@ -148,6 +153,14 @@
             },
             {
               "name": "follow_links",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "vcs",
               "value": {
                 "t": "bool",
                 "v": false

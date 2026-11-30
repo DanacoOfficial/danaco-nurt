@@ -118,7 +118,7 @@ fn command_entries(commands: &[Command]) -> Vec<NameEntry> {
 #[test]
 fn commands_have_one_pair_at_distance_one_and_thirty_at_two() {
     let commands = catalog();
-    assert_eq!(commands.len(), 184);
+    assert_eq!(commands.len(), 187);
     let pairs = close_pairs(&command_entries(&commands), 2);
     let at = |distance| -> Vec<String> {
         pairs
@@ -191,7 +191,9 @@ fn parameters_of_one_command_conflict_only_in_documented_pairs() {
             "code.rename path-paths",
             "run bail-tail",
             "run batch-watch",
-            "set value-values"
+            "session env-venv",
+            "set value-values",
+            "git.resolve hunk-hunks"
         ]
     );
 }
