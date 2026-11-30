@@ -325,12 +325,38 @@ fn split_path(path: &str) -> (String, String) {
     (directory, name)
 }
 
-/// Files by directory, directories and files in path order.
-fn by_directory(files: &[FileSummary]) -> BTreeMap<String, Vec<&FileSummary>> {
+/// Directory written relative to `base` when it lies under it (`.` for the
+/// base itself); any other directory, and every directory when `base` is not
+/// known, stays as it is.
+fn relative_directory(directory: &str, base: Option<&str>) -> String {
+    let Some(base) = base
+        .map(|base| base.trim_end_matches('/'))
+        .filter(|base| !base.is_empty())
+    else {
+        return directory.to_owned();
+    };
+    if directory == base {
+        return ".".to_owned();
+    }
+    match directory
+        .strip_prefix(base)
+        .and_then(|rest| rest.strip_prefix('/'))
+    {
+        Some(rest) if !rest.is_empty() => rest.to_owned(),
+        _ => directory.to_owned(),
+    }
+}
+
+/// Files by directory, directories and files in path order; the directories
+/// are written relative to `base` when it is known.
+fn by_directory<'a>(
+    files: &'a [FileSummary],
+    base: Option<&str>,
+) -> BTreeMap<String, Vec<&'a FileSummary>> {
     let mut groups: BTreeMap<String, Vec<&FileSummary>> = BTreeMap::new();
     for file in files {
         groups
-            .entry(split_path(&file.path).0)
+            .entry(relative_directory(&split_path(&file.path).0, base))
             .or_default()
             .push(file);
     }
@@ -460,6 +486,13 @@ fn first_line(message: &str) -> &str {
 /// descriptions of the operations. Items without data are left out.
 #[must_use]
 pub fn render_markdown(summary: &SessionSummary) -> String {
+    render_markdown_in(summary, None)
+}
+
+/// Markdown of the summary with the directories written relative to `base`
+/// when it is known, as the paths of a result are.
+#[must_use]
+pub fn render_markdown_in(summary: &SessionSummary, base: Option<&str>) -> String {
     let mut out = String::from("# Session changes\n\n");
     out.push_str(&overview(summary));
     out.push('\n');
@@ -471,7 +504,7 @@ pub fn render_markdown(summary: &SessionSummary) -> String {
             plural(expired, "operation", "operations")
         );
     }
-    for (directory, files) in by_directory(&summary.files) {
+    for (directory, files) in by_directory(&summary.files, base) {
         let _ = write!(out, "\n## {directory}\n\n");
         for file in files {
             out.push_str(&file_line(file));
@@ -578,7 +611,7 @@ fn file_value(file: &FileSummary) -> Value {
 /// of the text.
 #[must_use]
 pub fn directory_values(summary: &SessionSummary) -> Vec<(String, Vec<Value>)> {
-    by_directory(&summary.files)
+    by_directory(&summary.files, None)
         .into_iter()
         .map(|(directory, files)| (directory, files.into_iter().map(file_value).collect()))
         .collect()
@@ -863,6 +896,70 @@ mod tests {
         assert!(text.ends_with("\n## Commits\n\n- fix(core): repair (operation 2)\n"));
         let notes = text.split("## /home/user/app/src").next().unwrap();
         assert!(!notes.contains("Symbols"), "{text}");
+    }
+
+    #[test]
+    fn the_directories_are_relative_to_the_base_when_it_is_known() {
+        assert_eq!(
+            relative_directory("/home/user/app", Some("/home/user/app")),
+            "."
+        );
+        assert_eq!(
+            relative_directory("/home/user/app/src", Some("/home/user/app/")),
+            "src"
+        );
+        assert_eq!(
+            relative_directory("/home/user/app2/src", Some("/home/user/app")),
+            "/home/user/app2/src",
+            "a sibling that shares the prefix is not under the base"
+        );
+        assert_eq!(
+            relative_directory("/srv/data", Some("/home/user/app")),
+            "/srv/data"
+        );
+        assert_eq!(
+            relative_directory("/home/user/app/src", None),
+            "/home/user/app/src"
+        );
+
+        let registry = Registry::builtin();
+        let files = [
+            change(
+                "/home/user/app/NOTES.txt",
+                SessionChangeKind::Create,
+                None,
+                Some("notes\n"),
+                &[1],
+            ),
+            change(
+                "/home/user/app/src/lib.rs",
+                SessionChangeKind::Create,
+                None,
+                Some("fn a() {}\n"),
+                &[2],
+            ),
+        ];
+        let summary = summarize(
+            registry,
+            &SessionFacts {
+                session: "s1",
+                since: None,
+                operations: &[OpId(1), OpId(2)],
+                expired: &[],
+                files: &files,
+                reasons: &[],
+                marks: &[],
+            },
+        );
+        let text = render_markdown_in(&summary, Some("/home/user/app"));
+        assert!(text.contains("\n## .\n\n- `NOTES.txt`"), "{text}");
+        assert!(text.contains("\n## src\n\n- `lib.rs`"), "{text}");
+        assert!(!text.contains("/home/user/app"), "{text}");
+        let structured = directory_values(&summary);
+        assert_eq!(
+            structured[0].0, "/home/user/app",
+            "the records keep absolute paths"
+        );
     }
 
     #[test]
