@@ -30,6 +30,9 @@ configuration.
 | Windows | `%PROGRAMDATA%\Nurt\nurt.toml` | `%APPDATA%\Nurt\nurt.toml` | `%LOCALAPPDATA%\Nurt\` |
 
 A project file is named `.nurt.toml` and lies in the project directory. The
+recipes saved by the command `recipe` are not configuration: they are kept in
+`recipes.toml` in the directory of the user file and in `.nurt.recipes.toml`
+of the project, in the format of [`recipes.md`](recipes.md). The
 variable `NURT_CONFIG` names one more file. An application that embeds the
 library may pass a configuration in JSON when it opens the engine
 (`nurt_engine_open`); it is applied at the level of the `NURT_CONFIG` file,

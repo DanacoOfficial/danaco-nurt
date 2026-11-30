@@ -169,7 +169,7 @@ fn annotate_block(
                     ConstructShape::Each { body, .. }
                     | ConstructShape::Repeat { body, .. }
                     | ConstructShape::While { body, .. }
-                    | ConstructShape::Steps { body }
+                    | ConstructShape::Steps { body, .. }
                     | ConstructShape::Define { body, .. } => vec![body],
                     _ => Vec::new(),
                 };

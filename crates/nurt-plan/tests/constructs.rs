@@ -50,7 +50,11 @@ fn when(
 }
 
 fn steps(body: Vec<BoundStatement>) -> BoundStatement {
-    BoundStatement::Steps(BoundSteps { body, span: None })
+    BoundStatement::Steps(BoundSteps {
+        body,
+        verify: None,
+        span: None,
+    })
 }
 
 fn remove() -> BoundStatement {

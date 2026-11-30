@@ -509,6 +509,34 @@ irreversible = ["previous_content_not_kept", "external_effect", "network", "data
 exception = "Covered as run: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
 
 [[row]]
+command = "recipe"
+action = "save"
+group = "core"
+changes = "A recipe file: created with its missing directories, or replaced with the new recipe added."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The previous file is kept in the journal entry; undo restores it or removes the new file."
+
+[[row]]
+command = "recipe"
+action = "remove"
+group = "core"
+changes = "A recipe file: replaced without the recipe, or deleted with its last recipe."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The previous file is kept in the journal entry; undo restores it."
+
+[[row]]
+command = "recipe"
+action = "run"
+group = "core"
+changes = "As the program of the recipe, which runs in place of the call."
+preserve = ["clone", "copy", "created", "none", "external"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect", "network", "database"]
+exception = "Covered as the program of the recipe: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
+
+[[row]]
 command = "history"
 group = "core"
 changes = "Nothing; the command only reads."
