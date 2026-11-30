@@ -1269,7 +1269,8 @@ impl Engine {
         let compiled = match compiled {
             Ok(compiled) => compiled,
             Err(error) => {
-                let report = failure(&reports, &ProgramKind::input(request), None, error);
+                let mut report = failure(&reports, &ProgramKind::input(request), None, error);
+                crate::refusal::offer_first_step(&mut report);
                 return self.finish(report, &prepared, None, started);
             }
         };
@@ -1303,7 +1304,8 @@ impl Engine {
                 ErrorCode::OneEffect,
                 "the program has several pipelines that change the world; run them as separate calls or set `script: true`",
             );
-            let report = failure(&reports, &kind, Some(&compiled), error);
+            let mut report = failure(&reports, &kind, Some(&compiled), error);
+            self.add_refusal_fix(&mut report, &compiled, request, &prepared);
             return self.finish(report, &prepared, None, started);
         }
         if kind.changing
