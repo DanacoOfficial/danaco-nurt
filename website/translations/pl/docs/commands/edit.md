@@ -39,6 +39,7 @@ zapisane.
 
 `whitespace` i `on_missing` polecenia dotyczą zastąpień bez własnej wartości.
 `expect` polecenia dotyczy każdego zastąpienia bez własnego `expect`.
+
 Zastąpienie, które nie ma własnego `expect`, żadnego z polecenia ani
 `occurrence`, wymaga dokładnie jednego dopasowania, tak jak `expect: 1`. Gdy
 wzorzec dopasowuje się kilka razy, wywołanie kończy się błędem `E_ASSERT`,
