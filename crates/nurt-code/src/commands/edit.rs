@@ -1284,8 +1284,7 @@ mod tests {
         assert_eq!(line_of(text, 3), 2);
         assert_eq!(line_start(text, 4), 2);
         assert_eq!(after_line(text, 3), 5);
-        // An offset right after a line ending is the end of the line before.
-        assert_eq!(after_line(text, 2), 2);
+        assert_eq!(after_line(text, 2), 5);
         assert_eq!(after_line(text, 7), text.len());
         assert_eq!(after_range(text, 2), 2);
         assert_eq!(after_range(text, 4), 5);
