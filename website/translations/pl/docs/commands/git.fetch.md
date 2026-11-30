@@ -100,7 +100,7 @@ git.fetch "/home/user/app"
 ```
 
 ```text expected
-effect  git.fetch  ok  remote:origin  state: completed
+OK git.fetch · irreversible: remote_ref_updated
 ```
 
 Pobranie wszystkich tagów i usunięcie odwołań śledzących usunięte gałęzie

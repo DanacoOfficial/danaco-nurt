@@ -69,7 +69,7 @@ polsku: przegląd, `syntax`, `corrections` oraz tematy częściowe `pipelines`,
 przewodnik, kod błędu, `commands` albo wyszukiwanie) nie ma polskiego tekstu
 swoich opisów, parametrów, przykładów i przewodników, więc cała odpowiedź jest
 po angielsku, razem z etykietami i nagłówkami, i zaczyna się jednym polskim
-wierszem, `Ten temat jest dostępny tylko po angielsku.`; odpowiedź JSON zawiera
+wierszem, który mówi, że temat jest dostępny tylko po angielsku; odpowiedź JSON zawiera
 ten sam tekst w składniku `notice` oraz `en` w składniku `language`. Nazwy
 poleceń, parametry, pola rekordów i kody błędów są takie same w obu językach.
 `describe` stosuje się do `language: pl` w swoich stałych tekstach.

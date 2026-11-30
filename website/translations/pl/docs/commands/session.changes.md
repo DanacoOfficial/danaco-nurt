@@ -59,6 +59,16 @@ kroków i wieku.
 Operacje są porządkowane według numeru, nigdy według czasu, więc wynik nie zależy od
 zegara systemu.
 
+Tekst jest zwięzły. Pierwszy wiersz zlicza wynik (`OK session.changes · 3 files ·
+3 created · +9 −0 · ops 22101–22104`: pliki i ile z nich utworzono, zmieniono,
+usunięto i przemianowano, dodane i usunięte wiersze, pliki zmienione poza dziennikiem
+i operacje, które wygasły, gdy takie są, oraz pierwsza i ostatnia operacja). Następuje
+tabela z kolumnami `path`, `action`, `size`, `added`, `removed` i `operations` oraz
+`flags` i `from`, gdy plik je ma; rozmiar jest rozmiarem po zmianie, a dla pliku
+usuniętego rozmiarem przed nią. Skrót zawartości nie jest pokazywany, tekst
+szczegółowy (`verbosity: detailed`) dodaje jego pierwsze osiem cyfr, a rekordy, a więc
+i JSON, zachowują pełny skrót i pierwszy rekord, który opisuje wynik.
+
 `since` ogranicza zakres do operacji po numerze operacji lub po znaczniku
 ustawionym przez `session.mark`; nieznany znacznik kończy się błędem `E_NOT_FOUND`.
 `path` zachowuje pliki w ścieżce lub poniżej niej. `glob` zachowuje pliki, których

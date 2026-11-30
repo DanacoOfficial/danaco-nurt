@@ -126,12 +126,12 @@ Porównanie dwóch skryptów bez względu na wcięcia i zakończenia wierszy.
 diff "/srv/app/build.cmd" "/srv/app/build.new.cmd" ignore_whitespace: true
 ```
 
-Odpowiedź, która pomija rekordy, kończy się wskazówką „more: next” i zawiera
+Odpowiedź, która pomija rekordy, zawiera `more: next` w pierwszym wierszu oraz
 pole `continuation`; polecenie `next` zwraca kolejną część bez ponownego
 uruchamiania polecenia.
 
 ```text
-matched 140  shown 50  more: next
+OK diff · matched 140 · shown 50 · more: next
 ```
 
 ## Błędy {#errors}

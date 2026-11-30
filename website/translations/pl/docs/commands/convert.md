@@ -85,12 +85,11 @@ convert "/srv/legacy/notes.txt" encoding: "utf-8" line_ending: lf
 ```
 
 ```text expected
-op 31  convert  ok
-targets 1 file
-  ~ /srv/legacy/notes.txt  windows-1250 -> utf-8, crlf -> lf
+OK convert · 1 file · 412b → 398b · undo 31
+  /srv/legacy/notes.txt    412b → 398b  a1b2c3d4 → e5f6a7b8
 notable
-  i encoding_changed  /srv/legacy/notes.txt  windows-1250 -> utf-8
-  i line_ending_changed  /srv/legacy/notes.txt  crlf -> lf
+  ! encoding_changed  /srv/legacy/notes.txt  windows-1250 -> utf-8
+  ! line_ending_changed  /srv/legacy/notes.txt  crlf -> lf
 ```
 
 Konwersja zakończeń wierszy wymienionych skryptów na CRLF.
@@ -100,12 +99,11 @@ find "/srv/app/scripts" glob: "*.cmd" type: file |> convert line_ending: crlf
 ```
 
 ```text expected
-op 32  convert  ok
-targets 1 file
-  ~ /srv/app/scripts/build.cmd  lf -> crlf
+OK convert · 1 file · 96b → 102b · undo 32
+  /srv/app/scripts/build.cmd    96b → 102b  0f1e2d3c → 4b5a6978
 notable
-  i line_ending_changed  /srv/app/scripts/build.cmd  lf -> crlf
-  i unchanged  /srv/app/scripts/test.cmd
+  ! line_ending_changed  /srv/app/scripts/build.cmd  lf -> crlf
+  - unchanged  /srv/app/scripts/test.cmd  the written content is identical to the existing content
 ```
 
 Usunięcie znacznika kolejności bajtów z pliku CSV.
@@ -115,11 +113,10 @@ convert "/srv/app/data.csv" bom: false
 ```
 
 ```text expected
-op 33  convert  ok
-targets 1 file
-  ~ /srv/app/data.csv  bom removed
+OK convert · 1 file · 2.4kib → 2.4kib · undo 33
+  /srv/app/data.csv    2.4kib → 2.4kib  5c6d7e8f → 9a0b1c2d
 notable
-  i bom_changed  /srv/app/data.csv  removed
+  ! bom_changed  /srv/app/data.csv  removed
 ```
 
 Konwersja pliku w stronie kodowej DOS 852, z `ibm852` w
@@ -136,9 +133,8 @@ convert "/srv/app/notes.txt" encoding: "iso-8859-2"
 ```
 
 ```text expected
-error E_ENCODING  stage 4  /srv/app/notes.txt:2:8
-  character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2`
-  fix: convert "/srv/app/notes.txt" encoding: "utf-8"
+ERROR convert · E_ENCODING · stage 4 · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
+  location /srv/app/notes.txt:2:8
 ```
 
 ## Błędy {#errors}

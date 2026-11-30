@@ -194,34 +194,49 @@ same słowo w polu `verdict`.
 
 | Werdykt | Kiedy |
 |---|---|
-| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył |
+| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył; lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
 | `DECISION` | wynik czeka na zatwierdzenie lub wybór: status `planned`; błąd `E_CONFIRM`, `E_APPROVAL_REQUIRED` lub `E_AMBIGUOUS`; `E_LIMIT` z problemem `approval_required`; operacja repozytorium, która zatrzymała się z konfliktami do rozstrzygnięcia |
 | `OK` | każdy inny wynik |
 
 Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
 
-- dla błędu: kod, następnie pierwszy `fix` błędu, w przeciwnym razie jego pierwszy
-  następny krok, w przeciwnym razie jego problem, liczniki znanego narzędzia w
-  dowodach uruchomienia oraz `effect applied`; komunikat i pozostałe fakty następują
-  pod wierszem;
-- dla prośby o decyzję: stawka (cele, pliki, bajty) i sposób podjęcia decyzji:
-  `confirm: "<token>"` dla `E_CONFIRM`, `approve: NURT_APPROVE=1` dla odmowy
-  czekającej na zatwierdzenie, `accept: <ref>` dla kandydatów `E_AMBIGUOUS`,
-  `next: preview: false` dla planu;
+- dla błędu: kod, miejsce w programie (`stage 3 at 1:50`), komunikat, następnie
+  pierwszy `fix` błędu, w przeciwnym razie jego pierwszy następny krok, w przeciwnym
+  razie jego problem, liczniki znanego narzędzia w dowodach uruchomienia oraz
+  `effect applied`. Wiersze pod pierwszym wierszem zawierają tylko pozostałe fakty
+  błędu (`found`, `expected`, `sample`, `candidate`, `detail`, przyczyny); nie ma
+  drugiego wiersza `error <code> ...`, który powtarza kod i komunikat. Błąd
+  `DECISION` zachowuje swój wiersz `error <code> ...`, ponieważ pierwszy wiersz
+  decyzji niesie ilość i sposób podjęcia decyzji, a nie komunikat;
+- dla prośby o decyzję: kod błędu, stawka (cele, pliki, bajty), dla zatwierdzenia
+  przyczyna, dla której jest potrzebne, i sposób podjęcia decyzji: `confirm:
+  "<token>"` dla `E_CONFIRM`, `next: approve: true` dla odmowy czekającej na
+  zatwierdzenie, `accept: <ref>` dla kandydatów `E_AMBIGUOUS`, `next: preview: false`
+  dla planu. Tekst zatwierdzenia lub potwierdzenia nie ma pod pierwszym wierszem
+  wiersza błędu (strefa, limity i powtórzony komunikat są faktami szczegółowości
+  `detailed`); potwierdzenie wymienia próbkę ścieżek, które by usunęło;
 - dla zmiany: liczniki skutku (`2 repl`, `1 file`, `lines +7 −7`,
   `41.2kib → 41.3kib`, `3.4gib freed`) albo `nothing matched`, gdy program nie
   miał celów;
 - dla uruchomienia: `exit_code`, czas i liczniki znanego narzędzia; przy
-  szczegółowości `quiet` także `full: <file>`;
+  szczegółowości `quiet` także `full: <file>`; dla zakończonego zadania
+  (`jobs "<id>"`) najpierw słowo `job` i jego identyfikator;
 - dla przebiegu testów: liczniki (`2 failed`, `116 passed`), czas i identyfikator
   przebiegu; dla analizy liczniki jej ustaleń; dla operacji repozytorium przesunięcie
   głowy, gałąź i konflikty;
+- dla analizy, która nie przeszła, chociaż nie znalazła błędu: kontrole, które nie
+  zakończyły się stanem `ok`, każda jako jej nazwa i stan (`lint missing`);
+- dla listy ustaleń (`git.review`): liczby błędów i ostrzeżeń (`2 errors · 1 warning`)
+  albo `no findings`; dla rewizji krótki identyfikator, temat, gałąź i liczby plików i
+  wierszy;
 - dla odczytu: `matched` i `shown`;
 - `warn: <codes>`: kody notatek o ważności `warning` lub `alert`, aby ostrzeżenie
   nie czekało na blok `notable`;
 - `irreversible: <reasons>`: przyczyny wpisów `irreversible`;
 - `undo <op>` dla wyniku, który ma numer operacji i nie jest prośbą o decyzję;
-  uruchomienie, które nie zmieniło żadnego pliku, go nie ma;
+  uruchomienie, które nie zmieniło żadnego pliku, go nie ma, podobnie wynik,
+  którego nieodwracalny skutek nie wskazuje żadnej ścieżki (zatrzymane zadanie,
+  zmieniony zasób zdalny) albo wskazuje każdy cel;
 - wywołanie, które czyta dalej: `more: next` (sekcja 2.1) albo `next: cursor <c>`.
 
 Przykłady:
@@ -230,8 +245,11 @@ Przykłady:
 OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
-DECISION erase · 30 000 files · confirm: "<token>"
-ERROR write · E_EXISTS · fix: write "/home/user/a.txt" "x" mode: overwrite
+DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+ERROR git.review · 2 errors · 1 warning
+OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
+ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
 ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 ```
 
@@ -241,18 +259,51 @@ Dane, które rozstrzygają o następnym kroku, stoją bezpośrednio pod pierwszy
 wierszem; liczniki i fakty o wywołaniu stoją na końcu:
 
 1. pierwszy wiersz;
-2. przyczyna niepowodzenia: błąd z komunikatem i faktami albo pierwsze błędy
-   znanego narzędzia i koniec wyjścia uruchomienia, albo testy przebiegu testów,
-   które nie przeszły, każdy ze swoim miejscem (`path:line:column`) i komunikatem;
+2. przyczyna niepowodzenia: fakty błędu, których nie mówi pierwszy wiersz, albo
+   pierwsze błędy znanego narzędzia i koniec wyjścia uruchomienia, albo testy
+   przebiegu testów, które nie przeszły, każdy jako `path:line:column test:
+   assertion` (panika) lub `path:line:column E0308 text` (błąd kompilatora), pozostałe
+   wiersze komunikatu we wcięciu pod spodem;
 3. zawartość: rekordy odczytu, zmiany, różnice, podsumowanie zbiorcze i wyjście
-   uruchomienia;
-4. fakty o wywołaniu: `corrected`, `ran`, `cwd`, `command`, `pid`, rozmiary
-   strumieni, `targets` (przy szczegółowości `detailed`), `notable`,
-   `irreversible`, `result file` i `timing`.
+   uruchomienia (`stdout`, a potem `stderr`, gdy nie jest puste), tak jak zawiera je
+   rekord: ostatnie 5 wierszy uruchomienia, które zakończyło się kodem 0 i ma
+   `diagnostics` albo liczniki znanego narzędzia w swoim `digest`, w przeciwnym razie
+   pierwsze i ostatnie 10 wierszy wyjścia dłuższego niż 20 wierszy, zgodnie z
+   opcjami `show`, `head`, `tail` i `filter`. Zakończone zadanie pokazuje swoje
+   wyjście w ten sam sposób i nie pokazuje tabeli swoich metadanych, którą daje
+   szczegółowość `detailed`. Strumień, który nie jest obcięty i jest jedynym z
+   wyjściem, nie ma podpisu; strumień obcięty ma podpis `stdout last N of M lines
+   (full: <file>)` z plikiem, który zawiera cały strumień, oraz `next page: cursor
+   <c>` tylko dla zadania, które nadal działa, ponieważ wyjście uruchomienia, które
+   się zakończyło, nie ma strony po swoim końcu;
+4. fakty o wywołaniu: `corrected`, `ran`, `defaulted`, `targets` (przy
+   szczegółowości `detailed`), `notable`, `irreversible`, `result file` i `timing`.
+   Przy szczegółowości `detailed` także `cwd`, `command`, `decoded`, `pid` i rozmiary
+   strumieni; przy `normal` rozmiary strumieni tylko wtedy, gdy wiersze wyjścia są
+   pomijane. Wiersz `digest` jest zapisywany tylko wtedy, gdy wiersze są pomijane, i
+   zastępuje rozmiary. Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi
+   w całości (wpis nie ma ścieżki, liczby ani szczegółu, a wiersz nazywa jego kod po
+   `warn:` albo mówi `nothing matched`), a uwaga `detection_scope` jest zapisywana przy
+   `normal` tylko wtedy, gdy uruchomienie zmieniło pliki, które zaobserwowano.
+   Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
+   cwd=<directory>` jest zapisywany przy `detailed` tylko wtedy, gdy katalogiem jest
+   `base`. Szczegóły błędu, które powtarzają pola uruchomienia (`command`, `pid`,
+   `exit_code`, `elapsed` i podobne), są zapisywane tylko przy `detailed`.
 
 Testy przebiegu testów, które przeszły lub zostały pominięte, są liczone w
 pierwszym wierszu i wymieniane tylko przy szczegółowości `detailed` albo gdy
 strona zawiera część testów przebiegu (filtr lub wybór pól).
+
+Nagłówek wyniku przebiegu testów, analizy lub operacji repozytorium (liczniki w
+pierwszym wierszu) nie jest zapisywany ponownie pod nim przy `quiet` i `normal`;
+odpowiedź, którą wytworzyła receptura, ma wiersz `recipe <name> (<scope>)`
+bezpośrednio pod pierwszym wierszem. Tabela ma te kolumny przy `quiet` i `normal`,
+a pozostałe pola przy `detailed` albo gdy wywołanie nazywa `fields`: `jobs` `id,
+state, exit_code, elapsed, label`; `processes` `pid, name, user, memory`; `disks`
+`mount, total, free, type`; ustalenia `path, line, severity, rule, message`;
+konflikty `path, kind, markers, hunks` (fragmenty jako `1: 2-6`); `info` bez `name`,
+`stem`, `extension`, `parent`, `created` i `accessed`. Komórki wiersza `parse` i
+`split` są kolumnami tabeli.
 
 ### 4.3 Ścieżki względne wobec `base` {#43-paths-relative-to-base}
 

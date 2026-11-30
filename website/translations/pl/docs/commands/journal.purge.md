@@ -31,7 +31,7 @@ pozostał częściowo możliwy do cofnięcia.
 Dziennik woluminu jest wspólny dla kont i sesji, które do niego zapisują, a wybór
 domyślny obejmuje każdy wpis wybranych woluminów, tak jak dotąd; zakres domyślny
 jest zachowany, aby udokumentowane działanie polecenia się nie zmieniło. Podgląd
-pokazuje, czyje wpisy obejmiełoby wywołanie (zob. niżej), więc czyszczenie wpisów
+pokazuje, czyje wpisy obejmowałoby wywołanie (zob. niżej), więc czyszczenie wpisów
 innych sesji jest widoczne przed jego wykonaniem.
 
 Zwolniony wpis przyjmuje stan `expired` z przyczyną `purge`; dla `history`
@@ -39,6 +39,12 @@ pozostaje znacznik usunięcia z jego metrykami. Zwalniane są wpisy zatwierdzone
 częściowe i cofnięte; wpisy już wygasłe, odzyskiwane lub uszkodzone nie są
 zmieniane. Zwolnienie jest zapisywane w dzienniku audytu konta; nie tworzy wpisu
 dziennika i nie zużywa kroku.
+
+Wywołanie usuwa też pliki blokad (`lock/<N>.lock`) wybranych woluminów, które nie
+należą do żadnego wpisu i których żaden proces nie trzyma. Plik blokady młodszy niż
+dziesięć minut jest zachowywany. Takie pliki nie zawierają danych; nie są wpisami,
+nie są liczone w wyniku i nie mają znacznika. Przebieg wygasania, który działa na
+początku programu, usuwa je również, najwyżej 512 na wolumin w jednym przebiegu.
 
 ## Parametry {#parameters}
 
