@@ -810,8 +810,13 @@ reversibility_note = "A failed check rolls back the preceding change from the jo
 name = "check"
 type = "pipeline"
 position = 1
-required = true
-summary = "Pipeline that checks the result of the change."
+summary = "Pipeline that checks the result of the change; project.check of the project of the changed files when omitted."
+
+[[command.param]]
+name = "allow_incomplete"
+type = "bool"
+default = "false"
+summary = "Keep the change when the default check did not run every step."
 
 # Changes of files and content.
 
