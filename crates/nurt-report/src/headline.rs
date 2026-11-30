@@ -640,7 +640,24 @@ pub(crate) fn effect_parts(report: &Report) -> Vec<String> {
         }
     }
     parts.extend(summary.map(size_parts).unwrap_or_default());
+    parts.extend(summary.and_then(engine_part));
     parts
+}
+
+/// Names the engine that made the edits of a command that has two, such as
+/// `code.rename`: `engine lsp` or `engine syntax`, and both with their counts
+/// (`engine lsp 4 + syntax 3`) when both made edits.
+fn engine_part(summary: &Summary) -> Option<String> {
+    match (summary.lsp_edits, summary.syntax_edits) {
+        (Some(lsp), Some(syntax)) => Some(format!(
+            "engine lsp {} + syntax {}",
+            format_count(lsp),
+            format_count(syntax)
+        )),
+        (Some(_), None) => Some("engine lsp".to_owned()),
+        (None, Some(_)) => Some("engine syntax".to_owned()),
+        (None, None) => None,
+    }
 }
 
 /// The lines and the bytes of a summary; the counts of files by kind of

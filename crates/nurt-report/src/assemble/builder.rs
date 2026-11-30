@@ -16,7 +16,7 @@ use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::record::Operation;
 use nurt_contracts::report::{
     Change, Correction, Hunk, IrreversibleEntry, Notable, NotableEntry, RecordsPage, Report,
-    ReportPart, ReportStatus, ReportViolation, Targets, Timing,
+    ReportPart, ReportStatus, ReportViolation, Summary, Targets, Timing,
 };
 use nurt_contracts::value::Record;
 
@@ -74,6 +74,8 @@ pub struct ReportBuilder<'c> {
     list_limit: Option<usize>,
     effect: Option<EffectKind>,
     lists_targets: bool,
+    lsp_edits: Option<u64>,
+    syntax_edits: Option<u64>,
 }
 
 impl<'c> ReportBuilder<'c> {
@@ -105,6 +107,8 @@ impl<'c> ReportBuilder<'c> {
             list_limit: None,
             effect: None,
             lists_targets: true,
+            lsp_edits: None,
+            syntax_edits: None,
         }
     }
 
@@ -127,6 +131,17 @@ impl<'c> ReportBuilder<'c> {
     #[must_use]
     pub fn lists_targets(mut self, lists: bool) -> Self {
         self.lists_targets = lists;
+        self
+    }
+
+    /// Adds the edits that an engine made, so that the first line of the
+    /// result names the engine: `lsp` for the edits of a language server and
+    /// `syntax` for the edits of syntax analysis. A count of zero is kept out
+    /// of the summary; counts of several operations add up.
+    #[must_use]
+    pub fn engine_edits(mut self, lsp: Option<u64>, syntax: Option<u64>) -> Self {
+        self.lsp_edits = add_edits(self.lsp_edits, lsp);
+        self.syntax_edits = add_edits(self.syntax_edits, syntax);
         self
     }
 
@@ -355,11 +370,18 @@ impl<'c> ReportBuilder<'c> {
             list_limit,
             effect,
             lists_targets,
+            lsp_edits,
+            syntax_edits,
             ..
         } = self;
         let targets = targets.unwrap_or_else(|| count_targets(&changes));
         let config = ctx.config();
         report.summary = summarize_changes(&changes);
+        if lsp_edits.is_some() || syntax_edits.is_some() {
+            let summary = report.summary.get_or_insert_with(Summary::default);
+            summary.lsp_edits = lsp_edits;
+            summary.syntax_edits = syntax_edits;
+        }
         if !changes.is_empty() && targets.count >= u64::from(config.mass_threshold) {
             report.bulk = Some(summarize_bulk(&changes));
         }
@@ -397,6 +419,14 @@ impl<'c> ReportBuilder<'c> {
         report.notable = merge_notable(Vec::new(), notes);
         report.irreversible = collect_irreversible(&changes, irreversible);
         list(report, targets, changes, list_limit)
+    }
+}
+
+/// Adds a count of edits to the total of an engine; zero adds nothing.
+fn add_edits(total: Option<u64>, edits: Option<u64>) -> Option<u64> {
+    match edits.filter(|count| *count > 0) {
+        Some(count) => Some(total.unwrap_or(0).saturating_add(count)),
+        None => total,
     }
 }
 
