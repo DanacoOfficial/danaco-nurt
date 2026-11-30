@@ -33,7 +33,11 @@ Nowy plik jest w UTF-8 bez znacznika kolejności bajtów, z końcami wierszy
 według klucza konfiguracji `text.new_file_line_ending` (domyślnie `lf`).
 Istniejący plik zachowuje swoje kodowanie, znacznik kolejności bajtów i końce
 wierszy, chyba że `encoding`, `bom` lub `line_ending` podają inne wartości;
-tekst jest dopisywany w kodowaniu i z końcami wierszy pliku. Znak, którego
+tekst jest dopisywany w kodowaniu i z końcami wierszy pliku. Tekst zawierający
+znak powrotu karetki (`\r`, jak w `"a\r\nb"`) jest zapisywany dokładnie tak, jak
+został podany, z końcami wierszy, które ma: nie zmienia go ani konfiguracja, ani
+końce wierszy pliku. `line_ending` w każdym przypadku konwertuje każdy koniec
+wiersza tekstu. Znak, którego
 kodowanie nie może przedstawić, kończy się błędem `E_ENCODING` w jego wierszu
 i kolumnie, zanim cokolwiek zostanie zapisane, a poprawką jest wywołanie
 `convert`.
@@ -43,6 +47,19 @@ który wskazuje, a dowiązanie pozostaje dowiązaniem. Katalog nigdy nie jest
 zapisywany. Brakujące katalogi nadrzędne są tworzone, chyba że `parents` ma
 wartość `false`; każdy z nich jest osobnym celem. Zawartość identyczna z
 plikiem nie jest zapisywana i jest zgłaszana jako `unchanged`.
+
+Przed pierwszą zmianą każdy cel jest sprawdzany jednokrotnie, a wszystkie
+problemy są zgłaszane razem: ścieżka z nazwą dłuższą niż 255 bajtów (w systemie
+Windows dłuższą niż 255 jednostek kodowych UTF-16, ścieżka dłuższa niż 32767
+jednostek kodowych albo znak, którego Windows nie dopuszcza w nazwie), cel, który
+istnieje lub go brakuje, katalog tam, gdzie oczekiwany jest plik, brakujący
+katalog nadrzędny lub katalog bez prawa zapisu, plik tylko do odczytu, plik
+używany przez inny proces (Windows) oraz plik, który się zmienił. Błąd niesie kod
+najpoważniejszego problemu i wymienia każdy problem w swoim polu `problems`;
+nic nie jest zmieniane. `mode: overwrite` nie nadpisuje pliku, który inny proces
+zmienił po sporządzeniu planu: wywołanie kończy się błędem `E_STALE` i
+wymienia te pliki. Zmienna środowiska `NURT_CONFLICT` ustawiona na `force`
+nadpisuje takie pliki; `if_match` nadal porównuje z etagiem, który wskazuje.
 
 Rekordy wejściowe są zapisywane w `format`; `auto` podąża za rozszerzeniem
 pliku (`.json`, `.yaml`, `.yml`, `.toml`, `.csv`, `.tsv`), w przeciwnym razie
@@ -75,9 +92,9 @@ Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `e
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `mode` | `enum(create\|overwrite\|append\|prepend)` | `create` | Tryb zapisu; `create` kończy się błędem, gdy plik istnieje, więc wywołanie bez `mode` nigdy nie zastępuje zawartości. |
 | `path` | `path` | jeden z `target` | Plik do zapisu. |
 | `text` | `text` | brak | Tekst do zapisu. |
+| `mode` | `enum(create\|overwrite\|append\|prepend)` | `create` | Tryb zapisu; `create` kończy się błędem, gdy plik istnieje, więc wywołanie bez `mode` nigdy nie zastępuje zawartości. |
 | `from` | `pipeline \| stream<any> \| path` | brak | Potok, nazwany wynik lub plik, którego zawartość jest zapisywana. |
 | `encoding` | `text` | `"auto"` | Kodowanie tekstu; auto zachowuje kodowanie istniejącego pliku. |
 | `line_ending` | `enum(lf\|crlf\|cr\|keep)` | `keep` | Końce wierszy zapisywanego tekstu. |
@@ -137,6 +154,17 @@ Zastąpienie pliku, który używa końców wierszy CRLF; nowy tekst je zachowuje
 write "/home/user/app/config.ini" "[main]\nport = 8080\n" mode: overwrite
 ```
 
+Zapis tekstu zawierającego cudzysłowy bez ich uciekania, jako tekstu surowego
+(`r#"…"#`), z domyślnym trybem `create`:
+
+```nurt example
+write "/home/user/app/settings.json" r#"{"debug": false}"#
+```
+
+```text expected
++ /home/user/app/settings.json
+```
+
 Zapis dwóch plików w jednej transakcji; brakujący katalog `docs` jest tworzony:
 
 ```nurt example
@@ -147,11 +175,11 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` | podaj `path` albo `files` |
+| `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` | podaj plik do zapisu |
 | `E_EXISTS` | `mode: create`, podany lub domyślny, a plik istnieje | użyj `mode: overwrite` lub `mode: append` |
 | `E_PARAM_CONFLICT` | dwa źródła zawartości, `path` z `files` albo `offset` bez `data` | podaj jedno źródło zawartości |
 | `E_ENCODING` | znak, którego kodowanie pliku nie może przedstawić | najpierw przekonwertuj plik do UTF-8 za pomocą `convert` albo podaj `encoding` |
-| `E_STALE` | plik zmienił się po odczytaniu jego etagu lub po planie | odczytaj plik ponownie i użyj nowego etagu |
+| `E_STALE` | plik zmienił się po odczytaniu jego etagu lub po planie, także gdy jest nadpisywany z `mode: overwrite` | odczytaj plik ponownie i użyj nowego etagu albo nadpisz celowo za pomocą `NURT_CONFLICT=force` |
 | `E_NOT_FOUND` | brakuje katalogu nadrzędnego, a `parents` ma wartość `false`, albo dowiązanie wskazuje brakujący wpis | ustaw `parents: true` lub utwórz cel |
 | `E_INVALID_VALUE` | ścieżka jest katalogiem, `file_mode` nie jest ósemkowy albo `value_type` podano dla pliku | popraw wartość |
 | `E_ROLLED_BACK` | zapisany tekst dodaje błąd składni, a `validate` ma wartość `reject` | popraw tekst lub przekaż `validate: warn` |

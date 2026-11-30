@@ -26,6 +26,8 @@
 pub mod assemble;
 pub mod rules;
 
+mod check;
+mod columns;
 mod compact;
 mod facts;
 mod lines;

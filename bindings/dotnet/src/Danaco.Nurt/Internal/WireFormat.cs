@@ -96,6 +96,7 @@ internal static class WireFormat
         Diff = DiffName(options?.Diff),
         DiffContext = options?.DiffContext,
         MaxChars = options?.MaxChars,
+        BudgetChars = options?.BudgetChars,
         SaveTo = options?.SaveTo,
         Timeout = options?.Timeout is { } timeout ? Duration(timeout) : null,
         Session = options?.Session ?? client.Session,

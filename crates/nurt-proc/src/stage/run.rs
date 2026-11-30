@@ -23,6 +23,7 @@
 
 mod params;
 mod record;
+mod retry;
 #[cfg(test)]
 mod tests;
 
@@ -33,6 +34,7 @@ use std::time::Duration;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
 use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
@@ -49,7 +51,7 @@ use crate::iface::{
 use crate::jobs::{exec_record, external_effect};
 use crate::spawn::{self, ChildEnv, InheritEnv, Platform, batch};
 
-use self::params::Settings;
+use self::params::{Settings, Shell};
 pub(crate) use self::record::limit_error;
 use self::record::{BatchRun, LaunchInfo};
 
@@ -101,6 +103,7 @@ struct RunPlan {
     wait: Option<Duration>,
     parallel: usize,
     bail: bool,
+    retry: retry::Policy,
 }
 
 impl StageImpl for RunStage {
@@ -131,13 +134,32 @@ impl EffectStage for RunStage {
         let settings = params::read(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
         let batched = !input.is_none();
-        let (command, processes) = processes(args, input, ctx, &settings)?;
+        if batched && settings.retry.retries > 0 {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`retry` applies to a single run; a run over input records cannot repeat its batches",
+            )
+            .with_fix("remove `retry`, or give the command without input records"));
+        }
+        if batched && settings.shell != params::Shell::None {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`shell` runs one line of the shell; a run over input records cannot use it",
+            )
+            .with_fix("remove `shell`, or give the line without input records"));
+        }
+        let (mut command, mut processes) = processes(args, input, ctx, &settings)?;
+        if settings.shell != params::Shell::None {
+            let argv = resolve_shell(ctx, &settings, &command)?;
+            command = argv.clone();
+            processes = vec![(argv, Vec::new())];
+        }
         let env = ChildEnv::build(
             settings.platform,
             ctx.host().env_vars(),
             settings.inherit,
             env_defaults(ctx),
-            &settings.env,
+            &env_changes(ctx, &settings)?,
         )?;
         let env = LaunchEnv::new(env);
         let classifier = effect_classifier(ctx)?;
@@ -167,6 +189,7 @@ impl EffectStage for RunStage {
             wait: settings.wait,
             parallel: settings.parallel,
             bail: settings.bail,
+            retry: settings.retry.clone(),
         }))
     }
 
@@ -207,6 +230,47 @@ fn effects_of(classifier: &EffectClassifier, command: &[String]) -> Vec<String> 
         .collect()
 }
 
+/// Changes of the environment of a program of this call: the state of the
+/// session, then the variables of the call.
+fn env_changes(ctx: &ExecCtx, settings: &Settings) -> Result<Vec<EnvVar>> {
+    session_changes(
+        ctx,
+        settings.platform,
+        matches!(settings.inherit, InheritEnv::All),
+        &settings.env,
+    )
+}
+
+/// The variables and the virtual environment of the state of the session of
+/// `ctx`, then `given`, which has precedence. A call without a session or
+/// without state gives `given` alone.
+fn session_changes(
+    ctx: &ExecCtx,
+    platform: Platform,
+    inherit: bool,
+    given: &[EnvVar],
+) -> Result<Vec<EnvVar>> {
+    let Some((dir, id)) = ctx.state_dir().zip(ctx.options().session.as_deref()) else {
+        return Ok(given.to_vec());
+    };
+    let state = crate::session_state::load(dir, id);
+    if state.is_empty() {
+        return Ok(given.to_vec());
+    }
+    let inherited = if inherit {
+        ctx.host()
+            .env_vars()
+            .into_iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+            .map(|(_, value)| value)
+    } else {
+        None
+    };
+    let mut changes = state.env_changes(platform, inherited.as_deref());
+    changes.extend_from_slice(given);
+    Ok(changes)
+}
+
 /// Variables of `run.env_defaults`, in order.
 fn env_defaults(ctx: &ExecCtx) -> impl Iterator<Item = (&str, &str)> {
     ctx.config()
@@ -230,7 +294,11 @@ fn processes(
     settings: &Settings,
 ) -> Result<(Vec<String>, Vec<(Vec<String>, Vec<String>)>)> {
     if input.is_none() {
-        let command = params::command(args, None, ctx)?;
+        let command = if settings.shell == Shell::None {
+            params::command(args, None, ctx)?
+        } else {
+            params::shell_line(args, ctx)?
+        };
         return Ok((command.clone(), vec![(command, Vec::new())]));
     }
     let records = input
@@ -333,6 +401,68 @@ fn plan_launch(
     })
 }
 
+/// Command line that runs the shell line `given` with the shell of the
+/// settings.
+///
+/// # Errors
+///
+/// Fails with `E_INVALID_VALUE` when `command` is not one text and with
+/// `E_PROGRAM_NOT_FOUND` when no program of the shell exists; the fix names
+/// a shell that exists.
+fn resolve_shell(ctx: &ExecCtx, settings: &Settings, given: &[String]) -> Result<Vec<String>> {
+    let [line] = given else {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            "with `shell` the `command` is one text, the line of the shell",
+        )
+        .with_fix(format!(
+            "run [\"line of the shell\"] shell: {}",
+            settings.shell.name()
+        )));
+    };
+    let env = ChildEnv::build(
+        settings.platform,
+        ctx.host().env_vars(),
+        settings.inherit,
+        env_defaults(ctx),
+        &env_changes(ctx, settings)?,
+    )?;
+    let find = |shell: Shell| {
+        shell.programs().iter().copied().find(|program| {
+            spawn::prepare_launch(&[(*program).to_owned()], &settings.cwd, &env).is_ok()
+        })
+    };
+    if let Some(program) = find(settings.shell) {
+        return Ok(settings.shell.argv(program, line));
+    }
+    let available: Vec<&str> = Shell::ALL
+        .into_iter()
+        .filter(|shell| find(*shell).is_some())
+        .map(Shell::name)
+        .collect();
+    let wanted = settings.shell.name();
+    let error = Error::new(
+        ErrorCode::ProgramNotFound,
+        format!(
+            "the shell `{wanted}` is not installed; shells found: {}",
+            if available.is_empty() {
+                "none".to_owned()
+            } else {
+                available.join(", ")
+            }
+        ),
+    )
+    .with_found(wanted);
+    Err(match available.first() {
+        Some(first) => error.with_fix(format!(
+            "run [{}] cwd: {} shell: {first}",
+            spawn::text_literal(line),
+            spawn::text_literal(&settings.cwd.to_string_lossy()),
+        )),
+        None => error,
+    })
+}
+
 fn texts(items: &[String]) -> Value {
     Value::List(items.iter().map(|item| Value::Text(item.clone())).collect())
 }
@@ -411,30 +541,56 @@ fn run_single<'a>(host: &dyn RunHost, ctx: &ExecCtx, state: RunPlan) -> Result<E
         )));
     };
     let irreversible: Vec<_> = external_effect(&launch.request).into_iter().collect();
-    match host.run(ctx, launch.request.clone(), state.wait)? {
-        RunWait::Finished(result) => {
-            let exec = exec_record(&launch.request, &result, launch.info.platform);
-            if let Some(error) = record::termination_error(&launch.info, &result.end, &exec) {
-                return Err(error);
+    let policy = &state.retry;
+    let mut causes: Vec<String> = Vec::new();
+    let mut changes = Vec::new();
+    loop {
+        match host.run(ctx, launch.request.clone(), state.wait)? {
+            RunWait::Finished(result) => {
+                let mut exec = exec_record(&launch.request, &result, launch.info.platform);
+                if let Some(error) = record::termination_error(&launch.info, &result.end, &exec) {
+                    return Err(error);
+                }
+                changes.extend(result.track.changes.iter().cloned());
+                if causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
+                    && let Some(cause) = retry::cause(policy, &launch.request.command, &result)
+                {
+                    ctx.sleep(policy.pause(causes.len()))?;
+                    causes.push(cause);
+                    continue;
+                }
+                if policy.retries > 0 {
+                    exec.attempts = Some(attempts(&causes));
+                    exec.retried = (!causes.is_empty()).then(|| causes.clone());
+                }
+                continuation::offer(ctx, &result.output);
+                let mut outcome = one_record(Record::from(exec));
+                outcome.changes = changes;
+                outcome.notable = record::notes(&result, &launch.request.view);
+                outcome.irreversible = irreversible;
+                return Ok(outcome);
             }
-            let changes = result.track.changes.clone();
-            continuation::offer(ctx, &result.output);
-            let mut outcome = one_record(Record::from(exec));
-            outcome.changes = changes;
-            outcome.notable = record::notes(&result);
-            outcome.irreversible = irreversible;
-            Ok(outcome)
-        }
-        RunWait::Background(job) => {
-            let mut outcome = one_record(Record::from(*job));
-            outcome.detached = true;
-            outcome
-                .notable
-                .push(NotableEntry::new(Notable::PostStagesDeferred));
-            outcome.irreversible = irreversible;
-            Ok(outcome)
+            RunWait::Background(job) => {
+                let mut job = *job;
+                if policy.retries > 0 {
+                    job.attempts = Some(attempts(&causes));
+                    job.retried = (!causes.is_empty()).then(|| causes.clone());
+                }
+                let mut outcome = one_record(Record::from(job));
+                outcome.detached = true;
+                outcome
+                    .notable
+                    .push(NotableEntry::new(Notable::PostStagesDeferred));
+                outcome.irreversible = irreversible;
+                return Ok(outcome);
+            }
         }
     }
+}
+
+/// Number of attempts after `causes.len()` repetitions.
+fn attempts(causes: &[String]) -> u64 {
+    u64::try_from(causes.len()).map_or(u64::MAX, |repeated| repeated.saturating_add(1))
 }
 
 /// The result of a run that has to end before the call returns.
@@ -505,6 +661,9 @@ fn run_batches<'a>(
         notable.extend(run.result.track.notes.iter().cloned());
         irreversible.extend(external_effect(run.request));
     }
+    if let Some(first) = runs.first() {
+        record::quiet_on_success(&mut notable, &first.request.view, exec.exit_code);
+    }
     let mut outcome = one_record(Record::from(exec));
     outcome.changes = changes;
     outcome.notable = notable;
@@ -532,7 +691,7 @@ pub(crate) fn run_tool(
         ctx.host().env_vars(),
         InheritEnv::All,
         env_defaults(ctx),
-        &run.env,
+        &session_changes(ctx, platform, true, &run.env)?,
     )?;
     let launch = spawn::prepare_launch(&run.command, &run.cwd, &env)?;
     let shared = env.shared_vars();

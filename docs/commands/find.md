@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents find. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.2, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # find
@@ -27,10 +27,20 @@ find <path> [<glob>] [name: value]...
 
 `find` walks the directory `path` and produces one `entry` record for every
 entry that matches `glob`, `type`, `file_type` and `fuzzy`, down to `depth`
-levels. Unlike `list`, the root itself is a candidate at depth 0: `find
-"/a" depth: 0 type: any` yields exactly one record when `/a` exists and fails
-with `E_NOT_FOUND` otherwise. A root that is a file is a candidate in the
-same way.
+levels. A root that is a directory is not a result, whatever `type` says; the
+one exception is `depth: 0`, which asks for the root alone: `find "/a" depth: 0
+type: any` yields exactly one record when `/a` exists and fails with
+`E_NOT_FOUND` otherwise. A root that is a file has no contents and is a
+candidate like any entry.
+
+`path` is one directory or a list of directories, as in `find ["/a", "/b"]`.
+The directories are searched in the order given: the records of `/a` come
+first and those of `/b` follow, each directory in the order of `sort`. An
+entry that more than one directory reaches, for example when one directory
+lies inside another or is written twice, is reported once, at its first
+occurrence. `limit` is not a parameter of `find`: it is an option of the call
+that sets the number of records per page, and `|> first N` keeps the first
+records inside a program.
 
 `glob` patterns are matched against the path relative to `path`, with `/`
 separators on every system. `*`, `?` and `[...]` do not match `/`; `**`
@@ -141,7 +151,8 @@ classifies a link by its target. A link that leads back to a directory
 being walked is a record but is not entered; the notable entry
 `link_loop_skipped` gives the number of such links.
 
-Records carry `depth` (0 for the root) and `relative` (`.` for the root).
+Records carry `depth` (0 for the root of `depth: 0`) and `relative` (`.` for
+the root).
 A path that is not valid Unicode is shown with U+FFFD in `path`, `parent` and
 `relative` and carries the native bytes in `raw_path`, `raw_parent` and
 `raw_relative`, as in `list`; the next stage reads the entry from `raw_path`.
@@ -159,7 +170,7 @@ for all files below it that pass the exclusions, whether or not they match
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `path` | `path` | required | Directory to search. |
+| `path` | `list<path>` | required | Directory or directories to search, in the order given. |
 | `glob` | `glob \| list<glob>` | `"**"` | Name patterns relative to the directory. |
 | `type` | `enum(file\|directory\|link\|any)` | `file` | Kind of entries to find. |
 | `depth` | `int` | no limit | Maximum number of directory levels to descend. |
@@ -266,6 +277,7 @@ matched 1480  shown 50  more: next
 | `E_INVALID_VALUE` | a pattern of `glob` or `exclude` is not valid, or `depth` is negative | Correct the pattern shown in `found`. |
 | `E_UNKNOWN_VALUE` | an unknown file type, preset or enumeration value | Use one of the values listed in `expected`. |
 | `E_MISSING_PARAM` | `sort: rank` without `fuzzy` | Give `fuzzy`, or sort by another key. |
+| `E_UNKNOWN_PARAM` | `limit` written as a parameter of `find` | Give `limit` as an option of the call, or end the program with `\|> first N`; the error carries the program without `limit`. |
 | `E_LIMIT` | the result exceeds the record limit | Narrow it with `glob`, `depth` or `exclude`. |
 
 ## Related

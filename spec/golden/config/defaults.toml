@@ -68,7 +68,7 @@ quota_aware = true
 volume_probe_ms = 1500
 
 [run]
-timeout = "2m"
+timeout = "0s"
 wait = "3s"
 idle_timeout = "1m"
 kill_grace = "5s"
@@ -84,6 +84,7 @@ parallel = 1
 spool_max = "1gib"
 supervisor = "auto"
 waits_threshold = "3s"
+max_wait = "10m"
 
 [run.env_defaults]
 PYTHONUTF8 = "1"
@@ -237,3 +238,6 @@ ttl = "1d"
 # The keys backends and group default to the values of the system.
 default = "account"
 allowed = true
+
+[mcp]
+notify_jobs = false

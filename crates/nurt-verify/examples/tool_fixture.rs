@@ -25,7 +25,11 @@
 //! * Reporters (`tsc`, `eslint`) print the file `<tool>.report` of the working
 //!   directory and exit with code 1 when it is not empty.
 //! * Test runners (`go`, `tap`) print the file `<tool>.report` and exit with the
-//!   code in the file `<tool>.exit`.
+//!   code in the file `<tool>.exit`. A `go` started with `build` or `vet` reads
+//!   `go.build.report` and `go.build.exit`, or `go.vet.report` and
+//!   `go.vet.exit`, and prints nothing and exits with 0 when they are missing.
+//!   A `tap` started with a word reads `tap.<word>.report` and `tap.<word>.exit`
+//!   in the same way, when they exist.
 
 use std::fs;
 use std::io::Write;
@@ -89,7 +93,7 @@ fn main() -> ExitCode {
             },
             &args,
         ),
-        "go" | "tap" => replay(&name),
+        "go" | "tap" => replay(&name, &args),
         _ => report(&name),
     }
 }
@@ -97,13 +101,32 @@ fn main() -> ExitCode {
 /// Prints the file `<tool>.report` of the working directory and exits with
 /// the code in the file `<tool>.exit` (0 when there is none), like a test
 /// framework that ends with the status of its run.
-fn replay(name: &str) -> ExitCode {
-    write_out(&fs::read_to_string(format!("{name}.report")).unwrap_or_default());
-    let code = fs::read_to_string(format!("{name}.exit"))
+fn replay(name: &str, args: &[String]) -> ExitCode {
+    let stem = replay_stem(name, args);
+    write_out(&fs::read_to_string(format!("{stem}.report")).unwrap_or_default());
+    let code = fs::read_to_string(format!("{stem}.exit"))
         .ok()
         .and_then(|text| text.trim().parse::<u8>().ok())
         .unwrap_or(0);
     ExitCode::from(code)
+}
+
+/// Prefix of the files that a replaying program reads: `<tool>` for the
+/// tests, `<tool>.<word>` when the program is started with a word that has
+/// files of its own, and a name without files for `go build` and `go vet`
+/// that have none.
+fn replay_stem(name: &str, args: &[String]) -> String {
+    let own = args.first().map(|word| format!("{name}.{word}"));
+    match own {
+        Some(stem) if Path::new(&format!("{stem}.report")).is_file() => stem,
+        Some(stem)
+            if name == "go"
+                && matches!(args.first().map(String::as_str), Some("build" | "vet")) =>
+        {
+            stem
+        }
+        _ => name.to_owned(),
+    }
 }
 
 fn write_out(text: &str) {

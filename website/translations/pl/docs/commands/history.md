@@ -18,9 +18,11 @@ history [<id>] [name: value]...
 
 ## Opis {#description}
 
-`history` wyświetla operacje zapisane w dzienniku konta, od najnowszej.
-Odczyty, podglądy i nieudane operacje wycofane, zanim zaczęły działać, nie mają
-wpisu i nie są wyświetlane.
+`history` wyświetla operacje zapisane w dzienniku konta, które należą do
+bieżącej sesji, od najnowszej: kolejność wynika z numeru operacji (`id`,
+malejąco), a nigdy z zegara ściennego, więc pozostaje monotoniczna, nawet gdy
+zegar systemowy cofnie się. Odczyty, podglądy i nieudane operacje wycofane,
+zanim zaczęły działać, nie mają wpisu i nie są wyświetlane.
 
 Każda operacja ma stan:
 
@@ -39,6 +41,21 @@ porównując ścieżki tak, jak robi to wolumin (wielkość liter i normalizacja
 Unicode na woluminach niewrażliwych na wielkość liter); operacje wygasłe nie
 przechowują listy elementów i nigdy nie pasują do `path` ani `deleted`. Bez
 `limit` wyświetlanych jest najwyżej 20 operacji.
+
+Dziennik jest wspólny dla wszystkich sesji konta. Bez `agent` i `all_sessions`
+`history` wyświetla tylko operacje sesji, która wykonuje wywołanie.
+`all_sessions: true` wyświetla operacje każdej sesji. `agent` wybiera operacje
+jednej wskazanej sesji; sesja identyfikuje agenta, więc model może zapytać, co
+zmienił dany agent, także po kompakcji lub utracie sesji. `agent`
+i `all_sessions` wzajemnie się wykluczają; podanie obu kończy się błędem
+`E_INVALID_VALUE`.
+
+Dwa przypadki wyświetlają bez filtra sesji: wywołanie z `id` opisuje tę
+operację niezależnie od jej sesji (jawne `agent` nadal obowiązuje), a żądanie,
+które nie niesie identyfikatora sesji, wyświetla każdą sesję, tak jak robiło to
+`history` przed wprowadzeniem domyślnej bieżącej sesji. Pole `session` każdego
+rekordu pokazuje sesję, która zapisała operację; operacje zapisane bez sesji
+są wyświetlane wyłącznie z `all_sessions: true`.
 
 Przy `details: true` i `id` operacja, której nie ma w dzienniku albo która jest
 wciąż zapisywana, kończy się błędem `E_JOURNAL_NOOP` zamiast pustego wyniku.
@@ -61,6 +78,8 @@ stan dziennika raportuje `journal.status`.
 | `path` | `path` | brak | Wyświetla tylko operacje, które dotknęły tego pliku. |
 | `deleted` | `bool` | `false` | Wyświetla tylko operacje, które usunęły pliki. |
 | `details` | `bool` | `false` | Dołącza zmiany i różnice każdej operacji. |
+| `agent` | `text` | brak | Wyświetla tylko operacje zapisane przez tę sesję; sesja identyfikuje agenta. |
+| `all_sessions` | `bool` | `false` | Wyświetla operacje każdej sesji; domyślnie wyświetlana jest tylko bieżąca sesja. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -91,10 +110,22 @@ postaci JSON i pojawiają się w tekście przy szczegółowości `detailed` albo
 
 ## Przykłady {#examples}
 
-Wyświetl najnowsze operacje:
+Wyświetl najnowsze operacje bieżącej sesji:
 
 ```nurt example
 history
+```
+
+Wyświetl najnowsze operacje każdej sesji:
+
+```nurt example
+history all_sessions: true
+```
+
+Wyświetl operacje jednej wskazanej sesji:
+
+```nurt example
+history agent: "agent-a"
 ```
 
 Wyświetl operacje, które zmieniły jeden plik:
@@ -129,6 +160,7 @@ matched 90  shown 20  more: next
 |---|---|---|
 | `E_JOURNAL_NOOP` | przy `details: true` operacji `id` nie ma w dzienniku albo jest wciąż zapisywana | wyświetl operacje bez `id` |
 | `E_INVALID_VALUE` | `limit` lub numer operacji jest mniejszy niż 1 | podaj liczbę co najmniej 1 |
+| `E_INVALID_VALUE` | podano jednocześnie `agent` i `all_sessions` | podaj tylko jeden z nich |
 | `E_IO` | nie można odczytać indeksu dziennika | sprawdź katalog stanu konta |
 
 ## Powiązane {#related}

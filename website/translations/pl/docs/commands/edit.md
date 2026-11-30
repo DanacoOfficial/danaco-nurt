@@ -39,6 +39,15 @@ zapisane.
 
 `whitespace` i `on_missing` polecenia dotyczą zastąpień bez własnej wartości.
 `expect` polecenia dotyczy każdego zastąpienia bez własnego `expect`.
+Zastąpienie, które nie ma własnego `expect`, żadnego z polecenia ani
+`occurrence`, wymaga dokładnie jednego dopasowania, tak jak `expect: 1`. Gdy
+wzorzec dopasowuje się kilka razy, wywołanie kończy się błędem `E_ASSERT`,
+niczego nie zmienia i wymienia miejsca dopasowań oraz dwie gotowe poprawki:
+to samo zastąpienie z `expect: N`, gdzie N jest liczbą znalezionych
+dopasowań, i to samo zastąpienie z `occurrence: 1`. `expect: N` zastępuje N
+dopasowań, a `occurrence` zastępuje to jedno dopasowanie, które wskazuje. Przy
+`on_missing: skip` zastąpienie bez dopasowań jest nadal akceptowane.
+
 Zastąpienie, które z `on_missing: skip` niczego nie dopasowuje, jest
 zgłaszane jako `nothing_matched` wraz ze swoim numerem. Lista zmian, która
 pozostawia tekst bez zmian, niczego nie zapisuje i jest zgłaszana jako
@@ -53,7 +62,7 @@ wierszy; wstawione i zastąpione wiersze przyjmują zakończenia wierszy pliku.
 |---|---|---|---|
 | `path` | `path` | wymagany | Plik do zmiany. |
 | `changes` | `list<map<any>>` | wymagany | Zmiany: replace i with, insert z line i position albo delete_lines. |
-| `expect` | `range` | brak | Oczekiwana liczba zastąpień każdej zmiany. |
+| `expect` | `range` | brak | Oczekiwana liczba zastąpień każdej zmiany; zmiana bez expect i occurrence wymaga dokładnie jednego dopasowania. |
 | `if_match` | `text` | brak | Oczekiwany etag pliku. |
 | `whitespace` | `enum(exact\|trailing\|indent\|normalize)` | `normalize` | Tolerancja różnic w białych znakach. |
 | `on_missing` | `enum(skip\|error)` | `skip` | Zachowanie, gdy zmiana niczego nie dopasowuje. |
@@ -119,7 +128,7 @@ edit "/home/user/app/Cargo.toml" changes: [{replace: /version = "(\d+)\.(\d+)\.\
 | `E_INVALID_VALUE` | zmiana nie ma rodzaju albo ma ich kilka, ma nieznany klucz lub nakłada się na inną zmianę | popraw zmianę albo połącz nakładające się zmiany |
 | `E_OUT_OF_RANGE` | wiersz leży poza plikiem albo zastąpienie z `on_missing: error` wskazuje wystąpienie powyżej liczby swoich dopasowań | podaj wiersz od 1 do liczby wierszy albo mniejsze `occurrence` |
 | `E_MISSING_PARAM` | zastąpienie nie ma `with` albo wstawienie przed wierszem lub po nim nie ma `line` | dodaj klucz albo użyj `position: start` lub `end` |
-| `E_ASSERT` | liczba dopasowań zastąpienia jest poza `expect` | rozszerz wzorzec, ustaw `occurrence` albo zmień `expect` |
+| `E_ASSERT` | liczba dopasowań zastąpienia jest poza `expect` albo nie jest równa jeden, gdy zastąpienie nie ma ani `expect`, ani `occurrence` | rozszerz wzorzec, ustaw `occurrence` albo ustaw `expect` na liczbę dopasowań, aby zastąpić je wszystkie |
 | `E_NO_MATCH` | zastąpienie niczego nie dopasowuje, a `on_missing` ma wartość `error` | odczytaj bieżący tekst i podaj istniejący fragment |
 | `E_REGEX` | wyrażenie regularne lub szablon jest nieprawidłowe | popraw wzorzec albo szablon |
 | `E_STALE` | plik zmienił się od odczytu albo nie ma znacznika `if_match` | odczytaj plik ponownie i powtórz edycję |

@@ -1947,6 +1947,15 @@ irreversible = ["previous_content_not_kept"]
 exception = "The files to format are known before the formatter runs and are cloned or copied within the configured limits; files beyond the limits are marked irreversible."
 
 [[row]]
+command = "project.check"
+group = "verify"
+changes = "Source files rewritten by formatters, and files written by the build, the linters and the test frameworks: reports, caches, build output."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "The formatters, the build program, the analyzers and the test frameworks are user programs and are covered as run, with the project directory as the watched scope; the formatter step keeps the files it rewrites."
+
+[[row]]
 command = "analyze.tools"
 group = "verify"
 changes = "Nothing; the command only reads."

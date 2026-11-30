@@ -43,6 +43,7 @@ class RequestResponseTest {
                 .diff(Request.DiffMode.STAT)
                 .diffContext(5)
                 .maxChars(400)
+                .budgetChars(1200)
                 .saveTo("/home/user/out.txt")
                 .timeout(Duration.ofMillis(1500))
                 .session("s-1")
@@ -52,7 +53,7 @@ class RequestResponseTest {
         assertEquals(Json.parse("{\"nurt\":\"1.0\",\"program\":\"find \\\"/srv/app\\\"\",\"variant\":\"b\","
                 + "\"options\":{\"preview\":true,\"base\":\"/srv/app\",\"limit\":10,\"fields\":[\"path\",\"size\"],"
                 + "\"format\":\"markdown\",\"verbosity\":\"detailed\",\"diff\":\"stat\",\"diff_context\":5,"
-                + "\"max_chars\":400,\"save_to\":\"/home/user/out.txt\",\"timeout\":\"1500ms\",\"session\":\"s-1\","
+                + "\"max_chars\":400,\"budget_chars\":1200,\"save_to\":\"/home/user/out.txt\",\"timeout\":\"1500ms\",\"session\":\"s-1\","
                 + "\"language\":\"pl\",\"script\":true,\"future_option\":\"x\"}}"), request.toMap());
     }
 

@@ -5,6 +5,6 @@
   "error": {
     "code": "E_CONFIRM",
     "message": "conformance case",
-    "at": { "stage": "4" }
+    "at": { "stage": "2" }
   }
 }
