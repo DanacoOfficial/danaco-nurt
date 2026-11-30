@@ -2696,6 +2696,26 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     !stated || count == Some(0)
 }
 
+/// Number of the entry that `undo` or `redo` recorded inside the journal
+/// store, which is the field `op` of their `effect` record. The other commands
+/// record their entry through the transaction of the executor and have a
+/// handle with the number.
+fn recorded_op(records: &[Record]) -> Option<u64> {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Effect)
+        .find_map(|record| {
+            let named = matches!(
+                record.get("kind"),
+                Some(Value::Text(kind)) if kind == "undo" || kind == "redo"
+            );
+            match record.get("op") {
+                Some(Value::Int(op)) if named => u64::try_from(*op).ok(),
+                _ => None,
+            }
+        })
+}
+
 /// Adds an operation to the report. The changes of an effect that was not
 /// applied are a plan: a preview lists them, and a failed program does not,
 /// because the rollback left none of them behind.
@@ -2735,6 +2755,8 @@ fn add_operation<'c>(
         }
         if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
             builder = builder.op(op.0);
+        } else if let Some(op) = recorded_op(&result.records) {
+            builder = builder.op(op);
         }
         skip = &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job];
         if is_last {
@@ -3455,6 +3477,21 @@ mod tests {
         assert!(targets_listed(false, std::iter::empty()));
         let other = Record::new(RecordKind::Job);
         assert!(targets_listed(false, [other].iter()));
+    }
+
+    #[test]
+    fn the_entry_of_an_undo_or_a_redo_is_named_by_its_effect_record() {
+        let effect = |kind: &str, op: i64| {
+            Record::new(RecordKind::Effect)
+                .with("kind", Value::Text(kind.to_owned()))
+                .with("op", Value::Int(op))
+        };
+        assert_eq!(recorded_op(&[effect("undo", 7)]), Some(7));
+        assert_eq!(recorded_op(&[effect("redo", 9)]), Some(9));
+        assert_eq!(recorded_op(&[effect("stop", 5)]), None);
+        let row = Record::new(RecordKind::Row).with("op", Value::Int(3));
+        assert_eq!(recorded_op(&[row]), None);
+        assert_eq!(recorded_op(&[]), None);
     }
 
     #[test]
