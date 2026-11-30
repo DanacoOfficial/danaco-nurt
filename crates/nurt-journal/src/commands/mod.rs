@@ -117,6 +117,17 @@ fn source(command: &str) -> StageDescriptor {
     }
 }
 
+/// Whether the call asks for a preview: the request option `preview`, or the
+/// call parameter `preview: true` written in the program, which the executor
+/// answers after the plan without passing it on in the options of the request.
+fn previewing(args: &BoundArgs, ctx: &ExecCtx) -> bool {
+    ctx.options().preview == Some(true)
+        || matches!(
+            args.get("preview"),
+            Some(ArgValue::Value(Value::Bool(true)))
+        )
+}
+
 /// Static facts of a stage that names the given paths.
 fn static_info(paths: Vec<String>) -> StaticInfo {
     StaticInfo {
