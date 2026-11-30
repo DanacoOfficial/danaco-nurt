@@ -526,9 +526,11 @@ fn declare_removal(
 pub fn fetch(repo: &GitRepo, request: &FetchRequest, tx: &mut dyn MutationTx) -> Result<FetchPlan> {
     let plan = plan_fetch(repo, request, tx)?;
     write_fetch(repo, &plan, tx)?;
-    let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
-    marker.detail = Some(plan.url.clone());
-    tx.mark_irreversible(marker);
+    if !plan.is_up_to_date() {
+        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
+        marker.detail = Some(plan.url.clone());
+        tx.mark_irreversible(marker);
+    }
     Ok(plan)
 }
 

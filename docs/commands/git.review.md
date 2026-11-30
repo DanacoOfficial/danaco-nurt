@@ -49,7 +49,7 @@ context, the difference that `git.diff` shows and whose hunk identifiers
 
 | Check | Rule | Severity | Finding |
 |---|---|---|---|
-| `secrets` | identifier of the rule | of the rule | An added line matches a rule of the review rule service. The value is never reported. |
+| `secrets` | identifier of the rule | of the rule | An added line matches a rule of the review rule service. The value is never reported. Without a review rule service the check is skipped, and one `info` finding with the rule `secrets_skipped` names the reason and the way out, next to the findings of the other checks. |
 | `conflict_markers` | `conflict_markers` | error | An added line starts with `<<<<<<< ` or `>>>>>>> `; one finding per line. |
 | `whitespace` | `whitespace` | warning | Added lines end with spaces or tabs; one finding per file with the count. Markdown files (`.md`, `.markdown`) are left out of this rule. |
 | `whitespace` | `space_before_tab` | warning | The indentation of added lines has a space before a tab; one finding per file. |
