@@ -370,6 +370,16 @@ preserve = ["value"]
 coverage = "full"
 
 [[row]]
+command = "erase"
+group = "core"
+changes = "Files, links and directory trees, recursively, removed permanently."
+preserve = ["none"]
+coverage = "none"
+irreversible = ["previous_content_not_kept"]
+exception = "The command exists to free disk space at once: the content of its targets is deliberately not kept anywhere, so every target is marked previous_content_not_kept with the complete description, and `undo` of the entry fails with E_JOURNAL_NOOP and the problem not_kept_on_request. The journal records only the operation: the command, the targets, the counters and the session."
+note = "Each directory tree is one target removed directly, without a rename into the journal and without hashes; a target that cannot be removed is left out of the entry."
+
+[[row]]
 command = "rename"
 group = "core"
 changes = "Names of entries."
