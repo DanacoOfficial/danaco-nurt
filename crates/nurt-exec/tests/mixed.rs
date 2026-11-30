@@ -375,6 +375,73 @@ fn reports_the_records_read_before_a_failed_stage() {
     assert!(outcome.last().unwrap().result.records.is_empty());
 }
 
+#[test]
+fn an_effect_that_stops_after_changing_the_world_is_committed_and_reported() {
+    let world = World::new();
+    let records = vec![
+        entry(&world.file("a.txt"), 1),
+        entry(&world.file("c.txt"), 3),
+    ];
+    let mut stopping = FileEffect::new(WRITE, RecordKind::Entry, Action::Write);
+    stopping.stops = true;
+    let stages: Vec<Arc<dyn nurt_contracts::stage::StageImpl>> =
+        vec![Arc::new(stopping), Arc::new(Source::new(LIST, records))];
+    let env = world.env(&[LIST, WRITE], stages);
+    let outcome = Executor::new().run(
+        &single(pipeline(
+            None,
+            vec![
+                stage(LIST, Phase::Source, Vec::new()),
+                stage(WRITE, Phase::Mutate, Vec::new()),
+            ],
+        )),
+        &env,
+    );
+    let error = error_of(&outcome);
+    assert_eq!(error.code(), ErrorCode::GitConflict);
+    assert!(error.data().effect_applied);
+    assert_eq!(outcome.status, ReportStatus::Failed);
+    let transactions = world.journal.transactions();
+    assert_eq!(transactions.len(), 1);
+    assert_eq!(transactions[0].state, TxState::Committed);
+    assert_eq!(world.journal.committed().len(), 1);
+    assert_ne!(world.content("/data/a.txt"), ORIGINAL);
+    let effect = outcome.last().unwrap().effect.as_ref().unwrap();
+    assert!(effect.applied);
+    assert!(
+        effect
+            .handle
+            .as_ref()
+            .is_some_and(|handle| handle.op.is_some())
+    );
+}
+
+#[test]
+fn an_effect_that_fails_without_applying_is_still_rolled_back() {
+    let world = World::new();
+    let records = vec![entry(&world.file("a.txt"), 1)];
+    let mut sabotaging = FileEffect::new(WRITE, RecordKind::Entry, Action::Write);
+    sabotaging.sabotage = Some(world.vfs.clone());
+    let stages: Vec<Arc<dyn nurt_contracts::stage::StageImpl>> =
+        vec![Arc::new(sabotaging), Arc::new(Source::new(LIST, records))];
+    let env = world.env(&[LIST, WRITE], stages);
+    let outcome = Executor::new().run(
+        &single(pipeline(
+            None,
+            vec![
+                stage(LIST, Phase::Source, Vec::new()),
+                stage(WRITE, Phase::Mutate, Vec::new()),
+            ],
+        )),
+        &env,
+    );
+    assert_eq!(error_of(&outcome).code(), ErrorCode::Stale);
+    assert!(!error_of(&outcome).data().effect_applied);
+    let transactions = world.journal.transactions();
+    assert_eq!(transactions[0].state, TxState::RolledBack);
+    assert!(world.journal.committed().is_empty());
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

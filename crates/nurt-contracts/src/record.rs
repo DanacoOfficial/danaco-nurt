@@ -1759,6 +1759,20 @@ text_enum! {
 }
 
 text_enum! {
+    /// Verdict of an analysis or of a project check.
+    VerdictStatus {
+        /// Every requested check ran and found nothing that fails it.
+        #[default]
+        Passed = "passed",
+        /// A check that ran found something that fails it.
+        Failed = "failed",
+        /// A requested check did not run, so nothing is known about it; the
+        /// verdict is not `passed`.
+        Incomplete = "incomplete",
+    }
+}
+
+text_enum! {
     /// Outcome of one step of a project check.
     CheckStepStatus {
         /// The step ran and found nothing that fails it.
@@ -4454,6 +4468,12 @@ record_struct! {
         duplication_percent: Option<f64>,
         /// Journal operation of the analysis.
         op: Option<u64>,
+        /// Verdict in three states; `passed` is true only for `passed`.
+        status: Option<VerdictStatus>,
+        /// Checks that did not run, each as `check: reason`.
+        not_run: Option<Vec<String>>,
+        /// What to do so that the checks that did not run can run.
+        hint: Option<String>,
     }
 }
 
@@ -4507,6 +4527,12 @@ record_struct! {
         baseline: Option<String>,
         /// Journal operation of the check.
         op: Option<u64>,
+        /// Verdict in three states; `passed` is true only for `passed`.
+        status: Option<VerdictStatus>,
+        /// Steps that did not run, each as `step: reason`.
+        not_run: Option<Vec<String>>,
+        /// What to do so that the steps that did not run can run.
+        hint: Option<String>,
     }
 }
 

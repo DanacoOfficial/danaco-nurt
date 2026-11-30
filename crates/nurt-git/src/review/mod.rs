@@ -344,6 +344,22 @@ pub struct ReviewOutput {
     pub notes: Vec<NotableEntry>,
 }
 
+/// Finding that names the `secrets` check as skipped because the review rule
+/// service is not available; the other checks still return their findings.
+fn skipped_secrets(root: &str) -> Finding {
+    Finding {
+        path: nurt_contracts::value::Path::new(root.to_owned()),
+        kind: Check::Secrets.kind(),
+        severity: FindingSeverity::Info,
+        message: "the `secrets` check was skipped: no review rule service is available, so \
+                  no secret was looked for; run the review where the service is installed, or \
+                  leave `secrets` out of `checks` to silence this finding"
+            .to_owned(),
+        rule: Some("secrets_skipped".to_owned()),
+        ..Finding::default()
+    }
+}
+
 /// Runs a review.
 ///
 /// # Errors
@@ -375,6 +391,12 @@ pub fn run_review(request: &ReviewRequest, ctx: &ExecCtx) -> Result<ReviewOutput
             tracked: &collected.tracked,
         };
         findings.extend(rules::check_files(&collected.changes, &settings));
+        if request.checks.contains(&Check::Secrets) && ctx.services().review_rules().is_none() {
+            findings.push((
+                Check::Secrets,
+                skipped_secrets(&repo.root().display().to_string()),
+            ));
+        }
     }
     if request.checks.contains(&Check::Subject)
         && let Some(message) = &request.message

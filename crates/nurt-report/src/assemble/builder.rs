@@ -364,10 +364,14 @@ impl<'c> ReportBuilder<'c> {
             report.bulk = Some(summarize_bulk(&changes));
         }
         let mut derived = derive_notable(ctx, &changes, targets.count, &scope_directories);
+        // A command that says the world already was as asked (`unchanged`)
+        // did not miss its targets: `git.fetch` of an up to date repository.
+        let said_unchanged = notes.iter().any(|note| note.code == Notable::Unchanged);
         let matches_targets = lists_targets
             && effect != Some(EffectKind::Process)
             && report.exec.is_none()
-            && report.job.is_none();
+            && report.job.is_none()
+            && !said_unchanged;
         if matches_targets
             && targets.count == 0
             && matches!(report.status, ReportStatus::Ok | ReportStatus::Planned)
