@@ -102,6 +102,7 @@ summary = "Document to change."
 | `exclusive_group` | identifier | no | parameters with the same group name are mutually exclusive (section 6) |
 | `waits` | bool | no | a value of this parameter greater than its default, or the value `forever`, marks the stage `waits: true` in the bound tree (`run wait:` above `3s`, `jobs wait:` above `0s`) |
 | `secret` | bool | no | the value is confidential (credentials in an address or a header); it is masked in the journal, the report and the printed bound tree |
+| `shape` | table `{ value, output }` | no | with this value of the parameter the command returns records of the kinds in `output`, a subset of the output of the command (`git.show hunks` with `false` returns commits only); an error about a field that only that shape has carries the program with the parameter set to `value` as `fix` |
 | `report_default` | bool | no | a default of this parameter decides the effect of a changing command (`write mode`, `run cwd`, `copy on_conflict`); when the call does not give the parameter, the text report of verbosity `normal` names it in a line `defaulted mode=create` |
 
 A bare-word default (`asc`, `auto`) is one of `values`; the word `all` is also

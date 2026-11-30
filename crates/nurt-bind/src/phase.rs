@@ -442,6 +442,7 @@ mod tests {
             waits: true,
             secret: false,
             report_default: false,
+            shape: None,
         }
     }
 

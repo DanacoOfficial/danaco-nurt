@@ -1070,6 +1070,22 @@ pub struct ParamSpec {
     /// does not give the parameter.
     #[serde(default, skip_serializing_if = "is_false")]
     pub report_default: bool,
+    /// The records of the command have another shape when this parameter has
+    /// the value named here. An error about a field that only that shape
+    /// has names the parameter and the value in its `fix`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<ParamShape>,
+}
+
+/// Shape of the records of a command for one value of a parameter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParamShape {
+    /// Value of the parameter, as written in a program (`false`).
+    pub value: String,
+    /// Kinds of the records the command returns with that value; a subset of
+    /// the output of the command.
+    pub output: Vec<IoSpec>,
 }
 
 impl ParamSpec {
@@ -1371,9 +1387,27 @@ impl StageSpec {
         {
             problems.push("exclusive_group is not an identifier".to_owned());
         }
+        self.check_shape(param, &mut problems);
         check_values(param, &mut problems);
         for problem in problems {
             issues.push(self.param_issue(&param.name, problem));
+        }
+    }
+
+    /// Checks the `shape` of a parameter: a value and kinds the command
+    /// produces.
+    fn check_shape(&self, param: &ParamSpec, problems: &mut Vec<String>) {
+        let Some(shape) = &param.shape else {
+            return;
+        };
+        if shape.value.trim().is_empty() {
+            problems.push("shape value is empty".to_owned());
+        }
+        if shape.output.is_empty() {
+            problems.push("shape output must list at least one kind".to_owned());
+        }
+        if shape.output.iter().any(|kind| !self.output.contains(kind)) {
+            problems.push("shape output names a kind the command does not produce".to_owned());
         }
     }
 
