@@ -105,8 +105,33 @@
             "type": "string"
           },
           "default": []
+        },
+        "approve_targets": {
+          "description": "Key `scope.approve_targets`: number of targets from which a change\nis not applied without an explicit approval; the program then returns\nits plan and nothing changes. `0` turns the check off. Not a key of a\nproject file. Default `5000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 5000
+        },
+        "approve_bytes": {
+          "description": "Key `scope.approve_bytes`: size of a change (the larger of the sizes\nbefore and after, summed over the targets) from which it is not\napplied without an explicit approval. `0` turns the check off. Not a\nkey of a project file. Default `10gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "10gib"
         }
       }
+    },
+    "SizeSetting": {
+      "description": "Size with a unit b, kb, mb, gb, tb (powers of 1000) or kib, mib, gib, tib (powers of 1024), for example \"2gib\"; an integer means bytes.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?$"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
     },
     "JournalConfig": {
       "description": "Section `[journal]`.",
@@ -243,19 +268,6 @@
         {
           "type": "integer",
           "minimum": 1048576
-        }
-      ]
-    },
-    "SizeSetting": {
-      "description": "Size with a unit b, kb, mb, gb, tb (powers of 1000) or kib, mib, gib, tib (powers of 1024), for example \"2gib\"; an integer means bytes.",
-      "anyOf": [
-        {
-          "type": "string",
-          "pattern": "^[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?$"
-        },
-        {
-          "type": "integer",
-          "minimum": 0
         }
       ]
     },
@@ -1756,7 +1768,9 @@
       "default": {
         "base": null,
         "project_roots": [],
-        "trusted_projects": []
+        "trusted_projects": [],
+        "approve_targets": 5000,
+        "approve_bytes": "10gib"
       }
     },
     "journal": {

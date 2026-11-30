@@ -19,7 +19,8 @@ use nurt_contracts::ast::Expr;
 use nurt_contracts::error::{Error, ErrorCode, Stage};
 use nurt_syntax::lex::{
     LexError, LexOptions, MAX_SAFE_INTEGER, TokenKind, decode_raw, decode_regex, decode_text,
-    duration_ms, parse_duration, parse_int, parse_number, parse_size, size_bytes, tokenize,
+    decode_text_keeping_unknown_escapes, duration_ms, parse_duration, parse_int, parse_number,
+    parse_size, size_bytes, tokenize, unknown_escape_texts,
 };
 
 fn kinds(text: &str) -> Vec<TokenKind> {
@@ -298,6 +299,31 @@ fn rejects_invalid_escapes_at_their_position() {
         assert_eq!(error.at.length, Some(length), "{src}");
         let lexed = self::error(src);
         assert_eq!(lexed.at, error.at, "{src}");
+    }
+}
+
+#[test]
+fn keeps_a_u_without_a_brace_like_any_escape_the_language_does_not_have() {
+    // `C:\users` is a Windows path, not a Unicode escape: the tolerant reading
+    // keeps the characters, so that the place of the literal can read it.
+    let path = r#""C:\users\me\util.txt""#;
+    assert_eq!(
+        decode_text_keeping_unknown_escapes(path).unwrap(),
+        text(r"C:\users\me\util.txt")
+    );
+    assert_eq!(unknown_escape_texts(&format!("read {path}")).len(), 1);
+    // The strict reading still rejects it, with the hint about `\u{…}`.
+    let error = decode_text(path).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Escape);
+    assert_eq!(error.problem, "invalid_unicode_escape");
+}
+
+#[test]
+fn rejects_a_malformed_unicode_escape_also_in_the_tolerant_reading() {
+    for src in [r#""\u{}""#, r#""\u{110000}""#, r#""C:\x\u{D800}""#] {
+        let error = decode_text_keeping_unknown_escapes(src).unwrap_err();
+        assert_eq!(error.code, ErrorCode::Escape, "{src}");
+        assert!(unknown_escape_texts(src).is_empty(), "{src}");
     }
 }
 

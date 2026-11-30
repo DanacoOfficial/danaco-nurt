@@ -45,6 +45,22 @@ The call parameter `verbosity` selects `quiet`, `normal` or `detailed`. `limit` 
 
 An operation with 200 or more targets is a bulk operation. The description shows the extensions, the first and last targets and the unusual effects, and the full list is available through the cursor.
 
+## Large changes need approval
+
+A program that reads only returns its result. A change that stays below the thresholds is applied and reported. A change that reaches `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) is not applied: the report has the status `planned`, lists the planned changes as a preview does, and carries the error `E_LIMIT` with the problem `approval_required`. Nothing changes and the journal gets no entry.
+
+The error says how to repeat the program with an approval: set the environment variable `NURT_APPROVE` to `1` for the call. `0` for either threshold turns that check off, and the thresholds are not keys of a project file, so a project cannot lower them. A call with `preview: true` is never stopped.
+
+The count includes the files and directories below a removed directory when the change reports them, and the size of a target is the larger of its size before and after. The check covers the changes that the journal records; it does not cover actions that `undo` cannot revert.
+
+## Space before a write
+
+Before the first change of an effect, Nurt adds up the bytes that its changes add on each volume and compares the sum with the free space of the volume, after the quota of the account when `space.quota_aware` is `true`. A write that does not fit ends with `E_NO_SPACE` before anything changes; the error names the volume and the first target and gives the numbers in `details`: `needed`, `available` and `missing`, in bytes.
+
+The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
+
+The space that the [journal](journal.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
+
 ## Errors
 
 An error carries a stable code. [Error codes](../../spec/errors.md) lists the codes, the stage that reports each and the status of the C interface.
