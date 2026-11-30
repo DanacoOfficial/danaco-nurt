@@ -842,11 +842,11 @@ summary = "Text to write."
 
 [[command.param]]
 name = "mode"
-type = "enum(create|overwrite|append|prepend)"
-default = "create"
+type = "enum(auto|create|overwrite|append|prepend)"
+default = "auto"
 report_default = true
-values = ["create", "overwrite", "append", "prepend"]
-summary = "Write mode; create fails when the file exists, so a call without mode never replaces content."
+values = ["auto", "create", "overwrite", "append", "prepend"]
+summary = "Write mode; auto creates a missing file and replaces an existing one with a warning, create fails when the file exists."
 
 [[command.param]]
 name = "from"

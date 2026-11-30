@@ -2,7 +2,7 @@
   "schema_valid": true,
   "json_round_trip": true,
   "cbor_round_trip": true,
-  "text": "error E_EXPIRED_CANDIDATE  stage 0  conformance case",
-  "markdown": "### replace failed\n\n**error E_EXPIRED_CANDIDATE stage 0 conformance case**",
-  "compact": "report kind=replace status=failed\nerror code=E_EXPIRED_CANDIDATE stage=0 message=\"conformance case\""
+  "text": "ERROR replace · E_EXPIRED_CANDIDATE\nerror E_EXPIRED_CANDIDATE  stage 0  conformance case",
+  "markdown": "ERROR replace · E_EXPIRED_CANDIDATE\n\n**error E_EXPIRED_CANDIDATE stage 0 conformance case**",
+  "compact": "ERROR replace · E_EXPIRED_CANDIDATE\nreport kind=replace status=failed\nerror code=E_EXPIRED_CANDIDATE stage=0 message=\"conformance case\""
 }

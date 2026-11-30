@@ -31,6 +31,7 @@ mod columns;
 mod compact;
 mod facts;
 mod fold;
+mod headline;
 mod lines;
 mod markdown;
 mod options;

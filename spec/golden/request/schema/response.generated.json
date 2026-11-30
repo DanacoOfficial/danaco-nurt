@@ -48,6 +48,17 @@
           "description": "Outcome of the program.",
           "$ref": "#/$defs/ReportStatus"
         },
+        "verdict": {
+          "description": "Verdict of the result: `OK`, `ERROR` or `DECISION`; the first word of\nthe text of the result. Set when the report is reduced for a response.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "description": "Kind of operation: the name of the changing command, or of the source\ncommand of a reading program (for example `replace`, `remove`, `run`,\n`find`).",
           "type": "string"
@@ -343,6 +354,26 @@
           "description": "The program stopped with an error.",
           "type": "string",
           "const": "failed"
+        }
+      ]
+    },
+    "Verdict": {
+      "description": "Verdict of a result: the one word that opens its text and the field\n`verdict` of its JSON.\n\nThe verdict is computed from the report alone: `error` when the answer\ncarries an error or a run did not succeed, `decision` when the result is a\nplan or a refusal that waits for an approval or a choice, and `ok` in every\nother case. The words are written the same in every language of the text.\n\n# Examples\n\n```\nuse nurt_contracts::report::Verdict;\n\nassert_eq!(Verdict::Decision.as_str(), \"DECISION\");\nassert_eq!(\"ERROR\".parse::<Verdict>(), Ok(Verdict::Error));\nassert_eq!(serde_json::to_string(&Verdict::Ok).unwrap(), \"\\\"OK\\\"\");\n```",
+      "oneOf": [
+        {
+          "description": "The program finished and nothing waits for the caller.",
+          "type": "string",
+          "const": "OK"
+        },
+        {
+          "description": "The answer carries an error, or a run did not succeed.",
+          "type": "string",
+          "const": "ERROR"
+        },
+        {
+          "description": "The result is a plan or a refusal that waits for an approval or a\nchoice.",
+          "type": "string",
+          "const": "DECISION"
         }
       ]
     },
