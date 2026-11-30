@@ -26,10 +26,12 @@
 //! missing (`nie ma tematu pomocy o tej nazwie`) instead of the generic text
 //! of the code, which speaks of a `let`.
 //!
-//! The help topics are not translated by this module. By convention the Polish
-//! help keeps the English names, meanings and fixes of the commands and the
-//! error codes under Polish labels, so that one text never mixes the two
-//! languages in its sentences; the Polish meanings above belong to reports.
+//! The help topics are not translated by this module. A help answer is written
+//! in one language: the topics that exist in Polish (the overview, the syntax,
+//! the corrections and the parts of the syntax) are Polish throughout, and any
+//! other topic is English throughout, labels included, after one Polish line
+//! that says so; see [`crate::help::render`]. The Polish meanings above belong
+//! to reports.
 
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::{Error, ErrorCode};

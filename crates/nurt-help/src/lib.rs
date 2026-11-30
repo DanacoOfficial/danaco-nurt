@@ -44,7 +44,7 @@ pub mod tokens;
 pub mod translate;
 pub mod variant;
 
-pub use text::{TAGLINE, first_line};
+pub use text::{ENGLISH_ONLY_NOTICE, TAGLINE, TAGLINE_PL, first_line, first_line_in};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
