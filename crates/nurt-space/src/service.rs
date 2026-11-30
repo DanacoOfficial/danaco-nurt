@@ -38,6 +38,8 @@ use nurt_contracts::stage::CancelToken;
 use nurt_journal::layout::TMP_SUFFIX;
 use nurt_journal::volumes::{Registry, VolumeRecord, evaluate_eligibility};
 
+use crate::probe::VolumeProbe;
+
 pub use crate::heartbeat::{PING_TIMEOUT, ServiceProbe, liveness};
 
 use crate::admission::{ServiceLink, SpaceAdmission};
@@ -155,6 +157,7 @@ pub struct SpaceModule<J: ?Sized> {
     worker: Arc<dyn SpaceWorker>,
     registry: Registry,
     config: SpaceConfig,
+    probe: Arc<VolumeProbe>,
     pid: u32,
     seq: u64,
     running: bool,
@@ -175,6 +178,8 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
         registry: Registry,
         config: SpaceConfig,
     ) -> Self {
+        let reader: Arc<dyn Fs> = fs.clone();
+        let probe = Arc::new(VolumeProbe::new(reader, &config));
         Self {
             fs,
             clock,
@@ -182,6 +187,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
             worker,
             registry,
             config,
+            probe,
             pid: std::process::id(),
             seq: 0,
             running: false,
@@ -194,6 +200,29 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
     #[must_use]
     pub fn last_error(&self) -> Option<&Error> {
         self.last_error.as_ref()
+    }
+
+    /// Replaces the probe of the recorded volumes.
+    #[must_use]
+    pub fn with_volume_probe(mut self, probe: Arc<VolumeProbe>) -> Self {
+        self.probe = probe;
+        self
+    }
+
+    /// Probe that asks the recorded volumes with the time limit
+    /// `space.volume_probe_ms`. A host shares it with the [`RegistryLink`] of
+    /// admission, so a volume that did not answer is asked about once.
+    #[must_use]
+    pub fn volume_probe(&self) -> Arc<VolumeProbe> {
+        Arc::clone(&self.probe)
+    }
+
+    /// One concise note about the recorded volumes skipped in the latest
+    /// round, or `None` when every recorded volume answered. The volumes are
+    /// asked again at the next start and after a minute.
+    #[must_use]
+    pub fn volume_note(&self) -> Option<String> {
+        self.probe.note()
     }
 
     /// Writes a heartbeat when a recorded volume has none or the heartbeat
@@ -218,7 +247,8 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
     }
 
     /// Recorded volumes that are mounted where recorded, with their journal
-    /// directories.
+    /// directories. A volume that does not answer within the limit, or
+    /// fails, is left out of the round and kept in the registry.
     fn volumes(&mut self) -> Vec<(VolumeInfo, AbsPath)> {
         let records = match self.registry.load(self.fs.as_ref()) {
             Ok(records) => records,
@@ -227,10 +257,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
                 return Vec::new();
             }
         };
-        records
-            .into_iter()
-            .filter_map(|record| mounted(self.fs.as_ref(), record))
-            .collect()
+        self.probe.scan(records, self.clock.monotonic()).mounted
     }
 
     fn heartbeat_due(&self) -> bool {
@@ -276,13 +303,6 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
             }
         }
     }
-}
-
-/// Volume of a record when it is still mounted at the recorded place.
-fn mounted(fs: &dyn Fs, record: VolumeRecord) -> Option<(VolumeInfo, AbsPath)> {
-    let volume = fs.volume(&record.mount).ok()?;
-    (volume.mount == record.mount && volume.id.subvolume == record.id.subvolume)
-        .then_some((volume, record.journal))
 }
 
 impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
@@ -385,6 +405,7 @@ pub struct RegistryLink {
     space: SpaceConfig,
     registry: Registry,
     probe: Arc<dyn ServiceProbe>,
+    volumes: Arc<VolumeProbe>,
 }
 
 impl RegistryLink {
@@ -400,6 +421,7 @@ impl RegistryLink {
         registry: Registry,
         probe: Arc<dyn ServiceProbe>,
     ) -> Self {
+        let volumes = Arc::new(VolumeProbe::new(fs.clone(), &space));
         Self {
             fs,
             clock,
@@ -407,7 +429,16 @@ impl RegistryLink {
             space,
             registry,
             probe,
+            volumes,
         }
+    }
+
+    /// Replaces the probe of the recorded volumes, for example by the one of
+    /// the space module.
+    #[must_use]
+    pub fn with_volume_probe(mut self, volumes: Arc<VolumeProbe>) -> Self {
+        self.volumes = volumes;
+        self
     }
 
     fn records(&self) -> Vec<VolumeRecord> {
@@ -436,9 +467,10 @@ impl ServiceLink for RegistryLink {
     }
 
     fn volumes(&self) -> Vec<VolumeInfo> {
-        self.records()
+        self.volumes
+            .scan(self.records(), self.clock.monotonic())
+            .mounted
             .into_iter()
-            .filter_map(|record| mounted(self.fs.as_ref(), record))
             .map(|(volume, _)| volume)
             .collect()
     }
@@ -451,14 +483,14 @@ impl ServiceLink for RegistryLink {
 #[cfg(test)]
 mod tests {
     use std::collections::VecDeque;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use nurt_contracts::config::{JournalConfig, SpaceConfig};
     use nurt_contracts::env::Clock;
     use nurt_contracts::error::{Error, ErrorCode, Result};
-    use nurt_contracts::fs::{AbsPath, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
+    use nurt_contracts::fs::{AbsPath, Fs, FsError, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
     use nurt_contracts::journal::{
         Eligibility, InactiveReason, RecoveryReport, ServiceLiveness, SweepReport, VolumeState,
     };
@@ -473,6 +505,7 @@ mod tests {
     use crate::admission::ServiceLink;
     use crate::heartbeat::{self, RunState, testing::TestProbe};
     use crate::measure::MIN_POLL_PERIOD;
+    use crate::probe::{SkipReason, VolumeProbe};
 
     type Events = Arc<Mutex<Vec<String>>>;
 
@@ -1029,6 +1062,177 @@ mod tests {
         assert_eq!(link.liveness(), ServiceLiveness::Down);
         world.probe.answers.store(true, Ordering::SeqCst);
         assert_eq!(link.liveness(), ServiceLiveness::Alive);
+    }
+
+    fn probing_config() -> SpaceConfig {
+        let mut config = SpaceConfig::default();
+        config.volume_probe_ms = 100;
+        config
+    }
+
+    /// Probe over the file system of the world in which the volume
+    /// `/mnt/data` blocks for three seconds while `hang` is set.
+    fn hanging_probe(
+        world: &World,
+        hang: &Arc<AtomicBool>,
+        calls: &Arc<AtomicUsize>,
+    ) -> Arc<VolumeProbe> {
+        let fs = world.fs.clone();
+        let slow = abs("/mnt/data");
+        let hang = hang.clone();
+        let calls = calls.clone();
+        let lookup = move |mount: &AbsPath| {
+            if *mount == slow {
+                calls.fetch_add(1, Ordering::SeqCst);
+                if hang.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+            }
+            fs.volume(mount)
+        };
+        Arc::new(VolumeProbe::with_lookup(
+            Arc::new(lookup),
+            &probing_config(),
+        ))
+    }
+
+    fn module_with(
+        world: &World,
+        probe: Arc<VolumeProbe>,
+        events: &Events,
+    ) -> SpaceModule<TestJournal> {
+        SpaceModule::new(
+            Arc::new(world.fs.clone()),
+            world.clock.clone(),
+            TestJournal::new(world, events),
+            TestWorker::new(events, &[]),
+            world.registry.clone(),
+            probing_config(),
+        )
+        .with_volume_probe(probe)
+    }
+
+    #[test]
+    fn start_skips_a_volume_that_does_not_answer_and_keeps_the_others() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let mut module = module_with(&world, probe.clone(), &events);
+        let began = Instant::now();
+        module.start().unwrap();
+        assert!(began.elapsed() < Duration::from_secs(2));
+        let recorded = events_of(&events);
+        let calibrate = format!("calibrate {} ", nurt_testkit::paths::abs("/home"));
+        assert_eq!(recorded.len(), 2, "{recorded:?}");
+        assert!(recorded[1].starts_with(&calibrate));
+        assert!(heartbeat::read(&world.fs, &world.dirs[0]).is_some());
+        assert!(heartbeat::read(&world.fs, &world.dirs[1]).is_none());
+        assert_eq!(module.ping(), ServiceLiveness::Alive);
+        let skipped = probe.skipped();
+        assert_eq!(skipped.len(), 1);
+        assert_eq!(skipped[0].mount, abs("/mnt/data"));
+        assert!(matches!(skipped[0].reason, SkipReason::NoAnswer { .. }));
+        let note = module.volume_note().unwrap();
+        assert!(note.contains(&abs("/mnt/data").to_string()));
+        assert_eq!(world.registry.load(&world.fs).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn target_on_a_skipped_volume_fails_with_a_hint() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let mut module = module_with(&world, probe.clone(), &events);
+        module.start().unwrap();
+        let error = probe.check_target(&abs("/mnt/data/file")).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Timeout);
+        assert_eq!(error.problem.as_deref(), Some("volume_unavailable"));
+        assert!(error.message.contains("unavailable"));
+        assert!(error.message.contains("Mount it"));
+        assert!(probe.check_target(&abs("/home/user/notes.txt")).is_ok());
+    }
+
+    #[test]
+    fn skipped_volume_is_not_asked_again_before_the_retry_period() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let mut module = module_with(&world, probe.clone(), &events);
+        module.start().unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        world.clock.advance(Duration::from_millis(250));
+        let began = Instant::now();
+        module.tick();
+        assert!(began.elapsed() < Duration::from_millis(50));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(probe.skipped().len(), 1);
+
+        hang.store(false, Ordering::SeqCst);
+        world.clock.advance(Duration::from_mins(2));
+        module.tick();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(probe.skipped().is_empty());
+        assert!(module.volume_note().is_none());
+        assert_eq!(world.registry.load(&world.fs).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn volume_that_fails_is_skipped_with_an_io_error_for_its_targets() {
+        let world = World::new();
+        let events = Events::default();
+        let fs = world.fs.clone();
+        let bad = abs("/mnt/data");
+        let lookup = move |mount: &AbsPath| {
+            if *mount == bad {
+                return Err(FsError::new(
+                    FsErrorKind::Io,
+                    "volume",
+                    Some(mount.as_path()),
+                ));
+            }
+            fs.volume(mount)
+        };
+        let probe = Arc::new(VolumeProbe::with_lookup(
+            Arc::new(lookup),
+            &probing_config(),
+        ));
+        let mut module = module_with(&world, probe.clone(), &events);
+        module.start().unwrap();
+        assert!(matches!(
+            probe.skipped()[0].reason,
+            SkipReason::Failed { .. }
+        ));
+        let error = probe.check_target(&abs("/mnt/data/file")).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Io);
+        assert_eq!(module.ping(), ServiceLiveness::Alive);
+    }
+
+    #[test]
+    fn link_lists_only_the_volumes_that_answer() {
+        let world = World::new();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let link = RegistryLink::new(
+            Arc::new(world.fs.clone()),
+            world.clock.clone(),
+            JournalConfig::default(),
+            probing_config(),
+            world.registry.clone(),
+            world.probe.clone(),
+        )
+        .with_volume_probe(probe);
+        let began = Instant::now();
+        let volumes = link.volumes();
+        assert!(began.elapsed() < Duration::from_secs(2));
+        assert_eq!(volumes.len(), 1);
+        assert_eq!(volumes[0].mount, abs("/home"));
     }
 }
 

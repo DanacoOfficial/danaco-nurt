@@ -22,6 +22,7 @@ pub mod admission;
 pub(crate) mod cost;
 pub(crate) mod heartbeat;
 pub(crate) mod measure;
+pub mod probe;
 pub(crate) mod reclaim;
 pub mod service;
 pub(crate) mod thresholds;
