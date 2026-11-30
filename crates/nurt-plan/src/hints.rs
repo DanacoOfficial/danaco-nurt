@@ -6,7 +6,7 @@
 // Responsibility:   Hints for stages: the fields the rest of the pipeline uses, whether file records must carry their entity tag, and how many records are used.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Hints for stages: the fields the rest of the pipeline uses, whether file

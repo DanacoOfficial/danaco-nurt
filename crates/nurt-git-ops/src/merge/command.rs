@@ -6,7 +6,7 @@
 // Responsibility:   The `git.merge` command: starting a merge, concluding a stopped merge and aborting it.
 // Dependencies:     bstr, gix_hash, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.merge` command: starting a merge, concluding a stopped merge

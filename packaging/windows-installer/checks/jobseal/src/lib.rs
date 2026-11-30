@@ -6,7 +6,7 @@
 // Responsibility:   Includes the job seal of the setup wizard so that its tests run on any platform.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test harness of the job seal.

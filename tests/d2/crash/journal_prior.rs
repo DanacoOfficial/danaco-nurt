@@ -6,7 +6,7 @@
 // Responsibility:   Journal steps shared by the undo, reclaim and scale corpora.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal steps shared by the undo, reclaim and scale corpora.

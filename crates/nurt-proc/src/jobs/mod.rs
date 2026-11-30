@@ -6,7 +6,7 @@
 // Responsibility:   Run host, job table, supervisor and job events.
 // Dependencies:     nurt_contracts, record, state, store
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run host, job table, supervisor and job events.

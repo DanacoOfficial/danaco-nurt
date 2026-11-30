@@ -6,7 +6,7 @@
 // Responsibility:   Configuration of an engine, assembled from its seven levels.
 // Dependencies:     nurt_contracts, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration of an engine, assembled from its seven levels.

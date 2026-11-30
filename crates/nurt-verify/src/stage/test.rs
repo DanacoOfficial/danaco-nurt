@@ -6,7 +6,7 @@
 // Responsibility:   The `test.run`, `test.failed`, `test.show` and `test.list` commands.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `test.run`, `test.failed`, `test.show` and `test.list` commands.

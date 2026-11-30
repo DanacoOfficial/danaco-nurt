@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording journal that can undo each action.
 // Dependencies:     bstr, gix, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.rebase` actions against repositories in temporary

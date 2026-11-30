@@ -6,7 +6,7 @@
 <!-- Responsibility:   Inventory of the identity guidelines and the commands that write them. -->
 <!-- Dependencies:     the files of this folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.4, 2026-11-29 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Identity guidelines
 

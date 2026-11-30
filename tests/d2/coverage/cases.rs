@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the coverage cases: every case is one test function, tied to the rows of the coverage table it exercises.
 // Dependencies:     Rows, Variant
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the coverage cases: every case is one test function, tied to

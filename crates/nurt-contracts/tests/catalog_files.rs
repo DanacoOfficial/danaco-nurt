@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog files in `catalog/`: every file parses, is consistent, agrees with the index and validates against the published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog files in `catalog/`: every file parses, is consistent,

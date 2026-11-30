@@ -6,7 +6,7 @@
 // Responsibility:   Command registry of the engine.
 // Dependencies:     nurt_catalog, nurt_code, nurt_contracts, nurt_doc, nurt_exec, nurt_ext, nurt_files, nurt_git, nurt_git_ops, nurt_journal, nurt_net, nurt_proc, nurt_programs, nurt_sched, nurt_sys, nurt_syslog, nurt_verify
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command registry of the engine.
