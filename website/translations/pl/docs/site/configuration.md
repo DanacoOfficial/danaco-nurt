@@ -52,7 +52,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 | `journal.enabled` | `NURT_JOURNAL` | `true` | dziennik zmian |
 | `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | liczba przechowywanych operacji |
 | `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | wiek przechowywanych operacji |
-| `run.timeout` | `NURT_RUN_TIMEOUT` | `"120s"` | limit czasu `run` |
+| `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | limit czasu `run`; `0s` oznacza brak limitu |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | język `help`, `describe`, komunikatów błędów i uwag w wyniku (`en` lub `pl`); kody i programy nigdy nie są tłumaczone |
 | `output.color` | `NURT_COLOR` | `"auto"` | kolory dla człowieka |
 | `session.id` | `NURT_SESSION` | brak | identyfikator sesji w dzienniku |

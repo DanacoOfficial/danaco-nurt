@@ -129,9 +129,15 @@ Parametr typu `bool` zapisany bez wartości ma wartość `true`: `remove "/tmp/x
 
 Nurt akceptuje nawyki z innych powłok i formy z drobnymi błędami. Korekta zmienia formę programu i nigdy jego znaczenie. Korekty dotykające celu zmiany są zgłaszane z uszeregowanymi kandydatami zamiast być stosowane. Nawyki bash i PowerShell oraz postać każdego z nich w Nurt wymieniają ściągawki dla [bash](../cheatsheets/nurt-for-bash-users.md) i [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+Słowo bez cudzysłowu w miejscu, gdzie powinien stać tekst, jest odczytywane jako ten tekst w programie, który tylko czyta: `help run` jest wykonywane jako `help "run"`, a raport nazywa korektę. Program, który coś zmienia, nie jest wykonywany; odpowiedzią jest `E_AMBIGUOUS` ze skorygowanym programem. Klucz `correction.auto_accept` ustawiony na `case_only` wykonuje bez `accept` program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń; wartością domyślną jest `none`.
+
 ## Błędy {#errors}
 
 Błąd ma stały kod, taki jak `E_UNKNOWN_PARAM`, komunikat oraz, gdy są znane, etap, pozycję i program zastępczy. [Kody błędów](../../spec/errors.md) wymieniają kody.
+
+Każda odmowa zawiera `fix`, czyli kompletny program do ponownego wysłania, albo listę `expected` przyjmowanych wartości, aby nie było potrzebne drugie wywołanie, by dowiedzieć się, jak kontynuować. Cel, który istnieje, otrzymuje program z `mode: overwrite` lub `mode: append`; brakujący katalog nadrzędny otrzymuje `parents: true`; brakująca nazwa otrzymuje najbliższą nazwę z jej katalogu; brakująca wartość wyliczenia otrzymuje wartość najbezpieczniejszą; opcja wywołania zapisana wewnątrz programu (`limit:`, `save_to:`) otrzymuje program bez niej; a pole, które ma tylko inna postać rekordów (`subject` w `git.show`), otrzymuje program z parametrem wybierającym tę postać (`hunks: false`).
+
+Program zmieniający, który pozostawia wartości domyślnej parametr decydujący o skutku, zgłasza to w tekście jako `defaulted mode=create`.
 
 ## Wybór konstrukcji {#choosing-a-construct}
 
