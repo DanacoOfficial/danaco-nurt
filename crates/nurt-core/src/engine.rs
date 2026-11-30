@@ -1906,13 +1906,20 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
-        self.inner
+        match self
+            .inner
             .frontend
             .compile(text, variant, &request_config(prepared))
-            .map_err(|mut error| {
+        {
+            Ok(compiled) => Ok(compiled),
+            Err(mut error) => {
+                if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
+                    return Ok(compiled);
+                }
                 self.offer(&mut error, prepared);
-                error
-            })
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn bind(
