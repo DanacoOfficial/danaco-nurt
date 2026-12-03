@@ -1,0 +1,5 @@
+'hello world' -replace 'o','0'
+'abc' -replace 'B','x'
+'abc' -creplace 'B','x'
+'a1b22' -replace '\d+','#'
+'John Smith' -replace '(\w+) (\w+)','$2, $1'

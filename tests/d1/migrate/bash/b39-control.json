@@ -105,5 +105,5 @@
       "output": "write \"/srv/app/motd\" \"Maintenance at 22:00.\\n\" mode: overwrite"
     }
   ],
-  "fallback": "run [\"bash\", \"b39-control.sh\"]"
+  "untranslated": "line 9"
 }

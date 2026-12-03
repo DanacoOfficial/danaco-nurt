@@ -1,0 +1,163 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           bench/suites/js-compute.toml
+# Responsibility:   Suite js-compute: computation, parsing and compilation workloads, with the gate scenarios tsc-version and npm-run-build.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-bench-suite/1"
+id = "js-compute"
+description = "Fibonacci 30, sorting, JSON, strings, acorn and terser on large files, `tsc --version` and `npm run build` of the model project."
+
+# The preparation runs once, with the reference subject, in the work
+# directory. The files that it downloads are checked against a SHA-256, so
+# every machine measures the same input.
+
+[[prepare]]
+kind = "download"
+url = "https://cdn.jsdelivr.net/npm/typescript@5.9.3/lib/typescript.js"
+path = "{work}/inputs/typescript.js"
+sha256 = "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675"
+
+[[prepare]]
+kind = "download"
+url = "https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.js"
+path = "{work}/inputs/lodash.js"
+sha256 = "4c04561befdf653aef017a42ac5addf68ea943cdfca6bdee5ce04e04e8139f54"
+
+[[prepare]]
+kind = "download"
+url = "https://cdn.jsdelivr.net/npm/acorn@8.19.0/dist/acorn.js"
+path = "{work}/inputs/acorn.js"
+sha256 = "b95392d79457d0357555c5ed3e56302d074b92dff119bcf3b44179500b10e9df"
+
+[[prepare]]
+kind = "download"
+url = "https://cdn.jsdelivr.net/npm/terser@5.51.4/dist/bundle.min.js"
+path = "{work}/inputs/terser.js"
+sha256 = "f116f65dccf5ced7e36011b92caedc54b0c905294dd8e9b73aca1c8bb8f11a21"
+
+[[prepare]]
+kind = "assemble"
+output = "{work}/engine/acorn-typescript.js"
+parts = [
+  { kind = "wrapped", path = "{work}/inputs/acorn.js" },
+  { kind = "json_string", name = "SOURCE", path = "{work}/inputs/typescript.js" },
+  { kind = "file", path = "{suites}/scripts/acorn-run.js" },
+]
+
+[[prepare]]
+kind = "assemble"
+output = "{work}/engine/terser-lodash.js"
+parts = [
+  { kind = "wrapped", path = "{work}/inputs/terser.js" },
+  { kind = "json_string", name = "SOURCE", path = "{work}/inputs/lodash.js" },
+  { kind = "file", path = "{suites}/scripts/terser-run.js" },
+]
+
+[[prepare]]
+kind = "run"
+argv = ["{reference_npm}", "install", "--prefix", "{work}/tsc", "--no-audit", "--no-fund", "--cache", "{cache}", "typescript@5.9.3"]
+skip_if_exists = "{work}/tsc/node_modules/typescript/package.json"
+
+[[prepare]]
+kind = "copy"
+from = "{suites}/projects/build-model"
+to = "{work}/build-model"
+skip_if_exists = "{work}/build-model/package.json"
+
+[[prepare]]
+kind = "run"
+argv = ["{reference_npm}", "install", "--no-audit", "--no-fund", "--cache", "{cache}"]
+cwd = "{work}/build-model"
+skip_if_exists = "{work}/build-model/node_modules/typescript/package.json"
+
+[[scenario]]
+id = "fib30"
+description = "Recursive Fibonacci number 30: function calls and integer arithmetic."
+layer = "engine"
+argv = ["{node}", "{suites}/scripts/fib.js"]
+expect_stdout = "fib30 832040"
+compare_output = true
+repeats = 5
+warmup = 1
+
+[[scenario]]
+id = "sort"
+description = "Sorting of 200000 numbers with a comparison function and of 50000 strings."
+layer = "engine"
+argv = ["{node}", "{suites}/scripts/sort.js"]
+compare_output = true
+repeats = 5
+warmup = 1
+
+[[scenario]]
+id = "json"
+description = "Ten rounds of JSON.stringify and JSON.parse of 20000 records."
+layer = "engine"
+argv = ["{node}", "{suites}/scripts/json.js"]
+compare_output = true
+repeats = 5
+warmup = 1
+
+[[scenario]]
+id = "strings"
+description = "Join, split, regular expression replace, search and character codes on strings of 1.5 MB."
+layer = "engine"
+argv = ["{node}", "{suites}/scripts/strings.js"]
+compare_output = true
+repeats = 5
+warmup = 1
+
+[[scenario]]
+id = "acorn-typescript"
+description = "The parser acorn 8.19.0 parses typescript.js 5.9.3 (9.1 MB)."
+layer = "engine"
+argv = ["{node}", "{work}/engine/acorn-typescript.js"]
+compare_output = true
+repeats = 3
+warmup = 1
+timeout_seconds = 3600
+
+[[scenario]]
+id = "terser-lodash"
+description = "The minifier terser 5.51.4 compresses and mangles lodash.js 4.17.21 (544 KB)."
+layer = "engine"
+argv = ["{node}", "{work}/engine/terser-lodash.js"]
+compare_output = true
+repeats = 3
+warmup = 1
+timeout_seconds = 3600
+
+[[scenario]]
+id = "tsc-version"
+description = "Gate Q-W16-1: `tsc --version` of typescript 5.9.3 (loads the compiler of 9 MB)."
+layer = "node"
+argv = ["{node}", "{work}/tsc/node_modules/typescript/bin/tsc", "--version"]
+expect_stdout = "Version 5.9.3"
+compare_output = true
+repeats = 10
+warmup = 2
+
+[[scenario]]
+id = "npm-run-build"
+description = "Gate Q-W16-1: `npm run build` of the model project (tsc over six files, then a node check)."
+layer = "node"
+argv = ["{npm}", "run", "build"]
+cwd = "{work}/build-model"
+expect_stdout = "build ok 500 500 7 250 250 7840 12+25 3"
+repeats = 5
+warmup = 1
+timeout_seconds = 1800
+
+[[scenario.each]]
+kind = "remove"
+path = "{work}/build-model/dist"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
