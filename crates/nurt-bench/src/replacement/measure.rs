@@ -53,6 +53,9 @@ const MIGRATE_FAILURE_GAP: &str = "migrate-failure";
 pub struct Options {
     /// Corpus directory with `agent-commands`, `scripts` and `reference-tasks`.
     pub corpus: PathBuf,
+    /// Further directories with command files of the format of
+    /// `agent-commands`, for example the private commands of the user.
+    pub extra_commands: Vec<PathBuf>,
     /// The `nurt` executable that translates the corpus.
     pub nurt: PathBuf,
     /// Number of threads that call `nurt`.
@@ -274,7 +277,7 @@ pub struct Report {
 /// Returns an error when the corpus cannot be read, when `nurt` cannot be
 /// run or when a worker thread fails.
 pub fn run(options: &Options) -> Result<Report> {
-    let mut records = load_commands(&options.corpus)?;
+    let mut records = load_commands(&options.corpus, &options.extra_commands)?;
     let mut scripts = load_scripts(&options.corpus)?;
     let tasks = load_tasks(&options.corpus)?;
     if options.limit > 0 {
