@@ -26,7 +26,7 @@ use crate::tables::Tables;
 
 /// Functions of the expression language, used when the caller has no other
 /// list.
-pub const FUNCTIONS: [&str; 56] = [
+pub const FUNCTIONS: [&str; 57] = [
     "lower",
     "upper",
     "trim",
@@ -83,6 +83,7 @@ pub const FUNCTIONS: [&str; 56] = [
     "require",
     "glob",
     "regex_escape",
+    "regex_replace",
 ];
 
 /// A name correction found by [`resolve`].
