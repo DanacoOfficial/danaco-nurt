@@ -1,7 +1,7 @@
 # Source: mixed-deploy.sh (bash)
 # Statements run in order; the first error stops the script.
 # Statements: 9; translated: 1; with assumptions: 1; impossible: 7; errors: 0.
-# Untranslated statements run unchanged with: run ["bash", "mixed-deploy.sh"]
+# Untranslated statements: lines 6, 7, 8, 9, 11, 15, 16; each is described below with its problem.
 # Relative paths require the invocation parameter base: "/srv/app/current"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

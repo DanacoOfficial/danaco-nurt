@@ -27,7 +27,7 @@ use crate::binding::{migrate_bound, translator};
 const GENERATED_COMMENTS: &[&str] = &[
     "# Source: ",
     "# Statements",
-    "# Untranslated statements run unchanged with:",
+    "# Untranslated statements: ",
     "# Relative paths require",
     "# translated: ",
     "# assumption: ",
