@@ -63,6 +63,13 @@ their own version numbers, described in the specification.
 - The names `substr`, `indexOf`, `parseInt`, `toString`, `padStart`,
   `sprintf`, `coalesce` and other names of the shells and of JavaScript are
   corrected to the new functions.
+- Values in a text: `"{@dir}/file"` inserts the value of `@dir` as one piece
+  of text, with no splitting into words and no expansion of patterns. The
+  parser reads it as `format("{}/file", @dir)`; `{@` opens a place, a `{`
+  without `@` is literal and `{{@` is the characters `{@`. A place in the
+  statements of `sql`, in the one-text line of a shell of `run` and in a
+  regular expression is rejected with a fix (`params`, a list of arguments,
+  `regex_escape`). New function `regex_escape`.
 
 ## [0.1.5] - 2026-11-30
 

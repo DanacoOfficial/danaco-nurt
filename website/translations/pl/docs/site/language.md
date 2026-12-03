@@ -131,10 +131,26 @@ Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, za
 | `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | wielkość liter całego tekstu albo pierwszej litery (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
 | `default(value, fallback)` | wartość zastępcza dla `null`, pustego tekstu i pustej listy (`${v:-x}`) |
 | `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
+| `regex_escape(text)` | tekst ze znakami składni wzorca zapisanymi jako one same, dla wartości wewnątrz wyrażenia regularnego |
 | `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
 | `format(template, argument…)` | szablon z wypełnionymi miejscami |
 
 Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
+
+### Wartości w tekście {#values-in-text}
+
+Tekst w cudzysłowach może zawierać miejsca na wartości: `"{@dir}/file"` i `"{@f.name}.bak"`. Miejscem jest `{@name}` albo `{@name.field}`; tekst jest wywołaniem `format("{}/file", @dir)`, które zapisuje drukarka. Wartość jest wstawiana jako jeden kawałek tekstu. Nie jest dzielona na słowa, nie jest czytana jako wzorzec i nie jest rozwijana, więc wartość ze spacjami, `*` lub `$` pozostaje taka, jaka jest.
+
+- Miejsce otwiera wyłącznie `{@`. Znak `{`, po którym nie następuje `@`, jest sobą samym, a `{{@` oznacza znaki `{@`. Miejsce, które nie jest odwołaniem i znakiem `}` (`"{@}"`, `"{@A}"`, `"{@a"`), kończy się błędem `E_SYNTAX`.
+- Tekst surowy (`r#"…"#`) nie zawiera miejsc.
+- Wartość musi być jedna: lista z jednym rekordem z jednym polem jest tym polem, każda inna lista kończy się błędem `E_TYPE`. `null` jest pustym tekstem.
+- Miejsca są odrzucane tam, gdzie tekst jest czytany jako kod, ponieważ wartość mogłaby zmienić kod: instrukcje `sql` (użyj `params: [@id]`), jeden tekst wiersza powłoki w `run` (użyj `run ["program", @argument]`) oraz wyrażenie regularne (zapisz `format("^{}$", regex_escape(@name))`; `regex_escape(text)` zapisuje każdy znak składni wzorca jako on sam).
+
+```nurt example
+let dir = "/home/user/app"
+let log = evaluate "{@dir}/build.log"
+find "{@dir}/src" glob: "*.rs" |> count
+```
 
 ```nurt example
 let name = "report.final.txt"
