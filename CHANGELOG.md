@@ -623,6 +623,22 @@ their own version numbers, described in the specification.
   removal of a machine are named irreversible in the preview. The commands end
   with `E_OS_ONLY` on other systems. The catalog has 212 commands in 16
   optional groups.
+- The group `iis` with six commands for Internet Information Services (decision
+  D4 of the release 0.1.6): `iis.list` (sites, application pools, bindings,
+  applications and virtual directories, with the running state when asked),
+  `iis.site`, `iis.pool`, `iis.binding`, `iis.app` (applications and virtual
+  directories) and `iis.state` (start, stop, recycle). They replace the
+  `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`,
+  `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`,
+  `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`,
+  `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and
+  `Restart-WebAppPool` cmdlets of PowerShell. The commands edit
+  `applicationHost.config` at the place of the change and keep the rest of the
+  text, through the journal, so that `undo` restores the file; the parameter
+  `config` names another file and makes them run on every system. The state is
+  read and changed through `appcmd.exe`, and a recycle is named irreversible.
+  The catalog has 218 commands in 17
+  optional groups.
 - The executable `nurt` is the host of the compatibility interpreters `sh`,
   `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. It selects the interpreter by
   the file name of argv[0] (stem without the extension, lower case; `sh`, `dash`

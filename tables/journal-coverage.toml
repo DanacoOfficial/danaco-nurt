@@ -2425,6 +2425,58 @@ coverage = "none"
 irreversible = ["external_effect"]
 exception = "The definition, the checkpoints and the settings of the machine are destroyed; the preview names the machine and its state, and the files of the disks stay."
 
+[[row]]
+command = "iis.list"
+group = "iis"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "iis.site"
+group = "iis"
+changes = "Sites in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it; the directories of a site are not touched."
+
+[[row]]
+command = "iis.pool"
+group = "iis"
+changes = "Application pools in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it."
+
+[[row]]
+command = "iis.binding"
+group = "iis"
+changes = "Bindings of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it."
+
+[[row]]
+command = "iis.app"
+group = "iis"
+changes = "Applications and virtual directories of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it; the directories on disk are not touched."
+
+[[row]]
+command = "iis.state"
+group = "iis"
+changes = "Running state of a site or an application pool."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "IIS holds the state; the entry records the states before and after and undo makes the opposite change. A recycle ends the worker processes of the pool and is irreversible."
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
