@@ -20,6 +20,26 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- The program `shell-replacement` of the crate `nurt-bench` has no default
+  corpus and no default command directory. Further command directories come
+  from the option `--commands DIR` (repeatable) and from the environment
+  variable `NURT_AGENT_COMMANDS`, so a user measures the transcripts of their
+  own agents. `docs/conventions/shell-replacement-measures.md` describes the
+  format of the command files and how to build them with
+  `tests/corpus/prepare/extract_transcripts.py`.
+- `tests/corpus/prepare/redact.py` contains no names of a particular server.
+  The names that it cannot know come from an optional names file with one
+  regular expression per line, the third argument of `extract_transcripts.py`.
+
+### Removed
+
+- The file `tests/corpus/agent-commands/transcripts.jsonl`, which held commands
+  from transcripts of agents on the development server, and the values of the
+  baseline of the release 0.1.5 that were weighted with it. The committed
+  corpus holds public sources only (tldr-pages, Terminal-Bench and the scripts
+  of this repository).
 ### Fixed
 
 - `packaging/release/render.py` rendered every `*.in` file of `packaging/`,
@@ -129,6 +149,27 @@ their own version numbers, described in the specification.
   the names in the folder `compat` at the end of `PATH`
   (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
   `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
+- `tools/release/full-check.sh` runs the full check of a release branch: the
+  checks of continuous integration (format, patterns refreshed with no
+  difference, clippy, build, tests, doctests, differential tests, `cargo doc`,
+  `cargo deny`, advisories), of the hygiene workflow (content, style, headers,
+  commits, ShellCheck, actionlint), of the release scripts and, new, of the
+  workflows of the bindings that run only after a merge into `main` (the
+  generated types, tests, `mypy` and `ruff` of Python, and the Node.js, Go,
+  .NET and Java bindings), with a log per step, a summary and an exit code.
+  The step `generated-files` fails when a `--check` option of a generator is
+  not covered by a step. A release is merged into `main` only after the full
+  check is green (`docs/conventions/branches-and-releases.md`). The release
+  0.1.5 was merged with an outdated `bindings/python/src/nurt/types.py` that
+  the workflow `python-binding` found on `main`.
+- The test `packaging/tests/test_windows_resources.py` finds every Windows
+  resource template of the repository (`*.rc.in`, `*.rc` and any file with a
+  `VERSIONINFO` statement) and requires `FileDescription` and `ProductName` to
+  be "Danaco Nurt" and `CompanyName` to be "Danaco Holding Group Sp. z o.o.".
+  The file description of the setup wizard and of `nurt.exe` was "Danaco Nurt
+  setup" and "Danaco Nurt command shell" in 0.1.5; the test fails when such a
+  value returns. The release workflow and `tools/release/full-check.sh` run it
+  with the other packaging tests.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
@@ -226,6 +267,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The README of `tools/release` describes the release and the build mode of
+  `build-release.sh`, the checks before the build and how the macOS archives
+  that the workflow `release.yml` builds join the release and `checksums.txt`.
 - `next` gives a part of the lines that a long `run` left out of the size of
   the `limit` of the call or, without it, of `output.first_chars` divided by
   100 (1000 lines with the default), and never fewer lines than the first
@@ -236,6 +280,15 @@ their own version numbers, described in the specification.
   records or changes with the default page) is given whole, with no
   `next_cursor` and no continuation: the cut left a few records for one more
   call. A call with `limit` gets exactly that many.
+- `packaging/release/danaco-nurt-codesign.pem` is the certificate of the signer
+  issued by the Danaco authority `packaging/release/danaco-root-ca.pem`
+  (SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`).
+  The self-signed certificate of the releases 0.1.1 to 0.1.5 is kept as
+  `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`. `SECURITY.md`, the
+  installation guide, the README files of the setup wizard and of the release
+  scripts and the page on the supply chain describe the authority, its
+  fingerprint, its installation on Windows (`certutil -addstore Root`) and the
+  verification with `Get-AuthenticodeSignature` and `osslsigncode`.
 
 ### Documentation
 
@@ -250,6 +303,18 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `tools/release/build-release.sh` no longer leaves targets out of a release
+  without a word. A run with `--sign` or `--codesign` builds the full set of
+  six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64
+  and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and
+  `NURT_RELEASE_AARCH64=0`; `auto` is kept for a build without signing, which
+  now logs every skipped target with the reason. Before anything is built, the
+  script checks the installed Rust targets (`rustup target list --installed`),
+  zig, `cargo-xwin`, clang, the resource compiler and `llvm-objcopy`, and stops
+  at once with every problem listed and the fix (`rustup target add ...`, the
+  `RUSTUP_HOME` that was searched). In 0.1.5 the build skipped the musl and
+  Linux aarch64 targets because their libraries were not installed, and the
+  build of `aarch64-pc-windows-msvc` failed after more than ten minutes.
 - The process tests of `nurt-cli` that keep a private journal directory
   (`.nurt-journal-test-*`) now remove it from every ancestor of their
   temporary directories and from `$HOME` when the test ends for any reason,
@@ -407,6 +472,15 @@ their own version numbers, described in the specification.
   `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
   does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
   1000 words; `for i in {1..10}` is `each 1..10 as i`.
+- The Authenticode signature of the release no longer rests on a self-signed
+  certificate: Windows reported an untrusted root, the signer "Danaco Nurt" and
+  no address. `nurt.exe` and the setup files are signed as
+  `CN=Danaco Holding Group Sp. z o.o.` with a certificate issued by the
+  certification authority `CN=Danaco Holding Group Root CA`, and
+  `tools/release/build-release.sh` stops the release when
+  `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` fails or
+  when the signer or the chain is not the Danaco one; an untrusted chain was
+  only a warning before.
 
 ### Changed
 
