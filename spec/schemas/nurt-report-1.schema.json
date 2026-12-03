@@ -44,7 +44,8 @@
     "continuation": { "$ref": "#/$defs/continuation" },
     "timing": { "$ref": "#/$defs/timing" },
     "parts": { "type": "array", "description": "The parts of a control construct in order: the chosen branch, every iteration, every step.", "items": { "$ref": "#/$defs/part" } },
-    "parts_total": { "type": "integer", "minimum": 0, "description": "Number of parts of the construct when `parts` is shortened to the first 200." }
+    "parts_total": { "type": "integer", "minimum": 0, "description": "Number of parts of the construct when `parts` is shortened to the first 200." },
+    "exit": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Exit code of the process `nurt` that the program asked for with `exit N`; absent when the program did not end with `exit`." }
   },
   "$defs": {
     "part": {
