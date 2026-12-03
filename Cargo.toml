@@ -98,6 +98,7 @@ nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.5" }
 nurt-interp-host = { path = "crates/nurt-interp-host", version = "0.1.5" }
 nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.5" }
 nurt = { path = "crates/nurt", version = "0.1.5" }
+nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.5" }
 
 # Text, search and encodings.
 regex = "1.13.2"
