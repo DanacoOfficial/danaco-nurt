@@ -22,6 +22,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | poprawiane automatycznie: rekurencja jest domyślna, a brakująca ścieżka jest pomijana |
+| B01 | `rm -f /home/user/app/{a,b}.tmp` | `remove "/home/user/app/a.tmp" "/home/user/app/b.tmp"` | poprawiane automatycznie: nawiasy klamrowe są rozwijane tak jak w powłoce; `for i in {1..10}` to `each 1..10 as i { … }` |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | poprawiane automatycznie: wzorzec glob jest rozwijany tak jak w bashu, bez rekurencji |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | poprawiane automatycznie |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | poprawiane automatycznie |
@@ -114,7 +115,11 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |
-| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: w tekście nie ma zmiennych; należy zapisać katalog |
+| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: zmienna BUILD nie jest zdefiniowana; należy ją wcześniej przypisać (`BUILD=/home/user/app/build`) albo zapisać katalog |
+| B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | poprawiane automatycznie: `NAME=value` w osobnym wierszu jest instrukcją `let` z nazwą małymi literami; `$DIR` staje się wtedy `@dir`, a w tekście `"{@dir}/src"` |
+| B25 | `i=$((i + 1))` | `let i = evaluate @i + 1` | poprawiane automatycznie, gdy `i` było wcześniej przypisane; `${v#p}`, `${v%p}`, `${v/a/b}`, `${v:0:5}`, `${#v}`, `${v^^}` i `${v:-x}` stają się funkcjami, zob. przewodnik bash-migration |
+| B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | poprawiane automatycznie: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` i w skrypcie `$#` to `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` i `len(@args)` |
+| B31 | `export CI=1` | `session env: {"CI": "1"}` | poprawiane automatycznie: bez programu po sobie `export` ustawia zmienną dla późniejszych uruchomień sesji; `unset NAME` daje `null`; przed programem zmienna zostaje w uruchomieniu (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

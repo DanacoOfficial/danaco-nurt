@@ -28,6 +28,7 @@ use super::syntax::{self, Command, Connector, Item, Located, Pipe, Script, Separ
 use super::table::BashTable;
 use super::template::{Bound, Conversion, Convert};
 use super::tree::{document, print_document, print_pipeline, print_program};
+use super::value::{is_plain_name, is_value_word};
 use super::{Assumption, Mode, TranslateContext, Translation, detect, engine, produce};
 
 /// Largest number of alternatives kept for one translation.
@@ -335,6 +336,7 @@ fn has_positional(tokens: &[super::lex::PosixToken]) -> bool {
             WordPart::Variable { name, .. } => {
                 name == "@"
                     || name == "*"
+                    || name == "#"
                     || name
                         .chars()
                         .next()
@@ -542,14 +544,32 @@ impl<'a> Session<'a> {
                     index += 1;
                     continue;
                 }
+                if let Some(found) = produce::value_assignment_of(simple) {
+                    produce::value_assignment(self, simple, found)?;
+                    index += 1;
+                    continue;
+                }
                 match self.word(simple, 0).as_deref() {
                     Some("cd") => {
                         self.change_directory(simple, last)?;
                         index += 1;
                         continue;
                     }
-                    Some("export") => {
-                        env.extend(self.export(simple, last)?);
+                    Some("export" | "unset") => {
+                        if let Some(tail) = self.environment_tail(&steps[index..]) {
+                            let mut entries = std::mem::take(&mut env);
+                            for command in &tail {
+                                entries.extend(self.environment_entries(command)?);
+                            }
+                            let span = tail
+                                .iter()
+                                .map(|command| command.span)
+                                .reduce(syntax::join)
+                                .unwrap_or(simple.span);
+                            results.push((self.session_environment(entries, span), span));
+                            break;
+                        }
+                        env.extend(self.environment_entries(simple)?);
                         index += 1;
                         continue;
                     }
@@ -651,15 +671,73 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn export(&self, simple: &Simple, last: bool) -> Result<Vec<(String, Bound)>, Error> {
-        if last {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "environment_without_program",
-                simple.span,
-                &[],
-            ));
+    /// The statements from the first of `steps` to the end when each of them
+    /// is an `export` or `unset` and no program follows; the variables then
+    /// belong to the session and not to a program.
+    fn environment_tail<'s>(&self, steps: &[Step<'s>]) -> Option<Vec<&'s Simple>> {
+        steps
+            .iter()
+            .map(|step| {
+                single_simple(step.pipe).filter(|simple| {
+                    !step.background
+                        && matches!(self.word(simple, 0).as_deref(), Some("export" | "unset"))
+                })
+            })
+            .collect()
+    }
+
+    /// Variables named by an `export` or an `unset`: `null` marks a variable
+    /// that the programs no longer get.
+    fn environment_entries(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
+        if self.word(simple, 0).as_deref() == Some("unset") {
+            return self.unset(simple);
         }
+        self.export(simple)
+    }
+
+    fn unset(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
+        let mut entries = Vec::new();
+        for (index, word) in simple.words.iter().enumerate().skip(1) {
+            let text = word.value.literal().unwrap_or_default();
+            if index == 1 && text == "-v" {
+                continue;
+            }
+            if !is_plain_name(&text) {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_value",
+                    word.span,
+                    &[("value", &word.value.raw)],
+                ));
+            }
+            entries.push((text, Bound::Node(Expr::Null { span: None })));
+        }
+        if entries.is_empty() {
+            return Err(self.missing("name"));
+        }
+        Ok(entries)
+    }
+
+    /// The call `session env: {…}` that sets or removes the variables for the
+    /// programs of the later calls of the session.
+    fn session_environment(&self, entries: Vec<(String, Bound)>, span: Span) -> Variants {
+        let stage = Stage {
+            name: "session".to_owned(),
+            args: vec![named("env", self.env_map(&entries))],
+            span: Some(span),
+        };
+        let variants = Variants::one(vec![stage], "habit");
+        self.record(
+            "B31",
+            CorrectionClass::Certain,
+            span,
+            piece_text(variants.primary()),
+            "habit",
+        );
+        variants
+    }
+
+    fn export(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut env = Vec::new();
         for word in &simple.words[1..] {
             let Some((name, value)) = word.value.raw.split_once('=') else {
@@ -799,6 +877,43 @@ impl<'a> Session<'a> {
         produce::redirected(self, simple, input, &mut options)
     }
 
+    /// The words of a command after the brace expansion of the shell; a word
+    /// without braces stays as it is. More than
+    /// [`brace::MAX_WORDS`](super::brace::MAX_WORDS) words are an error.
+    pub(crate) fn expand_braces(
+        &self,
+        words: &[Located<Word>],
+    ) -> Result<Vec<Located<Word>>, Error> {
+        let mut expanded = Vec::with_capacity(words.len());
+        for word in words {
+            if !word.value.has_brace_expansion() {
+                expanded.push(word.clone());
+                continue;
+            }
+            let Some(each) = super::brace::expand(&word.value) else {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    word.span,
+                    &[("reason", "a brace expansion of too many words")],
+                ));
+            };
+            expanded.extend(each.into_iter().map(|value| Located {
+                value,
+                span: word.span,
+            }));
+            if expanded.len() > super::brace::MAX_WORDS {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    word.span,
+                    &[("reason", "a brace expansion of too many words")],
+                ));
+            }
+        }
+        Ok(expanded)
+    }
+
     /// Translates the words of a simple command after redirections were
     /// handled.
     pub(crate) fn words(
@@ -808,6 +923,16 @@ impl<'a> Session<'a> {
         input: Option<&str>,
         options: &RunOptions,
     ) -> Result<Variants, Error> {
+        // The shell expands a brace expansion into several words before the
+        // command runs; read as one word it would name a path that does not
+        // exist, and a change would silently select nothing.
+        let expanded;
+        let words = if words.iter().any(|word| word.value.has_brace_expansion()) {
+            expanded = self.expand_braces(words)?;
+            expanded.as_slice()
+        } else {
+            words
+        };
         let Some(first) = words.first() else {
             return Err(self.error(
                 ErrorCode::Uncorrectable,
@@ -816,17 +941,6 @@ impl<'a> Session<'a> {
                 &[("reason", "no command")],
             ));
         };
-        // The shell expands a brace expansion into several words; read as one
-        // word it would name a path that does not exist, and a change would
-        // silently select nothing.
-        if let Some(word) = words.iter().find(|word| word.value.has_brace_expansion()) {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "unsupported_syntax",
-                word.span,
-                &[("reason", "brace expansion")],
-            ));
-        }
         if self.forced_program.get() == Some((first.span.line, first.span.column)) {
             let translated = self.run_program_with(simple, words, None, options)?;
             return self.apply_run_options(translated, options, simple.span);
@@ -1687,29 +1801,30 @@ impl<'a> Session<'a> {
         Ok(variants)
     }
 
+    /// The map `{NAME: value, …}` of the variables of a call.
+    fn env_map(&self, variables: &[(String, Bound)]) -> Expr {
+        let entries = variables
+            .iter()
+            .filter_map(|(name, value)| {
+                self.convert(value, Conversion::Text)
+                    .ok()
+                    .map(|v| MapEntry {
+                        k: name.clone(),
+                        v,
+                        span: None,
+                    })
+            })
+            .collect();
+        Expr::Map {
+            entries,
+            span: None,
+        }
+    }
+
     fn run_args(&self, options: &RunOptions) -> Vec<Arg> {
         let mut args = Vec::new();
         if !options.env.is_empty() {
-            let entries = options
-                .env
-                .iter()
-                .filter_map(|(name, value)| {
-                    self.convert(value, Conversion::Text)
-                        .ok()
-                        .map(|v| MapEntry {
-                            k: name.clone(),
-                            v,
-                            span: None,
-                        })
-                })
-                .collect();
-            args.push(named(
-                "env",
-                Expr::Map {
-                    entries,
-                    span: None,
-                },
-            ));
+            args.push(named("env", self.env_map(&options.env)));
         }
         if let Some(timeout) = &options.timeout
             && let Ok(value) = self.convert(timeout, Conversion::Duration)
@@ -1914,7 +2029,7 @@ impl<'a> Session<'a> {
             .filter(|part| !matches!(part, WordPart::Literal { text, .. } if text.is_empty()))
             .collect();
         match parts.as_slice() {
-            [WordPart::Variable { name, .. }] => self.variable(name, word),
+            [WordPart::Variable { name, .. }] if is_plain_name(name) => self.variable(name, word),
             [
                 WordPart::Substitution {
                     body,
@@ -1922,11 +2037,14 @@ impl<'a> Session<'a> {
                     ..
                 },
             ] => produce::substitution(self, body, word),
+            _ if is_value_word(&word.value) && self.names_known(&word.value) => {
+                self.value_word(word).map(Bound::Node)
+            }
             _ => Err(self.expansion_error(word)),
         }
     }
 
-    fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
+    pub(crate) fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
         let lower = name.to_ascii_lowercase();
         if self.is_named(&lower) {
             let reference = Ref {
@@ -1943,12 +2061,15 @@ impl<'a> Session<'a> {
             );
             return Ok(Bound::Node(Expr::Ref(reference)));
         }
+        if let Some(expr) = self.special_variable(name, word.span) {
+            return Ok(Bound::Node(expr));
+        }
         Err(self.unknown_variable(name, word.span, "unknown_variable"))
     }
 
     /// Error for a variable that is not substituted; a variable of the host
     /// (`$HOME`, `$PWD`) points to `host` or `base`.
-    fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
+    pub(crate) fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
         match self.table.value_str("host_variables", name) {
             Some(hint) => self.error(
                 ErrorCode::Uncorrectable,
