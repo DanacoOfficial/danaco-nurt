@@ -20,6 +20,13 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The bash corpus `tests/d1/correction/bash/mistakes.jsonl` has cases of the
+  translations of `sed` as a stage over lines (`B16`, `B17`) and of
+  `find -type f -empty` (`B14`): `bash-b14-06`, `bash-b16-05`, `bash-b16-06`,
+  `bash-b17-08` and `bash-b17-09`.
+
 ### Changed
 
 - The program `shell-replacement` of the crate `nurt-bench` has no default
