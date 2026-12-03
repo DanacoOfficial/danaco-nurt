@@ -938,7 +938,7 @@ fn random_functions_are_reproducible_for_a_seed() {
 
 #[test]
 fn every_listed_function_is_known_and_others_are_not() {
-    assert_eq!(FUNCTIONS.len(), 62);
+    assert_eq!(FUNCTIONS.len(), 69);
     for function in FUNCTIONS {
         let result = eval(&call(
             function,
