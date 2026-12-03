@@ -116,6 +116,17 @@ their own version numbers, described in the specification.
   `coproc`, `case` terminators `;&` and `;;&`, process substitution, extended
   glob groups, `$'...'` and every form of `${...}`. It reads here-documents,
   expands aliases at read time and reports errors in the wording of bash.
+- The expansion of words in `nurt-shcompat`: brace expansion, tilde expansion,
+  every form of parameter expansion (`${...}` with defaults, trimming,
+  replacement, substrings, case changes, indirection and the `@` transforms),
+  command, arithmetic and process substitution, word splitting by `IFS` with
+  the POSIX rules, and pathname expansion with bracket expressions, extended
+  groups, `globstar`, `nullglob`, `failglob`, `dotglob`, `nocaseglob` and
+  `GLOBIGNORE`. Arithmetic follows bash: 64-bit wrapping integers, all
+  constant forms, assignments, `++`, `--` and the conditional operator.
+  Variables hold scalars, indexed arrays and associative arrays with the
+  attributes `export`, `readonly`, `integer`, `lower`, `upper`, `capitalize`
+  and `nameref`.
 
 ### Changed
 
