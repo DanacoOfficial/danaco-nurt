@@ -456,7 +456,13 @@ impl<'a> Session<'a> {
                         continue;
                     }
                     Some("export") => {
-                        env.extend(self.export(simple, last)?);
+                        let exported = self.export(simple)?;
+                        if last {
+                            let stage = self.session_env(simple, &exported)?;
+                            results.push((Variants::one(vec![stage], "habit"), simple.span));
+                        } else {
+                            env.extend(exported);
+                        }
                         index += 1;
                         continue;
                     }
@@ -558,8 +564,18 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn export(&self, simple: &Simple, last: bool) -> Result<Vec<(String, Bound)>, Error> {
-        if last {
+    /// `export NAME=value` that is the last statement: the variables stay in
+    /// the state of the session, which `session env:` holds.
+    fn session_env(&self, simple: &Simple, env: &[(String, Bound)]) -> Result<Stage, Error> {
+        let mut entries = Vec::new();
+        for (name, value) in env {
+            entries.push(MapEntry {
+                k: name.clone(),
+                v: self.convert(value, Conversion::Text)?,
+                span: None,
+            });
+        }
+        if entries.is_empty() {
             return Err(self.error(
                 ErrorCode::Uncorrectable,
                 "environment_without_program",
@@ -567,6 +583,28 @@ impl<'a> Session<'a> {
                 &[],
             ));
         }
+        let stage = Stage {
+            name: "session".to_owned(),
+            args: vec![named(
+                "env",
+                Expr::Map {
+                    entries,
+                    span: None,
+                },
+            )],
+            span: Some(simple.span),
+        };
+        self.record(
+            "B20",
+            CorrectionClass::Certain,
+            simple.span,
+            super::tree::print_stage(&stage),
+            "habit",
+        );
+        Ok(stage)
+    }
+
+    fn export(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut env = Vec::new();
         for word in &simple.words[1..] {
             let Some((name, value)) = word.value.raw.split_once('=') else {
@@ -653,6 +691,9 @@ impl<'a> Session<'a> {
                 (Some(previous), Some("xargs")) => produce::xargs(self, simple, previous)?,
                 (Some(previous), Some("tee")) if index == last => {
                     produce::tee(self, simple, previous)?
+                }
+                (Some(previous), Some("grep")) if previous.primary().kind == "response" => {
+                    produce::grep_response(self, simple, previous)?
                 }
                 (Some(previous), _) => {
                     let kind = previous.primary().kind.clone();
@@ -1314,8 +1355,24 @@ impl<'a> Session<'a> {
             WordPart::Variable { name, .. } => Some(name.clone()),
             _ => None,
         });
+        let in_text = word.value.parts.len() > 1
+            && word.value.parts.iter().any(|part| {
+                matches!(
+                    part,
+                    WordPart::Substitution {
+                        arithmetic: false,
+                        ..
+                    }
+                )
+            });
         match variable {
             Some(name) => self.unknown_variable(&name, word.span, "variable_in_text"),
+            None if in_text => self.error(
+                ErrorCode::Uncorrectable,
+                "command_substitution_in_text",
+                word.span,
+                &[],
+            ),
             None => self.error(
                 ErrorCode::Uncorrectable,
                 "command_substitution",
