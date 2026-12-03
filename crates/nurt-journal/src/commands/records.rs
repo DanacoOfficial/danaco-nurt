@@ -13,13 +13,15 @@
 
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs};
 use nurt_contracts::journal::{
-    Conflict, ItemDetail, OpId, OperationDetails, PreviewItem, SkippedEntry, TargetAction,
-    TargetOutcome, TargetPath, UndoOutcome, UndoPreview, Unrestorable,
+    Conflict, ItemDetail, JournalStore, OpId, OperationDetails, PreviewItem, SkippedEntry,
+    TargetAction, TargetOutcome, TargetPath, UndoOutcome, UndoPreview, Unrestorable,
 };
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::report::{FLAG_DIRECTORY, Irreversible, IrreversibleEntry, tree_flags};
 use nurt_contracts::stage::{EffectOutcome, RecordStream, StageOutput};
 use nurt_contracts::value::{Bytes, Fields, Path, Record, Size, Value};
+
+use super::changes::{FLAG_BINARY, FLAG_TOO_LARGE};
 
 /// A count or number as a value of the language.
 pub(super) fn number(value: u64) -> Value {
@@ -422,18 +424,74 @@ fn difference(conflict: &Conflict) -> Value {
     Value::Map(fields)
 }
 
+/// Action of a change that an undo or a redo made: a file that was absent and
+/// is there again is `create`, a file that is gone is `delete`, whatever the
+/// action recorded for the target says; other actions stay as they are.
+fn restored_action(outcome: &TargetOutcome, recorded: ChangeAction) -> ChangeAction {
+    if recorded != ChangeAction::Modify {
+        return recorded;
+    }
+    let exists_after = outcome.after.as_ref().map(|after| after.exists);
+    match (outcome.before.exists, exists_after) {
+        (false, Some(true)) => ChangeAction::Create,
+        (true, Some(false)) => ChangeAction::Delete,
+        _ => recorded,
+    }
+}
+
+/// Adds to the changes of an undo or a redo the difference of the content that
+/// the new entry `op` replaced: the hunks and the numbers of lines of a text
+/// file, and the flags of a file that is binary or too large to compare.
+///
+/// A store that cannot give the content leaves the changes as they are: the
+/// hashes and sizes still describe them.
+fn describe_content(store: &dyn JournalStore, op: OpId, changes: &mut [Change]) {
+    let Ok(found) = store.entry_changes(op, true) else {
+        return;
+    };
+    for file in &found.files {
+        let view = super::view::analyse(file, true);
+        let path = Path::from(file.path.to_language_string());
+        let Some(change) = changes.iter_mut().find(|change| change.path == path) else {
+            continue;
+        };
+        if let Some((added, removed)) = view.counts {
+            change.added = Some(added);
+            change.removed = Some(removed);
+        }
+        let mut flags = change.flags.take().unwrap_or_default();
+        for (present, flag) in [(view.binary, FLAG_BINARY), (view.too_large, FLAG_TOO_LARGE)] {
+            if present && !flags.iter().any(|known| known == flag) {
+                flags.push(flag.to_owned());
+            }
+        }
+        change.flags = (!flags.is_empty()).then_some(flags);
+        if !view.hunks.is_empty() {
+            change.diff = Some(view.hunks);
+        }
+    }
+}
+
 /// Outcome of `undo` or `redo`: the `effect` record of the new entry and the
 /// restored items as changes of the report.
 pub(super) fn undo_outcome<'a>(
     kind: &str,
     result: UndoOutcome,
     fs: Option<&dyn Fs>,
+    store: Option<&dyn JournalStore>,
 ) -> EffectOutcome<'a> {
-    let changes: Vec<Change> = result
+    let mut changes: Vec<Change> = result
         .restored
         .iter()
-        .map(|outcome| change(outcome, fs))
+        .map(|outcome| {
+            let mut restored = change(outcome, fs);
+            restored.action = restored_action(outcome, restored.action);
+            restored
+        })
         .collect();
+    if let Some(store) = store {
+        describe_content(store, result.entry, &mut changes);
+    }
     let mut after = Fields::new();
     after.insert(
         "scope".to_owned(),
@@ -641,7 +699,7 @@ mod tests {
             }],
             irreversible: Vec::new(),
         };
-        let outcome = undo_outcome("undo", result, None);
+        let outcome = undo_outcome("undo", result, None, None);
         assert!(outcome.changes.is_empty());
         let nurt_contracts::stage::StageData::Records(stream) = outcome.output.data else {
             panic!("the outcome has no records");

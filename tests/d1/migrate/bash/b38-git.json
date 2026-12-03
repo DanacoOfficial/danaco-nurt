@@ -46,7 +46,7 @@
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
       "reason": "rule",
-      "problem": "the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it (repository_directory)",
+      "problem": "the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command (repository_directory)",
       "fix": []
     }
   ],

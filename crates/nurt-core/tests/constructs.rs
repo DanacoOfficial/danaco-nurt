@@ -309,6 +309,37 @@ fn each_runs_the_block_per_record_in_one_entry_and_one_undo_reverses_it() {
 }
 
 #[test]
+fn each_in_read_mode_returns_the_records_of_all_iterations() {
+    let world = world();
+    for name in ["a", "b", "c", "d"] {
+        world.put(&format!("src/{name}.txt"), name);
+    }
+    let response = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.txt\") as f {{\n    read f.path\n}}\n",
+        src = world.at("src"),
+    ));
+    assert_ok(&response);
+    let page = response.report.records.as_ref().unwrap();
+    assert_eq!(page.rows.len(), 4, "{page:?}");
+}
+
+#[test]
+fn a_file_changed_in_two_iterations_counts_once_in_the_header_totals() {
+    let world = world();
+    world.put("out", "");
+    let response = world.run(&format!(
+        "each [\"a\", \"bcdef\"] as x {{\n    write \"{out}\" x\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_ok(&response);
+    assert_eq!(world.read("out").as_deref(), Some("bcdef"));
+    assert_eq!(response.report.targets.as_ref().unwrap().files, Some(1));
+    let summary = response.report.summary.as_ref().unwrap();
+    assert_eq!(summary.bytes_before, Some(0));
+    assert_eq!(summary.bytes_after, Some(5));
+}
+
+#[test]
 fn a_failure_in_the_third_iteration_restores_the_state_before() {
     let world = world();
     for name in ["a", "b", "c"] {
