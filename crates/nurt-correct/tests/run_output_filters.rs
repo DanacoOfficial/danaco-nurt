@@ -79,6 +79,22 @@ fn the_filters_of_one_program_add_up() {
     );
 }
 
+/// Asserts that the filters of `input` are not folded into the parameters of
+/// `run`: the translation is either refused, or it reads the output of the
+/// program as lines (`lines`) in a stage of its own, which is the form of a
+/// program followed by commands of Nurt.
+fn assert_not_folded(input: &str) {
+    match outcome(input) {
+        Err(code) => assert_eq!(code, ErrorCode::Uncorrectable, "{input}"),
+        Ok(text) => {
+            assert!(text.contains("|> lines"), "{input}: {text}");
+            for parameter in [" head: ", " tail: ", " filter: "] {
+                assert!(!text.contains(parameter), "{input}: {text}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_filter_before_another_stage_is_not_folded() {
     for input in [
@@ -86,12 +102,12 @@ fn a_filter_before_another_stage_is_not_folded() {
         "docker ps | tail -3 | sort",
         "docker ps | head -3 | tail -1 | sort",
     ] {
-        assert_eq!(outcome(input), Err(ErrorCode::Uncorrectable), "{input}");
+        assert_not_folded(input);
     }
 }
 
 #[test]
-fn other_forms_have_no_translation() {
+fn other_forms_are_not_folded() {
     for input in [
         "make test | tail -n +5",
         "make test | tail -f",
@@ -102,6 +118,6 @@ fn other_forms_have_no_translation() {
         "docker ps | tail -2 | tail -1",
         "docker ps | tail -3 > out.txt",
     ] {
-        assert_eq!(outcome(input), Err(ErrorCode::Uncorrectable), "{input}");
+        assert_not_folded(input);
     }
 }

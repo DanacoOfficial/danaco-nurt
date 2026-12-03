@@ -15,9 +15,11 @@
 //! `replace /C+/ "C"`, and `tr A B` for single characters, or for two lists of
 //! the same length that share no character, is one `replace` per pair.
 //! Ranges such as `a-z` in the first list are character classes of the
-//! pattern, and a range in the second list (`tr a-z A-Z`) has no translation,
-//! because the language has no function that changes the case of a replacement.
-//! A newline is not a character of a line record, so a set that holds one has
+//! pattern. The one range that the second list may hold is the change of case:
+//! `tr a-z A-Z` and `tr '[:lower:]' '[:upper:]'` are
+//! `select text: upper(text)`, and `tr A-Z a-z` and `tr '[:upper:]'
+//! '[:lower:]'` are `select text: lower(text)`. Any other range in the second
+//! list has no translation. A newline is not a character of a line record, so a set that holds one has
 //! no translation either.
 
 use nurt_contracts::ast::{Expr, Stage};
@@ -26,7 +28,7 @@ use nurt_contracts::report::CorrectionClass;
 
 use super::engine;
 use super::lex::Word;
-use super::session::{Piece, Session, Variants, piece_text, positional};
+use super::session::{Piece, Session, Variants, named, piece_text, positional};
 use super::syntax::{Located, Simple};
 use super::table::CommandEntry;
 
@@ -79,6 +81,7 @@ pub(crate) fn translate(
     let Some(sets) = sets else {
         return Err(no_translation());
     };
+    let mut kind = "line";
     let stages = match (delete, squeeze, sets.as_slice()) {
         (true, false, [set]) => {
             let items = parse_set(set).ok_or_else(no_translation)?;
@@ -91,13 +94,23 @@ pub(crate) fn translate(
             };
             vec![replace(&format!("{}+", literal(*only)), &only.to_string())]
         }
-        (false, false, [from, to]) => pairs(from, to).ok_or_else(no_translation)?,
+        (false, false, [from, to]) => match case_change(from, to) {
+            Some(function) => {
+                kind = "other";
+                vec![change_case(function)]
+            }
+            None => pairs(from, to).ok_or_else(no_translation)?,
+        },
         _ => return Err(no_translation()),
     };
+    let cased = kind == "other";
+    if cased {
+        session.assume(&entry.rule, "case_unicode");
+    }
     let piece = Piece {
         stages,
-        kind: "line".to_owned(),
-        why: None,
+        kind: kind.to_owned(),
+        why: cased.then(|| "case_unicode".to_owned()),
     };
     session.record(
         &entry.rule,
@@ -143,6 +156,42 @@ fn pairs(from: &str, to: &str) -> Option<Vec<Stage>> {
         .map(|(source, target)| replace(&literal(*source), &target.to_string()))
         .collect();
     (!stages.is_empty()).then_some(stages)
+}
+
+/// The function that `tr FROM TO` applies when it only changes the case of
+/// the ASCII letters: `upper` for `a-z` to `A-Z` and `lower` for `A-Z` to
+/// `a-z`, each written as a range or as a class; `None` for any other pair.
+fn case_change(from: &str, to: &str) -> Option<&'static str> {
+    let lower = |items: &[Item]| matches!(items, [Item::Range('a', 'z')] | [Item::Class("a-z")]);
+    let upper = |items: &[Item]| matches!(items, [Item::Range('A', 'Z')] | [Item::Class("A-Z")]);
+    let (from, to) = (parse_set(from)?, parse_set(to)?);
+    if lower(&from) && upper(&to) {
+        Some("upper")
+    } else if upper(&from) && lower(&to) {
+        Some("lower")
+    } else {
+        None
+    }
+}
+
+/// The stage `select text: FUNCTION(text)` over the lines.
+fn change_case(function: &str) -> Stage {
+    let field = Expr::Ident {
+        v: "text".to_owned(),
+        span: None,
+    };
+    Stage {
+        name: "select".to_owned(),
+        args: vec![named(
+            "text",
+            Expr::Call {
+                function: function.to_owned(),
+                args: vec![field],
+                span: None,
+            },
+        )],
+        span: None,
+    }
 }
 
 /// A stage `replace /PATTERN/ "TEXT"` over the lines.
@@ -293,6 +342,25 @@ mod tests {
         assert_eq!(class(&items), "[a-c_]");
         let escaped = parse_set("]^").unwrap_or_default();
         assert_eq!(class(&escaped), "[\\]\\^]");
+    }
+
+    #[test]
+    fn a_change_of_case_is_a_function_of_the_text() {
+        assert_eq!(case_change("a-z", "A-Z"), Some("upper"));
+        assert_eq!(case_change("[:lower:]", "[:upper:]"), Some("upper"));
+        assert_eq!(case_change("a-z", "[:upper:]"), Some("upper"));
+        assert_eq!(case_change("A-Z", "a-z"), Some("lower"));
+        assert_eq!(case_change("[:upper:]", "[:lower:]"), Some("lower"));
+        for (from, to) in [
+            ("a-z", "a-z"),
+            ("a-z", "B-Z"),
+            ("a-y", "A-Y"),
+            ("[:alpha:]", "[:upper:]"),
+            ("abc", "ABC"),
+            ("a-z", "A-Z_"),
+        ] {
+            assert_eq!(case_change(from, to), None, "{from} {to}");
+        }
     }
 
     #[test]
