@@ -640,6 +640,7 @@ fn request(dir: &Path, millis: u64, code: i32, lines: u32) -> RunRequest {
             },
             terminal: TerminalUse::None,
             answers: Vec::new(),
+            descriptors: Vec::new(),
         },
         track: TrackSpec {
             mode: TrackMode::Scan,

@@ -215,6 +215,9 @@ fn entry_records_of_directories_are_rejected() {
     assert!(error.message.contains("type: file"), "{}", error.message);
 }
 
+// Paths are byte strings on Unix only; elsewhere `AbsPath::from_raw_bytes`
+// refuses them.
+#[cfg(unix)]
 #[test]
 fn an_entry_whose_name_is_not_valid_unicode_is_read_through_its_raw_path() {
     let fixture = Fixture::new();

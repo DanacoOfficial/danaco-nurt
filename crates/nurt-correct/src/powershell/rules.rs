@@ -20,8 +20,8 @@
 //! reported with the path rule.
 
 use nurt_contracts::ast::{
-    Arg, AstDocument, BinOp, Expr, Head, Let, MapEntry, Pipeline as NurtPipeline, Program, Ref,
-    Span, Stage as NurtStage, Statement as NurtStatement,
+    Arg, AstDocument, BinOp, Exit, Expr, Head, Let, MapEntry, Pipeline as NurtPipeline, Program,
+    Ref, Span, Stage as NurtStage, Statement as NurtStatement,
 };
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{At, Error, ErrorCode, Stage as ErrorStage};
@@ -41,7 +41,7 @@ use super::table::{
 };
 use super::{Assumption, Mode, TranslateContext};
 use crate::policy::Class;
-use crate::record::{Correction, CorrectionKind, RuleId};
+use crate::record::{Correction, CorrectionKind, RuleFamily, RuleId};
 
 /// Help topic of corrections.
 pub(crate) const HELP_CORRECTIONS: &str = "help corrections";
@@ -54,6 +54,12 @@ const RUN_COMMAND: &str = "run";
 
 /// Parameter of `run` that names the working directory.
 const CWD_PARAMETER: &str = "cwd";
+
+/// Number of the rule of the process cmdlets, `P22`.
+const PROCESS_RULE_NUMBER: u8 = 22;
+
+/// Nurt stage that changes the priority of processes.
+const RENICE_COMMAND: &str = "renice";
 
 /// Nurt stage of a web request, a read or a change by its method.
 const HTTP_REQUEST: &str = "http.request";
@@ -98,6 +104,9 @@ const SECOND_UNIT: &str = "s";
 
 /// Regex flag that ignores case.
 const IGNORE_CASE_FLAG: &str = "i";
+
+/// Command that runs a program.
+const RUN_COMMAND: &str = "run";
 
 /// Entry of the table used for redirections, `> F` and `>> F`.
 const REDIRECTION_CMDLET: &str = "Out-File";
@@ -574,6 +583,10 @@ impl<'a> Session<'a> {
         self.statement = index;
         match &statement.kind {
             StatementKind::Pipeline(pipeline) => {
+                if let Some(exit) = self.environment_exit(pipeline, statement.start, statement.end)
+                {
+                    return exit;
+                }
                 if let Some(removal) = self.environment_removal(pipeline, statement) {
                     return Ok(removal);
                 }
@@ -587,6 +600,9 @@ impl<'a> Session<'a> {
                     statement: NurtStatement::Pipeline(pipeline),
                     effect,
                 })
+            }
+            StatementKind::AssignMember { target, value } => {
+                self.priority_assignment(target, value, statement.start, statement.end)
             }
             StatementKind::Assign {
                 var,
@@ -659,6 +675,154 @@ impl<'a> Session<'a> {
                 })
             }
         }
+    }
+
+    /// The rule of the process commands, `P22`.
+    fn process_rule(&self) -> RuleId {
+        RuleId::new(RuleFamily::PowerShell, PROCESS_RULE_NUMBER).unwrap_or(self.table.syntax.call)
+    }
+
+    /// `[Environment]::Exit(3)` becomes `exit 3`; any other statement gives
+    /// `None`.
+    fn environment_exit(
+        &mut self,
+        pipeline: &Pipeline,
+        start: usize,
+        end: usize,
+    ) -> Option<Result<TranslatedStatement, Error>> {
+        let [
+            Element::Expression(Value {
+                kind:
+                    ValueKind::Member {
+                        base,
+                        name,
+                        args: Some(args),
+                    },
+                ..
+            }),
+        ] = pipeline.elements.as_slice()
+        else {
+            return None;
+        };
+        let ValueKind::Type(type_name) = &base.kind else {
+            return None;
+        };
+        if !type_name.eq_ignore_ascii_case("Environment") || !name.eq_ignore_ascii_case("Exit") {
+            return None;
+        }
+        let span = self.span(start, end);
+        let code = match args.as_slice() {
+            [
+                Value {
+                    kind: ValueKind::Number(number),
+                    ..
+                },
+            ] if number.exponent == 0 && number.int.is_some_and(|int| (0..=255).contains(&int)) => {
+                number.int
+            }
+            _ => None,
+        };
+        let Some(code) = code else {
+            return Some(Err(self.uncorrectable(
+                "exit_code",
+                "the exit code is an integer from 0 to 255 written out; `exit` ends the program with it",
+                start,
+                end,
+                "help exit",
+            )));
+        };
+        let statement = NurtStatement::Exit(Exit {
+            code: Some(Expr::Int {
+                v: code,
+                span: Some(span),
+            }),
+            span: Some(span),
+        });
+        let rule = self.process_rule();
+        let to = statement_text(&statement);
+        self.command_correction(rule, Class::Certain, (start, end), to);
+        Some(Ok(TranslatedStatement {
+            statement,
+            effect: false,
+        }))
+    }
+
+    /// `$p.PriorityClass = 'High'` becomes `@p |> renice high`: the priority
+    /// of the processes of the result `p`.
+    fn priority_assignment(
+        &mut self,
+        target: &Value,
+        value: &Pipeline,
+        start: usize,
+        end: usize,
+    ) -> Result<TranslatedStatement, Error> {
+        let ValueKind::Member {
+            base,
+            name,
+            args: None,
+        } = &target.kind
+        else {
+            return Err(self.expression_error(target));
+        };
+        let ValueKind::Variable(var) = &base.kind else {
+            return Err(self.expression_error(target));
+        };
+        if !name.eq_ignore_ascii_case("PriorityClass") {
+            return Err(self.uncorrectable(
+                "member_assignment",
+                "only the property PriorityClass of a process can be set; other properties have no Nurt form",
+                start,
+                end,
+                HELP_CORRECTIONS,
+            ));
+        }
+        let let_name = self
+            .known_let(&var.name)
+            .ok_or_else(|| self.unknown_variable(&var.name, base.start, base.end))?;
+        let written = match value.elements.as_slice() {
+            [Element::Expression(written)] => priority_class_name(written),
+            _ => None,
+        };
+        let mapped = match written.as_deref().map(str::to_ascii_lowercase).as_deref() {
+            Some("idle" | "belownormal") => "low",
+            Some("normal") => "normal",
+            Some("abovenormal" | "high" | "realtime") => "high",
+            _ => {
+                return Err(self.uncorrectable(
+                    "priority_class",
+                    "the priority class is Idle, BelowNormal, Normal, AboveNormal, High or RealTime written out",
+                    start,
+                    end,
+                    "help renice",
+                ));
+            }
+        };
+        let span = self.span(start, end);
+        let stage = NurtStage {
+            name: RENICE_COMMAND.to_owned(),
+            args: vec![positional(Expr::Ident {
+                v: mapped.to_owned(),
+                span: Some(span),
+            })],
+            span: Some(span),
+        };
+        let pipeline = NurtPipeline {
+            head: Head::Ref(Ref {
+                name: let_name,
+                fields: Vec::new(),
+                span: Some(span),
+            }),
+            stages: vec![stage],
+            span: Some(span),
+        };
+        let rule = self.process_rule();
+        let to =
+            statement_text(&NurtStatement::Pipeline(pipeline.clone())).replace("\n|> ", " |> ");
+        self.command_correction(rule, Class::Certain, (start, end), to);
+        Ok(TranslatedStatement {
+            statement: NurtStatement::Pipeline(pipeline),
+            effect: true,
+        })
     }
 
     /// `$env:NAME = value`: the variable of the session, which the programs
@@ -1156,7 +1320,82 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Redirections of a program: `2>&1` and `*>&1` join the errors to the
+    /// output, `> F` and `>> F` write the output to a file, `2> F` writes the
+    /// errors and `*> F` writes both. Returns `false` when the last stage is
+    /// not a program or the redirection is another one.
+    fn program_redirection(
+        &mut self,
+        redirection: &Redirection,
+        chain: &mut Chain,
+    ) -> Result<bool, Error> {
+        let redirect = redirection.redirect;
+        let span = self.span(redirection.start, redirection.end);
+        let ident = |name: &str| Expr::Ident {
+            v: name.to_owned(),
+            span: Some(span),
+        };
+        if chain
+            .last_mut()
+            .is_none_or(|stage| stage.name != RUN_COMMAND)
+        {
+            return Ok(false);
+        }
+        if redirect.merge {
+            if !matches!(redirect.stream, Some('2' | '*')) {
+                return Ok(false);
+            }
+            if let Some(stage) = chain.last_mut() {
+                stage.args.push(named(
+                    "merge_stderr",
+                    Expr::Bool {
+                        v: true,
+                        span: Some(span),
+                    },
+                ));
+            }
+            return Ok(true);
+        }
+        let Some(target) = redirection.target.clone() else {
+            return Ok(false);
+        };
+        if !matches!(redirect.stream, None | Some('1' | '2' | '*')) {
+            return Ok(false);
+        }
+        let path = self.path_expr(&target)?;
+        let mut args = Vec::new();
+        match redirect.stream {
+            Some('2') => args.push(named("stderr", path)),
+            Some('*') => {
+                args.push(named("stdout", path));
+                args.push(named("stderr", ident("stdout")));
+            }
+            _ => args.push(named("stdout", path)),
+        }
+        if redirect.append {
+            args.push(named("mode", ident("append")));
+        }
+        let table = self.table;
+        let rule = table.cmdlet(REDIRECTION_CMDLET).map(|cmdlet| cmdlet.rule);
+        if let Some(stage) = chain.last_mut() {
+            stage.args.extend(args);
+            let to = fragment_text(std::slice::from_ref(stage));
+            if let Some(rule) = rule {
+                self.command_correction(
+                    rule,
+                    Class::Certain,
+                    (redirection.start, redirection.end),
+                    to,
+                );
+            }
+        }
+        Ok(true)
+    }
+
     fn redirection(&mut self, redirection: &Redirection, chain: &mut Chain) -> Result<(), Error> {
+        if self.program_redirection(redirection, chain)? {
+            return Ok(());
+        }
         let redirect = redirection.redirect;
         let target = redirection
             .target
@@ -1231,6 +1470,8 @@ impl<'a> Session<'a> {
             Some(Handler::ForEach) => self.foreach_object(command, cmdlet, chain),
             Some(Handler::Attrib) => self.attrib(command, cmdlet, chain),
             Some(Handler::Icacls) => self.icacls(command, cmdlet, chain),
+            Some(Handler::Tee) => self.tee_object(command, cmdlet, chain),
+            Some(Handler::NewObject) => self.new_object(command, cmdlet, chain),
             Some(Handler::Schtasks) => self.schtasks(command, cmdlet, chain),
             None => self.cmdlet_command(command, cmdlet, continued, chain),
         }
@@ -3188,6 +3429,232 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// `Tee-Object F` after a program becomes `tee: ["F"]` of its `run`;
+    /// `-Append` is `mode: append`. The copy of records has no Nurt form.
+    fn tee_object(
+        &mut self,
+        command: &Command,
+        cmdlet: &Cmdlet,
+        chain: &mut Chain,
+    ) -> Result<(), Error> {
+        let span = self.span(command.start, command.end);
+        let mut path: Option<Value> = None;
+        let mut append = false;
+        let mut args = command.args.iter();
+        while let Some(arg) = args.next() {
+            match arg {
+                RawArg::Param {
+                    name,
+                    value,
+                    start,
+                    end,
+                } => {
+                    let lower = name.to_ascii_lowercase();
+                    if lower == "append" {
+                        append = true;
+                    } else if matches!(lower.as_str(), "filepath" | "path" | "literalpath") {
+                        let given = match value {
+                            Some(value) => Some(value.clone()),
+                            None => match args.next() {
+                                Some(RawArg::Value(value)) => Some(value.clone()),
+                                _ => None,
+                            },
+                        };
+                        path = given;
+                    } else {
+                        return Err(self.uncorrectable(
+                            "tee_parameter",
+                            format!(
+                                "`-{name}` has no Nurt form; Tee-Object takes a file and -Append"
+                            ),
+                            *start,
+                            *end,
+                            "help run",
+                        ));
+                    }
+                }
+                RawArg::Value(value) if path.is_none() => path = Some(value.clone()),
+                RawArg::Value(value) => {
+                    return Err(self.uncorrectable(
+                        "tee_parameter",
+                        "Tee-Object takes one file",
+                        value.start,
+                        value.end,
+                        "help run",
+                    ));
+                }
+            }
+        }
+        let Some(path) = path else {
+            return Err(self.uncorrectable(
+                "tee_parameter",
+                "Tee-Object needs a file",
+                command.start,
+                command.end,
+                "help run",
+            ));
+        };
+        if chain
+            .last_mut()
+            .is_none_or(|stage| stage.name != RUN_COMMAND)
+        {
+            return Err(self.uncorrectable(
+                "tee_without_program",
+                "Tee-Object is translated after a program, as tee: of its run; write the records with write and read them again with lines",
+                command.start,
+                command.end,
+                "help run",
+            ));
+        }
+        let file = self.path_expr(&path)?;
+        if let Some(stage) = chain.last_mut() {
+            stage.args.push(named(
+                "tee",
+                Expr::List {
+                    items: vec![file],
+                    span: Some(span),
+                },
+            ));
+            if append {
+                stage.args.push(named(
+                    "mode",
+                    Expr::Ident {
+                        v: "append".to_owned(),
+                        span: Some(span),
+                    },
+                ));
+            }
+            let to = fragment_text(std::slice::from_ref(stage));
+            self.command_correction(
+                cmdlet.rule,
+                Class::Certain,
+                (command.start, command.end),
+                to,
+            );
+        }
+        Ok(())
+    }
+
+    /// `New-Object System.Net.Sockets.TcpClient("host", 80)` and the same with
+    /// `-ArgumentList` become the connection `net.tcp "host" 80 receive: none`;
+    /// `UdpClient` becomes `net.udp`. The object is not kept: the connection is
+    /// opened and closed by the one command, and the stream of the client has
+    /// no Nurt form, so the text to send is given with `send:`.
+    fn new_object(
+        &mut self,
+        command: &Command,
+        cmdlet: &Cmdlet,
+        chain: &mut Chain,
+    ) -> Result<(), Error> {
+        let span = self.span(command.start, command.end);
+        let mut type_name: Option<String> = None;
+        let mut arguments: Vec<Value> = Vec::new();
+        let mut args = command.args.iter();
+        while let Some(arg) = args.next() {
+            match arg {
+                RawArg::Param {
+                    name,
+                    value,
+                    start,
+                    end,
+                } => {
+                    let lower = name.to_ascii_lowercase();
+                    let given = match value {
+                        Some(value) => Some(value.clone()),
+                        None => match args.next() {
+                            Some(RawArg::Value(value)) => Some(value.clone()),
+                            _ => None,
+                        },
+                    };
+                    match (lower.as_str(), given) {
+                        ("typename", Some(value)) => type_name = value.plain_text(),
+                        ("argumentlist" | "args", Some(value)) => {
+                            arguments.extend(value_items(&value));
+                        }
+                        _ => {
+                            return Err(self.uncorrectable(
+                                "new_object_parameter",
+                                format!("`-{name}` has no Nurt form; New-Object takes a type and its arguments"),
+                                *start,
+                                *end,
+                                "help net.tcp",
+                            ));
+                        }
+                    }
+                }
+                RawArg::Value(value) if type_name.is_none() => type_name = value.plain_text(),
+                RawArg::Value(value) => arguments.extend(value_items(value)),
+            }
+        }
+        let kind = type_name
+            .as_deref()
+            .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase());
+        let command_name = match kind.as_deref() {
+            Some("tcpclient") => "net.tcp",
+            Some("udpclient") => "net.udp",
+            _ => {
+                return Err(self.uncorrectable(
+                    "new_object_type",
+                    "only TcpClient and UdpClient have a Nurt form; objects of other types have none",
+                    command.start,
+                    command.end,
+                    "help net.tcp",
+                ));
+            }
+        };
+        let [host, port] = arguments.as_slice() else {
+            return Err(self.uncorrectable(
+                "new_object_arguments",
+                "the client needs a host and a port, written as New-Object System.Net.Sockets.TcpClient(\"host\", 80)",
+                command.start,
+                command.end,
+                "help net.tcp",
+            ));
+        };
+        let host_text = self.plain(host)?;
+        let port_text = self.plain(port)?;
+        let Ok(port_number) = port_text.parse::<i64>() else {
+            return Err(self.uncorrectable(
+                "new_object_arguments",
+                "the port must be a number",
+                port.start,
+                port.end,
+                "help net.tcp",
+            ));
+        };
+        let stage = NurtStage {
+            name: command_name.to_owned(),
+            args: vec![
+                positional(text(host_text, span)),
+                positional(Expr::Int {
+                    v: port_number,
+                    span: Some(span),
+                }),
+                named(
+                    "receive",
+                    Expr::Ident {
+                        v: "none".to_owned(),
+                        span: Some(span),
+                    },
+                ),
+            ],
+            span: Some(span),
+        };
+        let to = fragment_text(std::slice::from_ref(&stage));
+        chain.push(stage);
+        self.command_correction(
+            cmdlet.rule,
+            Class::Certain,
+            (command.start, command.end),
+            to,
+        );
+        self.note(
+            cmdlet.rule,
+            "the client is not kept: the connection is opened and closed by the one command; give the text to send with send:",
+        );
+        Ok(())
+    }
+
     /// `icacls P` becomes `info "P"`; changes of permissions have no
     /// translation.
     fn icacls(
@@ -3408,6 +3875,25 @@ fn windows_program(program: &str) -> String {
     }
 }
 
+/// The values of an argument list: the items of `a, b` or the one value;
+/// the items of `(a, b)` written in parentheses.
+fn value_items(value: &Value) -> Vec<Value> {
+    match &value.kind {
+        ValueKind::List(items) => items.clone(),
+        ValueKind::Paren(script) => match script.statements.as_slice() {
+            [statement] => match &statement.kind {
+                StatementKind::Pipeline(pipeline) => match pipeline.elements.as_slice() {
+                    [Element::Expression(inner)] => value_items(inner),
+                    _ => vec![value.clone()],
+                },
+                StatementKind::Assign { .. } => vec![value.clone()],
+            },
+            _ => vec![value.clone()],
+        },
+        _ => vec![value.clone()],
+    }
+}
+
 fn set_value(value: &SetValue, span: Span) -> Expr {
     match value {
         SetValue::Bool(flag) => Expr::Bool {
@@ -3444,6 +3930,19 @@ fn push_stage(chain: &mut Chain, mut stage: NurtStage) {
         }
     }
     chain.push(stage);
+}
+
+/// Name of a priority class written as a string, `'High'`, or as a member of
+/// the enumeration, `[Diagnostics.ProcessPriorityClass]::High`.
+fn priority_class_name(value: &Value) -> Option<String> {
+    match &value.kind {
+        ValueKind::Member {
+            base,
+            name,
+            args: None,
+        } if matches!(base.kind, ValueKind::Type(_)) => Some(name.clone()),
+        _ => value.plain_text(),
+    }
 }
 
 /// Elements of a comma list, or the value itself.
