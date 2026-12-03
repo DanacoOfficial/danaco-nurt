@@ -1543,6 +1543,72 @@ when_any = ["Id", "Name"]
 stages = ["processes", "stop"]
 
 [[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Suspend-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+arg = "pid"
+stage = "processes"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+arg = "name"
+stage = "processes"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["suspend"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id", "Name"]
+stages = ["processes", "suspend"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Resume-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+arg = "pid"
+stage = "processes"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+arg = "name"
+stage = "processes"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["resume"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id", "Name"]
+stages = ["processes", "resume"]
+
+[[entry]]
 rule = "P23"
 class = "C"
 kind = "cmdlet"
@@ -1589,6 +1655,12 @@ drop = "programs run without a window"
 name = "Verb"
 type = "text"
 error = "programs run with the rights of the console; start the console with the required rights"
+
+[[entry.param]]
+name = "Priority"
+type = "enum_text"
+arg = "priority"
+values = { Idle = "low", BelowNormal = "low", Normal = "normal", AboveNormal = "high", High = "high", RealTime = "high" }
 
 [[entry.param]]
 name = "RedirectStandardOutput"
@@ -2520,6 +2592,176 @@ error = "E_UNCORRECTABLE"
 problem = "remote_execution"
 message = "remote execution belongs to the host that sends the program to the other device; write the program itself"
 help = "help corrections"
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Get-Job", "gjb"]
+output = "job"
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+stages = ["jobs"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Wait-Job", "wjb"]
+output = "job"
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+
+[[entry.param]]
+name = "Timeout"
+type = "seconds"
+arg = "wait"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when = ["Timeout"]
+stages = ["jobs"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+unless = ["Timeout"]
+stages = ["jobs"]
+set = [{ arg = "wait", duration_ms = 3600000 }]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Receive-Job", "rcjb"]
+output = "job"
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+
+[[entry.param]]
+name = "Keep"
+switch = true
+drop = "the output of a job stays readable; jobs reads it again"
+
+[[entry.param]]
+name = "Wait"
+switch = true
+drop = "jobs reads the output so far; add wait: to wait for the end of the job"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+stages = ["jobs"]
+set = [{ arg = "view", ident = "output" }]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Stop-Job", "spjb"]
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+stage = "jobs"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["stop"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id"]
+stages = ["jobs", "stop"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Remove-Job", "rjb"]
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+stage = "jobs"
+
+[[entry.param]]
+name = "Force"
+switch = true
+drop = "a finished job is removed; stop a running job first"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["remove"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id"]
+stages = ["jobs", "remove"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Start-Job", "sajb"]
+
+[[entry.param]]
+name = "FilePath"
+aliases = ["Path"]
+position = 0
+type = "program"
+role = "program"
+
+[[entry.param]]
+name = "ArgumentList"
+aliases = ["Args"]
+position = 1
+type = "arguments"
+role = "arguments"
+assumption = "the argument text is split at white space; PowerShell passes it to the program as one command line"
+
+[[entry.param]]
+name = "WorkingDirectory"
+type = "path"
+arg = "cwd"
+
+[[entry.param]]
+name = "ScriptBlock"
+type = "text"
+error = "a script block has no translation; write the program itself with run [...] background: true"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+stages = ["run"]
+set = [{ arg = "background", bool = true }]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

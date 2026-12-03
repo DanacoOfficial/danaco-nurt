@@ -6,17 +6,21 @@
 // Responsibility:   Running the programs of the operating system for administration commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running the programs of the operating system for administration commands.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::report::NotableEntry;
 use nurt_contracts::services::{ProcessHost, ProgramInput, ProgramOutcome, ProgramSpec};
 use nurt_contracts::stage::{CancelToken, ExecCtx};
+
+use super::native::{self, NativeAdmin, NativeOp, NativeResult, NoNative, hints};
 
 /// Bytes of standard error kept in the message of a failure.
 const STDERR_TAIL: usize = 400;
@@ -76,6 +80,9 @@ pub struct Call {
     pub args: Vec<String>,
     /// Text written to the standard input of the program.
     pub stdin: Option<String>,
+    /// The native operation that does what the program does; the program is
+    /// the fallback when the system has no such interface.
+    pub(crate) native: Option<NativeOp>,
 }
 
 impl Call {
@@ -86,6 +93,7 @@ impl Call {
             program: program.to_owned(),
             args: args.iter().map(|arg| (*arg).to_owned()).collect(),
             stdin: None,
+            native: None,
         }
     }
 
@@ -96,7 +104,15 @@ impl Call {
             program: program.to_owned(),
             args,
             stdin: None,
+            native: None,
         }
+    }
+
+    /// The same call with the native operation that runs before the program.
+    #[must_use]
+    pub(crate) fn with_native(mut self, op: NativeOp) -> Self {
+        self.native = Some(op);
+        self
     }
 
     /// Call of the PowerShell command `script`.
@@ -150,6 +166,8 @@ pub struct Tool<'a> {
     os: System,
     cancel: &'a CancelToken,
     timeout_ms: Option<u64>,
+    ctx: Option<&'a ExecCtx>,
+    native: Arc<dyn NativeAdmin>,
 }
 
 impl<'a> Tool<'a> {
@@ -173,6 +191,8 @@ impl<'a> Tool<'a> {
             os: System::of(ctx.host().info().os),
             cancel: ctx.cancel(),
             timeout_ms,
+            ctx: Some(ctx),
+            native: native::backend(ctx),
         })
     }
 
@@ -184,7 +204,59 @@ impl<'a> Tool<'a> {
             os,
             cancel,
             timeout_ms: None,
+            ctx: None,
+            native: Arc::new(NoNative),
         }
+    }
+
+    /// Asks the native interface for a read of `target`; `None` when the
+    /// system has none and the program has to answer.
+    ///
+    /// # Errors
+    ///
+    /// `E_PRIVILEGE` when the interface refuses for lack of rights, otherwise
+    /// the error of the read.
+    pub(crate) fn attempt<T>(
+        &self,
+        target: &str,
+        ask: impl FnOnce(&dyn NativeAdmin) -> NativeResult<T>,
+    ) -> Result<Option<T>> {
+        if self.os != System::Linux {
+            return Ok(None);
+        }
+        native::settle(
+            target,
+            ask(self.native.as_ref()),
+            privilege_error,
+            |entry| self.note(entry),
+        )
+    }
+
+    /// Whether the native interface reaches systemd-resolved.
+    pub(crate) fn resolver_available(&self) -> bool {
+        self.os == System::Linux && self.native.resolver_available()
+    }
+
+    /// Records a note for the report of the command, when there is one.
+    fn note(&self, entry: NotableEntry) {
+        if let Some(ctx) = self.ctx {
+            ctx.note(entry);
+        }
+    }
+
+    /// Performs `op` through the native interface; `false` when the system
+    /// has none and the program has to run.
+    fn perform(&self, op: &NativeOp) -> Result<bool> {
+        if self.os != System::Linux {
+            return Ok(false);
+        }
+        let done = native::settle(
+            &op.target(),
+            self.native.perform(op),
+            privilege_error,
+            |entry| self.note(entry),
+        )?;
+        Ok(done.is_some())
     }
 
     /// Operating system the programs run on.
@@ -210,8 +282,9 @@ impl<'a> Tool<'a> {
     ///
     /// # Errors
     ///
-    /// `E_PROGRAM_NOT_FOUND` when the program does not exist and
-    /// `E_CANCELLED` or `E_TIMEOUT` when the run was stopped.
+    /// `E_EXTERNAL_MISSING`, with the correction that installs the package,
+    /// when the program does not exist, and `E_CANCELLED` or `E_TIMEOUT` when
+    /// the run was stopped.
     pub fn run(&self, call: &Call) -> Result<Output> {
         let cwd = if self.os == System::Windows {
             "C:\\"
@@ -223,7 +296,16 @@ impl<'a> Tool<'a> {
         if let Some(text) = &call.stdin {
             spec.stdin = ProgramInput::Bytes(text.clone().into_bytes());
         }
-        let outcome: ProgramOutcome = self.process.run_program(&spec, self.cancel)?;
+        let outcome: ProgramOutcome =
+            self.process
+                .run_program(&spec, self.cancel)
+                .map_err(|error| {
+                    if hints::is_missing(&error) {
+                        hints::missing_program_here(&call.program)
+                    } else {
+                        error
+                    }
+                })?;
         if outcome.cancelled || outcome.timed_out {
             self.cancel.check()?;
         }
@@ -241,6 +323,14 @@ impl<'a> Tool<'a> {
     /// `E_PRIVILEGE` when the program reports missing rights, otherwise
     /// `E_STAGE_FAILED` with the exit code and the end of standard error.
     pub fn ok(&self, call: &Call) -> Result<Output> {
+        if let Some(op) = &call.native
+            && self.perform(op)?
+        {
+            return Ok(Output {
+                code: Some(0),
+                ..Output::default()
+            });
+        }
         let output = self.run(call)?;
         if output.success() {
             Ok(output)
@@ -248,6 +338,15 @@ impl<'a> Tool<'a> {
             Err(failure(call, &output))
         }
     }
+}
+
+/// Error of a native operation that the system refused for lack of rights.
+fn privilege_error(message: String) -> Error {
+    Error::new(
+        ErrorCode::Privilege,
+        format!("the operation needs administrator rights: {message}"),
+    )
+    .with_fix("repeat the call with `privilege: elevated`")
 }
 
 /// Error of a program that did not succeed.

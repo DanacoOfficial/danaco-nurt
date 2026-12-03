@@ -25,6 +25,7 @@ use crate::commands;
 use crate::elevated;
 use crate::exit;
 use crate::integrations;
+use crate::login;
 use crate::output::Style;
 use crate::system::SystemHost;
 use crate::text;
@@ -353,6 +354,7 @@ fn dispatch(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resu
             }
             commands::run_subcommand(name, &args, io, source)
         }
+        Invocation::Shell { args } => login::run(&args, io, source),
         Invocation::Program { args } => commands::exec(&args, io, source),
     }
 }

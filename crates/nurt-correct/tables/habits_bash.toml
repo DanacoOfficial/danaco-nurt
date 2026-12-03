@@ -19,22 +19,24 @@ summary = "Words that start a command written in bash notation."
 words = [
   "cd", "ls", "cat", "grep", "sed", "awk", "rm", "mv", "cp", "mkdir", "touch",
   "chmod", "chown", "ln", "find", "xargs", "head", "tail", "echo", "printf",
-  "tee", "export", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
+  "tee", "export", "unset", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
   "test", "[", "wc", "curl", "wget", "tar", "unzip", "zip", "gzip", "gunzip",
   "ps", "df", "ss", "netstat", "lsof", "env", "printenv", "uname", "whoami",
   "hostname", "uptime", "which", "command", "kill", "diff", "sort", "uniq",
   "du", "stat", "file", "sha256sum", "sha512sum", "sha1sum", "md5sum",
   "iconv", "dos2unix", "basename", "dirname", "git", "crontab", "at",
   "systemctl", "service", "apt", "apt-get", "brew", "date", "sleep", "time",
-  "timeout", "nohup", "exec", "coproc",
+  "timeout", "nohup", "fg", "bg", "wait", "killall", "pkill", "ulimit", "umask", "nice",
+  "renice", "ionice", "disown", "exec", "coproc",
   "useradd", "usermod", "userdel", "groupadd", "groupdel", "gpasswd", "passwd", "mount", "umount", "sysctl", "modprobe", "rmmod", "ufw", "firewall-cmd", "nft", "iptables", "ip", "resolvectl", "timedatectl", "shutdown", "reboot", "poweroff", "halt", "parted", "mknod", "mkfs", "mkfs.ext2", "mkfs.ext3", "mkfs.ext4", "mkfs.xfs", "mkfs.btrfs", "mkfs.vfat", "mkfs.fat", "mkfs.ntfs", "mkfs.f2fs", "mkfifo", "sqlite3",
 ]
 
 # Shell keywords and builtins without a Nurt meaning: a statement starting
 # with one of them is a habit even without other shell features.
 shell_only = [
-  "cd", "export", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
-  "test", "[", "xargs", "nohup", "timeout", "time", "crontab", "systemctl", "exec", "coproc",
+  "cd", "export", "unset", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
+  "test", "[", "xargs", "nohup", "timeout", "time", "crontab", "systemctl", "fg", "bg", "wait",
+  "killall", "pkill", "ulimit", "umask", "nice", "ionice", "coproc",
   "service", "apt", "apt-get", "brew",
   "useradd", "usermod", "userdel", "groupadd", "groupdel", "gpasswd", "passwd", "umount", "sysctl", "modprobe", "rmmod", "ufw", "firewall-cmd", "nft", "iptables", "ip", "resolvectl", "timedatectl", "shutdown", "reboot", "poweroff", "halt", "parted", "mknod", "mkfs", "mkfs.ext2", "mkfs.ext3", "mkfs.ext4", "mkfs.xfs", "mkfs.btrfs", "mkfs.vfat", "mkfs.fat", "mkfs.ntfs", "mkfs.f2fs", "mkfifo", "sqlite3",
 ]

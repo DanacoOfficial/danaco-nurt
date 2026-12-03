@@ -136,6 +136,7 @@ pub(super) fn plan(
             &quiet,
             env,
             classifier,
+            false,
             first_index + index,
             command,
             Vec::new(),
