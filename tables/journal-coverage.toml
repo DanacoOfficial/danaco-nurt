@@ -1506,6 +1506,22 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "environment.set"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, a line of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the journal; undo restores the previous content of the file or the previous registry value."
+
+[[row]]
+command = "environment.unset"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, the lines of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the journal; undo sets the variable again."
+
+[[row]]
 command = "open_files"
 group = "system"
 changes = "Nothing; the command only reads."

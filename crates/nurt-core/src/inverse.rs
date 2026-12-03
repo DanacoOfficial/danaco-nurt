@@ -92,22 +92,39 @@ fn repository_offers(manager: &str, package: &str, version: &str) -> bool {
         }
         _ => return false,
     };
+    listing_of(program, &args).is_some_and(|listing| lists_version(&listing, version))
+}
+
+/// Time that a package manager has to list the versions of a package.
+const LISTING_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// What `program` writes to its standard output. A program that does not
+/// finish within [`LISTING_WAIT`] is killed and reaped, so that a hung package
+/// manager does not outlive the call; `None` for a program that cannot start
+/// or does not answer in time.
+fn listing_of(program: &str, args: &[&str]) -> Option<String> {
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let Some(mut stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    };
     let (sender, receiver) = std::sync::mpsc::channel();
-    let program = program.to_owned();
-    let args: Vec<String> = args.into_iter().map(str::to_owned).collect();
     std::thread::spawn(move || {
-        let output = std::process::Command::new(program)
-            .args(args)
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output();
-        let _ = sender.send(output);
+        let mut bytes = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut stdout, &mut bytes);
+        let _ = sender.send(bytes);
     });
-    receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
-        .ok()
-        .and_then(Result::ok)
-        .is_some_and(|output| lists_version(&String::from_utf8_lossy(&output.stdout), version))
+    let listing = receiver.recv_timeout(LISTING_WAIT).ok();
+    let _ = child.kill();
+    let _ = child.wait();
+    listing.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// File of the inverse operations in the state directory.
@@ -632,6 +649,12 @@ mod tests {
         assert!(lists_version(choco, "1.6"));
         assert!(!lists_version(choco, "1.7"));
         assert!(!lists_version("", "1.7"));
+    }
+
+    #[test]
+    fn a_program_that_cannot_start_lists_no_version() {
+        assert_eq!(listing_of("nurt-no-such-package-manager", &["list"]), None);
+        assert!(!repository_offers("zypper", "jq", "1.7"));
     }
 
     #[test]
