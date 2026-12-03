@@ -2312,6 +2312,67 @@ coverage = "none"
 irreversible = ["external_effect"]
 exception = "The data of the device is not preserved; the preview lists the data that is lost."
 
+[[row]]
+command = "directory.find"
+group = "directory"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "directory.create"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The directory server holds the objects; the entry records the created object and undo removes it."
+
+[[row]]
+command = "directory.modify"
+group = "directory"
+changes = "Attributes, name and container of an object of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The directory server holds the objects; the entry records the values before and after and undo sets the recorded values, name and container again."
+
+[[row]]
+command = "directory.remove"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A deleted object returns with a new SID and GUID, without its password and memberships; the preview names the object and the number of objects below it."
+
+[[row]]
+command = "directory.member"
+group = "directory"
+changes = "Members of a group of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The entry records every member that was added or removed; undo applies the opposite action to them."
+
+[[row]]
+command = "directory.password"
+group = "directory"
+changes = "Password of an account of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous password is not stored in the directory and cannot be restored."
+
+[[row]]
+command = "directory.account"
+group = "directory"
+changes = "Sign-in state of an account of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Enable and disable are undone by the opposite action; a lifted lockout is not restored."
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
