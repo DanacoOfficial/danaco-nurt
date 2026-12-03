@@ -20,6 +20,7 @@
 //! The prompt is the value of `PROMPT` (default `$P$G`) with its `$` codes
 //! replaced.
 
+use crate::env::DynamicVariables;
 use crate::interp::Interpreter;
 use crate::interp::redirect;
 use crate::parse::ast::{Block, Command, CommandKind, Condition, ForCommand, ForKind, IfCommand};
@@ -151,8 +152,11 @@ impl Interpreter {
     /// The prompt shown before a command when echo is on: the value of the
     /// variable `PROMPT`, or `$P$G`, with these codes replaced: `$P` the
     /// current directory, `$G` `>`, `$L` `<`, `$B` `|`, `$Q` `=`, `$S` a
-    /// blank, `$_` a line break, `$$` `$` and `$N` the drive. Other codes are
-    /// removed.
+    /// blank, `$_` a line break, `$$` `$`, `$N` the drive, `$A` `&`, `$C`
+    /// `(`, `$F` `)`, `$E` the escape character, `$H` a backspace, `$D` the
+    /// date, `$T` the time and `$V` the version of the system. Other codes
+    /// are removed.
+    #[must_use]
     pub(crate) fn prompt_text(&self) -> String {
         let template = self.env.get("PROMPT").unwrap_or("$P$G");
         let directory = std::env::current_dir()
@@ -174,6 +178,14 @@ impl Interpreter {
                 Some('S') => out.push(' '),
                 Some('_') => out.push_str("\r\n"),
                 Some('$') => out.push('$'),
+                Some('A') => out.push('&'),
+                Some('C') => out.push('('),
+                Some('F') => out.push(')'),
+                Some('E') => out.push('\u{1b}'),
+                Some('H') => out.push('\u{8}'),
+                Some('D') => out.push_str(&self.dynamic.value("DATE").unwrap_or_default()),
+                Some('T') => out.push_str(&self.dynamic.value("TIME").unwrap_or_default()),
+                Some('V') => out.push_str(&crate::builtins::version_banner()),
                 Some('N') if directory.chars().nth(1) == Some(':') => {
                     out.extend(directory.chars().take(2));
                 }
@@ -181,6 +193,44 @@ impl Interpreter {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "tests assert on known inputs")]
+mod tests {
+    use crate::env::Environment;
+    use crate::interp::{Interpreter, Io};
+
+    fn prompt_of(template: &str) -> String {
+        let mut environment = Environment::new();
+        environment.set("PROMPT", template).unwrap();
+        Interpreter::new(environment, Io::closed()).prompt_text()
+    }
+
+    #[test]
+    fn symbol_codes_are_replaced() {
+        assert_eq!(prompt_of("$A$C$F$G$L$Q$B$S$$"), "&()><=| $");
+    }
+
+    #[test]
+    fn control_codes_are_replaced() {
+        assert_eq!(prompt_of("$_$E$H"), "\r\n\u{1b}\u{8}");
+    }
+
+    #[test]
+    fn unknown_codes_are_removed() {
+        assert_eq!(prompt_of("a$Zb"), "ab");
+    }
+
+    #[test]
+    fn date_time_and_version_have_their_shape() {
+        let text = prompt_of("$D|$T|$V");
+        let parts: Vec<&str> = text.split('|').collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0].len(), 14);
+        assert!(parts[1].contains(':'));
+        assert!(parts[2].starts_with("Microsoft Windows [Version "));
     }
 }
 

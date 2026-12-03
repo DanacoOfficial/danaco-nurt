@@ -232,6 +232,8 @@ pub struct Interpreter {
     /// Set when the user answered `Y` to `Terminate batch job (Y/N)?`: every
     /// frame ends at its next line until the outermost run returns.
     pub(crate) aborted: bool,
+    /// The state of the system commands: the code page and `verify`.
+    pub(crate) system: builtins::SystemState,
     large_stack: bool,
 }
 
@@ -258,6 +260,7 @@ impl Interpreter {
             calling: false,
             for_runner: unsupported_for,
             aborted: false,
+            system: builtins::SystemState::new(),
             large_stack: false,
         }
     }
