@@ -413,17 +413,19 @@ fn plan_launch(
         idle_timeout: settings.limits.idle_timeout,
     };
     let external_effect = effects_of(classifier, &command);
+    let mut spawn = launch.request(
+        &settings.cwd,
+        Arc::clone(&env.shared),
+        settings.stdin.clone(),
+        settings.merge_stderr,
+        settings.limits.clone(),
+    );
+    spawn.descriptors.clone_from(&settings.descriptors);
     let request = RunRequest {
         command,
         program: launch.program.clone(),
         env_keys: settings.env_keys(),
-        spawn: launch.request(
-            &settings.cwd,
-            Arc::clone(&env.shared),
-            settings.stdin.clone(),
-            settings.merge_stderr,
-            settings.limits.clone(),
-        ),
+        spawn,
         track: settings.track.clone(),
         view: settings.view.clone(),
         kind: RunKind::Run,

@@ -432,6 +432,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
 | `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
 | `stdin_file` | `path` | none | File whose content is the standard input of the program. |
+| `fds` | `map<text>` | none | Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors. |
 | `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
 | `pipe` | `list<map>` | none | Programs after the first one in a pipe, each a map of its parameters (command, cwd, env, timeout, merge_stderr); written as `run [...] \|> run [...] input: stdin`. |
 | `pipefail` | `bool` | `false` | The exit code of a pipe is the one of the last program that failed, not of the last program. |
@@ -444,6 +445,37 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `retry_on` | `enum(transient\|codes)` | `transient` | Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes. |
 | `retry_codes` | `list<int>` | none | Exit codes that are repeated with retry_on: codes. |
 | `retry_delay` | `duration` | `2s` | Pause before the first repeated attempt; doubled for each further one, at most 30s. |
+
+## Descriptors above 2
+
+`fds` gives the program files as descriptors above 2, as `3>file`, `3>>file`,
+`3<file` and `3<>file` do in a shell:
+
+```
+run ["tool", "--status-fd=3"] fds: {"3": ">status.log"}
+run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
+```
+
+* The key is the number of the descriptor, 3 to 255; 0, 1 and 2 are given by
+  `stdin`, `stdout` and `stderr`.
+* The value is the operator and the file: `>file` creates the file and empties
+  it, `>>file` creates it and writes at its end, `<file` opens an existing file
+  for reading, `<>file` opens it for reading and writing and keeps its content.
+  A relative file is taken against `cwd`.
+* The files are opened before the program starts; a file that cannot be opened
+  is `E_SPAWN` and the program does not start. A program that does not use a
+  descriptor does not notice it, and a descriptor that is not given is closed
+  in the program.
+* A file that is written through a descriptor is a change of the run: `undo`
+  restores its previous content.
+* In a pipe of programs `fds` belongs to the program it is written for: to the
+  first one in `run [["a"], ["b"]]`, and to the program of its own `run` in a
+  chain.
+* On Linux and macOS the descriptors are copied with `dup2` between `fork` and
+  `exec`. On Windows they are given in the table of inherited descriptors of the
+  C runtime (`lpReserved2` of the start information) and in the list of handles
+  of `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); only programs built
+  with the C runtime of Microsoft see them, and other programs ignore them.
 
 ## Input and output
 

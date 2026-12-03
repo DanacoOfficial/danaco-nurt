@@ -31,9 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    DedupeMode, Feed, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput,
-    ResourceUsage, RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode,
-    TrackOutcome, TrackSpec,
+    DedupeMode, ExtraDescriptor, Feed, OutputView, Priority, ProcessEnd, ProcessLimits,
+    RenderedOutput, ResourceUsage, RunKind, RunRequest, RunResult, ShowMode, SpawnRequest,
+    StdinSource, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -104,6 +104,8 @@ struct SpawnRequestDef {
     merge_stderr: bool,
     #[serde(with = "ProcessLimitsDef")]
     limits: ProcessLimits,
+    #[serde(default)]
+    descriptors: Vec<ExtraDescriptor>,
 }
 
 #[derive(Serialize, Deserialize)]

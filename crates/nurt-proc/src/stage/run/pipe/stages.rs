@@ -26,7 +26,7 @@ use nurt_contracts::stage::{ArgValue, BoundArgs};
 use nurt_contracts::value::{Fields, Value};
 
 /// Parameters a later program of a chain may give: they describe one program.
-const STAGE_PARAMS: [&str; 10] = [
+const STAGE_PARAMS: [&str; 11] = [
     "command",
     "cwd",
     "env",
@@ -37,10 +37,11 @@ const STAGE_PARAMS: [&str; 10] = [
     "max_memory",
     "priority",
     "merge_stderr",
+    "fds",
 ];
 
 /// Parameters of the first program that a later program does not inherit.
-const PER_PROGRAM: [&str; 4] = ["stdin", "merge_stderr", "input", "pipe"];
+const PER_PROGRAM: [&str; 5] = ["stdin", "merge_stderr", "input", "pipe", "fds"];
 
 /// Parameters that describe the result of the whole pipe.
 const PIPE_WIDE: [&str; 20] = [
@@ -123,7 +124,7 @@ pub(in crate::stage::run) fn programs(args: &BoundArgs) -> Result<Option<Program
                     let mut stage = args.clone();
                     stage.insert("command", ArgValue::Value(command), false);
                     if position > 0 {
-                        for name in ["stdin", "input"] {
+                        for name in ["stdin", "input", "fds"] {
                             stage.insert(name, ArgValue::Absent, true);
                         }
                     }

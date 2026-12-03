@@ -108,6 +108,7 @@ impl Launch {
             stdin,
             merge_stderr,
             limits,
+            descriptors: Vec::new(),
         }
     }
 

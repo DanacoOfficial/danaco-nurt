@@ -636,6 +636,7 @@ fn request(dir: &Path, millis: u64, code: i32, lines: u32) -> RunRequest {
                 max_memory: None,
                 priority: Priority::Normal,
             },
+            descriptors: Vec::new(),
         },
         track: TrackSpec {
             mode: TrackMode::Scan,

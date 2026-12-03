@@ -32,6 +32,8 @@ use crate::iface::{
 const TEST_BOUND: Duration = Duration::from_secs(5);
 
 #[cfg(unix)]
+mod descriptors;
+#[cfg(unix)]
 mod targets;
 mod tree;
 
@@ -69,6 +71,7 @@ fn request(args: &[&str], limits: ProcessLimits) -> SpawnRequest {
         stdin: StdinSource::Null,
         merge_stderr: false,
         limits,
+        descriptors: Vec::new(),
     }
 }
 
