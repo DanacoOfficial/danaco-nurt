@@ -206,21 +206,21 @@ cargo xwin clippy --manifest-path packaging/windows-installer/Cargo.toml --targe
 
 ## Signing and verification
 
-`tools/release/build-release.sh <version> <output-dir> --codesign <p12-file> <password-file>` signs with Authenticode through `osslsigncode`: SHA-256 digest, the name "Danaco Nurt", the address of the project, and an RFC 3161 time stamp when a time stamp server answers. `nurt.exe` is signed before it is packed, so the archive that the wizard embeds contains a signed program; the wizard is signed after it is built. No file of the output directory changes after `checksums.txt` is computed. The public certificate is `packaging/release/danaco-nurt-codesign.pem`. The certificate is self-signed: Windows reports a publisher that is not in its trusted list until the certificate is imported into the store "Trusted Publishers" and "Trusted Root Certification Authorities" of the machine.
+`tools/release/build-release.sh <version> <output-dir> --codesign <p12-file> <password-file>` signs with Authenticode through `osslsigncode`: SHA-256 digest, the name "Danaco Nurt", the address of the project, and an RFC 3161 time stamp when a time stamp server answers. `nurt.exe` is signed before it is packed, so the archive that the wizard embeds contains a signed program; the wizard is signed after it is built. No file of the output directory changes after `checksums.txt` is computed. The public certificate of the signer is `packaging/release/danaco-nurt-codesign.pem` (`CN=Danaco Holding Group Sp. z o.o.`, valid to 2029-12-03). It is issued by the certification authority of the company, `packaging/release/danaco-root-ca.pem` (`CN=Danaco Holding Group Root CA`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). After every signature the script runs `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` and stops the release when the signature does not verify, when the signer is not `CN=Danaco Holding Group Sp. z o.o.` or when the chain does not end at the Danaco authority. Windows trusts the signature after the authority is installed: as administrator run `copy danaco-root-ca.pem danaco-root-ca.cer` and `certutil -addstore Root danaco-root-ca.cer`, or import the file into "Trusted Root Certification Authorities"; compare the SHA-256 value with `certutil -hashfile danaco-root-ca.pem SHA256` first.
 
 Verification on Windows:
 
 ```text
-Get-AuthenticodeSignature .\nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-AuthenticodeSignature .\nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
-`Status` is `Valid` when the certificate is trusted and `UnknownError` or `NotTrusted` with a self-signed certificate that is not imported; the signer subject is `CN=Danaco Nurt`. Verification on Linux:
+`Status` is `Valid` when the Danaco authority is installed and `UnknownError` or `NotTrusted` when it is not; the signer subject is `CN=Danaco Holding Group Sp. z o.o.`. Verification on Linux:
 
 ```text
-osslsigncode verify -CAfile packaging/release/danaco-nurt-codesign.pem -in nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe
+osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe
 ```
 
-The command exits with 0 when the signature, the digest and the chain to the given certificate are valid. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).
+The command exits with 0 when the signature, the digest and the chain to the given authority are valid. The files of the releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt`, kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`; verify them with that file as `-CAfile`. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).
 
 ## Tests
 

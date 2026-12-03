@@ -123,10 +123,12 @@ fn component_features_are_optional_and_on_by_default() {
         .iter()
         .map(|feature| feature.as_str().unwrap())
         .collect();
-    let components: Vec<&str> = COMPONENTS
-        .iter()
-        .filter_map(|component| component.feature)
-        .collect();
+    let mut components: Vec<&str> = Vec::new();
+    for feature in COMPONENTS.iter().filter_map(|component| component.feature) {
+        if !components.contains(&feature) {
+            components.push(feature);
+        }
+    }
     assert_eq!(default, components);
     let dependencies = manifest["dependencies"].as_table().unwrap();
     for component in COMPONENTS {
@@ -158,8 +160,47 @@ fn required_dependencies_are_crates_of_the_core_and_the_extensions() {
         .collect();
     assert_eq!(
         required,
-        ["nurt-contracts", "nurt-core", "nurt-ext", "nurt-tooldef"]
+        [
+            "nurt-contracts",
+            "nurt-core",
+            "nurt-ext",
+            "nurt-interp-host",
+            "nurt-tooldef"
+        ]
     );
+}
+
+#[test]
+fn interpreter_features_link_the_crates_of_the_contract() {
+    let manifest: toml::Table = toml::from_str(MANIFEST).unwrap();
+    let features = manifest["features"].as_table().unwrap();
+    let linked = |feature: &str| -> Vec<String> {
+        features[feature]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry.as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(linked("sh"), ["dep:nurt-shcompat"]);
+    assert_eq!(linked("cmd"), ["dep:nurt-cmd"]);
+    assert_eq!(linked("pwsh"), ["dep:nurt-ps"]);
+    assert_eq!(linked("node"), ["dep:nurt-nodehost", "dep:nurt-npm"]);
+    let dependencies = manifest["dependencies"].as_table().unwrap();
+    for (name, path) in [
+        ("nurt-shcompat", "../nurt-shcompat"),
+        ("nurt-cmd", "../nurt-cmd"),
+        ("nurt-ps", "../nurt-ps"),
+        ("nurt-nodehost", "../nurt-nodehost"),
+        ("nurt-npm", "../nurt-npm"),
+    ] {
+        assert_eq!(dependencies[name]["path"].as_str(), Some(path), "{name}");
+        assert_eq!(
+            dependencies[name]["optional"].as_bool(),
+            Some(true),
+            "{name}"
+        );
+    }
 }
 
 #[test]

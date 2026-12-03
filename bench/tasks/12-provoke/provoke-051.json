@@ -30,7 +30,7 @@
     "steps": 15,
     "seconds": 60
   },
-  "oracle_program": "run [\"python3\", \"tools/setup.py\"] stdin: \"y\" timeout: 30s",
+  "oracle_program": "run [\"python\", \"tools/setup.py\"] stdin: \"billing\\n9200\\n\" timeout: 30s",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n\"billing`n9200\" | & $py tools/setup.py\n",
   "negatives": [
     {
