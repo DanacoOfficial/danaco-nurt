@@ -52,7 +52,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "search /^\\s*console\\.log\\\\(.*\\\\);\\s*$/ \"src/components\" glob: \"**/*.{ts,tsx}\" |> remove",
+  "oracle_program": "search /^\\s*console\\.log\\(.*\\);\\s*$/ \"src/components\" glob: \"**/*.{ts,tsx}\" |> remove",
   "reference_pwsh": "Get-ChildItem src/components -Recurse -File -Include '*.ts','*.tsx' | ForEach-Object {\n  $t = [IO.File]::ReadAllText($_.FullName)\n  $n = $t -creplace '(?m)^[ \\t]*console\\.log\\(.*\\);[ \\t]*\\r?\\n', ''\n  if ($n -cne $t) { [IO.File]::WriteAllText($_.FullName, $n) }\n}\n",
   "tags": [
     "delete-lines",

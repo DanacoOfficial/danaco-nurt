@@ -114,7 +114,7 @@ arguments = ["<file.sh | file.ps1>"]
 [[subcommand]]
 name = "service"
 description = "Manage the background service."
-arguments = ["install | uninstall | start | stop | status | run"]
+arguments = ["install | uninstall | status | run"]
 
 [[subcommand]]
 name = "journal"
