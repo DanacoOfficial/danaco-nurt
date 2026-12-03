@@ -743,6 +743,10 @@ impl<'a> Session<'a> {
                 return self.elevated(&name, first.span, simple, &words[1..], input, options);
             }
             "su" => return Err(self.elevated_session(simple.span, &name)),
+            "fg" | "bg" | "wait" => return self.job_control(&name, first.span, words),
+            "kill" if words.get(1).is_some_and(names_job) => {
+                return self.job_control(&name, first.span, words);
+            }
             "time" | "nohup" if words.len() > 1 => {
                 let inner = self.nested_words(simple, &words[1..], input, options)?;
                 if name == "time" {
@@ -927,6 +931,144 @@ impl<'a> Session<'a> {
             "habit",
         );
         Ok(variants)
+    }
+
+    /// `fg`, `bg`, `wait` and `kill` on jobs of the shell (`%1`): the jobs of
+    /// Nurt are `j1`, `j2` and so on, so `fg %1` waits for the job (`jobs "j1"
+    /// wait: 1h`), `bg %1` continues it (`jobs "j1" |> resume`) and `kill %1`
+    /// stops it (`jobs "j1" |> stop`). Without a job the forms act on every job
+    /// that fits: `wait` waits for all, `bg` continues the suspended ones.
+    fn job_control(
+        &self,
+        name: &str,
+        span: Span,
+        words: &[Located<Word>],
+    ) -> Result<Variants, Error> {
+        let mut operands = &words[1..];
+        let mut signal: Option<&'static str> = None;
+        if name == "kill" {
+            while let Some((flag, tail)) = operands.split_first() {
+                let text = flag.value.raw.as_str();
+                if !text.starts_with('-') {
+                    break;
+                }
+                signal = match text {
+                    "-9" | "-KILL" | "-SIGKILL" => Some("kill"),
+                    "-15" | "-TERM" | "-SIGTERM" => None,
+                    _ => {
+                        return Err(self.error(
+                            ErrorCode::Uncorrectable,
+                            "unsupported_syntax",
+                            flag.span,
+                            &[("reason", "signal of kill")],
+                        ));
+                    }
+                };
+                operands = tail;
+            }
+        }
+        let [job] = operands else {
+            return self.job_control_of_all(name, span, operands);
+        };
+        let id = self.job_id(job, name == "fg" || name == "bg")?;
+        let stages = match name {
+            "fg" | "wait" => vec![jobs_stage(vec![positional(id), named("wait", hour())])],
+            "bg" => vec![
+                jobs_stage(vec![positional(id)]),
+                plain_stage("resume", Vec::new()),
+            ],
+            _ => {
+                let args = signal
+                    .map(|word| named("signal", ident(word)))
+                    .into_iter()
+                    .collect();
+                vec![jobs_stage(vec![positional(id)]), plain_stage("stop", args)]
+            }
+        };
+        self.job_control_result(span, stages, name)
+    }
+
+    /// `fg`, `bg` and `wait` without a job, and the refusal of other
+    /// operands.
+    fn job_control_of_all(
+        &self,
+        name: &str,
+        span: Span,
+        operands: &[Located<Word>],
+    ) -> Result<Variants, Error> {
+        if let Some(extra) = operands.first() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                extra.span,
+                &[("reason", "several jobs in one command")],
+            ));
+        }
+        let stages = match name {
+            "bg" => vec![
+                jobs_stage(vec![named("state", ident("suspended"))]),
+                plain_stage("resume", Vec::new()),
+            ],
+            "fg" | "wait" => vec![jobs_stage(vec![
+                named("wait", hour()),
+                named("until", ident("all_finished")),
+            ])],
+            _ => {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    span,
+                    &[("reason", "kill without a job")],
+                ));
+            }
+        };
+        self.job_control_result(span, stages, name)
+    }
+
+    fn job_control_result(
+        &self,
+        span: Span,
+        stages: Vec<Stage>,
+        name: &str,
+    ) -> Result<Variants, Error> {
+        let kind = if name == "fg" || name == "wait" {
+            "job"
+        } else {
+            "effect"
+        };
+        let variants = Variants::one(stages, kind);
+        self.record(
+            "B36",
+            CorrectionClass::Certain,
+            span,
+            piece_text(variants.primary()),
+            "habit",
+        );
+        Ok(variants)
+    }
+
+    /// The identifier of the job of Nurt that a job specification of the
+    /// shell names: `%1` is `j1`. A bare number is a job only for `fg` and
+    /// `bg`; for `wait` and `kill` it is a process identifier.
+    fn job_id(&self, word: &Located<Word>, bare_number: bool) -> Result<Expr, Error> {
+        let text = word.value.literal().unwrap_or_default();
+        let digits = match text.strip_prefix('%') {
+            Some(digits) => digits,
+            None if bare_number => text.as_str(),
+            None => "",
+        };
+        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "invalid_value",
+                word.span,
+                &[("value", &text)],
+            ));
+        }
+        Ok(Expr::Text {
+            v: format!("j{digits}"),
+            span: Some(word.span),
+        })
     }
 
     /// `E_AMBIGUOUS`: an elevated session is not a command.
@@ -2055,6 +2197,41 @@ pub(crate) fn pipeline(stages: &[Stage]) -> Pipeline {
 
 pub(crate) fn piece_text(piece: &Piece) -> String {
     print_pipeline(&pipeline(&piece.stages))
+}
+
+/// Whether a word is a job specification of the shell, such as `%1`.
+fn names_job(word: &Located<Word>) -> bool {
+    word.value
+        .literal()
+        .is_some_and(|text| text.starts_with('%'))
+}
+
+/// A stage without a position in the text.
+fn plain_stage(name: &str, args: Vec<Arg>) -> Stage {
+    Stage {
+        name: name.to_owned(),
+        args,
+        span: None,
+    }
+}
+
+fn jobs_stage(args: Vec<Arg>) -> Stage {
+    plain_stage("jobs", args)
+}
+
+fn ident(word: &str) -> Expr {
+    Expr::Ident {
+        v: word.to_owned(),
+        span: None,
+    }
+}
+
+/// The longest time `jobs` waits in one call, as one hour.
+fn hour() -> Expr {
+    Expr::Dur {
+        v: 3_600_000,
+        span: None,
+    }
 }
 
 pub(crate) fn named(name: &str, value: Expr) -> Arg {

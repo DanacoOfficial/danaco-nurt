@@ -42,6 +42,23 @@ A long flag or a short flag becomes the named parameter of the command with the 
 
 `sudo CMD`, `doas CMD` and `run0 CMD` become the translation of `CMD` with the call parameter `privilege: elevated`, and `sudo -u NAME CMD` (also `--user NAME`, `--user=NAME`) becomes the translation of `CMD` with `as_user: "NAME"`. The options `-n`, `-H`, `-E`, `-k`, `-b` and `--` are dropped. `sudo systemctl restart nginx` becomes `services name: "nginx" |> restart` with `privilege: elevated`; `sudo PROGRAM ARGS` where `PROGRAM` has no counterpart becomes `run ["PROGRAM", ARGS...] cwd: "..."` with `privilege: elevated`. `sudo -i`, `sudo -s`, `su` and `su -` open an elevated session, which is not a command: they end with `E_AMBIGUOUS` and a next step that gives the command with `privilege: elevated`. A group (`sudo -g`) and other options without a counterpart are reported with the option. The correction `run ["sudo", ...]` written in Nurt is replaced by the same `run` without `sudo` and with `privilege: elevated`.
 
+## Terminal programs and jobs
+
+A program that needs a terminal is an ordinary `run`: `vim notes.txt`, `less app.log`, `top`, `ssh host`, `python3` and `mysql` become `run ["vim", "notes.txt"] cwd: "..."` and so on, and in an interactive session (`nurt repl`) the program gets the terminal of the user without a parameter: raw mode, the size of the window, Ctrl-C, Ctrl-Z, `sudo` and `ssh` password prompts and the editor that `git commit` opens all work. Outside a terminal the same call ends with `E_INTERACTIVE` and the form that works without one; `terminal: true` with `answers:` runs the program on a captured terminal and replies to its questions.
+
+The jobs of the shell have the same words in the session, and in a script they become the commands of the jobs of Nurt, which are named `j1`, `j2` and so on:
+
+| Bash | Nurt |
+|---|---|
+| `jobs` | `jobs` |
+| `fg %1`, `fg 1` | in the session `fg 1`; in a script `jobs "j1" wait: 1h` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h` |
+| `bg`, `bg %1` | `jobs state: suspended \|> resume`, `jobs "j1" \|> resume` |
+| `kill %1`, `kill -9 %1` | `jobs "j1" \|> stop`, `jobs "j1" \|> stop signal: kill` |
+| Ctrl-Z | stops the program on the terminal and returns to the prompt; `fg` and `bg` continue it |
+
+`wait PID` and `kill PID` name a process, not a job, and keep their translation with `processes`. `wait 1234` has no job and ends with an error.
+
 ## Redirection and variables
 
 `echo "x" > F` becomes `write "F" "x\n" mode: overwrite` and `>>` becomes `mode: append`. A here-document written to a file becomes `write` with a raw text.
