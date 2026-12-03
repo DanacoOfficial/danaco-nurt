@@ -6,12 +6,12 @@
 // Responsibility:   Translation of a whole script, statement by statement.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of a whole script, statement by statement.
 
-use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, Pipeline, Program, Stage, Statement};
+use nurt_contracts::ast::{AstDocument, Program, Statement};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::report::CorrectionClass;
 use nurt_correct::bash::{FunctionSignature, ScriptParam, rewrite_positionals};
@@ -25,16 +25,15 @@ use crate::translate::{LetBinding, TableTranslator, TranslateRequest, Translatio
 /// Assumption added to a statement that follows `;`.
 const SEQUENCE_ASSUMPTION: &str = "the script stops on the first error; the shell runs a statement after `;` even when the previous one fails";
 
-/// Script name used in the fallback program when the options name none.
+/// Script name written in the header of the program file when the options name none.
 const DEFAULT_SCRIPT_STEM: &str = "script";
 
 /// Options of a migration.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MigrateOptions {
-    /// Script path written into the fallback program `run [...]`; an absolute
-    /// path keeps the program independent of `base`. Without a path the
-    /// program names `script.sh` or `script.ps1`.
+    /// Script path written in the header of the program file and in the
+    /// report. Without a path the header names `script.sh` or `script.ps1`.
     pub script: Option<String>,
 }
 
@@ -45,7 +44,7 @@ impl MigrateOptions {
         Self::default()
     }
 
-    /// Sets the script path written into the fallback program.
+    /// Sets the script path written in the header and in the report.
     #[must_use]
     pub fn with_script(mut self, path: impl Into<String>) -> Self {
         self.script = Some(path.into());
@@ -273,7 +272,7 @@ impl Session<'_> {
                 item.code = Some(ErrorCode::Syntax);
                 item.reason = Some(Reason::Syntax);
                 item.problem = Some(format!(
-                    "the script has a syntax error at {}:{}; correct the script or run it unchanged",
+                    "the script has a syntax error at {}:{}; correct the script and migrate it again",
                     at.line, at.column
                 ));
                 self.push(&unit, item);
@@ -490,8 +489,7 @@ impl Session<'_> {
             .iter()
             .any(|item| !item.status.is_translated());
         if untranslated {
-            let program = fallback_program(self.language.interpreter(), &self.report.script);
-            self.report.fallback = Some(self.translator.print(&program));
+            self.report.untranslated = Some(untranslated_places(&self.report.items));
         }
         self.report.base = proposed_base(&self.directories);
         let nurt = output::render(&self.report, &self.blocks);
@@ -575,31 +573,18 @@ fn construct_problem(reason: Reason) -> &'static str {
     }
 }
 
-/// Program `run ["<interpreter>", "<script>"]`.
-fn fallback_program(interpreter: &str, script: &str) -> AstDocument {
-    let text = |value: &str| Expr::Text {
-        v: value.to_owned(),
-        span: None,
-    };
-    let stage = Stage {
-        name: "run".to_owned(),
-        args: vec![Arg {
-            name: None,
-            value: Expr::List {
-                items: vec![text(interpreter), text(script)],
-                span: None,
-            },
-            span: None,
-        }],
-        span: None,
-    };
-    AstDocument::new(Program {
-        statements: vec![Statement::Pipeline(Pipeline {
-            head: Head::Stage(stage),
-            stages: Vec::new(),
-            span: None,
-        })],
-    })
+/// The places of the statements that were not translated: `line 7` or
+/// `lines 7, 12`, in script order.
+fn untranslated_places(items: &[Item]) -> String {
+    let mut lines: Vec<u32> = items
+        .iter()
+        .filter(|item| !item.status.is_translated())
+        .map(|item| item.line)
+        .collect();
+    lines.dedup();
+    let numbers: Vec<String> = lines.iter().map(u32::to_string).collect();
+    let noun = if numbers.len() == 1 { "line" } else { "lines" };
+    format!("{noun} {}", numbers.join(", "))
 }
 
 /// The only absolute target of the untranslated directory changes; none

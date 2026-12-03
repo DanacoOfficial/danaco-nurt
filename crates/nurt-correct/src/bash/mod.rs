@@ -6,7 +6,7 @@
 // Responsibility:   Translation of commands written in bash notation into Nurt programs.
 // Dependencies:     lex, nurt_contracts, params, table
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of commands written in bash notation into Nurt programs.
@@ -40,6 +40,7 @@ mod brace;
 mod catalog;
 mod compound;
 mod construct;
+mod cut;
 mod detect;
 mod engine;
 mod find;
@@ -47,11 +48,14 @@ mod lex;
 mod params;
 mod pattern;
 mod produce;
+mod program;
+mod runfilter;
 mod sed;
 mod session;
 mod syntax;
 mod table;
 mod template;
+mod tr;
 mod tree;
 mod value;
 
@@ -66,6 +70,8 @@ pub use lex::{
 };
 pub use params::{ParamKind, Rewritten, ScriptParam, rewrite_positionals};
 pub use table::{BashTable, TABLE_FORMAT, TableError};
+
+pub(crate) use program::split_run_options;
 
 /// How the translated text is executed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -83,6 +89,24 @@ pub enum Mode {
     /// habit of that language; `nurt migrate` is the caller and it refuses
     /// program files (`.nurt`) before any translation.
     Script,
+}
+
+/// Lookup of the programs of the system, so that a command whose flag has no
+/// equivalent in Nurt can run as the program.
+pub trait ProgramFinder: std::fmt::Debug {
+    /// Whether the system has a program of that name.
+    fn is_program(&self, name: &str) -> bool;
+}
+
+/// A fixed set of program names, for tests and for callers that must not
+/// depend on the machine.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NamedPrograms(pub Vec<String>);
+
+impl ProgramFinder for NamedPrograms {
+    fn is_program(&self, name: &str) -> bool {
+        self.0.iter().any(|known| known == name)
+    }
 }
 
 /// A function defined earlier in the script, so that a call of it is a call
@@ -230,7 +254,47 @@ pub fn translate_by_word(
     context: &TranslateContext<'_>,
 ) -> Option<Result<Translation, Error>> {
     match BashTable::embedded() {
-        Ok(table) => session::translate_by_word(input, context, table),
+        Ok(table) => session::translate_by_word(input, context, table, None),
+        Err(error) => Some(Err(Error::new(
+            nurt_contracts::error::ErrorCode::InternalCorrection,
+            format!("invalid bash translation table: {error}"),
+        ))),
+    }
+}
+
+/// Translates a Nurt line that starts with a program of the system, written
+/// like a shell command, with the embedded table.
+///
+/// `make test -j4` is `run ["make", "test", "-j4"]`, in the directory of
+/// the call. The prefix `^` runs the program although Nurt has a command or a
+/// translation of the same name: `^sort -u` is `run ["sort", "-u"]`. Returns
+/// `None` when the text holds no word.
+///
+/// # Errors
+///
+/// As [`translate_with`].
+///
+/// # Examples
+///
+/// ```
+/// use nurt_correct::bash::{TranslateContext, translate_program};
+///
+/// let translation = translate_program("make test -j4", &TranslateContext::default())
+///     .expect("a word")
+///     .expect("a translation");
+/// assert_eq!(translation.text(), "run [\"make\", \"test\", \"-j4\"]");
+/// let forced = translate_program("^sort -u", &TranslateContext::default())
+///     .expect("a word")
+///     .expect("a translation");
+/// assert_eq!(forced.text(), "run [\"sort\", \"-u\"]");
+/// ```
+#[must_use]
+pub fn translate_program(
+    input: &str,
+    context: &TranslateContext<'_>,
+) -> Option<Result<Translation, Error>> {
+    match BashTable::embedded() {
+        Ok(table) => session::translate_program(input, context, table),
         Err(error) => Some(Err(Error::new(
             nurt_contracts::error::ErrorCode::InternalCorrection,
             format!("invalid bash translation table: {error}"),
@@ -310,7 +374,72 @@ pub fn translate_with_table(
     context: &TranslateContext<'_>,
     table: &BashTable,
 ) -> Option<Result<Translation, Error>> {
-    session::translate(input, context, table)
+    session::translate(input, context, table, None)
+}
+
+/// Translates a bash command like [`translate_with`], and lets a command
+/// whose flag has no equivalent in Nurt run as the program, where `programs`
+/// has it.
+///
+/// The program runs as written, without a shell, and the translation reports
+/// the correction `B61` and the assumption `fallback: run`. Where `programs`
+/// does not have the program, the error of [`translate_with`] stays.
+///
+/// # Errors
+///
+/// As [`translate_with`].
+///
+/// # Examples
+///
+/// ```
+/// use nurt_correct::bash::{NamedPrograms, TranslateContext, translate_with_programs};
+///
+/// let programs = NamedPrograms(vec!["grep".to_owned()]);
+/// let translation = translate_with_programs(
+///     "grep --null-data a /srv/app/a.txt",
+///     &TranslateContext::default(),
+///     &programs,
+/// )
+/// .expect("a bash habit")
+/// .expect("a translation");
+/// assert_eq!(translation.text(), "run [\"grep\", \"--null-data\", \"a\", \"/srv/app/a.txt\"]");
+/// assert_eq!(translation.rules[0].rule.to_string(), "B61");
+/// ```
+#[must_use]
+pub fn translate_with_programs(
+    input: &str,
+    context: &TranslateContext<'_>,
+    programs: &dyn ProgramFinder,
+) -> Option<Result<Translation, Error>> {
+    match BashTable::embedded() {
+        Ok(table) => session::translate(input, context, table, Some(programs)),
+        Err(error) => Some(Err(Error::new(
+            nurt_contracts::error::ErrorCode::InternalCorrection,
+            format!("invalid bash translation table: {error}"),
+        ))),
+    }
+}
+
+/// Translates a statement that [`detect_by_word`] recognizes like
+/// [`translate_by_word`], with the program fallback of
+/// [`translate_with_programs`].
+///
+/// # Errors
+///
+/// As [`translate_with`].
+#[must_use]
+pub fn translate_by_word_with_programs(
+    input: &str,
+    context: &TranslateContext<'_>,
+    programs: &dyn ProgramFinder,
+) -> Option<Result<Translation, Error>> {
+    match BashTable::embedded() {
+        Ok(table) => session::translate_by_word(input, context, table, Some(programs)),
+        Err(error) => Some(Err(Error::new(
+            nurt_contracts::error::ErrorCode::InternalCorrection,
+            format!("invalid bash translation table: {error}"),
+        ))),
+    }
 }
 
 #[cfg(test)]

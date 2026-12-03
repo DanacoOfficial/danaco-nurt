@@ -67,19 +67,17 @@ fn start(
     let stdin = match &request.stdin {
         StdinSource::Bytes(bytes) => Some(supervisor::Input::Bytes(bytes.clone())),
         StdinSource::Feed(feed) => feed.take().map(supervisor::Input::Feed),
-        StdinSource::File(path) if request.terminal != TerminalUse::None => {
-            Some(supervisor::Input::Bytes(std::fs::read(path).map_err(
-                |error| {
-                    spawn_error(
-                        &request.program,
-                        &std::io::Error::new(
-                            error.kind(),
-                            format!("cannot read the input file {}: {error}", path.display()),
-                        ),
-                    )
-                },
-            )?))
-        }
+        StdinSource::File(path) if request.terminal != TerminalUse::None => Some(
+            supervisor::Input::Bytes(std::fs::read(path).map_err(|error| {
+                spawn_error(
+                    &request.program,
+                    &std::io::Error::new(
+                        error.kind(),
+                        format!("cannot read the input file {}: {error}", path.display()),
+                    ),
+                )
+            })?),
+        ),
         StdinSource::Null | StdinSource::File(_) => None,
     };
     let answers = terminal::compile_answers(&request.answers)?;
