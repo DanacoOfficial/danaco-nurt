@@ -20,6 +20,16 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- The time of the entries of the journal no longer runs ahead of the clock of
+  the system. The system clock of the engine gave its monotonic readings as
+  the time since the start of the process, and the journal compared them with
+  readings of other processes of the same boot, so a long-running process such
+  as `nurt serve` moved the time of its entries forward by its own age
+  whenever another process had written to the journal in between. The readings
+  now count from the boot of the computer.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
