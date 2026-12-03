@@ -185,6 +185,14 @@ each 1..2 as n {
 
 With `--trace` the result of this program ends with the lines `+ L1  each 1..2 as n {`, `+ L1  iteration 1`, `++ L2  write "/srv/app/out.txt" "x" mode: overwrite`, `+ L1  iteration 2` and the line of the second write.
 
+## Running text as a program
+
+`eval "<program>"` runs a text as a Nurt program and returns its records, as `eval` of a shell and `Invoke-Expression` do for the text of a command; the text goes through the same parser, binder, planner and executor as any program, so it has the same checks and limits. `eval` runs only a program that reads: a text that changes the world, and a text that calls `eval`, is refused with `E_ARG`, and a change is made by a call of its own, with its own journal entry. The text does not see the names of the program around it; a value reaches it by being joined into it with `+`.
+
+```nurt
+eval "evaluate 6 * 7"
+```
+
 ## Importing functions
 
 `import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and journaled holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.

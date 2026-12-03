@@ -100,6 +100,11 @@ their own version numbers, described in the specification.
   line per statement, branch of a `when`, iteration and `let` into the new
   report member `trace`. The report member `exit` is documented in
   `spec/report.md`.
+- The command `eval "<program>"` runs a text as a Nurt program and returns its
+  records, the Nurt form of `eval` of a shell and of `Invoke-Expression`. The
+  text goes through the same front end, binder, planner and executor as any
+  program; only a program that reads runs, and a text that changes the world or
+  calls `eval` is refused with `E_ARG`.
 
 ### Changed
 
