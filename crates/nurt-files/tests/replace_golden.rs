@@ -362,6 +362,22 @@ fn an_empty_replacement_deletes_the_match() {
 }
 
 #[test]
+fn a_regular_expression_with_a_line_break_replaces_across_lines_without_the_flag() {
+    let test = with_files(&[("/data/a.txt", "one\ntwo\nthree\n")]);
+    let path = abs("/data/a.txt");
+    source(
+        &test,
+        &[
+            ("pattern", regex(r"one\ntwo")),
+            ("with", text("joined")),
+            ("in", files(&[&path])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(content(&test, &path), "joined\nthree\n");
+}
+
+#[test]
 fn every_occurrence_is_replaced_by_default_and_whole_word_limits_matches() {
     let test = with_files(&[("/data/a.txt", "id idx id_2 id\n")]);
     let path = abs("/data/a.txt");
