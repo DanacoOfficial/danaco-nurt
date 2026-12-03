@@ -232,6 +232,16 @@ their own version numbers, described in the specification.
   the gates Q-W16-1, C12, C17 and C18, and the program `deno-core-runner` are
   in `bench/suites/` and `bench/engines/`.
 
+### Added
+
+- `let name = expression`: the right side of a `let` may be an expression that
+  starts with a literal, `-`, `not`, `(`, `[`, `{` or with a reference followed
+  by an operator (`let i = 0`, `let next = @i + 1`). The syntax tree is
+  unchanged: the value is the `let` of `evaluate expression`.
+- Compound assignment `name += expression`, with `-=`, `*=` and `/=`, as the
+  concise form of `let name = @name op expression`; a counter or a sum works in
+  `while`, `each` and `repeat`.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
