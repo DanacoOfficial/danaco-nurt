@@ -106,6 +106,22 @@ their own version numbers, described in the specification.
   in the sum of the program. Such an effect is now judged like the effect stage
   of the main pipeline and counted in the same sum; without the approval it
   stops with `E_APPROVAL_REQUIRED` and changes nothing.
+- The `bash-migration` guide and the bash translator no longer produce a
+  program the interpreter rejects: a command used as a condition is translated
+  to a `steps` block with `let r = run …` and `@r.exit_code`, because a `let`
+  that binds a `run` is allowed only inside `steps`. The `E_ONE_EFFECT` of
+  `let … = run …` now names that rule and proposes the `steps` block in `fix`.
+- A regular expression that names a line break (`\n` or `\r`, outside a
+  negated character class) now matches across lines in `search` and `replace`
+  without `multiline: true`, as a literal pattern that contains a line break
+  already did, instead of finding nothing.
+- `query` takes the path first and the filter second, as the other commands do
+  (`query "/srv/app/package.json" ".name"`); the filter-first form with
+  `path:` is unchanged.
+- `grep -o P F | sort | uniq -c`, with `| sort -rn` or `| sort -n` and
+  `| head -N` after it, is translated to `search … only_matching: true`, `sort
+  text`, `group by: text`, `sort count` and `first N`; `grep -o` now reports
+  every match of a line, as `grep -o` does.
 - A call option `save_to` that starts with an unexpanded variable or `~`, such
   as `$TMPDIR/out.json`, is refused with `E_PATH_RELATIVE` and a message that
   says variables are not expanded and any absolute path is accepted; `fix`

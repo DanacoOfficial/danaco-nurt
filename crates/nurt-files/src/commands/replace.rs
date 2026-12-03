@@ -21,7 +21,8 @@
 //! A literal pattern is matched with the tolerance of `whitespace`, and its
 //! replacement takes the indentation and line endings of the place it
 //! replaces. A regular expression is matched exactly, `^` and `$` match at
-//! line boundaries, and without `multiline` a match does not span lines.
+//! line boundaries, and without `multiline` a match does not span lines,
+//! unless the expression names a line break (`\n` or `\r`).
 //! `with` is a template for regular expressions and input matches: `$1`,
 //! `${1}` and `${name}` insert groups, `$$` inserts `$`.
 //!
@@ -50,6 +51,7 @@ use nurt_contracts::value::{self, Range, RecordKind, RegexFlags, Value};
 use nurt_text::codec::Codec;
 use nurt_text::edit_plan::Pattern;
 use nurt_text::fuzzy_match::{self, Adapter, MatchOptions, Whitespace};
+use nurt_text::search::regex_crosses_lines;
 use nurt_text::template::{CaptureSource, Groups, Template};
 use serde_json::Value as Json;
 
@@ -238,8 +240,9 @@ struct Options {
 impl Options {
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let case_sensitive = args.bool(CASE_SENSITIVE)?.unwrap_or(true);
-        let multiline = args.bool(MULTILINE)?.unwrap_or(false);
-        let pattern = pattern_param(args, case_sensitive, multiline)?;
+        let explicit_multiline = args.bool(MULTILINE)?.unwrap_or(false);
+        let pattern = pattern_param(args, case_sensitive, explicit_multiline)?;
+        let multiline = explicit_multiline || names_line_break(args)?;
         let with = match args.require(WITH)? {
             Value::Text(text) => text.clone(),
             _ => return Err(type_error(COMMAND, WITH, "a text")),
@@ -297,6 +300,19 @@ impl Options {
             _ => None,
         }
     }
+}
+
+/// Whether the pattern is a regular expression that names a line break: it
+/// can only match across lines, so `replace` treats it as `multiline`.
+fn names_line_break(args: &BoundArgs) -> Result<bool> {
+    let mode = choice(args, MODE, &MODE_VALUES)?;
+    Ok(match (args.value(PATTERN), mode) {
+        (Some(Value::Text(text)), Some("regex")) => regex_crosses_lines(text),
+        (Some(Value::Regex(pattern)), None | Some("regex")) => {
+            regex_crosses_lines(&pattern.pattern)
+        }
+        _ => false,
+    })
 }
 
 fn pattern_param(
