@@ -345,7 +345,7 @@ def clear_space(b):
     tmp = BD.Board(10, 10)
     lw, lh = tmp.logo("horizontal", "color-dark", 0, 0, width=520)
     lx, ly = 700 + (804 - lw) / 2, 215 + (340 - lh) / 2
-    cap = lh / 2.2 / 2.2
+    cap = lh / 2.2
     b.rect(lx - cap, ly - cap, lw + 2 * cap, lh + 2 * cap, stroke=GOLD)
     b.logo("horizontal", "color-dark", lx, ly, width=520)
     label(b, 700, 580, "Lockups: the cap height of the wordmark (x) on every side.", 13)
