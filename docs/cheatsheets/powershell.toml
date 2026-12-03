@@ -181,6 +181,28 @@ canonical = 'processes pid: 8120 |> resume'
 outcome = "corrected"
 
 [[entry]]
+id = "P22d"
+topic = "Processes and services"
+habit = "Get-Process -Name nginx | Stop-Process"
+canonical = 'processes name: "nginx" |> stop'
+outcome = "corrected"
+
+[[entry]]
+id = "P22e"
+topic = "Processes and services"
+habit = "Wait-Process -Id 8120 -Timeout 30"
+canonical = 'jobs wait: 30s until: all_finished'
+outcome = "corrected"
+note = "the process is taken for a job of the session, and the wait is for all running jobs"
+
+[[entry]]
+id = "P22f"
+topic = "Processes and services"
+habit = "[Environment]::Exit(3)"
+canonical = 'exit 3'
+outcome = "corrected"
+
+[[entry]]
 id = "P23"
 topic = "Processes and services"
 habit = "Start-Process npm -ArgumentList 'test' -WorkingDirectory C:\\Users\\user\\app -Wait"

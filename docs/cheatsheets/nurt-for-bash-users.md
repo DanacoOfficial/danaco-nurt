@@ -84,6 +84,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B29 | `npm run build &` | `run ["npm", "run", "build"] cwd: "/home/user/app" background: true` | error without fix: `&` is not part of the language; write the program with background: true and the directory as cwd |
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
+| B30b | `nohup make test` | `run ["make", "test"] cwd: "/home/user/app" background: true` | error with fix: nohup becomes background: true, a job of a supervisor process that survives the console; there is no current directory, so the fix passes the directory as cwd or base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | corrected automatically: only a change to an absolute directory in the same line is converted |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 

@@ -1594,6 +1594,48 @@ class = "C"
 when_any = ["Id", "Name"]
 stages = ["processes", "resume"]
 
+# Wait-Process waits for any process; Nurt waits for the jobs of the session,
+# which are the programs the console started with `wait: 0s` or `background`.
+[[entry]]
+rule = "P22"
+class = "P"
+kind = "cmdlet"
+from = ["Wait-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+drop = "jobs are waited for as a group; the process is taken for a job of the session"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+drop = "jobs are waited for as a group; the process is taken for a job of the session"
+
+[[entry.param]]
+name = "Timeout"
+type = "seconds"
+arg = "wait"
+
+[[entry.variant]]
+rule = "P22"
+class = "P"
+when = ["Timeout"]
+stages = ["jobs"]
+set = [{ arg = "until", ident = "all_finished" }]
+assumption = "the processes are jobs that the console started; a process of another origin is not waited for"
+
+[[entry.variant]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+problem = "wait_without_limit"
+message = "Wait-Process without -Timeout waits without a time limit; Nurt waits for jobs for at most the time given, and at most run.max_wait"
+fix = ["jobs wait: 1h until: all_finished"]
+help = "help jobs"
+
 [[entry]]
 rule = "P23"
 class = "C"
