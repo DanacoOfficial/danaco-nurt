@@ -36,13 +36,33 @@ use nurt_testkit::host::TestHost;
 struct TestSource {
     frontend: FixtureFrontend,
     state: PathBuf,
+    session: Option<&'static str>,
+}
+
+impl TestSource {
+    fn new(state: PathBuf, session: Option<&'static str>) -> Self {
+        Self {
+            frontend: FixtureFrontend::new().with_bound("find \"/srv\"", empty_program()),
+            state,
+            session,
+        }
+    }
 }
 
 impl EngineSource for TestSource {
     fn open(&self) -> Result<Engine, EngineError> {
+        let sources = match self.session {
+            Some(id) => ConfigSources::isolated().with_embedded(
+                serde_json::json!({"session": {"id": id}})
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default(),
+            ),
+            None => ConfigSources::isolated(),
+        };
         Engine::open(
             EngineConfig::new(Arc::new(VirtualClock::new()), self.host())
-                .with_sources(ConfigSources::isolated())
+                .with_sources(sources)
                 .with_state_dir(&self.state)
                 .with_frontend(Arc::new(self.frontend.clone())),
         )
@@ -59,12 +79,7 @@ struct Outcome {
     err: String,
 }
 
-fn invoke(args: &[&str], stdin: &str) -> Outcome {
-    let temp = tempfile::tempdir().unwrap();
-    let source = TestSource {
-        frontend: FixtureFrontend::new().with_bound("find \"/srv\"", empty_program()),
-        state: temp.path().join("state"),
-    };
+fn invoke_on(source: &TestSource, args: &[&str], stdin: &str) -> Outcome {
     let words: Vec<String> = args.iter().map(|word| (*word).to_owned()).collect();
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut input = stdin.as_bytes();
@@ -76,7 +91,7 @@ fn invoke(args: &[&str], stdin: &str) -> Outcome {
             input: &mut input,
             terminal: Terminal::default(),
         },
-        &source,
+        source,
     );
     Outcome {
         code,
@@ -85,8 +100,65 @@ fn invoke(args: &[&str], stdin: &str) -> Outcome {
     }
 }
 
+fn invoke(args: &[&str], stdin: &str) -> Outcome {
+    let temp = tempfile::tempdir().unwrap();
+    invoke_on(
+        &TestSource::new(temp.path().join("state"), None),
+        args,
+        stdin,
+    )
+}
+
 fn reached_the_engine(outcome: &Outcome) -> bool {
     outcome.out.contains("E_UNSUPPORTED") && !outcome.out.contains("has no fixture")
+}
+
+#[test]
+fn cd_and_export_are_kept_between_the_calls_of_a_session() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("sub")).unwrap();
+    let state = temp.path().join("state");
+    let source = TestSource::new(state.clone(), Some("agent-1"));
+    let target = root.join("sub").display().to_string();
+    let moved = invoke_on(&source, &["-c", &format!("cd {target}")], "");
+    assert_eq!(moved.code, exit::SUCCESS, "{}", moved.err);
+    assert_eq!(invoke_on(&source, &["-c", "cd"], "").out.trim(), target);
+    let exported = invoke_on(&source, &["-c", "export CI=1 NAME=\"a b\""], "");
+    assert_eq!(exported.code, exit::SUCCESS, "{}", exported.err);
+    let listed = invoke_on(&source, &["-c", "export"], "");
+    assert!(listed.out.contains("export CI=\"1\""), "{}", listed.out);
+    assert!(listed.out.contains("export NAME=\"a b\""), "{}", listed.out);
+    invoke_on(&source, &["-c", "unset CI"], "");
+    let after = invoke_on(&source, &["-c", "export"], "");
+    assert!(!after.out.contains("CI="), "{}", after.out);
+    assert!(after.out.contains("NAME="), "{}", after.out);
+    let other = TestSource::new(state, Some("agent-2"));
+    assert_ne!(invoke_on(&other, &["-c", "cd"], "").out.trim(), target);
+}
+
+#[test]
+fn aliases_are_kept_between_the_calls_of_a_session() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = TestSource::new(temp.path().join("state"), Some("agent-3"));
+    let defined = invoke_on(&source, &["-c", "alias fs = \"find \\\"/srv\\\"\""], "");
+    assert_eq!(defined.code, exit::SUCCESS, "{}", defined.err);
+    let used = invoke_on(&source, &["-c", "alias"], "");
+    assert!(used.out.contains("alias fs = "), "{}", used.out);
+}
+
+#[test]
+fn without_a_session_the_change_lasts_for_one_call_and_says_so() {
+    let work = tempfile::tempdir().unwrap();
+    let line = format!("cd {}", work.path().canonicalize().unwrap().display());
+    let outcome = invoke(&["-c", &line], "");
+    assert_eq!(outcome.code, exit::SUCCESS, "{}", outcome.err);
+    assert!(
+        outcome.err.contains("the change lasts only for this call"),
+        "{}",
+        outcome.err
+    );
 }
 
 #[test]
