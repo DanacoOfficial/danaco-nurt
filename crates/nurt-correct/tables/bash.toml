@@ -44,6 +44,7 @@ one_run = "the program runs once with every path; find -exec with ; runs it once
 script_stops = "the script stops at the first error; bash continues after `;`"
 converted_in_place = "the file is converted in place; iconv writes the result to standard output"
 process_name = "the pattern is matched against the process name; grep matches the whole command line"
+external_untranslated = "fallback: run: external program, not translated; a flag or a form of the command has no equivalent in Nurt, so the program runs as written, without a shell"
 
 [messages.unsupported_syntax]
 message = "shell syntax has no translation: {reason}"

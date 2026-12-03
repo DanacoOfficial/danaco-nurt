@@ -36,7 +36,7 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 
 `mv A B` becomes `move "A" to: "B"`, `cp -r A B` becomes `copy "A" to: "B"`, `mkdir -p D` becomes `create "D" type: directory`, `touch F` becomes `create "F" type: file on_exists: touch`, `cat F` becomes `read "F"`, and `ls D` becomes `list "D"`. Recursion and the creation of missing parents are the default, so `-r` and `-p` need no counterpart.
 
-A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart is an error that lists the parameters of the command.
+A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart does not end the call when the system has the program: the program runs as written, without a shell, as `run ["grep", "--null-data", "a", "/srv/app/a.txt"]`, and the report names the correction `B61` and the assumption `fallback: run: external program, not translated`. The call is an error that lists the parameters of the command only when the program is not in `PATH`, when the command is a stage after `|` (the program cannot take the records of the previous stage), or when a word is an unquoted pattern.
 
 ## Programs of the system
 

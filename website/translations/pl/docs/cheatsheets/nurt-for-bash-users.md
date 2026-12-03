@@ -80,6 +80,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | poprawiane automatycznie: program systemu nie wymaga ani run, ani listy; słowa zachowują cytowanie powłoki |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | poprawiane automatycznie: program systemu jest uruchamiany tak, jak zapisano, w tym samym wywołaniu; przedrostek ^ uruchamia program, chociaż Nurt ma polecenie o tej nazwie |
+| B61 | `grep --null-data error /home/user/app/a.log` | `run ["grep", "--null-data", "error", "/home/user/app/a.log"]` | poprawiane automatycznie: flaga bez odpowiednika w Nurt nie przerywa wywołania: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport podaje fallback: run |
 
 ## Sieć {#network}
 

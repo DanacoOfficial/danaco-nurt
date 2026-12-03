@@ -32,6 +32,13 @@ their own version numbers, described in the specification.
   arguments of `run` may follow them. The prefix `^` forces the program when
   Nurt has a command of that name (`^sort -u`). The report names the
   correction `B60`. The precedence is in `spec/grammar.md`, section 8.
+- A command of the bash table with a flag that has no equivalent in Nurt no
+  longer ends with `E_UNCORRECTABLE` when the system has the program: the
+  program runs as written, without a shell (`run ["grep", "--null-data", …]`).
+  The report names the correction `B61` and the assumption `fallback: run:
+  external program, not translated`. The error stays when the program is not
+  in `PATH`, when the command is a stage after `|`, and for an unquoted
+  pattern.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of

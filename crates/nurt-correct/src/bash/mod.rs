@@ -86,6 +86,24 @@ pub enum Mode {
     Script,
 }
 
+/// Lookup of the programs of the system, so that a command whose flag has no
+/// equivalent in Nurt can run as the program.
+pub trait ProgramFinder: std::fmt::Debug {
+    /// Whether the system has a program of that name.
+    fn is_program(&self, name: &str) -> bool;
+}
+
+/// A fixed set of program names, for tests and for callers that must not
+/// depend on the machine.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NamedPrograms(pub Vec<String>);
+
+impl ProgramFinder for NamedPrograms {
+    fn is_program(&self, name: &str) -> bool {
+        self.0.iter().any(|known| known == name)
+    }
+}
+
 /// A function defined earlier in the script, so that a call of it is a call
 /// and not a program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -231,7 +249,7 @@ pub fn translate_by_word(
     context: &TranslateContext<'_>,
 ) -> Option<Result<Translation, Error>> {
     match BashTable::embedded() {
-        Ok(table) => session::translate_by_word(input, context, table),
+        Ok(table) => session::translate_by_word(input, context, table, None),
         Err(error) => Some(Err(Error::new(
             nurt_contracts::error::ErrorCode::InternalCorrection,
             format!("invalid bash translation table: {error}"),
@@ -351,7 +369,72 @@ pub fn translate_with_table(
     context: &TranslateContext<'_>,
     table: &BashTable,
 ) -> Option<Result<Translation, Error>> {
-    session::translate(input, context, table)
+    session::translate(input, context, table, None)
+}
+
+/// Translates a bash command like [`translate_with`], and lets a command
+/// whose flag has no equivalent in Nurt run as the program, where `programs`
+/// has it.
+///
+/// The program runs as written, without a shell, and the translation reports
+/// the correction `B61` and the assumption `fallback: run`. Where `programs`
+/// does not have the program, the error of [`translate_with`] stays.
+///
+/// # Errors
+///
+/// As [`translate_with`].
+///
+/// # Examples
+///
+/// ```
+/// use nurt_correct::bash::{NamedPrograms, TranslateContext, translate_with_programs};
+///
+/// let programs = NamedPrograms(vec!["grep".to_owned()]);
+/// let translation = translate_with_programs(
+///     "grep --null-data a /srv/app/a.txt",
+///     &TranslateContext::default(),
+///     &programs,
+/// )
+/// .expect("a bash habit")
+/// .expect("a translation");
+/// assert_eq!(translation.text(), "run [\"grep\", \"--null-data\", \"a\", \"/srv/app/a.txt\"]");
+/// assert_eq!(translation.rules[0].rule.to_string(), "B61");
+/// ```
+#[must_use]
+pub fn translate_with_programs(
+    input: &str,
+    context: &TranslateContext<'_>,
+    programs: &dyn ProgramFinder,
+) -> Option<Result<Translation, Error>> {
+    match BashTable::embedded() {
+        Ok(table) => session::translate(input, context, table, Some(programs)),
+        Err(error) => Some(Err(Error::new(
+            nurt_contracts::error::ErrorCode::InternalCorrection,
+            format!("invalid bash translation table: {error}"),
+        ))),
+    }
+}
+
+/// Translates a statement that [`detect_by_word`] recognizes like
+/// [`translate_by_word`], with the program fallback of
+/// [`translate_with_programs`].
+///
+/// # Errors
+///
+/// As [`translate_with`].
+#[must_use]
+pub fn translate_by_word_with_programs(
+    input: &str,
+    context: &TranslateContext<'_>,
+    programs: &dyn ProgramFinder,
+) -> Option<Result<Translation, Error>> {
+    match BashTable::embedded() {
+        Ok(table) => session::translate_by_word(input, context, table, Some(programs)),
+        Err(error) => Some(Err(Error::new(
+            nurt_contracts::error::ErrorCode::InternalCorrection,
+            format!("invalid bash translation table: {error}"),
+        ))),
+    }
 }
 
 #[cfg(test)]

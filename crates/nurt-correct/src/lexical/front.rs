@@ -337,7 +337,8 @@ impl<'a> Work<'a> {
                 continue;
             }
             let by_word = kind == Some(HabitKind::Word);
-            let Some(habit) = translate_statement(statement, by_word, base)? else {
+            let Some(habit) = translate_statement(statement, by_word, base, context.catalog)?
+            else {
                 continue;
             };
             let Ok(printed) = try_print(&habit.tree, variant) else {
@@ -825,6 +826,21 @@ fn names_a_command_as_value(document: &AstDocument, catalog: &dyn CatalogView) -
         })
 }
 
+/// The programs of the system, as the catalog view answers for them.
+struct ViewPrograms<'a>(&'a dyn CatalogView);
+
+impl std::fmt::Debug for ViewPrograms<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ViewPrograms")
+    }
+}
+
+impl bash::ProgramFinder for ViewPrograms<'_> {
+    fn is_program(&self, name: &str) -> bool {
+        self.0.is_program(name)
+    }
+}
+
 /// A program line translated to `run`: the stage it replaces and the text
 /// that replaces it.
 struct ProgramStage {
@@ -904,15 +920,17 @@ fn translate_statement(
     statement: &str,
     by_word: bool,
     base: Option<&str>,
+    catalog: &dyn CatalogView,
 ) -> Result<Option<Habit>, Error> {
     let context = TranslateContext {
         base,
         ..TranslateContext::default()
     };
+    let programs = ViewPrograms(catalog);
     let bash = if bash::detect(statement) {
-        bash::translate_with(statement, &context)
+        bash::translate_with_programs(statement, &context, &programs)
     } else if by_word {
-        bash::translate_by_word(statement, &context)
+        bash::translate_by_word_with_programs(statement, &context, &programs)
     } else {
         None
     };

@@ -80,6 +80,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | corrected automatically: a program of the system needs neither run nor a list; the words keep the quoting of the shell |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | corrected automatically: a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name |
+| B61 | `grep --null-data error /home/user/app/a.log` | `run ["grep", "--null-data", "error", "/home/user/app/a.log"]` | corrected automatically: a flag that has no equivalent in Nurt does not stop the call: the program runs as written, without a shell, and the report says fallback: run |
 
 ## Network
 

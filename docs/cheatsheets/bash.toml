@@ -264,6 +264,14 @@ outcome = "corrected"
 note = "a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name"
 
 [[entry]]
+id = "B61"
+topic = "Running programs"
+habit = "grep --null-data error /home/user/app/a.log"
+canonical = 'run ["grep", "--null-data", "error", "/home/user/app/a.log"]'
+outcome = "corrected"
+note = "a flag that has no equivalent in Nurt does not stop the call: the program runs as written, without a shell, and the report says fallback: run"
+
+[[entry]]
 id = "B32"
 topic = "Network"
 habit = "curl -s https://example.com/health"
