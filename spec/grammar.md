@@ -157,6 +157,21 @@ the tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
 `name %= expression` and `name **= expression` are assignments like the four of
 the production `assignment`.
 
+## 9. Values in text
+
+```ebnf
+text        = '"' , { character | place | "{{@" } , '"' ;
+place       = "{@" , IDENT , { "." , IDENT } , "}" ;
+```
+
+A place inserts the value of a reference into a quoted text. The parser reads the
+text `"a{@x}b"` as the call `format("a{}b", @x)`, so the tree has no node for a
+place; the other `{` and every `}` of the text are doubled in the template. Only
+`{@` opens a place: `{` followed by another character is itself, and `{{@` is the
+two characters `{@`. A `{@` that is not followed by a name, optional fields and `}`
+is `E_SYNTAX`. A raw text holds no places. The printer writes the call of `format`
+and writes `{@` in a text as `{{@`.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

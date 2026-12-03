@@ -87,6 +87,7 @@ pub const FUNCTIONS: &[&str] = &[
     "default",
     "require",
     "glob",
+    "regex_escape",
 ];
 
 /// Largest number of fraction digits accepted by `round`.

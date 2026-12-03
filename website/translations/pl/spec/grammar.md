@@ -158,6 +158,21 @@ drzewie: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)
 `name %= expression` i `name **= expression` są przypisaniami takimi jak cztery z
 produkcji `assignment`.
 
+## 9. Wartości w tekście {#9-values-in-text}
+
+```ebnf
+text        = '"' , { character | place | "{{@" } , '"' ;
+place       = "{@" , IDENT , { "." , IDENT } , "}" ;
+```
+
+Miejsce wstawia wartość odwołania do tekstu w cudzysłowach. Parser czyta tekst
+`"a{@x}b"` jako wywołanie `format("a{}b", @x)`, więc drzewo nie ma węzła dla
+miejsca; pozostałe `{` i każde `}` tekstu są w szablonie podwojone. Miejsce
+otwiera wyłącznie `{@`: `{` z innym znakiem po nim jest sobą samym, a `{{@` to dwa
+znaki `{@`. `{@`, po którym nie następuje nazwa, opcjonalne pola i `}`, jest
+błędem `E_SYNTAX`. Tekst surowy nie zawiera miejsc. Drukarka zapisuje wywołanie
+`format` i zapisuje `{@` w tekście jako `{{@`.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
