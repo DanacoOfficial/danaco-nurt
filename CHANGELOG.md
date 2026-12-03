@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `each` that only reads returns the records of all its iterations, not
+  only those of the last one.
+- The header of a loop that changes files counts every path once, with
+  its size before the first change and after the last one.
 - The tests of the engine no longer depend on the place of the target directory
   of the build: a test that writes in a temporary directory declares it as its
   project, so that the zone rule for the home directory outside the project does

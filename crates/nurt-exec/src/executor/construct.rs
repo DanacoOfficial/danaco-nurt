@@ -553,6 +553,10 @@ impl<'e> Execution<'e> {
             note = Some("parallel: atomic: false runs in order".to_owned());
         }
         let mut count: u64 = 0;
+        let changes_before = self.with_state(|state| state.changes.len());
+        let mut collected = ResultData::default();
+        let mut values: Vec<Value> = Vec::new();
+        let mut latest = ResultData::default();
         for item in items {
             self.checkpoint()?;
             count += 1;
@@ -562,10 +566,29 @@ impl<'e> Execution<'e> {
             let control = self.iteration(atomic, count, body);
             self.leave_path();
             self.binding.restore_names(outer);
+            latest = self.with_state(|state| std::mem::take(&mut state.last));
+            match latest.value.clone() {
+                Some(value) => values.push(value),
+                None => collected.records.extend(latest.records.iter().cloned()),
+            }
             if control? == Control::Break {
                 break;
             }
         }
+        // A loop that only reads returns the results of all its iterations;
+        // a loop that changes returns the result of the last one.
+        let reads = self.with_state(|state| state.changes.len()) == changes_before;
+        let result = if !reads {
+            latest
+        } else if collected.records.is_empty() && !values.is_empty() {
+            ResultData {
+                value: Some(Value::List(values)),
+                ..ResultData::default()
+            }
+        } else {
+            collected
+        };
+        self.with_state(|state| state.last = result);
         let mut part = ReportPart::done(self.at("each"), "loop");
         part.iterations = Some(count);
         part.note = note;
