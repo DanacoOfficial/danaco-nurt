@@ -136,7 +136,7 @@ statement in the program, two spaces and the text:
 | statement | the first line of the statement as written, without its indentation |
 | `when` | `when: branch N`, `when: otherwise` or `when: no branch holds`, after the statement |
 | loop | `iteration N`, before the statements of the iteration |
-| `let` | `let NAME = TEXT`, after the statement; `TEXT` is the value shortened to 80 characters |
+| `let` | `let NAME = TEXT`, after the statement; `TEXT` is a scalar as text, `list of N` for a list and the name of the type for any other value, shortened to 80 characters |
 
 The trace shows what ran, not what failed: an error is in the member `error`.
 The probe that plans the iterations of `parallel` before they run is not
