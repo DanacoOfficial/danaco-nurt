@@ -409,7 +409,11 @@ fn let_pipeline_has_no_effect() {
         ),
     )]));
     assert_eq!(error.code(), ErrorCode::OneEffect);
-    assert_eq!(error.error().next_steps.len(), 1);
+    assert_eq!(
+        error.error().next_steps,
+        ["steps {\n    let gone = find \"/srv/a\"\n    |> remove\n}"]
+    );
+    assert!(error.error().message.contains("`steps"));
 }
 
 #[test]

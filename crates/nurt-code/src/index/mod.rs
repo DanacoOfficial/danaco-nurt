@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, ContentHash, FileId, FileMeta, Follow};
+use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileId, FileMeta, Follow};
 use nurt_contracts::services::{LanguageId, SymbolInfo};
 use nurt_contracts::stage::ExecCtx;
 use serde::{Deserialize, Serialize};
@@ -79,6 +79,21 @@ pub struct SourceText {
     pub file_id: FileId,
     /// Digest of the content.
     pub etag: ContentHash,
+}
+
+impl SourceText {
+    /// Entity tag of the file as read, in the text form `info` and `lines`
+    /// give and `if_match` accepts, with the digest of the content.
+    #[must_use]
+    pub fn entity_tag(&self) -> String {
+        Etag {
+            size: self.size,
+            modified_ns: self.modified_ns,
+            file_id: self.file_id,
+            hash: Some(self.etag),
+        }
+        .to_text()
+    }
 }
 
 /// Reads a source file through the file system of the context.
@@ -157,7 +172,7 @@ pub struct IndexedFile {
     pub changed_ns: Option<i64>,
     /// Identity of the file when indexed.
     pub file_id: FileId,
-    /// Digest of the indexed content (`sha256:…`).
+    /// Entity tag of the indexed file with the digest of its content.
     pub etag: String,
     /// Symbols in source order.
     pub symbols: Vec<SymbolInfo>,
@@ -436,7 +451,7 @@ fn index_file(ctx: &ExecCtx, registry: &Registry, path: &Path, max: u64) -> Opti
         modified_ns: source.modified_ns,
         changed_ns: source.changed_ns,
         file_id: source.file_id,
-        etag: source.etag.to_string(),
+        etag: source.entity_tag(),
         symbols,
     })
 }

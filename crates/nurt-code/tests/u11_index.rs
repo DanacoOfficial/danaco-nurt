@@ -295,7 +295,12 @@ fn content_hash_equals_the_file_system_digest() {
     );
     let (index, _) = index(&ctx);
     let indexed = index.files().iter().find(|file| file.path == path).unwrap();
-    assert_eq!(indexed.etag, source.etag.to_string());
+    assert_eq!(indexed.etag, source.entity_tag());
+    assert!(
+        indexed.etag.ends_with(&format!("-{}", source.etag)),
+        "{}",
+        indexed.etag
+    );
 }
 
 #[test]

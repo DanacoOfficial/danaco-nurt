@@ -73,7 +73,7 @@ use nurt_text::eol::{self, Terminator};
 use serde_json::Value as Json;
 
 use crate::commands::validate::{Validate, check_change, validate_param};
-use crate::common::etag::{Observed, check_if_match_hashed, observe};
+use crate::common::etag::{Observed, check_expectation_hashed, observe};
 use crate::common::mutation::{applied_change, fs_target, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{
@@ -1462,7 +1462,7 @@ impl<'c> Planner<'c> {
         self.claim(&item.path)?;
         let observed = observe(fs, &item.path)?;
         let expected = if_match.and_then(|tags| tags.expected(&item.path));
-        check_if_match_hashed(fs, &item.path, &observed, expected)?;
+        check_expectation_hashed(fs, &item.path, &observed, expected)?;
         let target = self.target(fs, &item, observed)?;
         if !target.observed.exists() {
             let parents = plan_parents(fs, &target.path, self.settings.parents, &mut self.dirs)?;

@@ -668,7 +668,7 @@ fn definition_answers_from_the_server() {
     );
     assert_eq!(found[0].signature.as_deref(), Some("def scale(value)"));
     assert_eq!(project.relative(found[0].path.as_str()), "shapes.py");
-    assert!(found[0].etag.starts_with("sha256:"), "{}", found[0].etag);
+    assert!(found[0].etag.contains("-sha256:"), "{}", found[0].etag);
     assert_eq!(script.asked_at.lock().unwrap()[0].position, position(5, 12));
     assert!(fallback_details(&ctx).is_empty());
 }

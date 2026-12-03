@@ -451,7 +451,20 @@ pub(crate) const fn corrections(language: Language) -> &'static [&'static str] {
 
 /// Names of the topics that explain one part of the syntax; errors of the
 /// binder and of the lexer point at them.
-pub(crate) const PART_TOPICS: [&str; 5] = ["pipelines", "let", "paths", "records", "lists"];
+pub(crate) const PART_TOPICS: [&str; 12] = [
+    "pipelines",
+    "let",
+    "paths",
+    "records",
+    "lists",
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "steps",
+    "define",
+    "params",
+];
 
 /// Lines of the topic of one part of the syntax, taken from the core layer so
 /// that both agree; `None` for a name that is not in [`PART_TOPICS`].
@@ -463,7 +476,21 @@ pub(crate) fn part_topic(name: &str, language: Language) -> Option<Vec<&'static 
             .map(|line| line.text(language))
             .collect()
     };
+    let construct = |position: usize| -> Vec<&'static str> {
+        CONSTRUCTS
+            .lines
+            .get(position)
+            .map(|line| line.text(language))
+            .into_iter()
+            .collect()
+    };
     let mut lines = match name {
+        "when" => construct(0),
+        "each" => construct(1),
+        "repeat" | "while" => construct(2),
+        "steps" => construct(3),
+        "define" => construct(4),
+        "params" => construct(5),
         "pipelines" | "let" => program(&[0, 1]),
         "paths" => program(&[2]),
         "lists" => program(&[3]),

@@ -55,7 +55,7 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 
 ## Expressions
 
-`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators are `== != < <= > >= ~ !~ in and or not + - * /`. `~` matches a regular expression. Functions include `ago(duration)`.
+`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators are `== != < <= > >= ~ !~ in and or not + - * /`. `~` matches a regular expression. Functions include `ago(duration)`. A field whose name has a hyphen is written as a text after the dot, `headers."content-type"`, because `headers.content-type` subtracts the field `type` from `headers.content`; the quoted form works in `select` and `filter`.
 
 ## Conditions
 

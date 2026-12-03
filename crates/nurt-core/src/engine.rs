@@ -2704,7 +2704,24 @@ fn report_of(
             format!("the report of the program breaks a rule of the format: {violation}"),
         )
     })?;
+    let mut report = report;
+    report.projected = !several && ends_in_select(&compiled.bound);
     Ok((report, pipelines))
+}
+
+/// Whether the last pipeline of a bound program has a `select` stage, so its
+/// records hold exactly the fields the program named.
+fn ends_in_select(bound: &BoundDocument) -> bool {
+    bound
+        .program
+        .statements
+        .iter()
+        .rev()
+        .find_map(|statement| match statement {
+            BoundStatement::Pipeline(pipeline) => Some(pipeline),
+            _ => None,
+        })
+        .is_some_and(|pipeline| pipeline.stages.iter().any(|stage| stage.name == "select"))
 }
 
 /// Adds to the report of a script with several pipelines what belongs to the

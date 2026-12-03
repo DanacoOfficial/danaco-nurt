@@ -47,7 +47,7 @@ use nurt_text::template::TemplateError;
 use serde_json::Value as Json;
 
 use super::validate::{self, Validate};
-use crate::common::etag::{Observed, check_if_match, parse_etag, stale_error};
+use crate::common::etag::{Observed, check_expectation, parse_etag, stale_error};
 use crate::common::mutation::applied_change;
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{self, EncodingParam, IfMatch};
@@ -510,7 +510,7 @@ pub(crate) fn read_checked(
 ) -> Result<TextFile> {
     let file = read_text(ctx, path, EncodingParam::Auto)?;
     if let Some(if_match) = if_match {
-        check_if_match(
+        check_expectation(
             path,
             &Observed::Present(file.meta.clone(), Some(file.hash)),
             if_match.expected(path),

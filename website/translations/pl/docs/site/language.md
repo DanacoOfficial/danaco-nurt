@@ -55,7 +55,7 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 
 ## Wyrażenia {#expressions}
 
-`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`.
+`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`. Pole, którego nazwa zawiera myślnik, zapisuje się jako tekst po kropce, `headers."content-type"`, ponieważ `headers.content-type` odejmuje pole `type` od `headers.content`; zapis w cudzysłowie działa w `select` i `filter`.
 
 ## Warunki {#conditions}
 

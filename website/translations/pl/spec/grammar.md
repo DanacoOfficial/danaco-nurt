@@ -115,9 +115,13 @@ comparison  = sum , [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" | "in
 sum         = product , { ( "+" | "-" ) , product } ;
 product     = unary , { ( "*" | "/" ) , unary } ;
 unary       = [ "-" ] , postfix ;
-postfix     = operand , { "." , IDENT } ;
+postfix     = operand , { "." , ( IDENT | TEXT ) } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
 ```
+
+Pole, którego nazwa nie jest `IDENT` (zawiera myślnik albo wielką literę), zapisuje
+się jako tekst po kropce: `headers."content-type"`. Przed tekstem nie ma spacji,
+a tekst jest nazwą pola. `a-b` pozostaje odejmowaniem pól `a` i `b`.
 
 Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daje
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci

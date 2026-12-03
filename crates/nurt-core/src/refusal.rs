@@ -234,6 +234,18 @@ impl Engine {
                 return Fixed::program(program);
             }
         }
+        let carries_tag = guarded
+            && self
+                .edit_program(document, command, |stage| {
+                    stage
+                        .args
+                        .iter()
+                        .any(|arg| arg.name.as_deref() == Some("if_match"))
+                })
+                .is_some();
+        if carries_tag {
+            return Fixed::default();
+        }
         self.print_program(document)
             .map(Fixed::program)
             .unwrap_or_default()
