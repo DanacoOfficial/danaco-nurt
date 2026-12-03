@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 193
+total = 195
 
 [[file]]
 name = "core"
@@ -58,7 +58,7 @@ commands = 5
 name = "system"
 file = "system.toml"
 summary = "Processes, ports, disks, host, environment, system logs, signals, priorities, limits and suspension of processes."
-commands = 17
+commands = 19
 
 [[file]]
 name = "administration"
