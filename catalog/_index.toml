@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 187
+total = 189
 
 [[file]]
 name = "core"
@@ -75,8 +75,8 @@ commands = 5
 [[file]]
 name = "network"
 file = "network.toml"
-summary = "HTTP requests, downloads, name resolution, ping and network interfaces."
-commands = 5
+summary = "HTTP requests, downloads, name resolution, ping, network interfaces and sockets."
+commands = 7
 
 [[file]]
 name = "schedule"

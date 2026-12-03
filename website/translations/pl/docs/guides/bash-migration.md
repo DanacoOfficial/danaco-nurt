@@ -53,6 +53,17 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Gniazda {#sockets}
+
+`/dev/tcp/HOST/PORT` i `/dev/udp/HOST/PORT` zapisuje się za pomocą `net.tcp` i `net.udp`, które wysyłają, odczytują i kończą w jednym wywołaniu:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/P; echo X >&3; head -1 <&3` | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `cat < /dev/tcp/H/P` | `net.tcp "H" P` |
+| `echo X > /dev/udp/H/P` | `net.udp "H" P send: "X\n" receive: none` |
+| `nc -l P` (jedno połączenie) | `net.tcp port: P listen: true \|> select data` |
+
 ## Potoki, listy i sekwencje {#pipes-lists-and-sequences}
 
 Potok `A | B` staje się `A |> B`, gdy obie strony się tłumaczą. `find D -name P -delete` staje się `find "D" glob: "**/P" |> remove`. `xargs` i `find -exec` stają się etapem zmieniającym po `find` albo `run`, które otrzymuje `...@files.path`.
