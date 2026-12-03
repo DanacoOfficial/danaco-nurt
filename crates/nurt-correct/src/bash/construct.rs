@@ -1278,6 +1278,25 @@ impl Constructs<'_> {
         words: &[Word],
         span: Span,
     ) -> Result<String, Error> {
+        if let [word] = words
+            && let Some((first, last)) = super::brace::integer_range(word)
+        {
+            return Ok(format!("{first}..{last}"));
+        }
+        let expanded;
+        let words = if words.iter().any(Word::has_brace_expansion) {
+            let mut all = Vec::new();
+            for word in words {
+                let Some(each) = super::brace::expand(word) else {
+                    return Err(self.fail(session, span, "a brace expansion of too many words"));
+                };
+                all.extend(each);
+            }
+            expanded = all;
+            expanded.as_slice()
+        } else {
+            words
+        };
         if let [word] = words {
             if word.has_unquoted_glob() && !word.has_expansion() {
                 return self.glob_source(session, word, span);

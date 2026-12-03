@@ -34,7 +34,7 @@ nurt serve --stdio
 nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
-nurt service install|uninstall|start|stop|status|run
+nurt service install|uninstall|status|run
 nurt journal salvage <volume>
 nurt ext install|remove|list
 nurt doctor

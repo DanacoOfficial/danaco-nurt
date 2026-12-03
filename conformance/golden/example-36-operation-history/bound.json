@@ -71,6 +71,21 @@
                 "v": false
               },
               "default": true
+            },
+            {
+              "name": "agent",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "all_sessions",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
             }
           ]
         },

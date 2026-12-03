@@ -1288,9 +1288,9 @@ id = "correction/powershell/p41-schtasks"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "schtasks /create is not translated."
+summary = "schtasks /create with a weekly schedule is not translated."
 method = "correct"
-program = 'schtasks /create /tn backup /tr "C:\backup.cmd" /sc daily'
+program = 'schtasks /create /tn backup /tr "C:\backup.cmd" /sc weekly'
 
 [case.expect.error]
 code = "E_UNCORRECTABLE"

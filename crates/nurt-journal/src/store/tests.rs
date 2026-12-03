@@ -1253,10 +1253,6 @@ fn history_and_undo_by_number_see_the_entries_of_the_account_only() {
     assert_eq!(env.read(&other_file), b"changed");
 }
 
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
-// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
-// Support: support@danaco-group.pl
-
 #[allow(clippy::cognitive_complexity)] // one assertion per property of the entry, kept in one table
 #[test]
 fn an_erase_entry_keeps_nothing_marks_every_target_and_refuses_undo() {
@@ -1407,3 +1403,7 @@ fn only_the_erase_command_asks_the_journal_to_keep_nothing() {
     journal.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&a), b"a0");
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl
