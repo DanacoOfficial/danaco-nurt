@@ -373,8 +373,10 @@ mod tests {
     fn ast_hash_matches_a_golden_value() {
         let tree = json!({"nurt": "1.0", "program": {"statements": []}});
         let hash = ast_hash(&tree).unwrap();
-        assert!(hash.starts_with("sha256:"));
-        assert_eq!(hash.len(), "sha256:".len() + 64);
+        assert_eq!(
+            hash,
+            "sha256:a9586284ad9c551379f53242475e8325a1bafdf94ec03ac7044f89b9adab48bf"
+        );
     }
 }
 

@@ -1,7 +1,7 @@
 ---
 command: lines
 group: core
-summary: Produce the lines of a file or of the input content.
+summary: Produce the lines of a file, of the input content or of the output of a finished run.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -21,7 +21,7 @@ since: 0.1.0
 
 ```text
 lines <path> [<range>]
-entry|content |> lines [<range>]
+entry|content|exec |> lines [<range>]
 ```
 
 ## Description
@@ -31,7 +31,12 @@ reads the given file; the encoding is detected, so UTF-16 and legacy
 encodings such as Windows-1250 are decoded. The stage form reads the files of
 input `entry` records and the text of input `content` records; directory
 entries are passed over, and binary files are skipped and counted (notable
-`binary_skipped`).
+`binary_skipped`). An `exec` record, the result of `run`, gives the lines of
+the file of its standard output (`stdout_file`) or of its merged output
+(`output_file`), so `run ["git", "log", "--oneline"] cwd: "/srv/app" |> lines |>
+first 5` reads the output of a program as records. After `run` the stages
+`lines`, `parse` and `split` are allowed besides `assert`, `filter`, `select`,
+`first`, `last`, `skip`, `count`, `sort` and `group`.
 
 The text of the response has the columns `no` and `text`, with the path of
 the file once above the table (`path  /srv/app/notes.txt`); lines of several
@@ -65,7 +70,7 @@ out for `content` records that hold a range of lines.
 | Form | Input | Output |
 |---|---|---|
 | `source` | `none` | `line` |
-| `stage` | `entry`, `content` | `line` |
+| `stage` | `entry`, `content`, `exec` | `line` |
 
 `line` fields: `path`, `no`, `text` (without the line ending),
 `line_ending` (`lf`, `crlf`, `cr` or `none`), `etag`, `start`, `end`,
