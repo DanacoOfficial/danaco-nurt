@@ -27,6 +27,7 @@
 //! | [`metrics`], [`stats`], [`analyze`] | measures of a run, statistical tests and result tables |
 //! | [`variants`], [`dataset`] | syntax variants of reference programs and the pair data set |
 //! | [`replacement`] | measures M1 to M3 of the replacement of bash and PowerShell by Nurt (`shell-replacement`) |
+//! | [`suite`] | timing suites that compare JavaScript engines, Node.js layers and package managers |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -48,6 +49,7 @@ pub mod runlog;
 pub mod runner;
 pub mod snapshot;
 pub mod stats;
+pub mod suite;
 pub mod task;
 pub mod tool;
 pub mod variants;
