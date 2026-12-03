@@ -6,7 +6,7 @@
 // Responsibility:   Test support: a mock engine and a client on an in-memory stream.
 // Dependencies:     nurt_contracts, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: a mock engine and a client on an in-memory stream.
@@ -292,6 +292,14 @@ impl Backend for MockBackend {
         }
         match program {
             "ok" => Ok(ok()),
+            text if text.starts_with("needs-approval") && request.options.approve() => Ok(
+                response(request, Report::new(ReportStatus::Ok, "write"), "approved"),
+            ),
+            text if text.starts_with("needs-approval") => Ok(response(
+                request,
+                failed(ErrorCode::ApprovalRequired, "the call does not approve"),
+                "error E_APPROVAL_REQUIRED",
+            )),
             "fail" => Ok(response(
                 request,
                 failed(ErrorCode::Syntax, "unexpected token"),

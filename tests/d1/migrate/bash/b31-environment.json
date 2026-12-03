@@ -19,7 +19,7 @@
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
       "reason": "rule",
-      "problem": "the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)",
+      "problem": "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes (working_directory)",
       "fix": [
         "run [\"/srv/app/bin/run\"] cwd: \"/srv/app/bin\" env: {\"DEBUG\": \"1\"}"
       ]
@@ -45,7 +45,7 @@
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
       "reason": "rule",
-      "problem": "the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)",
+      "problem": "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes (working_directory)",
       "fix": [
         "run [\"go\", \"build\", \"-C\", \"/srv/app\"] cwd: \"/srv\" env: {\"GOFLAGS\": \"-mod=vendor\"}"
       ]

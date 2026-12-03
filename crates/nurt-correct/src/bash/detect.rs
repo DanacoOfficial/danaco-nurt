@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of a statement written in bash notation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of a statement written in bash notation.
@@ -169,7 +169,7 @@ fn word_feature(word: &Word, after_command: bool) -> bool {
     if !after_command {
         return is_assignment(word);
     }
-    is_flag(word) || word.has_unquoted_glob() || word.raw == "{}"
+    is_flag(word) || word.has_unquoted_glob() || word.raw == "{}" || is_bare_url(word)
 }
 
 /// Text in single quotes exists only in the shell; the language quotes
@@ -186,11 +186,26 @@ fn is_single_quoted(word: &Word) -> bool {
     })
 }
 
+/// An address written without quotes (`https://example.com`): the language
+/// writes every text in double quotes.
+fn is_bare_url(word: &Word) -> bool {
+    word.is_bare()
+        && word.raw.split_once("://").is_some_and(|(scheme, rest)| {
+            !scheme.is_empty()
+                && !rest.is_empty()
+                && scheme.chars().all(|c| c.is_ascii_alphabetic())
+        })
+}
+
 fn is_flag(word: &Word) -> bool {
     let raw = &word.raw;
     let Some(rest) = raw.strip_prefix('-') else {
         return false;
     };
+    if raw == "--" {
+        // The end of the options of a program exists only in the shell.
+        return word.is_bare();
+    }
     let rest = rest.strip_prefix('-').unwrap_or(rest);
     word.is_bare()
         && rest

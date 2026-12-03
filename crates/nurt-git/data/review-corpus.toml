@@ -6,7 +6,7 @@
 # Responsibility:   Positive and negative lines of the built-in rules of `git.review`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Each case is one added line, joined from `parts`, and the rule it is held
@@ -72,6 +72,75 @@ parts = ["akia", "q7wxz3m5n2lpd4rt"]
 rule = "aws_access_key_id"
 expect = false
 parts = ["AKIA", "IOSFODNN7", "EXAMPLE"]
+
+# aws_secret_access_key
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = true
+parts = ["aws_secret_access_key = ", "Zq8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfgR5tK6m"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = true
+parts = ["AWS_SECRET_ACCESS_KEY=", "Zq8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfgR5tK6m"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = true
+parts = ["\"SecretAccessKey\": \"", "Zq8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfgR5tK6m", "\","]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = true
+parts = ["  secret_access_key: ", "Zq8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfgR5tK6m"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = false
+parts = ["aws_secret_access_key = ", "Zq8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfgR5tK"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = false
+parts = ["aws_secret_access_key = ", "Zq8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfgR5tK6mAA"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = false
+parts = ["aws_secret_access_key = ", "wJalrXUtnFEMI/K7MDENG/bPxRfiCY", "EXAMPLEKEY"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = false
+parts = ["aws_secret_access_key = ${AWS_SECRET_ACCESS_KEY}"]
+
+[[case]]
+rule = "aws_secret_access_key"
+expect = false
+parts = ["aws_secret_access_key = ", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+
+# aws_session_token
+
+[[case]]
+rule = "aws_session_token"
+expect = true
+parts = ["aws_session_token = ", "IQoJb3JpZ2luX2VjEJr//////////wEaCXVzLWVhc3QtMSJHMEUCIQDk3NhB7qZc1aVe0uYfgR5tK6mZq8rT4vXm2LpW9sD+/"]
+
+[[case]]
+rule = "aws_session_token"
+expect = true
+parts = ["AWS_SESSION_TOKEN=\"", "IQoJb3JpZ2luX2VjEJr//////////wEaCXVzLWVhc3QtMSJHMEUCIQDk3NhB7qZc1aVe0uYfgR5tK6mZq8rT4vXm2LpW9sD+/", "\""]
+
+[[case]]
+rule = "aws_session_token"
+expect = false
+parts = ["aws_session_token = ", "IQoJb3JpZ2luX2VjEJr"]
+
+[[case]]
+rule = "aws_session_token"
+expect = false
+parts = ["aws_session_token = ${AWS_SESSION_TOKEN}"]
 
 # github_token
 

@@ -6,7 +6,7 @@
 // Responsibility:   Detection by scanning before and after.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection by scanning before and after.
@@ -175,6 +175,53 @@ fn ignored_names_are_not_scanned() {
     });
     assert!(outcome.changes.is_empty());
     assert!(tx.declared.is_empty());
+}
+
+#[test]
+fn an_ignored_directory_created_by_the_run_is_recorded_whole() {
+    let h = Harness::new();
+    h.write("a.txt", "alpha");
+    let mut tx = RecordingTx::new();
+    let outcome = h.run(&h.spec(TrackMode::Scan), &mut tx, |h| {
+        h.write(".git/HEAD", "ref: main");
+        h.write(".git/objects/pack/p", "pack");
+    });
+    let actions = h.actions(&outcome);
+    for path in [".git", ".git/HEAD", ".git/objects", ".git/objects/pack/p"] {
+        assert!(
+            actions.contains(&(path.to_owned(), ChangeAction::Create)),
+            "{path} is not recorded as created: {actions:?}"
+        );
+    }
+}
+
+#[test]
+fn git_init_by_the_program_is_recorded_and_undone() {
+    if Command::new("git").arg("--version").output().is_err() {
+        return;
+    }
+    let h = Harness::new();
+    h.write("a.txt", "alpha");
+    let mut tx = RecordingTx::new();
+    let outcome = h.run(&h.spec(TrackMode::Scan), &mut tx, |h| {
+        let status = Command::new("git")
+            .args(["init", "--quiet"])
+            .arg(h.path(""))
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_SYSTEM", "/dev/null")
+            .status()
+            .unwrap();
+        assert!(status.success());
+    });
+    let actions = h.actions(&outcome);
+    assert!(
+        actions.contains(&(".git".to_owned(), ChangeAction::Create)),
+        "the new .git is not recorded: {actions:?}"
+    );
+    assert!(actions.contains(&(".git/HEAD".to_owned(), ChangeAction::Create)));
+    tx.undo();
+    assert!(!h.path(".git").exists());
+    assert_eq!(h.read("a.txt"), "alpha");
 }
 
 #[test]

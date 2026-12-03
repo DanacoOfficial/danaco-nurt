@@ -6,7 +6,7 @@
 // Responsibility:   Productions of the variant A grammar: statements, stages, arguments, expressions, sub-pipelines, spans, nesting and metadata.
 // Dependencies:     nurt_contracts, parse_a_support, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Productions of the variant A grammar: statements, stages, arguments,
@@ -315,6 +315,22 @@ fn field_access_applies_to_every_operand() {
     assert_eq!(
         first_arg("filter a.b.c"),
         json!({"t": "field", "name": "c", "of": {"t": "field", "name": "b", "of": ident("a")}})
+    );
+}
+
+#[test]
+fn a_quoted_field_name_follows_the_dot() {
+    assert_eq!(
+        first_arg("filter headers.\"content-type\""),
+        json!({"t": "field", "name": "content-type", "of": ident("headers")})
+    );
+    assert_eq!(
+        first_arg("filter a.\"b c\".d"),
+        json!({"t": "field", "name": "d", "of": {"t": "field", "name": "b c", "of": ident("a")}})
+    );
+    assert_eq!(
+        first_arg("filter a-b"),
+        json!({"t": "bin", "op": "-", "l": ident("a"), "r": ident("b")})
     );
 }
 

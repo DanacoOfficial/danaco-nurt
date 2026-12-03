@@ -6,7 +6,7 @@
 // Responsibility:   Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
@@ -631,9 +631,11 @@ fn spread_node(p: &Parser<'_>, operator: &Token, mut operand: Boxed) -> Result<B
 /// Reads `.name` after an operand and wraps the operand in a field access.
 fn field_access(p: &mut Parser<'_>, mut record: Boxed) -> Result<Boxed, SyntaxError> {
     p.bump(LexContext::Value)?;
-    if p.kind() != &TokenKind::Ident || p.current().space_before {
-        return Err(p.unexpected(&["field name after `.`"]));
+    let quoted = p.kind() == &TokenKind::Text && !p.current().space_before;
+    if (p.kind() != &TokenKind::Ident && !quoted) || p.current().space_before {
+        return Err(p.unexpected(&["field name after `.`", "quoted field name after `.`"]));
     }
+    let field = if quoted { Some(text_key(p)?) } else { None };
     let name = p.bump(LexContext::Operator)?;
     if name.glued == Glued::LParen {
         return Err(error::call_on_field(p, &name));
@@ -642,7 +644,7 @@ fn field_access(p: &mut Parser<'_>, mut record: Boxed) -> Result<Boxed, SyntaxEr
     let range = record.range.start..name.range.end;
     let height = record.height + 1;
     let value = Expr::Field {
-        name: p.slice(&name).to_owned(),
+        name: field.unwrap_or_else(|| p.slice(&name).to_owned()),
         of: Some(Box::new(take_value(&mut record))),
         span: Some(span),
     };

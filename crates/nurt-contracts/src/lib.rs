@@ -6,7 +6,7 @@
 // Responsibility:   Frozen contracts of Danaco Nurt.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Frozen contracts of Danaco Nurt.
@@ -38,10 +38,12 @@
 //! | [`services`] | services shared between command crates (documents, code, processes, file listing) |
 //! | [`schema`] | published JSON schemas |
 //! | [`product`] | product name, canonical description and version, help and banner texts |
+//! | [`protect`] | the protected paths that no command removes, moves or overwrites as a whole |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod approval;
 pub mod ast;
 pub mod bound;
 pub mod config;
@@ -54,6 +56,7 @@ pub mod journal;
 pub mod keypath;
 pub mod kinds;
 pub mod product;
+pub mod protect;
 pub mod record;
 pub mod report;
 pub mod schema;

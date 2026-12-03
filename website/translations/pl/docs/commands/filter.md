@@ -33,7 +33,7 @@ kolejności, w następujących miejscach:
 | Wyrażenie | Błąd |
 |---|---|
 | `size > "abc"`, `modified < "never"`, `size == "abc"`: tekst, który nie tworzy wartości typu pola `size`, `duration`, `instant`, `path`, `glob` lub `key` | `E_INVALID_VALUE`, z typem w `expected` |
-| `<`, `<=`, `>`, `>=` z literałem innej rodziny typów (`size > 5`, `name > 5`, `flags > 5`, `raw_name > "abc"`) | `E_TYPE` |
+| `==`, `!=`, `<`, `<=`, `>`, `>=` z literałem innej rodziny typów (`size > 5`, `size == 0`, `name == 5`, `flags > 5`, `raw_name > "abc"`) | `E_TYPE` |
 | `in` z zakresem i polem, które nie jest `int` (`size in 1..5`), oraz `in` z prawym operandem, który nie jest listą, zakresem ani mapą (`5 in size`, `name in "abc"`) | `E_TYPE` |
 | `+ - * /` na typach bez wyniku (`size + "abc"`, `size - 5`, `modified - 5`, `name - 1`) | `E_TYPE` |
 | `~` i `!~` z polem, które nie jest tekstem (`flags ~ /a/`) | `E_TYPE` |
@@ -43,9 +43,11 @@ kolejności, w następujących miejscach:
 Błąd jest umieszczany przy literale, przy wywołaniu albo przy całej operacji,
 gdy oba operandy są polami. Listy, mapy, bajty i zakresy uczestniczą ze swoją
 rodziną typów: literał nigdy nie jest do nich konwertowany, więc `flags > 5`
-jest odrzucane, natomiast `==`, `!=` i `in` z listą lub mapą nigdy nie zgłaszają
-błędu na ich elementach i nie są sprawdzane. `==` i `!=` z literałem innego
-typu nie są błędem i dają `false` lub `true`.
+jest odrzucane, natomiast `in` z listą lub mapą nigdy nie zgłasza błędu na ich
+elementach i nie jest sprawdzane. Liczba nigdy nie jest konwertowana na `size`
+ani `duration`: zapisz jednostkę (`size == 0b`, `age > 3600s`). Tylko `null`
+jest porównywane z każdym typem: `x == null` daje `true` dla wartości `null` i
+`false` dla każdej innej.
 
 Sprawdzane jest tylko to, co nie zależy od wartości pola. Przepełnienie i
 dzielenie przez zero, operand będący samodzielnie obliczanym wyrażeniem, pole

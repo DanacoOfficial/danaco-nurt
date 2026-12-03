@@ -11,7 +11,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Responsibility:   Documents multi-agent. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # wielu agentów {#multi-agent}
@@ -28,13 +28,15 @@ info "/srv/app/config.toml"
 
 Parametr `if_match` czyni sprawdzenie jawnym: zmiana jest stosowana tylko wtedy, gdy plik ma podany `etag`. Przyjmują go `write`, `replace`, `insert`, `edit`, `set` i `patch`. Bez `if_match` sprawdzenie używa stanu, który odczytało to samo wywołanie.
 
+`if_match` przyjmuje `etag` dokładnie w postaci, w jakiej zwracają go `info`, `lines`, `read` i raporty: `<rozmiar>-<modyfikacja>-<wolumin>-<id niskie>-<id wysokie>` szesnastkowo, z dopiskiem `-sha256:<hex>`, gdy rekord zawiera skrót zawartości. Przyjmowany jest także sam skrót zawartości, `sha256:<hex>`.
+
 ```nurt
-write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "a41f9c"
+write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "4b-18edd1e4af13e777-905-5e06f99-0"
 ```
 
 ## Nieaktualna zawartość {#stale-content}
 
-Zmiana pliku, który inna sesja zmodyfikowała po jego odczytaniu, kończy się błędem `E_STALE` i pozostawia plik bez zmian. Błąd wskazuje ścieżkę i bieżący `etag`. Środkiem zaradczym jest ponowny odczyt pliku, ocena, czy zmiana nadal ma zastosowanie, i wysłanie zmiany z nowym `etag`.
+Zmiana pliku, który inna sesja zmodyfikowała po jego odczytaniu, kończy się błędem `E_STALE` i pozostawia plik bez zmian. Błąd wskazuje ścieżkę i bieżący `etag` w postaci podanego `if_match`, a jego `fix` jest wywołaniem z tym `etag`. Środkiem zaradczym jest ponowny odczyt pliku, ocena, czy zmiana nadal ma zastosowanie, i wysłanie zmiany z nowym `etag`.
 
 ## Ponawianie {#retrying}
 

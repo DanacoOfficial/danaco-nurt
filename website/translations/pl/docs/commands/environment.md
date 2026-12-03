@@ -38,6 +38,16 @@ jak `%USERPROFILE%`. Wartość, która nie jest poprawnym UTF-8, jest wyświetla
 z nieprawidłowymi bajtami zastąpionymi znakiem U+FFFD; raport zawiera jedną
 uwagę `encoding_changed` dla każdej takiej zmiennej.
 
+Zakres `process` obejmuje środowisko procesu, w którym działa silnik. Pod
+`nurt serve` (także `nurt serve --stdio`) jest to proces serwera, odziedziczony
+po programie, który go uruchomił, a nie środowisko klienta: protokół
+`nurt-rpc/1` nie przenosi zmiennych klienta, a wywołanie `run` nie ma pola
+`env`. Zmienna widoczna dla `environment` pod `serve` musi więc istnieć w
+środowisku procesu serwera w chwili jego uruchomienia; klient ustawia ją w
+środowisku uruchamianego procesu `nurt serve`. Zmiana środowiska klienta po
+uruchomieniu serwera nie jest widoczna. Parametr `env:` polecenia `run` dotyczy
+wyłącznie uruchamianego programu i nie zmienia wyniku `environment`.
+
 Systemy Linux i macOS nie mają trwałych zmiennych poza plikami profilu, więc
 `scope: user` i `scope: machine` kończą się tam błędem `E_OS_ONLY`. Trwałe
 zmienne zmienia się poleceniami `environment.set` i `environment.unset`: w

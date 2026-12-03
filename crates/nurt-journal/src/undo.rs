@@ -6,7 +6,7 @@
 // Responsibility:   Undo, redo and the rollback of committed entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo, redo and the rollback of committed entries.
@@ -37,21 +37,22 @@ use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
-    AbsPath, ExtendedMeta, FileKind, Follow, FsError, FsErrorKind, LinkKind, MetaChange,
-    ProviderSnapshot, ScopePurpose,
+    AbsPath, ContentHash, ExtendedMeta, FileKind, Follow, FsError, FsErrorKind, LinkKind,
+    MetaChange, ProviderSnapshot, ScopePurpose,
 };
 use nurt_contracts::journal::{
-    BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, Mutation, MutationTx,
-    OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem, RedoRequest, RollbackReason,
-    RollbackReport, SessionId, Since, SkippedEntry, TargetAction, TargetIndex, TargetOutcome,
-    TargetPath, TargetSpec, UndoOutcome, UndoPreview, UndoRequest, UndoScope, UndoSelector,
-    UndoneCause, Unrestorable, UnrestorableItem,
+    AfterState, BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, Mutation,
+    MutationTx, OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem, RedoRequest,
+    RollbackReason, RollbackReport, SessionId, Since, SkippedEntry, TargetAction, TargetIndex,
+    TargetOutcome, TargetPath, TargetSpec, UndoOutcome, UndoPreview, UndoRequest, UndoScope,
+    UndoSelector, UndoneCause, Unrestorable, UnrestorableItem,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
+use sha2::{Digest, Sha256};
 
 use crate::blob;
-use crate::conflict::{self, Expected, ItemKey, TargetProbe};
+use crate::conflict::{self, Expected, ItemKey, MergeSource, Refusal, Refused, TargetProbe};
 use crate::history::{
     EntryItem, EntrySource, ItemSource, JournalEntry, RecordIndex, StoredPart, record_index,
     stored_parts,
@@ -60,6 +61,7 @@ use crate::layout::EntryLayout;
 use crate::manifest::{
     self, BeforeRecord, ItemRef, ItemState, Manifest, StateRecord, TargetRecord, TargetRole,
 };
+use crate::merge::{self, Merge};
 use crate::store::{self, JournalCtx};
 use crate::tx::{self, Link, RecordedMeta};
 
@@ -82,6 +84,10 @@ pub(crate) struct RestoreItem {
     /// rename, otherwise the target) must have immediately before the
     /// restore; checked atomically with the change.
     pub(crate) expect: Expect,
+    /// Content to write instead of the preserved one: the current content of
+    /// a text file with the changes of the operation undone and the later
+    /// changes kept.
+    pub(crate) merged: Option<Vec<u8>>,
 }
 
 /// Transaction parameters of an undo or redo entry.
@@ -292,20 +298,47 @@ where
         _ => (select(store, &view, request)?, Vec::new()),
     };
     let conflicts = check_plan(store, &view, &plan)?;
+    let warnings = preview_warnings(store, &plan, &conflicts, request.on_conflict)?;
     Ok(UndoPreview {
         scope: plan.scope,
         sources: plan.sources(),
-        items: preview_items(&plan),
+        items: preview_items(store, &plan),
         unrestorable: plan.unrestorable.clone(),
         conflicts,
         skipped: plan.skipped.clone(),
         expired,
+        warnings,
     })
+}
+
+/// State of the address of an item found now, read from the file system or
+/// the provider when the preview is made; the state recorded after the change
+/// when the address cannot be read.
+fn observed_now<S>(store: &S, planned: &Planned) -> Option<AfterState>
+where
+    S: TargetProbe + ?Sized,
+{
+    let item = &planned.item;
+    let address = conflict::primary(&item.target, item.role);
+    match store.observe(&address, true) {
+        Ok(seen) => Some(AfterState {
+            exists: seen.exists,
+            kind: seen.kind,
+            size: seen.size,
+            hash: seen.hash,
+            mode: seen.mode,
+            meta: None,
+        }),
+        Err(_) => item.target.after.clone(),
+    }
 }
 
 /// Items of a plan joined by address: the newest item gives the state the
 /// address has now, the oldest the state it returns to.
-fn preview_items(plan: &Plan) -> Vec<PreviewItem> {
+fn preview_items<S>(store: &S, plan: &Plan) -> Vec<PreviewItem>
+where
+    S: TargetProbe + ?Sized,
+{
     let mut joined: BTreeMap<TargetPath, PreviewItem> = BTreeMap::new();
     for planned in &plan.items {
         let target = &planned.item.target;
@@ -319,7 +352,7 @@ fn preview_items(plan: &Plan) -> Vec<PreviewItem> {
                 path: target.path.clone(),
                 ops: vec![planned.op],
                 action: target.action.clone(),
-                now: target.after.clone(),
+                now: observed_now(store, planned),
                 restored: target.before.clone(),
             });
     }
@@ -588,6 +621,18 @@ struct Plan {
     unrestorable: Vec<UnrestorableItem>,
     /// Ready programs offered with a conflict.
     fixes: Vec<String>,
+    /// Content that `on_conflict: force` writes for the items whose file
+    /// changed after the operation, by entry and item.
+    merged: HashMap<(OpId, TargetIndex), Merged>,
+}
+
+/// Content of a file with the changes of one operation undone.
+#[derive(Debug, Clone)]
+struct Merged {
+    /// The content to write.
+    content: Vec<u8>,
+    /// Hash of the content found now, which the write checks.
+    current: ContentHash,
 }
 
 impl Plan {
@@ -602,6 +647,7 @@ impl Plan {
             unpreserved: Vec::new(),
             unrestorable: Vec::new(),
             fixes: Vec::new(),
+            merged: HashMap::new(),
         }
     }
 
@@ -909,7 +955,10 @@ fn settle<S>(store: &S, view: &View, plan: &mut Plan, mode: OnConflict) -> Resul
 where
     S: TargetProbe + ?Sized,
 {
-    let accepts_partial = matches!(mode, OnConflict::Partial | OnConflict::Force);
+    let accepts_partial = matches!(
+        mode,
+        OnConflict::Partial | OnConflict::Force | OnConflict::Restore
+    );
     loop {
         if !plan.released_in.is_empty() && !accepts_partial {
             let available: Vec<TargetPath> = plan
@@ -928,7 +977,15 @@ where
             return Ok(conflicts);
         }
         match mode {
-            OnConflict::Force => return Ok(conflicts),
+            OnConflict::Restore => return Ok(conflicts),
+            OnConflict::Force => {
+                let report = plan_merge(store, plan, &conflicts)?;
+                if !report.refused.is_empty() {
+                    return Err(conflict::merge_refused_error(&report.refused, &plan.fixes));
+                }
+                plan.merged = report.merged;
+                return Ok(conflicts);
+            }
             OnConflict::Abort => return Err(conflict::aborted_error(conflicts.len())),
             OnConflict::IncludeLater if plan.scope != UndoScope::To => {
                 if !include_later(view, plan, &conflicts)? {
@@ -938,6 +995,147 @@ where
             _ => return Err(conflict::conflict_error(&conflicts, &plan.fixes)),
         }
     }
+}
+
+/// Outcome of the merge for the items of a plan whose file changed after the
+/// operation.
+#[derive(Debug, Default)]
+struct MergeReport {
+    /// Content to write, by entry and item.
+    merged: HashMap<(OpId, TargetIndex), Merged>,
+    /// Items that cannot be merged.
+    refused: Vec<Refused>,
+    /// Items whose later changes a whole restore removes, with the number of
+    /// lines when it is known.
+    lost: Vec<(TargetPath, Option<usize>)>,
+}
+
+/// Merges, for every item of the plan whose file differs from the journal and
+/// holds text, the undo of the operation into the current content.
+///
+/// Items that are no change of the content of a file are left to the plain
+/// restore.
+fn plan_merge<S>(store: &S, plan: &Plan, conflicts: &[Conflict]) -> Result<MergeReport>
+where
+    S: TargetProbe + ?Sized,
+{
+    let mut report = MergeReport::default();
+    let mut per_address: HashMap<&TargetPath, usize> = HashMap::new();
+    for planned in &plan.items {
+        *per_address.entry(&planned.item.target.path).or_default() += 1;
+    }
+    for planned in &plan.items {
+        let target = &planned.item.target;
+        let differs = conflicts
+            .iter()
+            .any(|found| found.op == planned.op && found.path == target.path);
+        if !differs || planned.item.role != TargetRole::Whole {
+            continue;
+        }
+        let refuse = |reason| Refused {
+            op: planned.op,
+            path: target.path.clone(),
+            reason,
+        };
+        let (before, after, current) = match store.merge_source(planned.op, target)? {
+            MergeSource::NotApplicable => continue,
+            MergeSource::NotKept => {
+                let unchanged = target
+                    .after
+                    .as_ref()
+                    .and_then(|after| after.hash)
+                    .is_some_and(|recorded| {
+                        store
+                            .observe(&target.path, true)
+                            .is_ok_and(|seen| seen.hash == Some(recorded))
+                    });
+                if !unchanged {
+                    report.lost.push((target.path.clone(), None));
+                    report.refused.push(refuse(Refusal::NotKept));
+                }
+                continue;
+            }
+            MergeSource::Texts {
+                before,
+                after,
+                current,
+            } => (before, after, current),
+        };
+        if after == current {
+            continue;
+        }
+        report
+            .lost
+            .push((target.path.clone(), merge::changed_lines(&after, &current)));
+        if per_address.get(&target.path).copied().unwrap_or(0) > 1 {
+            report.refused.push(refuse(Refusal::SeveralOperations));
+            continue;
+        }
+        match merge::undo_changes(&before, &after, &current) {
+            Merge::Merged(content) => {
+                report.merged.insert(
+                    (planned.op, target.index),
+                    Merged {
+                        content,
+                        current: ContentHash(Sha256::digest(&current).into()),
+                    },
+                );
+            }
+            Merge::Overlap(lines) => report.refused.push(refuse(Refusal::Overlap(lines))),
+            Merge::NotText => report.refused.push(refuse(Refusal::NotText)),
+        }
+    }
+    Ok(report)
+}
+
+/// Consequences of the requested conflict behaviour that the preview shows:
+/// the lines a whole restore removes and the changes a merge cannot separate.
+fn preview_warnings<S>(
+    store: &S,
+    plan: &Plan,
+    conflicts: &[Conflict],
+    mode: OnConflict,
+) -> Result<Vec<String>>
+where
+    S: TargetProbe + ?Sized,
+{
+    if conflicts.is_empty() || !matches!(mode, OnConflict::Force | OnConflict::Restore) {
+        return Ok(Vec::new());
+    }
+    let report = plan_merge(store, plan, conflicts)?;
+    let mut warnings = Vec::new();
+    if mode == OnConflict::Restore {
+        for (path, lines) in &report.lost {
+            let removed = match lines {
+                Some(lines) => conflict::count_phrase(*lines, "line"),
+                None => "an unknown number of lines".to_owned(),
+            };
+            warnings.push(format!(
+                "{}: restores the whole file; removes later changes: {removed}",
+                conflict::display_path(path)
+            ));
+        }
+        return Ok(warnings);
+    }
+    for found in &report.refused {
+        let path = conflict::display_path(&found.path);
+        warnings.push(match &found.reason {
+            Refusal::Overlap(lines) => format!(
+                "{path}: lines {} changed after the operation overlap its changes; the undo is refused, on_conflict: restore removes the later changes",
+                conflict::lines_text(lines)
+            ),
+            Refusal::NotText => format!(
+                "{path}: the content is not text that can be merged; the undo is refused, on_conflict: restore removes the later changes"
+            ),
+            Refusal::NotKept => format!(
+                "{path}: the content after the operation was not kept; the undo is refused, on_conflict: restore removes the later changes"
+            ),
+            Refusal::SeveralOperations => format!(
+                "{path}: several operations of the selection changed the file; the undo is refused, on_conflict: restore removes the later changes"
+            ),
+        });
+    }
+    Ok(warnings)
 }
 
 /// Adds the later entries named by the conflicts to the plan; returns false
@@ -1070,9 +1268,11 @@ where
         let role = planned.item.role;
         let primary = conflict::primary(target, role);
         let key = store.item_key(&primary)?;
-        let expect = match restored.get(&key) {
-            Some(expect) => expect.clone(),
-            None => {
+        let merged = plan.merged.get(&(planned.op, target.index));
+        let expect = match (restored.get(&key), merged) {
+            (Some(expect), _) => expect.clone(),
+            (None, Some(merged)) => Expect::Hash(merged.current),
+            (None, None) => {
                 let forced_here = overridden.get(&(planned.op, &primary)).copied();
                 current_expect(planned, &primary, forced_here)
             }
@@ -1088,6 +1288,7 @@ where
             target: target.clone(),
             role,
             expect,
+            merged: merged.map(|merged| merged.content.clone()),
         });
     }
     Ok(items)
@@ -1792,6 +1993,13 @@ fn restore_step(
         matches!(target.path, TargetPath::Provider(_)) && target.mode == PreserveMode::Value;
     if !provider_state && (!record.before.exists || target.mode == PreserveMode::Created) {
         return Ok(step(target.path.clone(), TargetAction::Delete, removal));
+    }
+    if let (Some(bytes), TargetPath::Fs(_)) = (&item.merged, &target.path) {
+        return Ok(step(
+            target.path.clone(),
+            TargetAction::Modify,
+            Mutation::WriteBytes(bytes.clone()),
+        ));
     }
     match target.mode {
         PreserveMode::Append => {
@@ -4467,6 +4675,7 @@ mod tests {
                 mode: Some(0o644),
                 hash: Some(hash_of(b"yyyy")),
                 modified_ns: None,
+                content: None,
             }),
             in_place: false,
             bytes_held: 1,
@@ -5457,6 +5666,62 @@ mod journal_ctx_tests {
         assert_eq!(error.code, ErrorCode::JournalConflict);
         let after = world.fs.snapshot(&abs(MOUNT)).unwrap();
         assert!(before.diff(&after).is_empty(), "{:?}", before.diff(&after));
+        let refused = undo(
+            &world.ctx,
+            &UndoRequest {
+                on_conflict: OnConflict::Force,
+                ..select(UndoSelector::Op(op))
+            },
+        )
+        .unwrap_err();
+        assert_eq!(refused.code, ErrorCode::JournalConflict);
+        assert_eq!(refused.problem.as_deref(), Some("overlap"));
+        assert_eq!(
+            world.read("/a/f").as_deref(),
+            Some(&b"edited elsewhere"[..])
+        );
+        let restored = undo(
+            &world.ctx,
+            &UndoRequest {
+                on_conflict: OnConflict::Restore,
+                ..select(UndoSelector::Op(op))
+            },
+        )
+        .unwrap();
+        assert_eq!(restored.forced.len(), 1);
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+    }
+
+    #[test]
+    fn force_on_the_journal_store_removes_an_append_and_keeps_later_changes() {
+        let world = World::new();
+        world.fs.seed_file(&abs("/a/f"), b"l1\nl2\n").unwrap();
+        let op = world.run(vec![FileOp::append(abs("/a/f"), b"l3\n".to_vec())]);
+        world.overwrite("/a/f", b"LATE1\nl2\nl3\n");
+        let forced = undo(
+            &world.ctx,
+            &UndoRequest {
+                on_conflict: OnConflict::Force,
+                ..select(UndoSelector::Op(op))
+            },
+        )
+        .unwrap();
+        assert_eq!(forced.restored.len(), 1);
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"LATE1\nl2\n"[..]));
+    }
+
+    #[test]
+    fn force_on_the_journal_store_keeps_later_changes_of_other_lines() {
+        let world = World::new();
+        world
+            .fs
+            .seed_file(&abs("/a/f"), b"l1\nl2\nl3\nl4\n")
+            .unwrap();
+        let op = world.run(vec![FileOp::write(
+            abs("/a/f"),
+            b"l1\nl2\nOP3\nl4\n".to_vec(),
+        )]);
+        world.overwrite("/a/f", b"LATE1\nl2\nOP3\nl4\nLATE5\n");
         let forced = undo(
             &world.ctx,
             &UndoRequest {
@@ -5466,7 +5731,25 @@ mod journal_ctx_tests {
         )
         .unwrap();
         assert_eq!(forced.forced.len(), 1);
-        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+        assert_eq!(
+            world.read("/a/f").as_deref(),
+            Some(&b"LATE1\nl2\nl3\nl4\nLATE5\n"[..])
+        );
+        let redone = redo(
+            &world.ctx,
+            &RedoRequest {
+                undo_entry: Some(forced.entry),
+                session: None,
+                program: select(UndoSelector::Op(op)).program,
+            },
+        )
+        .unwrap();
+        assert_eq!(redone.restored.len(), 1);
+        assert_eq!(
+            world.read("/a/f").as_deref(),
+            Some(&b"LATE1\nl2\nOP3\nl4\nLATE5\n"[..]),
+            "the redo brings the merged change back and keeps the later changes"
+        );
     }
 
     #[test]

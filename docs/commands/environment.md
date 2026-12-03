@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents environment. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # environment
@@ -43,6 +43,18 @@ Persistent variables of type `REG_EXPAND_SZ` are listed without expanding
 references such as `%USERPROFILE%`. A value that is not valid UTF-8 is listed
 with the invalid bytes replaced by U+FFFD; the report carries one
 `encoding_changed` note for each such variable.
+
+Scope `process` is the environment of the process that hosts the engine. Under
+`nurt serve` (including `nurt serve --stdio`) that is the server process, with
+the environment it inherited from the program that started it, not the
+environment of the client: the `nurt-rpc/1` protocol carries no client
+variables and a `run` call has no `env` field. A variable that `environment`
+must show under `serve` therefore has to be in the environment of the server
+process when it starts; the client sets it in the environment of the `nurt
+serve` process it launches. A change of the client environment after the
+server has started is not visible. The `env:` parameter of the `run` command
+applies to the program being started only and does not change the result of
+`environment`.
 
 Linux and macOS have no persistent variables outside profile files, so
 `scope: user` and `scope: machine` fail there with `E_OS_ONLY`. Persistent

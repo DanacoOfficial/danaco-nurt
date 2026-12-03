@@ -6,7 +6,7 @@
 // Responsibility:   The `code.outline` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.outline` stage.
@@ -69,7 +69,7 @@ impl CodeOutline {
 
     fn outline(&self, ctx: &ExecCtx, path: &Path, depth: Option<u32>) -> Result<Vec<Record>> {
         let source = read_source(ctx, path)?;
-        let etag = source.etag.to_string();
+        let etag = source.entity_tag();
         if let Some(language) = self.registry.detect(Some(path), &source.bytes) {
             let parsed = self.registry.parse(&language, &source.bytes)?;
             let facts = FileFacts {

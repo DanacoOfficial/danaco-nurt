@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell conditions, loops, functions and lists with changes into the constructs of the language.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell conditions, loops, functions and lists with
@@ -22,7 +22,7 @@ use nurt_contracts::error::{Candidate, Error, ErrorCode};
 
 use crate::record::Correction;
 
-use super::compound::{self, Block, CaseArm, Entry, Node, Simple};
+use super::compound::{self, Block, CaseArm, Entry, LoopInput, Node, Simple};
 use super::lex::{Word, WordPart, lex};
 use super::params::{ParamKind, ScriptParam, rewrite_positionals};
 use super::session::{self, Session};
@@ -472,12 +472,13 @@ impl Constructs<'_> {
         };
         let negated = negate(&cond.expr);
         let body = self.node(session, right)?;
+        let wrapped = !cond.prelude.is_empty();
         let mut unit = Unit {
             lines: cond.prelude,
             changes: 0,
         };
         unit.append(Self::when(&negated, body));
-        Ok(unit)
+        Ok(if wrapped { Self::steps(unit) } else { unit })
     }
 
     // ----- nodes ----------------------------------------------------------
@@ -952,7 +953,7 @@ impl Constructs<'_> {
         let op = if simple.negated { "!=" } else { "==" };
         Ok(Cond {
             prelude: vec![format!("let {name} = {line}")],
-            expr: format!("{name}.exit_code {op} 0"),
+            expr: format!("@{name}.exit_code {op} 0"),
         })
     }
 
@@ -1205,13 +1206,14 @@ impl Constructs<'_> {
         let mut unit = Unit::default();
         let (first_condition, first_body) = &arms[0];
         let cond = self.condition(session, first_condition, true)?;
+        let wrapped = !cond.prelude.is_empty();
         unit.lines.extend(cond.prelude);
         let body = self.block(session, first_body)?;
         unit.lines.push(format!("when {} {{", cond.expr));
         unit.changes += body.changes;
         unit.lines.extend(indent(body.lines));
         self.if_tail(session, &mut unit, &arms[1..], other)?;
-        Ok(unit)
+        Ok(if wrapped { Self::steps(unit) } else { unit })
     }
 
     /// Closes the block of a `when` and adds the `otherwise` parts.
@@ -1463,7 +1465,7 @@ impl Constructs<'_> {
         &mut self,
         session: &Session<'_>,
         until: bool,
-        (condition, input): (&Block, Option<&Word>),
+        (condition, input): (&Block, Option<&LoopInput>),
         body: &Block,
         span: Span,
     ) -> Result<Unit, Error> {
@@ -1497,12 +1499,13 @@ impl Constructs<'_> {
         })
     }
 
-    /// `while read LINE; do … done < FILE` visits the lines of the file.
+    /// `while read LINE; do … done < FILE` and `cmd | while read LINE; do …
+    /// done` visit the lines of the file or the entries the command lists.
     fn read_loop(
         &mut self,
         session: &Session<'_>,
         condition: &Block,
-        input: Option<&Word>,
+        input: Option<&LoopInput>,
         body: &Block,
         span: Span,
     ) -> Result<Option<Unit>, Error> {
@@ -1520,7 +1523,7 @@ impl Constructs<'_> {
         if words.first().and_then(|word| word_text(word)).as_deref() != Some("read") {
             return Ok(None);
         }
-        let Some(file) = input else {
+        let Some(input) = input else {
             return Err(self.fail(
                 session,
                 span,
@@ -1531,15 +1534,38 @@ impl Constructs<'_> {
         if read.prompt.is_some() {
             return Err(self.fail(session, span, "`read -p` of a loop over a file"));
         }
-        let source = self.value(session, file, span, false)?;
+        let (source, field) = match input {
+            LoopInput::File(file) => (
+                format!("(lines {})", self.value(session, file, span, false)?),
+                "text",
+            ),
+            LoopInput::Command(command) => {
+                let printed = self.translated(session, &session.source(*command), span)?;
+                if let Some(rest) = printed.strip_prefix("read ")
+                    && !rest.contains(' ')
+                {
+                    (format!("(lines {rest})"), "text")
+                } else if (printed.starts_with("find ") || printed.starts_with("list "))
+                    && !printed.contains(" |> ")
+                {
+                    (format!("({printed})"), "path")
+                } else {
+                    return Err(self.fail(
+                        session,
+                        span,
+                        "the output of the command is not read line by line; write `each (lines \"FILE\") as line { … }` for a file",
+                    ));
+                }
+            }
+        };
         let variable = read.name;
         self.names.push(variable.clone());
-        self.records.push((variable.clone(), "text"));
+        self.records.push((variable.clone(), field));
         let inner = self.block(session, body);
         self.names.pop();
         self.records.pop();
         let inner = inner?;
-        let mut lines = vec![format!("each (lines {source}) as {variable} {{")];
+        let mut lines = vec![format!("each {source} as {variable} {{")];
         lines.extend(indent(inner.lines));
         lines.push("}".to_owned());
         self.assumptions.push(Assumption {
@@ -1706,6 +1732,18 @@ impl Constructs<'_> {
         })
     }
 
+    /// The Nurt program of one command, printed on one line.
+    fn translated(&self, session: &Session<'_>, text: &str, span: Span) -> Result<String, Error> {
+        let names = self.names.clone();
+        let context = self.child_context(&names);
+        match session::translate_plain(text, &context, self.table) {
+            Some(Ok(translation)) => {
+                Ok(print_program(translation.tree.program.statements).replace("\n|>", " |>"))
+            }
+            Some(Err(error)) => Err(error),
+            None => Err(self.fail(session, span, "the command has no translation")),
+        }
+    }
     /// `while getopts … do case … esac done` declares script parameters.
     fn getopts(
         &mut self,

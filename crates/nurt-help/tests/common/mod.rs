@@ -6,7 +6,7 @@
 // Responsibility:   Loading of the catalog, the command pages and the guides of the repository for the tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -53,6 +53,7 @@ pub(crate) fn docs() -> Docs {
     let pages = markdown_files("docs/commands");
     let polish = markdown_files("website/translations/pl/docs/commands");
     let guides = markdown_files("docs/guides");
+    let polish_guides = markdown_files("website/translations/pl/docs/guides");
     let pages: Vec<(&str, &str)> = pages
         .iter()
         .map(|(n, t)| (n.as_str(), t.as_str()))
@@ -65,9 +66,15 @@ pub(crate) fn docs() -> Docs {
         .iter()
         .map(|(n, t)| (n.as_str(), t.as_str()))
         .collect();
+    let polish_guides: Vec<(&str, &str)> = polish_guides
+        .iter()
+        .map(|(n, t)| (n.as_str(), t.as_str()))
+        .collect();
     Docs::from_sources(&pages, &guides)
         .unwrap()
         .with_polish_pages(&polish)
+        .unwrap()
+        .with_polish_guides(&polish_guides)
         .unwrap()
 }
 

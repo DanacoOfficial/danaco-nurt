@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the journal and `undo`, over a real directory.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs run end to end: the language front end, the planner,
@@ -31,11 +31,22 @@ use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 use serde_json::json;
 
-fn engine(state: &Path) -> Engine {
+/// The engine over `state`, with `project` declared as the project, so that a
+/// write there is not a write in the home directory outside the project, whatever
+/// the place of the target directory of the build.
+fn engine(state: &Path, project: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
+    let scope = nurt_core::config::toml_table(
+        &format!(
+            "[scope]\nproject_roots = [{:?}]\n",
+            project.to_string_lossy()
+        ),
+        "test",
+    )
+    .expect("the scope of the test is a table");
     Engine::open(
         EngineConfig::system()
-            .with_sources(ConfigSources::isolated())
+            .with_sources(ConfigSources::isolated().with_embedded(scope))
             .with_state_dir(state)
             .with_frontend(Arc::new(frontend)),
     )
@@ -53,7 +64,7 @@ fn world() -> World {
     let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let root = temp.path().canonicalize().unwrap().join("work");
     fs::create_dir_all(&root).unwrap();
-    let engine = engine(&temp.path().join("state"));
+    let engine = engine(&temp.path().join("state"), &root);
     World {
         _temp: temp,
         root,
@@ -304,6 +315,37 @@ fn each_runs_the_block_per_record_in_one_entry_and_one_undo_reverses_it() {
     let undone = world.run("undo");
     assert_ok(&undone);
     assert_eq!(world.snapshot(), before);
+}
+
+#[test]
+fn each_in_read_mode_returns_the_records_of_all_iterations() {
+    let world = world();
+    for name in ["a", "b", "c", "d"] {
+        world.put(&format!("src/{name}.txt"), name);
+    }
+    let response = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.txt\") as f {{\n    read f.path\n}}\n",
+        src = world.at("src"),
+    ));
+    assert_ok(&response);
+    let page = response.report.records.as_ref().unwrap();
+    assert_eq!(page.rows.len(), 4, "{page:?}");
+}
+
+#[test]
+fn a_file_changed_in_two_iterations_counts_once_in_the_header_totals() {
+    let world = world();
+    world.put("out", "");
+    let response = world.run(&format!(
+        "each [\"a\", \"bcdef\"] as x {{\n    write \"{out}\" x\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_ok(&response);
+    assert_eq!(world.read("out").as_deref(), Some("bcdef"));
+    assert_eq!(response.report.targets.as_ref().unwrap().files, Some(1));
+    let summary = response.report.summary.as_ref().unwrap();
+    assert_eq!(summary.bytes_before, Some(0));
+    assert_eq!(summary.bytes_after, Some(5));
 }
 
 #[test]

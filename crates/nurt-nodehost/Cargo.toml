@@ -26,9 +26,9 @@ workspace = true
 
 [dependencies]
 nurt-interp-host = { path = "../nurt-interp-host" }
-nurt-js = { path = "../nurt-js", version = "0.1.5" }
-nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.5" }
-nurt-node-resolve = { path = "../nurt-node-resolve", version = "0.1.5" }
+nurt-js = { path = "../nurt-js", version = "0.1.6" }
+nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.6" }
+nurt-node-resolve = { path = "../nurt-node-resolve", version = "0.1.6" }
 libc = { workspace = true }
 url = { workspace = true }
 thiserror = { workspace = true }

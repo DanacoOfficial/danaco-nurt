@@ -172,9 +172,14 @@ sum         = product , { ( "+" | "-" ) , product } ;
 product     = power , { ( "*" | "/" | "%" ) , power } ;
 power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
-postfix     = operand , { "." , IDENT } ;
+postfix     = operand , { "." , ( IDENT | TEXT ) } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
 ```
+
+A field whose name is not an `IDENT` (a hyphen, an upper-case letter) is written
+as a text after the dot: `headers."content-type"`. The text has no space before
+it and is the name of the field. `a-b` stays the subtraction of the fields `a`
+and `b`.
 
 A pipeline in parentheses is a value: in a condition or a source it runs and
 yields the only field of its only record, the only record, or the list of

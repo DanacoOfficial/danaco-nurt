@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_safety.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the safety tools: undo, redo, transactions, checks and unusual effects.
@@ -107,10 +107,17 @@ def journal_scenarios() -> Collection:
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_JOURNAL_CONFLICT"}},
                       after=changed(BASE, a_dot_txt="alpha\nBETA\nlater\n"))])
-    c.add("conflict-force", "Undo with force restores the content despite a later change.", fs, feature="journal",
+    c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", fs,
+          feature="journal",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
-                 step("undo ${step1/report/op} on_conflict: force", report={"status": "ok"}, after=tree(BASE))])
+                 step("undo ${step1/report/op} on_conflict: force", report={"status": "ok"},
+                      after=changed(BASE, a_dot_txt="alpha\nbeta\nlater\n"))])
+    c.add("conflict-restore", "Undo with restore restores the whole file despite a later change.", fs,
+          feature="journal",
+          steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
+                 step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
+                 step("undo ${step1/report/op} on_conflict: restore", report={"status": "ok"}, after=tree(BASE))])
     c.add("conflict-include-later", "Undo with include_later also undoes the later change.", fs, feature="journal",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),

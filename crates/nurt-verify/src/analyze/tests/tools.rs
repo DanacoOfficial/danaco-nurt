@@ -6,18 +6,21 @@
 // Responsibility:   Detection of tools in a project and their command lines.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of tools in a project and their command lines.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use nurt_contracts::record::FindingKind;
 
 use super::support::Project;
-use crate::analyze::tools::{Tool, candidates, resolve_program, resolve_write_program};
+use crate::analyze::tools::{
+    Tool, candidates, no_tool_error, resolve_program, resolve_write_program, toolchain_dirs,
+};
 
 fn extensions(list: &[&str]) -> BTreeSet<String> {
     list.iter().map(|item| (*item).to_owned()).collect()
@@ -95,6 +98,50 @@ fn finds_programs_on_the_search_path() {
     let search = OsString::from(bin.dir());
     assert!(resolve_program(Tool::Gofmt, bin.dir(), Some(&search)).is_some());
     assert!(resolve_program(Tool::Mypy, bin.dir(), Some(&search)).is_none());
+}
+
+#[test]
+fn toolchain_directories_follow_the_environment_of_the_user() {
+    let gopath = std::env::join_paths(["/work/a", "/work/b"]).unwrap();
+    let env = move |name: &str| -> Option<OsString> {
+        match name {
+            "GOROOT" => Some("/opt/go".into()),
+            "GOPATH" => Some(gopath.clone()),
+            "CARGO_HOME" => Some(OsString::new()),
+            "HOME" => Some("/home/user".into()),
+            _ => None,
+        }
+    };
+    let home = PathBuf::from("/home/user");
+    assert_eq!(
+        toolchain_dirs(&env),
+        vec![
+            PathBuf::from("/opt/go").join("bin"),
+            PathBuf::from("/work/a").join("bin"),
+            PathBuf::from("/work/b").join("bin"),
+            home.join("go/bin"),
+            home.join(".cargo/bin"),
+            home.join(".local/bin"),
+        ]
+    );
+    assert!(toolchain_dirs(&|_| None).is_empty());
+}
+
+#[test]
+fn finds_python_tools_in_the_virtual_environment_of_the_project() {
+    let project = Project::with_files(&[(".venv/bin/ruff", "")]);
+    let found = resolve_program(Tool::RuffLint, project.dir(), None).unwrap();
+    assert!(found.ends_with(".venv/bin/ruff"));
+    assert!(resolve_program(Tool::Gofmt, project.dir(), None).is_none());
+}
+
+#[test]
+fn the_error_of_a_missing_tool_names_the_language_the_programs_and_the_way_out() {
+    let error = no_tool_error(&[Tool::GoVet, Tool::Gofmt]);
+    assert_eq!(error.data().message, "no tool found for go");
+    let problem = error.data().problem.clone().unwrap();
+    assert!(problem.contains("go (go vet)") && problem.contains("gofmt (gofmt)"));
+    assert_eq!(error.data().fix, ["analyze.tools"]);
 }
 
 #[test]

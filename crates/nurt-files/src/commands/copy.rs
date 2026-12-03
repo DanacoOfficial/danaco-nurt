@@ -6,7 +6,7 @@
 // Responsibility:   `copy`: copies files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy`: copies files, links and directory trees.
@@ -34,11 +34,12 @@ use serde_json::Value as Json;
 use super::conflict::{
     CHECKPOINT_INTERVAL, Destination, NEW_DIR_MODE, Occupant, OnConflict, Placer, Source, Step, TO,
     choice, destination, directory_exists_error, effect_output, exists_error, flag,
-    into_itself_error, kind_mismatch_error, missing_state, on_conflict_param,
+    into_itself_error, kind_mismatch_error, lies_inside, missing_state, on_conflict_param,
     require_shared_directory, run_steps, same_entry_error, sources, unknown_value, walk_tree,
 };
 use crate::common::mutation::{fs_target, planned_change};
 use crate::common::path::PATH_FIELD;
+use crate::common::protect;
 use crate::registry;
 
 const COMMAND: &str = "copy";
@@ -220,7 +221,8 @@ impl Planner<'_> {
     fn copy_root(&mut self, source: &Source, destination: &Destination) -> Result<()> {
         let meta = source.require(self.fs)?;
         let target = self.placer.place(&source.path, destination)?.path;
-        if meta.kind == FileKind::Directory && target.starts_with(&source.path) {
+        protect::check_target(self.ctx, &target)?;
+        if meta.kind == FileKind::Directory && lies_inside(self.fs, &source.path, &target) {
             return Err(into_itself_error(&source.path, &target));
         }
         self.check_clone(&source.path, &target)?;
@@ -638,6 +640,24 @@ mod tests {
     }
 
     #[test]
+    fn a_target_that_is_a_link_to_a_protected_directory_gets_the_answer_of_the_directory() {
+        let test = TestContext::new();
+        file(&test, "/etc/hosts", b"h");
+        file(&test, "/src/a.txt", b"a");
+        test.fs()
+            .symlink(abs("/etc").as_path(), &abs("/out-link"))
+            .unwrap();
+        let outcome = |target: &str| {
+            let call = to(args(&[&abs("/src/a.txt")]), &abs(target));
+            run(&Copy, &test, &call, None)
+                .err()
+                .map(|error| (error.code(), error.problem.clone()))
+        };
+        let direct = outcome("/etc");
+        assert_eq!(outcome("/out-link"), direct);
+    }
+
+    #[test]
     fn copies_a_tree_with_links_and_merges_into_an_existing_directory() {
         let test = TestContext::new();
         file(&test, "/src/tree/a.txt", b"a");
@@ -674,6 +694,22 @@ mod tests {
         let file_source = file(&test, "/src/a.txt", b"a");
         let error = run(&Copy, &test, &to(args(&[&file_source]), &file_source), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn a_directory_cannot_be_copied_into_itself_through_a_link() {
+        let test = TestContext::new();
+        let source = dir(&test, "/src/tree");
+        test.fs().symlink("tree", &abs("/src/alias")).unwrap();
+        let error = run(
+            &Copy,
+            &test,
+            &to(args(&[&source]), &abs("/src/alias/copy")),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(error.message.contains("lies inside"));
     }
 
     #[test]

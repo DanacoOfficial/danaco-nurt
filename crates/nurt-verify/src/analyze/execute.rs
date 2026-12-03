@@ -6,7 +6,7 @@
 // Responsibility:   Running analyzers and formatters through the process layer.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running analyzers and formatters through the process layer.
@@ -68,7 +68,9 @@ pub(crate) fn captured_of(result: &ToolResult) -> Captured {
 /// Runs a program in `dir` and captures its output.
 ///
 /// `exact` lists the files the program is expected to change; they are kept
-/// before the run.
+/// before the run and `dir` is watched for changes. A run without `exact`
+/// only reads the project, so `dir` is not watched: scanning a large tree
+/// before and after every check would cost more than the check itself.
 ///
 /// # Errors
 ///
@@ -79,7 +81,12 @@ pub(crate) fn run_captured(
     command: Vec<String>,
     exact: Option<Vec<PathBuf>>,
 ) -> Result<Captured> {
-    run_watching(ctx, dir, command, vec![dir.to_path_buf()], exact)
+    let watch = if exact.is_some() {
+        vec![dir.to_path_buf()]
+    } else {
+        Vec::new()
+    };
+    run_watching(ctx, dir, command, watch, exact)
 }
 
 /// Runs a program in a scratch directory and captures its output, without
