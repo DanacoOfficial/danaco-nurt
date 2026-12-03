@@ -378,6 +378,83 @@ Kod natywny działa z uprawnieniami procesu, więc host nie może ograniczyć
 ścieżek, do których sięga. Rozszerzenia natywne są ładowane wyłącznie przy
 `ext.native = true` i nie mogą deklarować poleceń z `writes = true`.
 
+## Wywołania funkcji natywnych {#native-function-calls}
+
+Rozszerzenie natywne może wiązać polecenia z funkcjami biblioteki bez funkcji
+punktu wejścia opisanego wyżej. Manifest wskazuje bibliotekę, symbol i sygnaturę C
+każdego polecenia. Forma wymaga kompilacji z funkcją `native` i `ext.native = true`;
+jej powody i ograniczenia opisuje [Bezpieczeństwo](../site/security.md).
+
+```toml
+[ext]
+name = "mathlib"
+version = "1.0.0"
+api = "nurt:ext@1.0"
+kind = "native"
+system_library = "libm.so.6"
+description = "Functions of the C mathematical library"
+
+[[stage]]
+name = "hypot"
+summary = "Length of the hypotenuse of a right triangle."
+source = true
+
+[[stage.param]]
+name = "x"
+type = "number"
+required = true
+position = 1
+
+[[stage.param]]
+name = "y"
+type = "number"
+required = true
+position = 2
+
+[stage.call]
+symbol = "hypot"
+args = ["f64", "f64"]
+returns = "f64"
+```
+
+| Klucz | Typ | Znaczenie |
+|---|---|---|
+| `ext.library` | tekst | Plik biblioteki wewnątrz katalogu rozszerzenia. |
+| `ext.system_library` | tekst | Nazwa pliku, którą rozwiązuje ładowarka systemu, taka jak `libm.so.6`, `libm.dylib` lub `ucrtbase.dll`: litery, cyfry i `.`, `_`, `-`, `+`, bez ścieżki. Podaje się dokładnie jedno z `library` i `system_library`. |
+| `stage.call.symbol` | tekst | Nazwa funkcji: identyfikator C o długości najwyżej 128 znaków. |
+| `stage.call.args` | tablica tekstów | Typ C każdego parametru, w kolejności wpisów `[[stage.param]]`. |
+| `stage.call.returns` | tekst | Typ C wyniku, domyślnie `void`. |
+
+Typy `args`: `i32`, `i64`, `u32`, `u64` (parametr jest liczbą całkowitą z zakresu
+typu), `bool`, `f64` (liczba), `text` (tekst przekazywany jako `const char *`
+zakończony NUL; tekst zawierający NUL jest odrzucany) oraz `buffer` (tekst
+przekazywany jako dwa argumenty: wskaźnik do jego bajtów i ich liczba jako
+`size_t`). Typy `returns`: `void`, `i32`, `i64`, `u32`, `u64`, `bool`, `f64` oraz
+`text`, czyli `const char *` należący do biblioteki i ważny do następnego
+wywołania, który jest kopiowany i nigdy nie jest zwalniany.
+
+Sygnatura należy do jednej z dwóch klas. Wszystkie parametry są liczbami
+całkowitymi, `bool`, `text` lub `buffer`, w sumie najwyżej 6 słów maszynowych
+(`buffer` to dwa), a wynik jest dowolnego typu; albo wszystkie parametry są `f64`,
+najwyżej 4, a wynik jest `f64`. Każda inna sygnatura jest odrzucana przy
+odczycie manifestu z `E_CATALOG`. Polecenie z `stage.call` jest źródłem
+(`source = true`), nie ma rodzajów wejścia i nie może deklarować `writes` ani
+`network`; rozszerzenie z jednym takim poleceniem ma wyłącznie takie polecenia.
+
+Polecenie zwraca jeden rekord rodzaju `map` z elementem `value`: wynikiem albo
+`null` dla `void`. Wywołanie jest skutkiem zewnętrznym, którego nie można cofnąć:
+polecenie należy do kategorii `change` ze skutkiem `external` i odwracalnością
+`irreversible`, plan programu nie wywołuje funkcji, a raport wymienia wywołanie
+wśród skutków nieodwracalnych ze rodzajem `external_effect`. Wywołanie działa w
+procesie silnika i w wątku, który wykonuje program; funkcja, która nie ma
+zadeklarowanej sygnatury, albo funkcja, która ulega awarii, kończy proces.
+
+Błędy: `E_CATALOG` dla odrzuconej sygnatury, `E_UNSUPPORTED`, gdy kompilacja nie
+ma rozszerzeń natywnych albo `ext.native` jest wyłączone, `E_TYPE` dla argumentu,
+który nie jest zadeklarowanego typu, `E_INVALID_VALUE` dla liczby całkowitej poza
+zakresem jej typu albo tekstu z NUL, `E_NOT_FOUND`, gdy nie można znaleźć
+biblioteki lub symbolu.
+
 ## Błędy {#errors}
 
 | Kod | Warunek |

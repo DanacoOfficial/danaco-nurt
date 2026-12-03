@@ -78,6 +78,7 @@ Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` oraz interpretery zg
 | `pwsh` | `nurt-ps` | `pwsh` |
 | `node` | `nurt-nodehost`, `nurt-npm` | `node`, `npm`, `npx` |
 | `stub` | `nurt-ffi` z zarejestrowanymi odpowiedziami | `serve` (tylko do testów) |
+| `native` | ładowanie bibliotek natywnych rozszerzeń, domyślnie wyłączone | brak; polecenia rozszerzeń zainstalowanych z `ext.native = true` |
 
 ## Wejście powłoki {#shell-entry}
 
