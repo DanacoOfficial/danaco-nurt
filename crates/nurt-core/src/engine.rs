@@ -2933,13 +2933,6 @@ fn names_read_selector(text: &str) -> bool {
     })
 }
 
-/// Whether the text of a response is given whole, whatever
-/// `output.first_chars` says. Only the text of a reading program that no one
-/// asked for in particular is bulk data and is given in parts: the text of
-/// an effect report, of a `run`, `job`, `test`, `analysis` or `git` result
-/// and of an error is what a caller needs whole, and so is a part of a file
-/// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
-/// `cell`) or a length that the call gave with `max_chars`.
 /// Source commands whose text grows without bound with the data they read:
 /// file content, directory trees, match lists, logs and large text diffs.
 /// Only the text of these is given in parts. The text of every other command
@@ -2960,6 +2953,13 @@ const BULK_READ_KINDS: [&str; 12] = [
     "code.call_hierarchy",
 ];
 
+/// Whether the text of a response is given whole, whatever
+/// `output.first_chars` says. Only the text of a reading program that no one
+/// asked for in particular is bulk data and is given in parts: the text of
+/// an effect report, of a `run`, `job`, `test`, `analysis` or `git` result
+/// and of an error is what a caller needs whole, and so is a part of a file
+/// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
+/// `cell`) or a length that the call gave with `max_chars`.
 fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&ProgramRef>) -> bool {
     let diagnostic = [
         &report.exec,
