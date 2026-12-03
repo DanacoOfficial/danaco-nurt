@@ -187,13 +187,6 @@ to = "rename"
 rule = "L06"
 class = "C"
 kind = "command"
-from = ["exec"]
-to = "run"
-
-[[entry]]
-rule = "L06"
-class = "C"
-kind = "command"
 from = ["checksum"]
 to = "hash"
 
