@@ -120,9 +120,9 @@ Rozwinięcia parametrów są tłumaczone na funkcje języka wyrażeń:
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
-Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` nie ma tłumaczenia.
+Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` to `to_int(elapsed() / 1s)`, czyli pełne sekundy działania, w wartości, w arytmetyce i w warunku.
 
-`${v:=x}` przypisuje podczas odczytu i nie ma tłumaczenia; należy zapisać `let v = evaluate default(@v, "x")`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
+`${v:=x}` przypisuje podczas odczytu: staje się instrukcją `let v = evaluate default(@v, "x")` przed poleceniem, a rozwinięcie czyta `@v`; `: ${v:=x}` to tylko ta instrukcja. Przypisanie wewnątrz arytmetyki działa tak samo: `$((i += 2))` staje się `let i = evaluate @i + 2` i czyta `@i`, `$((++i))` i `$((i++))` zmieniają wartość o krok i czytają ją po kroku lub przed nim, a odczytywane są operatory `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` i `**=`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
 
 ```nurt example
 let base = "/home/user/app"

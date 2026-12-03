@@ -120,9 +120,9 @@ The parameter expansions are translated to the functions of the expression langu
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
-The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` has no translation.
+The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` is `to_int(elapsed() / 1s)`, the whole seconds of the run, in a value, in arithmetic and in a condition.
 
-`${v:=x}` assigns while it reads and has no translation; write `let v = evaluate default(@v, "x")`. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
+`${v:=x}` assigns while it reads: it becomes the statement `let v = evaluate default(@v, "x")` before the command, and the expansion reads `@v`; `: ${v:=x}` is only that statement. An assignment inside arithmetic does the same: `$((i += 2))` becomes `let i = evaluate @i + 2` and reads `@i`, `$((++i))` and `$((i++))` step the value and read it after or before the step, and the operators `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` and `**=` are read. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
 
 ```nurt example
 let base = "/home/user/app"

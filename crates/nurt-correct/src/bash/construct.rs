@@ -214,6 +214,17 @@ fn word_text(word: &Word) -> Option<String> {
     word.literal()
 }
 
+/// The expression of a variable that the shell sets itself and a condition
+/// reads: `$?` is the exit code of the last program run, `$SECONDS` the whole
+/// seconds since the program started.
+fn shell_variable(name: &str) -> Option<&'static str> {
+    match name {
+        "?" => Some("exit_code"),
+        "SECONDS" => Some("to_int(elapsed() / 1s)"),
+        _ => None,
+    }
+}
+
 fn first_word(simple: &Simple) -> String {
     simple.words.first().and_then(word_text).unwrap_or_default()
 }
@@ -1146,6 +1157,10 @@ impl Constructs<'_> {
                     }
                 }
                 WordPart::Variable { name, .. } => {
+                    if let Some(written) = shell_variable(name) {
+                        pieces.push(written.to_owned());
+                        continue;
+                    }
                     let lower = name.to_ascii_lowercase();
                     if !self.names.contains(&lower) {
                         return Err(session.error(
