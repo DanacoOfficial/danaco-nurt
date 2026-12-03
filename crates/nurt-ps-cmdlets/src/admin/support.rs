@@ -275,8 +275,8 @@ pub(crate) fn invalid_parameters(message: impl Into<String>) -> RuntimeError {
 }
 
 /// The gateway of the session, or the error of a session without one.
-pub(crate) fn gateway(
-    cx: &dyn CmdletContext,
+pub(crate) fn gateway<C: CallContext + ?Sized>(
+    cx: &C,
     command: &str,
 ) -> Result<Arc<dyn SystemGateway>, RuntimeError> {
     cx.system().ok_or_else(|| not_implemented(command))
@@ -297,6 +297,17 @@ fn map_gateway_error(error: RuntimeError, command: &str) -> RuntimeError {
 /// without a gateway or without that command.
 pub(crate) fn execute(
     cx: &dyn CmdletContext,
+    command: &str,
+    program: &str,
+    preview: bool,
+) -> Result<GatewayResult, RuntimeError> {
+    run_on(cx, command, program, preview)
+}
+
+/// Runs `program` through the gateway of any call context; the function of
+/// the COM objects, which have no cmdlet context.
+pub(crate) fn run_on<C: CallContext + ?Sized>(
+    cx: &C,
     command: &str,
     program: &str,
     preview: bool,

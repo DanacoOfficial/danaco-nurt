@@ -24,7 +24,7 @@ use nurt_ps_runtime::{
 };
 
 use crate::clock::{parse_iso, to_utc};
-use crate::management::common::{Target, passes, provider_available, resolve_targets};
+use crate::management::common::{Target, iis_paths, passes, provider_available, resolve_targets};
 use crate::objects::{entry_object, leaf_of, native_path, parent_of};
 use crate::paths::{entry_info, list_dir};
 use crate::program::Prog;
@@ -125,6 +125,8 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
         p("Exclude", "string[]"),
         sw("Recurse"),
         sw("PassThru"),
+        p("ToSession", "object"),
+        p("FromSession", "object"),
         literal_path_param(),
     ])
     .add(registry, platform, || {
@@ -345,6 +347,15 @@ fn emit_entry(
 }
 
 fn get_child_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
+    let iis = iis_paths(cx, args);
+    if !iis.is_empty() {
+        for path in iis {
+            for item in crate::admin::iis::get_item(cx, &path)? {
+                cx.write_object(item)?;
+            }
+        }
+        return Ok(());
+    }
     let targets = resolve_targets(cx, args, true, false)?;
     let include = args.texts(cx, "Include");
     let exclude = args.texts(cx, "Exclude");
@@ -492,6 +503,15 @@ fn registry_children(
 }
 
 fn get_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
+    let iis = iis_paths(cx, args);
+    if !iis.is_empty() {
+        for path in iis {
+            for item in crate::admin::iis::get_item(cx, &path)? {
+                cx.write_object(item)?;
+            }
+        }
+        return Ok(());
+    }
     let targets = resolve_targets(cx, args, false, false)?;
     let include = args.texts(cx, "Include");
     let exclude = args.texts(cx, "Exclude");
@@ -729,6 +749,9 @@ fn transfer(cx: &mut dyn CmdletContext, args: &Args, command: &str, action: &str
 }
 
 fn copy_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
+    if crate::admin::remote::copy_item_session(cx)? {
+        return Ok(());
+    }
     transfer(cx, args, "copy", "Copy File")
 }
 
