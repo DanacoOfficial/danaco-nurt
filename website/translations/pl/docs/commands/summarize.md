@@ -27,8 +27,15 @@ pola `by`.
 pomijane. Liczby całkowite i liczby sumują się do liczby całkowitej lub
 liczby, a średnia jest liczbą. Rozmiary i czasy trwania sumują się i uśredniają
 we własnej jednostce, zaokrąglone do pełnych bajtów i milisekund. Dla tekstu
-i innych typów oraz dla pól o mieszanych typach `sum` i `average` mają
-wartość `null`, a `min` i `max` wynikają z całkowitego porządku wartości.
+i innych typów `sum` i `average` mają wartość `null`, a `min` i `max`
+wynikają z całkowitego porządku wartości.
+
+Wartości różnych rodzin typów w jednym polu (`int` i `text`, `size` i `int`)
+to `E_TYPE`: nie mają wspólnego porządku. `E_TYPE` jest także pole, którego
+wartości są wyłącznie tekstami zawierającymi liczby (`"10"`, `"2.5"`), jak
+tworzą je `parse` i `split`, bo takie teksty nie sumują się i porównują się
+jako teksty (`"10"` przed `"3"`). Najpierw zamień pole funkcją `int` lub
+`number`: `select n: int(n) |> summarize n`.
 
 Bez `fields` każda grupa daje jeden rekord z liczbą jej rekordów w `count`.
 Grupy są porządkowane według ich wartości. Puste wejście bez `by` daje jeden
@@ -81,6 +88,7 @@ find "/home/user/project" |> summarize by: extension
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_UNKNOWN_FIELD` | pola nie ma w rekordach; `expected` wylicza ich pola | użyj jednego z wymienionych pól |
+| `E_TYPE` | pole miesza rodziny typów albo zawiera tylko liczby zapisane jako tekst | najpierw zamień pole: `select n: int(n)` lub `select n: number(n)` |
 | `E_LIMIT` | więcej grup niż limit | grupuj według pola o mniejszej liczbie wartości |
 
 ## Powiązane {#related}

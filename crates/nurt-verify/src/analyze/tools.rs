@@ -6,17 +6,19 @@
 // Responsibility:   Analyzers and formatters: detection in a project, command lines and output parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Analyzers and formatters: detection in a project, command lines and
 //! output parsers.
 
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::{Finding, FindingKind};
+use nurt_contracts::stage::ExecCtx;
 
 use crate::analyze::analyzers::{
     biome, clippy, eslint, gofmt, govet, mypy, prettier, ruff, rustfmt, tsc,
@@ -66,6 +68,14 @@ const RUSTFMT_EDITION: &str = "2024";
 
 /// Directory of the programs installed with a JavaScript project.
 const LOCAL_BIN: &str = "node_modules/.bin";
+
+/// Directories of the programs installed in the virtual environment of a
+/// Python project, relative to the project.
+const PYTHON_LOCAL_BINS: &[&str] = &[".venv/bin", "venv/bin", ".venv/Scripts", "venv/Scripts"];
+
+/// Directories of the programs of the language toolchains, relative to the
+/// home directory of the user.
+const HOME_TOOL_DIRS: &[&str] = &["go/bin", ".cargo/bin", ".local/bin"];
 
 /// Largest number of paths passed to a tool on its command line; more paths make the
 /// tool check the whole project.
@@ -183,6 +193,12 @@ impl Tool {
             Tool::Rustfmt => "rustfmt",
             other => other.program(),
         }
+    }
+
+    /// Whether the program may be installed in the virtual environment of a
+    /// Python project.
+    fn is_python_tool(self) -> bool {
+        matches!(self, Tool::RuffLint | Tool::RuffFormat | Tool::Mypy)
     }
 
     /// Whether the program is installed with the project when it is a
@@ -426,8 +442,90 @@ fn resolve_named(
             return Some(found);
         }
     }
+    if tool.is_python_tool() {
+        let found = PYTHON_LOCAL_BINS
+            .iter()
+            .find_map(|local| executable_in(&dir.join(local), name));
+        if found.is_some() {
+            return found;
+        }
+    }
     let search_path = search_path?;
     std::env::split_paths(search_path).find_map(|entry| executable_in(&entry, name))
+}
+
+/// Directories of the language toolchains that are not on the search path of
+/// a process started by a service, a scheduler or an editor, though the
+/// programs in them are installed: `$GOBIN`, `$GOROOT/bin`, the `bin` of each
+/// entry of `$GOPATH`, `$CARGO_HOME/bin`, and `go/bin`, `.cargo/bin` and
+/// `.local/bin` of the home directory. `var` reads an environment variable.
+pub(crate) fn toolchain_dirs(var: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+    let var = |name: &str| var(name).filter(|value| !value.is_empty());
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    let mut add = |dir: PathBuf| {
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    };
+    if let Some(bin) = var("GOBIN") {
+        add(PathBuf::from(bin));
+    }
+    if let Some(root) = var("GOROOT") {
+        add(PathBuf::from(root).join("bin"));
+    }
+    if let Some(paths) = var("GOPATH") {
+        for entry in std::env::split_paths(&paths) {
+            add(entry.join("bin"));
+        }
+    }
+    if let Some(home) = var("CARGO_HOME") {
+        add(PathBuf::from(home).join("bin"));
+    }
+    if let Some(home) = var("HOME").or_else(|| var("USERPROFILE")) {
+        for relative in HOME_TOOL_DIRS {
+            add(PathBuf::from(&home).join(relative));
+        }
+    }
+    dirs
+}
+
+/// Search path for the programs of the tools: the `PATH` of the process, then
+/// the directories of [`toolchain_dirs`], so that a program on `PATH` wins.
+pub(crate) fn search_path(ctx: &ExecCtx) -> Option<OsString> {
+    let path = ctx.host().env_var("PATH");
+    let mut dirs: Vec<PathBuf> = path
+        .as_deref()
+        .map(|path| std::env::split_paths(path).collect())
+        .unwrap_or_default();
+    for extra in toolchain_dirs(&|name| ctx.host().env_var(name)) {
+        if !dirs.contains(&extra) {
+            dirs.push(extra);
+        }
+    }
+    std::env::join_paths(dirs).ok().or(path)
+}
+
+/// Error of a command for which no program of a language could be found: it
+/// names the languages and the programs that were searched for, and what to
+/// do. A command that gets it never reports a pass or an empty result.
+pub(crate) fn no_tool_error(missing: &[Tool]) -> Error {
+    let languages: BTreeSet<&str> = missing.iter().map(|tool| tool.language()).collect();
+    let programs: BTreeSet<String> = missing
+        .iter()
+        .map(|tool| format!("{} ({})", tool.program(), tool.name()))
+        .collect();
+    Error::new(
+        ErrorCode::ExternalMissing,
+        format!(
+            "no tool found for {}",
+            languages.into_iter().collect::<Vec<_>>().join(", ")
+        ),
+    )
+    .with_problem(format!(
+        "none of {} is on the search path or in a toolchain directory; install it or add its directory to PATH",
+        programs.into_iter().collect::<Vec<_>>().join(", ")
+    ))
+    .with_fix("analyze.tools")
 }
 
 fn executable_in(directory: &Path, name: &str) -> Option<PathBuf> {

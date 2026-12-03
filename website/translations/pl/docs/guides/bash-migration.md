@@ -184,6 +184,8 @@ Potok `A | B` staje się `A |> B`, gdy obie strony się tłumaczą. `find D -nam
 
 Podstawienie polecenia `$(CMD)` w argumencie jest potokiem w nawiasach: `git tag v1 "$(git rev-parse HEAD)"` to `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. Wyjście jest jednym słowem bez znaków końca wiersza na końcu, jak w `"$(…)"`, i nigdy nie jest dzielone na spacjach; program wewnętrzny, który zawodzi, zatrzymuje zewnętrzny, podczas gdy bash kontynuowałby z pustym słowem. Tłumacz nie zapisuje jeszcze tej formy.
 
+`grep -o P F | sort | uniq -c`, z `| sort -rn` i `| head -N` na końcu, zlicza trafienia: staje się `search /P/ "F" only_matching: true |> sort text |> group by: text`, a następnie `|> sort count order: desc` i `|> first N`. `sort -n` bez `-r` kończy się `sort count`.
+
 Lista `A && B && C` lub `A ; B` z kilkoma poleceniami zmieniającymi staje się jednym blokiem `steps`: kroki są wykonywane po kolei, blok jest jednym wpisem dziennika, a niepowodzenie dowolnego kroku wycofuje wcześniejsze (krok `run` jest wymieniany jako nieodwracalny). W pojedynczym wywołaniu odpowiedzią jest `E_ONE_EFFECT`; `candidates` ma blok `steps` jako pierwszy program, a `next_steps` ma osobne wywołania.
 
 ```text
@@ -228,7 +230,7 @@ parametrów.
 
 ## Warunki {#conditions}
 
-`if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `r.exit_code == 0` po `let r = run …`. Tłumaczenie ma dwa skutki, uruchomienie programu i zmianę w gałęzi, więc działa jako jeden blok `steps` albo jako skrypt (`nurt script`); wywołanie, które zawiera tylko uruchomienie programu, odczytuje jego kod przez `exit_code` w warunku.
+`if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `@r.exit_code == 0` po `let r = run …`, a tłumaczenie umieszcza oba w bloku `steps`, ponieważ `let` wiążące `run` jest dozwolone tylko wewnątrz `steps { … }`; na najwyższym poziomie to samo `let` daje `E_ONE_EFFECT`.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi

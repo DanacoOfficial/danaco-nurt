@@ -6,7 +6,7 @@
 // Responsibility:   Compilation of search patterns into matching engines.
 // Dependencies:     aho_corasick, fancy_regex, grep_regex, memchr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Compilation of search patterns into matching engines.
@@ -88,6 +88,47 @@ impl Pattern {
             flags,
         }
     }
+}
+
+/// Whether the regular expression `source` names a line break outside a
+/// negated character class: a line feed or a carriage return written as `\n`
+/// or `\r`, or as the character itself. Such an expression can only match
+/// when a match may cross lines, so the commands that search text treat it
+/// as `multiline` instead of finding nothing.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_text::search::regex_crosses_lines;
+///
+/// assert!(regex_crosses_lines(r"fn a\(\)\n\{"));
+/// assert!(regex_crosses_lines(r"[\r\n]+"));
+/// assert!(!regex_crosses_lines(r"[^\n]*"));
+/// assert!(!regex_crosses_lines(r"a\\n"));
+/// ```
+#[must_use]
+pub fn regex_crosses_lines(source: &str) -> bool {
+    let mut chars = source.chars().peekable();
+    let mut negated_class: Option<bool> = None;
+    while let Some(c) = chars.next() {
+        let excluded = negated_class == Some(true);
+        match c {
+            '\\' => {
+                if matches!(chars.next(), Some('n' | 'r')) && !excluded {
+                    return true;
+                }
+            }
+            '\n' | '\r' if !excluded => return true,
+            '[' if negated_class.is_none() => {
+                let negated = chars.next_if_eq(&'^').is_some();
+                negated_class = Some(negated);
+                chars.next_if_eq(&']');
+            }
+            ']' if negated_class.is_some() => negated_class = None,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Settings shared by every pattern of a searcher.

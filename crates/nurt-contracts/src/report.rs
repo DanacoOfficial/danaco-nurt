@@ -6,7 +6,7 @@
 // Responsibility:   Effect report `nurt-report/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report `nurt-report/1`.
@@ -1619,6 +1619,11 @@ pub struct Report {
     /// `with trace: true`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trace: Vec<String>,
+    /// Whether the program has a `select` stage, so the records hold exactly the
+    /// fields the program named and the text view shows all of them. It is a
+    /// hint for the text view and is not part of the serialized report.
+    #[serde(skip)]
+    pub projected: bool,
 }
 
 /// One part of a control construct in a report.
@@ -1732,6 +1737,7 @@ impl Report {
             parts_total: None,
             exit: None,
             trace: Vec::new(),
+            projected: false,
         }
     }
 

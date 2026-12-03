@@ -6,7 +6,7 @@
 // Responsibility:   The `code.edit` stage: a change of a definition named by its symbol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.edit` stage: a change of a definition named by its symbol.
@@ -37,7 +37,7 @@ use std::path::Path;
 
 use indexmap::IndexMap;
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Location, Result};
-use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileId};
+use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation};
 use nurt_contracts::journal::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
@@ -80,8 +80,6 @@ const ISSUES_SHOWN: usize = 8;
 const DIFF_CONTEXT: usize = 3;
 /// Indentation unit of a file that has no indented line.
 const DEFAULT_UNIT: &str = "    ";
-/// Parts of an entity tag that are hexadecimal numbers.
-const TAG_NUMBERS: usize = 5;
 
 /// Implementation of `code.edit`.
 ///
@@ -593,12 +591,23 @@ fn rejection(path: &Path, language: &LanguageId, found: &[SyntaxIssue]) -> Error
     error
 }
 
-/// Checks `if_match` against the tag of the file as read.
+/// Checks `if_match` against the tag of the file as read. The text is an
+/// entity tag as `read` and `info` write it, or `sha256:<hex>`.
 fn check_if_match(path: &Path, actual: &Etag, expected: &str) -> Result<()> {
-    let wanted = parse_etag(expected)?;
-    if actual.matches(&wanted) {
+    let wanted = EtagExpectation::parse(expected).ok_or_else(|| {
+        Error::new(
+            ErrorCode::InvalidValue,
+            format!(
+                "`{expected}` is not an etag: pass the `etag` field of a record read earlier, or `sha256:<hash>`"
+            ),
+        )
+        .with_problem("etag_syntax")
+        .with_found(expected)
+    })?;
+    if wanted.matches(actual) {
         return Ok(());
     }
+    let current = wanted.render_actual(actual);
     Err(Error::new(
         ErrorCode::Stale,
         format!(
@@ -606,44 +615,9 @@ fn check_if_match(path: &Path, actual: &Etag, expected: &str) -> Result<()> {
             path.display()
         ),
     )
-    .with_found(path.display().to_string()))
-}
-
-/// Parses the text form of an entity tag, as `read` writes it:
-/// `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, optionally
-/// followed by `-sha256:<hex>`.
-fn parse_etag(text: &str) -> Result<Etag> {
-    let invalid = || {
-        Error::new(
-            ErrorCode::InvalidValue,
-            format!("`{text}` is not an etag: pass the `etag` field of a record read earlier"),
-        )
-        .with_problem("etag_syntax")
-        .with_found(text)
-    };
-    let mut parts = text.split('-');
-    let mut numbers = [0_u64; TAG_NUMBERS];
-    for slot in &mut numbers {
-        let part = parts
-            .next()
-            .filter(|part| !part.is_empty())
-            .ok_or_else(invalid)?;
-        *slot = u64::from_str_radix(part, 16).map_err(|_| invalid())?;
-    }
-    let hash = parts
-        .next()
-        .map(|part| ContentHash::parse(part).map_err(|_| invalid()))
-        .transpose()?;
-    if parts.next().is_some() {
-        return Err(invalid());
-    }
-    let [size, modified, volume, low, high] = numbers;
-    Ok(Etag {
-        size,
-        modified_ns: i64::from_ne_bytes(modified.to_ne_bytes()),
-        file_id: FileId { volume, low, high },
-        hash,
-    })
+    .with_found(path.display().to_string())
+    .with_expected(Json::from(wanted.to_text()))
+    .with_actual(Json::from(current)))
 }
 
 /// `E_UNSUPPORTED_LANGUAGE` with the languages that have a grammar.
@@ -1324,20 +1298,20 @@ mod tests {
 
     #[test]
     fn an_entity_tag_of_read_is_parsed() {
-        let tag = parse_etag("ff-10-1-2-0").unwrap();
+        let tag = Etag::parse_text("ff-10-1-2-0").unwrap();
         assert_eq!((tag.size, tag.modified_ns), (255, 16));
         assert_eq!(
             tag.file_id,
-            FileId {
+            nurt_contracts::fs::FileId {
                 volume: 1,
                 low: 2,
                 high: 0
             }
         );
         assert_eq!(tag.hash, None);
-        assert!(parse_etag("ff-10-1").is_err());
-        assert!(parse_etag("zz-10-1-2-0").is_err());
-        assert!(parse_etag("ff-10-1-2-0-sha256:00-1").is_err());
+        assert!(Etag::parse_text("ff-10-1").is_none());
+        assert!(Etag::parse_text("zz-10-1-2-0").is_none());
+        assert!(Etag::parse_text("ff-10-1-2-0-sha256:00-1").is_none());
     }
 
     #[test]

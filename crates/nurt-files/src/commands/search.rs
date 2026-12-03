@@ -6,7 +6,7 @@
 // Responsibility:   The `search` command: search file content for literal text, regular expressions or syntax patterns.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `search` command: search file content for literal text, regular
@@ -67,7 +67,9 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_text::codec::decode;
-use nurt_text::search::{self as text_search, Hit, Pattern, SearchOptions, Searcher, Summary};
+use nurt_text::search::{
+    self as text_search, Hit, Pattern, SearchOptions, Searcher, Summary, regex_crosses_lines,
+};
 
 use super::file_types::TypeFilter;
 use super::lines::{OffsetMapper, record_etag};
@@ -329,9 +331,14 @@ impl Params {
         let whitespace = choice(args, WHITESPACE, &WHITESPACES)?;
         let (patterns, listed) = read_patterns(args, mode, whitespace)?;
         let multiline = flag(args, MULTILINE, false)?
-            || patterns
-                .iter()
-                .any(|spec| !spec.regex && mode != Mode::Syntax && spec.source.contains('\n'));
+            || patterns.iter().any(|spec| {
+                mode != Mode::Syntax
+                    && if spec.regex {
+                        regex_crosses_lines(&spec.source)
+                    } else {
+                        spec.source.contains('\n')
+                    }
+            });
         let context = amount(args, CONTEXT)?.unwrap_or(0);
         let mut params = Self {
             listed,

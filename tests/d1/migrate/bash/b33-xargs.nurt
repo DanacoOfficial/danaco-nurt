@@ -14,5 +14,7 @@ find "/srv" glob: "**/*.bak" type: any
 # translated: B14, B07, L21, B33
 find "/srv/app" glob: "**/*.sh" type: any
 |> attributes mode: "755"
-# untranslated: E_UNCORRECTABLE: find /srv/app -name "*.go" | xargs gofmt -l
-#   problem: the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)
+# translated: B14, L21, B38, B33
+# assumption: file names contain no whitespace; xargs splits its input at whitespace
+let x = find "/srv/app" glob: "**/*.go" type: any
+run ["gofmt", "-l", ...@x.path]

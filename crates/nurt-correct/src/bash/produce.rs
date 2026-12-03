@@ -6,7 +6,7 @@
 // Responsibility:   Commands that produce or consume text and records around the table entries.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that produce or consume text and records around the table
@@ -1005,6 +1005,102 @@ fn substituted(session: &Session<'_>, body: &str, span: Span) -> Result<Piece, E
     Ok(piece.clone())
 }
 
+/// The refusal of a form of `xargs` that has no translation; it names the
+/// program that does the same.
+fn xargs_form(session: &Session<'_>, span: Span, reason: &str) -> Error {
+    session.error(
+        ErrorCode::Uncorrectable,
+        "xargs_form",
+        span,
+        &[("reason", reason)],
+    )
+}
+
+/// `curl URL | grep PATTERN`: the parameter `find` of `http.request` returns
+/// the paragraphs of the page that match the pattern.
+pub(crate) fn grep_response(
+    session: &Session<'_>,
+    simple: &Simple,
+    previous: Variants,
+) -> Result<Variants, Error> {
+    let unsupported = |span| {
+        session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_syntax",
+            span,
+            &[(
+                "reason",
+                "`grep` of a response takes `-i`, `-E`, `-F`, `-e` and one pattern; write `http.request \"URL\" find: /PATTERN/`",
+            )],
+        )
+    };
+    let mut ignore_case = false;
+    let mut fixed = false;
+    let mut pattern: Option<String> = None;
+    let mut words = simple.words.iter().skip(1);
+    while let Some(word) = words.next() {
+        let text = word.value.literal().ok_or_else(|| unsupported(word.span))?;
+        match text.as_str() {
+            "-i" | "--ignore-case" => ignore_case = true,
+            "-E" | "-P" | "-G" | "--extended-regexp" | "--perl-regexp" => {}
+            "-F" | "--fixed-strings" => fixed = true,
+            "-e" | "--regexp" if pattern.is_none() => {
+                let next = words.next().ok_or_else(|| unsupported(word.span))?;
+                pattern = Some(next.value.literal().ok_or_else(|| unsupported(next.span))?);
+            }
+            flag if flag.starts_with('-') && flag.len() > 1 => return Err(unsupported(word.span)),
+            _ if pattern.is_none() => pattern = Some(text),
+            _ => return Err(unsupported(word.span)),
+        }
+    }
+    let Some(pattern) = pattern else {
+        return Err(unsupported(simple.span));
+    };
+    let pattern = if fixed {
+        regex::escape(&pattern)
+    } else {
+        pattern
+    };
+    if regex::Regex::new(&pattern).is_err() {
+        return Err(unsupported(simple.span));
+    }
+    let mut piece = previous.primary().clone();
+    let Some(stage) = piece
+        .stages
+        .last_mut()
+        .filter(|stage| stage.name == "http.request")
+    else {
+        return Err(unsupported(simple.span));
+    };
+    super::session::append_args(
+        stage,
+        vec![
+            named(
+                "find",
+                Expr::Regex {
+                    v: pattern,
+                    flags: if ignore_case {
+                        "i".to_owned()
+                    } else {
+                        String::new()
+                    },
+                    span: None,
+                },
+            ),
+            named("find_context", Expr::Int { v: 0, span: None }),
+        ],
+    );
+    session.record(
+        "B24",
+        CorrectionClass::Certain,
+        simple.span,
+        piece_text(&piece),
+        "pipe",
+    );
+    session.assume("B15", "grep_of_a_response");
+    Ok(Variants(vec![piece]))
+}
+
 /// `A | xargs CMD`: the entries of `A` become the input of `CMD`.
 pub(crate) fn xargs(
     session: &Session<'_>,
@@ -1045,17 +1141,7 @@ pub(crate) fn xargs(
                 continue;
             }
             flag if flag.starts_with('-') => {
-                return Err(session.error(
-                    ErrorCode::Uncorrectable,
-                    "flag_without_equivalent",
-                    first.span,
-                    &[
-                        ("flag", flag),
-                        ("command", "xargs"),
-                        ("target", "run"),
-                        ("params", ""),
-                    ],
-                ));
+                return Err(xargs_form(session, first.span, &format!("flag `{flag}`")));
             }
             _ => break,
         }
@@ -1069,11 +1155,10 @@ pub(crate) fn xargs(
         .iter()
         .any(|word| word.value.raw == "-t" || word.value.raw.starts_with("--target-directory"));
     if appends_to_target && !has_target {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
+        return Err(xargs_form(
+            session,
             simple.span,
-            &[("command", "xargs")],
+            "of `mv` or `cp` without a target directory",
         ));
     }
     let delivery = if null {
@@ -1203,11 +1288,10 @@ pub(crate) fn apply_to_entries(
 ) -> Result<Variants, Error> {
     let kind = previous.primary().kind.clone();
     if kind != "path_entry" {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
+        return Err(xargs_form(
+            session,
             span,
-            &[("command", "xargs")],
+            "after a command whose result is not a list of paths",
         ));
     }
     if words.is_empty() {
@@ -1236,7 +1320,7 @@ pub(crate) fn apply_to_entries(
         return Ok(result);
     }
     let name = session.bind_let(pipeline(&previous.primary().stages));
-    let mut run = session.run_program(simple, words, None)?;
+    let mut run = session.run_program_in_place(simple, words)?;
     let reference = Expr::Spread {
         x: Box::new(Expr::Ref(Ref {
             name,

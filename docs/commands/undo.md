@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -72,6 +72,8 @@ difference is a change of a file after the session (kind `modified`, `deleted`
 or `created`) or a later operation of another session on the same file (kind
 `later_entry`).
 
+A preview and the plan of `undo id` list the hash of every file as it is on disk when the preview is made, so `hash_before` is the hash of the file now, not the hash recorded after the operation. With `on_conflict: restore` the preview lists in `warnings` the lines of later changes that the restore removes; with `force` it lists the later changes that the merge cannot separate and that would refuse the undo.
+
 Reports name the operation `op`, while the parameter that selects it is `id`.
 A call written `undo op: N` or `undo operation: N` is corrected to `undo id: N`
 (rule L06) and runs; the correction is listed in the result.
@@ -86,7 +88,8 @@ items. A difference changes nothing and consumes no operation number;
 | `on_conflict` | Behaviour |
 |---|---|
 | `report` | fails with `E_JOURNAL_CONFLICT` listing every difference; fails with `E_JOURNAL_PARTIAL` when an operation has items released for space |
-| `force` | undoes anyway; the current content of every item is kept in the new journal entry; differences are listed in `forced`; released items are skipped as with `partial` |
+| `force` | undoes anyway; the current content of every item is kept in the new journal entry; differences are listed in `forced`; released items are skipped as with `partial`. A text file that changed after the operation gets only the changes of the operation undone: the lines the operation changed return to their previous text and every later change stays (three-way merge of the content before the operation, the content after it and the content now). When a later change touches a line the operation changed, or the file is binary or its content after the operation was not kept (files over 64 KiB and entries written before 0.1.5), the undo fails with `E_JOURNAL_CONFLICT`, lists the lines in `overlaps` and changes nothing |
+| `restore` | as `force`, but restores the whole file to its state before the operation, so the later changes of the file are removed; the plan and the preview warn with `restores the whole file; removes later changes: N lines` |
 | `include_later` | also undoes, latest first, the later operations that changed the same items, and the later operations of those, until no later change remains; fails with `E_JOURNAL_EXPIRED` when one of them expired; with `to` it behaves as `report`, since a range is already undone latest first |
 | `partial` | undoes the remaining items of operations with items released for space and lists the released items in `unavailable`; differences are reported as with `report` |
 | `abort` | fails with `E_JOURNAL_CONFLICT` reporting only the number of differences, or with `E_JOURNAL_PARTIAL` |
@@ -110,7 +113,7 @@ cancels it, and neither is undone; a `redo` of such an undo is undone.
 | `since` | `int \| instant \| text` | none | Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file. |
 | `paths` | `list<path>` | none | Undo only the changes of these paths within the operation. |
 | `all_sessions` | `bool` | `false` | Include operations of other sessions; only with to. |
-| `on_conflict` | `enum(report\|force\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files. |
+| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files. |
 
 ## Input and output
 
@@ -190,7 +193,7 @@ undo session: true preview: true
 | `E_INVALID_VALUE` | the arguments mix forms: more than one of `id`, `to`, `file` and `session`, `since` as a time without `file`, `paths` without `id`, an empty `paths`, or `all_sessions` without `to`; or the call of a session form has no session | use one form of the synopsis and set the request option `session` |
 | `E_NOT_FOUND` | `since` names a mark that the session does not have | list the marks with `session.mark` |
 | `E_JOURNAL_EXPIRED` | an operation of the selection expired; nothing changed; `expired` lists them | select later operations |
-| `E_JOURNAL_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference | use one of the programs in `fix`, or `on_conflict: force` or `include_later` |
+| `E_JOURNAL_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference. With `on_conflict: force`, `overlaps` lists the files with later changes that touch the changes of the operation (the lines of the current file in `lines`) or that cannot be merged (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | use one of the programs in `fix`, or `on_conflict: force`, `restore` or `include_later` |
 | `E_JOURNAL_PARTIAL` | items of the operation were released for space; nothing changed | `on_conflict: partial` |
 | `E_JOURNAL_CORRUPT` | an operation failed its integrity check; its data is kept for salvage | `nurt journal salvage` |
 | `E_UNSUPPORTED` | an item cannot be restored by the journal (a rename across volumes or over an existing entry); nothing changed | restore the item from the data listed by `history N details: true`, or undo the other items with `paths` |

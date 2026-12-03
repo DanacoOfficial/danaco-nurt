@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents write. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -37,7 +37,11 @@ existing one is replaced, and the result carries the warning
 previous content is kept in the journal as with `overwrite`. `create` fails
 with `E_EXISTS` when the file exists; `overwrite` replaces the content;
 `append` adds the text at the end; `prepend` adds it at the start. Every mode
-creates a missing file.
+creates a missing file. `append` adds the text as it is, without a separator: when
+the last line of the file has no line ending, the first line of the text joins
+it (`a\nb` and `c\n` give `a\nbc\n`; `ensure_newline` ends the text with a line
+ending), and the report counts that line as changed (`lines +1 −1`), not as
+a new one.
 
 A new file is UTF-8 without a byte order mark, with the line endings of the
 configuration key `text.new_file_line_ending` (`lf` by default). An existing

@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -44,7 +44,7 @@ use nurt_plan::{
 };
 use serde_json::json;
 
-use super::{Execution, FunctionDef, RunState};
+use super::{Execution, FunctionDef, Nested, RunState};
 use crate::effect::target_text;
 use crate::flow::{at_step, internal};
 use crate::outcome::{ConstructOutcome, EffectReport, OperationOutcome, Outcome, ResultData};
@@ -107,6 +107,7 @@ impl<'e> Execution<'e> {
             }
             _ => {}
         }
+        let _nested = Nested::enter(&self.nesting);
         let verify = match &plan.shape {
             ConstructShape::Steps {
                 verify: Some(verify),
@@ -676,6 +677,7 @@ impl<'e> Execution<'e> {
         let mut count: u64 = 0;
         let mut ended = Control::Next;
         let mut gathered: Vec<Record> = Vec::new();
+        let mut values: Vec<Value> = Vec::new();
         for item in items {
             self.checkpoint()?;
             count += 1;
@@ -687,7 +689,7 @@ impl<'e> Execution<'e> {
             self.binding.restore_scope(outer, Some(name));
             let control = control?;
             if gather {
-                self.gather_records(&mut gathered);
+                self.gather_results(&mut gathered, &mut values);
             }
             match control {
                 Control::Break => break,
@@ -698,8 +700,17 @@ impl<'e> Execution<'e> {
                 Control::Next | Control::Continue => {}
             }
         }
+        // A loop that only reads returns the results of all its iterations;
+        // a loop that changes returns the result of the last one.
         if !gathered.is_empty() {
             self.with_state(|state| state.last.records = gathered);
+        } else if !values.is_empty() {
+            self.with_state(|state| {
+                state.last = ResultData {
+                    value: Some(Value::List(values)),
+                    ..ResultData::default()
+                };
+            });
         }
         let mut part = ReportPart::done(self.at("each"), "loop");
         part.iterations = Some(count);
@@ -708,11 +719,21 @@ impl<'e> Execution<'e> {
         Ok(ended)
     }
 
-    /// Moves the records of the last pipeline into `into`, up to the limit of
+    /// Moves the result of the last pipeline into the results of the loop: a
+    /// value goes to `values`, the records go to `into`, up to the limit of
     /// records of a result.
-    fn gather_records(&self, into: &mut Vec<Record>) {
+    fn gather_results(&self, into: &mut Vec<Record>, values: &mut Vec<Value>) {
         let limit = usize::try_from(self.max_records()).unwrap_or(usize::MAX);
-        let produced = self.with_state(|state| std::mem::take(&mut state.last.records));
+        let (value, produced) = self.with_state(|state| {
+            (
+                state.last.value.take(),
+                std::mem::take(&mut state.last.records),
+            )
+        });
+        if let Some(value) = value {
+            values.push(value);
+            return;
+        }
         let room = limit.saturating_sub(into.len());
         into.extend(produced.into_iter().take(room));
     }
@@ -1073,6 +1094,7 @@ impl<'e> Execution<'e> {
     }
 
     fn run_statements(&self, body: &'e [PlanStatement]) -> Result<Control> {
+        let _nested = Nested::enter(&self.nesting);
         for (index, statement) in body.iter().enumerate() {
             self.checkpoint()?;
             self.trace_statement(statement);

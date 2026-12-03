@@ -184,6 +184,8 @@ A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -dele
 
 A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `git tag v1 "$(git rev-parse HEAD)"` is `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. The output is one word without the line breaks at its end, as in `"$(…)"`, and it is never split at spaces; an inner program that fails stops the outer one, where bash would continue with an empty word. The translator does not write this form yet.
 
+`grep -o P F | sort | uniq -c`, with `| sort -rn` and `| head -N` after it, counts the matches: it becomes `search /P/ "F" only_matching: true |> sort text |> group by: text`, then `|> sort count order: desc` and `|> first N`. `sort -n` without `-r` ends with `sort count`.
+
 A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one journal entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
 
 ```text
@@ -228,7 +230,7 @@ parameters.
 
 ## Conditions
 
-`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`. The translation has two effects, the program run and the change in the branch, so it runs as one `steps` block or as a script (`nurt script`); a call that holds only the program run reads its code with `exit_code` in a condition.
+`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `@r.exit_code == 0` after `let r = run …`, and the translation puts both in a `steps` block, because a `let` that binds a `run` is allowed only inside `steps { … }`; at the top level the same `let` is `E_ONE_EFFECT`.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi

@@ -960,6 +960,9 @@ impl<'a> Session<'a> {
                 (Some(previous), Some("tee")) if index == last => {
                     produce::tee(self, simple, previous)?
                 }
+                (Some(previous), Some("grep")) if previous.primary().kind == "response" => {
+                    produce::grep_response(self, simple, previous)?
+                }
                 (Some(previous), _) => {
                     let kind = previous.primary().kind.clone();
                     let stage = self.after_output(simple, &kind, &own)?;
@@ -1227,7 +1230,7 @@ impl<'a> Session<'a> {
                     &[("command", &name)],
                 ));
             }
-            None => self.run_program_with(simple, words, None, options)?,
+            None => self.run_program_with(simple, words, None, options, false)?,
         };
         self.apply_run_options(translated, options, simple.span)
     }
@@ -2651,7 +2654,18 @@ impl<'a> Session<'a> {
         words: &[Located<Word>],
         cwd: Option<String>,
     ) -> Result<Variants, Error> {
-        self.run_program_with(simple, words, cwd, &RunOptions::default())
+        self.run_program_with(simple, words, cwd, &RunOptions::default(), false)
+    }
+
+    /// The program of a command that receives the paths of entries, which
+    /// are given in full: without a `cd` in the line it runs where the call
+    /// runs, and the paths do not depend on that directory.
+    pub(crate) fn run_program_in_place(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+    ) -> Result<Variants, Error> {
+        self.run_program_with(simple, words, None, &RunOptions::default(), true)
     }
 
     /// Like [`Session::run_program`]; the options of the program (`env`,
@@ -2663,10 +2677,15 @@ impl<'a> Session<'a> {
         words: &[Located<Word>],
         cwd: Option<String>,
         options: &RunOptions,
+        in_place: bool,
     ) -> Result<Variants, Error> {
-        let bare = self.bare_programs.get();
-        let rule = if bare { PROGRAM_LINE_RULE } else { "B38" };
-        self.run_program_as(simple, words, cwd, options, bare, rule)
+        let program_line = self.bare_programs.get();
+        let rule = if program_line {
+            PROGRAM_LINE_RULE
+        } else {
+            "B38"
+        };
+        self.run_program_as(simple, words, cwd, options, program_line || in_place, rule)
     }
 
     /// Builds the `run` of the words as written. `bare` allows a program
@@ -2888,8 +2907,24 @@ impl<'a> Session<'a> {
             WordPart::Variable { name, .. } => Some(name.clone()),
             _ => None,
         });
+        let in_text = word.value.parts.len() > 1
+            && word.value.parts.iter().any(|part| {
+                matches!(
+                    part,
+                    WordPart::Substitution {
+                        arithmetic: false,
+                        ..
+                    }
+                )
+            });
         match variable {
             Some(name) => self.unknown_variable(&name, word.span, "variable_in_text"),
+            None if in_text => self.error(
+                ErrorCode::Uncorrectable,
+                "command_substitution_in_text",
+                word.span,
+                &[],
+            ),
             None => self.error(
                 ErrorCode::Uncorrectable,
                 "command_substitution",

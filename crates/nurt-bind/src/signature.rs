@@ -6,7 +6,7 @@
 // Responsibility:   Binding of one stage to its command signature.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of one stage to its command signature.
@@ -55,6 +55,9 @@ const MODE_PARAMETER: &str = "mode";
 /// parameter of a command that does not declare it.
 const CALL_LIMIT: &str = "limit";
 
+/// Option of the call that approves a change; a program cannot carry it.
+const CALL_APPROVE: &str = "approve";
+
 /// Parameter that holds the pattern of a search or a replacement.
 const PATTERN_PARAMETER: &str = "pattern";
 
@@ -69,11 +72,13 @@ const REGEX_MODE: &str = "regex";
 
 /// Options of the call (parameters of the request) that a program cannot
 /// carry as parameters of a command.
-const CALL_OPTIONS: [&str; 11] = [
+const CALL_OPTIONS: [&str; 19] = [
     "limit",
     "max_chars",
+    "budget_chars",
     "save_to",
     "cursor",
+    "fields",
     "format",
     "verbosity",
     "diff",
@@ -81,6 +86,12 @@ const CALL_OPTIONS: [&str; 11] = [
     "language",
     "base",
     "accept",
+    "approve",
+    "timeout",
+    "session",
+    "script",
+    "privilege",
+    "as_user",
 ];
 
 /// Largest length of a chain of parameters whose default is another
@@ -241,6 +252,8 @@ impl<'a> Binder<'a> {
         let stage = corrected.as_ref().unwrap_or(stage);
         let flagged = expand_flags(stage, spec);
         let stage = flagged.as_ref().unwrap_or(stage);
+        let ordered = path_first(stage, spec, form);
+        let stage = ordered.as_ref().unwrap_or(stage);
         let written = self.assign(stage, spec, form, &accepted)?;
         if let Some(form) = form
             && input.is_none()
@@ -657,19 +670,28 @@ impl<'a> Binder<'a> {
             // `with_call_option_fix`; the name of the option is added here.
             return error.detail("call_option", serde_json::Value::from(name));
         }
-        let mut refused = BindError::new(
-            ErrorCode::UnknownParam,
+        let message = if name == CALL_APPROVE {
+            format!(
+                "`approve` is an option of the call, not a parameter of `{}`; the approval is given by the call and never by the program text: the argument `approve: true` of the MCP tool or the API request, `--approve` in the command line, or `NURT_APPROVE=1` in the environment of the host",
+                spec.name
+            )
+        } else {
             format!(
                 "`{name}` is an option of the call, not a parameter of `{}`; give it to the call and remove it from the program",
                 spec.name
-            ),
-        )
-        .at(arg.span)
-        .found(name.to_owned())
-        .expected(&expected_names(&error))
-        .detail("call_option", serde_json::Value::from(name))
-        .help(spec.name.clone());
-        if let Some(program) = self.program_without_arg(arg.span) {
+            )
+        };
+        let mut refused = BindError::new(ErrorCode::UnknownParam, message)
+            .at(arg.span)
+            .found(name.to_owned())
+            .expected(&expected_names(&error))
+            .detail("call_option", serde_json::Value::from(name))
+            .help(spec.name.clone());
+        // A program without `approve` would only be refused again for the
+        // missing approval, so the approval gets no corrected program.
+        if name != CALL_APPROVE
+            && let Some(program) = self.program_without_arg(arg.span)
+        {
             refused = refused.fix(program);
         }
         refused
@@ -1304,9 +1326,94 @@ fn expand_flags(stage: &Stage, spec: &StageSpec) -> Option<Stage> {
     changed
 }
 
+/// Command whose source form also accepts the path as the first argument.
+const PATH_FIRST_COMMAND: &str = "query";
+
+/// Name of the source form of a command.
+const SOURCE_FORM: &str = "source";
+
+/// Reads `query "/srv/app/config.json" ".port"`, the path first as in the
+/// other commands, as `query ".port" path: "/srv/app/config.json"`. Only two
+/// text arguments in the source form are read this way, and only when the
+/// first looks like a path and the second does not, so every program written
+/// with the filter first keeps its meaning.
+fn path_first(stage: &Stage, spec: &StageSpec, form: Option<&FormSpec>) -> Option<Stage> {
+    if spec.name != PATH_FIRST_COMMAND || form.is_none_or(|form| form.name != SOURCE_FORM) {
+        return None;
+    }
+    let [first, second] = stage.args.as_slice() else {
+        return None;
+    };
+    let (None, Expr::Text { v: head, .. }, None, Expr::Text { v: tail, .. }) =
+        (&first.name, &first.value, &second.name, &second.value)
+    else {
+        return None;
+    };
+    if !looks_like_path(head) || looks_like_path(tail) {
+        return None;
+    }
+    let mut edited = stage.clone();
+    edited.args = vec![
+        Arg {
+            name: None,
+            value: second.value.clone(),
+            span: second.span,
+        },
+        Arg {
+            name: Some("path".to_owned()),
+            value: first.value.clone(),
+            span: first.span,
+        },
+    ];
+    Some(edited)
+}
+
+/// Whether a text is written like a path of a file: it starts with a root,
+/// `~/`, `./`, `../` or a drive letter, or holds a separator and nothing that
+/// a filter would hold.
+fn looks_like_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let drive = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'/' | b'\\');
+    let rooted = ["/", "~/", "./", "../", ".\\", "..\\"]
+        .iter()
+        .any(|prefix| text.starts_with(prefix));
+    let plain = text.contains(['/', '\\'])
+        && !text.contains(|c: char| c.is_whitespace() || "|[]{}()\"$=<>!,?".contains(c));
+    drive || rooted || plain
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_a_path_from_a_filter() {
+        for path in [
+            "/srv/app/config.json",
+            "~/config.toml",
+            "./p.json",
+            "../p.json",
+            "C:\\app\\p.json",
+            "C:/app/p.json",
+            "data/p.json",
+        ] {
+            assert!(looks_like_path(path), "{path}");
+        }
+        for filter in [
+            ".",
+            ".deps | length",
+            ".a.b",
+            "[.[] | objects] | length",
+            ".a / .b",
+            "keys",
+            "p.json",
+        ] {
+            assert!(!looks_like_path(filter), "{filter}");
+        }
+    }
 
     #[test]
     fn distributes_positional_arguments_around_a_repeated_parameter() {

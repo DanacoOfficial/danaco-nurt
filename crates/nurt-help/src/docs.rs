@@ -6,7 +6,7 @@
 // Responsibility:   Documentation pages of commands and guides.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Documentation pages of commands and guides.
@@ -24,6 +24,8 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+
+use nurt_contracts::envelope::Language;
 
 /// Info string of a fenced block that holds a program.
 const EXAMPLE_FENCE: &str = "nurt example";
@@ -162,6 +164,7 @@ pub struct Docs {
     pages: BTreeMap<String, CommandPage>,
     polish: BTreeMap<String, CommandPage>,
     guides: BTreeMap<String, Guide>,
+    polish_guides: BTreeMap<String, Guide>,
 }
 
 impl Docs {
@@ -179,7 +182,9 @@ impl Docs {
     /// Returns the first embedded file whose front matter or structure is
     /// invalid.
     pub fn embedded() -> Result<Self, DocsError> {
-        Self::from_sources(embedded::PAGES, embedded::GUIDES)?.with_polish_pages(embedded::PAGES_PL)
+        Self::from_sources(embedded::PAGES, embedded::GUIDES)?
+            .with_polish_pages(embedded::PAGES_PL)?
+            .with_polish_guides(embedded::GUIDES_PL)
     }
 
     /// Parses pages and guides given as `(file name, text)` pairs.
@@ -237,6 +242,44 @@ impl Docs {
             self.polish.insert(page.command.clone(), page);
         }
         Ok(self)
+    }
+
+    /// Adds the Polish translations of guides, given as `(file name, text)`
+    /// pairs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first file whose front matter or structure is invalid, or
+    /// that translates a guide whose translation another file gives already.
+    pub fn with_polish_guides(mut self, guides: &[(&str, &str)]) -> Result<Self, DocsError> {
+        for (source, text) in guides {
+            let guide = parse_guide(source, text)?;
+            if self.polish_guides.contains_key(&guide.name) {
+                return Err(error(
+                    source,
+                    format!("the guide `{}` has another translation already", guide.name),
+                ));
+            }
+            self.polish_guides.insert(guide.name.clone(), guide);
+        }
+        Ok(self)
+    }
+
+    /// Polish translation of a guide.
+    #[must_use]
+    pub fn polish_guide(&self, name: &str) -> Option<&Guide> {
+        self.polish_guides.get(name)
+    }
+
+    /// Guide in a language: the Polish translation for [`Language::Pl`] when
+    /// it exists, the original otherwise.
+    #[must_use]
+    pub fn guide_in(&self, name: &str, language: Language) -> Option<&Guide> {
+        if language == Language::Pl {
+            self.polish_guide(name).or_else(|| self.guide(name))
+        } else {
+            self.guide(name)
+        }
     }
 
     /// Page of a command.

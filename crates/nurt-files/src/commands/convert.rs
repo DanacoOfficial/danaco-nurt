@@ -6,7 +6,7 @@
 // Responsibility:   `convert`: explicit change of the encoding, the line endings or the byte order mark of text files.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `convert`: explicit change of the encoding, the line endings or the byte
@@ -1064,6 +1064,20 @@ mod tests {
         assert_eq!(
             test.fs().read_file(&abs("/data/a.txt")).unwrap(),
             b"\xef\xbb\xbfa\n"
+        );
+    }
+
+    #[test]
+    fn utf8_with_invalid_bytes_is_refused_and_not_encoded_a_second_time() {
+        let original: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";
+        let test = with_files(&[("/data/damaged.txt", original)]);
+        let given = args(&["/data/damaged.txt"], &[("encoding", text("utf-8"))]);
+        let error = run(&test, &given).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Encoding);
+        assert!(error.to_string().contains("`ff`"), "{error}");
+        assert_eq!(
+            test.fs().read_file(&abs("/data/damaged.txt")).unwrap(),
+            original
         );
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   The `query` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `query` stage.
@@ -30,7 +30,7 @@ use std::io::Read;
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result, Stage};
-use nurt_contracts::fs::AbsPath;
+use nurt_contracts::fs::{AbsPath, Etag};
 use nurt_contracts::keypath::{DocSelector, KeyPath, KeySegment};
 use nurt_contracts::record::Item;
 use nurt_contracts::services::DocFormatId;
@@ -184,7 +184,9 @@ pub(crate) struct Root {
 pub(crate) struct FileContent {
     /// The bytes.
     pub(crate) bytes: Vec<u8>,
-    /// Entity tag: the content hash in the form `sha256:<hex>`.
+    /// Entity tag of the file as read, with the hash of the bytes.
+    pub(crate) tag: Etag,
+    /// The tag in its text form, as `info` and `lines` give it.
     pub(crate) etag: String,
 }
 
@@ -442,7 +444,8 @@ fn read_file_at(ctx: &ExecCtx, abs: &AbsPath, path: &str) -> Result<FileContent>
     let fs = ctx.require_fs()?;
     let mut handle = fs.open_read(abs)?;
     let limit = ctx.limits().max_file_bytes_text;
-    let size = handle.meta()?.size;
+    let meta = handle.meta()?;
+    let size = meta.size;
     if size > limit {
         return Err(too_large(path, size, limit));
     }
@@ -464,9 +467,14 @@ fn read_file_at(ctx: &ExecCtx, abs: &AbsPath, path: &str) -> Result<FileContent>
             format!("{path} changed while it was read; run the command again"),
         ));
     }
+    let tag = Etag {
+        hash: Some(after),
+        ..meta.etag()
+    };
     Ok(FileContent {
         bytes,
-        etag: after.to_string(),
+        etag: tag.to_text(),
+        tag,
     })
 }
 

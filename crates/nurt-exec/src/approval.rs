@@ -6,7 +6,7 @@
 // Responsibility:   Approval of changes that reach the thresholds of a large change.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of changes that reach the thresholds of a large change.
@@ -52,75 +52,8 @@ const ZONE_APPROVAL: &str = "approval";
 /// they are not counted in the sum of the program.
 const OWN_CONFIRMATION: &[&str] = &["erase"];
 
-/// Name of the host variable that approves a large change for the call: `1`,
-/// `true` or `yes` approves, `0`, `false` or `no` does not.
-pub const APPROVAL_ENV: &str = "NURT_APPROVE";
-
-/// Whether a change that reaches the thresholds of a large change is applied.
-///
-/// A host sets it as an extension of the execution environment; without one,
-/// the variable [`APPROVAL_ENV`] decides, and without the variable the
-/// approval is required.
-///
-/// # Examples
-///
-/// ```
-/// use nurt_exec::ApprovalPolicy;
-///
-/// assert_eq!(ApprovalPolicy::default(), ApprovalPolicy::Required);
-/// assert_eq!(ApprovalPolicy::parse(" Yes "), Some(ApprovalPolicy::Granted));
-/// assert_eq!(ApprovalPolicy::parse("0"), Some(ApprovalPolicy::Required));
-/// assert_eq!(ApprovalPolicy::parse("maybe"), None);
-/// assert!(ApprovalPolicy::Granted.is_granted());
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub enum ApprovalPolicy {
-    /// A large change is not applied; the plan is returned.
-    #[default]
-    Required,
-    /// A large change is applied like any other.
-    Granted,
-}
-
-impl ApprovalPolicy {
-    /// Reads the value of the variable [`APPROVAL_ENV`]; `None` for a value
-    /// that is neither true nor false.
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
-        match text.trim().to_ascii_lowercase().as_str() {
-            "1" | "true" | "yes" => Some(Self::Granted),
-            "0" | "false" | "no" => Some(Self::Required),
-            _ => None,
-        }
-    }
-
-    /// Whether a large change is applied.
-    #[must_use]
-    pub fn is_granted(self) -> bool {
-        self == Self::Granted
-    }
-}
-
-/// Policy of the call: the extension of the execution context when the host
-/// set one, otherwise the request option `approve`, otherwise the variable
-/// [`APPROVAL_ENV`], and [`ApprovalPolicy::Required`] when none is set.
-fn policy_of(ctx: &ExecCtx) -> ApprovalPolicy {
-    if let Some(policy) = ctx.extensions().get::<ApprovalPolicy>() {
-        return *policy;
-    }
-    if let Some(approve) = ctx.options().approve {
-        return if approve {
-            ApprovalPolicy::Granted
-        } else {
-            ApprovalPolicy::Required
-        };
-    }
-    ctx.host()
-        .env_var(APPROVAL_ENV)
-        .and_then(|value| value.to_str().and_then(ApprovalPolicy::parse))
-        .unwrap_or_default()
-}
+use nurt_contracts::approval::policy_of;
+pub use nurt_contracts::approval::{APPROVAL_ENV, ApprovalPolicy};
 
 /// Size of an effect: the targets it reaches and the bytes it moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -280,7 +213,7 @@ fn refusal(
     Error::new(
         ErrorCode::ApprovalRequired,
         format!(
-            "`{command}` needs approval (zone: {zone}): {reason}; nothing was changed by this effect and its plan is shown; repeat the same program with approve: true (command line: --approve) to apply it",
+            "`{command}` needs approval (zone: {zone}): {reason}; nothing was changed by this effect and its plan is shown; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to apply it",
         ),
     )
     .with_problem("approval_required")

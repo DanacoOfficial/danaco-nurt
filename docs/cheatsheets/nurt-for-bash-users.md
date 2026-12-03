@@ -9,7 +9,7 @@ title: Nurt for bash users
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for bash users
 
@@ -30,7 +30,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B06 | `touch /home/user/app/a.txt` | `create "/home/user/app/a.txt" type: file on_exists: touch` | corrected automatically |
 | B07 | `chmod -R 755 /home/user/app/bin` | `attributes "/home/user/app/bin" mode: "755" recursive: true` | corrected automatically |
 | B09 | `ln -s /home/user/app/src /home/user/link` | `create "/home/user/link" type: link target: "/home/user/app/src"` | corrected automatically |
-| B13 | `ls -la /home/user/app` | `list "/home/user/app"` | corrected automatically |
+| B13 | `ls -la /home/user/app` | `list "/home/user/app" \|> select [mode, owner, group, size, modified, name]` | corrected automatically |
 | B14 | `find /home/user/app -name '*.go' -type f` | `find "/home/user/app" glob: "**/*.go" type: file` | corrected automatically |
 | B37 | `stat /home/user/app/a.txt` | `info "/home/user/app/a.txt"` | corrected automatically |
 
@@ -99,6 +99,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B32 | `curl -s https://example.com/health` | `http.request "https://example.com/health" follow_redirects: false` | corrected automatically |
+| B32c | `curl -s https://example.com/a \| grep foo` | `http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0` | corrected automatically: `find` keeps the paragraphs of the page that match, not single lines |
 | B32b | `wget -O /home/user/a.tar.gz https://example.com/a.tar.gz` | `http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"` | corrected automatically |
 
 ## Git
@@ -118,6 +119,9 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
+| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `each (lines "/home/user/app/files.txt") as line {     compress @line.text keep: false }` | corrected automatically: the loop is `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file \|` before it is an `each` over the lines, and the line is the field text |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | error without fix: Nurt 0.1.6 has no command that follows a file; run the program as a job and read it with `jobs` |
+| B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | error without fix: the result of a program is not substituted inside text; bind it with `let` and pass `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: the variable BUILD is not defined; assign it before (`BUILD=/home/user/app/build`) or write the directory |
 | B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | corrected automatically: `NAME=value` on its own line is a `let` with the lower-case name; `$DIR` is then `@dir`, in text `"{@dir}/src"` |

@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the coverage cases: every case is one test function, tied to the rows of the coverage table it exercises.
 // Dependencies:     Rows, Variant
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the coverage cases: every case is one test function, tied to
@@ -187,7 +187,7 @@ coverage_cases! {
     undo_to_sessions_is_undone_and_redone => Table(&[("undo", Some("to"))]), Plain, journal_rows::undo_to_sessions_is_undone_and_redone;
     undo_file_is_undone_and_redone => Table(&[("undo", Some("file"))]), Plain, journal_rows::undo_file_is_undone_and_redone;
     undo_paths_is_undone_and_redone => Table(&[("undo", Some("paths"))]), Plain, journal_rows::undo_paths_is_undone_and_redone;
-    undo_force_is_undone_and_redone => Table(&[("undo", Some("on_conflict"))]), Plain, journal_rows::undo_force_is_undone_and_redone;
+    undo_restore_is_undone_and_redone => Table(&[("undo", Some("on_conflict"))]), Plain, journal_rows::undo_restore_is_undone_and_redone;
     undo_include_later_is_undone_and_redone => Table(&[("undo", Some("on_conflict"))]), Plain, journal_rows::undo_include_later_is_undone_and_redone;
     undo_partial_is_undone_and_redone => Table(&[("undo", Some("partial"))]), Plain, journal_rows::undo_partial_is_undone_and_redone;
     redo_is_undone_and_redone => Table(&[("redo", None)]), Plain, journal_rows::redo_is_undone_and_redone;

@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session
@@ -57,7 +57,10 @@ The parameters apply together and add to the state, so
 `session env: {"A": "1"}` followed by `session env: {"B": "2"}` keeps both
 variables. `reset: true` forgets the state first. A directory given in `base`
 or `venv` must exist; a relative one is taken against the call parameter
-`base`. Without parameters the command shows the state and changes nothing.
+`base`. Without parameters the command shows the state and changes nothing;
+with parameters it changes the settings of the session, which are kept outside
+the journal. The text view writes `base` and `venv` in full, also when `base`
+is the base directory of the call.
 
 The result is one record with the session, `base`, `venv`, `env_keys` (the
 names of the variables; a name with a leading `-` is a variable that is
@@ -104,6 +107,7 @@ without a session fails with `E_MISSING_PARAM`.
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| Reversibility conditions | With parameters it changes the settings of the session in the state directory, outside the journal; reset: true or new values restore them. |
 
 ## Examples
 

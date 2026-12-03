@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the record stages on streams built in the tests.
 // Dependencies:     harness, nurt_catalog, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the record stages on streams built in the tests.
@@ -819,8 +819,9 @@ fn summarize_groups_skips_nulls_and_handles_empty_input() {
     assert_eq!(mixed[0].get("count"), Some(&Value::Int(2)));
     assert_eq!(mixed[0].get("sum"), Some(&Value::Number(3.0)));
     assert_eq!(mixed[0].get("average"), Some(&Value::Number(1.5)));
-    let not_numeric = records_of(&Summarize, &args_fields(&["n"]), numbers);
-    assert_eq!(not_numeric[0].get("sum"), Some(&Value::Null));
+    let mixed_families = error_of(&Summarize, &args_fields(&["n"]), numbers);
+    assert_eq!(code(&mixed_families), ErrorCode::Type);
+    assert_eq!(mixed_families.actual, Some(serde_json::json!("duration")));
     let empty = records_of(&Summarize, &args_fields(&["n"]), Vec::new());
     assert_eq!(empty[0].get("count"), Some(&Value::Int(0)));
     assert_eq!(empty[0].get("average"), Some(&Value::Null));
@@ -834,6 +835,69 @@ fn summarize_groups_skips_nulls_and_handles_empty_input() {
 
 fn args_fields(names: &[&str]) -> BoundArgs {
     args("summarize", &[("fields", fields(names))])
+}
+
+fn texts_of(values: &[&str]) -> Vec<Record> {
+    values
+        .iter()
+        .map(|value| Record::new(RecordKind::Map).with("n", Value::from(*value)))
+        .collect()
+}
+
+#[test]
+fn summarize_refuses_numbers_written_as_text_and_offers_the_conversion() {
+    for values in [&["10", "3"][..], &["2.5", " -1 ", "1e3"][..]] {
+        let error = error_of(&Summarize, &args_fields(&["n"]), texts_of(values));
+        assert_eq!(code(&error), ErrorCode::Type, "{values:?}");
+        assert_eq!(error.fix, ["select n: int(n)"], "{values:?}");
+    }
+    let by = args(
+        "summarize",
+        &[("fields", fields(&["n"])), ("by", expr(field("n")))],
+    );
+    assert_eq!(
+        code(&error_of(&Summarize, &by, texts_of(&["10", "3"]))),
+        ErrorCode::Type
+    );
+}
+
+#[test]
+fn summarize_keeps_text_statistics_for_text_that_is_not_all_numbers() {
+    let summary = records_of(
+        &Summarize,
+        &args_fields(&["n"]),
+        texts_of(&["10", "3", "abc"]),
+    );
+    assert_eq!(summary[0].get("count"), Some(&Value::Int(3)));
+    assert_eq!(summary[0].get("sum"), Some(&Value::Null));
+    assert_eq!(summary[0].get("min"), Some(&Value::from("10")));
+    assert_eq!(summary[0].get("max"), Some(&Value::from("abc")));
+    let summary = records_of(
+        &Summarize,
+        &args_fields(&["n"]),
+        texts_of(&["10.1.2", "v2"]),
+    );
+    assert_eq!(summary[0].get("count"), Some(&Value::Int(2)));
+}
+
+#[test]
+fn summarize_refuses_min_and_max_over_values_of_different_type_families() {
+    let records = vec![
+        Record::new(RecordKind::Map).with("n", Value::Int(10)),
+        Record::new(RecordKind::Map).with("n", Value::from("3")),
+    ];
+    let error = error_of(&Summarize, &args_fields(&["n"]), records);
+    assert_eq!(code(&error), ErrorCode::Type);
+    assert_eq!(error.expected, Some(serde_json::json!(["int"])));
+    assert_eq!(error.actual, Some(serde_json::json!("text")));
+    let sized = vec![
+        Record::new(RecordKind::Map).with("n", Value::Size(Size::from_bytes(5))),
+        Record::new(RecordKind::Map).with("n", Value::Int(5)),
+    ];
+    assert_eq!(
+        code(&error_of(&Summarize, &args_fields(&["n"]), sized)),
+        ErrorCode::Type
+    );
 }
 
 #[test]
@@ -1119,6 +1183,52 @@ fn select_reads_inside_a_field_and_names_the_column_by_its_last_segment() {
     let selected = records_of(&Select, &args, vec![record]);
     assert_eq!(selected[0].kind, RecordKind::Map);
     assert_eq!(selected[0].get("owner"), Some(&Value::from("ada")));
+}
+
+#[test]
+fn select_keeps_a_named_field_as_null_when_a_record_lacks_it() {
+    let with_value = Record::new(RecordKind::Process)
+        .with("pid", Value::Int(1))
+        .with("cpu", Value::Number(2.5));
+    let without_value = Record::new(RecordKind::Process).with("pid", Value::Int(2));
+    let args = args("select", &[("fields", fields(&["pid", "cpu"]))]);
+    let selected = records_of(&Select, &args, vec![with_value, without_value]);
+    assert_eq!(selected[0].get("cpu"), Some(&Value::Number(2.5)));
+    assert_eq!(selected[1].get("cpu"), Some(&Value::Null));
+    assert_eq!(
+        selected[1].field_names().collect::<Vec<_>>(),
+        ["pid", "cpu"]
+    );
+}
+
+#[test]
+fn select_refuses_a_named_field_that_a_record_of_another_kind_lacks() {
+    let process = Record::new(RecordKind::Process)
+        .with("pid", Value::Int(1))
+        .with("cpu", Value::Number(2.5));
+    let other = Record::new(RecordKind::Map).with("pid", Value::Int(2));
+    let args = args("select", &[("fields", fields(&["pid", "cpu"]))]);
+    let error = error_of(&Select, &args, vec![process, other]);
+    assert_eq!(error.code(), ErrorCode::UnknownField);
+}
+
+#[test]
+fn a_subtraction_of_fields_proposes_the_quoted_field_name() {
+    let hyphenated = BoundExpr::Bin {
+        op: BinOp::Sub,
+        l: Box::new(BoundExpr::Field {
+            name: "content".to_owned(),
+            of: Some(Box::new(field("headers"))),
+        }),
+        r: Box::new(field("type")),
+    };
+    let args = args("select", &[("fields", expr(hyphenated))]);
+    let error = error_of(&Select, &args, files());
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.fix.first().map(String::as_str),
+        Some("select headers.\"content-type\"")
+    );
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the symbol index.
 // Dependencies:     nurt_contracts, nurt_testkit, u11_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the symbol index: refresh by size and modification time,
@@ -295,7 +295,12 @@ fn content_hash_equals_the_file_system_digest() {
     );
     let (index, _) = index(&ctx);
     let indexed = index.files().iter().find(|file| file.path == path).unwrap();
-    assert_eq!(indexed.etag, source.etag.to_string());
+    assert_eq!(indexed.etag, source.entity_tag());
+    assert!(
+        indexed.etag.ends_with(&format!("-{}", source.etag)),
+        "{}",
+        indexed.etag
+    );
 }
 
 #[test]

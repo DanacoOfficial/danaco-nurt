@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -1086,6 +1086,260 @@ their own version numbers, described in the specification.
   Nurt that replace it and has no `fix` that runs `bash -c`. The parameter
   `shell` of `run` stays as a mode of compatibility only; the documentation
   of `run`, of the bash and PowerShell guides and of `nurt migrate` is updated.
+
+## [0.1.6] - 2026-12-03
+
+### Fixed
+
+- `select` yields `null` for a named field that an earlier record lacks only
+  when the record is of the same kind as the one that had the field; a record of
+  another kind without the field fails with `E_UNKNOWN_FIELD`, so a commit field
+  selected from the stream of `git.show` still offers `hunks: false`.
+- `help` with `language: pl` answers guides, error codes and searches in
+  Polish (the Polish guide translations, new Polish meanings and fixes of all
+  error codes, Polish summaries in search results) instead of an English text
+  after the notice that the topic is available in English only; the notice is
+  removed and a JSON answer names its language in every document.
+- A link to a protected path (`/`, a system directory or a home directory) and
+  a path through such a link are refused by `remove`, `erase`, `move`,
+  `rename` and `copy` like the protected path itself: the check also compares
+  the real path of an existing entry.
+- `exists` works in every expression, as `evaluate`, `filter`, `select` and
+  `let` evaluate it, and not only in the condition of `when` and `while`; it
+  asks the file system of the execution.
+- The error for a text that is not closed names the cause when a raw text
+  `r#"…"#` ended early at a `"#` in its content, and advises more `#`
+  (`r##"…"##`); the error for an unclosed raw text names its closing
+  delimiter.
+- `archive.list` shows the path of every member as the archive stores it, also
+  when all members lie under one directory, instead of a path shortened under
+  an `under` line.
+- `session` shows `base` and `venv` as the stored directories, not as `.` when
+  `base` is the base directory of the call, and the help of `session` no
+  longer says that it only reads.
+- `git.review` finds an AWS secret access key (`aws_secret_access_key`,
+  `AWS_SECRET_ACCESS_KEY`, `SecretAccessKey`; 40 characters) and an AWS
+  session token, in the forms of `~/.aws/credentials`, `.env`, JSON and YAML.
+- `http.request` and `http.download` need an approval to connect to a local
+  address (loopback, private, link-local, unique local), judged by the address
+  the client connects to, after name resolution and on every redirect.
+- The correction of bash habits translates, or names the exact replacement
+  for, six habits that ended in a message without a form: `export NAME=value`
+  alone in the line is `session env: {NAME: "value"}`; `while read NAME; do …;
+  done < file` and `cmd | while read NAME; do …; done` are `each (lines
+  "file") as name { … }` with the line as `@name.text`, and a loop without a
+  translatable input names that form; `$(…)` inside text names the form
+  `let name = <pipeline>` and `@name`, as the language has no interpolation;
+  `tail -f` says that Nurt 0.1.5 has no command that follows a file and gives
+  `run ["tail", "-f", …] background: true` read with `jobs`; `curl URL | grep
+  PATTERN` is `http.request "URL" find: /PATTERN/ find_context: 0` (the
+  statement was read as Nurt because the address had no quotes); and `--` ends
+  the options of `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat` instead of
+  failing with `` `-` cannot directly follow `-` ``.
+- `if_match` of `write`, `replace`, `insert`, `edit`, `patch`, `set`,
+  `code.edit` and the notebook commands accepts the etag exactly as `info`,
+  `lines`, `read` and the reports give it (`<size>-<modified>-<volume>-<id
+  low>-<id high>`, optionally followed by `-sha256:<hex>`) and the content
+  hash `sha256:<hex>`; `set` and `code.edit` rejected the first form. A tag
+  without a hash is compared with the current state of the file as it was
+  issued.
+- `E_STALE` reports the current etag in the form of the `if_match` that was
+  given, and its `fix` is the program with the new etag instead of the same
+  failing program.
+- The etag of the records of `query`, `symbols`, `outline`, `definition`,
+  `references` and `code.read` has one form, the tag with the content hash,
+  as `info` and `lines` give it; it was the bare `sha256:<hex>` for part of
+  them. `if_match` still accepts the earlier forms.
+- The text table of `search` shows the column `text`, as the documentation
+  states, instead of `line`.
+- `analyze.check` and `analyze.format` no longer report a clean result for a
+  project whose tools were not found: when no tool of a language of the project
+  is found, both fail with `E_EXTERNAL_MISSING` and the message
+  `no tool found for <language>`, which names the programs searched for, instead
+  of `0 errors · 0 warnings` or `nothing matched`. The tools are searched for on
+  the `PATH` of the process and then in `$GOBIN`, `$GOROOT/bin`, `$GOPATH/bin`,
+  `$CARGO_HOME/bin` and `go/bin`, `.cargo/bin` and `.local/bin` of the home
+  directory; Python tools are also searched for in `.venv/bin` and `venv/bin` of
+  the project. The `duration` of an analysis is the time of the whole command,
+  not of its last step, and the programs that only read the project are no
+  longer watched for changes, which scanned the whole project directory around
+  every run.
+- A program with a `select` stage shows every field it names in the text view; `processes |> select pid, name, cpu` no longer drops `cpu`, and the process table lists `cpu` by default. A named field that an earlier record had and a later one lacks is `null` instead of an error.
+- A field whose name has a hyphen is written `headers."content-type"` (grammar `postfix`); an error of a subtraction of fields proposes it in `fix`. `a-b` stays a subtraction.
+- `help` has topics for the constructs `when`, `each`, `repeat`, `while`, `steps`, `define` and `params`.
+- `ls -l` and `ls -la` translate to a listing that selects `mode`, `owner`, `group`, `size`, `modified` and `name`; `list` adds `owner` and `group` when a later stage names them.
+- Detection of the encoding no longer reads UTF-8 text with a few invalid
+  bytes as `iso-8859-2` or another single-byte encoding. Content with a valid
+  multi-byte UTF-8 sequence and invalid bytes is UTF-8, so `replace` and the
+  other commands that change text fail with `E_ENCODING` at the first invalid
+  byte and leave the file untouched, `convert encoding: "utf-8"` no longer
+  encodes its valid characters a second time, and a file is never written in
+  two encodings.
+- Protected paths (critical): `remove`, `erase`, `move`, `rename` and `copy`
+  refuse the root of a file system, the home directory of every
+  account, the system directories (`/etc`, `/usr`, `/var`, `C:\Windows`, and the
+  others listed in the page "Effect report"), the state directory and the
+  journal directories with `E_INVALID_VALUE`, with `approve` and with
+  `privilege: elevated`. The refusal has no `fix`, so a `fix` never repeats the
+  call with `privilege: elevated` for such a path or for a directory tree that
+  cannot be read. The shell commands `rm -rf /`, `rm -rf /*`, `rm -rf ~`,
+  `rm -rf $HOME`, `rm -rf /etc` and `sudo rm -rf /` end with the same error
+  instead of a translation to `remove`.
+- `==` and `!=` between values of different type families are `E_TYPE`, like
+  `<` and `>`, instead of a silent `false` and `true`: `size == 0`,
+  `size != 0`, `1mb == 1000000` and `1h == 3600` no longer match or miss
+  everything. A number is never converted to a `size` or a `duration`; the
+  error names the literal with a unit (`size == 0b`). `null` keeps its rule.
+- `summarize` refuses values of different type families in one field and a
+  field of numbers written as text (as `parse` gives them) with `E_TYPE`,
+  instead of `null` for `sum` and `average` and a comparison of texts for
+  `min` and `max`. The new functions `int` and `number` convert such text:
+  `select n: int(n) |> summarize n`.
+- Integer arithmetic stays within ±(2^53 - 1), the range of an integer
+  literal: a result outside it is `E_INVALID_VALUE` with the problem
+  `overflow`, not an `int` that no literal can write.
+- The plan of `remove` and `move` checks that the directories it changes can
+  be written and fails with `E_PERMISSION` and the problem
+  `parent_not_writable`, as the plan of `write` does, so that a preview does
+  not announce a change the apply step refuses.
+- The summary line of a shortened `read` counts the lines of the file; it no
+  longer counts the header line of the result as one of them.
+- `code.rename` in a pipeline renames a symbol once, however many input
+  records name it, and `code.symbols` finds the language server of a project
+  directory by its project file instead of reporting that no server is known.
+- Language servers stop when their project root no longer exists, in addition
+  to the idle time and the end of the Nurt process.
+- A `run` that other stages depend on is no longer moved to the background
+  after the default `wait`: a `run` in `steps`, `each`, `when`, `repeat`,
+  `while` or a function, the check of `verify`, and a `run` followed by a stage
+  of its pipeline or by another statement are waited for until the program
+  ends. The next step no longer starts before the run ends and a check longer
+  than `wait` no longer rolls the change back with `E_ROLLED_BACK`.
+- The time limit of the call (`timeout`) ends the processes of a waited `run`
+  with `E_TIMEOUT` before `steps` rolls its changes back, so no process
+  changes files after the rollback.
+- The files a `run` changes inside `steps` are recorded in the journal entry
+  of `steps`, so one `undo` restores them, and no empty `run` entry follows.
+- `each` that only reads returns the records of all its iterations, not
+  only those of the last one.
+- The header of a loop that changes files counts every path once, with
+  its size before the first change and after the last one.
+- A here-document written to a file (`cat > FILE <<'EOF' … EOF`, `<<EOF`,
+  `<<-EOF`, `cat >> FILE`) is translated to `write` as the bash-migration guide
+  states; its lines no longer reach the parser as separate statements, which
+  answered `E_SYNTAX`. An unquoted delimiter whose text expands `$` is refused
+  with the advice to quote the delimiter.
+- `find … | xargs CMD` and `xargs -0 CMD` are translated to a named result and
+  a `run` with `...@name.path` without a working directory, because the paths
+  are given in full; a form without a translation names that form, and the
+  messages no longer advise `cd … &&`, which the language does not have.
+- `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
+  `accept: c1` and the command-line form run it; before, the block had no
+  reference and `accept` answered `E_EXPIRED_CANDIDATE`.
+- The time of the entries of the journal no longer runs ahead of the clock of
+  the system. The system clock of the engine gave its monotonic readings as
+  the time since the start of the process, and the journal compared them with
+  readings of other processes of the same boot, so a long-running process such
+  as `nurt serve` moved the time of its entries forward by its own age
+  whenever another process had written to the journal in between. The readings
+  now count from the boot of the computer.
+- `undo` and `redo` show the difference of the content they restore: every
+  restored text file carries its hunks and the numbers of added and removed
+  lines, and a binary or a large file carries the flag `binary` or
+  `too_large_to_compare`. A file that an undo brings back after a removal is
+  reported as `create`, not as `modify`.
+- The tests of the engine no longer depend on the place of the target directory
+  of the build: a test that writes in a temporary directory declares it as its
+  project, so that the zone rule for the home directory outside the project does
+  not turn the effect into `E_APPROVAL_REQUIRED` when the target directory lies
+  under the home directory, as on the CI runners. The test of the stop of the
+  space service and the test of the protected targets of `erase` use the journal
+  directory name and the home directory of the host system. The helper of the
+  tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+- Security: an effect in a pipeline argument (for example `run` in the `check:`
+  of `verify`, or a write in the `from:` of `write`) no longer bypasses the
+  approval of the call. It was planned and applied without the rule of the zones
+  and without the thresholds of a large change, so a write in the home directory
+  outside the project, an external or an irreversible effect or elevated rights
+  ran without `E_APPROVAL_REQUIRED`, and its targets and bytes were not counted
+  in the sum of the program. Such an effect is now judged like the effect stage
+  of the main pipeline and counted in the same sum; without the approval it
+  stops with `E_APPROVAL_REQUIRED` and changes nothing.
+- The `bash-migration` guide and the bash translator no longer produce a
+  program the interpreter rejects: a command used as a condition is translated
+  to a `steps` block with `let r = run …` and `@r.exit_code`, because a `let`
+  that binds a `run` is allowed only inside `steps`. The `E_ONE_EFFECT` of
+  `let … = run …` now names that rule and proposes the `steps` block in `fix`.
+- A regular expression that names a line break (`\n` or `\r`, outside a
+  negated character class) now matches across lines in `search` and `replace`
+  without `multiline: true`, as a literal pattern that contains a line break
+  already did, instead of finding nothing.
+- `query` takes the path first and the filter second, as the other commands do
+  (`query "/srv/app/package.json" ".name"`); the filter-first form with
+  `path:` is unchanged.
+- `grep -o P F | sort | uniq -c`, with `| sort -rn` or `| sort -n` and
+  `| head -N` after it, is translated to `search … only_matching: true`, `sort
+  text`, `group by: text`, `sort count` and `first N`; `grep -o` now reports
+  every match of a line, as `grep -o` does.
+- A call option `save_to` that starts with an unexpanded variable or `~`, such
+  as `$TMPDIR/out.json`, is refused with `E_PATH_RELATIVE` and a message that
+  says variables are not expanded and any absolute path is accepted; `fix`
+  names a file in the temporary directory of the host.
+- The documentation of `environment` now says which environment the command
+  lists under `nurt serve`: that of the server process, not of the client. The
+  `nurt-rpc/1` protocol carries no client variables.
+- A `.git` directory (any name of `run.track_ignore`) created by a program run
+  with `run`, for example by `git init`, is recorded in the journal and `undo`
+  removes it. Changes below such a name that existed before the run are still
+  not recorded; the `ignored` note now says that `undo` does not revert them.
+- The refusal `E_APPROVAL_REQUIRED` and its help no longer suggest a form that
+  ends in `E_UNKNOWN_PARAM`: `approve: true` is an option of the call (the
+  argument `approve` of the MCP tool, the request field, `--approve` in the
+  command line), not a parameter written inside a program. A program that
+  carries `approve` is refused with `E_UNKNOWN_PARAM` that names these forms and
+  offers no program without it. The same error now names the remaining options
+  of the call (`fields`, `budget_chars`, `timeout`, `session`, `script`,
+  `privilege`, `as_user`, `approve`) when they are written as parameters.
+- `undo … on_conflict: force` no longer restores the whole file from the
+  snapshot and no longer deletes the later changes of other lines: in a text
+  file that changed after the operation it undoes only the changes of the
+  operation (a three-way merge of the content before, after and now). A later
+  change of the same lines, a binary file, a file over 64 KiB and an entry
+  written before this fix fail with `E_JOURNAL_CONFLICT` and the list of
+  overlapping lines in `overlaps`; the new value `on_conflict: restore`
+  restores the whole file and the plan warns with `restores the whole file;
+  removes later changes: N lines`. The plan and the preview of `undo id` show
+  the hash of the file as it is on disk instead of the hash recorded after the
+  operation.
+- `write … mode: append` to a file whose last line has no line ending reports
+  that line as changed (`lines +1 −1`) and not as a new one (`+1 −0`); the
+  append stays raw and documented as such.
+- `read` of a symbolic link to a missing target says that `path` is a symbolic
+  link to `target`, which does not exist, and no longer offers the link itself
+  as an accepted path.
+- `copy` and `move` refuse to put a directory inside itself also when the
+  destination is reached through a link to the directory, by comparing the
+  canonical paths, and report `E_INVALID_VALUE` in the plan instead of the
+  error of the operating system.
+- A program that the catalog marks as an external, irreversible effect
+  (`kill`, `pkill`, `killall`, `taskkill`, `Stop-Process`) needs an approval
+  like any other such command; the plan of `run` now announces the effect.
+- The corrections of `E_ASSERT` no longer raise `expect` to the number of
+  matches found, and `edit` no longer offers that fix; only a fix that
+  narrows the replacement is offered.
+- `cp a b` is translated like `cp -r a b`, with `preserve: false`.
+- A script that stops at an error names in that error the number of the
+  statements that did not run and the lines of the first five of them
+  (`skipped_statements`, `skipped_lines`).
+
+### Known issues
+
+- No macOS archive is published yet. The packages of the .NET and Java
+  bindings and the VS Code extension are not published; the wheels of the
+  Python binding are built as a workflow artifact and are not uploaded to a
+  package index.
+- No workflow runs the unit tests of the setup wizard for Windows. Only the
+  tests of its job seal run, on Linux, in the workflow `packaging.yml`.
 
 ## [0.1.5] - 2026-11-30
 
@@ -2524,7 +2778,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...main
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5
 [0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.1...v0.1.2

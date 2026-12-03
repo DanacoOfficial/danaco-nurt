@@ -9,7 +9,7 @@ title: Nurt dla użytkowników basha
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt dla użytkowników basha {#nurt-for-bash-users}
 
@@ -30,7 +30,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B06 | `touch /home/user/app/a.txt` | `create "/home/user/app/a.txt" type: file on_exists: touch` | poprawiane automatycznie |
 | B07 | `chmod -R 755 /home/user/app/bin` | `attributes "/home/user/app/bin" mode: "755" recursive: true` | poprawiane automatycznie |
 | B09 | `ln -s /home/user/app/src /home/user/link` | `create "/home/user/link" type: link target: "/home/user/app/src"` | poprawiane automatycznie |
-| B13 | `ls -la /home/user/app` | `list "/home/user/app"` | poprawiane automatycznie |
+| B13 | `ls -la /home/user/app` | `list "/home/user/app" \|> select [mode, owner, group, size, modified, name]` | poprawiane automatycznie |
 | B14 | `find /home/user/app -name '*.go' -type f` | `find "/home/user/app" glob: "**/*.go" type: file` | poprawiane automatycznie |
 | B37 | `stat /home/user/app/a.txt` | `info "/home/user/app/a.txt"` | poprawiane automatycznie |
 
@@ -99,6 +99,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B32 | `curl -s https://example.com/health` | `http.request "https://example.com/health" follow_redirects: false` | poprawiane automatycznie |
+| B32c | `curl -s https://example.com/a \| grep foo` | `http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0` | poprawiane automatycznie: `find` zachowuje akapity strony pasujące do wzorca, a nie pojedyncze wiersze |
 | B32b | `wget -O /home/user/a.tar.gz https://example.com/a.tar.gz` | `http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"` | poprawiane automatycznie |
 
 ## Git {#git}
@@ -118,6 +119,9 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
+| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `each (lines "/home/user/app/files.txt") as line {     compress @line.text keep: false }` | poprawiane automatycznie: pętla to `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`; pętla `read` z `done < plik` albo z `cat plik \|` przed nią jest pętlą `each` po wierszach, a wiersz jest polem text |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | błąd bez poprawki: Nurt 0.1.6 nie ma polecenia śledzącego plik; program należy uruchomić jako zadanie i odczytywać przez `jobs` |
+| B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | błąd bez poprawki: wynik programu nie jest podstawiany w tekście; należy zapisać go przez `let` i przekazać `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: zmienna BUILD nie jest zdefiniowana; należy ją wcześniej przypisać (`BUILD=/home/user/app/build`) albo zapisać katalog |
 | B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | poprawiane automatycznie: `NAME=value` w osobnym wierszu jest instrukcją `let` z nazwą małymi literami; `$DIR` staje się wtedy `@dir`, a w tekście `"{@dir}/src"` |
