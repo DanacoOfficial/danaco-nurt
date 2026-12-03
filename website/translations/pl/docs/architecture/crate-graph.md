@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Crate graph and visibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Graf skrzynek i widoczność {#crate-graph-and-visibility}
@@ -28,7 +28,7 @@ lub niższej warstwy, a graf jest acykliczny.
 |---|---|---|
 | kontrakt | `nurt-contracts` | typy, cechy i schematy wspólne dla każdej skrzynki; nie zależy od żadnej skrzynki przestrzeni roboczej |
 | fundament | `nurt-types`, `nurt-catalog` | wartości języka i rejestr poleceń |
-| baza | `nurt-fs`, `nurt-syntax`, `nurt-testkit` | warstwa systemu plików, składnia, wsparcie testów |
+| baza | `nurt-fs`, `nurt-syntax`, `nurt-testkit`, `nurt-interp-host` | warstwa systemu plików, składnia, wsparcie testów, wybór interpretera zgodności |
 | biblioteka | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | usługi wielokrotnego użytku |
 | komponent | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-tooldef` | polecenia, wiązanie, wykonanie, punkty rozszerzeń |
 | host | `nurt-core`, `nurt-service` | złożenie wszystkich komponentów: fasada silnika i usługa w tle |
@@ -40,7 +40,7 @@ contract     nurt-contracts
                  |
 foundation   nurt-types  nurt-catalog
                  |
-base         nurt-fs  nurt-syntax  nurt-testkit
+base         nurt-fs  nurt-syntax  nurt-testkit  nurt-interp-host
                  |
 library      journal space report plan correct text doc code proc git-transport syslog
              pdf-extract crashfs jaq-json
@@ -70,6 +70,7 @@ skrzynki wspólne:
 | `nurt-fs` | warstwa systemu plików każdej platformy |
 | `nurt-journal` | dziennik zmian |
 | `nurt-testkit` | wsparcie testów; może być także zależnością deweloperską dowolnej skrzynki warstwy bazowej lub wyższej |
+| `nurt-interp-host` | wybór interpretera zgodności i rekord uruchomienia, który otrzymuje każda skrzynka interpretera |
 
 Polecenia jednego obszaru nigdy nie wywołują bezpośrednio innego obszaru. Gdy polecenie potrzebuje
 usługi innego obszaru (na przykład dokumentów strukturalnych w poleceniu

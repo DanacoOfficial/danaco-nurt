@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Crate graph and visibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Crate graph and visibility
@@ -28,7 +28,7 @@ or a lower layer, and the graph is acyclic.
 |---|---|---|
 | contract | `nurt-contracts` | types, traits and schemas shared by every crate; depends on no workspace crate |
 | foundation | `nurt-types`, `nurt-catalog` | values of the language and the command registry |
-| base | `nurt-fs`, `nurt-syntax`, `nurt-testkit` | file system layer, syntax, test support |
+| base | `nurt-fs`, `nurt-syntax`, `nurt-testkit`, `nurt-interp-host` | file system layer, syntax, test support, selection of the compatibility interpreter |
 | library | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | reusable services |
 | component | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-tooldef` | commands, binding, execution, extension points |
 | host | `nurt-core`, `nurt-service` | composition of all components: the engine facade and the background service |
@@ -40,7 +40,7 @@ contract     nurt-contracts
                  |
 foundation   nurt-types  nurt-catalog
                  |
-base         nurt-fs  nurt-syntax  nurt-testkit
+base         nurt-fs  nurt-syntax  nurt-testkit  nurt-interp-host
                  |
 library      journal space report plan correct text doc code proc git-transport syslog
              pdf-extract crashfs jaq-json
@@ -70,6 +70,7 @@ shared crates:
 | `nurt-fs` | the file system layer of every platform |
 | `nurt-journal` | the journal of changes |
 | `nurt-testkit` | test support; may also be a development dependency of any crate of the base layer or above |
+| `nurt-interp-host` | the selection of the compatibility interpreter and the invocation record that every interpreter crate receives |
 
 Commands of one area never call another area directly. When a command needs
 a service of another area (for example structured documents in a test
