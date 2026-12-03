@@ -275,7 +275,8 @@ pub(crate) fn write_all_fd(fd: RawFd, data: &[u8]) -> io::Result<()> {
     let mut written = 0;
     while written < data.len() {
         // SAFETY: the pointer and the length describe the unwritten tail of `data`.
-        let count = unsafe { libc::write(fd, data[written..].as_ptr().cast(), data.len() - written) };
+        let count =
+            unsafe { libc::write(fd, data[written..].as_ptr().cast(), data.len() - written) };
         if count < 0 {
             let error = io::Error::last_os_error();
             if error.kind() == io::ErrorKind::Interrupted {
@@ -423,6 +424,44 @@ pub(crate) fn children_times() -> (f64, f64) {
     (seconds(usage.ru_utime), seconds(usage.ru_stime))
 }
 
+/// Returns the user and the system time in seconds that the process itself used.
+pub(crate) fn self_times() -> (f64, f64) {
+    // SAFETY: `rusage` is a plain structure of integers, for which all zero
+    // bytes are a valid value.
+    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: `usage` is a valid structure for the whole call.
+    let result = unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) };
+    if result != 0 {
+        return (0.0, 0.0);
+    }
+    let seconds = |time: libc::timeval| time.tv_sec as f64 + time.tv_usec as f64 / 1_000_000.0;
+    (seconds(usage.ru_utime), seconds(usage.ru_stime))
+}
+
+/// Waits until `fd` can be read or the time ends. A negative `milliseconds`
+/// waits without limit. Returns whether the descriptor is readable or at the
+/// end of the file.
+pub(crate) fn wait_readable(fd: RawFd, milliseconds: i32) -> bool {
+    let mut poll = libc::pollfd {
+        fd,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    loop {
+        // SAFETY: `poll` is a valid structure and the count is 1.
+        let result = unsafe { libc::poll(&mut poll, 1, milliseconds) };
+        if result > 0 {
+            return true;
+        }
+        if result == 0 {
+            return false;
+        }
+        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return false;
+        }
+    }
+}
+
 /// Raises the soft limit of the stack size to `bytes` when it is lower and the
 /// hard limit allows it, so that deep recursion of functions does not
 /// overflow the stack.
@@ -565,7 +604,7 @@ resource_table! {
 
 #[cfg(test)]
 mod tests {
-    use super::{signal_name, signal_number, status_of, ChildState};
+    use super::{ChildState, signal_name, signal_number, status_of};
 
     #[test]
     fn maps_signal_names_and_numbers() {

@@ -185,6 +185,9 @@ pub(crate) struct State {
     pub(crate) last_argument: String,
     /// `LINENO`
     pub(crate) line: u32,
+    /// Position inside the current argument for `getopts`; assigning `OPTIND`
+    /// resets it.
+    pub(crate) getopts_position: usize,
     /// Number of jobs for the prompt escape `\j`.
     pub(crate) job_count: usize,
     /// Number of the next history entry for the prompt escape `\!`.
@@ -230,6 +233,7 @@ impl State {
             shell_pid: pid,
             last_argument: String::new(),
             line: 0,
+            getopts_position: 0,
             job_count: 0,
             history_number: 1,
             command_number: 1,

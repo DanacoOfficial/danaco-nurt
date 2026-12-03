@@ -327,7 +327,12 @@ impl Shell {
             Ok(Fork::Child) => {
                 let _ = sys::dup2(to_child_read, 0);
                 let _ = sys::dup2(from_child_write, 1);
-                for fd in [to_child_read, to_child_write, from_child_read, from_child_write] {
+                for fd in [
+                    to_child_read,
+                    to_child_write,
+                    from_child_read,
+                    from_child_write,
+                ] {
                     sys::close(fd);
                 }
                 self.enter_subshell();
@@ -352,7 +357,12 @@ impl Shell {
                 Ok(0)
             }
             Err(error) => {
-                for fd in [to_child_read, to_child_write, from_child_read, from_child_write] {
+                for fd in [
+                    to_child_read,
+                    to_child_write,
+                    from_child_read,
+                    from_child_write,
+                ] {
                     sys::close(fd);
                 }
                 self.error(&format!("fork: {error}"));

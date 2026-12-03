@@ -97,7 +97,13 @@ impl Shell {
         }
     }
 
-    fn install(&mut self, target: RedirFd, default: RawFd, source: RawFd, undo: &mut Vec<Saved>) -> Flow<bool> {
+    fn install(
+        &mut self,
+        target: RedirFd,
+        default: RawFd,
+        source: RawFd,
+        undo: &mut Vec<Saved>,
+    ) -> Flow<bool> {
         match target {
             RedirFd::Variable(name) => {
                 let moved = match sys::dup_cloexec(source, VARIABLE_MINIMUM) {
@@ -139,7 +145,10 @@ impl Shell {
     }
 
     fn open_file(&mut self, path: &str, kind: &RedirKind) -> Result<RawFd, io::Error> {
-        if let Some(rest) = path.strip_prefix("/dev/tcp/").or_else(|| path.strip_prefix("/dev/udp/")) {
+        if let Some(rest) = path
+            .strip_prefix("/dev/tcp/")
+            .or_else(|| path.strip_prefix("/dev/udp/"))
+        {
             return connect_socket(rest, path.starts_with("/dev/tcp/"));
         }
         let mut options = OpenOptions::new();
@@ -150,7 +159,10 @@ impl Shell {
             RedirKind::Output(_) | RedirKind::OutputAndError(_) => {
                 options.write(true).create(true);
                 if self.state.options.noclobber && is_regular_file(path) {
-                    return Err(io::Error::new(io::ErrorKind::AlreadyExists, "cannot overwrite existing file"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::AlreadyExists,
+                        "cannot overwrite existing file",
+                    ));
                 }
                 options.truncate(true);
             }
@@ -200,7 +212,13 @@ impl Shell {
             }
             RedirKind::DupInput(word) | RedirKind::DupOutput(word) => {
                 let default = i32::from(matches!(redirect.kind, RedirKind::DupOutput(_)));
-                self.apply_dup(fd, default, word, matches!(redirect.kind, RedirKind::DupOutput(_)), undo)
+                self.apply_dup(
+                    fd,
+                    default,
+                    word,
+                    matches!(redirect.kind, RedirKind::DupOutput(_)),
+                    undo,
+                )
             }
             RedirKind::HereDoc(doc) => {
                 let body = doc.body.borrow().clone();
@@ -322,9 +340,14 @@ fn is_regular_file(path: &str) -> bool {
     std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
 }
 
-fn temporary_file(data: &[u8]) -> io::Result<RawFd> {
+/// Writes `data` to an anonymous file and returns a descriptor at its start.
+pub(crate) fn temporary_file(data: &[u8]) -> io::Result<RawFd> {
     let directory = std::env::temp_dir();
-    let name = format!("nurt-heredoc-{}-{}", std::process::id(), crate::runtime::unique_number());
+    let name = format!(
+        "nurt-heredoc-{}-{}",
+        std::process::id(),
+        crate::runtime::unique_number()
+    );
     let path = directory.join(name);
     let file = OpenOptions::new()
         .read(true)

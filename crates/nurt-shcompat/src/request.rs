@@ -82,6 +82,8 @@ pub struct Request {
     pub stdin: Option<Vec<u8>>,
     /// Initial options.
     pub options: ShellOptions,
+    /// The program that `execute` starts; the running executable when `None`.
+    pub executable: Option<PathBuf>,
 }
 
 impl Request {
@@ -98,6 +100,7 @@ impl Request {
             env: None,
             stdin: None,
             options: ShellOptions::default(),
+            executable: None,
         }
     }
 
@@ -114,6 +117,7 @@ impl Request {
             env: None,
             stdin: None,
             options: ShellOptions::default(),
+            executable: None,
         }
     }
 }

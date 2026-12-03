@@ -129,7 +129,9 @@ impl Jobs {
     pub(crate) fn find(&self, spec: &str) -> Option<usize> {
         let body = spec.strip_prefix('%').unwrap_or(spec);
         match body {
-            "" | "%" | "+" => self.current_id().or_else(|| self.list.last().map(|job| job.id)),
+            "" | "%" | "+" => self
+                .current_id()
+                .or_else(|| self.list.last().map(|job| job.id)),
             "-" => self.previous_id(),
             _ => {
                 if let Ok(number) = body.parse::<usize>() {
@@ -293,7 +295,10 @@ mod tests {
         let mut jobs = Jobs::new();
         jobs.add(300, vec![300], "vi".to_owned());
         jobs.record(300, ChildState::Stopped(20));
-        assert_eq!(jobs.get(1).map(|job| job.state), Some(JobState::Stopped(20)));
+        assert_eq!(
+            jobs.get(1).map(|job| job.state),
+            Some(JobState::Stopped(20))
+        );
         jobs.record(300, ChildState::Continued);
         assert_eq!(jobs.get(1).map(|job| job.state), Some(JobState::Running));
         jobs.record(300, ChildState::Signaled(9));

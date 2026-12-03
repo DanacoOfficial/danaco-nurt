@@ -20,6 +20,9 @@ use std::os::fd::RawFd;
 use std::rc::Rc;
 use std::time::Instant;
 
+pub(crate) use redirect::{os_message, temporary_file};
+pub(crate) use simple::{EvalAssign, EvalValue, Lookup};
+
 use super::shell::{Frame, Shell};
 use super::sys::{self, Disposition, Fork};
 use crate::ast::{AndOr, AndOrOp, Command, List, ListItem, Pipeline, Word, WordPart};
@@ -282,7 +285,11 @@ impl Shell {
             statuses.push(self.wait_foreground(*pid)?);
         }
         if let Some(id) = job {
-            if self.jobs.get(id).is_some_and(|j| matches!(j.state, super::jobs::JobState::Done(_))) {
+            if self
+                .jobs
+                .get(id)
+                .is_some_and(|j| matches!(j.state, super::jobs::JobState::Done(_)))
+            {
                 self.jobs.remove(id);
             }
         }
@@ -292,7 +299,12 @@ impl Shell {
         self.set_pipe_status(&statuses);
         let last = statuses.last().copied().unwrap_or(0);
         if self.state.options.pipefail {
-            Ok(statuses.iter().rev().copied().find(|s| *s != 0).unwrap_or(0))
+            Ok(statuses
+                .iter()
+                .rev()
+                .copied()
+                .find(|s| *s != 0)
+                .unwrap_or(0))
         } else {
             Ok(last)
         }
@@ -329,6 +341,8 @@ impl Shell {
             Command::Function(definition) => {
                 self.functions
                     .insert(definition.name.clone(), Rc::clone(&definition.body));
+                self.function_sources
+                    .insert(definition.name.clone(), definition.source.clone());
                 Ok(0)
             }
         }
@@ -342,7 +356,9 @@ impl Shell {
         args: Vec<String>,
     ) -> Flow<i32> {
         if self.nesting >= 1000 {
-            self.error(&format!("{name}: maximum function nesting level exceeded (1000)"));
+            self.error(&format!(
+                "{name}: maximum function nesting level exceeded (1000)"
+            ));
             return Err(Interrupt::Discard(1));
         }
         self.nesting += 1;
@@ -399,7 +415,11 @@ fn format_time(template: &str, real: f64, user: f64, system: f64) -> String {
             Some('S') => system,
             Some('P') => {
                 let total = user + system;
-                let percent = if real > 0.0 { total / real * 100.0 } else { 0.0 };
+                let percent = if real > 0.0 {
+                    total / real * 100.0
+                } else {
+                    0.0
+                };
                 out.push_str(&format!("{percent:.precision$}"));
                 continue;
             }
@@ -496,8 +516,14 @@ mod tests {
 
     #[test]
     fn expands_time_format_escapes() {
-        assert_eq!(format_time("%R %U %S", 1.0, 0.5, 0.25), "1.000 0.500 0.250\n");
-        assert_eq!(format_time("%2lR|%P|%%", 61.0, 0.0, 0.0), "1m1.00s|0.000|%\n");
+        assert_eq!(
+            format_time("%R %U %S", 1.0, 0.5, 0.25),
+            "1.000 0.500 0.250\n"
+        );
+        assert_eq!(
+            format_time("%2lR|%P|%%", 61.0, 0.0, 0.0),
+            "1m1.00s|0.000|%\n"
+        );
     }
 }
 

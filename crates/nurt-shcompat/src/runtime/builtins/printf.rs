@@ -151,11 +151,12 @@ fn pad(text: &[u8], spec: &Spec, numeric: bool) -> Vec<u8> {
             .iter()
             .take_while(|b| matches!(b, b'+' | b'-' | b' '))
             .count();
-        let prefix_length = if text[sign_length..].starts_with(b"0x") || text[sign_length..].starts_with(b"0X") {
-            2
-        } else {
-            0
-        };
+        let prefix_length =
+            if text[sign_length..].starts_with(b"0x") || text[sign_length..].starts_with(b"0X") {
+                2
+            } else {
+                0
+            };
         let split = sign_length + prefix_length;
         out.extend_from_slice(&text[..split]);
         out.extend(std::iter::repeat_n(b'0', fill));
@@ -172,8 +173,14 @@ fn pad(text: &[u8], spec: &Spec, numeric: bool) -> Vec<u8> {
 /// reported with the value that was read.
 fn parse_integer(argument: &str) -> (i128, Option<String>) {
     let trimmed = argument.trim();
-    if let Some(rest) = trimmed.strip_prefix('\'').or_else(|| trimmed.strip_prefix('"')) {
-        return (rest.chars().next().map_or(0, |c| i128::from(u32::from(c))), None);
+    if let Some(rest) = trimmed
+        .strip_prefix('\'')
+        .or_else(|| trimmed.strip_prefix('"'))
+    {
+        return (
+            rest.chars().next().map_or(0, |c| i128::from(u32::from(c))),
+            None,
+        );
     }
     if trimmed.is_empty() {
         return (0, None);
@@ -182,13 +189,14 @@ fn parse_integer(argument: &str) -> (i128, Option<String>) {
         Some(rest) => (true, rest),
         None => (false, trimmed.strip_prefix('+').unwrap_or(trimmed)),
     };
-    let (radix, digits) = if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
-        (16, hex)
-    } else if body.len() > 1 && body.starts_with('0') {
-        (8, &body[1..])
-    } else {
-        (10, body)
-    };
+    let (radix, digits) =
+        if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+            (16, hex)
+        } else if body.len() > 1 && body.starts_with('0') {
+            (8, &body[1..])
+        } else {
+            (10, body)
+        };
     let valid: String = digits.chars().take_while(|c| c.is_digit(radix)).collect();
     let value = i128::from_str_radix(&valid, radix).unwrap_or(0);
     let value = if negative { -value } else { value };
@@ -203,8 +211,14 @@ fn parse_integer(argument: &str) -> (i128, Option<String>) {
 
 fn parse_float(argument: &str) -> (f64, Option<String>) {
     let trimmed = argument.trim();
-    if let Some(rest) = trimmed.strip_prefix('\'').or_else(|| trimmed.strip_prefix('"')) {
-        return (rest.chars().next().map_or(0.0, |c| f64::from(u32::from(c))), None);
+    if let Some(rest) = trimmed
+        .strip_prefix('\'')
+        .or_else(|| trimmed.strip_prefix('"'))
+    {
+        return (
+            rest.chars().next().map_or(0.0, |c| f64::from(u32::from(c))),
+            None,
+        );
     }
     if trimmed.is_empty() {
         return (0.0, None);
@@ -231,7 +245,11 @@ fn format_exponent(value: f64, precision: usize, upper: bool) -> String {
     if let Some(index) = text.find('e') {
         let mantissa = text[..index].to_owned();
         let exponent: i32 = text[index + 1..].parse().unwrap_or(0);
-        text = format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
+        text = format!(
+            "{mantissa}e{}{:02}",
+            if exponent < 0 { '-' } else { '+' },
+            exponent.abs()
+        );
     }
     if upper { text.to_uppercase() } else { text }
 }
@@ -244,7 +262,11 @@ fn format_special(value: f64, upper: bool) -> String {
     } else {
         "inf"
     };
-    if upper { text.to_uppercase() } else { text.to_owned() }
+    if upper {
+        text.to_uppercase()
+    } else {
+        text.to_owned()
+    }
 }
 
 fn format_general(value: f64, precision: usize, upper: bool, alternate: bool) -> String {
@@ -253,16 +275,24 @@ fn format_general(value: f64, precision: usize, upper: bool, alternate: bool) ->
     }
     let precision = precision.max(1);
     if value == 0.0 {
-        return if alternate { format!("{:.*}", precision - 1, 0.0) } else { "0".to_owned() };
+        return if alternate {
+            format!("{:.*}", precision - 1, 0.0)
+        } else {
+            "0".to_owned()
+        };
     }
     let exponent = {
         let text = format!("{:.*e}", precision - 1, value);
-        text.split('e').nth(1).and_then(|e| e.parse::<i32>().ok()).unwrap_or(0)
+        text.split('e')
+            .nth(1)
+            .and_then(|e| e.parse::<i32>().ok())
+            .unwrap_or(0)
     };
     let mut text = if exponent < -4 || exponent >= i32::try_from(precision).unwrap_or(6) {
         format_exponent(value, precision - 1, upper)
     } else {
-        let decimals = usize::try_from(i32::try_from(precision).unwrap_or(6) - 1 - exponent).unwrap_or(0);
+        let decimals =
+            usize::try_from(i32::try_from(precision).unwrap_or(6) - 1 - exponent).unwrap_or(0);
         format!("{value:.decimals$}")
     };
     if !alternate {
@@ -271,7 +301,10 @@ fn format_general(value: f64, precision: usize, upper: bool, alternate: bool) ->
             None => (text.clone(), String::new()),
         };
         let trimmed = if mantissa.contains('.') {
-            mantissa.trim_end_matches('0').trim_end_matches('.').to_owned()
+            mantissa
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .to_owned()
         } else {
             mantissa
         };
@@ -289,7 +322,13 @@ fn quote_argument(argument: &str) -> String {
     }
     let mut out = String::new();
     for c in argument.chars() {
-        if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | ':' | '@' | '%' | '+' | ',' | '=' | '~' | '^') || !c.is_ascii() {
+        if c.is_ascii_alphanumeric()
+            || matches!(
+                c,
+                '_' | '-' | '.' | '/' | ':' | '@' | '%' | '+' | ',' | '=' | '~' | '^'
+            )
+            || !c.is_ascii()
+        {
             out.push(c);
         } else {
             out.push('\\');
@@ -409,11 +448,16 @@ fn format_once(
                 spec.precision = Some(precision);
             }
         }
-        while matches!(chars.get(pos), Some('h' | 'l' | 'L' | 'q' | 'j' | 'z' | 't')) {
+        while matches!(
+            chars.get(pos),
+            Some('h' | 'l' | 'L' | 'q' | 'j' | 'z' | 't')
+        ) {
             pos += 1;
         }
         let Some(&conversion) = chars.get(pos) else {
-            result.errors.push("`%': missing format character".to_owned());
+            result
+                .errors
+                .push("`%': missing format character".to_owned());
             result.status = 1;
             return true;
         };
@@ -443,7 +487,9 @@ fn format_once(
             }
             'q' => {
                 let argument = next_argument(args, index).unwrap_or("");
-                result.bytes.extend(pad(quote_argument(argument).as_bytes(), &spec, false));
+                result
+                    .bytes
+                    .extend(pad(quote_argument(argument).as_bytes(), &spec, false));
             }
             'd' | 'i' | 'u' | 'o' | 'x' | 'X' => {
                 let argument = next_argument(args, index).unwrap_or("");
@@ -452,7 +498,9 @@ fn format_once(
                     result.errors.push(message);
                     result.status = 1;
                 }
-                result.bytes.extend(format_integer(value, conversion, &spec));
+                result
+                    .bytes
+                    .extend(format_integer(value, conversion, &spec));
             }
             'f' | 'F' | 'e' | 'E' | 'g' | 'G' | 'a' | 'A' => {
                 let argument = next_argument(args, index).unwrap_or("");
@@ -480,7 +528,9 @@ fn format_once(
                 result.bytes.extend(pad(text.as_bytes(), &spec, false));
             }
             other => {
-                result.errors.push(format!("`{other}': invalid format character"));
+                result
+                    .errors
+                    .push(format!("`{other}': invalid format character"));
                 result.status = 1;
                 return true;
             }
@@ -577,7 +627,10 @@ mod tests {
     #[test]
     fn formats_strings_and_numbers() {
         assert_eq!(run("%s-%s\n", &["a", "b"]), "a-b\n");
-        assert_eq!(run("%5d|%-5d|%05d", &["42", "42", "42"]), "   42|42   |00042");
+        assert_eq!(
+            run("%5d|%-5d|%05d", &["42", "42", "42"]),
+            "   42|42   |00042"
+        );
         assert_eq!(run("%x %X %o %u", &["255", "255", "8", "7"]), "ff FF 10 7");
         assert_eq!(run("%+d % d", &["5", "5"]), "+5  5");
         assert_eq!(run("%.3s|%10.2s|", &["abcdef", "xyz"]), "abc|        xy|");
@@ -590,9 +643,15 @@ mod tests {
     #[test]
     fn formats_floating_point_numbers() {
         assert_eq!(run("%f", &["3.14159"]), "3.141590");
-        assert_eq!(run("%.2f|%8.3f|%-8.1f|", &["2.5", "2.5", "2.5"]), "2.50|   2.500|2.5     |");
+        assert_eq!(
+            run("%.2f|%8.3f|%-8.1f|", &["2.5", "2.5", "2.5"]),
+            "2.50|   2.500|2.5     |"
+        );
         assert_eq!(run("%e", &["1234.5"]), "1.234500e+03");
-        assert_eq!(run("%g %g %g", &["100000", "1000000", "0.0001"]), "100000 1e+06 0.0001");
+        assert_eq!(
+            run("%g %g %g", &["100000", "1000000", "0.0001"]),
+            "100000 1e+06 0.0001"
+        );
         assert_eq!(run("%G", &["0.00001234"]), "1.234E-05");
     }
 
@@ -625,7 +684,10 @@ mod tests {
         let args = vec!["abc".to_owned(), "12x".to_owned()];
         let formatted = format("%d %d", &args, &|_, _| String::new());
         assert_eq!(formatted.status, 1);
-        assert_eq!(formatted.errors, ["abc: invalid number", "12x: invalid number"]);
+        assert_eq!(
+            formatted.errors,
+            ["abc: invalid number", "12x: invalid number"]
+        );
         assert_eq!(String::from_utf8_lossy(&formatted.bytes), "0 12");
         let bad = format("%y", &[], &|_, _| String::new());
         assert_eq!(bad.status, 1);
@@ -634,9 +696,15 @@ mod tests {
 
     #[test]
     fn decodes_echo_escapes() {
-        assert_eq!(decode_backslashes("a\\nb", false), (b"a\nb".to_vec(), false));
+        assert_eq!(
+            decode_backslashes("a\\nb", false),
+            (b"a\nb".to_vec(), false)
+        );
         assert_eq!(decode_backslashes("a\\c b", false), (b"a".to_vec(), true));
-        assert_eq!(decode_backslashes("\\0101\\x41\\e", false), (vec![b'A', b'A', 0x1b], false));
+        assert_eq!(
+            decode_backslashes("\\0101\\x41\\e", false),
+            (vec![b'A', b'A', 0x1b], false)
+        );
         assert_eq!(decode_backslashes("\\q", false), (b"\\q".to_vec(), false));
     }
 }

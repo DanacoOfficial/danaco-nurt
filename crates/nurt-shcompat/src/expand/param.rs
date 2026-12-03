@@ -644,11 +644,7 @@ fn slice_bounds(len: usize, offset: i64, length: Option<i64>) -> Bounds {
 
 /// Writes the elements of an array assignment as the text `name=(...)` that
 /// the parser reads back as the same assignment.
-pub(super) fn encode_array(
-    name: &str,
-    append: bool,
-    pairs: &[(Option<String>, String)],
-) -> String {
+pub(super) fn encode_array(name: &str, append: bool, pairs: &[(Option<String>, String)]) -> String {
     let items: Vec<String> = pairs
         .iter()
         .map(|(key, value)| match key {

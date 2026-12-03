@@ -470,13 +470,17 @@ impl Parser {
     }
 
     fn finish_function(&mut self, name: String, line: u32) -> Result<Command, ParseError> {
+        self.skip_blanks();
+        let start = self.pos;
         let body = self.parse_command()?;
         if !matches!(body, Command::Compound(_)) {
             return Err(self.error("syntax error: function body must be a compound command"));
         }
+        let source: String = self.src[start..self.pos].iter().collect();
         Ok(Command::Function(FunctionDef {
             name,
             body: Rc::new(body),
+            source: source.trim().to_owned(),
             line,
         }))
     }
