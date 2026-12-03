@@ -373,6 +373,7 @@ pub(crate) fn assign_scalar(
             return Ok(true);
         }
         "LINENO" => return Ok(true),
+        "OPTIND" => state.getopts_position = 0,
         _ => {}
     }
     match state.vars.set_scalar(name, value) {

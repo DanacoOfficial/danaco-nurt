@@ -23,8 +23,7 @@ pub(crate) fn file_test(op: &str, arg: &str) -> Option<bool> {
         "-e" | "-a" => follow().is_some(),
         "-f" => follow().is_some_and(|m| m.is_file()),
         "-d" => follow().is_some_and(|m| m.is_dir()),
-        "-L" | "-h" => std::fs::symlink_metadata(arg)
-            .is_ok_and(|m| m.file_type().is_symlink()),
+        "-L" | "-h" => std::fs::symlink_metadata(arg).is_ok_and(|m| m.file_type().is_symlink()),
         "-s" => follow().is_some_and(|m| m.len() > 0),
         "-r" => sys::access(arg, 4),
         "-w" => sys::access(arg, 2),

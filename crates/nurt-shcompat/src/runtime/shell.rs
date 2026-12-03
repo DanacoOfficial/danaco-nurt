@@ -59,6 +59,10 @@ pub(crate) struct Frame {
 pub(crate) struct Shell {
     pub(crate) state: State,
     pub(crate) functions: HashMap<String, Rc<Command>>,
+    /// The text of each function as it was written, for `declare -f`.
+    pub(crate) function_sources: HashMap<String, String>,
+    /// The functions that `export -f` marked for the environment.
+    pub(crate) exported_functions: BTreeSet<String>,
     pub(crate) aliases: HashMap<String, String>,
     pub(crate) traps: BTreeMap<TrapKey, String>,
     pub(crate) hashed: HashMap<String, String>,
@@ -75,9 +79,9 @@ pub(crate) struct Shell {
     pub(crate) loop_depth: u32,
     pub(crate) source_names: Vec<String>,
     pub(crate) disabled_builtins: BTreeSet<String>,
-    /// Position inside the current argument for `getopts`.
-    pub(crate) getopts_position: usize,
     pub(crate) coprocess_count: u32,
+    /// The options of `complete` for each command.
+    pub(crate) completions: BTreeMap<String, Vec<String>>,
     /// Depth of command substitutions, for the repeated first character of `PS4`.
     pub(crate) indirection: u32,
 }
@@ -96,6 +100,8 @@ impl Shell {
         Self {
             state,
             functions: HashMap::new(),
+            function_sources: HashMap::new(),
+            exported_functions: BTreeSet::new(),
             aliases: HashMap::new(),
             traps: BTreeMap::new(),
             hashed: HashMap::new(),
@@ -111,8 +117,8 @@ impl Shell {
             loop_depth: 0,
             source_names: vec![arg0.to_owned()],
             disabled_builtins: BTreeSet::new(),
-            getopts_position: 0,
             coprocess_count: 0,
+            completions: BTreeMap::new(),
             indirection: 0,
         }
     }
@@ -145,7 +151,10 @@ impl Shell {
     /// Converts the outcome of an evaluation to an exit status.
     pub(crate) fn interrupt_status(&self, result: Flow<i32>) -> i32 {
         match result {
-            Ok(status) | Err(Interrupt::Exit(status) | Interrupt::Discard(status) | Interrupt::Return(status)) => status,
+            Ok(status)
+            | Err(
+                Interrupt::Exit(status) | Interrupt::Discard(status) | Interrupt::Return(status),
+            ) => status,
             Err(Interrupt::Break(_) | Interrupt::Continue(_)) => self.state.status,
         }
     }
@@ -337,11 +346,7 @@ impl Shell {
 
     /// Starts `list` for a process substitution and returns the path of the
     /// pipe that connects it to the command.
-    pub(crate) fn spawn_process_substitution(
-        &mut self,
-        output: bool,
-        list: &List,
-    ) -> Flow<String> {
+    pub(crate) fn spawn_process_substitution(&mut self, output: bool, list: &List) -> Flow<String> {
         let (read_end, write_end) = sys::pipe().map_err(|error| self.fork_failure(&error))?;
         match sys::fork() {
             Ok(Fork::Child) => {
@@ -419,7 +424,12 @@ impl Shell {
             .iter()
             .rev()
             .enumerate()
-            .map(|(index, frame)| (i64::try_from(index).unwrap_or(0), frame.call_line.to_string()))
+            .map(|(index, frame)| {
+                (
+                    i64::try_from(index).unwrap_or(0),
+                    frame.call_line.to_string(),
+                )
+            })
             .collect();
         let end = i64::try_from(lines.len()).unwrap_or(0);
         lines.insert(end, "0".to_owned());
@@ -432,7 +442,9 @@ impl Shell {
     /// Checks the nesting depth before a call, `eval` or `source`.
     pub(crate) fn enter_nesting(&mut self, what: &str) -> Flow<()> {
         if self.nesting >= MAX_NESTING {
-            self.error(&format!("{what}: maximum nesting level exceeded ({MAX_NESTING})"));
+            self.error(&format!(
+                "{what}: maximum nesting level exceeded ({MAX_NESTING})"
+            ));
             return Err(Interrupt::Discard(1));
         }
         self.nesting += 1;

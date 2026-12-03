@@ -137,6 +137,8 @@ pub struct FunctionDef {
     pub name: String,
     /// The body, shared with the table of functions.
     pub body: Rc<Command>,
+    /// The text of the body as it was written.
+    pub source: String,
     /// Line of the definition, counted from 1.
     pub line: u32,
 }

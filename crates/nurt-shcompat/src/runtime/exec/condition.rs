@@ -89,7 +89,10 @@ impl Shell {
                         .is_some_and(|variable| variable.value.is_some());
                 }
                 let assoc = matches!(
-                    self.state.vars.get(name).and_then(|variable| variable.value.as_ref()),
+                    self.state
+                        .vars
+                        .get(name)
+                        .and_then(|variable| variable.value.as_ref()),
                     Some(Value::Assoc(_))
                 );
                 if assoc {
@@ -131,7 +134,11 @@ impl Shell {
             "<" | ">" => {
                 let left = expand_word(self, lhs)?;
                 let right = expand_word(self, rhs)?;
-                let holds = if op == "<" { left < right } else { left > right };
+                let holds = if op == "<" {
+                    left < right
+                } else {
+                    left > right
+                };
                 Ok(i32::from(!holds))
             }
             "-nt" | "-ot" | "-ef" => {
@@ -188,7 +195,9 @@ impl Shell {
                 }
             },
             Err(error) => {
-                self.error(&format!("[[: invalid regular expression `{pattern}': {error}"));
+                self.error(&format!(
+                    "[[: invalid regular expression `{pattern}': {error}"
+                ));
                 Ok(2)
             }
         }

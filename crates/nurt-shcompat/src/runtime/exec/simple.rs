@@ -78,9 +78,13 @@ fn classify(path: &str) -> FileClass {
 
 fn is_safe_for_trace(word: &str) -> bool {
     !word.is_empty()
-        && word
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '%' | '+' | ',' | '-' | '.' | '/' | ':' | '=' | '@' | '_' | '^' | '~'))
+        && word.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(
+                    c,
+                    '%' | '+' | ',' | '-' | '.' | '/' | ':' | '=' | '@' | '_' | '^' | '~'
+                )
+        })
 }
 
 fn trace_word(word: &str) -> String {
@@ -376,6 +380,11 @@ impl Shell {
                 }
             }
         }
+        for function in &self.exported_functions {
+            if let Some(source) = self.function_sources.get(function) {
+                environment.insert(format!("BASH_FUNC_{function}%%"), format!("() {source}"));
+            }
+        }
         match sys::fork() {
             Ok(Fork::Child) => {
                 let mut undo = Vec::new();
@@ -387,7 +396,13 @@ impl Shell {
                     let _ = sys::setpgid(0, 0);
                 }
                 if self.state.options.interactive {
-                    for signal in [libc::SIGINT, libc::SIGQUIT, libc::SIGTSTP, libc::SIGTTIN, libc::SIGTTOU] {
+                    for signal in [
+                        libc::SIGINT,
+                        libc::SIGQUIT,
+                        libc::SIGTSTP,
+                        libc::SIGTTIN,
+                        libc::SIGTTOU,
+                    ] {
                         let ignored_by_trap = self
                             .traps
                             .get(&crate::runtime::shell::TrapKey::Signal(signal))
