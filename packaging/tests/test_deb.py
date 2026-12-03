@@ -104,6 +104,18 @@ class DebBuildTest(unittest.TestCase):
         ):
             self.assertIn(expected, listing)
 
+    def test_command_package_lists_the_shell_in_etc_shells(self):
+        nurt = next(p for p in self.build() if p.name.startswith("nurt_"))
+        control = self.root / "control-nurt"
+        subprocess.run(["dpkg-deb", "--control", str(nurt), str(control)], check=True)
+        postinst = (control / "postinst").read_text(encoding="utf-8")
+        postrm = (control / "postrm").read_text(encoding="utf-8")
+        self.assertIn("/usr/bin/nurt", postinst)
+        self.assertIn("add-shell", postinst)
+        self.assertIn("remove-shell", postrm)
+        self.assertTrue((control / "postinst").stat().st_mode & 0o111)
+        self.assertTrue((control / "postrm").stat().st_mode & 0o111)
+
     def test_library_packages_use_multiarch_directories(self):
         packages = {p.name.split("_")[0]: p for p in self.build(arch="arm64")}
         self.assertIn("./usr/lib/aarch64-linux-gnu/libnurt.so.1", self.contents(packages["libnurt1"]))

@@ -27,7 +27,8 @@ AutoProv:       no
 
 %description
 Danaco Nurt is a command shell with its own command language. The program is
-a single executable.
+a single executable. The package lists it in /etc/shells, so that an account
+can have it as its login shell.
 
 %package -n libnurt
 Summary:        C interface library of Danaco Nurt
@@ -93,6 +94,16 @@ sed -e 's|^prefix=.*|prefix=%{_prefix}|' \
 
 %check
 ./nurt version | head -n 1 | grep -q '^nurt [0-9]'
+
+%post
+if [ -f /etc/shells ] && ! grep -qx %{_bindir}/nurt /etc/shells; then
+    echo %{_bindir}/nurt >> /etc/shells
+fi
+
+%postun
+if [ "$1" -eq 0 ] && [ -f /etc/shells ]; then
+    sed -i '\|^%{_bindir}/nurt$|d' /etc/shells
+fi
 
 %ldconfig_scriptlets -n libnurt
 
