@@ -4,7 +4,7 @@
 //
 // Module:           nurt-core::registry
 // Responsibility:   Command registry of the engine.
-// Dependencies:     nurt_catalog, nurt_code, nurt_contracts, nurt_directory, nurt_doc, nurt_exec, nurt_ext, nurt_files, nurt_git, nurt_git_ops, nurt_journal, nurt_net, nurt_proc, nurt_programs, nurt_sched, nurt_sys, nurt_syslog, nurt_verify
+// Dependencies:     nurt_catalog, nurt_code, nurt_contracts, nurt_directory, nurt_doc, nurt_exec, nurt_ext, nurt_files, nurt_git, nurt_git_ops, nurt_journal, nurt_net, nurt_proc, nurt_programs, nurt_remote, nurt_sched, nurt_sys, nurt_syslog, nurt_verify
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -126,6 +126,7 @@ pub(crate) fn registry_with(
     nurt_git_ops::register(&mut compiled)?;
     nurt_sys::register(&mut compiled)?;
     nurt_directory::register(&mut compiled)?;
+    nurt_remote::register(&mut compiled)?;
     nurt_net::register(&mut compiled)?;
     nurt_sched::register(&mut compiled)?;
     nurt_programs::register(&mut compiled)?;

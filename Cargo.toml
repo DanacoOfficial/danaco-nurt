@@ -86,6 +86,7 @@ nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.5" }
 nurt-net = { path = "crates/nurt-net", version = "0.1.5" }
 nurt-sched = { path = "crates/nurt-sched", version = "0.1.5" }
 nurt-directory = { path = "crates/nurt-directory", version = "0.1.5" }
+nurt-remote = { path = "crates/nurt-remote", version = "0.1.5" }
 nurt-programs = { path = "crates/nurt-programs", version = "0.1.5" }
 nurt-service = { path = "crates/nurt-service", version = "0.1.5" }
 nurt-mcp = { path = "crates/nurt-mcp", version = "0.1.5" }
