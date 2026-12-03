@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "blame/find-copies"
 description = "With find_copies, lines copied from a file changed by the same commit belong to the commit that wrote them."
 corpus = "empty"

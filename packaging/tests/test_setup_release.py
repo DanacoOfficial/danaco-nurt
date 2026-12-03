@@ -35,6 +35,10 @@ ROOT = support.PACKAGING.parent
 SCRIPT = ROOT / "tools" / "release" / "build-release.sh"
 SETUP_MANIFEST = ROOT / "packaging" / "windows-installer" / "Cargo.toml"
 WINDOWS_TARGETS = ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc")
+CERTIFICATE_DIRECTORY = ROOT / "packaging" / "release"
+CERTIFICATE_AUTHORITY = CERTIFICATE_DIRECTORY / "danaco-root-ca.pem"
+SIGNER_CERTIFICATE = CERTIFICATE_DIRECTORY / "danaco-nurt-codesign.pem"
+LEGACY_CERTIFICATE = CERTIFICATE_DIRECTORY / "danaco-nurt-codesign-0.1.1-0.1.5.pem"
 PASSWORD = "stand-in-password-4c1f"
 
 CARGO = r"""#!/bin/bash
@@ -123,6 +127,14 @@ case "$command" in
   verify)
     if ! grep -q '^AUTHENTICODE-SIGNATURE$' "$input"; then echo "No signature found"; exit 1; fi
     if [ -n "${STUB_UNTRUSTED:-}" ]; then echo "Signature verification: failed"; echo "Verify error: self-signed certificate"; exit 1; fi
+    subject="Danaco Holding Group Sp. z o.o."
+    issuer="Danaco Holding Group Root CA"
+    if [ -n "${STUB_WRONG_SIGNER:-}" ]; then subject="Danaco Nurt"; fi
+    if [ -n "${STUB_WRONG_ISSUER:-}" ]; then issuer="Danaco Nurt"; fi
+    echo "Signer's certificate:"
+    printf '    Signer #0:\n'
+    printf '        Subject: /C=PL/O=Danaco Holding Group Sp. z o.o./CN=%s/emailAddress=support@danaco-group.pl\n' "$subject"
+    printf '        Issuer : /C=PL/O=Danaco Holding Group Sp. z o.o./CN=%s/emailAddress=support@danaco-group.pl\n' "$issuer"
     echo "Signature verification: ok"
     exit 0 ;;
 esac
@@ -423,7 +435,7 @@ class PipelineTest(unittest.TestCase):
             self.assertNotIn("-pass ", command)
 
     def test_the_password_is_never_printed_or_passed(self):
-        done = self.build("--codesign", str(self.key), str(self.password), STUB_UNTRUSTED="1")
+        done = self.build("--codesign", str(self.key), str(self.password))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertNotIn(PASSWORD, done.stdout + done.stderr)
         self.assertNotIn(PASSWORD, self.log.read_text())
@@ -446,10 +458,53 @@ class PipelineTest(unittest.TestCase):
         probes = [line for line in self.lines() if line.startswith("curl ")]
         self.assertEqual(len(probes), 3)
 
-    def test_an_untrusted_chain_is_a_warning(self):
+    def test_an_untrusted_chain_stops_the_release(self):
         done = self.build("--codesign", str(self.key), str(self.password), STUB_UNTRUSTED="1")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("chain is not trusted", done.stderr)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("does not verify against", done.stderr)
+        self.assertFalse((self.out / "checksums.txt").exists())
+
+    def test_a_signer_other_than_the_company_stops_the_release(self):
+        done = self.build("--codesign", str(self.key), str(self.password), STUB_WRONG_SIGNER="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("is not CN=Danaco Holding Group Sp. z o.o.", done.stderr)
+        self.assertFalse((self.out / "checksums.txt").exists())
+
+    def test_a_chain_that_does_not_end_at_the_danaco_authority_stops_the_release(self):
+        done = self.build("--codesign", str(self.key), str(self.password), STUB_WRONG_ISSUER="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("does not end at CN=Danaco Holding Group Root CA", done.stderr)
+        self.assertFalse((self.out / "checksums.txt").exists())
+
+    def test_the_verification_names_the_danaco_authority(self):
+        self.assertEqual(self.build("--codesign", str(self.key), str(self.password)).returncode, 0)
+        verifications = [line for line in self.lines() if line.startswith("osslsigncode verify")]
+        self.assertEqual(len(verifications), 2 * len(WINDOWS_TARGETS))
+        for line in verifications:
+            self.assertIn(f"-CAfile {CERTIFICATE_AUTHORITY}", line)
+
+    def test_the_repository_certificates_form_the_danaco_chain(self):
+        openssl = shutil.which("openssl")
+        if openssl is None:
+            self.skipTest("openssl is not installed")
+        done = subprocess.run(
+            [openssl, "verify", "-CAfile", str(CERTIFICATE_AUTHORITY), str(SIGNER_CERTIFICATE)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        subject = subprocess.run(
+            [openssl, "x509", "-in", str(SIGNER_CERTIFICATE), "-noout", "-subject", "-nameopt", "RFC2253"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertIn("CN=Danaco Holding Group Sp. z o.o.", subject.stdout)
+
+    def test_the_certificate_of_the_releases_up_to_0_1_5_is_kept(self):
+        self.assertTrue(LEGACY_CERTIFICATE.is_file())
+        self.assertNotEqual(LEGACY_CERTIFICATE.read_bytes(), SIGNER_CERTIFICATE.read_bytes())
 
     def test_a_file_without_a_signature_stops_the_release(self):
         done = self.build("--codesign", str(self.key), str(self.password), STUB_SIGN_NOOP="1")

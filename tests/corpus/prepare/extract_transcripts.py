@@ -11,10 +11,12 @@
 """Extracts the commands of the Bash and PowerShell tools from transcripts.
 
 Usage:
-    python3 -I extract_transcripts.py TRANSCRIPT_ROOT OUTPUT.jsonl
+    python3 -I extract_transcripts.py TRANSCRIPT_ROOT OUTPUT.jsonl [NAMES_FILE]
 
-TRANSCRIPT_ROOT contains `<account>/projects/**/*.jsonl` files of Danaco Code
-CLI. A `tool_use` entry of a tool whose name contains `bash` or `powershell`
+TRANSCRIPT_ROOT is a directory that contains the transcripts as `*.jsonl`
+files at any depth. NAMES_FILE is optional: a text file with one regular
+expression per line for private names (hosts, projects, directories) that
+replace the text `example` in the output. A `tool_use` entry of a tool whose name contains `bash` or `powershell`
 and whose input has the text field `command` is one corpus record. Commands
 are cleaned with `redact.redact`, identical commands are merged with their
 frequency, and the records are written sorted by shell and command as JSON
@@ -28,7 +30,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from redact import redact  # noqa: E402
+from redact import load_names, redact  # noqa: E402
 
 SOURCE = "transcripts"
 TOOL_NAME = re.compile(r"bash|powershell|pwsh", re.IGNORECASE)
@@ -45,9 +47,10 @@ def shell_of(tool_name, tool_input):
 
 def main():
     root, output = sys.argv[1], sys.argv[2]
+    names = load_names(sys.argv[3]) if len(sys.argv) > 3 else []
     counts = Counter()
     dropped = 0
-    files = sorted(glob.glob(os.path.join(root, "*", "projects", "**", "*.jsonl"), recursive=True))
+    files = sorted(glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True))
     for path in files:
         with open(path, "r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
@@ -72,7 +75,7 @@ def main():
                     command = tool_input.get("command")
                     if not isinstance(command, str) or not command.strip():
                         continue
-                    cleaned = redact(command)
+                    cleaned = redact(command, names)
                     if cleaned is None:
                         dropped += 1
                         continue

@@ -32,6 +32,7 @@ cargo run -p nurt-bench --bin shell-replacement -- \
 | Option | Default | Meaning |
 |---|---|---|
 | `--corpus DIR` | required | Corpus directory with `agent-commands`, `scripts` and `reference-tasks`. |
+| `--commands DIR` | none | Further directory with command files of the format of `agent-commands`, for example the private commands of the transcripts of your own agents. Can be repeated. The environment variable `NURT_AGENT_COMMANDS` holds more directories, separated like the entries of `PATH`. |
 | `--nurt PATH` | environment variable `NURT_BIN`, then `nurt` | The executable that translates the corpus. |
 | `--jobs N` | number of processors | Number of threads that call `nurt`. The result does not depend on it. |
 | `--json FILE` | none | File that receives the JSON report. |
@@ -49,7 +50,18 @@ The measure calls `nurt` as a separate program, so the same program measures any
 | `tests/corpus/scripts` | Script files in any depth: `repository` holds a frozen copy of the scripts of `tools/`, `packaging/`, `integrations/` and `website/scripts/`; `external` holds public installation scripts with their licenses. |
 | `tests/corpus/reference-tasks` | One JSON file per task with the members `id`, `category`, `description`, `expected`, `bash` (the calls of the bash tool), `nurt` (the calls of the Nurt tool) and `source`. |
 
-`tests/corpus/README.md` lists the sources, their licenses and the preparation programs in `tests/corpus/prepare`. Commands from transcripts of Danaco Code CLI are cleaned of secrets and personal data before they enter the corpus.
+`tests/corpus/README.md` lists the sources, their licenses and the preparation programs in `tests/corpus/prepare`. The committed corpus holds public sources only. The program has no default corpus and no default command directory: every path comes from `--corpus`, `--commands` or `NURT_AGENT_COMMANDS`.
+
+### Your own agent commands
+
+To measure the commands of your own agents, extract them from the transcripts and pass the result with `--commands`:
+
+```text
+python3 -I tests/corpus/prepare/extract_transcripts.py /path/to/transcripts /path/to/private/transcripts.jsonl /path/to/names.txt
+shell-replacement --corpus tests/corpus --commands /path/to/private --nurt target/debug/nurt
+```
+
+`extract_transcripts.py` takes three arguments: the directory that holds the transcripts as `*.jsonl` files at any depth, the output file and, optionally, a names file. Every `tool_use` entry of a tool whose name contains `bash`, `powershell` or `pwsh`, and whose input has the text member `command`, becomes one record. The output file has one JSON object per line with the members `command` (text), `shell` (`bash`, `pwsh` or `cmd`), `os` (`linux`, `macos`, `windows` or `any`), `source` (name of the source, here `transcripts`) and `count` (frequency). The program removes secrets and e-mail addresses, replaces home directories and IPv4 addresses and drops commands longer than 1200 characters. The names file lists private names that the general rules cannot know, such as host names, internal projects and directories: one regular expression per line, empty lines and lines that start with `#` ignored; every match becomes `example`. Review the output before you share it: the private commands stay on your machine and are not part of this repository.
 
 ## Classes
 

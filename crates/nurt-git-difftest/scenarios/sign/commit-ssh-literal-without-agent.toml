@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "sign/commit-ssh-literal-without-agent"
 description = "A key literal needs a running SSH agent; without one the commit is refused. `git` leaves COMMIT_EDITMSG behind after refusing, which Nurt does not write."
 corpus = "empty"
