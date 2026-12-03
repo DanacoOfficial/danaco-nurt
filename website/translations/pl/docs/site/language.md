@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Język {#language}
 
@@ -26,6 +26,8 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` zapisuje wynik pod nazwą, a `@name` go używa. W tekście nie ma zmiennych ani podstawiania `$` w wartościach.
+
+Wiersz, który zaczyna się od nazwy programu systemu (pliku w `PATH`, w systemie Windows z rozszerzeniami z `PATHEXT`), a nie od nazwy polecenia, uruchamia ten program bez powłoki: `make test -j4` to `run ["make", "test", "-j4"]`. Słowa zachowują cytowanie powłoki i nigdy nie są dzielone, rozwijane ani dopasowywane do nazw plików, a argumenty `run` następują po nich (`make test cwd: "/srv/app" timeout: 10m`). Polecenie Nurt ma pierwszeństwo przed programem o tej samej nazwie; przedrostek `^` uruchamia program: `^sort -u` to `run ["sort", "-u"]`. Kolejność pierwszeństwa opisuje [gramatyka](../../spec/grammar.md). Raport pokazuje korektę `B60` i uruchomiony program, więc wiersz kosztuje jedno wywołanie, tak samo jak polecenie.
 
 ## Wartości {#values}
 

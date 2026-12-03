@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gramatyka {#grammar}
@@ -122,6 +122,38 @@ operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , "
 Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daje
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci
 `((a …) |> b)` jest potokiem `a … |> b`.
+
+## 8. Wiersze programów {#8-program-lines}
+
+```ebnf
+program-line = [ "^" ] , NAME , { word } , { IDENT , ":" , expression } ;
+NAME         = ( letter | digit ) , { letter | digit | "." | "_" | "+" | "-" } ;
+```
+
+Etap, którego nazwa nie jest poleceniem, jest wierszem programu, gdy `NAME` jest
+programem systemu: plikiem znalezionym we wpisach `PATH` (w systemie Windows także
+z rozszerzeniami z `PATHEXT`), który można uruchomić. Wiersz jest wywołaniem
+`run ["NAME", word, …]`; argumenty nazwane po słowach są argumentami `run`. Słowa
+zachowują cytowanie powłok POSIX (`"…"`, `'…'` i znak ucieczki `\`) i nic poza
+tym się z nimi nie dzieje: słowo nigdy nie jest dzielone, rozwijane ani
+dopasowywane do nazw plików. Niecytowane `*`, `?` lub `[…]` to
+`E_UNCORRECTABLE`: słowo należy ująć w cudzysłów, aby przekazać je bez zmian, albo
+wybrać pliki poleceniem `find`. Nazwa, po której następuje `(`, jest wywołaniem,
+a nie wierszem programu.
+
+Przedrostek `^` wymusza program: `^find /a -name x` to
+`run ["find", "/a", "-name", "x"]` niezależnie od tego, czy Nurt ma polecenie o tej
+nazwie. Kolejność pierwszeństwa, od pierwszej reguły, która ma zastosowanie:
+
+1. przedrostek `^` (program);
+2. polecenie katalogu, jego warianty pisowni i synonimy (polecenie);
+3. słowo nawyku innej powłoki, który korektor tłumaczy (tłumaczenie);
+4. program znaleziony w `PATH` (wiersz programu);
+5. w pozostałych przypadkach korekta nazwy albo `E_UNKNOWN_COMMAND`.
+
+Słowa języka instrukcji (`let`, `when`, `each`, `repeat`, `while`, `steps`,
+`define`, `params`, `exists`, `as`, `and`, `or`, `not`, `in`) nigdy nie są nazwami
+programów.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

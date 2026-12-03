@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell structure.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell structure: lists, `&&`, `||`, `;`, pipes, `cd`,
@@ -51,6 +51,10 @@ const ELEVATION_SESSION_FLAGS: &[&str] = &["-i", "--login", "-s", "--shell"];
 
 /// Flags that name the account to run as.
 const ELEVATION_USER_FLAGS: &[&str] = &["-u", "--user"];
+
+/// Rule of a line that starts with a program of the system and is run as
+/// written (`make test -j4`, `^find /a -name x`).
+pub(crate) const PROGRAM_LINE_RULE: &str = "B60";
 
 /// Deepest nesting of command prefixes and command substitutions; a deeper
 /// one is an error, so that crafted text cannot exhaust the stack.
@@ -155,6 +159,14 @@ pub(crate) struct Session<'a> {
     /// A `set` of the strict mode was the whole statement of a script line.
     strict_only: Cell<bool>,
     depth: Cell<usize>,
+    /// The text is a Nurt line that starts with a program of the system, not
+    /// a shell command: a program without a directory runs where the call
+    /// runs, because Nurt has no current directory to be wrong about.
+    bare_programs: Cell<bool>,
+    /// Position (line, column) of the first word written with the prefix
+    /// `^`, which runs the program of that name even when Nurt has a command
+    /// or a translation of the same name.
+    forced_program: Cell<Option<(u32, u32)>>,
 }
 
 pub(crate) fn translate(
@@ -199,6 +211,53 @@ pub(crate) fn translate_by_word(
     let tokens = lex(input).ok()?;
     detect::is_habit_by_word(table, &tokens)
         .then(|| translate_tokens(input, &tokens, context, table, true))
+}
+
+/// Translates a Nurt line that starts with a program of the system, written
+/// like a shell command: `make test -j4`, or `^find /a -name x` where the
+/// prefix `^` runs the program although Nurt has a command of that name.
+///
+/// The text is read with the quoting of the shell and translated by the
+/// table; a program without an entry runs as `run` in the directory of the
+/// call, without `cwd`. Constructs of the language are not translated here.
+pub(crate) fn translate_program(
+    input: &str,
+    context: &TranslateContext<'_>,
+    table: &BashTable,
+) -> Option<Result<Translation, Error>> {
+    let (text, forced) = without_force_prefix(input);
+    let tokens = lex(&text).ok()?;
+    let first = tokens.iter().find_map(|token| match token.kind {
+        super::lex::PosixTokenKind::Word(_) => Some((token.span.line, token.span.column)),
+        _ => None,
+    })?;
+    let session = Session::new(table, context, &text).for_programs(forced.then_some(first));
+    Some(match syntax::parse(&tokens) {
+        Ok(script) => session.script(&script),
+        Err(error) => Err(session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_syntax",
+            error.span,
+            &[("reason", error.message)],
+        )),
+    })
+}
+
+/// Replaces the prefix `^` of the first word with a space, so that every
+/// position of the text stays where it was written; the flag tells that the
+/// prefix was there.
+fn without_force_prefix(input: &str) -> (String, bool) {
+    let lead = input.len() - input.trim_start().len();
+    match input[lead..].strip_prefix('^') {
+        Some(rest) if !rest.is_empty() && !rest.starts_with(char::is_whitespace) => {
+            let mut text = String::with_capacity(input.len());
+            text.push_str(&input[..lead]);
+            text.push(' ');
+            text.push_str(rest);
+            (text, true)
+        }
+        _ => (input.to_owned(), false),
+    }
 }
 
 fn translate_tokens(
@@ -379,7 +438,17 @@ impl<'a> Session<'a> {
             followed: Cell::new(false),
             strict_only: Cell::new(false),
             depth: Cell::new(0),
+            bare_programs: Cell::new(false),
+            forced_program: Cell::new(None),
         }
+    }
+
+    /// Marks the text as a Nurt line that starts with a program of the
+    /// system; `forced` is the position of a first word written with `^`.
+    pub(crate) fn for_programs(self, forced: Option<(u32, u32)>) -> Self {
+        self.bare_programs.set(true);
+        self.forced_program.set(forced);
+        self
     }
 
     /// Enters one level of nesting: a command prefix or a command
@@ -733,6 +802,10 @@ impl<'a> Session<'a> {
                 word.span,
                 &[("reason", "brace expansion")],
             ));
+        }
+        if self.forced_program.get() == Some((first.span.line, first.span.column)) {
+            let translated = self.run_program_with(simple, words, None, options)?;
+            return self.apply_run_options(translated, options, simple.span);
         }
         let name = first
             .value
@@ -1255,25 +1328,30 @@ impl<'a> Session<'a> {
         }
         let command = Expr::List { items, span: None };
         let cwd = cwd.or_else(|| self.cwd.borrow().clone());
-        let Some(directory) = cwd else {
-            return Err(self.missing_directory(simple, command, words, options));
-        };
+        let mut args = vec![positional(command.clone())];
+        match cwd {
+            Some(directory) => args.push(named(
+                "cwd",
+                Expr::Text {
+                    v: directory,
+                    span: None,
+                },
+            )),
+            None if self.bare_programs.get() => {}
+            None => return Err(self.missing_directory(simple, command, words, options)),
+        }
         let stage = Stage {
             name: "run".to_owned(),
-            args: vec![
-                positional(command),
-                named(
-                    "cwd",
-                    Expr::Text {
-                        v: directory,
-                        span: None,
-                    },
-                ),
-            ],
+            args,
             span: Some(simple.span),
         };
+        let rule = if self.bare_programs.get() {
+            PROGRAM_LINE_RULE
+        } else {
+            "B38"
+        };
         self.record(
-            "B38",
+            rule,
             CorrectionClass::Certain,
             simple.span,
             super::tree::print_stage(&stage),
