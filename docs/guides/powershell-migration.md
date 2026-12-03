@@ -34,7 +34,7 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Where-Object { $_.Length -gt 1MB }` becomes `filter size > 1mb`. Only comparisons of fields, `-and`, `-or` and `-not` are translated, with the fields `Length`, `LastWriteTime`, `Name`, `FullName` and `Extension` mapped to `size`, `modified`, `name`, `path` and `extension`.
 
-`ForEach-Object { … }` has no counterpart. The exceptions are blocks that read one property, such as `{ $_.Name }`, which become `select name`. A loop over records that change something is written with `each` (see below); a computed value is written as `select total: size * 2`.
+`ForEach-Object { … }` has no counterpart. The exceptions are blocks that read one property, such as `{ $_.Name }`, which become `select name`, and `{ $_ -replace 'a', 'b' }` over the lines of `Get-Content`, which becomes `replace /a/i "b"` (`-creplace` keeps the case). A loop over records that change something is written with `each` (see below); a computed value is written as `select total: size * 2`.
 
 `Group-Object` and `Measure-Object` become `group by:` and `summarize`. `X | Get-Member` becomes `X |> describe`.
 
@@ -46,9 +46,13 @@ A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Sof
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` and `Remove-Job` become `jobs`, `jobs id: "jN" wait: 1h` (with `-Timeout`, the given time), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` and `jobs id: "jN" |> remove`; the number of `-Id N` is the identifier `jN`. `Start-Job -FilePath P -ArgumentList A` becomes `run ["P", "A"] background: true`; a script block (`Start-Job { … }`) has no translation, write the program itself with `run [...] background: true`. A program that needs a terminal (`vim`, `less`, `ssh`, `python`) is a `run`, which gets the terminal of the user in an interactive session and ends with `E_INTERACTIVE` outside one; `terminal: true` and `answers:` run it on a captured terminal. The key `Ctrl-Z` of the session suspends the processes of the program on Windows as `SIGTSTP` does on Unix, and `fg` and `bg` of the session continue it.
 
+## Scheduled tasks
+
+A scheduled task is a schedule of Nurt (the commands of `schedule`). `Start-ScheduledTask -TaskName N` becomes `schedule.run "N"`, `Unregister-ScheduledTask` becomes `schedule.remove`, `Disable-ScheduledTask` becomes `schedule.pause` and `Enable-ScheduledTask` becomes `schedule.resume`; the parameter `-TaskPath` is dropped, and the task name is the name of the schedule. `schtasks` is translated the same way: `/delete /tn N` is `schedule.remove "N"`, `/run /tn N` is `schedule.run "N"`, `/change /tn N /disable` and `/enable` are `schedule.pause` and `schedule.resume`, `/query [/tn N]` is `schedule.list`, and `/create /tn N /tr PROGRAM /sc daily|hourly|minute [/st HH:MM] [/mo N]` is `schedule.create "N" cron: … action: (run [PROGRAM])` (`every: Nm` for `minute`). The program of `/tr` is split at white space, and a path of Windows is written with slashes. `Register-ScheduledTask` takes the action and the trigger as objects and has no translation; write `schedule.create`. `Get-ScheduledTask` lists the tasks of the system with `windows.cim`.
+
 ## Elevation
 
-`Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated. The elevation service (backend `broker`) is not part of release 0.1.3, so a console that is not elevated cannot run a stage with `privilege: elevated` on Windows and the call ends with `E_PRIVILEGE`.
+`Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated. The elevation service (backend `broker`) is not implemented in this release: the code reports the backend as `not_installed` (as `nurt service status` does), so a console that is not elevated cannot run a stage with `privilege: elevated` on Windows and the call ends with `E_PRIVILEGE`.
 
 ## Common parameters
 
