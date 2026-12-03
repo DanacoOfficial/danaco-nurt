@@ -647,6 +647,16 @@ impl<'a> Session<'a> {
                     continue;
                 }
                 match self.word(simple, 0).as_deref() {
+                    Some(":") if simple.assignments.is_empty() && simple.redirects.is_empty() => {
+                        // `: ${V:=x}` and `: $((i += 1))` are written for what
+                        // the words set; the words bind their named values and
+                        // the statement itself has no effect.
+                        for word in &simple.words[1..] {
+                            self.operand(word)?;
+                        }
+                        index += 1;
+                        continue;
+                    }
                     Some("cd") => {
                         self.change_directory(simple, last)?;
                         index += 1;
