@@ -6,7 +6,7 @@
 // Responsibility:   The commands `clock.timezone_set`, `clock.ntp` and `clock.set`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `clock.timezone_set`, `clock.ntp` and `clock.set`.
@@ -30,6 +30,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::Value;
 
 use super::effects::{effect_record, marker, state_change, unchanged};
+use super::native::NativeOp;
 use super::{Call, Tool};
 
 /// Target of the time zone.
@@ -176,14 +177,19 @@ fn single_line(text: &str) -> String {
 /// The error of the program that failed.
 pub fn read_timezone(tool: &Tool<'_>) -> Result<String> {
     match tool.os() {
-        System::Linux => Ok(single_line(
-            &tool
-                .ok(&Call::new(
-                    "timedatectl",
-                    &["show", "-p", "Timezone", "--value"],
-                ))?
-                .stdout,
-        )),
+        System::Linux => {
+            if let Some(zone) = tool.attempt(TIMEZONE_TARGET, |native| native.timezone())? {
+                return Ok(single_line(&zone));
+            }
+            Ok(single_line(
+                &tool
+                    .ok(&Call::new(
+                        "timedatectl",
+                        &["show", "-p", "Timezone", "--value"],
+                    ))?
+                    .stdout,
+            ))
+        }
         System::Macos => {
             let output = tool.ok(&Call::new("systemsetup", &["-gettimezone"]))?;
             Ok(single_line(&output.stdout)
@@ -201,13 +207,16 @@ pub fn read_timezone(tool: &Tool<'_>) -> Result<String> {
 /// The error of the program that failed.
 pub fn read_ntp(tool: &Tool<'_>) -> Result<String> {
     let on = match tool.os() {
-        System::Linux => {
-            single_line(
-                &tool
-                    .ok(&Call::new("timedatectl", &["show", "-p", "NTP", "--value"]))?
-                    .stdout,
-            ) == "yes"
-        }
+        System::Linux => match tool.attempt(NTP_TARGET, |native| native.ntp())? {
+            Some(on) => on,
+            None => {
+                single_line(
+                    &tool
+                        .ok(&Call::new("timedatectl", &["show", "-p", "NTP", "--value"]))?
+                        .stdout,
+                ) == "yes"
+            }
+        },
         System::Macos => single_line(
             &tool
                 .ok(&Call::new("systemsetup", &["-getusingnetworktime"]))?
@@ -228,7 +237,8 @@ pub fn read_ntp(tool: &Tool<'_>) -> Result<String> {
 #[must_use]
 pub fn timezone_calls(os: System, zone: &str) -> Vec<Call> {
     vec![match os {
-        System::Linux => Call::new("timedatectl", &["set-timezone", zone]),
+        System::Linux => Call::new("timedatectl", &["set-timezone", zone])
+            .with_native(NativeOp::TimezoneSet(zone.to_owned())),
         System::Macos => Call::new("systemsetup", &["-settimezone", zone]),
         System::Windows => Call::new("tzutil", &["/s", zone]),
     }]
@@ -238,10 +248,13 @@ pub fn timezone_calls(os: System, zone: &str) -> Vec<Call> {
 #[must_use]
 pub fn ntp_calls(os: System, on: bool) -> Vec<Call> {
     match os {
-        System::Linux => vec![Call::new(
-            "timedatectl",
-            &["set-ntp", if on { "true" } else { "false" }],
-        )],
+        System::Linux => vec![
+            Call::new(
+                "timedatectl",
+                &["set-ntp", if on { "true" } else { "false" }],
+            )
+            .with_native(NativeOp::NtpSet(on)),
+        ],
         System::Macos => vec![Call::new(
             "systemsetup",
             &["-setusingnetworktime", if on { ON } else { OFF }],
@@ -264,7 +277,8 @@ pub fn set_calls(os: System, instant: &str) -> Vec<Call> {
         System::Linux => Call::owned(
             "date",
             vec!["-u".to_owned(), "-s".to_owned(), format!("{date} {time}")],
-        ),
+        )
+        .with_native(NativeOp::ClockSet(instant.to_owned())),
         System::Macos => Call::owned(
             "date",
             vec![

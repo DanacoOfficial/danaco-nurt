@@ -188,7 +188,16 @@ fn missing_manager(requested: Option<PackageManager>) -> Error {
     if let Some(manager) = requested {
         error = error.with_detail("program", serde_json::json!(exec::program_name(manager)));
     }
-    error
+    error.with_fix(match requested {
+        Some(manager) => format!(
+            "install the package manager `{}` or pass `manager` of one that is installed",
+            exec::program_name(manager)
+        ),
+        None => {
+            "pass `manager` with an installed package manager: apt, dnf, pacman, zypper, brew, winget, choco or scoop"
+                .to_owned()
+        }
+    })
 }
 
 fn select_managers(
@@ -654,7 +663,15 @@ impl EffectStage for PackageChange {
         self.check_locks(&host, manager, ctx)?;
         let change = exec::build(manager, self.action, &names, version)?;
         if let (Some(process), Some(first)) = (ctx.process(), change.invocations.first()) {
-            process.resolve_program(&first.program, &host.resolve("/"))?;
+            process
+                .resolve_program(&first.program, &host.resolve("/"))
+                .map_err(|error| {
+                    if error.code() == ErrorCode::ExternalMissing {
+                        missing_manager(Some(manager))
+                    } else {
+                        error
+                    }
+                })?;
         }
         for remark in &change.warnings {
             warn(ctx, remark.clone());
