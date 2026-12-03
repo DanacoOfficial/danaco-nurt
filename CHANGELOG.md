@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
+  sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
+  `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
+  `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`;
+  `-empty` without `-type f` runs as the program (`B61`).
 - `Tee-Object -FilePath F [-Append]` at the end of a pipeline becomes
   `write "F"` (`mode: overwrite` or `append`), as `Out-File` does; in the
   middle of a pipeline, or with `-Variable`, it ends with `E_UNCORRECTABLE`,

@@ -414,6 +414,22 @@ outcome = "corrected"
 note = "head, tail and grep after a program are the parameters head, tail and filter of run"
 
 [[entry]]
+id = "B17b"
+topic = "Text"
+habit = "cat /home/user/app/a.log | sed -n '2,4p'"
+canonical = 'lines "/home/user/app/a.log" |> filter no >= 2 and no <= 4'
+outcome = "corrected"
+note = "sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters"
+
+[[entry]]
+id = "B14b"
+topic = "Files"
+habit = "find /home/user/app -type f -empty"
+canonical = 'find "/home/user/app" type: file |> filter size == 0'
+outcome = "corrected"
+note = "-empty is translated for files only"
+
+[[entry]]
 id = "B63"
 topic = "Programs of the system"
 habit = "ping -c 3 example.org"

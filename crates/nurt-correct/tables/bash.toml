@@ -313,6 +313,16 @@ delete_range = "lines $1 $range |> remove"
 view_line = "lines $1 |> filter no != $lo"
 view_range = "lines $1 |> filter no < $lo or no > $hi"
 view_from = "lines $1 |> filter no < $lo"
+stage_substitute = "replace $pattern $with"
+stage_print_line = "filter no == $lo"
+stage_print_range = "filter no >= $lo and no <= $hi"
+stage_print_from = "filter no >= $lo"
+stage_print_last = "last 1"
+stage_print_match = "filter text ~ $regex"
+stage_delete_line = "filter no != $lo"
+stage_delete_range = "filter no < $lo or no > $hi"
+stage_delete_from = "filter no < $lo"
+stage_delete_match = "filter text !~ $regex"
 delete_last = "lines $1 |> last 1 |> remove"
 delete_match = "lines $1 |> filter text ~ $regex |> remove"
 
@@ -566,6 +576,7 @@ option = [
   { flags = ["-mtime"], value = "word", stages = "|> filter $mtime" },
   { flags = ["-mmin"], value = "word", stages = "|> filter $mmin" },
   { flags = ["-size"], value = "word", stages = "|> filter $size" },
+  { flags = ["-empty"], stages = "|> filter size == 0" },
   { flags = ["-delete"], stages = "|> remove" },
   { flags = ["-print"] },
   { flags = ["-print0"] },
