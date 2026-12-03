@@ -321,7 +321,7 @@ fn syntax_error_affects_only_its_statement() {
 }
 
 #[test]
-fn bash_structures_are_submitted_and_the_forms_of_the_shell_stay_impossible() {
+fn bash_structures_and_the_forms_of_the_shell_are_submitted_to_the_translation() {
     let source = "\
 for f in /a/*; do rm \"$f\"; done
 while read l; do echo \"$l\"; done < /a/list
@@ -347,25 +347,15 @@ source /etc/profile
             "if [ -f /a ]; then rm /a; fi",
             "case $x in y) echo y;; esac",
             "clean() { rm -rf /tmp/x; }",
+            "( cd /a && make )",
+            "{ echo a; echo b; } > /a/out",
+            "for ((i = 0; i < 3; i++)); do echo; done",
+            "eval \"$CMD\"",
+            "source /etc/profile",
+            ". /etc/profile",
         ]
     );
-    assert_eq!(
-        reasons(&migration),
-        [
-            Some(Reason::Rule),
-            Some(Reason::Rule),
-            Some(Reason::Rule),
-            Some(Reason::Rule),
-            Some(Reason::Rule),
-            Some(Reason::Rule),
-            Some(Reason::Block),
-            Some(Reason::Block),
-            Some(Reason::Loop),
-            Some(Reason::Eval),
-            Some(Reason::Source),
-            Some(Reason::Source),
-        ]
-    );
+    assert_eq!(reasons(&migration), vec![Some(Reason::Rule); 12]);
     assert!(
         migration
             .report
@@ -373,11 +363,6 @@ source /etc/profile
             .iter()
             .all(|item| item.status == Status::Impossible)
     );
-    for item in &migration.report.items {
-        if item.reason != Some(Reason::Rule) {
-            assert_eq!(item.code, Some(ErrorCode::Uncorrectable), "{}", item.source);
-        }
-    }
 }
 
 #[test]
@@ -396,7 +381,7 @@ fn a_loop_in_a_pipeline_or_a_substitution_is_submitted_with_its_statement() {
 }
 
 #[test]
-fn powershell_constructs_are_impossible_without_translation() {
+fn powershell_constructs_are_submitted_to_the_translation() {
     let source = "\
 foreach ($f in $files) { Remove-Item $f }
 for ($i = 0; $i -lt 3; $i++) { Start-Sleep 1 }
@@ -413,24 +398,8 @@ exit 1
 ";
     let mock = MockTranslator::new();
     let migration = run(source, POWERSHELL, &mock);
-    assert!(mock.requests().is_empty());
-    assert_eq!(
-        reasons(&migration),
-        [
-            Some(Reason::Loop),
-            Some(Reason::Loop),
-            Some(Reason::Loop),
-            Some(Reason::Loop),
-            Some(Reason::Condition),
-            Some(Reason::Condition),
-            Some(Reason::Function),
-            Some(Reason::Block),
-            Some(Reason::Eval),
-            Some(Reason::Eval),
-            Some(Reason::Source),
-            Some(Reason::Control),
-        ]
-    );
+    assert_eq!(mock.requests().len(), 12);
+    assert_eq!(reasons(&migration), vec![Some(Reason::Rule); 12]);
 }
 
 #[test]
