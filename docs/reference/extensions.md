@@ -43,10 +43,121 @@ whose names start with `.` are staging areas and are not listed; every
 installation uses a staging directory of its own, so installations of one
 extension do not overwrite each other's copies.
 
+## Packages
+
+`nurt ext` installs an extension from more than a directory. The source of
+`ext install` is one of:
+
+| Source | Form | Integrity |
+|---|---|---|
+| Directory | `./pack` | None: the account trusts the directory. |
+| Archive file | `./pack-1.2.0.tar.gz`, `.tgz` or `.tar` | The SHA-256 digest of the file when `--sha256` is given. |
+| Address | `https://host/path/pack-1.2.0.tar.gz` | `--sha256` is required. |
+| Git repository | `git+https://host/repo.git#REV` | The commit is recorded in the lock file; `REV` is a branch, a tag or a commit and defaults to `HEAD`. |
+| Registry | `NAME` or `NAME@REQUIREMENT` | The SHA-256 digest of the index entry, and the signature of the entry when trusted keys exist. |
+
+An archive holds the files of the extension at its root or inside one
+directory. The unpacking accepts regular files and directories only; an entry
+with an absolute path or a `..` component, a link or a special file is
+refused with `E_UNSUPPORTED`, and the archive is refused with `E_LIMIT` above
+256 MiB, 512 MiB unpacked or 10 000 entries. The unpacked directory is
+installed as a directory is: the manifest is checked, the copy is made in a
+staging directory and switched in by rename.
+
+### Registry
+
+A registry is a directory of static files served over HTTPS. The address of
+the registry is `--registry URL` or the environment variable
+`NURT_EXT_REGISTRY`. The file `URL/NAME/index.toml` lists the versions of the
+extension `NAME`:
+
+```toml
+format = "nurt-ext-index/1"
+name = "acme"
+
+[[version]]
+number = "1.2.3"
+url = "acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signature = "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n"
+```
+
+`url` is an address or a path relative to the directory of the index file;
+`signature` is optional. `REQUIREMENT` is a requirement of Semantic
+Versioning 2.0.0 (`1.2`, `^1.2.3`, `>=1.2, <2`, `*`); without one the highest
+version is chosen. A version with a pre-release identifier is chosen only when
+the requirement names a pre-release. The version of the manifest of the
+downloaded archive must equal `number`.
+
+### Signatures and trusted keys
+
+A signature is an SSH signature with the namespace `nurt-ext` over the bytes of
+the archive, in the armored form that `ssh-keygen -Y sign -n nurt-ext FILE`
+writes. The file `trusted-keys` in the extension directory lists the public
+keys that may sign extensions, one OpenSSH public key per line; lines that are
+empty or start with `#` are ignored. `ext trust KEY` adds a key given as text
+or as a file and `ext trust --list` shows the keys with their fingerprints.
+
+When the file lists at least one key, a registry entry without a signature, a
+signature of another key or a signature that does not verify is refused with
+`E_PERMISSION`. `--signature FILE` checks the same for an archive file or an
+address. Without trusted keys a signature is not checked, and the result of
+the installation says `unsigned`.
+
+### Lock file
+
+`ext install SOURCE` records the installed package in the file `.nurt.ext.lock`
+of the current directory, and `ext remove` deletes the entry; `--no-lock`
+leaves the file as it is. The file is TOML:
+
+```toml
+format = "nurt-ext-lock/1"
+
+[[package]]
+name = "acme"
+version = "1.2.3"
+source = "registry+https://example.org/ext"
+requirement = "^1.2"
+url = "https://example.org/ext/acme/acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signer = "SHA256:3ZkQpYF9n0u1f9Qm6mT4F5oS0w2s2O9z0b1o3Ew9XzI"
+```
+
+`source` is the source as given, with the registry address after
+`registry+`; `requirement` is kept for registry packages; `url` is the
+resolved address of the archive; `sha256` is the digest of the archive; `rev`
+is the commit of a Git source; `signer` is the fingerprint of the key whose
+signature was verified. Unknown keys are rejected.
+
+`ext install` without a source installs the packages of the lock file exactly:
+each archive is fetched from its `url` or `source` and refused with
+`E_PERMISSION` unless its digest equals `sha256` (a Git source unless its
+commit equals `rev`). A package whose installed version equals the locked one
+is not fetched again. `ext update [NAME]` resolves the registry packages of the
+lock file again within their `requirement`, installs the newer versions and
+rewrites the lock file. A package that was installed from a directory is
+recorded as `path:` and installed again only when that directory still exists.
+
+### Commands
+
+```text
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
+```
+
+Installing a package from an address, a Git repository or a registry runs
+programs and reads the network, so it is not part of the operations that the
+journal can undo: the installed directory is removed with `ext remove`. The
+download itself is the command `http.download` and appears in the journal.
+
 ### Trust
 
-Installation does not verify a signature or a checksum of the source: the
-account that installs an extension trusts its source directory. A WebAssembly
+Installation of a directory does not verify a signature or a checksum of the
+source: the account that installs an extension trusts its source directory.
+The sources of a package are verified as above. A WebAssembly
 extension runs in a sandbox and reaches files only through the host calls
 below, within `permissions.read` and `permissions.write`; the grants are
 checked when the extension asks for a path and again when its writes are

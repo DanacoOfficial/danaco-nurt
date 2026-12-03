@@ -565,20 +565,33 @@ nurt journal salvage /
 
 ## `ext`
 
-Manages extensions.
+Manages extensions: the installation of a directory, an archive, an address, a Git repository or a registry entry, the update of the packages of the lock file, removal, listing and the keys that may sign extensions. The forms, the lock file `.nurt.ext.lock` and the verification of packages are described in [Extensions](../reference/extensions.md).
 
 Syntax:
 
 ```
-nurt ext install | remove | list
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
 ```
 
-Without the component in the build the command ends with exit code 3.
+| Operation | Result |
+|---|---|
+| `install SOURCE` | Fetches, verifies and installs the package and records it in `.nurt.ext.lock` of the current directory. |
+| `install` | Installs the packages of the lock file; each archive must have the digest that the lock file names. |
+| `update [NAME]` | Installs the newer versions that the requirements of the registry packages of the lock file allow. |
+| `remove NAME` | Removes the extension and its entry in the lock file. |
+| `list` | One line per extension: name, version, interface version and commands. |
+| `trust` | Adds a public key, given as text or as a file of keys, to `trusted-keys`, or lists the keys with their fingerprints. |
+
+The registry is `--registry URL` or the environment variable `NURT_EXT_REGISTRY`. Exit codes are those of `exec`.
 
 Example:
 
 ```
-nurt ext list
+nurt ext install acme@^1.2 --registry https://example.org/ext
 ```
 
 ## `sh`

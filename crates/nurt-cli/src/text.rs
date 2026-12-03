@@ -216,7 +216,11 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
         &["install | uninstall | status | run"],
     ),
     ("journal", "Maintain the journal.", &["salvage <volume>"]),
-    ("ext", "Manage extensions.", &["install | remove | list"]),
+    (
+        "ext",
+        "Manage extensions.",
+        &["install | update | remove | list | trust"],
+    ),
     (
         "sh",
         "Run the POSIX sh interpreter of Nurt.",
