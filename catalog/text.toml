@@ -223,6 +223,34 @@ required = true
 summary = "Text of the program to run."
 
 [[command]]
+name = "ask"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["value"]
+summary = "Ask the user a question at the terminal and return the answer."
+
+[[command.param]]
+name = "prompt"
+type = "text"
+position = 1
+required = true
+summary = "The question."
+
+[[command.param]]
+name = "choices"
+type = "list<text>"
+summary = "Make the question a menu: the answer is a number or the text of one of the choices."
+
+[[command.param]]
+name = "default"
+type = "text"
+default_note = "an empty answer is an empty text"
+summary = "The answer of an empty line."
+
+[[command]]
 name = "group"
 category = "transform"
 reversibility = "read"
