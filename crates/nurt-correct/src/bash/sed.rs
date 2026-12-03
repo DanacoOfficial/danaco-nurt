@@ -59,13 +59,17 @@ pub(crate) fn translate(
     words: &[Located<Word>],
     input: Option<&str>,
 ) -> Result<Variants, Error> {
-    if input.is_some() {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
-            simple.span,
-            &[("command", "sed")],
-        ));
+    if let Some(kind) = input {
+        return if kind == "line" {
+            stage(session, entry, simple, words)
+        } else {
+            Err(session.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_stage",
+                simple.span,
+                &[("command", "sed")],
+            ))
+        };
     }
     let mut parsed = engine::parse_options(session, entry, words)?;
     let script_word = match parsed.value_of(entry, "e") {
@@ -178,7 +182,18 @@ pub(crate) fn translate(
             if ignore_case {
                 extra.push("ignore_case");
             }
-            substitute(session, simple, &bindings, &found, &extra, script_word.span)
+            substitute(
+                session,
+                simple,
+                &bindings,
+                &found,
+                &Replace {
+                    key: "substitute",
+                    kind: "effect",
+                    extra: &extra,
+                    pattern_span: script_word.span,
+                },
+            )
         }
         Script::Print(_) | Script::Delete(_) if parsed.operands.len() > 1 => Err(session.error(
             ErrorCode::Uncorrectable,
@@ -204,6 +219,219 @@ pub(crate) fn translate(
         }
         _ => Err(unsupported()),
     }
+}
+
+/// `sed` as a stage after a command that gives lines: `s/A/B/` is `replace`,
+/// `-n 'Np'` and `Nd` are filters of the line number, `/RE/` addresses are
+/// filters of the text. The script is the only operand; a file operand or
+/// `-i` is not a stage.
+fn stage(
+    session: &Session<'_>,
+    entry: &CommandEntry,
+    simple: &Simple,
+    words: &[Located<Word>],
+) -> Result<Variants, Error> {
+    let mut parsed = engine::parse_options(session, entry, words)?;
+    let not_a_stage = || {
+        session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_stage",
+            simple.span,
+            &[("command", "sed")],
+        )
+    };
+    let script_word = match parsed.value_of(entry, "e") {
+        Some(word) => word.clone(),
+        None if !parsed.operands.is_empty() => parsed.operands.remove(0),
+        None => {
+            return Err(session.error(
+                ErrorCode::Uncorrectable,
+                "missing_operand",
+                simple.span,
+                &[("slot", "script"), ("command", "sed")],
+            ));
+        }
+    };
+    if !parsed.operands.is_empty() || parsed.has(entry, "i") {
+        return Err(not_a_stage());
+    }
+    let Some(text) = script_word.value.literal() else {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "variable_in_text",
+            script_word.span,
+            &[("name", &script_word.value.raw), ("lower", "x")],
+        ));
+    };
+    let unsupported = || {
+        session
+            .error(
+                ErrorCode::Uncorrectable,
+                "unsupported_sed_script",
+                script_word.span,
+                &[("script", &text)],
+            )
+            .with_help(format!("help {}", entry.help))
+    };
+    let expressions = parsed
+        .given
+        .iter()
+        .filter(|given| entry.options[given.index].id == "e")
+        .count();
+    let script = parse_script(&text).ok_or_else(unsupported)?;
+    if expressions > 1 {
+        return Err(unsupported());
+    }
+    let quiet = parsed.has(entry, "n");
+    let dialect = if parsed.has(entry, "E") {
+        Dialect::Extended
+    } else {
+        Dialect::Basic
+    };
+    let readings = |pattern: &str| {
+        pattern::readings(pattern, dialect).map_err(|reason| {
+            session.error(
+                ErrorCode::Uncorrectable,
+                "invalid_regex",
+                script_word.span,
+                &[("pattern", pattern), ("reason", &reason)],
+            )
+        })
+    };
+    let mut bindings = Bindings::default();
+    match script {
+        Script::Substitute {
+            pattern,
+            replacement,
+            global,
+            occurrence,
+            ignore_case,
+        } if !quiet => {
+            let anchored = !global;
+            if anchored && occurrence.is_some_and(|number| number != 1) {
+                return Err(unsupported());
+            }
+            let found = readings(&pattern)?;
+            let found = if anchored {
+                anchor_readings(found).ok_or_else(unsupported)?
+            } else {
+                found
+            };
+            let template = if anchored {
+                format!("${{1}}{}", template_text(&replacement, ANCHOR_GROUPS))
+            } else {
+                template_text(&replacement, 0)
+            };
+            bindings.set(
+                "with",
+                vec![Bound::Node(Expr::Text {
+                    v: template,
+                    span: Some(script_word.span),
+                })],
+            );
+            let mut extra = Vec::new();
+            if ignore_case {
+                extra.push("ignore_case");
+            }
+            substitute(
+                session,
+                simple,
+                &bindings,
+                &found,
+                &Replace {
+                    key: "stage_substitute",
+                    kind: "line",
+                    extra: &extra,
+                    pattern_span: script_word.span,
+                },
+            )
+        }
+        Script::Print(address) if quiet => {
+            staged_lines(session, simple, &mut bindings, &address, false, &readings)
+        }
+        Script::Delete(address) if !quiet => {
+            staged_lines(session, simple, &mut bindings, &address, true, &readings)
+        }
+        _ => Err(unsupported()),
+    }
+}
+
+/// The filter of a line address: `print` keeps the addressed lines, delete
+/// keeps the others.
+fn staged_lines(
+    session: &Session<'_>,
+    simple: &Simple,
+    bindings: &mut Bindings,
+    address: &Address,
+    delete: bool,
+    readings: &dyn Fn(&str) -> Result<Readings, Error>,
+) -> Result<Variants, Error> {
+    let number = |v: i64| Bound::Node(Expr::Int { v, span: None });
+    let action = if delete { "delete" } else { "print" };
+    let (key, found) = match address {
+        Address::Line(line) => {
+            bindings.set("lo", vec![number(*line)]);
+            ("line", None)
+        }
+        Address::Range(lo, Some(hi)) => {
+            bindings.set("lo", vec![number(*lo)]);
+            bindings.set("hi", vec![number(*hi)]);
+            ("range", None)
+        }
+        Address::Range(lo, None) => {
+            bindings.set("lo", vec![number(*lo)]);
+            ("from", None)
+        }
+        Address::Last if !delete => ("last", None),
+        Address::Last => {
+            return Err(session.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_sed_script",
+                simple.span,
+                &[("script", "$d")],
+            ));
+        }
+        Address::Match(pattern) => ("match", Some(readings(pattern)?)),
+    };
+    let template = format!("stage_{action}_{key}");
+    let items = found.as_ref().map_or_else(
+        || vec![None],
+        |found| found.items.iter().map(Some).collect(),
+    );
+    let mut pieces = Vec::new();
+    for reading in items {
+        let mut local = bindings.clone();
+        if let Some(reading) = reading {
+            local.set(
+                "regex",
+                vec![Bound::Node(pattern::as_regex(&reading.expr, false))],
+            );
+        }
+        let stages = value_template(session, "sed", &template, &local, simple.span)?;
+        pieces.push(Piece {
+            stages,
+            kind: "line".to_owned(),
+            why: reading.map(|r| r.why.to_owned()),
+        });
+    }
+    let probable = found.as_ref().is_some_and(|found| found.probable);
+    if probable && let Some(first) = found.as_ref().and_then(|found| found.items.first()) {
+        session.assume("B17", first.why);
+    }
+    let class = if probable {
+        CorrectionClass::Probable
+    } else {
+        CorrectionClass::Certain
+    };
+    let variants = Variants(pieces);
+    session.record(
+        "B17",
+        class,
+        simple.span,
+        piece_text(variants.primary()),
+        "habit",
+    );
+    Ok(variants)
 }
 
 /// `sed 'Nd' FILE` without `-i`: the lines that remain are read.
@@ -249,22 +477,37 @@ fn without_lines(
     Ok(variants)
 }
 
+/// How a substitution is written: the template, the kind of the result and
+/// the templates added after it.
+struct Replace<'a> {
+    key: &'a str,
+    kind: &'a str,
+    extra: &'a [&'a str],
+    pattern_span: nurt_contracts::ast::Span,
+}
+
 fn substitute(
     session: &Session<'_>,
     simple: &Simple,
     bindings: &Bindings,
     found: &Readings,
-    extra: &[&str],
-    pattern_span: nurt_contracts::ast::Span,
+    replace: &Replace<'_>,
 ) -> Result<Variants, Error> {
+    let Replace {
+        key: template,
+        kind,
+        extra,
+        pattern_span,
+    } = replace;
+    let pattern_span = *pattern_span;
     let mut pieces = Vec::new();
     for reading in &found.items {
         let mut local = bindings.clone();
         let mut expr = reading.expr.clone();
         pattern::set_span(&mut expr, pattern_span);
         local.set("pattern", vec![Bound::Node(expr)]);
-        let mut stages = value_template(session, "sed", "substitute", &local, simple.span)?;
-        for key in extra {
+        let mut stages = value_template(session, "sed", template, &local, simple.span)?;
+        for key in *extra {
             let more = value_template(session, "sed", key, &local, simple.span)?;
             if let (Some(stage), Some(added)) = (stages.last_mut(), more.into_iter().next()) {
                 super::session::append_args(stage, added.args);
@@ -272,7 +515,7 @@ fn substitute(
         }
         pieces.push(Piece {
             stages,
-            kind: "effect".to_owned(),
+            kind: (*kind).to_owned(),
             why: Some(reading.why.to_owned()),
         });
     }

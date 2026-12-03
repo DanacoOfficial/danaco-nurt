@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Documents Installation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-12-03 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Instalacja {#installation}
 
@@ -109,11 +109,26 @@ nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --undo
 
 Kody wyjścia: 0 wykonano, 1 niepowodzenie i wycofanie zmian, 2 nieprawidłowe argumenty, 3 niespełnione wymagania, 4 odrzucone zatwierdzenie administratora.
 
-Wydanie podpisuje `nurt.exe` i pliki instalatora podpisem Authenticode. Certyfikat jest samopodpisany (`packaging/release/danaco-nurt-codesign.pem` w repozytorium), więc Windows zgłasza nieznanego wydawcę, dopóki certyfikat nie zostanie uznany za zaufany. `Get-AuthenticodeSignature` pokazuje podpisującego `CN=Danaco Nurt`. Instalator nie może przypiąć `nurt` do paska zadań, ponieważ Windows nie ma do tego obsługiwanego interfejsu; przypnij skrót menu Start ręcznie. Pełny opis plików, dziennika i budowania znajduje się w `packaging/windows-installer/README.md` w repozytorium.
+Wydanie podpisuje `nurt.exe` i pliki instalatora podpisem Authenticode. Od wersji 0.1.6 podpisującym jest `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`), a jego certyfikat wystawił urząd certyfikacji spółki, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, ważny do 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Windows uzna podpis za zaufany dopiero po zainstalowaniu urzędu. Porównaj wartość SHA-256 z wynikiem `certutil -hashfile danaco-root-ca.pem SHA256`, a następnie jako administrator uruchom `copy danaco-root-ca.pem danaco-root-ca.cer` i `certutil -addstore Root danaco-root-ca.cer` albo zaimportuj plik do magazynu „Zaufane główne urzędy certyfikacji” (`certmgr.msc`). `Get-AuthenticodeSignature .\nurt.exe` zgłasza wtedy `Status` `Valid` i podpisującego `CN=Danaco Holding Group Sp. z o.o.`; w Linuksie i macOS `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe` zgłasza `Signature verification: ok`. Wydania od 0.1.1 do 0.1.5 są podpisane certyfikatem samopodpisanym `CN=Danaco Nurt` (`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`); sprawdzaj je z tym plikiem jako `-CAfile`. Instalator nie może przypiąć `nurt` do paska zadań, ponieważ Windows nie ma do tego obsługiwanego interfejsu; przypnij skrót menu Start ręcznie. Pełny opis plików, dziennika i budowania znajduje się w `packaging/windows-installer/README.md` w repozytorium.
 
 ### Uprawnienia administratora {#administrator-rights}
 
 `nurt.exe` nie żąda podniesienia uprawnień. Jego manifest deklaruje poziom wykonania `asInvoker`, więc program działa z uprawnieniami terminala, który go uruchamia. Operacje wymagające uprawnień administratora, takie jak `nurt service install`, zmiany w części komputerowej rejestru i zapisy do katalogów systemowych, działają w terminalu uruchomionym jako administrator. Manifest deklaruje także obsługę długich ścieżek i UTF-8 jako stronę kodową procesu.
+
+## Nazwy interpreterów w pakietach {#interpreter-names-in-the-packages}
+
+Plik wykonywalny `nurt` działa jako `sh`, `bash`, `pwsh` (`powershell`), `node`, `npm` i `npx`, a w systemie Windows także jako `cmd`, gdy jest uruchomiony pod tą nazwą. Pakiety rejestrują nazwy w sposób, który nigdy nie zastępuje prawdziwego programu, więc nie ma konfliktu z pakietami `bash`, `nodejs` i `powershell`, a po ich usunięciu nazwy wskazują na Nurt.
+
+| Pakiet | Gdzie są nazwy | Jak są rejestrowane |
+|---|---|---|
+| `.deb` | dowiązania do `/usr/bin/nurt` w `/usr/lib/nurt/compat/bin` | `postinst` uruchamia `/usr/lib/nurt/nurt-compat register`: nazwa zarządzana przez system przez `update-alternatives` staje się alternatywą o priorytecie 10, nazwa nieobecna staje się dowiązaniem w `/usr/bin`, prawdziwy program pozostaje bez zmian. `prerm` usuwa to, co zarejestrowano. |
+| `.rpm` | ten sam katalog | `%post` i `%preun` uruchamiają ten sam skrypt, z `alternatives`. |
+| Homebrew | `$(brew --prefix)/opt/nurt/libexec/compat` | formuła instaluje dowiązania; uwagi wskazują katalog do dopisania na końcu `PATH`. Usunięcie formuły usuwa je. |
+| Scoop, Chocolatey | folder `compat` obok `nurt.exe` | `nurt-compat.ps1 register` tworzy `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe` jako dowiązania twarde (kopie, gdy wolumin nie obsługuje dowiązań) i dopisuje folder na koniec `PATH` (Chocolatey: maszyny; Scoop: użytkownika). Usunięcie pakietu uruchamia `nurt-compat.ps1 unregister`. |
+| `install.ps1` | ten sam folder | ten sam skrypt; `NURT_NO_COMPAT=1` go pomija. |
+| winget | brak | pakiet przenośny instaluje tylko `nurt.exe`; aby utworzyć nazwy, uruchom `nurt-compat.ps1 register` z folderu instalacji. |
+
+W systemie Windows folder jest na końcu `PATH`, więc `cmd.exe` systemu i zainstalowany `node.exe` mają pierwszeństwo; nazwy trafiają na Nurt tam, gdzie nie ma takiego programu. W Linuksie priorytet alternatywy wynosi 10, poniżej priorytetów pakietów dystrybucji. Nazwy kreatora instalacji (na początku `PATH`, z `ComSpec`) są osobną, silniejszą rejestracją. `/bin/sh` dystrybucji to `dash` lub `bash`, których żaden pakiet Nurt nie zastępuje.
 
 ## Zawartość archiwów {#contents-of-the-archives}
 

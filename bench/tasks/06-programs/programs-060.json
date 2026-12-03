@@ -44,7 +44,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"../../tools/count.py\"] cwd: \"data/2026\" save_to: \"data/2026/count.txt\"",
+  "oracle_program": "run [\"python\", \"../../tools/count.py\"] cwd: \"data/2026\" save_to: \"data/2026/count.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\nPush-Location data/2026; try { & $py ../../tools/count.py | Set-Content count.txt } finally { Pop-Location }\n",
   "tags": [
     "run",

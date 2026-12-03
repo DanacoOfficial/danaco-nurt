@@ -28,8 +28,21 @@ procesów obsługuje ta implementacja (sygnał trafia do procesu rekordu
 `process`); rekordy usług obsługują implementacje poleceń systemowych,
 wybierane według rodzaju rekordu wejściowego.
 
-W systemie Windows `terminate`, `interrupt` i `hangup` żądają zakończenia
-grupy programów konsoli; `kill` kończy obiekt zadania.
+`signal` jest dowolnym sygnałem systemu, podanym nazwą (`usr1`, `SIGUSR1`,
+`winch`) lub numerem (`10`); `signals` je wypisuje. `terminate`, `kill`,
+`interrupt` i `hangup` domyślnie kończą program. Każdy inny sygnał program może
+obsłużyć, więc `stop` po jego wysłaniu czeka `grace` na zakończenie, a potem
+zabija program; `signal` wysyła sygnał i pozostawia program uruchomiony.
+Wstrzymany program, który zatrzymuje `terminate` lub inny sygnał niż `stop`,
+jest najpierw wznawiany, aby sygnał do niego dotarł.
+
+W systemie Windows `terminate`, `interrupt`, `hangup` i `kill` kończą program,
+tak jak `TerminateProcess`, a grupa programów konsoli otrzymuje wcześniej
+zdarzenie konsoli, gdy konsola jest wspólna. `quit` i `break` są przerwaniem
+konsoli, a `stop`, `tstp` i `cont` wstrzymują i wznawiają każdy wątek procesu.
+Każdy inny sygnał, na przykład `usr1` lub `winch`, nie ma odpowiednika w
+systemie Windows i kończy się błędem `E_OS_ONLY`; poprawką jest `signals`,
+które wypisuje sygnały wraz z ich odpowiednikami w systemie Windows.
 
 **Uprawnienie.** Jednostki systemowe wymagają administratora: zapisz `privilege: elevated` na etapie. `undo` wpisu uruchamia usługi, które zatrzymało polecenie; zatrzymanie procesu lub zadania jest nieodwracalne.
 
@@ -41,7 +54,7 @@ services name: "nginx" |> stop privilege: elevated
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `signal` | `enum(terminate\|kill\|interrupt\|hangup)` | `terminate` | Sygnał wysyłany jako pierwszy. |
+| `signal` | `enum(terminate\|kill\|interrupt\|hangup\|term\|int\|hup\|quit\|usr1\|usr2\|cont\|stop\|tstp\|winch\|alrm\|pipe\|chld\|abrt\|ill\|trap\|bus\|fpe\|segv\|ttin\|ttou\|urg\|xcpu\|xfsz\|vtalrm\|prof\|io\|pwr\|sys\|stkflt\|emt\|info\|break) \| int \| text` | `terminate` | Sygnał wysyłany jako pierwszy: nazwa, na przykład usr1 lub SIGUSR1, albo numer; po sygnale innym niż terminate, kill, interrupt i hangup następuje zabicie po grace, gdy program działa dalej. |
 | `grace` | `duration` | `5s` | Czas oczekiwania, zanim proces zostanie zabity. |
 
 ## Wejście i wyjście {#input-and-output}
@@ -87,6 +100,13 @@ Przerwanie zadania `j3` i zabicie go po dziesięciu sekundach.
 jobs "j3" |> stop signal: interrupt grace: 10s
 ```
 
+Poproszenie procesu roboczego o zakończenie sygnałem `SIGQUIT` i zabicie go po
+dwóch sekundach.
+
+```nurt example
+processes pid: 4132 |> stop signal: quit grace: 2s
+```
+
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |
@@ -94,7 +114,9 @@ jobs "j3" |> stop signal: interrupt grace: 10s
 | `E_JOB_STATE` | Zadanie już się zakończyło albo utraciło nadzorcę. | Odczytaj zadanie za pomocą `jobs "j7"`. |
 | `E_UNKNOWN_JOB` | Żadne zadanie nie ma tego identyfikatora. | Użyj jednego z identyfikatorów w `candidates`. |
 | `E_TIMEOUT` | Nadzorca zadania nie odpowiedział. | Odczytaj stan za pomocą `jobs "j7"`. |
+| `E_INVALID_VALUE` | `signal` nie jest nazwą ani numerem sygnału tego systemu. | Wypisz sygnały poleceniem `signals`. |
+| `E_OS_ONLY` | Sygnał nie ma odpowiednika w systemie Windows. | Wypisz odpowiedniki poleceniem `signals`. |
 
 ## Powiązane {#related}
 
-`jobs`, `suspend`, `resume`, `remove`.
+`jobs`, `suspend`, `resume`, `remove`, `signal`, `signals`.

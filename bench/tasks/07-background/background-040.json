@@ -33,7 +33,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/check.py\", \"cache\"] background: true label: \"cache\"\nrun [\"python3\", \"tools/check.py\", \"queue\"] background: true label: \"queue\"\nrun [\"python3\", \"tools/check.py\", \"files\"] background: true label: \"files\"\njobs wait: 60s |> filter exit_code != 0 |> select label",
+  "oracle_program": "run [\"python\", \"tools/check.py\", \"cache\"] background: true label: \"cache\"\nrun [\"python\", \"tools/check.py\", \"queue\"] background: true label: \"queue\"\nrun [\"python\", \"tools/check.py\", \"files\"] background: true label: \"files\"\njobs wait: 60s |> filter exit_code != 0 |> select label",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n$p0 = Start-Process $py -ArgumentList 'tools/check.py','cache' -PassThru -NoNewWindow -RedirectStandardOutput ([IO.Path]::GetTempFileName())\n$p1 = Start-Process $py -ArgumentList 'tools/check.py','queue' -PassThru -NoNewWindow -RedirectStandardOutput ([IO.Path]::GetTempFileName())\n$p2 = Start-Process $py -ArgumentList 'tools/check.py','files' -PassThru -NoNewWindow -RedirectStandardOutput ([IO.Path]::GetTempFileName())\n$p0.WaitForExit(); if ($p0.ExitCode -ne 0) { 'cache failed' }\n$p1.WaitForExit(); if ($p1.ExitCode -ne 0) { 'queue failed' }\n$p2.WaitForExit(); if ($p2.ExitCode -ne 0) { 'files failed' }\n",
   "tags": [
     "background",

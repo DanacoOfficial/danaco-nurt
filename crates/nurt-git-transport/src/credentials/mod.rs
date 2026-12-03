@@ -859,7 +859,11 @@ impl Credentials {
         if before.as_deref() == Some(after.as_str()) {
             return;
         }
-        let existed = path.exists() || state.store_updates.iter().any(|u| u.path == path);
+        let existed = state
+            .store_updates
+            .iter()
+            .find(|u| u.path == path)
+            .map_or_else(|| path.exists(), |earlier| earlier.existed);
         state.store_updates.retain(|u| u.path != path);
         state.store_updates.push(StoreUpdate {
             path,
@@ -1409,6 +1413,23 @@ mod tests {
                 args: vec!["--x".to_owned()],
             }
         );
+    }
+
+    #[test]
+    fn a_second_update_of_a_new_file_keeps_it_marked_as_not_existing() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let path = dir.path().join("credentials");
+        let mut state = CredentialReport::default();
+        Credentials::push_update(&mut state, path.clone(), None, "a\n".to_owned());
+        Credentials::push_update(
+            &mut state,
+            path.clone(),
+            Some("a\n".to_owned()),
+            "b\n".to_owned(),
+        );
+        assert_eq!(state.store_updates.len(), 1);
+        assert!(!state.store_updates[0].existed);
+        assert_eq!(state.store_updates[0].contents, b"b\n");
     }
 
     #[test]

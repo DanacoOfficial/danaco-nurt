@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "ssh/fetch-missing-remote-repository"
 description = "Fetch over SSH from a path without a repository fails; the server reports the missing repository and nothing changes locally. The git program empties FETCH_HEAD before it connects; a failed Nurt operation is rolled back as a whole and keeps the previous content."
 corpus = "empty"
