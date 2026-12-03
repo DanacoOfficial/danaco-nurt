@@ -36,6 +36,7 @@
 
 mod admin;
 mod awk;
+mod brace;
 mod catalog;
 mod compound;
 mod construct;
