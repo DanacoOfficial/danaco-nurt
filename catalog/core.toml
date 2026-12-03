@@ -1930,6 +1930,11 @@ type = "path"
 summary = "File whose content is the standard input of the program."
 
 [[command.param]]
+name = "fds"
+type = "map<text>"
+summary = "Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors."
+
+[[command.param]]
 name = "input"
 type = "enum(args|stdin)"
 default = "args"

@@ -115,6 +115,32 @@ pub(crate) struct ProcessLimits {
     pub(crate) priority: Priority,
 }
 
+/// How a file is opened as a descriptor of a started program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DescriptorAccess {
+    /// Read only, as `3<file`.
+    Read,
+    /// Write; the file is created and emptied, as `3>file`.
+    Write,
+    /// Write at the end; the file is created, as `3>>file`.
+    Append,
+    /// Read and write; the file is created and keeps its content, as
+    /// `3<>file`.
+    ReadWrite,
+}
+
+/// A file that the started program receives as a descriptor above 2.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct ExtraDescriptor {
+    /// Number of the descriptor in the program, at least 3.
+    pub(crate) number: u32,
+    /// Absolute path of the file.
+    pub(crate) path: PathBuf,
+    /// How the file is opened.
+    pub(crate) access: DescriptorAccess,
+}
+
 /// Fully resolved request to start one program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SpawnRequest {
@@ -138,6 +164,8 @@ pub(crate) struct SpawnRequest {
     pub(crate) merge_stderr: bool,
     /// Limits of the process tree.
     pub(crate) limits: ProcessLimits,
+    /// Files the program receives as descriptors above 2.
+    pub(crate) descriptors: Vec<ExtraDescriptor>,
 }
 
 /// Processor and memory use of a process tree.

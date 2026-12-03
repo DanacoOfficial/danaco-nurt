@@ -23,7 +23,7 @@
 //! process is being suspended, which a thread-by-thread snapshot cannot do.
 
 use std::ffi::{OsStr, c_void};
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -73,7 +73,9 @@ use super::{
     Exit, Finished, Streams, ended_by_supervisor, io_error, process_denied, process_gone,
     process_replaced, same_start, spawn_error, unsupported_signal,
 };
-use crate::iface::{Priority, ResourceUsage, SpawnRequest, StdinSource};
+use crate::iface::{
+    DescriptorAccess, ExtraDescriptor, Priority, ResourceUsage, SpawnRequest, StdinSource,
+};
 
 #[link(name = "ntdll", kind = "raw-dylib")]
 unsafe extern "system" {
@@ -98,6 +100,13 @@ const ERROR_INVALID_PARAMETER_CODE: i32 = 87;
 const ERROR_ACCESS_DENIED_CODE: i32 = 5;
 /// Initial capacity of the process list of a job; doubled while too small.
 const PROCESS_LIST_CAPACITY: usize = 64;
+/// Flag of a descriptor of the C run time: the descriptor is open.
+const CRT_OPEN: u8 = 0x01;
+/// Flag of a descriptor of the C run time: every write goes to the end.
+const CRT_APPEND: u8 = 0x20;
+/// Highest number of a descriptor given to a program; the C run time table
+/// of the start information holds a byte and a handle for every number.
+const MAX_DESCRIPTOR: u32 = 255;
 /// Niceness from which [`Priority::Nice`] maps to the idle class.
 const IDLE_NICENESS: u8 = 15;
 /// Niceness from which [`Priority::Nice`] maps to the below normal class.
@@ -129,6 +138,7 @@ impl Tree {
         let job = create_job(request).map_err(fail)?;
         let port = associate_port(&job).map_err(fail)?;
         let input = ChildInput::open(&request.stdin).map_err(fail)?;
+        let extra = open_extra(&request.descriptors).map_err(fail)?;
         let (stdout_read, stdout_write) = pipe().map_err(fail)?;
         let (stderr_read, stderr_write) = if request.merge_stderr {
             (None, None)
@@ -151,9 +161,12 @@ impl Tree {
             &environment,
             &cwd,
             handles,
+            &extra,
             priority_class(request.limits.priority),
         )
         .map_err(fail)?;
+        // The program holds its own copies of the files now.
+        drop(extra);
         // SAFETY: `CreateProcessW` returned owned handles of the new process
         // and its main thread.
         let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
@@ -869,12 +882,15 @@ fn create_suspended(
     environment: &[u16],
     cwd: &[u16],
     handles: StdHandles,
+    extra: &[ExtraHandle],
     priority: PROCESS_CREATION_FLAGS,
 ) -> io::Result<PROCESS_INFORMATION> {
     let mut inherited = vec![handles.input, handles.output];
     if handles.error != handles.output {
         inherited.push(handles.error);
     }
+    inherited.extend(extra.iter().map(|file| raw(&file.handle)));
+    let mut table = runtime_table(extra)?;
     let mut attributes = AttributeList::with_handles(&inherited)?;
     // SAFETY: `STARTUPINFOEXW` is a plain structure; zero is its empty value.
     let mut startup: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
@@ -883,6 +899,11 @@ fn create_suspended(
     startup.StartupInfo.hStdInput = handles.input;
     startup.StartupInfo.hStdOutput = handles.output;
     startup.StartupInfo.hStdError = handles.error;
+    if !table.is_empty() {
+        startup.StartupInfo.cbReserved2 = u16::try_from(table.len())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "too many descriptors"))?;
+        startup.StartupInfo.lpReserved2 = table.as_mut_ptr();
+    }
     startup.lpAttributeList = attributes.as_ptr();
     let flags = CREATE_SUSPENDED
         | CREATE_NEW_PROCESS_GROUP
@@ -917,6 +938,89 @@ fn create_suspended(
         Some(error) => Err(error),
         None => Ok(info),
     }
+}
+
+/// A file the program receives as a descriptor of the C run time.
+struct ExtraHandle {
+    number: u32,
+    handle: OwnedHandle,
+    flags: u8,
+}
+
+/// Opens the files of the descriptors above 2 and marks their handles
+/// inheritable.
+fn open_extra(list: &[ExtraDescriptor]) -> io::Result<Vec<ExtraHandle>> {
+    list.iter()
+        .map(|descriptor| {
+            if descriptor.number < 3 || descriptor.number > MAX_DESCRIPTOR {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!(
+                        "the descriptor {} is not from 3 to {MAX_DESCRIPTOR}",
+                        descriptor.number
+                    ),
+                ));
+            }
+            let mut options = OpenOptions::new();
+            let flags = match descriptor.access {
+                DescriptorAccess::Read => {
+                    options.read(true);
+                    CRT_OPEN
+                }
+                DescriptorAccess::Write => {
+                    options.write(true).create(true).truncate(true);
+                    CRT_OPEN
+                }
+                DescriptorAccess::Append => {
+                    options.append(true).create(true);
+                    CRT_OPEN | CRT_APPEND
+                }
+                DescriptorAccess::ReadWrite => {
+                    options.read(true).write(true).create(true);
+                    CRT_OPEN
+                }
+            };
+            let file = options.open(&descriptor.path)?;
+            Ok(ExtraHandle {
+                number: descriptor.number,
+                handle: inheritable(file.into())?,
+                flags,
+            })
+        })
+        .collect()
+}
+
+/// The table of inherited descriptors of the C run time, which the start
+/// information carries in its reserved member: a count, a flag byte for every
+/// descriptor and a handle for every descriptor, without padding. The
+/// standard descriptors and the unused numbers are marked closed, so that the
+/// run time takes the standard handles of the start information for the
+/// first three. Empty when no descriptor above 2 is given.
+///
+/// Only programs built with the C run time of Microsoft read the table; other
+/// programs ignore it and do not see the descriptors.
+fn runtime_table(extra: &[ExtraHandle]) -> io::Result<Vec<u8>> {
+    let Some(highest) = extra.iter().map(|file| file.number).max() else {
+        return Ok(Vec::new());
+    };
+    let count = usize::try_from(highest)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "descriptor too large"))?
+        + 1;
+    let mut flags = vec![0u8; count];
+    let mut handles = vec![INVALID_HANDLE_VALUE as isize; count];
+    for file in extra {
+        let index = usize::try_from(file.number)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "descriptor too large"))?;
+        flags[index] = file.flags;
+        handles[index] = raw(&file.handle) as isize;
+    }
+    let mut table = Vec::with_capacity(4 + count + count * std::mem::size_of::<isize>());
+    table.extend_from_slice(&i32::try_from(count).unwrap_or(i32::MAX).to_le_bytes());
+    table.extend_from_slice(&flags);
+    for handle in handles {
+        table.extend_from_slice(&handle.to_ne_bytes());
+    }
+    Ok(table)
 }
 
 /// Thread attribute list with the handles the program inherits.
