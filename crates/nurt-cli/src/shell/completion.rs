@@ -1024,7 +1024,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             ssh.join("known_hosts"),
-            "|1|hash|salt ssh-ed25519 AAAA\nbuild,10.0.0.5 ssh-ed25519 AAAA\n[edge]:2222 ssh-rsa AAAA\n",
+            "|1|hash|salt ssh-ed25519 AAAA\nbuild,192.0.2.5 ssh-ed25519 AAAA\n[edge]:2222 ssh-rsa AAAA\n",
         )
         .unwrap();
         let around = Surroundings {
@@ -1033,7 +1033,7 @@ mod tests {
         };
         assert_eq!(
             ssh_hosts(&around),
-            ["10.0.0.5", "build", "cache", "db", "edge", "web"]
+            ["192.0.2.5", "build", "cache", "db", "edge", "web"]
         );
     }
 
