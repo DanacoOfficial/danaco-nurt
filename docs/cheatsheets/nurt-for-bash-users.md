@@ -22,6 +22,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | corrected automatically: recursion is implicit and a missing path is skipped |
+| B01b | `rm -- /home/user/app/a.txt` | `remove "/home/user/app/a.txt" on_missing: error` | corrected automatically: `--` ends the options in `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat`; the words after it are paths |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | corrected automatically: the glob is expanded as bash would, without recursion |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | corrected automatically |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | corrected automatically |
@@ -78,12 +79,14 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | corrected automatically: only a change to an absolute directory in the same line is converted |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
+| B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | corrected automatically: alone in the line the variable stays for the programs of the session; before a program in the same line it becomes the parameter env of run |
 
 ## Network
 
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B32 | `curl -s https://example.com/health` | `http.request "https://example.com/health" follow_redirects: false` | corrected automatically |
+| B32c | `curl -s https://example.com/a \| grep foo` | `http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0` | corrected automatically: `find` keeps the paragraphs of the page that match, not single lines |
 | B32b | `wget -O /home/user/a.tar.gz https://example.com/a.tar.gz` | `http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"` | corrected automatically |
 
 ## Git
@@ -103,6 +106,9 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
+| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `lines "/home/user/app/files.txt"` | corrected automatically: the loop is `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file \|` before it is an `each` over the lines, and the line is the field text |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | error without fix: Nurt 0.1.5 has no command that follows a file; run the program as a job and read it with `jobs` |
+| B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | error without fix: the result of a program is not substituted inside text; bind it with `let` and pass `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: there are no variables in text; write the directory |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |

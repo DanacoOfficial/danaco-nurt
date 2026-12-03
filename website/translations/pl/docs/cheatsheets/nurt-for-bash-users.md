@@ -22,6 +22,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | poprawiane automatycznie: rekurencja jest domyślna, a brakująca ścieżka jest pomijana |
+| B01b | `rm -- /home/user/app/a.txt` | `remove "/home/user/app/a.txt" on_missing: error` | poprawiane automatycznie: `--` kończy opcje w `rm`, `cp`, `mv`, `mkdir`, `touch` i `cat`; słowa po nim są ścieżkami |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | poprawiane automatycznie: wzorzec glob jest rozwijany tak jak w bashu, bez rekurencji |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | poprawiane automatycznie |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | poprawiane automatycznie |
@@ -78,12 +79,14 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | poprawiane automatycznie: konwertowana jest tylko zmiana na katalog bezwzględny w tym samym wierszu |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
+| B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | poprawiane automatycznie: samo w wierszu zmienna zostaje dla programów sesji; przed programem w tym samym wierszu staje się parametrem env polecenia run |
 
 ## Sieć {#network}
 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B32 | `curl -s https://example.com/health` | `http.request "https://example.com/health" follow_redirects: false` | poprawiane automatycznie |
+| B32c | `curl -s https://example.com/a \| grep foo` | `http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0` | poprawiane automatycznie: `find` zachowuje akapity strony pasujące do wzorca, a nie pojedyncze wiersze |
 | B32b | `wget -O /home/user/a.tar.gz https://example.com/a.tar.gz` | `http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"` | poprawiane automatycznie |
 
 ## Git {#git}
@@ -103,6 +106,9 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
+| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `lines "/home/user/app/files.txt"` | poprawiane automatycznie: pętla to `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`; pętla `read` z `done < plik` albo z `cat plik \|` przed nią jest pętlą `each` po wierszach, a wiersz jest polem text |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | błąd bez poprawki: Nurt 0.1.5 nie ma polecenia śledzącego plik; program należy uruchomić jako zadanie i odczytywać przez `jobs` |
+| B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | błąd bez poprawki: wynik programu nie jest podstawiany w tekście; należy zapisać go przez `let` i przekazać `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: w tekście nie ma zmiennych; należy zapisać katalog |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |

@@ -32,6 +32,7 @@ hidden = "hidden: false"
 [assumptions]
 password_secret = "the password is taken from a secret reference of the engine; a program never holds the value"
 firewall_permanent = "the rule is changed as the firewall backend keeps rules; --permanent has no parameter"
+grep_of_a_response = "`find` of `http.request` keeps the paragraphs of the page that match, not single lines; `find_context: 0` leaves out the paragraphs around them"
 binary_units = "the size units k, M and G of find are binary (KiB, MiB, GiB)"
 decimal_units = "the size units are decimal (kB, MB, GB)"
 pattern_literal = "the pattern is read as literal text"
@@ -95,6 +96,14 @@ help = "help corrections"
 
 [messages.command_substitution]
 message = "command substitution has a translation only as a whole argument whose command reads records"
+help = "help corrections"
+
+[messages.tail_follow]
+message = "Nurt 0.1.5 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
+help = "help run"
+
+[messages.command_substitution_in_text]
+message = "the result of a program is not substituted inside text and Nurt has no interpolation: bind it with `let name = <pipeline>` and pass `@name` or a field such as `@name.path` as an argument"
 help = "help corrections"
 
 [messages.relative_path]
@@ -703,7 +712,7 @@ interpreter = "curl"
 min = 1
 max = 1
 template = "http.request $1:text"
-output = "other"
+output = "response"
 option = [
   { flags = ["-X", "--request"], value = "word", args = "method: $value:ident" },
   { flags = ["-H", "--header"], value = "text", args = "headers: $headers" },
