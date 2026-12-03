@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-ps-cmdlets/Cargo.toml
+# Responsibility:   Configuration or catalog data of crates/nurt-ps-cmdlets/Cargo.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-ps-cmdlets"
+description = "Utility and management cmdlets of the PowerShell 7 interpreter of Danaco Nurt, executed through the Nurt engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Exposes the test doubles of `src/testing.rs` to the integration tests.
+testing = []
+
+[dependencies]
+nurt-ps-runtime = { workspace = true }
+nurt-core = { workspace = true }
+nurt-contracts = { workspace = true }
+serde_json = { workspace = true }
+regex = { workspace = true }
+fancy-regex = { workspace = true }
+jiff = { workspace = true }
+num-bigint = { workspace = true }
+rust_decimal = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+nurt-ps-cmdlets = { path = ".", features = ["testing"] }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
