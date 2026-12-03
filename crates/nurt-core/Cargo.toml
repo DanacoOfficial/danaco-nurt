@@ -28,6 +28,9 @@ workspace = true
 # Language front end answering from `nurt-bound/1` files, for tests of the
 # interfaces built on the engine.
 fixtures = []
+# Native extension libraries: the engine registers the commands of the native
+# extensions that `ext.native = true` allows.
+native = ["nurt-ext/native"]
 
 [dependencies]
 nurt-contracts = { workspace = true }

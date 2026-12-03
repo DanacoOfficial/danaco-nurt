@@ -37,6 +37,8 @@ journal = ["dep:nurt-journal", "dep:nurt-fs"]
 # Answers of the protocol server and of the C interface from recorded cases.
 stub = ["dep:nurt-ffi", "nurt-ffi/stub"]
 testkit = ["nurt-core/fixtures"]
+# Native extension libraries, off by default; `ext.native = true` allows them.
+native = ["nurt-core/native"]
 
 [[bin]]
 name = "nurt"

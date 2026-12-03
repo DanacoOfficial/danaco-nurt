@@ -58,6 +58,7 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` are implemented
 | `service` | `nurt-service` | `service` |
 | `journal` | `nurt-journal` | `journal salvage` |
 | `stub` | `nurt-ffi` with recorded answers | `serve` (testing only) |
+| `native` | the loading of native extension libraries, off by default | none; the commands of the extensions installed with `ext.native = true` |
 
 ## Shell entry
 

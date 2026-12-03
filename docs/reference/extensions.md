@@ -268,6 +268,85 @@ Native code runs with the rights of the process, so the host cannot restrict
 the paths it reaches. Native extensions load only with `ext.native = true` and
 cannot declare commands with `writes = true`.
 
+## Native function calls
+
+A native extension can bind commands to functions of a library without a
+function of the entry point above. The manifest names the library, the symbol
+and the C signature of each command. The form needs a build with the feature
+`native` and `ext.native = true`; its reasons and limits are in
+[Security](../site/security.md).
+
+```toml
+[ext]
+name = "mathlib"
+version = "1.0.0"
+api = "nurt:ext@1.0"
+kind = "native"
+system_library = "libm.so.6"
+description = "Functions of the C mathematical library"
+
+[[stage]]
+name = "hypot"
+summary = "Length of the hypotenuse of a right triangle."
+source = true
+
+[[stage.param]]
+name = "x"
+type = "number"
+required = true
+position = 1
+
+[[stage.param]]
+name = "y"
+type = "number"
+required = true
+position = 2
+
+[stage.call]
+symbol = "hypot"
+args = ["f64", "f64"]
+returns = "f64"
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `ext.library` | string | Library file inside the extension directory. |
+| `ext.system_library` | string | File name that the loader of the system resolves, such as `libm.so.6`, `libm.dylib` or `ucrtbase.dll`: letters, digits and `.`, `_`, `-`, `+`, no path. Exactly one of `library` and `system_library` is given. |
+| `stage.call.symbol` | string | Name of the function: a C identifier of at most 128 characters. |
+| `stage.call.args` | array of strings | C type of each parameter, in the order of the `[[stage.param]]` entries. |
+| `stage.call.returns` | string | C type of the result, default `void`. |
+
+Types of `args`: `i32`, `i64`, `u32`, `u64` (the parameter is an integer in the
+range of the type), `bool`, `f64` (a number), `text` (a text passed as a
+`const char *` that ends with a NUL; a text with a NUL is refused) and
+`buffer` (a text passed as two arguments, a pointer to its bytes and their
+number as `size_t`). Types of `returns`: `void`, `i32`, `i64`, `u32`, `u64`,
+`bool`, `f64` and `text`, a `const char *` that the library owns and keeps
+valid until the next call, which is copied and never freed.
+
+A signature is one of two classes. All parameters are integers, `bool`,
+`text` or `buffer`, at most 6 machine words in all (`buffer` is two), and the
+result is any type; or all parameters are `f64`, at most 4, and the result is
+`f64`. Every other signature is refused when the manifest is read, with
+`E_CATALOG`. A command that has `stage.call` is a source (`source = true`),
+has no input kinds and cannot declare `writes` or `network`; an extension with
+one such command has only such commands.
+
+The command returns one record of the kind `map` with the member `value`: the
+result, or `null` for `void`. A call is an external effect that cannot be
+undone: the command is of the category `change` with the effect `external` and
+the reversibility `irreversible`, the plan of a program does not call the
+function, and the report names the call among the irreversible effects with the
+kind `external_effect`. The call runs in the process of the engine and on the
+thread that executes the program; a function that does not have the declared
+signature, or that crashes, ends the process.
+
+Errors: `E_CATALOG` for a rejected signature, `E_UNSUPPORTED` when the build
+has no native extensions or `ext.native` is off, `E_TYPE` for an argument that
+is not of the declared type, `E_INVALID_VALUE` for an integer outside the range
+of its type or a text with a NUL, `E_NOT_FOUND` when the library or the symbol
+cannot be found.
+
 ## Errors
 
 | Code | Condition |
