@@ -13,8 +13,6 @@
 //!
 //! Buckets are read below the account root and the global root of Scoop.
 
-use std::fs::File;
-use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 use nurt_programs::sources::scoop::roots;
@@ -26,6 +24,8 @@ use crate::package::root::HostEnv;
 const BUCKETS_DIR: &str = "buckets";
 const MANIFEST_DIR: &str = "bucket";
 const MANIFEST_EXTENSION: &str = "json";
+/// Byte order mark that editors of Windows put at the start of a manifest.
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let mut skipped = 0_usize;
@@ -73,7 +73,9 @@ fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
 }
 
 fn manifest(path: &Path, bucket: &str) -> Option<IndexEntry> {
-    let document: Value = serde_json::from_reader(BufReader::new(File::open(path).ok()?)).ok()?;
+    let bytes = std::fs::read(path).ok()?;
+    let json = bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(&bytes);
+    let document: Value = serde_json::from_slice(json).ok()?;
     Some(IndexEntry {
         name: path.file_stem()?.to_str()?.to_owned(),
         version: document.get("version")?.as_str()?.to_owned(),
