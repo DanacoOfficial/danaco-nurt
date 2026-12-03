@@ -17,7 +17,7 @@
 
 use nurt_contracts::ast::Span;
 
-use super::lex::{Operator, PosixToken, PosixTokenKind, Quoting, Word, WordPart};
+use super::lex::{Operator, PosixToken, PosixTokenKind, Quoting, RedirectOp, Word, WordPart};
 use super::syntax::{Connector, join};
 
 /// A list of commands.
@@ -42,6 +42,15 @@ impl Entry {
     }
 }
 
+/// Input given to a `while` loop.
+#[derive(Debug, Clone)]
+pub(crate) enum LoopInput {
+    /// The file of `done < file`.
+    File(Word),
+    /// The span of the command whose output is piped into the loop.
+    Command(Span),
+}
+
 /// A command of a list.
 #[derive(Debug, Clone)]
 pub(crate) enum Node {
@@ -62,6 +71,8 @@ pub(crate) enum Node {
         until: bool,
         condition: Block,
         body: Block,
+        /// Input of the loop: `done < file` or the command before `| while`.
+        input: Option<LoopInput>,
         span: Span,
     },
     Case {
@@ -283,6 +294,36 @@ impl Parser<'_> {
     }
 
     fn node(&mut self) -> Result<Node, ParseError> {
+        let first = self.command_node()?;
+        let piped = matches!(self.kind(0), Some(PosixTokenKind::Operator(Operator::Pipe)))
+            && matches!(self.kind(1), Some(PosixTokenKind::Word(word)) if word.raw == "while");
+        let Node::Simple(source) = &first else {
+            return Ok(first);
+        };
+        if !piped {
+            return Ok(first);
+        }
+        let source_span = source.span;
+        self.pos += 1;
+        match self.while_command(false)? {
+            Node::While {
+                until,
+                condition,
+                body,
+                input: None,
+                span,
+            } => Ok(Node::While {
+                until,
+                condition,
+                body,
+                input: Some(LoopInput::Command(source_span)),
+                span: join(source_span, span),
+            }),
+            other => Ok(other),
+        }
+    }
+
+    fn command_node(&mut self) -> Result<Node, ParseError> {
         let Some(token) = self.peek() else {
             return self.error("expected a command");
         };
@@ -404,10 +445,21 @@ impl Parser<'_> {
         self.expect("do")?;
         let body = self.block(&[])?;
         self.expect("done")?;
+        let mut input = None;
+        if matches!(
+            self.kind(0),
+            Some(PosixTokenKind::Redirect(redirect))
+                if redirect.op == RedirectOp::In && redirect.fd.is_none()
+        ) && let Some(PosixTokenKind::Word(word)) = self.kind(1)
+        {
+            input = Some(LoopInput::File(word.clone()));
+            self.pos += 2;
+        }
         Ok(Node::While {
             until,
             condition,
             body,
+            input,
             span: join(start, self.last_span()),
         })
     }
@@ -549,6 +601,10 @@ impl Parser<'_> {
                 }
                 PosixTokenKind::Redirect(_) => {}
                 PosixTokenKind::Operator(Operator::Pipe | Operator::PipeAll) => {
+                    if matches!(self.kind(1), Some(PosixTokenKind::Word(next)) if next.raw == "while")
+                    {
+                        break;
+                    }
                     first_command = false;
                 }
                 PosixTokenKind::Operator(

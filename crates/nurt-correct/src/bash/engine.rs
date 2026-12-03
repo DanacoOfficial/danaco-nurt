@@ -709,6 +709,20 @@ fn unknown_flag(
         .cloned()
         .unwrap_or_default();
     let list = params.join(", ");
+    let follows = entry.words.len() == 1
+        && entry.words[0] == "tail"
+        && (text == "--follow"
+            || text.starts_with("--follow=")
+            || text == "-F"
+            || (text.len() > 1
+                && text.starts_with('-')
+                && !text.starts_with("--")
+                && text[1..].contains('f')));
+    if follows {
+        return session
+            .error(ErrorCode::Uncorrectable, "tail_follow", word.span, &[])
+            .with_help("help run");
+    }
     session
         .error(
             ErrorCode::Uncorrectable,

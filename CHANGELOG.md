@@ -22,6 +22,23 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- A link to a protected path (`/`, a system directory or a home directory) and
+  a path through such a link are refused by `remove`, `erase`, `move`,
+  `rename` and `copy` like the protected path itself: the check also compares
+  the real path of an existing entry.
+- `exists` works in every expression, as `evaluate`, `filter`, `select` and
+  `let` evaluate it, and not only in the condition of `when` and `while`; it
+  asks the file system of the execution.
+- The error for a text that is not closed names the cause when a raw text
+  `r#"…"#` ended early at a `"#` in its content, and advises more `#`
+  (`r##"…"##`); the error for an unclosed raw text names its closing
+  delimiter.
+- `archive.list` shows the path of every member as the archive stores it, also
+  when all members lie under one directory, instead of a path shortened under
+  an `under` line.
+- `session` shows `base` and `venv` as the stored directories, not as `.` when
+  `base` is the base directory of the call, and the help of `session` no
+  longer says that it only reads.
 - `git.review` finds an AWS secret access key (`aws_secret_access_key`,
   `AWS_SECRET_ACCESS_KEY`, `SecretAccessKey`; 40 characters) and an AWS
   session token, in the forms of `~/.aws/credentials`, `.env`, JSON and YAML.
@@ -30,6 +47,19 @@ their own version numbers, described in the specification.
   the client connects to, after name resolution and on every redirect; the new
   key `net.allow_hosts` lists hosts and networks that are connected to without
   one.
+- The correction of bash habits translates, or names the exact replacement
+  for, six habits that ended in a message without a form: `export NAME=value`
+  alone in the line is `session env: {NAME: "value"}`; `while read NAME; do …;
+  done < file` and `cmd | while read NAME; do …; done` are `each (lines
+  "file") as name { … }` with the line as `@name.text`, and a loop without a
+  translatable input names that form; `$(…)` inside text names the form
+  `let name = <pipeline>` and `@name`, as the language has no interpolation;
+  `tail -f` says that Nurt 0.1.5 has no command that follows a file and gives
+  `run ["tail", "-f", …] background: true` read with `jobs`; `curl URL | grep
+  PATTERN` is `http.request "URL" find: /PATTERN/ find_context: 0` (the
+  statement was read as Nurt because the address had no quotes); and `--` ends
+  the options of `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat` instead of
+  failing with `` `-` cannot directly follow `-` ``.
 - `if_match` of `write`, `replace`, `insert`, `edit`, `patch`, `set`,
   `code.edit` and the notebook commands accepts the etag exactly as `info`,
   `lines`, `read` and the reports give it (`<size>-<modified>-<volume>-<id

@@ -46,14 +46,29 @@ pub(crate) fn check(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
 /// `E_INVALID_VALUE` with the check in `problem` and the path in `found`.
 pub(crate) fn check_target(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     let exists = ctx.fs().is_some_and(|fs| {
-        fs.metadata(path, Follow::NoFollow)
+        fs.metadata(path, Follow::Follow)
             .is_ok_and(|meta| meta.kind == FileKind::Directory)
     });
     if exists { check(ctx, path) } else { Ok(()) }
 }
 
-/// The refusal by the list of protected paths alone.
+/// The refusal by the list of protected paths: the path as written, and,
+/// when the entry exists, the real path with every symbolic link resolved, so
+/// that a link to a protected path, or a path through such a link, is refused
+/// as the protected path itself.
 pub(crate) fn lexical(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
+    listed(ctx, path)?;
+    if let Some(fs) = ctx.fs()
+        && let Ok(real) = fs.real_path(path)
+        && real != *path
+    {
+        listed(ctx, &real)?;
+    }
+    Ok(())
+}
+
+/// The refusal by the list of protected paths for the path as given.
+fn listed(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     let info = ctx.host().info();
     let home = info.home.to_string_lossy().into_owned();
     let state = ctx

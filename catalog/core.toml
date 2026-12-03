@@ -2101,6 +2101,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["any"]
 summary = "Show or change the state of the session: base directory, environment variables and virtual environment."
+reversibility_note = "With parameters it changes the settings of the session in the state directory, outside the journal; reset: true or new values restore them."
 
 [[command.param]]
 name = "base"

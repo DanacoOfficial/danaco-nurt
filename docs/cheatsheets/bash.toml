@@ -24,6 +24,14 @@ outcome = "corrected"
 note = "recursion is implicit and a missing path is skipped"
 
 [[entry]]
+id = "B01b"
+topic = "Files and directories"
+habit = "rm -- /home/user/app/a.txt"
+canonical = 'remove "/home/user/app/a.txt" on_missing: error'
+outcome = "corrected"
+note = "`--` ends the options in `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat`; the words after it are paths"
+
+[[entry]]
 id = "B02"
 topic = "Files and directories"
 habit = "rm /home/user/app/build/*.tmp"
@@ -256,6 +264,14 @@ canonical = 'http.request "https://example.com/health" follow_redirects: false'
 outcome = "corrected"
 
 [[entry]]
+id = "B32c"
+topic = "Network"
+habit = "curl -s https://example.com/a | grep foo"
+canonical = 'http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0'
+outcome = "corrected"
+note = "`find` keeps the paragraphs of the page that match, not single lines"
+
+[[entry]]
 id = "B32b"
 topic = "Network"
 habit = "wget -O /home/user/a.tar.gz https://example.com/a.tar.gz"
@@ -282,6 +298,40 @@ topic = "Services and packages"
 habit = "apt install -y ripgrep"
 canonical = 'package.install ["ripgrep"] manager: apt'
 outcome = "corrected"
+
+[[entry]]
+id = "B20b"
+topic = "Running programs"
+habit = "export FOO=bar"
+canonical = 'session env: {"FOO": "bar"}'
+outcome = "corrected"
+note = "alone in the line the variable stays for the programs of the session; before a program in the same line it becomes the parameter env of run"
+
+[[entry]]
+id = "B41"
+topic = "Control flow"
+habit = "while read line; do gzip \"$line\"; done < /home/user/app/files.txt"
+canonical = 'lines "/home/user/app/files.txt"'
+outcome = "corrected"
+note = "the loop is `each (lines \"/home/user/app/files.txt\") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file |` before it is an `each` over the lines, and the line is the field text"
+
+[[entry]]
+id = "B41b"
+topic = "Control flow"
+habit = "tail -f /home/user/app/a.log"
+canonical = 'run ["tail", "-f", "/home/user/app/a.log"] background: true'
+outcome = "rejected"
+code = "E_UNCORRECTABLE"
+note = "Nurt 0.1.5 has no command that follows a file; run the program as a job and read it with `jobs`"
+
+[[entry]]
+id = "B26b"
+topic = "Control flow"
+habit = "echo \"version: $(cat /home/user/app/VERSION)\""
+canonical = 'let version = read "/home/user/app/VERSION"'
+outcome = "rejected"
+code = "E_UNCORRECTABLE"
+note = "the result of a program is not substituted inside text; bind it with `let` and pass `@version`"
 
 [[entry]]
 id = "B22"
