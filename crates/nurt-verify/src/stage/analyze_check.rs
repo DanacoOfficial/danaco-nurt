@@ -22,6 +22,7 @@ use nurt_contracts::value::Record;
 
 use crate::analyze::check::{CheckRequest, perform};
 use crate::analyze::scope::resolve;
+use crate::analyze::tools::no_tool_error;
 use crate::analyze::verdict::{FailOn, Filter, select};
 use crate::complexity::COMPLEXITY_MAX_DEFAULT;
 use crate::iface::{EntryKind, StoredEntry, verify_store};
@@ -48,7 +49,12 @@ impl StageImpl for Check {
     }
 }
 
-fn request(args: &BoundArgs, dir: std::path::PathBuf, paths: Vec<String>) -> Result<CheckRequest> {
+fn request(
+    args: &BoundArgs,
+    dir: std::path::PathBuf,
+    paths: Vec<String>,
+    begun: std::time::Duration,
+) -> Result<CheckRequest> {
     let checks = list_arg(args, "checks");
     let checks = if checks.is_empty() {
         None
@@ -77,6 +83,7 @@ fn request(args: &BoundArgs, dir: std::path::PathBuf, paths: Vec<String>) -> Res
         fail_on: fail_on.ok_or_else(|| {
             Error::new(ErrorCode::Arg, "unknown fail_on value").with_fix("use error or warning")
         })?,
+        begun,
     })
 }
 
@@ -109,9 +116,10 @@ impl EffectStage for Check {
         _tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
+        let begun = ctx.clock().monotonic();
         let dir = base_dir(ctx)?;
         let paths = list_arg(args, "path");
-        let request = request(args, dir, paths)?;
+        let request = request(args, dir, paths, begun)?;
         let scope = resolve(ctx, &request.dir, &request.paths, request.changed_only)?;
         let store = verify_store();
         let id = store.next_id(ctx, EntryKind::Analysis)?;
@@ -123,6 +131,10 @@ impl EffectStage for Check {
             &request.dir.to_string_lossy(),
         );
         let outcome = perform(ctx, &request, &scope, &id, Some(&tracker))?;
+        if !outcome.no_tool.is_empty() {
+            tracker.finish(ctx, false);
+            return Err(no_tool_error(&outcome.no_tool));
+        }
         tracker.finish(ctx, outcome.analysis.passed);
         let header = Record::from(outcome.analysis.clone());
         store.save(

@@ -22,6 +22,18 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `analyze.check` and `analyze.format` no longer report a clean result for a
+  project whose tools were not found: when no tool of a language of the project
+  is found, both fail with `E_EXTERNAL_MISSING` and the message
+  `no tool found for <language>`, which names the programs searched for, instead
+  of `0 errors · 0 warnings` or `nothing matched`. The tools are searched for on
+  the `PATH` of the process and then in `$GOBIN`, `$GOROOT/bin`, `$GOPATH/bin`,
+  `$CARGO_HOME/bin` and `go/bin`, `.cargo/bin` and `.local/bin` of the home
+  directory; Python tools are also searched for in `.venv/bin` and `venv/bin` of
+  the project. The `duration` of an analysis is the time of the whole command,
+  not of its last step, and the programs that only read the project are no
+  longer watched for changes, which scanned the whole project directory around
+  every run.
 - The tests of the engine no longer depend on the place of the target directory
   of the build: a test that writes in a temporary directory declares it as its
   project, so that the zone rule for the home directory outside the project does
