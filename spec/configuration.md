@@ -376,7 +376,6 @@ limits.
 | `programs.help_timeout` | duration | `3s` | time limit of reading the help of a program on request |
 | `programs.sources_disabled` | list of `path`, `package`, `app`, `man`, `catalog` | `[]` | sources of program information that are not used |
 | `http.proxy` | URL | none: system setting | proxy of HTTP requests and Git fetches |
-| `net.allow_hosts` | list of host names, IP addresses and CIDR networks | `[]` | hosts and networks that `http.request` and `http.download` connect to without an approval although their address is local (loopback, private, link-local, unique local); not a key of a project file |
 
 ### 7.13 `[git]`
 

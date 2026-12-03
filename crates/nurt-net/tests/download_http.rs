@@ -32,6 +32,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use http_server::{Reply, Request, TestServer, requested_range};
+use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{JournalStore, RollbackReason};
@@ -149,11 +150,13 @@ impl Place {
     }
 
     /// Builder of the context; the test server listens on the loopback
-    /// interface, so the loopback networks are listed in `net.allow_hosts`.
+    /// interface, so the call is approved to connect to a local address.
     fn context_for_loopback(&self) -> nurt_contracts::stage::ExecCtxBuilder {
-        let mut config = nurt_contracts::config::Config::default();
-        config.net.allow_hosts = vec!["127.0.0.0/8".to_owned(), "::1".to_owned()];
-        self.context.builder().config(Arc::new(config))
+        let options = RequestOptions {
+            approve: Some(true),
+            ..RequestOptions::default()
+        };
+        self.context.builder().options(Arc::new(options))
     }
 
     fn target(&self) -> PathBuf {
