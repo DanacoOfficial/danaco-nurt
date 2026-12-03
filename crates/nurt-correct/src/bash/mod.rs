@@ -39,6 +39,7 @@ mod awk;
 mod catalog;
 mod compound;
 mod construct;
+mod cut;
 mod detect;
 mod engine;
 mod find;

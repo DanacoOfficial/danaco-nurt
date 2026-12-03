@@ -39,8 +39,8 @@ their own version numbers, described in the specification.
   external program, not translated`. The error stays when the program is not
   in `PATH`, when the command is a stage after `|`, and for an unquoted
   pattern.
-- The bash table knows 81 more programs. 74 of them run as written, without a
-  shell and without a working directory of their own (`B62`): `tee`, `cut`,
+- The bash table knows 81 more programs. 73 of them run as written, without a
+  shell and without a working directory of their own (`B62`): `tee`,
   `tr`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
   `npx`, `pnpm`, `yarn`, `node`, `python`, `pip`, `cargo`, `go`, `dotnet`,
   `java`, `mvn`, `gradle`, `docker`, `kubectl`, `gh`, the text, system and
@@ -50,6 +50,11 @@ their own version numbers, described in the specification.
   and `bzip2` are replaced by `network.ping`, `network.resolve`, `logs`,
   `compress` and `decompress` (`B63`); a form that the translation does not
   have runs as the program when the system has it (`B61`).
+- `cut -d C -f LIST` is translated to `split` and `select` (`B63`): `cut -d:
+  -f1,3 /etc/passwd` becomes `lines "/etc/passwd" |> split ":" names: ["f1",
+  "f2", "f3"] |> select cells.f1 cells.f3`. A list of columns is numbers, commas
+  and closed ranges; `-c`, `-b`, `-s`, an open range and a delimiter of more
+  than one character run as the program when the system has it (`B61`).
 - `xargs -n N -P M CMD` after a command that lists files becomes
   `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
   assumption that `run` starts one process per record.

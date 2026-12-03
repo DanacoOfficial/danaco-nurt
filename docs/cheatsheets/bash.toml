@@ -369,6 +369,14 @@ canonical = 'decompress "/home/user/app/a.log.xz" keep: false'
 outcome = "corrected"
 note = "xz removes the source file unless -k is given"
 
+[[entry]]
+id = "B63d"
+topic = "Programs of the system"
+habit = "cut -d, -f1,3 /home/user/app/a.csv"
+canonical = 'lines "/home/user/app/a.csv" |> split "," names: ["f1", "f2", "f3"] |> select cells.f1 cells.f3'
+outcome = "corrected"
+note = "cut with a delimiter of one character and a list of columns is split and select; characters, bytes and open ranges run as the program"
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
