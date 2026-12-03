@@ -303,7 +303,7 @@ fn redirections_with_an_equivalent_are_translated() {
         ("wc -l < /srv/a.txt", "lines \"/srv/a.txt\"\n|> count"),
         (
             "ls -l /srv &> /srv/out.txt",
-            "write \"/srv/out.txt\" from: (list \"/srv\" hidden: false) mode: overwrite",
+            "write \"/srv/out.txt\" from: (list \"/srv\" hidden: false |> select [mode, owner, group, size, modified, name]) mode: overwrite",
         ),
     ]);
 }
@@ -312,9 +312,27 @@ fn redirections_with_an_equivalent_are_translated() {
 fn a_byte_order_mark_is_not_part_of_the_first_word() {
     assert_reactions(&[
         ("\u{feff}rm -f /srv/a.txt", "remove \"/srv/a.txt\""),
-        ("\u{feff}ls -l /srv", "list \"/srv\" hidden: false"),
+        (
+            "\u{feff}ls -l /srv",
+            "list \"/srv\" hidden: false\n|> select [mode, owner, group, size, modified, name]",
+        ),
     ]);
     assert!(detect("\u{feff}rm -f /srv/a.txt"));
+}
+
+#[test]
+fn a_long_listing_selects_the_mode_the_owner_and_the_group() {
+    assert_reactions(&[
+        (
+            "ls -la /srv",
+            "list \"/srv\"\n|> select [mode, owner, group, size, modified, name]",
+        ),
+        (
+            "ls -l /srv",
+            "list \"/srv\" hidden: false\n|> select [mode, owner, group, size, modified, name]",
+        ),
+        ("ls -a /srv", "list \"/srv\""),
+    ]);
 }
 
 #[test]
