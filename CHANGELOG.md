@@ -118,6 +118,20 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- A native extension can bind its commands to functions of a library. The
+  table `[stage.call]` of the manifest names the symbol and the C signature
+  (`args`, `returns`: `i32`, `i64`, `u32`, `u64`, `bool`, `f64`, `text` and, for
+  an argument, `buffer`), and the key `ext.system_library` names a library
+  that the loader of the system resolves, such as `libm.so.6`. A signature is a
+  call of arguments that take one machine word each (at most 6), or of at most
+  4 `f64` arguments with an `f64` result; every other signature is refused
+  with `E_CATALOG`. The command is an external effect that cannot be undone:
+  its plan does not call the function, and the report lists the call among the
+  irreversible effects. The form needs the new Cargo feature `native` of
+  `nurt-cli` and `nurt-core` and `ext.native = true`; the engine then registers
+  the installed native extensions. The page Security gives the reasons why the
+  language has no command that calls an arbitrary function of a library, and
+  the nearest safe forms.
 
 ### Changed
 

@@ -58,6 +58,7 @@ Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` są implementowane p
 | `service` | `nurt-service` | `service` |
 | `journal` | `nurt-journal` | `journal salvage` |
 | `stub` | `nurt-ffi` z zarejestrowanymi odpowiedziami | `serve` (tylko do testów) |
+| `native` | ładowanie bibliotek natywnych rozszerzeń, domyślnie wyłączone | brak; polecenia rozszerzeń zainstalowanych z `ext.native = true` |
 
 ## Wejście powłoki {#shell-entry}
 

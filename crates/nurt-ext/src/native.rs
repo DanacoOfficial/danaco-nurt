@@ -36,6 +36,7 @@
 
 use std::fmt;
 use std::path::Path;
+use std::sync::Arc;
 
 use libloading::Library;
 use nurt_contracts::error::{ErrorCode, Result};
@@ -45,6 +46,7 @@ use serde_json::{Map, Value as Json};
 use crate::error::{error, stage_failed};
 use crate::locations::ExtLocations;
 use crate::manifest::{ApiVersion, ExtKind, HOST_API};
+use crate::native_call::NativeCalls;
 use crate::stage::{ExtRuntime, GuestCall, GuestOutput};
 use crate::store::InstalledExt;
 
@@ -235,6 +237,29 @@ impl ExtRuntime for NativeExtension {
             records,
             writes: Vec::new(),
         })
+    }
+}
+
+/// Loads the code that runs the commands of an installed native extension:
+/// the functions that its manifest binds to commands, or the library with the
+/// entry point `nurt_ext_run`.
+///
+/// # Errors
+///
+/// Fails as [`NativeCalls::load`] and [`NativeExtension::load`].
+pub fn load_runtime(
+    extension: &InstalledExt,
+    locations: &ExtLocations,
+) -> Result<Arc<dyn ExtRuntime>> {
+    if extension
+        .manifest
+        .stage
+        .iter()
+        .any(|stage| stage.call.is_some())
+    {
+        Ok(Arc::new(NativeCalls::load(extension, locations)?))
+    } else {
+        Ok(Arc::new(NativeExtension::load(extension, locations)?))
     }
 }
 
