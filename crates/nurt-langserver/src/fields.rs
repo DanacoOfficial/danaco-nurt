@@ -74,7 +74,7 @@ fn read_schema(text: &str) -> HashMap<String, Vec<Field>> {
             let definition = properties["record"]["$ref"]
                 .as_str()?
                 .strip_prefix(DEFINITION_PREFIX)?;
-            let fields = definitions[definition]["properties"]
+            let mut fields: Vec<Field> = definitions[definition]["properties"]
                 .as_object()?
                 .iter()
                 .map(|(field, description)| Field {
@@ -85,6 +85,7 @@ fn read_schema(text: &str) -> HashMap<String, Vec<Field>> {
                         .to_owned(),
                 })
                 .collect();
+            fields.sort_by(|left, right| left.name.cmp(&right.name));
             Some((name.to_owned(), fields))
         })
         .collect()
@@ -155,6 +156,7 @@ mod tests {
         let size = entry.iter().find(|field| field.name == "size").unwrap();
         assert!(!size.summary.is_empty());
         assert!(entry.iter().any(|field| field.name == "path"));
+        assert!(entry.windows(2).all(|pair| pair[0].name < pair[1].name));
         assert!(of_kind("no_such_kind").is_empty());
         assert!(read_schema("not json").is_empty());
         assert!(read_schema("{}").is_empty());

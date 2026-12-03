@@ -27,6 +27,7 @@ use crate::{idna, path};
 
 mod format;
 mod number;
+mod process;
 mod text;
 
 /// Names of the built-in functions, in the order of the language
@@ -88,6 +89,12 @@ pub const FUNCTIONS: &[&str] = &[
     "require",
     "glob",
     "regex_escape",
+    "regex_replace",
+    "pid",
+    "parent_pid",
+    "hostname",
+    "elapsed",
+    "env",
 ];
 
 /// Largest number of fraction digits accepted by `round`.
@@ -208,6 +215,7 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
         _ => number::call(name, args)
             .or_else(|| format::call(name, args))
             .or_else(|| text::call(name, args, ctx))
+            .or_else(|| process::call(name, args, ctx))
             .unwrap_or_else(|| Err(unknown_function(name))),
     }
 }

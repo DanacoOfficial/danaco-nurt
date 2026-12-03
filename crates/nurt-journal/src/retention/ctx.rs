@@ -338,7 +338,8 @@ struct PartState<'a> {
 }
 
 fn facts_of(part: &PartState<'_>, manifest: &Manifest, basis: EntryTimeBasis) -> EntryFacts {
-    let mut irreversible: Vec<_> = manifest
+    let mut irreversible: Vec<_> = Vec::new();
+    for reason in manifest
         .irreversible
         .iter()
         .map(|entry| entry.reason)
@@ -348,8 +349,11 @@ fn facts_of(part: &PartState<'_>, manifest: &Manifest, basis: EntryTimeBasis) ->
                 .iter()
                 .filter_map(|target| target.irreversible),
         )
-        .collect();
-    irreversible.dedup();
+    {
+        if !irreversible.contains(&reason) {
+            irreversible.push(reason);
+        }
+    }
     EntryFacts {
         op: part.op,
         volume: part.volume.clone(),
@@ -1077,7 +1081,7 @@ mod tests {
     }
 
     /// Account that shares the journal of `HOME` with the one under test.
-    const OTHER_ACCOUNT: &str = "/home/other/.local/state/nurt";
+    const OTHER_ACCOUNT: &str = "/srv/other/.local/state/nurt";
 
     fn states(facts: &[EntryFacts]) -> Vec<(u64, EntryState)> {
         facts.iter().map(|part| (part.op.0, part.state)).collect()
@@ -1853,6 +1857,40 @@ mod tests {
         assert!(crate::catalog::lock_entry(&ctx, &id, OpId(1)).is_err());
         drop(first);
         assert!(crate::catalog::lock_entry(&ctx, &id, OpId(1)).is_ok());
+    }
+
+    #[test]
+    fn the_facts_of_an_entry_list_every_irreversible_reason_once() {
+        use nurt_contracts::report::Irreversible;
+
+        let mut manifest = crate::manifest::tests::sample();
+        let template = manifest.targets[0].clone();
+        manifest.targets.clear();
+        for reason in [
+            Irreversible::Network,
+            Irreversible::Database,
+            Irreversible::Network,
+        ] {
+            let mut target = template.clone();
+            target.irreversible = Some(reason);
+            manifest.targets.push(target);
+        }
+        let volume = mount(HOME);
+        let part = PartState {
+            volume: &volume,
+            op: OpId(1),
+            state: EntryState::Committed,
+            reason: None,
+            pinned: false,
+            rolled_back: false,
+        };
+        let now = manifest.time_basis.clone();
+        let basis = basis_of(&manifest.time_basis, &AgeState::default(), &now);
+        let facts = facts_of(&part, &manifest, basis);
+        assert_eq!(
+            facts.irreversible,
+            [Irreversible::Network, Irreversible::Database]
+        );
     }
 
     #[test]

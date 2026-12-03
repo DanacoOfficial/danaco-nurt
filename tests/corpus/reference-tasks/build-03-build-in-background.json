@@ -1,0 +1,15 @@
+{
+  "id": "build-03-build-in-background",
+  "category": "build",
+  "description": "Start a long build in the background, then read the last lines of its log after it ran.",
+  "expected": "The build runs detached; the second call shows the end of the log.",
+  "bash": [
+    "cd /home/user/app && (make build > build.log 2>&1 &)",
+    "tail -n 15 /home/user/app/build.log"
+  ],
+  "nurt": [
+    "run [\"make\", \"build\"] cwd: \"/home/user/app\" background: true",
+    "lines \"/home/user/app/build.log\" |> last 15"
+  ],
+  "source": "handwritten"
+}

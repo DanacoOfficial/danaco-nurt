@@ -30,7 +30,7 @@ This folder holds the two editions of the identity guidelines of Danaco Nurt and
 
 ## Writing the guidelines
 
-Edition 0.1.1 needs Python 3.13 with Pillow, fontTools, uharfbuzz, skia-python, shapely and numpy, the program `rsvg-convert`, and the variable fonts Inter and JetBrains Mono in the layout of the Google Fonts repository (`inter/Inter[opsz,wght].ttf`, `jetbrainsmono/JetBrainsMono[wght].ttf`) in the directory named by `NURT_BRAND_FONTS`:
+Edition 0.1.1 needs Python 3.13 with Pillow, fontTools, uharfbuzz, skia-python, shapely and numpy, the program `rsvg-convert`, and the variable fonts Geist, Geist Mono, Inter and JetBrains Mono in the layout of the Google Fonts repository (`geist/Geist[wght].ttf`, `geistmono/GeistMono[wght].ttf`, `inter/Inter[opsz,wght].ttf`, `jetbrainsmono/JetBrainsMono[wght].ttf`) in the directory named by `NURT_BRAND_FONTS`:
 
 ```sh
 NURT_BRAND_FONTS=FONT_DIRECTORY python3 -I branding/guidelines/book.py --edition 0.1.1 --pack branding/guidelines/pack --python PYTHON

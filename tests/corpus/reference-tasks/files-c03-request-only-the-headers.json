@@ -1,0 +1,13 @@
+{
+  "id": "files-c03-request-only-the-headers",
+  "category": "files",
+  "description": "Request only the headers. Send a HEAD request to read the headers of a resource.",
+  "expected": "200",
+  "bash": [
+    "curl -fsSI https://example.com/a.tar.gz"
+  ],
+  "nurt": [
+    "http.request \"https://example.com/a.tar.gz\" method: head"
+  ],
+  "source": "docs/cookbook/archives-and-network.md: Request only the headers"
+}

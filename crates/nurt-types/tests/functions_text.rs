@@ -175,6 +175,36 @@ fn a_regular_expression_removes_a_match_of_the_whole_part() {
 }
 
 #[test]
+fn a_regular_expression_replaces_every_match_with_groups() {
+    assert_eq!(
+        value(
+            "regex_replace",
+            vec![text("a1b22"), regex("[0-9]+"), text("#")]
+        ),
+        Value::from("a#b#")
+    );
+    assert_eq!(
+        value(
+            "regex_replace",
+            vec![
+                text("2026-12-03"),
+                text("(\\d+)-(\\d+)-(\\d+)"),
+                text("$3/$2/$1")
+            ]
+        ),
+        Value::from("03/12/2026")
+    );
+    assert_eq!(
+        value("regex_escape", vec![text("a.b*c")]),
+        Value::from("a\\.b\\*c")
+    );
+    assert_eq!(
+        failure("regex_replace", vec![text("a"), text("("), text("b")]).code,
+        ErrorCode::Regex
+    );
+}
+
+#[test]
 fn the_first_occurrence_is_replaced() {
     assert_eq!(
         value("replace_first", vec![text("a-b-c"), text("-"), text("+")]),

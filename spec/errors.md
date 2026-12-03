@@ -147,6 +147,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_JOURNAL_CORRUPT` | 4, 5 | `NURT_E_IO` | An entry of the journal failed its integrity check; its data is kept for repair. |
 | `E_UNKNOWN_JOB` | 2 | `NURT_OK` | An unknown background job. |
 | `E_JOB_STATE` | 5 | `NURT_OK` | The action is not allowed in the current state of the job, for example resuming a job that is not suspended. |
+| `E_INTERACTIVE` | 4, 5 | `NURT_OK` | A program needs a terminal or an answer that the call did not give: a known interactive program run without a terminal, or the question of a program on a captured terminal that no `answers` entry matches. `fix` holds the non-interactive form of the command or the call with the answer. |
 | `E_TEST_NO_FRAMEWORK` | 2 | `NURT_OK` | The test framework of the project was not recognised. |
 | `E_UNKNOWN_RUN` | 2 | `NURT_OK` | An unknown test run. |
 | `E_UNKNOWN_ANALYSIS` | 2 | `NURT_OK` | An unknown analysis. |

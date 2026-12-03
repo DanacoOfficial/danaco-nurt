@@ -32,6 +32,7 @@ pub const EXEC_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -45,6 +46,7 @@ pub const EXEC_FLAGS: &[&str] = &[
 pub const SCRIPT_FLAGS: &[&str] = &[
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -61,6 +63,7 @@ pub const RUN_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -96,6 +99,12 @@ pub enum Invocation {
         /// Arguments after the name.
         args: Vec<String>,
     },
+    /// The executable called as a shell: `-c`, `-l`, `--login`, `-i`,
+    /// `--posix` and `-`, alone or in a group such as `-lc`.
+    Shell {
+        /// All arguments, starting with the first option.
+        args: Vec<String>,
+    },
     /// A program of the language, given as the arguments.
     Program {
         /// All arguments.
@@ -118,6 +127,18 @@ pub fn resolve(args: &[String]) -> Invocation {
         "-V" => Invocation::Version { full: false },
         "--version" => Invocation::Version { full: true },
         "-h" | "--help" => Invocation::Help,
+        option if is_shell_option(option) => Invocation::Shell {
+            args: args.to_vec(),
+        },
+        // An existing program file as the first argument is run as a file, so
+        // that a script that starts with `#!/usr/bin/env nurt` runs when the
+        // kernel calls `nurt script.nurt arguments`.
+        file if is_program_file(file) && std::path::Path::new(file).is_file() => {
+            Invocation::Subcommand {
+                name: RUN_FILE,
+                args: args.to_vec(),
+            }
+        }
         // `run` is also a command of the language: `nurt run ["make"] cwd: "/x"` is
         // a program, `nurt run build.nurt` runs a program file with parameters.
         "run" if args.get(1).is_some_and(|file| is_program_file(file)) => Invocation::Subcommand {
@@ -134,6 +155,18 @@ pub fn resolve(args: &[String]) -> Invocation {
             },
         },
     }
+}
+
+/// Whether the argument is an option of the shell entry: `-`, `--login`,
+/// `--posix` or a group of the letters `l`, `i` and `c` after one dash.
+fn is_shell_option(argument: &str) -> bool {
+    matches!(argument, "-" | "--login" | "--posix")
+        || (argument.len() > 1
+            && argument.starts_with('-')
+            && !argument.starts_with("--")
+            && argument[1..]
+                .chars()
+                .all(|letter| matches!(letter, 'l' | 'i' | 'c')))
 }
 
 /// Whether the argument names a program file for `nurt run`: it ends with
@@ -160,6 +193,8 @@ pub struct Flags {
     pub preview: bool,
     /// Value of the option `--approve`.
     pub approve: bool,
+    /// Value of the option `--trace`.
+    pub trace: bool,
     /// Value of the options `--format` and `--json`.
     pub format: Option<OutputFormat>,
     /// Value of the option `--limit`.
@@ -230,13 +265,14 @@ fn apply(
     rest: &mut std::slice::Iter<'_, String>,
 ) -> Result<(), CliError> {
     match name {
-        "--preview" | "--approve" | "--json" => {
+        "--preview" | "--approve" | "--trace" | "--json" => {
             if inline.is_some() {
                 return Err(CliError::Usage(format!("option `{name}` takes no value")));
             }
             match name {
                 "--preview" => flags.preview = true,
                 "--approve" => flags.approve = true,
+                "--trace" => flags.trace = true,
                 _ => flags.format = Some(OutputFormat::Json),
             }
             return Ok(());
@@ -387,6 +423,15 @@ mod tests {
     }
 
     #[test]
+    fn trace_is_an_option_without_a_value() {
+        let (flags, rest) = parse_flags(&words("--trace find"), EXEC_FLAGS, false).unwrap();
+        assert!(flags.trace);
+        assert_eq!(rest, words("find"));
+        assert!(parse_flags(&words("--trace=yes"), EXEC_FLAGS, false).is_err());
+        assert!(parse_flags(&words("--trace"), FMT_FLAGS, false).is_err());
+    }
+
+    #[test]
     fn double_dash_ends_the_options() {
         let (flags, rest) = parse_flags(&words("-- --preview"), EXEC_FLAGS, true).unwrap();
         assert!(!flags.preview);
@@ -530,6 +575,50 @@ mod tests {
         assert_eq!(flags.format, Some(OutputFormat::Markdown));
         assert_eq!(flags.verbosity, Some(Verbosity::Quiet));
         assert_eq!(flags.cursor.as_deref(), Some("c_1"));
+    }
+
+    #[test]
+    fn shell_options_select_the_shell_entry() {
+        for text in [
+            "-c x",
+            "-l",
+            "--login",
+            "-lc x",
+            "-i",
+            "-",
+            "--posix -c x",
+            "-cl x",
+        ] {
+            assert_eq!(
+                resolve(&words(text)),
+                Invocation::Shell { args: words(text) },
+                "{text}"
+            );
+        }
+        for text in ["-x", "-lx", "--lc", "-cx"] {
+            assert!(
+                matches!(resolve(&words(text)), Invocation::Program { .. }),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_existing_program_file_runs_as_a_file_with_its_arguments() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("clean.nurt");
+        std::fs::write(&file, "#!/usr/bin/env nurt\ncount\n").unwrap();
+        let mut args = vec![file.display().to_string()];
+        args.extend(words("dir: /srv dry"));
+        assert_eq!(
+            resolve(&args),
+            Invocation::Subcommand {
+                name: RUN_FILE,
+                args: args.clone()
+            }
+        );
+        let missing = directory.path().join("absent.nurt").display().to_string();
+        assert!(matches!(resolve(&[missing]), Invocation::Program { .. }));
     }
 }
 
