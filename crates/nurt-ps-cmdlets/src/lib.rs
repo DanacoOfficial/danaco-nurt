@@ -31,7 +31,10 @@
 //! `Microsoft.PowerShell.Archive`, `CimCmdlets`, `PackageManagement`,
 //! `ActiveDirectory`, `Hyper-V`, `IISAdministration`, `WebAdministration`)
 //! and of remote execution over SSH; each turns its parameters into a
-//! program of the native Nurt commands.
+//! program of the native Nurt commands. [`com`] emulates the COM classes
+//! `WScript.Shell`, `Scripting.FileSystemObject` and `Shell.Application` on
+//! Nurt commands and the standard library; [`com_provider`] adds them to the
+//! type registry of a session.
 //!
 //! [`register`] and [`register_admin`] add the cmdlets of the crate to a
 //! [`nurt_ps_runtime::CommandRegistry`].
@@ -40,6 +43,7 @@
 
 pub mod admin;
 pub mod clixml;
+pub mod com;
 pub mod gateway;
 pub mod management;
 pub mod objects;
@@ -55,7 +59,9 @@ mod values;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-use nurt_ps_runtime::{CommandRegistry, Platform};
+use std::sync::Arc;
+
+use nurt_ps_runtime::{CommandRegistry, Platform, TypeProvider};
 
 pub use crate::gateway::{EngineGateway, open_gateway, open_system_gateway};
 
@@ -73,6 +79,14 @@ pub fn register(registry: &mut CommandRegistry, platform: Platform) {
 /// declaration.
 pub fn register_admin(registry: &mut CommandRegistry, platform: Platform) {
     admin::register(registry, platform);
+}
+
+/// The provider of the emulated COM classes (`WScript.Shell`,
+/// `Scripting.FileSystemObject` and `Shell.Application`), to be added to the
+/// type registry of a session.
+#[must_use]
+pub fn com_provider() -> Arc<dyn TypeProvider> {
+    com::provider()
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
