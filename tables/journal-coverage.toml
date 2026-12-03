@@ -1777,6 +1777,24 @@ changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
+[[row]]
+command = "http.serve"
+group = "network"
+changes = "Responses sent to the clients of the server; files below the root are only read."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A server answers remote systems, and a response that was sent cannot be taken back."
+
+[[row]]
+command = "ws.connect"
+group = "network"
+changes = "Messages sent to a remote WebSocket server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A message that was sent to a remote system cannot be taken back."
+
 # Group schedule. Schedule definitions are records of the schedule store in
 # the state directory of the user; each change records the previous record.
 

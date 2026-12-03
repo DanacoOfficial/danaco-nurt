@@ -272,6 +272,19 @@ params {
 remove @dir
 ```
 
+## Serwer HTTP i WebSocket {#http-server-and-websocket}
+
+| Bash | Nurt |
+|---|---|
+| `python3 -m http.server 8080` | `http.serve 8080 root: "/home/user/www"` |
+| `python3 -m http.server 8080 --bind 0.0.0.0` | `http.serve 8080 host: "0.0.0.0" root: "/home/user/www"` |
+| serwer odpowiadający `ok` na `/health` | `http.serve 8080 handler: (filter path == "/health" \|> select status: 200 body: "ok")` |
+| `websocat ws://localhost:8080/ws` z jedną wiadomością | `ws.connect "ws://localhost:8080/ws" send: "hello"` |
+| `websocat -n1 wss://host/ws` | `ws.connect "wss://host/ws" receive: 1` |
+
+Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
+odpowiedziach i zwraca rekord ze swoimi licznikami.
+
 ## Administracja kontami, montowaniami i jądrem {#administration-of-accounts-mounts-and-the-kernel}
 
 | Bash | Nurt |
