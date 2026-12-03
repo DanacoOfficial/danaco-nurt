@@ -77,6 +77,23 @@ their own version numbers, described in the specification.
   offers no program without it. The same error now names the remaining options
   of the call (`fields`, `budget_chars`, `timeout`, `session`, `script`,
   `privilege`, `as_user`, `approve`) when they are written as parameters.
+- `undo … on_conflict: force` no longer restores the whole file from the
+  snapshot and no longer deletes the later changes of other lines: in a text
+  file that changed after the operation it undoes only the changes of the
+  operation (a three-way merge of the content before, after and now). A later
+  change of the same lines, a binary file, a file over 64 KiB and an entry
+  written before this fix fail with `E_JOURNAL_CONFLICT` and the list of
+  overlapping lines in `overlaps`; the new value `on_conflict: restore`
+  restores the whole file and the plan warns with `restores the whole file;
+  removes later changes: N lines`. The plan and the preview of `undo id` show
+  the hash of the file as it is on disk instead of the hash recorded after the
+  operation.
+- `write … mode: append` to a file whose last line has no line ending reports
+  that line as changed (`lines +1 −1`) and not as a new one (`+1 −0`); the
+  append stays raw and documented as such.
+- `read` of a symbolic link to a missing target says that `path` is a symbolic
+  link to `target`, which does not exist, and no longer offers the link itself
+  as an accepted path.
 
 ## [0.1.5] - 2026-11-30
 

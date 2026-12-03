@@ -107,10 +107,17 @@ def journal_scenarios() -> Collection:
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_JOURNAL_CONFLICT"}},
                       after=changed(BASE, a_dot_txt="alpha\nBETA\nlater\n"))])
-    c.add("conflict-force", "Undo with force restores the content despite a later change.", fs, feature="journal",
+    c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", fs,
+          feature="journal",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
-                 step("undo ${step1/report/op} on_conflict: force", report={"status": "ok"}, after=tree(BASE))])
+                 step("undo ${step1/report/op} on_conflict: force", report={"status": "ok"},
+                      after=changed(BASE, a_dot_txt="alpha\nbeta\nlater\n"))])
+    c.add("conflict-restore", "Undo with restore restores the whole file despite a later change.", fs,
+          feature="journal",
+          steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
+                 step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
+                 step("undo ${step1/report/op} on_conflict: restore", report={"status": "ok"}, after=tree(BASE))])
     c.add("conflict-include-later", "Undo with include_later also undoes the later change.", fs, feature="journal",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),

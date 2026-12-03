@@ -352,9 +352,9 @@ pub(crate) fn undo_paths_is_undone_and_redone(_case: &Case) {
     assert_eq!(fixture.read(&first), AFTER);
 }
 
-/// A conflict changes nothing; `force` undoes and keeps the diverging
-/// content in the undo entry.
-pub(crate) fn undo_force_is_undone_and_redone(_case: &Case) {
+/// A conflict changes nothing; `restore` undoes, replacing the diverging
+/// content of the whole file, and keeps it in the undo entry.
+pub(crate) fn undo_restore_is_undone_and_redone(_case: &Case) {
     let fixture = Fixture::standard();
     let file = fixture.seed_file("work/a.txt", BEFORE);
     let op = overwrite(&fixture, &[&file]);
@@ -367,8 +367,8 @@ pub(crate) fn undo_force_is_undone_and_redone(_case: &Case) {
     diverged.assert_same(&fixture.snapshot(), "after a reported conflict");
     let outcome = fixture
         .journal
-        .undo(&request::undo(UndoSelector::Op(op), OnConflict::Force))
-        .expect("entry is undone by force");
+        .undo(&request::undo(UndoSelector::Op(op), OnConflict::Restore))
+        .expect("entry is undone by restore");
     assert!(
         !outcome.forced.is_empty(),
         "overridden conflicts are reported"
