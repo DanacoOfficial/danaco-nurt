@@ -1828,42 +1828,16 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// The error of a construct that has no translation. The error names the
+    /// construct and the forms of Nurt that replace it; it never offers a
+    /// shell as the way to run the text unchanged.
     pub(crate) fn loop_error(&self, span: Span, keyword: &str) -> Error {
-        let mut error = self.error(
+        self.error(
             ErrorCode::Uncorrectable,
             "loop",
             span,
             &[("keyword", keyword)],
-        );
-        let text = self.source(span);
-        if let Some(directory) = self.directory() {
-            let command = Expr::List {
-                items: ["bash", "-c", text.as_str()]
-                    .iter()
-                    .map(|v| Expr::Text {
-                        v: (*v).to_owned(),
-                        span: None,
-                    })
-                    .collect(),
-                span: None,
-            };
-            let stage = Stage {
-                name: "run".to_owned(),
-                args: vec![
-                    positional(command),
-                    named(
-                        "cwd",
-                        Expr::Text {
-                            v: directory,
-                            span: None,
-                        },
-                    ),
-                ],
-                span: None,
-            };
-            error = error.with_fix(super::tree::print_stage(&stage));
-        }
-        error
+        )
     }
 
     fn alternative_branch(&self, steps: &[Step<'_>], index: usize) -> Error {
