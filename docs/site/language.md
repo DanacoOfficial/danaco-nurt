@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -26,6 +26,8 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` stores the result under a name and `@name` uses it. There are no variables in text and no substitution of `$` in values.
+
+A line that starts with the name of a program of the system (a file in `PATH`, on Windows with the extensions of `PATHEXT`) and not with the name of a command runs the program without a shell: `make test -j4` is `run ["make", "test", "-j4"]`. The words follow the quoting of the shell and are never split, expanded or matched against file names, and the arguments of `run` follow them (`make test cwd: "/srv/app" timeout: 10m`). A command of Nurt has precedence over a program of the same name; the prefix `^` runs the program instead: `^sort -u` is `run ["sort", "-u"]`. The precedence is in the [grammar](../../spec/grammar.md). The report shows the correction `B60` and the program that ran, so the line costs one call, the same as a command.
 
 A `let` that holds one record with one value (`let i = evaluate 0`) is that value inside an expression: `@i + 1`, `(@i) < 3`, `@i == 0` and `-@i` use the number, while `@i |> …`, `each @i as r` and `@i.0.value` use the records. A `let` that holds several records is a list and is not a number: `@files < 3` is `E_TYPE`. A name defined by `let` inside a block is gone after the block, except a name that was already defined outside it: that `let` replaces the outer name, so a counter works in a loop.
 
@@ -112,6 +114,85 @@ let kind = evaluate choose(@n % 2 == 0, "even", "odd")
 let flags = evaluate bit_and(255, 6)
 ```
 
+### Text functions
+
+Positions count characters. A function that maps one text to one text keeps the type of its argument, so a `path` stays a `path`. A `null` argument gives `null`, except in `default` and `require`. A `let` that holds one record with one value is that value in an argument.
+
+| Function | Result |
+|---|---|
+| `substring(text, start)`, `substring(text, start, length)` | a slice; a negative `start` counts from the end, a negative `length` stops that many characters before the end (`${v:0:5}` is `substring(@v, 0, 5)`) |
+| `strip_prefix(text, pattern)`, `strip_suffix(text, pattern)` | the text without the shortest prefix or suffix that the pattern matches; a third argument `true` removes the longest. The pattern is a text, `glob("*/")` or a regular expression, and must match the whole removed part (`${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`) |
+| `glob(text)` | a glob pattern, for `strip_prefix` and `strip_suffix` |
+| `replace_text(text, from, to)`, `replace_first(text, from, to)` | every occurrence, or the first one, replaced (`${v//a/b}`, `${v/a/b}`) |
+| `split(text)`, `split(text, separator)`, `split(text, separator, limit)` | a list of texts; without a separator the text is cut at white space, an empty separator gives the characters, a regular expression is a separator too |
+| `join(list)`, `join(list, separator)` | the items written as text, joined |
+| `pad_left(text, width)`, `pad_left(text, width, fill)`, `pad_right(…)` | the text widened to `width` characters with a fill of one character; a number is written as text first |
+| `repeat_text(text, count)` | the text repeated, up to 1 MiB |
+| `index_of(text, needle)`, `index_of(list, item)` | the position of the first occurrence, or `-1` |
+| `len(text)` | the number of characters (`${#v}`) |
+| `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | the case of the whole text or of the first letter (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
+| `default(value, fallback)` | the fallback for `null`, an empty text and an empty list (`${v:-x}`) |
+| `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
+| `regex_replace(text, pattern, replacement)` | every match of the regular expression replaced; `$1` and `${name}` in the replacement are groups of the match; a pattern given as a text has no flags |
+| `regex_escape(text)` | the text with the characters of the pattern syntax written as themselves, for a value inside a regular expression |
+| `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `format(template, argument…)` | the template with its placeholders filled |
+
+A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
+
+### Lists, time and URLs
+
+The commands `sort` and `summarize` work on records; these functions work on a list that an expression holds. A `null` argument gives `null`.
+
+| Function | Result |
+|---|---|
+| `sum(list)` | the sum of integers (an `int`) or of numbers (a `number`); `0` for an empty list; an overflow is `E_INVALID_VALUE` |
+| `sort(list)`, `sort(list, "desc")` | the items in ascending or descending order; items of different families are `E_TYPE` |
+| `reverse(list)` | the items in the opposite order |
+| `at(list, index)` | the item at a position counted from 0, from the end when negative, `null` outside the list |
+| `format_time(instant, layout)`, `format_time(instant, layout, zone)` | the instant written by a `strftime` layout such as `%Y-%m-%d %H:%M`; the zone is an IANA name such as `"Europe/Warsaw"`, UTC without it |
+| `time_parts(instant)`, `time_parts(instant, zone)` | a map with `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `day_of_year` and `unix` |
+| `url_encode(text)` | the text as a part of a URL: every byte but a letter, a digit, `-`, `_`, `.` and `~` is `%` and two hexadecimal digits |
+
+### Facts of the running program
+
+| Function | Result |
+|---|---|
+| `pid()` | the identifier of the process of the engine (`$$`, `$PID`) |
+| `parent_pid()` | the identifier of its parent (`$PPID`); known on Linux only, `E_UNSUPPORTED` elsewhere, where the command `processes` gives it |
+| `hostname()` | the name of the host (`$HOSTNAME`, `$env:COMPUTERNAME`) |
+| `elapsed()` | the `duration` since the program started; a call in an argument is evaluated for every record |
+| `env(name)` | the value of the environment variable of the engine process, or `null`; `default(env("X"), "y")` is `${X:-y}`. A variable that `session env:` sets reaches the programs of `run` and is not read by `env` |
+| `random(0..32767)` | `$RANDOM` of bash |
+
+The functions end with `E_UNSUPPORTED` in an evaluation that has no running program, as in a check of a text outside the engine.
+
+### Values in text
+
+A quoted text may hold places for values: `"{@dir}/file"` and `"{@f.name}.bak"`. A place is `{@name}` or `{@name.field}`; the text is the call `format("{}/file", @dir)`, which the printer writes. The value is inserted as one piece of text. It is never split into words, never read as a pattern and never expanded, so a value with spaces, `*` or `$` stays what it is.
+
+- Only `{@` opens a place. A `{` that is not followed by `@` is the character itself, and `{{@` is the characters `{@`. A place that is not a reference and `}` (`"{@}"`, `"{@A}"`, `"{@a"`) is `E_SYNTAX`.
+- A raw text (`r#"…"#`) holds no places.
+- The value must be one value: a list with one record with one field is that field, any other list is `E_TYPE`. `null` is empty text.
+- The places are rejected where the text is read as code, because a value could change the code: the statements of `sql` (use `params: [@id]`), the one text of a line of a shell in `run` (use `run ["program", @argument]`) and a regular expression (write `format("^{}$", regex_escape(@name))`; `regex_escape(text)` writes every character of the pattern syntax as itself).
+
+```nurt example
+let dir = "/home/user/app"
+let log = evaluate "{@dir}/build.log"
+find "{@dir}/src" glob: "*.rs" |> count
+```
+
+```nurt example
+let name = "report.final.txt"
+let stem = evaluate strip_suffix(@name, glob(".*"), true)
+let parts = evaluate split("a,b,c", ",")
+let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
+```
+
+### Output of a program as a value
+
+A pipeline in parentheses where an argument takes a text or a path is the value of that argument, as `$(…)` of a shell is: `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`, `lines (run ["git", "rev-parse", "--show-toplevel"])` and `run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]`. The value of a `run` is its standard output without the line breaks at its end; it is one word of the outer command and is never split at spaces. A program that ends with a code other than 0 fails with `E_STAGE_FAILED` and the outer stage does not start. A reading pipeline (`find`, `git.branch`, …) gives the only field of its only record. A pipeline that changes files is `E_TYPE`. In the condition of `when`, `while` and `verify` only reading pipelines are values. The details are in the page of `run`.
+
 ## Conditions
 
 `when` runs one branch. The condition is a `bool` expression: comparisons, `and`, `or`, `not`, `exists <path>`, a reading pipeline in parentheses (`(processes name: "nginx" |> count) > 0`), `exit_code` and the fields of a record held by a `let`. `otherwise when` repeats and `otherwise` is optional. The condition is evaluated once, before its branch; the report gives its value and the number of the branch. A condition that is not `bool` is `E_TYPE` before any effect when its type is known at binding: a comparison, a bare pipeline, `exit_code`, and a field of the loop record whose type the output record of the source command declares. The same holds for every use of such a field that no value of its type can satisfy: `f.size ~ "x"`, `f.name < 3`, `f.name == 3`, `not f.name`, `f.path - 1`, `1 in f.size`. The only exception is a field typed `any` or `json`, whose type depends on the data: it is checked when the condition is evaluated, and a failure then restores the construct. A pipeline in a condition only reads: a stage that may change the world and takes its action from a value that is not a literal (`http.request … method: @m`, `git.branch delete: @a`) is `E_TYPE` at binding.
@@ -128,12 +209,22 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 
 ## Loops
 
-`each <records> as name { … }` runs the block once per record, in order; `name` is the record and `name.path` a field. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` runs the block and then tests the condition; `while <bool> limit: <duration or number> { … }` tests before each run. Without `limit` a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes): `repeat` then ends with `E_LIMIT`, `while` ends normally and the report says that the limit ended it. With `limit` the loop ignores the configured defaults: a number of iterations is then not bounded by time, and a duration is not bounded by the number of iterations. `preview` plans one iteration of a `repeat` or a `while`, because the number of iterations is known only by running; an `each` plans every iteration. `and` and `or` evaluate both operands, so a pipeline in the right operand also runs when the left one decides. `break` and `continue` work inside a loop, usually after `when`. `each` accepts `parallel: N`; every loop accepts `atomic: false`, which keeps the iterations completed before a failure and names the failed one.
+`each <records> as name { … }` runs the block once per record, in order; `name` is the record and `name.path` a field. A list of values visits the values, and a range with both bounds visits its integers: `each 1..10 as n { … }` runs ten times and `n` is an integer (`for n in {1..10}`); `step: 2` visits every second one, and a range whose first bound is greater than the last visits nothing. A range written in the `each` that is longer than `loop.max_iterations` is `E_LIMIT`; a range held in a value with more than 100 000 items, and a range without one of its bounds, is `E_INVALID_VALUE`. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` runs the block and then tests the condition; `while <bool> limit: <duration or number> { … }` tests before each run. Without `limit` a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes): `repeat` then ends with `E_LIMIT`, `while` ends normally and the report says that the limit ended it. With `limit` the loop ignores the configured defaults: a number of iterations is then not bounded by time, and a duration is not bounded by the number of iterations. `preview` plans one iteration of a `repeat` or a `while`, because the number of iterations is known only by running; an `each` plans every iteration. `and` and `or` evaluate both operands, so a pipeline in the right operand also runs when the left one decides. `break` and `continue` work inside a loop, usually after `when`. `each` accepts `parallel: N`; every loop accepts `atomic: false`, which keeps the iterations completed before a failure and names the failed one. The result of an `each` that only reads is the records of all its iterations, in order, up to the limit of records of a result; an `each` that changes the world reports the effects of its iterations, and `parallel` does not gather records. After a program that was run, also by a statement of its own, `exit_code` in a condition is the exit code of the last program that ran.
 
 ```nurt example
 each (find "/srv/app" glob: "**/*.log") as f {
     lines f.path |> filter text ~ /ERROR/ |> write "/srv/reports/" + f.name + ".err" mode: overwrite
 }
+```
+
+## Programs that exchange bytes
+
+A `run` that follows a `run` and gives `input: stdin` is the next program of a pipe: the bytes of the standard output of the first flow into the standard input of the second while both run, without a file and without a shell, and the result lists the exit code of every program in `pipe_status`. `run [["a"], ["b"]]` is the same pipe as a list. `stdout:`, `stderr:`, `mode:` and `tee:` send the output to files, which the journal can restore. After `run` the stage `lines` reads the output of the program as records.
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: stdout mode: append
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
 ```
 
 ## Several changes in one call
@@ -169,7 +260,7 @@ verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
 
 ## Functions
 
-`define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result. Recursion ends with `E_LIMIT` at `function.max_depth` (64).
+`define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result, or the value of `return`, which ends the function at once: `return @n * 2`. A result type after the parameters, `define fact(n: int): int { … }`, makes the engine check the value that the function gives (`E_TYPE`). A function may call itself, and a call may stand in an expression of a construct, in a condition or in the value of `return`: `return @n * fact(@n - 1)`; a function that changes the world is called as a statement. A call may also stand in an argument of a stage, such as `evaluate fact(5) + 1` or `write "/srv/out.txt" label(3)`: it runs once, before the stage, and its arguments do not read the fields of the records of the stage. Recursion ends with `E_LIMIT` at `function.max_depth` (64). A `define` in the body of a function is a closure: its body also sees the parameters and the `let` names of the enclosing function, with the values they had when the `define` ran. Functions are not values; `call("name", argument, …)` calls the function that a text names, so a function can be the parameter of another one (`define apply(f: text, x: int): int { return call(@f, @x) }`), and `call` refuses a function that changes the world. A function defined in a function is visible to the rest of the program after the enclosing function has run, with the values of its last run.
 
 ```nurt example
 define rotate_logs(dir: path, keep: int = 7) {
@@ -177,6 +268,92 @@ define rotate_logs(dir: path, keep: int = 7) {
 }
 rotate_logs("/var/log/app1")
 rotate_logs("/var/log/app2", keep: 14)
+```
+
+## Chains
+
+`A && B` runs `B` when `A` succeeded and `A || B` runs `B` when `A` failed; the connectors have the same precedence and associate to the left, so `A && B || C` is `(A && B) || C`. A statement succeeds when it ends without an error and, for a program run, with the exit code 0; a statement that is skipped leaves the outcome of the one before it. The members are pipelines, calls of functions, `break`, `continue`, `return` and `exit`; a construct stands on its own line. A statement that fails with an error is rolled back before the next one runs, and cancellation and the time limit end the chain. A chain that ends with an error rolls back all of it, as every construct does.
+
+```nurt
+run ["make"] cwd: "/srv/app" && write "/srv/app/.built" "1\n" mode: overwrite
+remove "/srv/app/cache" || write "/srv/app/cache.failed" "1\n" mode: overwrite
+run ["make", "test"] cwd: "/srv/app" || exit 2
+```
+
+## Errors, cleanup and exit
+
+`try { … } on_error as e { … } finally { … }` guards a block. When a statement of the block fails, the changes of the block are restored first; then the handler runs, with `e` bound to a record of texts: `e.code` (`E_NOT_FOUND`), `e.message` and `e.step` (the step of the processing that raised it); at last `finally` runs, whatever happened. A `try` has `on_error`, `finally` or both; the name after `as` is optional. The handler is not run for cancellation or for the time limit. An error of the handler ends the construct after `finally` ran, and the construct is one journal entry as any other.
+
+```nurt
+try {
+    run ["make", "test"] cwd: "/srv/app" |> assert exit_code: 0
+} on_error as e {
+    write "/srv/app/failure.txt" e.message mode: overwrite
+} finally {
+    remove "/srv/app/.lock" on_missing: skip
+}
+```
+
+`on_exit { … }` and `on_signal interrupt { … }` register a cleanup at the top of a program; they run nothing where they stand. The cleanups run after the last statement, after an error, after `exit` and after a cancellation, the last registered first, each as a journal entry of its own and in an execution that is not cancelled, so that `remove` of a lock file still runs after Ctrl-C. `on_signal` takes `interrupt`, `terminate` or `hangup` and runs only when the program was ended by that signal; `on_exit` runs always. A failure of the program is rolled back before the cleanups run, and a failure of a cleanup does not replace the error of the program.
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+on_signal interrupt {
+    write "/srv/app/interrupted" "1\n" mode: overwrite
+}
+run ["make"] cwd: "/srv/app"
+```
+
+`exit N` ends the program with the exit code `N` of the process `nurt`, an integer from 0 to 255; `exit` alone is `exit 0`, and the report has the member `exit`. A program that ends with a program run whose exit code is not 0 ends with that code, as a shell does. `exit` is refused inside a function, which ends with `return`.
+
+## Blocks with a directory and an environment
+
+`with cwd: "/srv/app" env: {"CI": "1"} { … }` runs a block whose programs and commands start in `cwd` and receive the variables of `env`: the options are given to every stage of the block that takes a parameter `cwd` or `env` and does not give it. A stage that gives its own `env` keeps its entries over those of the block. Nothing is visible after the block, and relative paths of other parameters are still resolved against the call parameter `base`.
+
+```nurt
+with cwd: "/srv/app" env: {"CI": "1"} {
+    run ["npm", "ci"]
+    run ["npm", "test"]
+}
+```
+
+## Trace of the execution
+
+`nurt --trace <program>` (call option `trace: true`) and the block `with trace: true { … }` write the trace of the execution into the report member `trace`, the equivalent of `set -x` of a shell and of `Set-PSDebug -Trace 1`. A line is `+`, one more `+` for every enclosing block, `L` and the line of the statement in the program, and the statement as written; the decision of a `when` (`when: branch 2`, `when: otherwise`) and every iteration of a loop (`iteration 3`) have a line of their own, and a `let` writes the value it gave. A block `with trace: false { … }` switches the trace off inside the block. The trace shows what ran; an error stays in the member `error`.
+
+```nurt
+each 1..2 as n {
+    write "/srv/app/out.txt" "x" mode: overwrite
+}
+```
+
+With `--trace` the result of this program ends with the lines `+ L1  each 1..2 as n {`, `+ L1  iteration 1`, `++ L2  write "/srv/app/out.txt" "x" mode: overwrite`, `+ L1  iteration 2` and the line of the second write.
+
+## Running text as a program
+
+`eval "<program>"` runs a text as a Nurt program and returns its records, as `eval` of a shell and `Invoke-Expression` do for the text of a command; the text goes through the same parser, binder, planner and executor as any program, so it has the same checks and limits. `eval` runs only a program that reads: a text that changes the world, and a text that calls `eval`, is refused with `E_ARG`, and a change is made by a call of its own, with its own journal entry. The text does not see the names of the program around it; a value reaches it by being joined into it with `+`.
+
+```nurt
+eval "evaluate 6 * 7"
+```
+
+## Asking the user
+
+`ask "<question>"` reads one line from the user at a terminal and returns it as a `value` record, as `read -p` of a shell and `Read-Host` do; `choices: ["a", "b"]` makes the question a menu, as `select` does, and `default: "x"` is the answer of an empty line. A call without a terminal for the user (an agent, a script run from a pipe) ends with `E_INTERACTIVE`, whose `fix` is the form that works there: the answer is a parameter of the script, declared with `params` and given on the command line.
+
+```nurt
+let name = ask "Name: "
+```
+
+## Importing functions
+
+`import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and journaled holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.
+
+```nurt
+import "/srv/lib/deploy.nurt"
+rotate_logs("/var/log/app1", keep: 14)
 ```
 
 ## Script parameters
@@ -208,7 +385,11 @@ A parameter of type `bool` written without a value is `true`: `remove "/tmp/x" p
 
 Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of the program and never its meaning. Corrections that touch a target of a change are reported with ranked candidates instead of being applied. The habits of bash and PowerShell and the form of each in Nurt are listed on the cheat sheets for [bash](../cheatsheets/nurt-for-bash-users.md) and [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+A habit of another shell with a flag that has no equivalent in Nurt is not an error when the system has the program: the program runs as written, without a shell, and the report marks the correction `B61` and the assumption `fallback: run` (external program, not translated). The error stays for a program that is not installed.
+
 A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
+
+A number written without a unit where a `size` or a `duration` belongs is `E_TYPE` with the replacement program in `fix`: `sleep 5` gives `sleep 5s` (seconds) and `size: 3000` gives `size: 3kb` (bytes). A value that is the whole line (`5`, `"text"`, `10mb`, `true`) is not a command; the `fix` is `evaluate` before it.
 
 ## Errors
 

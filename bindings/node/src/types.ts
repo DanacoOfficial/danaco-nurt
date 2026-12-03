@@ -123,7 +123,10 @@ export interface NurtOptions {
   readonly executable?: string | undefined;
   /** Arguments of the executable. Default `["serve", "--stdio"]`. */
   readonly args?: readonly string[] | undefined;
-  /** Configuration applied on top of the configuration files (`nurt-config/1`). */
+  /**
+   * Configuration (`nurt-config/1`). `nurt serve` accepts no configuration overrides, so
+   * neither backend applies it and a non-empty object is rejected with `NURT_E_ARG`.
+   */
   readonly config?: Config | undefined;
   /** Default session of the requests. */
   readonly session?: string | undefined;

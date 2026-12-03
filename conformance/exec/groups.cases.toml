@@ -384,7 +384,7 @@ kind = "exec"
 class = "optional:code"
 summary = "code.languages lists the supported languages."
 fs_before = { entries = [] }
-program = "code.languages |> filter name == \"python\""
+program = "code.languages |> filter language == \"python\""
 expect = { report = { status = "ok", records = { matched = 1 } } }
 
 [[case]]
@@ -681,6 +681,15 @@ fs_before = { entries = [] }
 program = "sleep 50ms"
 fs_after = "unchanged"
 expect = { report = { status = "ok", kind = "sleep" } }
+
+[[case]]
+id = "exec/system/watch/quiet"
+kind = "exec"
+summary = "watch of an empty directory reports nothing before its duration ends."
+fs_before = { entries = [] }
+program = 'watch "${base}" duration: 200ms |> assert count: 0'
+fs_after = "unchanged"
+expect = { report = { status = "ok" } }
 
 [[case]]
 id = "exec/system/sleep/timeout"

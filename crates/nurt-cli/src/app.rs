@@ -238,6 +238,15 @@ pub fn run_process(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) 
     if args.first().map(String::as_str) == Some(JOB_HOST) {
         return ExitCode::from(job_host(io, source));
     }
+    if matches!(
+        args::resolve(args),
+        Invocation::Subcommand {
+            name: "serve" | "mcp" | "lsp",
+            ..
+        }
+    ) {
+        nurt_core::reserve_standard_input();
+    }
     if let Invocation::Subcommand {
         name: "serve",
         args: rest,
