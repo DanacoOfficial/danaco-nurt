@@ -47,6 +47,7 @@ pub(super) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Option<Result<
         "default" => default_value(args),
         "require" => require(args),
         "glob" => glob(args),
+        "regex_escape" => regex_escape(args),
         _ => return None,
     };
     Some(result)
@@ -225,6 +226,14 @@ fn glob(args: &Args) -> Result<Value> {
         Value::Null => Ok(Value::Null),
         other => text_of("glob", other).map(|text| Value::Glob(text.to_owned())),
     }
+}
+
+/// `regex_escape(text)`: the text with every character that a regular
+/// expression reads as syntax written as itself, so that a value is found
+/// literally when it is part of a pattern.
+fn regex_escape(args: &Args) -> Result<Value> {
+    args.exactly("regex_escape", 1)?;
+    map_text("regex_escape", args.get(0), |text| regex::escape(text))
 }
 
 /// `replace_first(text, from, to)`: replaces the first occurrence only.

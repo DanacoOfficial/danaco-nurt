@@ -34,6 +34,7 @@ mod c;
 pub(crate) mod error;
 pub(crate) mod expr;
 mod flow;
+mod interpolate;
 pub mod repair;
 
 use std::ops::Range;
