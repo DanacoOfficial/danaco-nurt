@@ -35,6 +35,11 @@ while other commands use the servers. A server is reported as found when its
 program is on `PATH` and `code.servers_allow` allows it. Without a server
 pool, `server` gives the configured program and `server_found` is `false`.
 
+Nurt stops the language servers it started when they are unused for
+`code.server_idle` (default `10m`), when the project root of a server no longer
+exists, and when the Nurt process ends. A server is asked to `shutdown` and
+`exit`; a server that does not end is then stopped by signal.
+
 ## Parameters
 
 The command has no parameters.

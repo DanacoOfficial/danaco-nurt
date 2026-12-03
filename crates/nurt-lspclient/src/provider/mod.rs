@@ -116,17 +116,21 @@ impl LspProvider {
     ) -> SemanticResult<Session<'a>> {
         let language = match &scope.language {
             Some(language) => config::normalize_language(language.as_str()),
-            None => config::language_for_path(path)
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    SemanticError::new(
-                        SemanticErrorKind::Unavailable,
-                        format!(
-                            "no language server is known for {}; set language",
-                            path.display()
-                        ),
-                    )
-                })?,
+            None => (if path.is_dir() {
+                config::language_for_root(path)
+            } else {
+                config::language_for_path(path)
+            })
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                SemanticError::new(
+                    SemanticErrorKind::Unavailable,
+                    format!(
+                        "no language server is known for {}; set language",
+                        path.display()
+                    ),
+                )
+            })?,
         };
         let settings = self.pool.settings();
         let mut timeout = settings.request_timeout(scope.timeout);

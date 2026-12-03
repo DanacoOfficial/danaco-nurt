@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `code.rename` in a pipeline renames a symbol once, however many input
+  records name it, and `code.symbols` finds the language server of a project
+  directory by its project file instead of reporting that no server is known.
+- Language servers stop when their project root no longer exists, in addition
+  to the idle time and the end of the Nurt process.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
