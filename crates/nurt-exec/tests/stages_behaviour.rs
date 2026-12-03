@@ -1202,6 +1202,17 @@ fn select_keeps_a_named_field_as_null_when_a_record_lacks_it() {
 }
 
 #[test]
+fn select_refuses_a_named_field_that_a_record_of_another_kind_lacks() {
+    let process = Record::new(RecordKind::Process)
+        .with("pid", Value::Int(1))
+        .with("cpu", Value::Number(2.5));
+    let other = Record::new(RecordKind::Map).with("pid", Value::Int(2));
+    let args = args("select", &[("fields", fields(&["pid", "cpu"]))]);
+    let error = error_of(&Select, &args, vec![process, other]);
+    assert_eq!(error.code(), ErrorCode::UnknownField);
+}
+
+#[test]
 fn a_subtraction_of_fields_proposes_the_quoted_field_name() {
     let hyphenated = BoundExpr::Bin {
         op: BinOp::Sub,
