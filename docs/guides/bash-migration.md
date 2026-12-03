@@ -48,6 +48,8 @@ The table knows the following programs and runs them as written (`B62`), so that
 
 `head`, `tail` and `grep` after a program shorten its output with the parameters of `run` (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `docker ps | head -n 5` is `head: 5` and `docker ps | grep -i web` is `filter: /web/i`. The forms are `-n N`, `-N`, no count (10), `-i` and `-E`; a pattern must be a plain regular expression (the same in the basic and the extended notation unless `-E` is given), and a parameter that the program already has is not repeated. Every other form (`tail -f`, `tail -n +5`, `grep -v`, a file operand, a redirection of the stage) is an error.
 
+`sed` after a command that gives lines (`cat F | sed …`) is a stage over the lines (`B16`, `B17`): `s/a/b/g` is `replace /a/ "b"` (without `g` the pattern is anchored to the first match of each line), `-n '5p'` is `filter no == 5`, `-n '2,4p'` is `filter no >= 2 and no <= 4`, `-n '$p'` is `last 1`, `-n '/re/p'` is `filter text ~ /re/`, `5d`, `2,4d` and `3,$d` are the filters of the other lines, and `/re/d` is `filter text !~ /re/`. A script with several commands, `-i`, a file operand and `$d` have no stage form. `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`; `-empty` without `-type f` has no translation, because the size of a directory says nothing about its entries, and runs as the program when the system has it (`B61`).
+
 For some programs Nurt has a command, and the table translates their usual flags (`B63`):
 
 | Bash | Nurt |

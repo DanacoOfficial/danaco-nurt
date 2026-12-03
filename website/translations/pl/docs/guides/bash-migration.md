@@ -48,6 +48,8 @@ Tabela zna następujące programy i uruchamia je tak, jak zapisano (`B62`), wię
 
 `head`, `tail` i `grep` po programie skracają jego wynik parametrami `run` (`B24`): `make test | tail -20` to `run ["make", "test"] tail: 20`, `docker ps | head -n 5` to `head: 5`, a `docker ps | grep -i web` to `filter: /web/i`. Postacie to `-n N`, `-N`, brak liczby (10), `-i` i `-E`; wzorzec musi być zwykłym wyrażeniem regularnym (takim samym w notacji podstawowej i rozszerzonej, jeśli nie podano `-E`), a parametr, który program już ma, nie jest powtarzany. Każda inna postać (`tail -f`, `tail -n +5`, `grep -v`, operand będący plikiem, przekierowanie etapu) jest błędem.
 
+`sed` po poleceniu, które daje wiersze (`cat F | sed …`), jest etapem nad wierszami (`B16`, `B17`): `s/a/b/g` to `replace /a/ "b"` (bez `g` wzorzec jest zakotwiczony do pierwszego dopasowania w każdym wierszu), `-n '5p'` to `filter no == 5`, `-n '2,4p'` to `filter no >= 2 and no <= 4`, `-n '$p'` to `last 1`, `-n '/re/p'` to `filter text ~ /re/`, `5d`, `2,4d` i `3,$d` to filtry pozostałych wierszy, a `/re/d` to `filter text !~ /re/`. Skrypt z kilkoma poleceniami, `-i`, operand będący plikiem i `$d` nie mają postaci etapu. `find DIR -type f -empty` to `find "DIR" type: file |> filter size == 0`; `-empty` bez `-type f` nie ma tłumaczenia, ponieważ rozmiar katalogu nic nie mówi o jego wpisach, i jest uruchamiane jako program, gdy system go ma (`B61`).
+
 Dla niektórych programów Nurt ma polecenie, a tabela tłumaczy ich zwykłe flagi (`B63`):
 
 | Bash | Nurt |
