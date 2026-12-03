@@ -39,7 +39,8 @@ pub mod repair;
 use std::ops::Range;
 
 use nurt_contracts::ast::{
-    AST_VERSION, AstDocument, Expr, Head, Let, Meta, Pipeline, Program, Ref, Span, Stage, Statement,
+    AST_VERSION, AstDocument, Chain, ChainOp, Expr, Head, Let, Meta, Pipeline, Program, Ref, Span,
+    Stage, Statement,
 };
 
 use crate::error::SyntaxError;
@@ -564,7 +565,40 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses a statement: one statement, or several pipelines and jumps
+    /// joined with `&&` and `||` into a chain.
     fn parse_statement(&mut self, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+        let first = self.parse_single(syntax)?;
+        if !matches!(self.current.kind, TokenKind::AndAnd | TokenKind::OrOr) {
+            return Ok(first);
+        }
+        if !flow::is_chain_operand(&first) {
+            return Err(error::chain_operand(self));
+        }
+        let mut span = first.span();
+        let mut items = vec![first];
+        let mut ops = Vec::new();
+        while matches!(self.current.kind, TokenKind::AndAnd | TokenKind::OrOr) {
+            ops.push(if self.current.kind == TokenKind::AndAnd {
+                ChainOp::And
+            } else {
+                ChainOp::Or
+            });
+            self.bump(LexContext::Value)?;
+            let next = self.parse_single(syntax)?;
+            if !flow::is_chain_operand(&next) {
+                return Err(error::chain_operand(self));
+            }
+            span = match (span, next.span()) {
+                (Some(first), Some(last)) => Some(join(first, last)),
+                (other, None) | (None, other) => other,
+            };
+            items.push(next);
+        }
+        Ok(Statement::Chain(Chain { items, ops, span }))
+    }
+
+    fn parse_single(&mut self, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
         if flow::starts_construct(self) {
             return flow::parse_construct(self, syntax);
         }

@@ -237,6 +237,21 @@ pub(crate) fn call_on_field(p: &Parser<'_>, name: &Token) -> SyntaxError {
     )
 }
 
+/// Error for a `&&` or `||` next to a statement that cannot be joined: only
+/// pipelines, calls, `break`, `continue`, `return` and `exit` form a chain.
+pub(crate) fn chain_operand(p: &Parser<'_>) -> SyntaxError {
+    let token = p.current();
+    at_token(
+        p,
+        token,
+        "chain_operand",
+        "`&&` and `||` join pipelines, calls, `break`, `continue`, `return` and `exit`; \
+         write a construct on its own line"
+            .to_owned(),
+    )
+    .with_expected(["command"])
+}
+
 /// Error for a token after a complete statement.
 pub(crate) fn statement_end(p: &Parser<'_>) -> SyntaxError {
     let token = p.current();

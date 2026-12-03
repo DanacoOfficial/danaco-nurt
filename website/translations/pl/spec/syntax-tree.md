@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Syntax trees: `nurt-ast/1` and `nurt-bound/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Drzewa składni: `nurt-ast/1` i `nurt-bound/1` {#syntax-trees-nurt-ast1-and-nurt-bound1}
@@ -31,7 +31,7 @@ do tych dokumentów.
 | Element | Drzewo powierzchniowe | Drzewo powiązane |
 |---|---|---|
 | Nazwa formatu | `nurt-ast/1` | `nurt-bound/1` |
-| Składnik wersji | `"nurt": "1.1"` | `"nurt": "1.1"` i `"bound": "1.1"` |
+| Składnik wersji | `"nurt": "1.2"` | `"nurt": "1.2"` i `"bound": "1.2"` |
 | Typ nośnika | `application/vnd.nurt.ast+json; v=1`, `application/vnd.nurt.ast+cbor; v=1` | `application/vnd.nurt.bound+json; v=1`, `application/vnd.nurt.bound+cbor; v=1` |
 | Rozszerzenie pliku | `.nurt.json` (drzewo), `.nurt` (tekst programu, UTF-8) | — |
 | Schemat | `nurt-ast-1.schema.json` | `nurt-bound-1.schema.json` |
@@ -149,7 +149,81 @@ pozostają dopuszczalne jako nazwy parametrów i klucze map.
 | `define` | `name`, `params?: [{name, type, default?}]`, `body` | `define rotate(dir: path, keep: int = 7) { … }` |
 | `params` | `params: [{name, type, default?}]` | `params { dir: path  days: int = 30 }` |
 
+### Obsługa błędów, sprzątanie i łańcuchy (wersja 1.2) {#error-handling-cleanup-and-chains-version-12}
+
+Wersja 1.2 dodaje poniższe instrukcje oraz składnik `returns` instrukcji `define`.
+Czytnik wersji 1.1 odrzuca dokument, który zawiera którąś z nich, z błędem
+`E_AST_VERSION`, nazywając rodzaje węzłów, których nie zna. Dokument wersji 1.1
+jest odczytywany bez zmian.
+
+| `t` | Składniki | Postać tekstowa |
+|---|---|---|
+| `try` | `body`, `on_error?: {name?, body, span?}`, `finally?: block` (co najmniej jedno z `on_error` i `finally`) | `try { … } on_error as e { … } finally { … }` |
+| `on_exit` | `body` | `on_exit { remove "/srv/app/.lock" on_missing: skip }` |
+| `on_signal` | `signal` (`interrupt`, `terminate`, `hangup`), `body` | `on_signal interrupt { … }` |
+| `return` | `value?: expr` | `return @n * 2` |
+| `exit` | `code?: expr` (liczba całkowita od 0 do 255, domyślnie 0) | `exit 3` |
+| `import` | `path`, `names?: [text]` | `import "/srv/lib/deploy.nurt" names: ["rotate"]` |
+| `with` | `options: [{name, value}]` (`cwd`, `env`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }` |
+| `chain` | `items: [statement]` (co najmniej dwie), `ops: ["and" \| "or"]` (o jeden mniej niż `items`) | `run ["make"] && run ["make", "test"] \|\| exit 1` |
+| `define` | dodaje `returns?: text` | `define fact(n: int): int { … }` |
+
 Reguły konstrukcji:
+
+1. Składnikiem `chain` jest potok, `break`, `continue`, `return` albo `exit`.
+   Łączniki mają ten sam priorytet i są stosowane od lewej do prawej:
+   `a && b || c` to `(a && b) || c`.
+2. Instrukcja łańcucha kończy się powodzeniem, gdy kończy się bez błędu, a dla
+   uruchomienia programu z kodem wyjścia 0; w przeciwnym razie kończy się
+   niepowodzeniem. `&&` wykonuje następną instrukcję po powodzeniu, a `||` po
+   niepowodzeniu; instrukcja pominięta ani się nie wykonuje, ani nie kończy
+   niepowodzeniem. Instrukcja, która zakończyła się błędem, jest wycofywana,
+   zanim wykona się następna, a niepowodzenie nie jest błędem łańcucha, dopóki
+   obsługuje je późniejsze `||`; anulowanie i limit czasu kończą łańcuch.
+   Łańcuch, który kończy się instrukcją zakończoną błędem, kończy się tym
+   błędem, a ponieważ każda konstrukcja jest jednym wpisem dziennika, cały
+   łańcuch jest wtedy wycofywany. Program, który kończy się kodem innym niż 0,
+   zostawia swój kod wyjścia raportowi i nie jest błędem.
+3. Blok `try` jest „wszystko albo nic”: gdy instrukcja bloku kończy się
+   niepowodzeniem, odwracalne zmiany bloku są wycofywane, następnie wykonuje się
+   `on_error` z `name` związanym z rekordem `{code, message, step}`
+   tekstów, a potem `finally`. Błąd `on_error` jest błędem konstrukcji po
+   wykonaniu `finally`. `return`, `exit`, `break` i `continue` przechodzą przez
+   `try` po wykonaniu jego `finally`.
+4. `on_exit` i `on_signal` są deklaracjami na początku programu, nie wewnątrz
+   bloku ani funkcji. Instrukcja rejestruje sprzątanie i niczego nie wykonuje.
+   Sprzątania wykonują się po ostatniej instrukcji, po błędzie, po `exit` oraz,
+   dla `on_signal`, gdy nadejdzie sygnał; wykonują się w odwrotnej kolejności
+   rejestracji, każde jako osobny wpis dziennika, po zdjęciu anulowania programu.
+   Sprzątanie nie jest wycofywane przez niepowodzenie, po którym następuje, a
+   jego niepowodzenie nie zastępuje błędu programu. Dwa sprzątania tego samego
+   sygnału są dopuszczalne; jedno sprzątanie nie wykonuje się dwa razy. Program
+   zakończony anulowaniem wykonuje sprzątania `on_signal interrupt` po żądaniu
+   anulowania, a `on_signal terminate` i `on_signal hangup` po zamknięciu
+   silnika.
+5. `return` kończy funkcję, która go zawiera, i daje jej wartość; `return` bez
+   wartości nie daje wartości. Wartość funkcji z typem `returns` jest sprawdzana
+   względem tego typu. Funkcja bez `returns` daje listę rekordów swojej ostatniej
+   instrukcji, jak dotychczas. `return` poza funkcją jest odrzucane przy
+   wiązaniu programu.
+6. `exit N` kończy program z kodem wyjścia `N` procesu `nurt`; raport ma
+   składnik `exit` z kodem. Sprzątania `on_exit` wykonują się przed zakończeniem
+   procesu. `exit` wewnątrz funkcji jest odrzucane przy wiązaniu programu;
+   funkcję kończy `return`, a to, czy program się kończy, rozstrzyga
+   wywołujący.
+7. `import` wskazuje plik skryptu, którego instrukcjami są wyłącznie `define` i
+   `import`; silnik zastępuje instrukcję instrukcjami `define` z pliku przed
+   powiązaniem. Ścieżka względna jest liczona od katalogu pliku importującego.
+   Cykl, plik zawierający inną instrukcję oraz plik, którego konto nie jest
+   właścicielem lub który inni mogą zapisywać, są odrzucane.
+8. `with` ma opcje `cwd` i `env`; blok jest zasięgiem: przy wiązaniu programu
+   `cwd` jest dodawane do każdego etapu bloku, który przyjmuje parametr `cwd` i
+   go nie podaje, a `env` do każdego etapu, który przyjmuje `env`, połączone z
+   mapą podaną przez etap, której wpisy wygrywają; żadne z nich nie jest widoczne
+   po bloku. Ścieżki względne innych parametrów są liczone od parametru wywołania
+   `base`, a nie od `cwd`.
+
+Reguły konstrukcji wersji 1.1:
 
 1. Wywołanie funkcji jest `stage`, którego nazwą jest funkcja; parser odczytuje
    `name(…)` jako notację wywołania dla każdej nazwy zdefiniowanej wcześniej w
@@ -157,8 +231,8 @@ Reguły konstrukcji:
 2. `type` jest zapisywany tak jak w katalogu: `path`, `int`, `list<text>`,
    `enum(a, b)`. Nazwa parametru jest deklarowana jednokrotnie.
 3. Opcje są nazwane; sama nazwa opcji oznacza `true` (`atomic`). Opcjami `each`
-   są `parallel` i `atomic`, `repeat` `until`, `every`, `limit` i `atomic`,
-   `while` `limit` i `atomic`.
+   są `parallel`, `atomic` i `step` (wersja 1.2), `repeat` `until`, `every`,
+   `limit` i `atomic`, `while` `limit` i `atomic`.
 4. W warunku `exists <operand>` jest `call` do `exists`.
 5. Zakresy konstrukcji obejmują ją od pierwszego słowa do klamry zamykającej.
    Formater zachowuje komentarze konstrukcji przed nią.
@@ -197,7 +271,7 @@ Reguły drzewa powierzchniowego:
 Przykład: `ports state: listen |> filter port == 8080`
 
 ```json
-{"nurt": "1.1", "program": {"statements": [{"t": "pipeline",
+{"nurt": "1.2", "program": {"statements": [{"t": "pipeline",
   "head": {"t": "stage", "name": "ports", "args": [
     {"name": "state", "value": {"t": "ident", "v": "listen", "span": [1, 14, 1, 20]}, "span": [1, 7, 1, 20]}],
     "span": [1, 1, 1, 20]},
@@ -283,13 +357,17 @@ Reguły wiązania:
 8. `effect` zawsze pochodzi z katalogu, nigdy z programu. Etapy faz `source`,
    `transform`, `check`, `after` i `verify` mają skutek `read`.
 
-### Konstrukcje sterujące drzewa powiązanego (wersja 1.1) {#control-constructs-of-the-bound-tree-version-11}
+### Konstrukcje sterujące drzewa powiązanego (wersja 1.1 i 1.2) {#control-constructs-of-the-bound-tree-version-11-and-12}
 
 Instrukcje `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`,
-`define` i `params` mają te same nazwy i bloki co w drzewie powierzchniowym, z
-następującymi różnicami: warunek i źródło są powiązanymi wyrażeniami typu `bool`
+`define`, `params`, `try`, `on_exit`, `on_signal`, `return`, `exit`, `with` i
+`chain` mają te same nazwy i bloki co w drzewie powierzchniowym (`import` nie
+istnieje w drzewie powiązanym: silnik go zastąpił), z następującymi różnicami:
+składniki `cwd` i `env` instrukcji `with` są powiązanymi wyrażeniami, a `returns`
+instrukcji `define` jest typem kanonicznym; procedura obsługi `try` ma te same
+składniki co w drzewie powierzchniowym; warunek i źródło są powiązanymi wyrażeniami typu `bool`
 i listy; opcje pętli są składnikami (`parallel`, `atomic` (pomijane, gdy `true`),
-`every_ms`, `limit`); limit to `{"kind": "iterations", "n": N}` lub
+`step`, `every_ms`, `limit`); limit to `{"kind": "iterations", "n": N}` lub
 `{"kind": "time", "ms": N}`; parametr ma kanoniczny `type` i powiązaną wartość
 `default`. Wywołanie funkcji jest głową potoku `{"t": "call", "name", "args"}`,
 której `args` wymieniają każdy parametr z nazwą, z `default: true` przy
@@ -297,9 +375,16 @@ wartościach pochodzących z deklaracji. Potok odczytu wewnątrz wyrażenia jest
 wartością `sub`, a `exists` jest `call`. Wiązanie sprawdza, przed jakimkolwiek
 skutkiem: warunki nie są statycznie innego typu niż `bool`; opcje mają swoje
 nazwy i typy; `break` i `continue` stoją wewnątrz pętli; `params` jest pierwszą
-instrukcją; funkcje są definiowane przed swoim pierwszym wywołaniem, ciało funkcji
-widzi tylko jej parametry, a wywołanie nazywa każdy wymagany parametr z wartością
-jego typu.
+instrukcją; funkcje są definiowane przed swoim pierwszym wywołaniem (funkcja może wywoływać
+samą siebie), ciało funkcji widzi tylko jej parametry, a wywołanie nazywa każdy
+wymagany parametr z wartością jego typu; `return` stoi wewnątrz funkcji, a
+`exit` poza nią; sygnał `on_signal` to `interrupt`, `terminate` albo `hangup`;
+wartość `exit` jest wyrażeniem całkowitoliczbowym; `with` ustawia `cwd`, `env`
+albo oba, `cwd` typu `path`, a `env` mapa tekstów; źródłem `each` jest lista albo
+zakres z obiema granicami, a opcja `step` jest dodatnią liczbą całkowitą
+dozwoloną wyłącznie dla zakresu; wartość zwracana przez funkcję z `returns` jest sprawdzana względem tego
+typu, gdy funkcja się kończy, a funkcja, która kończy się bez `return` tego
+typu, kończy się błędem `E_TYPE`.
 
 ## 5. Fazy {#5-phases}
 

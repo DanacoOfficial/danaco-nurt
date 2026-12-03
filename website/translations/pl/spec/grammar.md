@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gramatyka {#grammar}
@@ -21,8 +21,12 @@ terminal, `NL` to koniec wiersza kończący instrukcję, a `IDENT` to `[a-z][a-z
 
 ```ebnf
 program     = { NL } , statement , { NL , { NL } , statement } , { NL } ;
-statement   = let | pipeline | when | each | repeat | while
-            | "break" | "continue" | steps | define | params ;
+statement   = chain | single ;
+single      = let | pipeline | when | each | repeat | while
+            | "break" | "continue" | steps | define | params
+            | try | on_exit | on_signal | return | exit | import | with ;
+chain       = operand , ( "&&" | "||" ) , operand , { ( "&&" | "||" ) , operand } ;
+operand     = pipeline | "break" | "continue" | return | exit ;
 let         = "let" , IDENT , "=" , pipeline ;
 pipeline    = head , { "|>" , stage } ;
 head        = stage | call | ref ;
@@ -57,10 +61,18 @@ while       = "while" , condition , { option } , block ;
 option      = IDENT , [ ":" , expression ] ;
 ```
 
-Opcje: `parallel` i `atomic` dla `each`; `until`, `every`, `limit` i `atomic` dla
-`repeat`, gdzie `until` jest wymagana; `limit` i `atomic` dla `while`. `limit`
-jest czasem trwania lub liczbą iteracji. Opcja zapisana bez wartości ma wartość
-`true`.
+Opcje: `parallel`, `atomic` i `step` dla `each`; `until`, `every`, `limit` i
+`atomic` dla `repeat`, gdzie `until` jest wymagana; `limit` i `atomic` dla
+`while`. `limit` jest czasem trwania lub liczbą iteracji. Opcja zapisana bez
+wartości ma wartość `true`.
+
+Źródłem `each` jest lista albo zakres z obiema zapisanymi granicami
+(`each 1..10 as n`). Zakres przebiega liczby całkowite od pierwszej do ostatniej
+granicy włącznie, w krokach opcji `step`, czyli dodatniej liczby całkowitej o
+wartości domyślnej 1; zakres, którego pierwsza granica jest większa od ostatniej,
+nie przebiega niczego. Limit pętli `loop.max_iterations` obowiązuje dla zakresu
+tak jak dla każdej pętli, a `step` dla źródła niebędącego zakresem jest
+odrzucane.
 
 ## 4. Kilka zmian w jednym wywołaniu {#4-several-changes-in-one-call}
 
@@ -79,10 +91,36 @@ ta postać jest istniejącym potokiem z jednego etapu. `verify` tego rodzaju w
 bloku wewnątrz innej konstrukcji oraz blok zawierający wyłącznie `verify` kończą
 się błędem `E_ARG`.
 
+## 4a. Łańcuchy, obsługa błędów, sprzątanie i bloki z kontekstem {#4a-chains-error-handling-cleanup-and-blocks-with-a-context}
+
+```ebnf
+try         = "try" , block , [ "on_error" , [ "as" , IDENT ] , block ] ,
+              [ "finally" , block ] ;
+on_exit     = "on_exit" , block ;
+on_signal   = "on_signal" , IDENT , block ;
+return      = "return" , [ expression ] ;
+exit        = "exit" , [ expression ] ;
+import      = "import" , TEXT , [ "names" , ":" , list ] ;
+with        = "with" , { option } , block ;
+```
+
+`&&` i `||` łączą potoki, wywołania, `break`, `continue`, `return` i `exit` w
+jednej instrukcji; mają ten sam priorytet i są łączne lewostronnie, koniec wiersza
+po łączniku kontynuuje instrukcję, a łącznik nigdy nie łączy konstrukcji z
+blokiem (konstrukcję zapisuje się w osobnym wierszu). `on_error` i `finally`
+mogą następować po klamrze zamykającej w tym samym wierszu lub po końcach
+wierszy, tak jak `otherwise`; `try` ma co najmniej jedno z nich. `return` i
+`exit` nie mają wartości, gdy po nich kończy się wiersz, blok, `&&` albo `||`.
+Słowa `try`, `on_exit`, `on_signal`, `return`, `exit`, `import` i `with` są
+zarezerwowane tylko na początku instrukcji. `with` przyjmuje opcje `cwd` i
+`env`; sygnały `on_signal` to `interrupt`, `terminate` i `hangup`. Znaczenie
+jest opisane w [`syntax-tree.md`](syntax-tree.md), sekcja 3.
+
 ## 5. Funkcje {#5-functions}
 
 ```ebnf
-define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" , block ;
+define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" ,
+              [ ":" , type ] , block ;
 param       = IDENT , ":" , type , [ "=" , expression ] ;
 type        = IDENT , [ "<" , type , ">" | "(" , IDENT , { "," , IDENT } , ")" ] ;
 call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
