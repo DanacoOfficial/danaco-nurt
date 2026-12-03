@@ -5378,6 +5378,8 @@ dependencies = [
 name = "nurt-ext"
 version = "0.1.5"
 dependencies = [
+ "flate2",
+ "hex",
  "libloading",
  "nurt-catalog",
  "nurt-contracts",
@@ -5385,6 +5387,9 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
+ "ssh-key",
+ "tar",
  "tempfile",
  "toml",
  "wasmtime",

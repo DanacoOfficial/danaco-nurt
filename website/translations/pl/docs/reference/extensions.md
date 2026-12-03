@@ -43,10 +43,119 @@ nazwy zaczynają się od `.`, są obszarami tymczasowymi i nie są wymieniane;
 każda instalacja używa własnego katalogu tymczasowego, więc instalacje jednego
 rozszerzenia nie nadpisują nawzajem swoich kopii.
 
+## Pakiety {#packages}
+
+`nurt ext` instaluje rozszerzenie nie tylko z katalogu. Źródłem `ext install` jest:
+
+| Źródło | Postać | Integralność |
+|---|---|---|
+| Katalog | `./pack` | Brak: konto ufa katalogowi. |
+| Plik archiwum | `./pack-1.2.0.tar.gz`, `.tgz` lub `.tar` | Skrót SHA-256 pliku, gdy podano `--sha256`. |
+| Adres | `https://host/path/pack-1.2.0.tar.gz` | `--sha256` jest wymagane. |
+| Repozytorium Git | `git+https://host/repo.git#REV` | Commit jest zapisany w pliku blokady; `REV` to gałąź, znacznik lub commit, domyślnie `HEAD`. |
+| Rejestr | `NAME` lub `NAME@REQUIREMENT` | Skrót SHA-256 wpisu indeksu oraz podpis wpisu, gdy istnieją zaufane klucze. |
+
+Archiwum zawiera pliki rozszerzenia w swoim korzeniu albo w jednym katalogu.
+Rozpakowanie przyjmuje wyłącznie zwykłe pliki i katalogi; wpis ze ścieżką
+bezwzględną lub składnikiem `..`, dowiązanie albo plik specjalny jest odrzucany
+z `E_UNSUPPORTED`, a archiwum powyżej 256 MiB, 512 MiB po rozpakowaniu lub 10 000
+wpisów jest odrzucane z `E_LIMIT`. Rozpakowany katalog jest instalowany tak jak
+katalog: manifest jest sprawdzany, kopia powstaje w katalogu tymczasowym i jest
+wprowadzana przez zmianę nazwy.
+
+### Rejestr {#registry}
+
+Rejestr jest katalogiem plików statycznych udostępnianych przez HTTPS. Adres
+rejestru to `--registry URL` albo zmienna środowiskowa `NURT_EXT_REGISTRY`. Plik
+`URL/NAME/index.toml` wymienia wersje rozszerzenia `NAME`:
+
+```toml
+format = "nurt-ext-index/1"
+name = "acme"
+
+[[version]]
+number = "1.2.3"
+url = "acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signature = "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n"
+```
+
+`url` jest adresem albo ścieżką względną do katalogu pliku indeksu; `signature`
+jest opcjonalne. `REQUIREMENT` jest wymaganiem Semantic Versioning 2.0.0 (`1.2`,
+`^1.2.3`, `>=1.2, <2`, `*`); bez wymagania wybierana jest najwyższa wersja.
+Wersja z identyfikatorem wydania wstępnego jest wybierana tylko wtedy, gdy
+wymaganie wymienia wydanie wstępne. Wersja w manifeście pobranego archiwum musi
+być równa `number`.
+
+### Podpisy i zaufane klucze {#signatures-and-trusted-keys}
+
+Podpisem jest podpis SSH z przestrzenią nazw `nurt-ext` nad bajtami archiwum, w
+postaci opakowanej, którą zapisuje `ssh-keygen -Y sign -n nurt-ext FILE`. Plik
+`trusted-keys` w katalogu rozszerzeń wymienia klucze publiczne, które mogą
+podpisywać rozszerzenia, po jednym kluczu publicznym OpenSSH w wierszu; wiersze
+puste lub zaczynające się od `#` są pomijane. `ext trust KEY` dodaje klucz podany
+jako tekst albo jako plik, a `ext trust --list` pokazuje klucze z ich odciskami.
+
+Gdy plik wymienia co najmniej jeden klucz, wpis rejestru bez podpisu, podpis
+innego klucza albo podpis, który się nie weryfikuje, jest odrzucany z
+`E_PERMISSION`. `--signature FILE` sprawdza to samo dla pliku archiwum lub adresu.
+Bez zaufanych kluczy podpis nie jest sprawdzany, a wynik instalacji zawiera
+`unsigned`.
+
+### Plik blokady {#lock-file}
+
+`ext install SOURCE` zapisuje zainstalowany pakiet w pliku `.nurt.ext.lock`
+bieżącego katalogu, a `ext remove` usuwa wpis; `--no-lock` pozostawia plik bez
+zmian. Plik jest w formacie TOML:
+
+```toml
+format = "nurt-ext-lock/1"
+
+[[package]]
+name = "acme"
+version = "1.2.3"
+source = "registry+https://example.org/ext"
+requirement = "^1.2"
+url = "https://example.org/ext/acme/acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signer = "SHA256:3ZkQpYF9n0u1f9Qm6mT4F5oS0w2s2O9z0b1o3Ew9XzI"
+```
+
+`source` jest źródłem w podanej postaci, z adresem rejestru po `registry+`;
+`requirement` jest zachowane dla pakietów z rejestru; `url` jest rozwiązanym
+adresem archiwum; `sha256` jest skrótem archiwum; `rev` jest commitem źródła Git;
+`signer` jest odciskiem klucza, którego podpis został zweryfikowany. Nieznane
+klucze są odrzucane.
+
+`ext install` bez źródła instaluje dokładnie pakiety z pliku blokady: każde
+archiwum jest pobierane z `url` lub `source` i odrzucane z `E_PERMISSION`, jeśli
+jego skrót nie jest równy `sha256` (źródło Git, jeśli jego commit nie jest równy
+`rev`). Pakiet, którego zainstalowana wersja jest równa zablokowanej, nie jest
+pobierany ponownie. `ext update [NAME]` ponownie rozwiązuje pakiety z rejestru z
+pliku blokady w granicach ich `requirement`, instaluje nowsze wersje i zapisuje
+plik blokady od nowa. Pakiet zainstalowany z katalogu jest zapisany jako `path:` i
+instalowany ponownie tylko wtedy, gdy ten katalog nadal istnieje.
+
+### Polecenia {#commands}
+
+```text
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
+```
+
+Instalacja pakietu z adresu, repozytorium Git lub rejestru uruchamia programy i
+czyta sieć, więc nie należy do operacji, które dziennik może cofnąć:
+zainstalowany katalog usuwa się poleceniem `ext remove`. Samo pobranie jest
+poleceniem `http.download` i trafia do dziennika.
+
 ### Zaufanie {#trust}
 
-Instalacja nie weryfikuje podpisu ani sumy kontrolnej źródła: konto, które
-instaluje rozszerzenie, ufa jego katalogowi źródłowemu. Rozszerzenie
+Instalacja katalogu nie weryfikuje podpisu ani sumy kontrolnej źródła: konto,
+które instaluje rozszerzenie, ufa jego katalogowi źródłowemu. Źródła pakietu są
+weryfikowane jak wyżej. Rozszerzenie
 WebAssembly działa w piaskownicy i sięga do plików wyłącznie przez wywołania
 hosta opisane poniżej, w granicach `permissions.read` i `permissions.write`;
 uprawnienia są sprawdzane, gdy rozszerzenie prosi o ścieżkę, i ponownie, gdy
