@@ -81,12 +81,25 @@ fn too_many_operands_run_the_program_as_written() {
 
 #[test]
 fn an_unknown_find_predicate_runs_find_as_written() {
-    let (text, rules, _) = translated("find /srv/app -type f -empty -delete", &system()).unwrap();
+    let (text, rules, _) = translated("find /srv/app -type f -perm 600", &system()).unwrap();
     assert_eq!(
         text,
-        "run [\"find\", \"/srv/app\", \"-type\", \"f\", \"-empty\", \"-delete\"]"
+        "run [\"find\", \"/srv/app\", \"-type\", \"f\", \"-perm\", \"600\"]"
     );
     assert_eq!(rules, ["B61"]);
+}
+
+#[test]
+fn the_forms_of_df_and_du_without_a_nurt_form_run_as_the_program() {
+    let programs = NamedPrograms(vec!["df".to_owned(), "du".to_owned()]);
+    for (input, expected) in [
+        ("df -h /srv", "run [\"df\", \"-h\", \"/srv\"]"),
+        ("du -h /srv", "run [\"du\", \"-h\", \"/srv\"]"),
+    ] {
+        let (text, rules, _) = translated(input, &programs).unwrap();
+        assert_eq!(text, expected, "{input}");
+        assert_eq!(rules, ["B61"], "{input}");
+    }
 }
 
 #[test]

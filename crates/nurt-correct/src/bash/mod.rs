@@ -54,6 +54,7 @@ mod session;
 mod syntax;
 mod table;
 mod template;
+mod tr;
 mod tree;
 
 use nurt_contracts::ast::AstDocument;

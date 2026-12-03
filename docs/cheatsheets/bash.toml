@@ -430,6 +430,14 @@ outcome = "corrected"
 note = "-empty is translated for files only"
 
 [[entry]]
+id = "B63e"
+topic = "Text"
+habit = "cat /home/user/app/a.txt | tr -d '\\r'"
+canonical = 'lines "/home/user/app/a.txt" |> replace /[\r]/ ""'
+outcome = "corrected"
+note = "tr after a command that gives lines is a stage: -d, -s and single characters are replace"
+
+[[entry]]
 id = "B63"
 topic = "Programs of the system"
 habit = "ping -c 3 example.org"

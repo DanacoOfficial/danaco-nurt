@@ -2124,11 +2124,16 @@ option = [
 
 [[entry]]
 name = "tr"
-rule = "B62"
+rule = "B63"
 class = "C"
-help = "run"
-interpreter = "program"
-output = "exec"
+help = "replace"
+interpreter = "tr"
+output = "line"
+option = [
+  { flags = ["-d", "--delete"] },
+  { flags = ["-s", "--squeeze-repeats"] },
+  { flags = ["-c", "-C", "--complement"], id = "c" },
+]
 
 [[entry]]
 name = "seq"
