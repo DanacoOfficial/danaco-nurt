@@ -113,7 +113,8 @@ const TEMP_HINT: &str = ".nurt-write";
 /// Manifest of one entry part (`op.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Format version; always [`FORMAT_VERSION`].
+    /// Format version: [`FORMAT_VERSION`], or [`PACKED_FORMAT_VERSION`] for a
+    /// manifest with packed target records.
     pub v: u32,
     /// Operation number.
     pub op: OpId,
@@ -548,7 +549,7 @@ impl Manifest {
     /// # Errors
     ///
     /// Fails with [`FormatError::Version`] for a format version other than
-    /// [`FORMAT_VERSION`] and with [`FormatError::Decoding`] for any other
+    /// [`FORMAT_VERSION`] and [`PACKED_FORMAT_VERSION`] and with [`FormatError::Decoding`] for any other
     /// malformed content.
     pub fn decode(bytes: &[u8]) -> Result<Self, FormatError> {
         #[derive(Deserialize)]

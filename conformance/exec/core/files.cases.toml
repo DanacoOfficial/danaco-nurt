@@ -629,9 +629,9 @@ expect = { report = { status = "ok", kind = "replace", summary = { files_modifie
 id = "exec/core/replace/cp1250-kept"
 kind = "exec"
 summary = "replace keeps the Windows-1250 encoding of the file."
-fs_before = { entries = [{ path = "l.txt", type = "file", content_base64 = "QnJubwo=" }] }
+fs_before = { entries = [{ path = "l.txt", type = "file", content_base64 = "QnJubyCOaWxpbmEK" }] }
 program = 'replace "Brno" "Žilina" in: ["l.txt"]'
-fs_after = { entries = [{ path = "l.txt", type = "file", content_base64 = "jmlsaW5hCg==" }] }
+fs_after = { entries = [{ path = "l.txt", type = "file", content_base64 = "jmlsaW5hII5pbGluYQo=" }] }
 expect = { report = { status = "ok" } }
 
 [[case]]

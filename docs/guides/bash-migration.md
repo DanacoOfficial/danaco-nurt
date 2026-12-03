@@ -36,13 +36,37 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 
 `mv A B` becomes `move "A" to: "B"`, `cp -r A B` becomes `copy "A" to: "B"`, `mkdir -p D` becomes `create "D" type: directory`, `touch F` becomes `create "F" type: file on_exists: touch`, `cat F` becomes `read "F"`, and `ls D` becomes `list "D"`. Recursion and the creation of missing parents are the default, so `-r` and `-p` need no counterpart.
 
-A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart is an error that lists the parameters of the command.
+A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart does not end the call when the system has the program: the program runs as written, without a shell, as `run ["grep", "--null-data", "a", "/srv/app/a.txt"]`, and the report names the correction `B61` and the assumption `fallback: run: external program, not translated`. The same holds for a form with a missing or an extra operand (`du -h`, `date +%F`) and for a `find` predicate without a counterpart (`find . -type f -perm 600`). The call is an error that lists the parameters of the command only when the program is not in `PATH`, when the command is a stage after `|` (the program cannot take the records of the previous stage), or when a word is an unquoted pattern.
 
 ## Programs of the system
 
 A program that Nurt has no command for needs neither `run` nor a list. A line that starts with the name of a program found in `PATH` (on Windows with the extensions of `PATHEXT`) runs that program without a shell, in the same call: `make test -j4` is `run ["make", "test", "-j4"]`, `cargo build --release` is `run ["cargo", "build", "--release"]`, and `node build.js cwd: "/srv/app"` is `run ["node", "build.js"] cwd: "/srv/app"`. The words keep the quoting of the shell and are never split, expanded or matched against file names; an unquoted pattern is an error, and the quoted word is passed as written. The correction is `B60`.
 
 The order of precedence is the prefix `^`, a command of Nurt, a habit that the table translates, a program in `PATH`. `find /a -name x` is therefore translated to the command `find`, and `^find /a -name x` is `run ["find", "/a", "-name", "x"]`. A program that is not in `PATH` is not run: the line gets the usual correction of a name.
+
+The table knows the following programs and runs them as written (`B62`), so that they need neither `PATH` nor a working directory in a script that `nurt migrate` translates: `tee`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `watch`, `yes`, `nl`, `column`, `paste`, `join`, `comm`, `split`, `fold`, `rev`, `shuf`, `tac`, `base64`, `xxd`, `od`, `hexdump`, `bc`, `expr`, `realpath`, `readlink`, `mktemp`, `install`, `truncate`, `sync`, `flock`, `envsubst`, `getent`, `id`, `groups`, `who`, `w`, `last`, `free`, `vmstat`, `lscpu`, `lsblk`, `findmnt`, `dmesg`, `nc`, `traceroute`, `7z`, `rg`, `fd`, `fzf`, `host`, `make`, `cmake`, `npm`, `npx`, `pnpm`, `yarn`, `node`, `python`, `python3`, `pip`, `pip3`, `cargo`, `go`, `dotnet`, `java`, `mvn`, `gradle`, `docker`, `kubectl` and `gh`. Every flag is passed to the program. A program of this list after a pipe has no translation, because the records of the previous stage are not its input. `git` commands that have no command of Nurt run as `run ["git", …]` in the repository.
+
+`head`, `tail` and `grep` after a program shorten its output with the parameters of `run` (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `docker ps | head -n 5` is `head: 5` and `docker ps | grep -i web` is `filter: /web/i`. The forms are `-n N`, `-N`, no count (10), `-i` and `-E`; a pattern must be a plain regular expression (the same in the basic and the extended notation unless `-E` is given), and a parameter that the program already has is not repeated. Only the filters at the end of the pipe are folded, because the parameters shorten the text of the output and not the input of a later program: `a | grep x | b` is not translated this way. Every other form (`tail -f`, `tail -n +5`, `grep -v`, a file operand, a redirection of the stage) is an error.
+
+`sed` after a command that gives lines (`cat F | sed …`) is a stage over the lines (`B16`, `B17`): `s/a/b/g` is `replace /a/ "b"` (without `g` the pattern is anchored to the first match of each line), `-n '5p'` is `filter no == 5`, `-n '2,4p'` is `filter no >= 2 and no <= 4`, `-n '$p'` is `last 1`, `-n '/re/p'` is `filter text ~ /re/`, `5d`, `2,4d` and `3,$d` are the filters of the other lines, and `/re/d` is `filter text !~ /re/`. A script with several commands, `-i`, a file operand and `$d` have no stage form. `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`; `-empty` without `-type f` has no translation, because the size of a directory says nothing about its entries, and runs as the program when the system has it (`B61`).
+
+For some programs Nurt has a command, and the table translates their usual flags (`B63`):
+
+| Bash | Nurt |
+|---|---|
+| `ping -c N HOST` | `network.ping "HOST" count: N` |
+| `dig HOST`, `nslookup HOST` | `network.resolve "HOST"` |
+| `journalctl -u UNIT -n N` | `logs unit: "UNIT" limit: N` |
+| `cut -d, -f1,3 F` | `lines "F"`, then `split "," names: ["f1", "f2", "f3"]` and `select cells.f1 cells.f3`; after a stage that gives lines (`cat F \| cut …`) without `lines` |
+| `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` gives `decompress`; `xz` and `bzip2` remove the source unless `-k` is given |
+
+`tr` after a command that gives lines (`cat F | tr …`) is a stage (`B63`): `tr -d SET` is `replace /[SET]/ ""`, `tr -s C` for one character is `replace /C+/ "C"`, and `tr A B` for single characters, or two lists of the same length that share no character, is one `replace` per pair. A range in the first list is a character class of the pattern (`a-c_` is `[a-c_]`, `[:digit:]` is `[0-9]`); a range in the second list (`tr a-z A-Z`), `-c`, a set with a newline and `tr` at the head of a pipeline have no translation.
+
+`date` without a format is `evaluate now()`. A format (`date +%F`), `df -h PATH`, `du -h` without a directory and `du -h DIR` without `-s` have no Nurt form, because the language has no function that formats an instant, `disks` does not take a path, and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
+
+`cut` translates a delimiter of one character (a tab without `-d`) and a list of numbers, commas and closed ranges (`-f1`, `-f1,3`, `-f2-4`). The forms with characters or bytes (`-c`, `-b`), an open range (`-f2-`), `-s` and a longer delimiter have no translation and run as the program when the system has it. A form with more operands or another flag than the translation has (`dig +short A HOST`, `ping -W 2 HOST`) runs as the program when the system has it (`B61`).
+
+`A | xargs CMD` becomes a run over the records of `A`. `-n N` is `batch: N` and `-P M` is `parallel: M` of `run`: `find "/srv/app" glob: "**/*.go" |> run ["gofmt", "-w"] cwd: "/srv/app" batch: 20 parallel: 2` is `find /srv/app -name '*.go' | xargs -n 20 -P 2 gofmt -w` (the directory of the program is its `cwd`). Without `-n`, `run` starts one process per record, which the report states as an assumption (`xargs_one_process_per_entry`).
 
 ## Privilege elevation
 
@@ -156,7 +180,7 @@ parameters.
 
 ## Conditions
 
-`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`.
+`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`. The translation has two effects, the program run and the change in the branch, so it runs as one `steps` block or as a script (`nurt script`); a call that holds only the program run reads its code with `exit_code` in a condition.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi
@@ -170,7 +194,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `case` becomes the same chain: every pattern is `==` for a literal and `~` for a pattern with `*`, `?` or `[…]`, `a|b)` is `or`, `*)` is `otherwise`.
 
-`test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B` has no translation: the error lists `A` and `B` as separate programs. `[ … ] && CMD` is `when … { CMD }`.
+`test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B`, and a list that mixes `&&` and `||`, becomes a chain of the language, `A || B` or `A && B || C`, when every member translates to one line: `make || exit 2` is `run ["make"] cwd: "/srv/app" || exit 2`. A member that is a compound command has no translation: the error lists the members as separate programs. `[ … ] && CMD` is `when … { CMD }`.
 
 ## Loops
 
@@ -178,7 +202,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
 
-Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
+The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each A..B as i step: S { … }` (`i<B` ends at `B - 1`). `select v in a b; do … done` becomes `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, which a `break` in the body ends. `while read l; do … done < FILE` becomes `each (lines "FILE") as l { … }`. Not translated: an arithmetic `for` whose bounds are not whole numbers written out, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
 ## Functions and script parameters
 
@@ -239,13 +263,31 @@ remove @dir
 
 A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is run with `run ["iptables", …] cwd: "/"`, and with `privilege: elevated` when written with `sudo`. A form with an option that has no counterpart is an error that names the option. `sudo` before any of these commands adds `privilege: elevated`, as for every command.
 
+## Exit, return, source and trap
+
+`exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound. `trap 'CMD' EXIT` is `on_exit { CMD }`, and `trap 'CMD' INT`, `TERM` and `HUP` are `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` and `on_signal hangup { CMD }`; a trap on `ERR` is rejected, because the form of the language is `try { … } on_error { … }` around the commands. A group `{ …; }` with several changing commands is a `steps` block. `set -e`, `set -u` and `set -o pipefail` are the behaviour of the language: a program stops at the first error, an unknown name is an error before any effect, and a pipeline fails when one of its stages fails. `set -x` … `set +x` is the block `with trace: true { … }`, and `set -x` at the start of a script is the option `--trace`; the trace is the report member `trace`, one line for every statement, branch and iteration.
+
+```text
+trap 'rm -f /srv/app/.lock' EXIT
+make || exit 2
+```
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+run ["make"] cwd: "/srv/app" || exit 2
+```
+
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )` and groups `{ …; }`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`.
+A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 
-An existing shell script is run unchanged through `run ["bash", "script.sh"] cwd: "/srv/app"`. The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. A function defined in the script is a `define`, and the later calls of it are calls.
+The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. The header of the program file and the report (`untranslated`, for example `lines 7, 12`) name the place of every statement without a translation; each of them is kept as a comment with its error code, its problem and its fix. A function defined in the script is a `define`, and the later calls of it are calls.
+
+The parameter `shell` of `run` and the calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` and `run ["cmd", "/C", …]` remain only as a mode of compatibility; no translation, error or report proposes them.
 
 ## Configuring the shell
 
