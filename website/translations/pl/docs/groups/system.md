@@ -1,6 +1,6 @@
 ---
 group: system
-summary: Procesy, porty, dyski, host, środowisko, dzienniki systemowe i wstrzymywanie procesów.
+summary: Procesy, porty, dyski, host, środowisko, dzienniki systemowe, sygnały, priorytety, limity i wstrzymywanie procesów.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -24,8 +24,9 @@ Polecenia działające na stanie zgłaszanym tutaj należą do innych grup:
 | Odczyt i zmiana plików, w tym ścieżek `registry:` | `read`, `write`, `list` | core |
 | Zarządzanie usługami | `services`, `start`, `restart` | administration |
 
-`suspend` i `resume` są wymienione na końcu tabeli poleceń. Ich strony są
-utrzymywane razem z poleceniami, które uruchamiają programy i nimi sterują.
+`suspend`, `resume`, `signal`, `renice`, `disown` i `exec` są wymienione na
+końcu tabeli poleceń. Ich strony są utrzymywane razem z poleceniami, które
+uruchamiają programy i nimi sterują.
 
 ## Polecenia {#commands}
 
@@ -42,6 +43,8 @@ Każde polecenie źródłowe nie przyjmuje wejścia i daje rekordy jednego rodza
 | `accounts` | source | brak do `account` | read | [accounts](../commands/accounts.md) |
 | `sleep` | run | brak do brak | read | [sleep](../commands/sleep.md) |
 | `logs` | source | brak do `log_event` | read | [logs](../commands/logs.md) |
+| `signals` | source | brak do any | read | [signals](../commands/signals.md) |
+| `limits` | source | brak do any | read | [limits](../commands/limits.md) |
 
 Polecenia grupy opisane na innych stronach:
 
@@ -49,6 +52,10 @@ Polecenia grupy opisane na innych stronach:
 |---|---|---|---|
 | `suspend` | run | `job` lub `process` do `effect` | irreversible |
 | `resume` | run | `job` lub `process` do `effect` | irreversible |
+| `signal` | run | `job` lub `process` do `effect` | irreversible |
+| `renice` | run | `job` lub `process` do `effect` | irreversible |
+| `disown` | run | `job` do `effect` | irreversible |
+| `exec` | run | brak do `effect` | irreversible |
 
 ## Rekordy {#records}
 
