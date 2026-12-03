@@ -810,7 +810,7 @@ impl<'a> Session<'a> {
                     &[("command", &name)],
                 ));
             }
-            None => self.run_program_with(simple, words, None, options)?,
+            None => self.run_program_with(simple, words, None, options, false)?,
         };
         self.apply_run_options(translated, options, simple.span)
     }
@@ -1087,7 +1087,18 @@ impl<'a> Session<'a> {
         words: &[Located<Word>],
         cwd: Option<String>,
     ) -> Result<Variants, Error> {
-        self.run_program_with(simple, words, cwd, &RunOptions::default())
+        self.run_program_with(simple, words, cwd, &RunOptions::default(), false)
+    }
+
+    /// The program of a command that receives the paths of entries, which
+    /// are given in full: without a `cd` in the line it runs where the call
+    /// runs, and the paths do not depend on that directory.
+    pub(crate) fn run_program_in_place(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+    ) -> Result<Variants, Error> {
+        self.run_program_with(simple, words, None, &RunOptions::default(), true)
     }
 
     /// Like [`Session::run_program`]; the options of the program (`env`,
@@ -1099,6 +1110,7 @@ impl<'a> Session<'a> {
         words: &[Located<Word>],
         cwd: Option<String>,
         options: &RunOptions,
+        in_place: bool,
     ) -> Result<Variants, Error> {
         self.reject_glob(words)?;
         let mut items = Vec::new();
@@ -1113,21 +1125,22 @@ impl<'a> Session<'a> {
         }
         let command = Expr::List { items, span: None };
         let cwd = cwd.or_else(|| self.cwd.borrow().clone());
-        let Some(directory) = cwd else {
+        if cwd.is_none() && !in_place {
             return Err(self.missing_directory(simple, command, words, options));
-        };
+        }
+        let mut args = vec![positional(command)];
+        if let Some(directory) = cwd {
+            args.push(named(
+                "cwd",
+                Expr::Text {
+                    v: directory,
+                    span: None,
+                },
+            ));
+        }
         let stage = Stage {
             name: "run".to_owned(),
-            args: vec![
-                positional(command),
-                named(
-                    "cwd",
-                    Expr::Text {
-                        v: directory,
-                        span: None,
-                    },
-                ),
-            ],
+            args,
             span: Some(simple.span),
         };
         self.record(

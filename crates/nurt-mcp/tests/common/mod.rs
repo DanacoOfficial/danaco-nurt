@@ -287,6 +287,14 @@ impl Backend for MockBackend {
         }
         match program {
             "ok" => Ok(ok()),
+            text if text.starts_with("needs-approval") && request.options.approve() => Ok(
+                response(request, Report::new(ReportStatus::Ok, "write"), "approved"),
+            ),
+            text if text.starts_with("needs-approval") => Ok(response(
+                request,
+                failed(ErrorCode::ApprovalRequired, "the call does not approve"),
+                "error E_APPROVAL_REQUIRED",
+            )),
             "fail" => Ok(response(
                 request,
                 failed(ErrorCode::Syntax, "unexpected token"),
