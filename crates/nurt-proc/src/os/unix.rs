@@ -32,8 +32,9 @@ use nurt_contracts::record::{LimitHit, Signal};
 
 use super::{Exit, Finished, Streams, ceil_seconds, io_error, spawn_error, unsupported_signal};
 use crate::iface::{
-    Priority, ProcessLimits, ResourceUsage, SpawnRequest, StdinSource, TerminalUse,
+    IoPriority, Priority, ProcessLimits, ResourceUsage, SpawnRequest, StdinSource, TerminalUse,
 };
+use crate::signals::SignalSpec;
 use crate::terminal::unix::{Pty, UserTerminal};
 use crate::terminal::{CAPTURE_TERM, DEFAULT_TERM, TerminalSize};
 
@@ -47,7 +48,9 @@ const LOW_NICENESS: c_int = 10;
 /// Niceness of [`Priority::High`]; applied only with the privilege.
 const HIGH_NICENESS: c_int = -5;
 /// Highest niceness accepted by [`Priority::Nice`].
-const MAX_NICENESS: u8 = 19;
+const MAX_NICENESS: i8 = 19;
+/// Lowest niceness accepted by [`Priority::Nice`].
+const MIN_NICENESS: i8 = -20;
 /// Signals 1 to 31 have dispositions that survive `exec` when ignored.
 const STANDARD_SIGNALS: c_int = 32;
 /// First descriptor that is not standard input, output or error.
@@ -109,6 +112,13 @@ struct ChildSetup {
     cpu_seconds: Option<(rlim_t, rlim_t)>,
     address_space: Option<rlim_t>,
     cgroup_procs: Option<RawFd>,
+    umask: Option<libc::mode_t>,
+    open_files: Option<rlim_t>,
+    processes: Option<rlim_t>,
+    file_size: Option<rlim_t>,
+    stack: Option<rlim_t>,
+    no_core_dump: bool,
+    io_priority: Option<IoPriority>,
     /// The standard input is a pseudoterminal that becomes the controlling
     /// terminal of the new session.
     controlling_terminal: bool,
@@ -116,12 +126,8 @@ struct ChildSetup {
 
 impl ChildSetup {
     fn new(limits: &ProcessLimits, membership: &Membership, controlling_terminal: bool) -> Self {
-        let niceness = match limits.priority {
-            Priority::Low => Some(LOW_NICENESS),
-            Priority::Normal => None,
-            Priority::High => Some(HIGH_NICENESS),
-            Priority::Nice(value) => Some(c_int::from(value.min(MAX_NICENESS))),
-        };
+        let niceness = niceness_of(limits.priority);
+        let rlimits = &limits.rlimits;
         let cpu_seconds = limits.max_cpu.map(|limit| {
             let soft = ceil_seconds(limit).max(1);
             let hard = soft.saturating_add(ceil_seconds(limits.kill_grace).max(1));
@@ -140,6 +146,15 @@ impl ChildSetup {
             cpu_seconds,
             address_space,
             cgroup_procs: membership.join_descriptor(),
+            umask: rlimits
+                .umask
+                .map(|mask| libc::mode_t::try_from(mask & 0o777).unwrap_or(0)),
+            open_files: rlimits.max_open_files.map(to_rlim),
+            processes: rlimits.max_processes.map(to_rlim),
+            file_size: rlimits.max_file_size.map(to_rlim),
+            stack: rlimits.max_stack.map(to_rlim),
+            no_core_dump: rlimits.no_core_dump,
+            io_priority: rlimits.io_priority,
             controlling_terminal,
         }
     }
@@ -170,6 +185,44 @@ impl ChildSetup {
                 return Err(io::Error::last_os_error());
             }
         }
+        self.apply_limits()?;
+        mark_descriptors_close_on_exec();
+        Ok(())
+    }
+
+    /// Setup of a process that is replaced by a program: the priority, the
+    /// limits and the file mode creation mask of `limits`, and no new session,
+    /// signal disposition or process group.
+    fn for_replacement(limits: &ProcessLimits) -> Self {
+        let rlimits = &limits.rlimits;
+        Self {
+            niceness: niceness_of(limits.priority),
+            cpu_seconds: limits.max_cpu.map(|limit| {
+                let seconds = to_rlim(ceil_seconds(limit).max(1));
+                (seconds, seconds)
+            }),
+            // macOS rejects `RLIMIT_AS` with `EINVAL`.
+            address_space: limits
+                .max_memory
+                .filter(|_| cfg!(target_os = "linux"))
+                .map(to_rlim),
+            cgroup_procs: None,
+            umask: rlimits
+                .umask
+                .map(|mask| libc::mode_t::try_from(mask & 0o777).unwrap_or(0)),
+            open_files: rlimits.max_open_files.map(to_rlim),
+            processes: rlimits.max_processes.map(to_rlim),
+            file_size: rlimits.max_file_size.map(to_rlim),
+            stack: rlimits.max_stack.map(to_rlim),
+            no_core_dump: rlimits.no_core_dump,
+            io_priority: rlimits.io_priority,
+            controlling_terminal: false,
+        }
+    }
+
+    /// Applies the priority, the limits and the mask. Only async-signal-safe
+    /// calls.
+    fn apply_limits(self) -> io::Result<()> {
         if let Some(niceness) = self.niceness {
             // SAFETY: plain system call on the calling process. Without the
             // privilege for a negative value the call fails and the program
@@ -182,8 +235,121 @@ impl ChildSetup {
         if let Some(bytes) = self.address_space {
             lower_limit(libc::RLIMIT_AS, bytes, bytes)?;
         }
-        mark_descriptors_close_on_exec();
+        for (resource, value) in [
+            (libc::RLIMIT_NOFILE, self.open_files),
+            (libc::RLIMIT_NPROC, self.processes),
+            (libc::RLIMIT_FSIZE, self.file_size),
+            (libc::RLIMIT_STACK, self.stack),
+        ] {
+            if let Some(value) = value {
+                lower_limit(resource, value, value)?;
+            }
+        }
+        if self.no_core_dump {
+            lower_limit(libc::RLIMIT_CORE, 0, 0)?;
+        }
+        if let Some(priority) = self.io_priority {
+            // A refused call keeps the inherited priority.
+            set_io_priority(IoTarget::Process, 0, priority).ok();
+        }
+        if let Some(mask) = self.umask {
+            // SAFETY: `umask` takes a mode and only changes the mask of the
+            // calling process.
+            unsafe { libc::umask(mask) };
+        }
         Ok(())
+    }
+}
+
+/// Replaces the calling process by `program`: the file mode
+/// creation mask, priority and limits of `limits` apply, the working directory
+/// is `cwd` and the environment is exactly `env`. Returns only when the
+/// replacement failed.
+pub(crate) fn replace_process(
+    program: &std::path::Path,
+    args: &[std::ffi::OsString],
+    cwd: &std::path::Path,
+    env: &[(std::ffi::OsString, std::ffi::OsString)],
+    limits: &ProcessLimits,
+) -> nurt_contracts::error::Error {
+    let setup = ChildSetup::for_replacement(limits);
+    let mut command = Command::new(program);
+    command.args(args).current_dir(cwd).env_clear().envs(
+        env.iter()
+            .map(|(name, value)| (name.as_os_str(), value.as_os_str())),
+    );
+    // SAFETY: `ChildSetup::apply_limits` makes only async-signal-safe calls
+    // and does not allocate.
+    unsafe {
+        command.pre_exec(move || setup.apply_limits());
+    }
+    spawn_error(program, &command.exec())
+}
+
+/// Target of the input and output priority call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IoTarget {
+    /// One process; 0 is the calling process.
+    Process,
+    /// Every process of a process group.
+    Group,
+}
+
+/// Sets the input and output priority of `target` with identifier `id`. Only
+/// Linux has the call; elsewhere the request was refused before the start.
+/// A refused call keeps the inherited priority, as a refused niceness does.
+///
+/// # Errors
+///
+/// The error of the system call.
+#[cfg(target_os = "linux")]
+pub(crate) fn set_io_priority(
+    target: IoTarget,
+    id: libc::pid_t,
+    priority: IoPriority,
+) -> io::Result<()> {
+    const WHO_PROCESS: libc::c_long = 1;
+    const WHO_GROUP: libc::c_long = 2;
+    const CLASS_SHIFT: libc::c_long = 13;
+    const BEST_EFFORT: libc::c_long = 2;
+    const IDLE: libc::c_long = 3;
+    let value = match priority {
+        IoPriority::Idle => IDLE << CLASS_SHIFT,
+        IoPriority::Low => (BEST_EFFORT << CLASS_SHIFT) | 7,
+        IoPriority::Normal => (BEST_EFFORT << CLASS_SHIFT) | 4,
+        IoPriority::High => BEST_EFFORT << CLASS_SHIFT,
+    };
+    let who = match target {
+        IoTarget::Process => WHO_PROCESS,
+        IoTarget::Group => WHO_GROUP,
+    };
+    // SAFETY: `ioprio_set` takes plain integers and only changes the priority
+    // of the addressed processes.
+    let status = unsafe { libc::syscall(libc::SYS_ioprio_set, who, libc::c_long::from(id), value) };
+    if status == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+/// Systems other than Linux have no input and output priority of a process.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn set_io_priority(
+    _target: IoTarget,
+    _id: libc::pid_t,
+    _priority: IoPriority,
+) -> io::Result<()> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
+/// Niceness of a priority; `None` keeps the inherited one.
+pub(crate) fn niceness_of(priority: Priority) -> Option<c_int> {
+    match priority {
+        Priority::Low => Some(LOW_NICENESS),
+        Priority::Normal => None,
+        Priority::High => Some(HIGH_NICENESS),
+        Priority::Nice(value) => Some(c_int::from(value.clamp(MIN_NICENESS, MAX_NICENESS))),
     }
 }
 
@@ -434,6 +600,43 @@ impl Tree {
         self.send(signal_number(signal)?)
     }
 
+    /// Sends the signal `spec` to every process of the group; the number 0
+    /// only checks that the group can be signalled.
+    pub(crate) fn send_spec(&self, spec: SignalSpec) -> Result<()> {
+        self.send(spec.number())
+    }
+
+    /// Changes the scheduling priority and the input and output priority of
+    /// every process of the group.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_PERMISSION` when the account may not give the priority
+    /// (a lower niceness needs the privilege) and with `E_IO` otherwise.
+    pub(crate) fn set_priority(
+        &self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        if self.collected.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        if let Some(niceness) = priority.map(|priority| niceness_of(priority).unwrap_or(0)) {
+            // SAFETY: `setpriority` takes the group of this tree, which the
+            // leader keeps until it is collected, and a niceness.
+            let status =
+                unsafe { libc::setpriority(libc::PRIO_PGRP, self.pid.cast_unsigned(), niceness) };
+            if status != 0 {
+                return Err(priority_error(&io::Error::last_os_error()));
+            }
+        }
+        if let Some(io_priority) = io_priority {
+            set_io_priority(IoTarget::Group, self.pid, io_priority)
+                .map_err(|error| priority_error(&error))?;
+        }
+        Ok(())
+    }
+
     /// Ends every process of the group at once.
     pub(crate) fn kill(&self) -> Result<()> {
         // After the leader is collected its identifier may name another
@@ -615,6 +818,22 @@ fn terminal_streams(pty: Pty, mode: TerminalUse) -> io::Result<Streams> {
     })
 }
 
+/// Error of a refused change of priority.
+pub(crate) fn priority_error(error: &io::Error) -> nurt_contracts::error::Error {
+    use nurt_contracts::error::{Error, ErrorCode};
+    match error.raw_os_error() {
+        Some(libc::EPERM | libc::EACCES) => Error::new(
+            ErrorCode::Permission,
+            "the account may not give this priority; a niceness lower than the current one needs the privilege",
+        ),
+        _ if error.kind() == io::ErrorKind::Unsupported => Error::new(
+            ErrorCode::OsOnly,
+            "the input and output priority is available on Linux only",
+        ),
+        _ => io_error("change the priority", error),
+    }
+}
+
 fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
     match source {
         StdinSource::Null => Ok(Stdio::null()),
@@ -724,6 +943,7 @@ mod tests {
             max_cpu: None,
             max_memory: None,
             priority,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits(Priority::Normal));
         let niceness = |priority| ChildSetup::new(&limits(priority), &membership).niceness;
@@ -731,6 +951,8 @@ mod tests {
         assert_eq!(niceness(Priority::Normal), None);
         assert_eq!(niceness(Priority::High), Some(HIGH_NICENESS));
         assert_eq!(niceness(Priority::Nice(40)), Some(19));
+        assert_eq!(niceness(Priority::Nice(-40)), Some(-20));
+        assert_eq!(niceness(Priority::Nice(7)), Some(7));
     }
 
     #[test]
@@ -742,6 +964,7 @@ mod tests {
             max_cpu: Some(Duration::from_millis(200)),
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         let setup = ChildSetup::new(&limits, &membership);
@@ -757,6 +980,7 @@ mod tests {
             max_cpu: Some(Duration::ZERO),
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         let setup = ChildSetup::new(&limits, &membership);
@@ -772,6 +996,7 @@ mod tests {
             max_cpu: None,
             max_memory: Some(u64::MAX),
             priority: Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         let setup = ChildSetup::new(&limits, &membership);

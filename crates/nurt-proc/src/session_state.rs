@@ -50,13 +50,59 @@ pub struct SessionState {
     /// Virtual environment that is active in the session: its directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub venv: Option<String>,
+    /// Limits, file mode creation mask and priority of every program of the
+    /// session; the parameters of a call have precedence.
+    #[serde(default, skip_serializing_if = "SessionLimits::is_empty")]
+    pub limits: SessionLimits,
+}
+
+/// Limits that apply to every program of a session, in the way of `ulimit`,
+/// `umask` and `nice` set in a shell. A value of `None` keeps what the program
+/// inherits.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionLimits {
+    /// File mode creation mask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub umask: Option<u32>,
+    /// Number of open files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_open_files: Option<u64>,
+    /// Number of processes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_processes: Option<u64>,
+    /// Size of a written file, in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_file_size: Option<u64>,
+    /// Size of the stack, in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_stack: Option<u64>,
+    /// `false` forbids core files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_dump: Option<bool>,
+    /// Niceness from -20 to 19.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub niceness: Option<i8>,
+    /// Processor time, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_cpu_seconds: Option<u64>,
+    /// Memory, in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_memory: Option<u64>,
+}
+
+impl SessionLimits {
+    /// The limits set nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 impl SessionState {
     /// The state sets nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.base.is_none() && self.env.is_empty() && self.venv.is_none()
+        self.base.is_none() && self.env.is_empty() && self.venv.is_none() && self.limits.is_empty()
     }
 }
 
@@ -107,6 +153,17 @@ impl SessionState {
         }
         changes
     }
+}
+
+/// File mode creation mask written as octal digits, `022` or `0o022`; `None`
+/// for a text that is no mask from 000 to 777.
+#[must_use]
+pub fn parse_umask(text: &str) -> Option<u32> {
+    let digits = text.trim();
+    let digits = digits.strip_prefix("0o").unwrap_or(digits);
+    u32::from_str_radix(digits, 8)
+        .ok()
+        .filter(|mask| *mask <= 0o777 && !digits.is_empty())
 }
 
 /// File of the state of `session` in `state_dir`.
@@ -185,6 +242,7 @@ mod tests {
                 ("DROP".to_owned(), None),
             ]),
             venv: Some("/work/.venv".to_owned()),
+            limits: SessionLimits::default(),
         }
     }
 
