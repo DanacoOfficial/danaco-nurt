@@ -118,6 +118,18 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- `nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json |
+  --format F] [--verbosity V] [PATH…]` runs the tests of Nurt scripts, the
+  counterpart of `node --test`, Pester and bats. A function `define
+  test_NAME()` without parameters is a test, and a file without one is a test
+  of its own; a directory is searched for `*.test.nurt`. Each test runs as the
+  program of its file followed by the call of the function, in a sandbox: a
+  fresh directory is its `base`, its journal session is undone with `undo
+  session: true` and the directory is removed when it ends. The assertions are
+  the stages `assert` and `verify`; the report lists the failed tests with the
+  code and message of their error and ends with the counts, the format `json`
+  lists every test, and the exit code is 0 when all tests passed and 1
+  otherwise. The guide `script-tests` describes the form.
 
 ### Changed
 

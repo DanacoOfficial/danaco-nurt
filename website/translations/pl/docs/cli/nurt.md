@@ -173,6 +173,38 @@ Przykład:
 nurt script clean.nurt --preview
 ```
 
+## `test` {#test}
+
+Uruchamia testy skryptów Nurt i raportuje ich wynik: odpowiednik `node --test`, Pester i bats. Testem jest każda funkcja `define test_NAME() { … }` bez parametrów w pliku. Plik bez takiej funkcji jest jednym testem, który przechodzi, gdy program kończy się bez błędu.
+
+Składnia:
+
+```
+nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json | --format F] [--verbosity V] [PATH...]
+```
+
+| Opcja | Typ | Domyślnie | Znaczenie |
+|---|---|---|---|
+| `PATH` | plik lub katalog | `.` | Plik jest brany bez zmian. Katalog jest przeszukiwany na dowolnej głębokości w poszukiwaniu plików o nazwie `*.test.nurt`, w kolejności ich nazw; katalogi zaczynające się od `.` oraz katalogi `node_modules` i `target` są pomijane. |
+| `--filter` | tekst | brak | Uruchamia tylko testy, których nazwa `FILE::test_NAME` zawiera ten tekst. |
+| `--timeout` | czas trwania | `120s` | Limit czasu jednego testu, jak opcja wywołania `timeout`. |
+| `--bail` | flaga | wyłączona | Zatrzymuje po pierwszym nieudanym teście. |
+| `--list` | flaga | wyłączona | Wypisuje nazwy testów i nie uruchamia żadnego. |
+| `--json`, `--format` | | `text` | `json` zapisuje jeden dokument z licznikami i każdym testem. |
+| `--verbosity` | `quiet`, `normal`, `detailed` | `normal` | `detailed` wypisuje także testy zaliczone. |
+
+Test działa jako program swojego pliku z wywołaniem funkcji na końcu, tak jak `nurt run` uruchamia plik, więc treść zmieniająca więcej niż jedną rzecz jest blokiem `steps`. Każdy test ma piaskownicę: nowy katalog jest opcją wywołania `base`, więc ścieżka względna testu prowadzi do niego; sesja testu jest cofana przez `undo session: true`, a katalog jest usuwany po zakończeniu testu, niezależnie od wyniku. Asercjami są etapy `assert` i `verify`: test kończy się niepowodzeniem z błędem pierwszej asercji, która nie zachodzi, a raport podaje jego kod i komunikat.
+
+Wynik: tekst wypisuje każdy nieudany test z jego błędem i kończy się wierszem `tests: P passed, F failed (N total, T ms)`; format `json` zawiera `passed`, `failed`, `total`, `elapsed_ms` i `tests`, czyli listę z `name`, `status` (`passed` lub `failed`), `elapsed_ms` oraz, dla nieudanego testu, `error`.
+
+Kody wyjścia: 0, gdy każdy test przeszedł, 1, gdy test się nie powiódł albo nie znaleziono testu, 2 dla błędnej opcji.
+
+Przykład:
+
+```
+nurt test tests --filter rotate
+```
+
 ## `repl` {#repl}
 
 Uruchamia sesję interaktywną.

@@ -42,6 +42,19 @@ arguments = [
 ]
 
 [[subcommand]]
+name = "test"
+description = "Run the tests of Nurt scripts and report them."
+arguments = [
+  "[--filter TEXT]",
+  "[--timeout T]",
+  "[--bail]",
+  "[--list]",
+  "[--json | --format F]",
+  "[--verbosity V]",
+  "[PATH...]",
+]
+
+[[subcommand]]
 name = "repl"
 description = "Start an interactive session."
 arguments = []
