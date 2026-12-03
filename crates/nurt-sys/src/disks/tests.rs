@@ -20,7 +20,7 @@ use nurt_contracts::value::Value;
 
 use super::classify::{MEMORY, NETWORK, PSEUDO, case_sensitive, classify, is_pseudo};
 use super::mountinfo::{parse, unescape};
-use super::{COMMAND, Disks, Volume, VolumeList, VolumeSource, disk_type};
+use super::{COMMAND, Disks, Volume, VolumeList, VolumeSource, contains_path, disk_type};
 use crate::processes::testing::{SystemClock, VirtualClock, context, run};
 
 /// Volume list held in memory.
@@ -186,6 +186,77 @@ fn disks_type_filter_removable() {
     assert_eq!(mounts("all"), ["/", "/media/usb", "/mnt/share", "/run"]);
     let error = disks(source(), &of_type("cdrom"), &ctx()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::InvalidValue);
+}
+
+fn of_path(path: &str) -> BoundArgs {
+    BoundArgs::new(COMMAND).with("path", ArgValue::Value(Value::Path(path.to_owned())), false)
+}
+
+#[test]
+fn disks_path_matches_whole_components_only() {
+    assert!(contains_path("/", "/"));
+    assert!(contains_path("/", "/home/user"));
+    assert!(contains_path("/home", "/home"));
+    assert!(contains_path("/home", "/home/user"));
+    assert!(!contains_path("/home", "/homework"));
+    assert!(contains_path("C:/", "C:/Users"));
+    assert!(!contains_path("/mnt/a", "/mnt"));
+}
+
+#[test]
+fn disks_path_selects_the_innermost_volume() {
+    let dir = tempfile::tempdir().unwrap();
+    let inner = std::fs::canonicalize(dir.path()).unwrap();
+    let inner_text = inner.to_string_lossy().into_owned();
+    let file = inner.join("data.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let source = || {
+        FakeVolumes(
+            vec![
+                volume("/", "ext4", VolumeKind::Fixed),
+                volume(&inner_text, "xfs", VolumeKind::Fixed),
+                volume("/run", "tmpfs", VolumeKind::Memory),
+            ],
+            0,
+        )
+    };
+    let found = disks(source(), &of_path(&inner_text), &ctx()).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].mount.as_str(), inner_text);
+    let found = disks(source(), &of_path(&file.to_string_lossy()), &ctx()).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].filesystem, "xfs");
+    let all = disks(source(), &BoundArgs::new(COMMAND), &ctx()).unwrap();
+    assert_eq!(all.len(), 3, "without a path every volume is listed");
+}
+
+#[test]
+fn disks_path_falls_back_to_the_root_volume() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().to_string_lossy().into_owned();
+    let found = disks(
+        FakeVolumes(vec![volume("/", "ext4", VolumeKind::Fixed)], 0),
+        &of_path(&path),
+        &ctx(),
+    )
+    .unwrap();
+    if cfg!(unix) {
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].mount.as_str(), "/");
+    }
+}
+
+#[test]
+fn disks_path_errors() {
+    let source = || FakeVolumes(vec![volume("/", "ext4", VolumeKind::Fixed)], 0);
+    let relative = disks(source(), &of_path("relative/dir"), &ctx()).unwrap_err();
+    assert_eq!(relative.code(), ErrorCode::PathRelative);
+    let missing = std::env::temp_dir().join("nurt-disks-path-that-does-not-exist");
+    let error = disks(source(), &of_path(&missing.to_string_lossy()), &ctx()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::NotFound);
+    let wrong = BoundArgs::new(COMMAND).with("path", ArgValue::Value(Value::Bool(true)), false);
+    let error = disks(source(), &wrong, &ctx()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
 }
 
 #[test]

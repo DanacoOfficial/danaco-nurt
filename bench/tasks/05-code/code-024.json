@@ -72,7 +72,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "edit \"inventory/report.py\" changes: [{replace: \"def format_report(items):\", with: \"def format_report(items, currency=\\\"EUR\\\"):\"}, {replace: \"f\\\"total value: {total_value(items):.2f}\\\"\", with: \"f\\\"total value: {total_value(items):.2f} {currency}\\\"\"}] expect: 2",
+  "oracle_program": "edit \"inventory/report.py\" changes: [{replace: \"def format_report(items):\", with: \"def format_report(items, currency=\\\"EUR\\\"):\"}, {replace: \"f\\\"total value: {total_value(items):.2f}\\\"\", with: \"f\\\"total value: {total_value(items):.2f} {currency}\\\"\"}]",
   "reference_bash": "python3 - <<'EOF'\nimport os, pathlib\np = pathlib.Path('inventory/report.py'); t = p.read_bytes().decode()\nassert t.count('def format_report(items):') == 1, 'inventory/report.py'\np.write_bytes(t.replace('def format_report(items):', 'def format_report(items, currency=\"EUR\"):').encode())\np = pathlib.Path('inventory/report.py'); t = p.read_bytes().decode()\nassert t.count('f\"total value: {total_value(items):.2f}\"') == 1, 'inventory/report.py'\np.write_bytes(t.replace('f\"total value: {total_value(items):.2f}\"', 'f\"total value: {total_value(items):.2f} {currency}\"').encode())\nEOF\n",
   "tags": [
     "python",

@@ -13,7 +13,7 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-disks [name: value]...
+disks [path] [name: value]...
 ```
 
 ## Opis {#description}
@@ -23,6 +23,12 @@ według `mount`. Pseudosystemy plików jądra, takie jak `proc`, `sysfs`,
 `cgroup2`, `devpts` i `autofs`, nie są woluminami i są pomijane. Gdy w tym
 samym punkcie zamontowano kilka systemów plików, wyświetlany jest tylko
 widoczny.
+
+`path` zawęża listę do jednego woluminu, który zawiera ścieżkę; to odpowiednik
+`df PATH`. Ścieżka musi być bezwzględna i istnieć; wolumin to ten o najdłuższym
+punkcie montowania, który obejmuje ścieżkę po rozwiązaniu dowiązań
+symbolicznych. `type` nadal obowiązuje, więc ścieżka na woluminie innego
+rodzaju daje pustą listę.
 
 `type` wybiera woluminy według rodzaju. Rodzaj woluminu wynika z reguł
 przestrzeni dziennika:
@@ -58,6 +64,7 @@ nieosiągalny udział sieciowy, jest pomijany; raport zawiera jedną uwagę
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
+| `path` | `path` | brak | Tylko wolumin zawierający tę istniejącą ścieżkę bezwzględną. Pozycja 1. |
 | `type` | `enum(all\|fixed\|removable\|network)` | `all` | Rodzaj woluminu. |
 
 ## Wejście i wyjście {#input-and-output}
@@ -89,6 +96,12 @@ Wyświetlenie nośników wymiennych:
 disks type: removable
 ```
 
+Wolne miejsce woluminu, na którym leży katalog (`df -h /home/user`):
+
+```nurt example
+disks "/home/user" |> select mount total used free
+```
+
 Wyświetlenie wszystkich zamontowanych woluminów:
 
 ```nurt example
@@ -100,6 +113,8 @@ disks
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_INVALID_VALUE` | `type` ma wartość spoza wyliczenia. | Użyj jednej z wymienionych wartości. |
+| `E_PATH_RELATIVE` | `path` jest względna. | Podaj ścieżkę bezwzględną. |
+| `E_NOT_FOUND` | `path` nie istnieje. | Sprawdź ścieżkę. |
 | `E_IO` | Nie można odczytać tabeli montowania. | Sprawdź, czy `/proc` jest zamontowany. |
 
 ## Powiązane {#related}

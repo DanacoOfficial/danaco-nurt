@@ -67,6 +67,14 @@
                 "default": true
               },
               {
+                "name": "vcs",
+                "value": {
+                  "t": "bool",
+                  "v": false
+                },
+                "default": true
+              },
+              {
                 "name": "gitignore",
                 "value": {
                   "t": "bool",
@@ -84,6 +92,14 @@
               },
               {
                 "name": "exclude_preset",
+                "value": {
+                  "t": "list",
+                  "items": []
+                },
+                "default": true
+              },
+              {
+                "name": "file_type",
                 "value": {
                   "t": "list",
                   "items": []

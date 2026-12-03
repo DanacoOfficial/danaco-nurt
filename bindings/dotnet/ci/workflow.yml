@@ -190,6 +190,10 @@ jobs:
                 copy_first "$unpacked" "artifacts/native/$rid/nurt" nurt
                 copy_first "$libunpacked" "artifacts/native/$rid/libnurt.dylib" libnurt.dylib libnurt.1.dylib
                 ;;
+              linux-musl-*)
+                # The library archive of a musl target holds only the static libnurt.a.
+                copy_first "$unpacked" "artifacts/native/$rid/nurt" nurt
+                ;;
               *)
                 copy_first "$unpacked" "artifacts/native/$rid/nurt" nurt
                 copy_first "$libunpacked" "artifacts/native/$rid/libnurt.so" libnurt.so libnurt.so.1
