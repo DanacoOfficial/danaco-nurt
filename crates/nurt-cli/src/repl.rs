@@ -103,6 +103,11 @@ pub trait LineSource {
         None
     }
 
+    /// The words that open the message of the failure of this source.
+    fn failure_label(&self) -> &'static str {
+        "the line editor stopped"
+    }
+
     /// Tells the source the base directory of the session before a line is
     /// read. A line editor shows it in its prompt; a source without a prompt
     /// does nothing.
@@ -120,13 +125,17 @@ pub trait LineSource {
 /// Lines read from a stream without editing.
 pub struct PlainLines<'a> {
     input: &'a mut dyn BufRead,
+    failure: Option<String>,
 }
 
 impl<'a> PlainLines<'a> {
     /// Reads lines from `input`.
     #[must_use]
     pub fn new(input: &'a mut dyn BufRead) -> Self {
-        Self { input }
+        Self {
+            input,
+            failure: None,
+        }
     }
 }
 
@@ -134,9 +143,21 @@ impl LineSource for PlainLines<'_> {
     fn read_line(&mut self) -> Input {
         let mut line = String::new();
         match self.input.read_line(&mut line) {
-            Ok(0) | Err(_) => Input::End,
+            Ok(0) => Input::End,
+            Err(error) => {
+                self.failure = Some(error.to_string());
+                Input::End
+            }
             Ok(_) => Input::Line(line.trim_end_matches(['\n', '\r']).to_owned()),
         }
+    }
+
+    fn failure(&self) -> Option<String> {
+        self.failure.clone()
+    }
+
+    fn failure_label(&self) -> &'static str {
+        "the input cannot be read"
     }
 }
 
@@ -1018,7 +1039,7 @@ impl<'a> Session<'a> {
                 Input::Interrupted => continue,
                 Input::End => {
                     if let Some(message) = lines.failure() {
-                        writeln!(err, "nurt: the line editor stopped: {message}")?;
+                        writeln!(err, "nurt: {}: {message}", lines.failure_label())?;
                     }
                     break;
                 }
@@ -2073,6 +2094,17 @@ mod tests {
         assert_eq!(lines.read_line(), Input::Line(String::new()));
         assert_eq!(lines.read_line(), Input::Line("\u{142}".to_owned()));
         assert_eq!(lines.read_line(), Input::End);
+        assert_eq!(lines.failure(), None);
+    }
+
+    #[test]
+    fn plain_lines_report_input_that_cannot_be_read() {
+        let mut input: &[u8] = b"ok\n\xff\xfe\n";
+        let mut lines = PlainLines::new(&mut input);
+        assert_eq!(lines.read_line(), Input::Line("ok".to_owned()));
+        assert_eq!(lines.read_line(), Input::End);
+        assert!(lines.failure().is_some());
+        assert_eq!(lines.failure_label(), "the input cannot be read");
     }
 
     #[test]

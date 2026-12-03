@@ -464,6 +464,8 @@ Syntax:
 nurt migrate <file.sh | file.ps1>
 ```
 
+A statement without a translation stays in the program as a comment with its error code, its problem and its fix. The header of the program and the field `untranslated` of the report name the places of these statements (`line 7`, `lines 7, 12`). `nurt migrate` never proposes a shell (`bash`, `pwsh`) as the way to run what it could not translate.
+
 Without the component in the build the command ends with exit code 3.
 
 Example:

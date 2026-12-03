@@ -486,10 +486,12 @@ struct Plan {
 
 impl Plan {
     fn new(destination: AbsPath) -> Self {
+        // The description is written last, so the data must not take its name.
+        let description = destination.join_name(DESCRIPTION_FILE).ok();
         Self {
             entries: vec![(destination.clone(), Planned::Directory)],
             directories: BTreeSet::from([destination.clone()]),
-            taken: BTreeSet::new(),
+            taken: description.into_iter().collect(),
             destination,
             items: Vec::new(),
         }
@@ -901,6 +903,37 @@ mod tests {
                 .iter()
                 .all(|item| item.status == ItemStatus::Extracted)
         );
+    }
+
+    #[test]
+    fn data_recorded_under_the_name_of_the_description_keeps_both_files() {
+        let fs = mem();
+        let damaged = entry(5);
+        fs.seed_file(
+            &damaged.state().unwrap(),
+            &StateRecord::new(EntryState::Corrupt).encode(),
+        )
+        .unwrap();
+        let file = BlobId::new(TargetIndex(0), layout::BlobRole::Previous).content_name();
+        let text = serde_json::json!({
+            "v": 1,
+            "op": 5,
+            "kind": { "command": "remove" },
+            "targets": [
+                { "index": 0, "path": { "kind": "fs", "at": "/salvage.json" },
+                  "before": { "store": "moved", "blob": file } }
+            ]
+        })
+        .to_string();
+        fs.seed_file(&damaged.manifest().unwrap(), text.as_bytes())
+            .unwrap();
+        fs.seed_file(&blob(5, 0), b"recorded data").unwrap();
+        let mut tx = DirectTx::new(&fs);
+        extract(&mut tx, &*fs, &abs(JOURNAL), OpId(5), &abs("/v/rescue")).unwrap();
+        let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
+        assert_eq!(read("/v/rescue/salvage.json.1"), b"recorded data");
+        let description: Value = serde_json::from_slice(&read("/v/rescue/salvage.json")).unwrap();
+        assert_eq!(description["op"], 5);
     }
 
     #[test]

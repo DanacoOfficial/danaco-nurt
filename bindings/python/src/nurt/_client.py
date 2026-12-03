@@ -146,7 +146,10 @@ class Nurt:
     ``"process"`` (a child process ``nurt serve --stdio``) or ``"auto"``
     (the library when it is available and compatible, otherwise the
     process). ``executable`` and ``library`` override the search for the
-    artifacts; ``config`` is a ``nurt-config/1`` object or its JSON text;
+    artifacts; ``config`` is a ``nurt-config/1`` object or its JSON text, which
+    only the ``library`` backend applies (``nurt serve`` accepts no
+    configuration overrides, so the ``process`` backend raises
+    :class:`NurtError` with ``NURT_E_ARG`` for a non-empty object);
     ``session`` and ``language`` apply to every request that does not set
     them. The client is thread-safe.
 
