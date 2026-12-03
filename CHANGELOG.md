@@ -627,7 +627,7 @@ their own version numbers, described in the specification.
   different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
   share one state directory, are not affected. The report of the affected
   operation names the loss, so a caller sees it. Fixed in 0.1.5; see
-  [Unreleased].
+  [0.1.5].
 
 ## [0.1.2] - 2026-11-28
 

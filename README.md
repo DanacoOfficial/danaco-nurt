@@ -84,7 +84,7 @@ Build:
 
 ```sh
 git clone https://github.com/DanacoOfficial/danaco-nurt.git
-cd nurt
+cd danaco-nurt
 cargo build --release --locked
 ```
 
