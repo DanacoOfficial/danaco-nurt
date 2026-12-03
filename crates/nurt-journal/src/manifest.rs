@@ -436,6 +436,13 @@ pub struct AfterRecord {
     /// Modification time, nanoseconds since the Unix epoch.
     #[serde(default)]
     pub modified_ns: Option<i64>,
+    /// Content of a small text file after the change, as lower-case hex. It is
+    /// the common ancestor of the three-way merge that `undo` with
+    /// `on_conflict: force` makes when the file changed after the operation;
+    /// absent for large files, binary content and entries written before the
+    /// merge existed.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "inline_hex")]
+    pub content: Option<Vec<u8>>,
 }
 
 impl AfterRecord {
@@ -1436,6 +1443,7 @@ pub(crate) mod tests {
                     mode: Some(0o644),
                     hash: Some(hash_bytes(b"after")),
                     modified_ns: Some(1_763_720_047_412_000_000),
+                    content: None,
                 }),
                 in_place: false,
                 bytes_held: 1127,

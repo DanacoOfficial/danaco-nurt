@@ -349,7 +349,12 @@ The conflict check compares the current hash of every item with the hash
 recorded after the operation (for preserved data, the hash before) for the
 whole selection before the first write. With `on_conflict: report` (default)
 differences fail with `E_JOURNAL_CONFLICT` and nothing changes; `force` undoes
-anyway and keeps the current content in the undo entry; `include_later` also
+anyway and keeps the current content in the undo entry, and in a text file that
+changed after the operation it undoes only the changes of the operation (a
+three-way merge of the content before, after and now; a later change of the
+same lines, binary content or content after the operation that was not kept
+fails with `E_JOURNAL_CONFLICT`); `restore` restores the whole file and removes
+the later changes; `include_later` also
 undoes later entries touching the same items; `partial` undoes the remaining
 items of a partial entry; `abort` changes nothing. The undo is itself an entry
 with its own number; it keeps the current state of every restored item, so it
