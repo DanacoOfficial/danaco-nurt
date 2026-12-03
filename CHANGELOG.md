@@ -138,6 +138,19 @@ their own version numbers, described in the specification.
   the names in the folder `compat` at the end of `PATH`
   (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
   `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
+- `tools/release/full-check.sh` runs the full check of a release branch: the
+  checks of continuous integration (format, patterns refreshed with no
+  difference, clippy, build, tests, doctests, differential tests, `cargo doc`,
+  `cargo deny`, advisories), of the hygiene workflow (content, style, headers,
+  commits, ShellCheck, actionlint), of the release scripts and, new, of the
+  workflows of the bindings that run only after a merge into `main` (the
+  generated types, tests, `mypy` and `ruff` of Python, and the Node.js, Go,
+  .NET and Java bindings), with a log per step, a summary and an exit code.
+  The step `generated-files` fails when a `--check` option of a generator is
+  not covered by a step. A release is merged into `main` only after the full
+  check is green (`docs/conventions/branches-and-releases.md`). The release
+  0.1.5 was merged with an outdated `bindings/python/src/nurt/types.py` that
+  the workflow `python-binding` found on `main`.
 - The test `packaging/tests/test_windows_resources.py` finds every Windows
   resource template of the repository (`*.rc.in`, `*.rc` and any file with a
   `VERSIONINFO` statement) and requires `FileDescription` and `ProductName` to
