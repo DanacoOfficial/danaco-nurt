@@ -250,6 +250,44 @@ status of finished jobs. Without it, a background command (`&`) runs in the
 process group of the shell, with standard input from `/dev/null`, and
 `wait` waits for it.
 
+### 3.10 Interactive shell {#310-interactive-shell}
+
+The shell is interactive with `-i`, or when it reads the commands from standard
+input and both standard input and standard error are terminals. An interactive
+shell ignores `SIGINT`, `SIGQUIT`, `SIGTERM`, `SIGTSTP`, `SIGTTIN` and
+`SIGTTOU`, becomes the leader of its process group, takes the terminal and
+turns `set -m` on; the processes that it starts get the default handling of
+these signals. It reads the startup files in the order of the dialect:
+
+| Shell | Login shell | Other interactive shell | Non-interactive shell |
+| --- | --- | --- | --- |
+| `bash` | `/etc/profile`, then the first of `~/.bash_profile`, `~/.bash_login`, `~/.profile` | `/etc/bash.bashrc`, `~/.bashrc` (or the file of `--rcfile`) | the file named by `BASH_ENV` |
+| `sh` | `/etc/profile`, `~/.profile` | the file named by `ENV` | none |
+
+`--noprofile` skips the profile files of a login shell and `--norc` skips the
+startup file of an interactive bash. `bash` turns `expand_aliases` and
+`histexpand` on in an interactive shell.
+
+On a terminal the line editor (reedline) reads each line with an editing mode
+in the style of Emacs, a history file (`HISTFILE`, by default `~/.bash_history`
+for bash and `~/.sh_history` for sh, with `HISTSIZE` lines, 500 by default) and
+completion on `Tab` for command names (builtins, functions, aliases, keywords
+and the executables of `PATH`), variables after `$`, the words of the
+specifications stored by `complete`, and file names. Without a terminal the
+prompt is written to standard error and the line is read without the editor.
+
+Before each prompt the shell reports the jobs that finished or stopped, runs
+`PROMPT_COMMAND` and the pending traps, and expands `PS1` (backslash escapes
+`\u \h \H \w \W \s \v \V \$ \! \# \j \l \t \T \@ \A \d \D{format} \n \r \e \a \[ \]
+\nnn \\`, then the parameter, command and arithmetic expansions when
+`promptvars` is on). A line that is not finished (an open quote, a compound
+command or a here-document, or a final backslash) is continued after `PS2`.
+`Ctrl-C` abandons the line with status 130, `Ctrl-D` on an empty line ends the
+shell after printing `exit` (`logout` in a login shell) unless `ignoreeof` is
+on. With `histexpand` on, `!!`, `!$`, `!^`, `!*`, `!n`, `!-n`, `!prefix` and
+`^old^new` refer to the lines typed in the session; the expanded line is
+printed before it runs.
+
 ## 4. Process model {#4-process-model}
 
 External programs are started with `fork` and `execve` on Unix after the

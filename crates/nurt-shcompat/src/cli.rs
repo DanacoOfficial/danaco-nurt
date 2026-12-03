@@ -136,9 +136,14 @@ pub fn parse_command_line(
                 "login" => options.login = true,
                 "posix" => options.posix = true,
                 "verbose" => options.verbose = true,
-                "norc" | "noprofile" | "noediting" | "restricted" | "debugger" | "dump-strings"
-                | "dump-po-strings" | "rpm-requires" => {}
-                "rcfile" | "init-file" => index += 1,
+                "norc" => options.no_rc = true,
+                "noprofile" => options.no_profile = true,
+                "noediting" | "restricted" | "debugger" | "dump-strings" | "dump-po-strings"
+                | "rpm-requires" => {}
+                "rcfile" | "init-file" => {
+                    index += 1;
+                    options.rcfile = arguments.get(index).map(std::path::PathBuf::from);
+                }
                 "version" => {
                     return Ok(CommandLine::Print {
                         text: version_text(dialect),

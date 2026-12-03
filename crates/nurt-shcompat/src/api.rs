@@ -61,6 +61,15 @@ fn push_options(command: &mut Command, options: &ShellOptions) {
     if options.posix {
         command.arg("-o").arg("posix");
     }
+    if options.no_profile {
+        command.arg("--noprofile");
+    }
+    if options.no_rc {
+        command.arg("--norc");
+    }
+    if let Some(file) = &options.rcfile {
+        command.arg("--rcfile").arg(file);
+    }
     for (name, on) in &options.shopt {
         command.arg(if *on { "-O" } else { "+O" }).arg(name);
     }

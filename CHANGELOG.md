@@ -144,6 +144,13 @@ their own version numbers, described in the specification.
   (`-c`, `-s`, `-i`, `-l`, `-eux...`, `-o name`, `-O shopt`, `--login`,
   `--posix`, `--rcfile`, `--version`, `--help`). The interpreter needs a Unix
   system. The example program `shell` runs the interpreter for the tests.
+- The interactive shell of `nurt-shcompat`: the line editor with history and
+  completion (commands, variables, `complete` specifications, file names), the
+  prompts `PS1` and `PS2` with `PROMPT_COMMAND`, history expansion (`!!`, `!$`,
+  `^old^new`), notices about finished and stopped jobs, job control with the
+  terminal given to the foreground process group, and the startup files of
+  bash and sh (`/etc/profile`, `~/.bash_profile`, `~/.bashrc`, `BASH_ENV`,
+  `ENV`, `--rcfile`, `--norc`, `--noprofile`).
 
 ### Changed
 

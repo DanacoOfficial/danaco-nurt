@@ -282,7 +282,8 @@ pub(crate) fn kill(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     Ok(status)
 }
 
-fn state_text(state: JobState) -> String {
+/// Returns the words that `jobs` prints for the state of a job.
+pub(crate) fn state_text(state: JobState) -> String {
     match state {
         JobState::Running => "Running".to_owned(),
         JobState::Stopped(signal) if signal == libc::SIGTSTP => "Stopped".to_owned(),
