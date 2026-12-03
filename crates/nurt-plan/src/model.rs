@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use nurt_contracts::ast::Span;
+use nurt_contracts::ast::{ChainOp, Span};
 use nurt_contracts::bound::{
     BoundCall, BoundExpr, BoundLimit, BoundParam, BoundRef, BoundStage, BoundStatement, Phase,
 };
@@ -479,6 +479,16 @@ pub struct BranchPlan {
     pub body: Vec<PlanStatement>,
 }
 
+/// The planned handler of a `try`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct HandlerPlan {
+    /// Name bound to the error record inside the handler.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Planned statements of the handler.
+    pub body: Vec<PlanStatement>,
+}
+
 /// What a control construct does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -501,6 +511,9 @@ pub enum ConstructShape {
         parallel: Option<u32>,
         /// Whether a failure rolls back the completed iterations.
         atomic: bool,
+        /// Distance between the integers of a range source.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<u64>,
         /// Statements of the body.
         body: Vec<PlanStatement>,
     },
@@ -543,6 +556,9 @@ pub enum ConstructShape {
         name: String,
         /// Declared parameters.
         params: Vec<BoundParam>,
+        /// Canonical type of the value the function gives.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        returns: Option<String>,
         /// Planned statements of the body.
         body: Vec<PlanStatement>,
     },
@@ -555,6 +571,54 @@ pub enum ConstructShape {
     Break,
     /// `continue`.
     Continue,
+    /// `a && b || c`.
+    Chain {
+        /// The joined statements: operations, `break`, `continue`, `return`
+        /// and `exit`.
+        items: Vec<PlanStatement>,
+        /// The connectors between the statements.
+        ops: Vec<ChainOp>,
+    },
+    /// `try { … } on_error as e { … } finally { … }`.
+    Try {
+        /// Statements of the guarded block.
+        body: Vec<PlanStatement>,
+        /// The handler, when written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_error: Option<HandlerPlan>,
+        /// The block that always runs last, when written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finally: Option<Vec<PlanStatement>>,
+    },
+    /// `on_exit { … }`.
+    OnExit {
+        /// Statements of the cleanup.
+        body: Vec<PlanStatement>,
+    },
+    /// `on_signal interrupt { … }`.
+    OnSignal {
+        /// Name of the signal.
+        signal: String,
+        /// Statements of the cleanup.
+        body: Vec<PlanStatement>,
+    },
+    /// `return value`.
+    Return {
+        /// The value, when written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<BoundExpr>,
+    },
+    /// `exit code`.
+    Exit {
+        /// The exit code, when written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<BoundExpr>,
+    },
+    /// `with cwd: … env: … { … }`.
+    With {
+        /// Statements of the block.
+        body: Vec<PlanStatement>,
+    },
 }
 
 /// A planned control construct.
@@ -591,6 +655,13 @@ impl ConstructPlan {
             ConstructShape::Params { .. } => "params",
             ConstructShape::Break => "break",
             ConstructShape::Continue => "continue",
+            ConstructShape::Chain { .. } => "chain",
+            ConstructShape::Try { .. } => "try",
+            ConstructShape::OnExit { .. } => "on_exit",
+            ConstructShape::OnSignal { .. } => "on_signal",
+            ConstructShape::Return { .. } => "return",
+            ConstructShape::Exit { .. } => "exit",
+            ConstructShape::With { .. } => "with",
         }
     }
 
@@ -611,7 +682,25 @@ impl ConstructPlan {
             | ConstructShape::Repeat { body, .. }
             | ConstructShape::While { body, .. }
             | ConstructShape::Steps { body, .. }
-            | ConstructShape::Define { body, .. } => vec![body.as_slice()],
+            | ConstructShape::Define { body, .. }
+            | ConstructShape::OnExit { body }
+            | ConstructShape::OnSignal { body, .. }
+            | ConstructShape::With { body } => vec![body.as_slice()],
+            ConstructShape::Chain { items, .. } => vec![items.as_slice()],
+            ConstructShape::Try {
+                body,
+                on_error,
+                finally,
+            } => {
+                let mut blocks = vec![body.as_slice()];
+                if let Some(handler) = on_error {
+                    blocks.push(handler.body.as_slice());
+                }
+                if let Some(cleanup) = finally {
+                    blocks.push(cleanup.as_slice());
+                }
+                blocks
+            }
             _ => Vec::new(),
         }
     }

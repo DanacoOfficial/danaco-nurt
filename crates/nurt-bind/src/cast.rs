@@ -519,6 +519,13 @@ impl Binder<'_> {
                 function,
                 args,
                 span,
+            } if self.allow_sub && self.functions.iter().any(|known| &known.name == function) => {
+                self.function_call(function, args, *span)
+            }
+            Expr::Call {
+                function,
+                args,
+                span,
             } => {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());

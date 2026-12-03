@@ -77,6 +77,14 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` wewnątrz pętli |
 | `A; B; C` ze zmianami, które muszą się powieść albo zawieść razem | `steps { A  B  C }` |
+| `try { A } catch { B } finally { C }`, `$_.Exception.Message` | `try { A } on_error as e { B } finally { C }`; `e.message`, `e.code` |
+| `trap { … }`, `finally` usuwające plik blokady | `on_exit { … }`, `on_signal interrupt { … }` na początku programu |
+| `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
+| `return $x` w funkcji | `return @x`; funkcja deklaruje typ wyniku przez `define F(…): int { … }` |
+| `exit 3` | `exit 3` |
+| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"` |
+| `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
+| `Push-Location D; …; Pop-Location`, `$env:CI = "1"` dla bloku | `with cwd: "D" env: {"CI": "1"} { … }` |
 
 ## Zmienne i wyrażenia {#variables-and-expressions}
 
