@@ -603,7 +603,11 @@ impl<'t> Parser<'t> {
             parse_hunk_header(header).ok_or_else(|| self.malformed("invalid hunk header"))?;
         self.pos += 1;
         let (mut old_left, mut new_left) = (old_len, new_len);
-        let mut lines: Vec<HunkLine> = Vec::with_capacity(old_len + new_len);
+        // The counts come from the patch text, so they must not decide the
+        // reservation: a hunk cannot hold more lines than the patch has left.
+        let room = self.lines.len().saturating_sub(self.pos);
+        let mut lines: Vec<HunkLine> =
+            Vec::with_capacity(old_len.saturating_add(new_len).min(room));
         while old_left > 0 || new_left > 0 {
             let Some(&raw) = self.lines.get(self.pos) else {
                 return Err(self.malformed("hunk ends before the line counts of its header"));
@@ -1463,6 +1467,15 @@ mod tests {
         let lines = &patch.files[0].hunks[0].lines;
         assert!(lines[0].no_newline);
         assert!(!lines[1].no_newline);
+    }
+
+    #[test]
+    fn huge_line_counts_in_a_hunk_header_are_a_malformed_patch() {
+        let text = "--- a\n+++ a\n@@ -1,18446744073709551615 +1,18446744073709551615 @@\n x\n";
+        assert!(matches!(
+            Patch::parse(text),
+            Err(PatchError::Malformed { .. })
+        ));
     }
 
     #[test]
