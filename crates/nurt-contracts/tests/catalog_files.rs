@@ -26,7 +26,7 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 197;
+const EXPECTED_TOTAL: u32 = 224;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
@@ -71,7 +71,7 @@ const CORE_COMMANDS: [&str; 37] = [
     "help",
 ];
 
-const GROUPS: [&str; 14] = [
+const GROUPS: [&str; 15] = [
     "documents",
     "text",
     "code",
@@ -80,6 +80,7 @@ const GROUPS: [&str; 14] = [
     "archive",
     "system",
     "administration",
+    "directory",
     "package",
     "network",
     "schedule",
@@ -162,7 +163,7 @@ fn report(issues: &[impl std::fmt::Display]) -> String {
 }
 
 #[test]
-fn index_lists_core_and_fourteen_groups() {
+fn index_lists_core_and_fifteen_groups() {
     let index = load_index();
     let issues = index.check();
     assert!(issues.is_empty(), "{}", report(&issues));

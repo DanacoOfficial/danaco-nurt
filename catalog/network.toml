@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "network"
-summary = "HTTP requests and server, WebSocket, downloads, name resolution, ping and network interfaces."
+summary = "HTTP requests and server, WebSocket, downloads, name resolution, ping, network interfaces and sockets."
 
 [[command]]
 name = "http.request"
@@ -501,6 +501,115 @@ summary = "Largest message that is received."
 name = "ca"
 type = "path"
 summary = "PEM file with certificates to trust in addition to the system roots; used by wss only."
+
+
+[[command]]
+name = "net.tcp"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Connect to a TCP port, or wait for one connection, send bytes and read the answer."
+reversibility_note = "The bytes sent cannot be taken back; the exchange is listed among the irreversible effects."
+
+[[command.param]]
+name = "host"
+type = "text"
+position = 1
+summary = "Host name or address to connect to; with listen, the local address to bind (127.0.0.1 when absent)."
+
+[[command.param]]
+name = "port"
+type = "int"
+position = 2
+required = true
+summary = "TCP port, from 1 to 65535; with listen, 0 binds any free port."
+
+[[command.param]]
+name = "send"
+type = "text | path"
+summary = "Bytes written to the peer: text, or the content of a file."
+
+[[command.param]]
+name = "listen"
+type = "bool"
+default = "false"
+summary = "Wait for one connection, read the request and then send, instead of connecting."
+
+[[command.param]]
+name = "receive"
+type = "enum(all|line|none)"
+default = "all"
+values = ["all", "line", "none"]
+summary = "What is read from the peer: everything until it closes the connection, one line, or nothing."
+
+[[command.param]]
+name = "max_bytes"
+type = "size"
+default = "1mib"
+summary = "Largest number of bytes read; the result is marked truncated beyond it."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "10s"
+summary = "Time limit of the connection, the wait for a connection and the reads; a read that reaches it ends with the data received so far."
+
+[[command]]
+name = "net.udp"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Send one UDP datagram and read one reply, or wait for one datagram and answer it."
+reversibility_note = "The datagram sent cannot be taken back; the exchange is listed among the irreversible effects."
+
+[[command.param]]
+name = "host"
+type = "text"
+position = 1
+summary = "Host name or address to send to; with listen, the local address to bind (127.0.0.1 when absent)."
+
+[[command.param]]
+name = "port"
+type = "int"
+position = 2
+required = true
+summary = "UDP port, from 1 to 65535; with listen, 0 binds any free port."
+
+[[command.param]]
+name = "send"
+type = "text | path"
+summary = "Bytes of the datagram: text, or the content of a file."
+
+[[command.param]]
+name = "listen"
+type = "bool"
+default = "false"
+summary = "Wait for one datagram and answer its sender with send, instead of sending first."
+
+[[command.param]]
+name = "receive"
+type = "enum(all|line|none)"
+default = "all"
+values = ["all", "line", "none"]
+summary = "Whether a reply datagram is read: all and line read one datagram, none reads nothing."
+
+[[command.param]]
+name = "max_bytes"
+type = "size"
+default = "1mib"
+summary = "Largest number of bytes kept of a datagram; the result is marked truncated beyond it."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "10s"
+summary = "Time to wait for a datagram; without a reply the result is marked timed_out."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
