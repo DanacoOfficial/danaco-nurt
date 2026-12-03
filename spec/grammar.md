@@ -112,7 +112,8 @@ and         = not , { "and" , not } ;
 not         = [ "not" ] , comparison ;
 comparison  = sum , [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" | "in" ) , sum ] ;
 sum         = product , { ( "+" | "-" ) , product } ;
-product     = unary , { ( "*" | "/" ) , unary } ;
+product     = power , { ( "*" | "/" | "%" ) , power } ;
+power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
 postfix     = operand , { "." , IDENT } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
@@ -149,6 +150,12 @@ operators and `=` without whitespace between them.
 A name that is bound before a block and bound again inside it keeps the new value
 after the block, so a counter or a sum works in `while`, `each` and `repeat`. A
 name that is bound for the first time inside a block is gone after it.
+
+`%` and `**` bind as written in section 7: `%` with `*` and `/`, `**` tighter and
+associating to the right, the unary `-` tighter than `**`. They have no node in
+the tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
+`name %= expression` and `name **= expression` are assignments like the four of
+the production `assignment`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

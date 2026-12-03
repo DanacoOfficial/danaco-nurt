@@ -241,6 +241,14 @@ fn parse_variant(parser: &mut Parser<'_>) -> Result<Program, SyntaxError> {
     }
 }
 
+/// Operator of a compound assignment: a node of the tree, or the function
+/// that stands for an operator without a node (`%=` is `mod`, `**=` is `pow`).
+#[derive(Debug, Clone, Copy)]
+enum Compound {
+    Node(BinOp),
+    Function(&'static str),
+}
+
 /// A parsed piece of the tree with its span, its byte range in the text and
 /// its height in tree levels.
 #[derive(Debug, Clone, PartialEq)]
@@ -642,6 +650,8 @@ impl<'a> Parser<'a> {
                 TokenKind::Plus
                     | TokenKind::Minus
                     | TokenKind::Star
+                    | TokenKind::StarStar
+                    | TokenKind::Percent
                     | TokenKind::Slash
                     | TokenKind::EqEq
                     | TokenKind::NotEq
@@ -697,17 +707,22 @@ impl<'a> Parser<'a> {
 
     /// The operator of a compound assignment `name += expression` that starts
     /// the statement, read from the text without consuming a token.
-    fn compound_assignment(&self) -> Option<BinOp> {
+    fn compound_assignment(&self) -> Option<Compound> {
         if self.current.kind != TokenKind::Ident {
             return None;
         }
         let rest = self.text.get(self.current.range.end..)?;
         let mut chars = rest.trim_start_matches([' ', '\t']).chars();
         let operator = match chars.next()? {
-            '+' => BinOp::Add,
-            '-' => BinOp::Sub,
-            '*' => BinOp::Mul,
-            '/' => BinOp::Div,
+            '+' => Compound::Node(BinOp::Add),
+            '-' => Compound::Node(BinOp::Sub),
+            '*' if chars.as_str().starts_with("*=") => {
+                chars.next();
+                Compound::Function("pow")
+            }
+            '*' => Compound::Node(BinOp::Mul),
+            '/' => Compound::Node(BinOp::Div),
+            '%' => Compound::Function("mod"),
             _ => return None,
         };
         (chars.next() == Some('=') && chars.next() != Some('=')).then_some(operator)
@@ -717,7 +732,7 @@ impl<'a> Parser<'a> {
     /// `evaluate @name + expression`.
     fn parse_assignment(
         &mut self,
-        operator: BinOp,
+        operator: Compound,
         syntax: &dyn StageSyntax,
     ) -> Result<Let, SyntaxError> {
         let name = self.bump(LexContext::Operator)?;
@@ -731,11 +746,18 @@ impl<'a> Parser<'a> {
             fields: Vec::new(),
             span: Some(name.span),
         });
-        let value = Expr::Bin {
-            op: operator,
-            l: Box::new(current),
-            r: Box::new(operand.value),
-            span: Some(span),
+        let value = match operator {
+            Compound::Node(op) => Expr::Bin {
+                op,
+                l: Box::new(current),
+                r: Box::new(operand.value),
+                span: Some(span),
+            },
+            Compound::Function(function) => Expr::Call {
+                function: function.to_owned(),
+                args: vec![current, operand.value],
+                span: Some(span),
+            },
         };
         let pipeline = self.value_pipeline(Parsed {
             value,
