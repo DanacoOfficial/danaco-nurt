@@ -278,6 +278,7 @@ fn has_positional(tokens: &[super::lex::PosixToken]) -> bool {
             WordPart::Variable { name, .. } => {
                 name == "@"
                     || name == "*"
+                    || name == "#"
                     || name
                         .chars()
                         .next()
@@ -1946,6 +1947,9 @@ impl<'a> Session<'a> {
                 "ref",
             );
             return Ok(Bound::Node(Expr::Ref(reference)));
+        }
+        if let Some(expr) = self.special_variable(name, word.span) {
+            return Ok(Bound::Node(expr));
         }
         Err(self.unknown_variable(name, word.span, "unknown_variable"))
     }

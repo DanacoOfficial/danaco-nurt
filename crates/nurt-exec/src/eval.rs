@@ -15,15 +15,17 @@ use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use nurt_contracts::bound::{BoundExpr, BoundStage};
-use nurt_contracts::env::Clock;
+use nurt_contracts::env::{Clock, Host};
 use nurt_contracts::error::Result;
 use nurt_contracts::stage::{ArgValue, BoundArgs, ExecCtx, ExprEvaluator};
 use nurt_contracts::value::{Fields, Record, Value};
-use nurt_types::{ClockEnv, Evaluator, RandomSource};
+use nurt_types::{ClockEnv, Evaluator, RandomSource, RunFacts};
+
+use crate::facts::ExecFacts;
 
 /// Functions whose value differs between calls with the same arguments; an
 /// argument that calls one is evaluated per record.
-const PER_RECORD_FUNCTIONS: [&str; 2] = ["random", "uuid"];
+const PER_RECORD_FUNCTIONS: [&str; 3] = ["random", "uuid", "elapsed"];
 
 /// Evaluator of the expressions of bound arguments over the evaluator of the
 /// language, with the named results of the execution.
@@ -63,6 +65,7 @@ pub struct ExprBinding {
     evaluator: Evaluator,
     random: RandomSource,
     names: RwLock<Arc<Fields>>,
+    facts: RwLock<Option<Arc<dyn RunFacts>>>,
 }
 
 impl ExprBinding {
@@ -83,7 +86,20 @@ impl ExprBinding {
             evaluator: Evaluator::new(),
             random,
             names: RwLock::new(Arc::new(Fields::new())),
+            facts: RwLock::new(None),
         }
+    }
+
+    /// Gives the expressions of the binding the facts about the running
+    /// program, which `pid()`, `parent_pid()`, `hostname()`, `elapsed()` and
+    /// `env(name)` read.
+    pub fn set_facts(&self, facts: Arc<dyn RunFacts>) {
+        *self.facts.write().unwrap_or_else(PoisonError::into_inner) = Some(facts);
+    }
+
+    /// Starts the facts of an execution that reads `host` and `clock`.
+    pub(crate) fn start_facts(&self, host: Arc<dyn Host>, clock: Arc<dyn Clock>) {
+        self.set_facts(Arc::new(ExecFacts::start(host, clock)));
     }
 
     /// A binding for another thread: the same names, its own random source.
@@ -91,7 +107,15 @@ impl ExprBinding {
     pub fn forked(&self) -> Self {
         let fork = Self::new();
         *fork.names.write().unwrap_or_else(PoisonError::into_inner) = self.names();
+        *fork.facts.write().unwrap_or_else(PoisonError::into_inner) = self.current_facts();
         fork
+    }
+
+    fn current_facts(&self) -> Option<Arc<dyn RunFacts>> {
+        self.facts
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Named results defined so far, by name without `@`.
@@ -162,7 +186,10 @@ impl ExprBinding {
         clock: &dyn Clock,
     ) -> Result<Value> {
         let names = self.names();
-        let env = ClockEnv::new(clock, &self.random).with_names(&names);
+        let facts = self.current_facts();
+        let env = ClockEnv::new(clock, &self.random)
+            .with_names(&names)
+            .with_facts(facts.as_deref());
         self.evaluator.eval(expr, record, &env)
     }
 
@@ -287,6 +314,8 @@ mod tests {
             args,
         };
         assert!(is_per_record(&call("uuid", Vec::new())));
+        assert!(is_per_record(&call("elapsed", Vec::new())));
+        assert!(!is_per_record(&call("pid", Vec::new())));
         assert!(is_per_record(&call("lower", vec![field("name")])));
         assert!(!is_per_record(&call(
             "lower",
@@ -346,6 +375,28 @@ mod tests {
         assert_eq!(args.get("label"), Some(&ArgValue::Absent));
         assert!(args.is_defaulted("label"));
         assert!(args.pipeline("check").is_some());
+    }
+
+    #[test]
+    fn the_facts_of_the_program_reach_the_expressions_and_the_forks() {
+        let binding = ExprBinding::with_seed(1);
+        let clock = VirtualClock::new();
+        let expr = BoundExpr::Call {
+            function: "hostname".to_owned(),
+            args: Vec::new(),
+        };
+        let without = binding.evaluate(&expr, None, &clock).err();
+        assert_eq!(
+            without.map(|error| error.code()),
+            Some(ErrorCode::Unsupported)
+        );
+        binding.set_facts(Arc::new(nurt_types::FixedFacts::new(9, "host-9")));
+        let expected = Value::Text("host-9".to_owned());
+        assert_eq!(binding.evaluate(&expr, None, &clock).unwrap(), expected);
+        assert_eq!(
+            binding.forked().evaluate(&expr, None, &clock).unwrap(),
+            expected
+        );
     }
 
     #[test]
