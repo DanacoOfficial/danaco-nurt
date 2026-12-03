@@ -133,6 +133,10 @@ pub const GROUPS: &[(&str, &str)] = &[
         "Polecenia podstawowe dla plików, tekstu, rekordów, programów, dziennika i pomocy.",
     ),
     (
+        "directory",
+        "Active Directory i katalogi LDAP: użytkownicy, grupy, komputery i jednostki organizacyjne.",
+    ),
+    (
         "documents",
         "Dokumenty strukturalne według kluczy oraz bazy danych SQLite.",
     ),
