@@ -4,7 +4,7 @@
 //
 // Module:           nurt-shcompat
 // Responsibility:   POSIX sh and bash compatible interpreter built into Danaco Nurt.
-// Dependencies:     ansic, arith, ast, brace, dialect, error, expand, flow, glob, parser, pattern, prompt, request, state, vars
+// Dependencies:     ansic, api, arith, ast, brace, cli, dialect, error, expand, flow, glob, parser, pattern, prompt, request, runtime, state, vars
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -18,37 +18,49 @@
 //! `spec/shell-compat.md`.
 //!
 //! The crate holds the types of the interface (the [`Dialect`], the
-//! [`Request`] to run text, the [`Outcome`] of a run and the [`ParseError`])
-//! and the parser, which turns text into the syntax tree of the [`ast`]
-//! module. The expansion of words, the variables and the pattern matching are
-//! internal.
+//! [`Request`] to run text, the [`Outcome`] of a run and the [`ParseError`]),
+//! the parser, which turns text into the syntax tree of the [`ast`] module, and
+//! the functions [`execute`] and [`execute_in_process`], which run a request.
+//! The interpreter needs a Unix system; on other systems only the parser is
+//! available.
 
 #![deny(missing_docs)]
-#![forbid(unsafe_code)]
-#![allow(
-    dead_code,
-    reason = "the interpreter that uses the expansion and the variables is added by the next change"
-)]
+#![deny(unsafe_code)]
 
 mod ansic;
+mod api;
+#[cfg(unix)]
 mod arith;
 pub mod ast;
+#[cfg(unix)]
 mod brace;
+mod cli;
 mod dialect;
 mod error;
+#[cfg(unix)]
 mod expand;
+#[cfg(unix)]
 mod flow;
+#[cfg(unix)]
 mod glob;
 mod parser;
+#[cfg(unix)]
 mod pattern;
+#[cfg(unix)]
 mod prompt;
 mod request;
+#[cfg(unix)]
+mod runtime;
+#[cfg(unix)]
 mod state;
+#[cfg(unix)]
 mod vars;
 
+pub use api::{execute, execute_in_process};
+pub use cli::{CommandLine, parse_command_line};
 pub use dialect::Dialect;
 pub use error::ParseError;
-pub use parser::{Parser, parse};
+pub use parser::{Parser, parse, parse_quoted_text};
 pub use request::{Outcome, Request, ShellOptions, Source};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

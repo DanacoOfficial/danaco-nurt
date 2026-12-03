@@ -18,13 +18,15 @@ mod param;
 use builder::{Builder, Field};
 
 use crate::arith::{ArithEnv, evaluate};
-use crate::ast::{List, Word, WordPart};
+use crate::ast::{ArrayElement, List, Word, WordPart};
 use crate::brace::expand_braces;
 use crate::dialect::Dialect;
 use crate::flow::{Flow, Interrupt};
 use crate::glob::{GlobOptions, expand as glob_expand};
 use crate::state::{State, effective_uid};
 use crate::vars::Value;
+
+pub(crate) use param::quote_for_reuse;
 
 /// What the expansion needs from the shell that runs it.
 pub(crate) trait Host {
@@ -53,6 +55,14 @@ pub(crate) fn expand_word(host: &mut dyn Host, word: &Word) -> Flow<String> {
 pub(crate) fn expand_pattern(host: &mut dyn Host, word: &Word) -> Flow<String> {
     let fields = expand_to_fields(host, word, false)?;
     let texts: Vec<String> = fields.iter().map(Field::pattern).collect();
+    Ok(texts.join(" "))
+}
+
+/// Expands `word` to a regular expression: the text of quoted parts matches
+/// itself.
+pub(crate) fn expand_regex(host: &mut dyn Host, word: &Word) -> Flow<String> {
+    let fields = expand_to_fields(host, word, false)?;
+    let texts: Vec<String> = fields.iter().map(Field::regex).collect();
     Ok(texts.join(" "))
 }
 
@@ -126,10 +136,42 @@ fn expand_parts(
                 let path = host.process_substitution(*output, list)?;
                 builder.push_text(&path, true);
             }
-            WordPart::ArrayLiteral { .. } => {}
+            WordPart::ArrayLiteral {
+                name,
+                append,
+                elements,
+            } => {
+                let pairs = expand_array_elements(host, elements)?;
+                builder.push_text(&param::encode_array(name, *append, &pairs), true);
+            }
         }
     }
     Ok(())
+}
+
+/// Expands the elements of an array assignment into pairs of an optional key
+/// and a value. An element without a key goes through word splitting and
+/// pathname expansion and can give several values.
+pub(crate) fn expand_array_elements(
+    host: &mut dyn Host,
+    elements: &[ArrayElement],
+) -> Flow<Vec<(Option<String>, String)>> {
+    let mut result = Vec::new();
+    for element in elements {
+        match &element.key {
+            Some(key) => {
+                let key = expand_word(host, key)?;
+                let value = expand_word(host, &element.value)?;
+                result.push((Some(key), value));
+            }
+            None => {
+                for value in expand_argument(host, &element.value)? {
+                    result.push((None, value));
+                }
+            }
+        }
+    }
+    Ok(result)
 }
 
 fn passwd_field(matches: impl Fn(&[&str]) -> bool) -> Option<String> {
@@ -331,6 +373,7 @@ pub(crate) fn assign_scalar(
             return Ok(true);
         }
         "LINENO" => return Ok(true),
+        "OPTIND" => state.getopts_position = 0,
         _ => {}
     }
     match state.vars.set_scalar(name, value) {
@@ -401,6 +444,91 @@ pub(crate) fn assign_element(
         state.vars.set_index(name, index, value)
     };
     match result {
+        Ok(()) => Ok(true),
+        Err(message) => {
+            state.report(&message);
+            Ok(false)
+        }
+    }
+}
+
+/// Assigns a compound array value to `name`.
+///
+/// An indexed array takes the keys as arithmetic subscripts and numbers the
+/// elements without a key from the previous index. An associative array takes
+/// the elements without a key as alternating keys and values. With `append`
+/// the elements are added to the existing array.
+///
+/// Returns `Ok(false)` after printing an error when the assignment is refused.
+pub(crate) fn assign_array(
+    host: &mut dyn Host,
+    name: &str,
+    pairs: Vec<(Option<String>, String)>,
+    append: bool,
+) -> Flow<bool> {
+    let integer = host.state().vars.get(name).is_some_and(|v| v.integer);
+    let current = host
+        .state()
+        .vars
+        .get(name)
+        .and_then(|variable| variable.value.clone());
+    let assoc = matches!(current, Some(Value::Assoc(_)));
+    let mut values = Vec::with_capacity(pairs.len());
+    for (key, value) in pairs {
+        let value = if integer {
+            arithmetic(host, &value)?.to_string()
+        } else {
+            value
+        };
+        values.push((key, value));
+    }
+    let new_value = if assoc {
+        let mut entries = match current {
+            Some(Value::Assoc(existing)) if append => existing,
+            _ => Vec::new(),
+        };
+        let mut pending: Option<String> = None;
+        for (key, value) in values {
+            let (key, value) = match (key, pending.take()) {
+                (Some(key), _) => (key, value),
+                (None, Some(key)) => (key, value),
+                (None, None) => {
+                    pending = Some(value);
+                    continue;
+                }
+            };
+            match entries.iter_mut().find(|(existing, _)| *existing == key) {
+                Some(entry) => entry.1 = value,
+                None => entries.push((key, value)),
+            }
+        }
+        Value::Assoc(entries)
+    } else {
+        let mut map = match current {
+            Some(Value::Indexed(existing)) if append => existing,
+            Some(Value::Scalar(text)) if append => {
+                let mut map = std::collections::BTreeMap::new();
+                map.insert(0, text);
+                map
+            }
+            _ => std::collections::BTreeMap::new(),
+        };
+        let mut next = map.keys().next_back().map_or(0, |last| last + 1);
+        for (key, value) in values {
+            let index = match key {
+                Some(text) => match arithmetic(host, &text) {
+                    Ok(index) => index,
+                    Err(interrupt) => return Err(interrupt),
+                },
+                None => next,
+            };
+            map.insert(index, value);
+            next = index + 1;
+        }
+        Value::Indexed(map)
+    };
+    let state = host.state();
+    match state.vars.set_value(name, new_value) {
         Ok(()) => Ok(true),
         Err(message) => {
             state.report(&message);

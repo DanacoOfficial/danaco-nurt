@@ -157,6 +157,33 @@ impl Variables {
         }
     }
 
+    /// Returns a copy of the variable `name` that is visible now.
+    pub(crate) fn snapshot(&self, name: &str) -> Option<Variable> {
+        self.find(name).cloned()
+    }
+
+    /// Puts back a variable that [`Variables::snapshot`] returned; `None` unsets it.
+    pub(crate) fn restore(&mut self, name: &str, saved: Option<Variable>) {
+        let in_scope = self
+            .scopes
+            .iter()
+            .rposition(|scope| scope.contains_key(name));
+        match (saved, in_scope) {
+            (Some(variable), Some(index)) => {
+                self.scopes[index].insert(name.to_owned(), variable);
+            }
+            (Some(variable), None) => {
+                self.globals.insert(name.to_owned(), variable);
+            }
+            (None, Some(index)) => {
+                self.scopes[index].remove(name);
+            }
+            (None, None) => {
+                self.globals.remove(name);
+            }
+        }
+    }
+
     /// Stores `variable` in the global table without any check.
     pub(crate) fn insert_raw(&mut self, name: &str, variable: Variable) {
         self.globals.insert(name.to_owned(), variable);

@@ -128,6 +128,19 @@ fn strftime(format: &str, at: &Moment) -> String {
     out
 }
 
+/// Returns the number of seconds since the epoch.
+pub(crate) fn now_seconds() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(0))
+}
+
+/// Formats a time given in seconds since the epoch with `strftime`-style
+/// conversions, in UTC.
+pub(crate) fn format_seconds(format: &str, seconds: i64) -> String {
+    strftime(format, &moment(seconds))
+}
+
 fn user_name(state: &State) -> String {
     state
         .vars
