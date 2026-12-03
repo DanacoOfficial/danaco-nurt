@@ -27,6 +27,10 @@ their own version numbers, described in the specification.
   states; its lines no longer reach the parser as separate statements, which
   answered `E_SYNTAX`. An unquoted delimiter whose text expands `$` is refused
   with the advice to quote the delimiter.
+- `find … | xargs CMD` and `xargs -0 CMD` are translated to a named result and
+  a `run` with `...@name.path` without a working directory, because the paths
+  are given in full; a form without a translation names that form, and the
+  messages no longer advise `cd … &&`, which the language does not have.
 - `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
   `accept: c1` and the command-line form run it; before, the block had no
   reference and `accept` answered `E_EXPIRED_CANDIDATE`.
