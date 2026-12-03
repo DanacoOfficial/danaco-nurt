@@ -64,13 +64,73 @@ result lists the names given in `env` in `env_keys`; values
 never appear in the result or in the journal. The static check reports the
 variables of `run.env_defaults` in `env_defaults`.
 
-There is no terminal: standard input is empty (`/dev/null`, `NUL`) unless
+Without a terminal, standard input is empty (`/dev/null`, `NUL`) unless
 `stdin` gives a text, written to the program and then closed, or a path,
 opened as the input of the program. When the program closes its input before
 all of the text is written, the rest is discarded and the report notes
 `stdin_closed_early`. The program runs in its own process group (Windows: job
 object); `timeout`, `idle_timeout`, `max_cpu` and `max_memory` apply to the
 whole process tree.
+
+Terminal. `terminal: true` starts the program on a pseudoterminal (Linux and
+macOS: `posix_openpt`; Windows: ConPTY), so that the program sees a terminal
+on its standard input, output and error and on `/dev/tty`: `isatty` holds, the
+program is the leader of a session of its own and the pseudoterminal is its
+controlling terminal, so password prompts of `sudo` and `ssh`, editors, pagers
+and full-screen programs work. A pseudoterminal joins standard error to
+standard output. `terminal: false` never gives a terminal.
+
+* In an interactive session (`nurt repl`, or a command line that runs from a
+  terminal) the program receives the terminal of the user: the terminal is
+  switched to raw mode, the window size is passed on (the program receives
+  `SIGWINCH` on Unix and the size of the pseudoconsole changes on Windows),
+  `Ctrl-C` and the other control keys reach the program, and the state of the
+  terminal is restored when the program ends or stops. A full-screen program
+  that is stopped leaves the alternate screen first and gets it back on `fg`.
+  The output of the program stays on the screen; the result keeps the counters
+  and the changes of files. `Ctrl-Z` stops the program and returns to the
+  prompt; the program stays in the jobs of the session, which `fg` and `bg`
+  continue (see `nurt repl`). On Windows the console stops the program itself on
+  the key `Ctrl-Z`: it suspends every process of the job object, which
+  corresponds to the signal `SIGTSTP`; a program that reads `Ctrl-Z` as the end
+  of its input gets the end of input from `stdin`.
+* Outside a terminal (the protocol servers, a script, a command line whose
+  input or output is not a terminal) the pseudoterminal is captured: the
+  output is read as the output of the program, the size is 50 rows by 200
+  columns, `TERM` is `dumb` unless `env` gives it, the input is not echoed,
+  and `stdin` is written to the program and then followed by the end of input.
+  Programs that insist on a terminal, such as those that ask for confirmation
+  on `/dev/tty`, run this way. A control sequence in the output is removed as
+  for every run.
+
+`answers` gives the replies of a captured run: a list of `{prompt: /regex/,
+text: "reply"}`. Each reply is written, followed by a line end, when the output
+after the previous reply matches its `prompt`, so that `answers: [{prompt:
+/Password: ?$/, text: "…"}]` replies to a password prompt. A program that stops
+writing in the middle of a line that ends like a question (`:`, `?`, `>`, `]`,
+`)`) and uses no processor time for a second, while no answer matches, is
+ending the run: the call fails with `E_INTERACTIVE`, which names the question
+and gives the call with an `answers` entry for it.
+
+Without `terminal` the console decides from the command line. A program of the
+list of interactive programs (editors such as `vim` and `nano`, pagers such as
+`less` and `man`, `top` and `htop`, `ssh` without a command, `git commit`
+without a message, `git rebase -i`, `git add -p`, interpreters and database
+clients without a script or a statement) gets the terminal of the user in an
+interactive session; so does `sudo` when it may ask for a password. Where there
+is no terminal to give, the call fails before the program starts with
+`E_INTERACTIVE`: the message names the form that works without a terminal (for
+an editor the commands `edit`, `replace` and `write`, for `top` the form `top
+-b -n 1` or the command `processes`, for `ssh` a command after the host, for
+`git commit` the option `-m`) and `fix` is the call with `terminal: true`.
+Pagers, `sudo` and the clients of containers run without a terminal as before.
+A program that has its input (`stdin`) or its command given (`python -c`,
+`mysql -e`) is not interactive. `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `EDITOR`
+or `VISUAL` in `env` lets `git` run without a terminal.
+
+A run with a terminal for the user has no `wait` and no `idle_timeout`: the
+user sees the program. `track_changes`, `watch`, `timeout` and the journal
+work as for a run without a terminal.
 
 Output processing. The full output is kept in spool files; the parameters
 below shape only the response, which is short by default. Each line is
@@ -253,6 +313,25 @@ the identifier, the beginning and the end of the output so far within the
 budget of the run (`head`, `tail`, `max_bytes`) and the files of the full
 output (`output_file`, or `stdout_file` and `stderr_file`).
 
+Priority and limits of the program. `priority` is `low`, `normal`, `high` or a
+niceness from -20 to 19, as `nice -n` gives it (`low` is 10 and `high` is -5 on
+Unix systems; Windows maps the value to the nearest priority class). A niceness
+below the current one needs the privilege and falls back to the inherited
+priority without it. `io_priority` (`idle`, `low`, `normal`, `high`) is the
+priority of the disk input and output, `ionice`; Linux only. `max_open_files`
+(`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`),
+`max_stack` (`ulimit -s`) and `core_dump: false` (`ulimit -c 0`) set the limits
+of the system on the program, together with `max_cpu` (`ulimit -t`) and
+`max_memory` (`ulimit -v`); on Windows only `max_processes`, `max_cpu` and
+`max_memory` exist, through the job object, and the others fail with
+`E_OS_ONLY`. `umask` is the file mode creation mask in octal digits, written
+`umask: "022"`; it exists on Unix systems only, because Windows creates files
+with the default access control list of their directory (set it with
+`attributes acl:`). The limits apply to the program and to everything it
+starts, as they would after `ulimit` in the shell that starts it. The session
+can keep the same values for every program (see `session`); the parameters of
+the call have precedence. `limits` lists what a program inherits.
+
 The session of the call can set the directory, variables and virtual
 environment of every `run` (see `session`): the order of precedence of the
 working directory is `cwd`, the call parameter `base`, the `base` of the
@@ -404,6 +483,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
 | `stdin` | `text \| path` | none | Text or file given on standard input; the input is empty otherwise. |
+| `terminal` | `bool` | decided from the command line | Run the program on a pseudoterminal: the terminal of the user in an interactive session, otherwise a captured one. |
+| `answers` | `list<map<any>>` | none | Answers to the questions of a program on a captured terminal: a list of `{prompt: /regex/, text: "answer"}`; a question no answer matches ends the run with `E_INTERACTIVE`. |
 | `timeout` | `duration` | `0s` | Time limit of the program; 0s is no limit. |
 | `idle_timeout` | `duration` | `60s` | Time limit without output. |
 | `wait` | `duration \| enum(forever)` | `3s` | Time to wait for the program before it continues as a job; forever waits until timeout. |
@@ -422,7 +503,14 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |
-| `priority` | `enum(low\|normal\|high)` | `normal` | Scheduling priority. |
+| `priority` | `enum(low\|normal\|high) \| int` | `normal` | Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it; a negative niceness needs the privilege. |
+| `io_priority` | `enum(idle\|low\|normal\|high)` | none | Priority of the disk input and output of the program (ionice); Linux only. |
+| `umask` | `text \| int` | none | File mode creation mask of the program in octal digits, 022 or "022"; Unix only. |
+| `max_open_files` | `int` | none | Limit of open files of the program (ulimit -n); Unix only. |
+| `max_processes` | `int` | none | Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows. |
+| `max_file_size` | `size` | none | Limit of the size of a file the program writes (ulimit -f); Unix only. |
+| `max_stack` | `size` | none | Limit of the stack of the program (ulimit -s); Unix only. |
+| `core_dump` | `bool` | none | false forbids core files (ulimit -c 0). |
 | `label` | `text` | none | Short name of the job. |
 | `description` | `text` | none | Description of the job. |
 | `progress` | `regex` | none | Pattern of output lines that report progress. |
@@ -516,6 +604,19 @@ Start a build in the background with a label:
 
 ```nurt example
 run ["npm", "run", "build"] cwd: "/home/user/app" background: true label: "build"
+```
+
+Open an editor on the terminal of the user in a session (`terminal` is the
+default for `vim`, so it can be left out):
+
+```nurt example
+run ["vim", "notes.txt"] cwd: "/home/user/app" terminal: true
+```
+
+Run an installer that asks a question, outside a terminal, and reply to it:
+
+```nurt example
+run ["./install.sh"] cwd: "/home/user/app" terminal: true answers: [{prompt: /Continue\?/, text: "y"}]
 ```
 
 Format the Go files found in a project, 20 files per process, two processes
@@ -623,6 +724,8 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_TYPE` | `command` mixes texts and lists, or a record of the input has no `text` or `path` and more than one field. | Give a list of texts for one program or a list of lists for a pipe; select the field to write. |
 | `E_INVALID_VALUE` | `wait`, `background`, `retry`, `batch`, `shell`, `parallel` or `bail` is given for a pipe or a run with a redirection, or `mode` is unknown. | Remove the parameter. |
 | `E_EXISTS` | `mode: create` and a file of `stdout`, `stderr` or `tee` exists. | Use `mode: overwrite` or `mode: append`. |
+| `E_INTERACTIVE` | A known interactive program was started where there is no terminal to give, or a program on a captured terminal asked a question that no `answers` entry matches; the details name the `prompt`. | Use the form that needs no terminal, or run the `fix`: `terminal: true` with an `answers` entry. |
+| `E_INVALID_VALUE` | `terminal: true` is used with input records, or a `prompt` of `answers` is not a regular expression. | Remove `terminal`, or write a valid expression. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |

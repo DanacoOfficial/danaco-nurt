@@ -24,6 +24,7 @@
 mod params;
 mod pipe;
 mod record;
+mod replace;
 mod retry;
 mod substitution;
 #[cfg(test)]
@@ -48,10 +49,11 @@ use crate::classify::EffectClassifier;
 use crate::continuation;
 use crate::iface::{
     OutputView, Priority, ProcessLimits, RunHost, RunKind, RunRequest, RunResult, RunWait,
-    ShowMode, StdinSource, TrackMode, TrackSpec,
+    ShowMode, StdinSource, TerminalUse, TrackMode, TrackSpec,
 };
 use crate::jobs::{exec_record, external_effect};
 use crate::spawn::{self, ChildEnv, InheritEnv, Platform, batch};
+use crate::terminal;
 
 use self::params::{Settings, Shell};
 pub(crate) use self::record::limit_error;
@@ -59,7 +61,9 @@ use self::record::{BatchRun, LaunchInfo};
 
 /// Stages of the run group implemented here.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
-    vec![Arc::new(RunStage::default())]
+    let mut stages: Vec<Arc<dyn StageImpl>> = vec![Arc::new(RunStage::default())];
+    stages.extend(replace::stages());
+    stages
 }
 
 /// The `run` command.
@@ -167,6 +171,13 @@ impl EffectStage for RunStage {
             )
             .with_fix("remove `retry`, or give the command without input records"));
         }
+        if batched && settings.terminal == Some(true) {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`terminal: true` gives one program a terminal; a run over input records cannot have one",
+            )
+            .with_fix("remove `terminal`, or give the command without input records"));
+        }
         if batched && settings.shell != params::Shell::None {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
@@ -197,6 +208,7 @@ impl EffectStage for RunStage {
                 &settings,
                 &env,
                 &classifier,
+                batched,
                 index,
                 command,
                 batch_args,
@@ -210,6 +222,9 @@ impl EffectStage for RunStage {
             )
             .with_fix("remove `as_file`, or give the command without input records"));
         }
+        let attached = launches
+            .iter()
+            .any(|launch| launch.request.spawn.terminal == TerminalUse::Attach);
         let mut plan = EffectPlan::new();
         plan.preview = launches
             .iter()
@@ -220,7 +235,7 @@ impl EffectStage for RunStage {
             command,
             launches,
             batched,
-            wait: settings.wait,
+            wait: if attached { None } else { settings.wait },
             parallel: settings.parallel,
             bail: settings.bail,
             retry: settings.retry.clone(),
@@ -392,16 +407,50 @@ impl LaunchEnv {
     }
 }
 
+/// Whether the environment of the program names an editor, so that a program
+/// that starts one needs no terminal.
+fn names_an_editor(env: &[(OsString, OsString)]) -> bool {
+    const EDITORS: [&str; 4] = ["GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "EDITOR", "VISUAL"];
+    env.iter().any(|(name, value)| {
+        !value.is_empty()
+            && name.to_str().is_some_and(|name| {
+                EDITORS
+                    .iter()
+                    .any(|editor| name.eq_ignore_ascii_case(editor))
+            })
+    })
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the plan of one process takes the whole context of the stage"
+)]
 fn plan_launch(
     ctx: &ExecCtx,
     settings: &Settings,
     env: &LaunchEnv,
     classifier: &EffectClassifier,
+    batched: bool,
     index: usize,
     command: Vec<String>,
     batch_args: Vec<String>,
 ) -> Result<PlannedLaunch> {
     let launch = spawn::prepare_launch(&command, &settings.cwd, &env.child)?;
+    let terminal = terminal::decide(
+        &command,
+        terminal::Offer {
+            requested: settings.terminal,
+            has_answers: !settings.answers.is_empty(),
+            interactive_session: !batched && terminal::session_is_interactive(),
+            editor_in_environment: names_an_editor(&env.shared),
+            stdin: &settings.stdin,
+        },
+    )?;
+    let mut limits = settings.limits.clone();
+    if terminal == TerminalUse::Attach {
+        // The user sees the program; silence is not a stall.
+        limits.idle_timeout = None;
+    }
     let info = LaunchInfo {
         command: command.clone(),
         program: launch.program.clone(),
@@ -417,8 +466,10 @@ fn plan_launch(
         &settings.cwd,
         Arc::clone(&env.shared),
         settings.stdin.clone(),
-        settings.merge_stderr,
-        settings.limits.clone(),
+        settings.merge_stderr || terminal != TerminalUse::None,
+        limits,
+        terminal,
+        settings.answers.clone(),
     );
     spawn.descriptors.clone_from(&settings.descriptors);
     let request = RunRequest {
@@ -747,13 +798,22 @@ pub(crate) fn run_tool(
         max_cpu: None,
         max_memory: None,
         priority: Priority::Normal,
+        rlimits: Default::default(),
     };
     let external_effect = effects_of(&effect_classifier(ctx)?, &run.command);
     let request = RunRequest {
         program: launch.program.clone(),
         env_keys: run.env.iter().map(|var| var.name.clone()).collect(),
         command: run.command,
-        spawn: launch.request(&run.cwd, shared, StdinSource::Null, false, limits),
+        spawn: launch.request(
+            &run.cwd,
+            shared,
+            StdinSource::Null,
+            false,
+            limits,
+            TerminalUse::None,
+            Vec::new(),
+        ),
         track: TrackSpec {
             mode: params::track_mode(config.run.track_changes),
             watch: run.watch,

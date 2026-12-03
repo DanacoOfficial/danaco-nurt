@@ -18,7 +18,7 @@ power.shutdown [name: value]...
 
 ## Opis {#description}
 
-`power.shutdown` wyłącza system za pomocą `shutdown`. Bez `at` i `delay` operacja jest wykonywana natychmiast i jest nieodwracalna; raport informuje o tym przed zmianą. Z `at` (chwila czasu, przeliczana na opóźnienie według zegara silnika) lub `delay` (zaokrąglane w górę do pełnych minut w systemach Linux i macOS) operacja jest planowana, a `power.cancel` ją cofa. Drugi harmonogram, gdy jeden już istnieje, kończy się w systemie Linux błędem `E_IN_USE`. `message` jest wyświetlany zalogowanym użytkownikom.
+`power.shutdown` wyłącza system przez `PowerOff` i `ScheduleShutdown` usługi systemd-logind na magistrali systemowej w systemie Linux (`shutdown -P`, gdy magistrala nie odpowiada, z notą `native_fallback`) oraz za pomocą `shutdown` w pozostałych systemach. Bez `at` i `delay` operacja jest wykonywana natychmiast i jest nieodwracalna; raport informuje o tym przed zmianą. Z `at` (chwila czasu, przeliczana na opóźnienie według zegara silnika) lub `delay` (zaokrąglane w górę do pełnych minut w systemach Linux i macOS) operacja jest planowana, a `power.cancel` ją cofa. Drugi harmonogram, gdy jeden już istnieje, kończy się w systemie Linux błędem `E_IN_USE`. `message` jest wyświetlany zalogowanym użytkownikom.
 
 Uprawnienia: polecenie przyjmuje `privilege`; wpisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
@@ -47,7 +47,7 @@ Cofnięcie (`undo`) zaplanowanej operacji uruchamia `power.cancel`; operacji nat
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `system_program` |
 | Warunki odwracalności | Zaplanowane wyłączenie jest cofane przez power.cancel; wyłączenie bez at lub delay jest wykonywane natychmiast i jest nieodwracalne. |
-| External use | `system_program`: `shutdown`; System jest wyłączany programem shutdown. |
+| External use | `system_program`: `shutdown`; W systemie Linux system jest wyłączany przez systemd-logind na magistrali systemowej, z programem shutdown jako ścieżką zapasową; macOS i Windows używają shutdown. |
 
 ## Przykłady {#examples}
 

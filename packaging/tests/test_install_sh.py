@@ -162,7 +162,14 @@ class ShellcheckTest(unittest.TestCase):
         program = shutil.which("shellcheck")
         if program is None:
             self.skipTest("shellcheck is not installed")
-        for script in (SCRIPT, support.PACKAGING / "deb" / "build-deb.sh", support.PACKAGING / "tests" / "container-install.sh"):
+        for script in (
+            SCRIPT,
+            support.PACKAGING / "deb" / "build-deb.sh",
+            support.PACKAGING / "deb" / "postinst",
+            support.PACKAGING / "deb" / "postrm",
+            support.PACKAGING / "tests" / "container-install.sh",
+            support.PACKAGING / "tests" / "login-shell-scenarios.sh",
+        ):
             result = subprocess.run([program, "-s", "sh", str(script)], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout)
 

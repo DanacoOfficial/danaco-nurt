@@ -1,0 +1,13 @@
+{
+  "id": "text-01-count-todo",
+  "category": "text",
+  "description": "Count the lines that contain the word TODO in the Python files of a source directory.",
+  "expected": "A single number.",
+  "bash": [
+    "grep -rn TODO --include='*.py' /home/user/app/src | wc -l"
+  ],
+  "nurt": [
+    "search /TODO/ \"/home/user/app/src\" glob: \"**/*.py\" |> count"
+  ],
+  "source": "handwritten"
+}
