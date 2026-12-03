@@ -994,6 +994,61 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     }
 }
 
+/// First line of the text of a result.
+#[cfg(unix)]
+fn task_first_line(text: &str) -> String {
+    text.lines().next().unwrap_or_default().to_owned()
+}
+
+/// The previews of the undo of the task and of the session list the files
+/// that return and change nothing.
+#[cfg(unix)]
+fn assert_task_previews(preview: &str, whole: &str, work: &std::path::Path) {
+    let line = task_first_line(preview);
+    assert!(line.starts_with("DECISION undo \u{b7} 1 file"), "{preview}");
+    assert!(line.ends_with("next: preview: false"), "{preview}");
+    assert!(preview.contains("q2.txt"), "{preview}");
+    assert!(work.join("q2.txt").exists());
+    assert!(
+        task_first_line(whole).starts_with("DECISION undo \u{b7} 2 files"),
+        "{whole}"
+    );
+    assert!(
+        whole.contains("q1.txt") && whole.contains("q2.txt"),
+        "{whole}"
+    );
+}
+
+/// The changes of the session are counted in the first line and listed
+/// without the hashes of the contents.
+#[cfg(unix)]
+fn assert_task_changes(changes: &str) {
+    let line = task_first_line(changes);
+    assert!(
+        line.starts_with(
+            "OK session.changes \u{b7} 2 files \u{b7} 2 created \u{b7} +2 \u{2212}0 \u{b7} ops "
+        ),
+        "{changes}"
+    );
+    assert!(!changes.contains("effect("), "{changes}");
+    assert!(!changes.contains("sha256:"), "{changes}");
+    assert!(
+        changes.contains("q1.txt") && changes.contains("q2.txt"),
+        "{changes}"
+    );
+}
+
+/// The undo of the task names its entry and the call that brings it back,
+/// and leaves the file written before the mark.
+#[cfg(unix)]
+fn assert_task_undone(undone: &str, work: &std::path::Path) {
+    let line = task_first_line(undone);
+    assert!(line.starts_with("OK undo \u{b7} 1 file"), "{undone}");
+    assert!(line.contains(" \u{b7} redo "), "{undone}");
+    assert!(!work.join("q2.txt").exists(), "{undone}");
+    assert!(work.join("q1.txt").exists(), "{undone}");
+}
+
 /// A task of a session: a mark names its start, the preview of the undo lists
 /// the files that return, the changes of the session are one short table and
 /// the undo says how to bring the task back.
@@ -1031,10 +1086,8 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
         );
         stdout(&output)
     };
-    let first_line = |text: &str| text.lines().next().unwrap_or_default().to_owned();
-
     run("write \"q1.txt\" \"one\"");
-    let marked = first_line(&run("session.mark \"m\""));
+    let marked = task_first_line(&run("session.mark \"m\""));
     assert!(
         marked.starts_with("OK session.mark \u{b7} m \u{b7} after op "),
         "{marked}"
@@ -1044,45 +1097,15 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
 
     // The preview lists what the undo does and changes nothing.
     let preview = run("undo since: \"m\" preview: true");
-    let line = first_line(&preview);
-    assert!(line.starts_with("DECISION undo \u{b7} 1 file"), "{preview}");
-    assert!(line.ends_with("next: preview: false"), "{preview}");
-    assert!(preview.contains("q2.txt"), "{preview}");
-    assert!(work.path().join("q2.txt").exists());
     let whole = run("undo session: true preview: true");
-    assert!(
-        first_line(&whole).starts_with("DECISION undo \u{b7} 2 files"),
-        "{whole}"
-    );
-    assert!(
-        whole.contains("q1.txt") && whole.contains("q2.txt"),
-        "{whole}"
-    );
+    assert_task_previews(&preview, &whole, work.path());
 
     // The changes of the session are counted in the first line and listed
     // without the hashes of the contents.
-    let changes = run("session.changes");
-    let line = first_line(&changes);
-    assert!(
-        line.starts_with(
-            "OK session.changes \u{b7} 2 files \u{b7} 2 created \u{b7} +2 \u{2212}0 \u{b7} ops "
-        ),
-        "{changes}"
-    );
-    assert!(!changes.contains("effect("), "{changes}");
-    assert!(!changes.contains("sha256:"), "{changes}");
-    assert!(
-        changes.contains("q1.txt") && changes.contains("q2.txt"),
-        "{changes}"
-    );
+    assert_task_changes(&run("session.changes"));
 
     // The undo of the task names its entry and the call that brings it back.
-    let undone = run("undo since: \"m\"");
-    let line = first_line(&undone);
-    assert!(line.starts_with("OK undo \u{b7} 1 file"), "{undone}");
-    assert!(line.contains(" \u{b7} redo "), "{undone}");
-    assert!(!work.path().join("q2.txt").exists(), "{undone}");
-    assert!(work.path().join("q1.txt").exists(), "{undone}");
+    assert_task_undone(&run("undo since: \"m\""), work.path());
     if let Some(user_home) = std::env::var_os("HOME") {
         let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
     }
