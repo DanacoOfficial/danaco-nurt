@@ -169,6 +169,7 @@ pub(super) fn plan(
         settings,
         &env,
         &classifier,
+        false,
         0,
         request.command.clone(),
         Vec::new(),

@@ -61,6 +61,12 @@ Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
 
+`Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, nie ma tłumaczenia tekstowego; zapisz `processes pid: N |> renice low`. `[Environment]::Exit(N)` kończy proces konsoli, co nie jest poleceniem, i nie ma tłumaczenia; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
+
+## Zadania i programy na terminalu {#jobs-and-programs-on-a-terminal}
+
+`Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` i `Remove-Job` stają się `jobs`, `jobs id: "jN" wait: 1h` (z `-Timeout` podany czas), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` i `jobs id: "jN" |> remove`; numer z `-Id N` jest identyfikatorem `jN`. `Start-Job -FilePath P -ArgumentList A` staje się `run ["P", "A"] background: true`; blok skryptu (`Start-Job { … }`) nie ma tłumaczenia, zapisz sam program jako `run [...] background: true`. Program, który wymaga terminala (`vim`, `less`, `ssh`, `python`), jest `run`, który w sesji interaktywnej otrzymuje terminal użytkownika, a poza nią kończy się błędem `E_INTERACTIVE`; `terminal: true` i `answers:` uruchamiają go na przechwyconym terminalu. Klawisz `Ctrl-Z` sesji wstrzymuje w systemie Windows procesy programu tak, jak `SIGTSTP` w systemach Unix, a `fg` i `bg` sesji go kontynuują.
+
 ## Podwyższanie uprawnień {#elevation}
 
 `Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie wchodzi w skład wydania 0.1.3, więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
@@ -82,6 +88,43 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` wewnątrz pętli |
 | `A; B; C` ze zmianami, które muszą się powieść albo zawieść razem | `steps { A  B  C }` |
+
+## Zmienne i wyrażenia {#variables-and-expressions}
+
+`$name = value` staje się `let name = evaluate value`, a późniejsze `$name` staje się `@name`. Wyrażenie po prawej stronie jest tłumaczone według kolejności działań PowerShell, a nie kolejności zapisu: `$i = $i + 1` staje się `let i = evaluate @i + 1`, a `$x = 1 + 2 * 3` zachowuje iloczyn jako pierwszy.
+
+| PowerShell | Nurt |
+|---|---|
+| `+ - * /`, `%` | `+ - * /`, `mod(a, b)` |
+| `-eq -ne -lt -le -gt -ge`, `-and -or` | `== != < <= > >=`, `and or` |
+| `-band -bor -bxor -shl -shr` | `bit_and bit_or bit_xor shift_left shift_right` |
+| `-match 're'`, `-notmatch` | `~ /re/i`, `!~ /re/i` (PowerShell nie rozróżnia wielkości liter) |
+| `-contains`, `-in` | `in` (lista jest po prawej stronie) |
+| `"$dir/app"` | `"{@dir}/app"` |
+| `'{0}/{1}' -f $a, $b` | `"{@a}/{@b}"`; pozostałe miejsca zostają wywołaniem `format` |
+| `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
+| `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
+| `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
+| `.Substring(a, b)`, `.Replace(a, b)`, `.IndexOf(x)` | `substring(@s, a, b)`, `replace_text(@s, a, b)`, `index_of(@s, x)` |
+| `.StartsWith(x)`, `.EndsWith(x)`, `.Contains(x)` | `starts_with(@s, x)`, `ends_with(@s, x)`, `contains(@s, x)` |
+| `.PadLeft(w, c)`, `.PadRight(w, c)`, `.Split(c)`, `.ToString()` | `pad_left(@s, w, c)`, `pad_right(@s, w, c)`, `split(@s, c)`, `to_text(@s)` |
+| `[math]::Pow`, `Abs`, `Min`, `Max`, `Round` | `pow`, `abs`, `min`, `max`, `round` |
+| `[string]::Join(sep, list)`, `[regex]::Escape(x)` | `join(list, sep)`, `regex_escape(x)` |
+| `1..10` | `1..10` |
+
+`$env:X = 'v'` to `session env: {"X": "v"}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. `$env:X = $null` i `Remove-Item Env:X` dają `null` i usuwają zmienną. Trwałe zmienne konta lub maszyny (`setx`, `[Environment]::SetEnvironmentVariable`) nie są tłumaczone; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/X"`.
+
+W wyrażeniu `$env:X` to `env("X")`, `$env:COMPUTERNAME` i `[Environment]::MachineName` to `hostname()`, `$PID` i `[Environment]::ProcessId` to `pid()`, a `[Environment]::GetEnvironmentVariable('X')` to `env("X")`. `$LASTEXITCODE` jest nazwą `exit_code`, którą czyta warunek.
+
+`$_` i zmienne innych zakresów nie są wartościami wyrażenia. `$x`, którego nie definiuje żadne wcześniejsze przypisanie, zachowuje swój błąd. Metoda lub typ bez funkcji (`[math]::Sqrt`, `.TrimStart()`) jest odrzucany z nazwą składowej.
+
+```nurt example
+let dir = "/home/user/app"
+let log = "{@dir}/build.log"
+let i = 0
+let i = @i + 1
+let words = evaluate split("a,b,c", ",")
+```
 
 ## Parametry skryptu {#script-parameters}
 
@@ -122,6 +165,18 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 ## Co jest odrzucane {#what-is-rejected}
 
 `Invoke-Expression` jest odrzucane: Nurt nie ma `eval`. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
+
+## Konfiguracja powłoki {#configuring-the-shell}
+
+Instrukcje profilu (`$PROFILE`), które konfigurują PowerShell, mają odpowiednie słowo powłoki `nurt`. W sesji albo w `init.nurt` są tłumaczone, gdy są zapisane w notacji PowerShell, a `source` pliku z rozszerzeniem `.ps1` tłumaczy profil instrukcja po instrukcji, zachowuje blok `function prompt { … }` w całości i podaje liczbę instrukcji, których nie udało się przetłumaczyć. Zob. [interactive-shell](interactive-shell.md).
+
+| PowerShell | Nurt |
+|---|---|
+| `Set-Alias ll Get-ChildItem`, `New-Alias -Name ll -Value Get-ChildItem`, `sal ll Get-ChildItem` | `alias ll = "Get-ChildItem"`; alias jest rozwijany w pierwszym słowie etapu, a wiersz jest następnie poprawiany jak każdy wiersz PowerShell |
+| `Set-PSReadLineOption -EditMode Vi`, `-EditMode Emacs`, `-EditMode Windows` | `edit_mode vi`, `edit_mode emacs`, `edit_mode emacs` |
+| `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; procedura z `-ScriptBlock` nie jest tłumaczona |
+| `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` i `` `n `` są tłumaczone, znak zachęty uruchamiający inne polecenia nie jest |
+| `pwsh -Command "LINE"` | `nurt -c "LINE"`; wiersz jest tłumaczony jak każdy wiersz PowerShell |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -187,12 +187,12 @@ systemach Linux i macOS kończy się błędem `E_OS_ONLY`.
 | `firewall.allow` | [X] | te same programy zmieniają reguły |
 | `firewall.deny` | [X] | te same programy zmieniają reguły |
 | `firewall.remove` | [X] | te same programy zmieniają reguły |
-| `network.route_add` | [X] | `ip`, `route` lub PowerShell |
-| `network.route_remove` | [X] | `ip`, `route` lub PowerShell |
-| `network.dns_set` | [X] | `resolvectl`, `networksetup` lub PowerShell; `/etc/resolv.conf` jest zapisywany bez programu |
-| `clock.timezone_set` | [X] | `timedatectl`, `systemsetup` lub `tzutil` |
-| `clock.set` | [X] | `date` lub PowerShell |
-| `clock.ntp` | [X] | `timedatectl`, `systemsetup` lub PowerShell |
+| `network.route_add` | [X] | Linux: tylko gdy netlink jest niedostępny, wtedy `ip`; macOS `route`; Windows PowerShell |
+| `network.route_remove` | [X] | Linux: tylko gdy netlink jest niedostępny, wtedy `ip`; macOS `route`; Windows PowerShell |
+| `network.dns_set` | [X] | Linux: tylko gdy systemd-resolved nie odpowiada na magistrali systemowej, wtedy `resolvectl`; macOS `networksetup`; Windows PowerShell; `/etc/resolv.conf` jest zapisywany bez programu |
+| `clock.timezone_set` | [X] | Linux: tylko gdy systemd-timedated nie odpowiada, wtedy `timedatectl`; macOS `systemsetup`; Windows `tzutil` |
+| `clock.set` | [X] | Linux: tylko gdy `clock_settime(2)` jest niedostępne, wtedy `date`; macOS `date`; Windows PowerShell |
+| `clock.ntp` | [X] | Linux: tylko gdy systemd-timedated nie odpowiada, wtedy `timedatectl`; macOS `systemsetup`; Windows PowerShell |
 | `accounts.create` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 | `accounts.modify` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 | `accounts.remove` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
@@ -201,27 +201,34 @@ systemach Linux i macOS kończy się błędem `E_OS_ONLY`.
 | `groups.remove` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 | `groups.add_member` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 | `groups.remove_member` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `mount` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `unmount` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `sysctl.set` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `modules.load` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `modules.unload` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `power.restart` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `power.shutdown` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
-| `power.cancel` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
+| `mount` | [X] | Linux: tylko dla montowania, które wymaga programu pomocniczego montowania, urządzenia pętlowego, opcji propagacji albo wykrycia typu, oraz gdy `mount(2)` jest niedostępne, wtedy `mount`; macOS `mount`; Windows `mountvol` |
+| `unmount` | [X] | Linux: tylko gdy `umount2(2)` jest niedostępne, wtedy `umount`; macOS `umount`; Windows `mountvol` |
+| `sysctl.set` | [X] | Linux: tylko gdy `/proc/sys` jest niedostępny, wtedy `sysctl`; macOS `sysctl` |
+| `modules.load` | [X] | Linux: tylko dla modułu wymienionego w konfiguracji `modprobe`, aliasu i systemu bez `modules.dep`, wtedy `modprobe` i `lsmod` |
+| `modules.unload` | [X] | Linux: tylko dla modułu wymienionego w konfiguracji `modprobe` i systemu bez `modules.dep`, wtedy `modprobe -r` i `lsmod` |
+| `power.restart` | [X] | Linux: tylko gdy systemd-logind nie odpowiada na magistrali systemowej, wtedy `shutdown`; macOS i Windows `shutdown` |
+| `power.shutdown` | [X] | Linux: tylko gdy systemd-logind nie odpowiada na magistrali systemowej, wtedy `shutdown`; macOS i Windows `shutdown` |
+| `power.cancel` | [X] | Linux: tylko gdy systemd-logind nie odpowiada na magistrali systemowej, wtedy `shutdown -c`; macOS `pkill`; Windows `shutdown /a` |
 | `disks.partition` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 | `disks.format` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 
 Znacznik [X] wskazuje składnik systemu operacyjnego, który polecenie uruchamia
-jako program. Polecenia dla kont, grup, montowań, parametrów jądra, zasilania i
-dysków uruchamiają programy systemu operacyjnego w każdym systemie; strona
-każdego polecenia je wymienia. System macOS nie udostępnia publicznego
-interfejsu dla tych operacji, więc `launchctl` jest jedynym składnikiem
-systemu operacyjnego, który polecenia tej grupy uruchamiają. Uruchamiają go
-przez interfejs procesów i zgłaszają w sprawdzeniu programu. Linux i Windows
-używają interfejsów systemowych i nie uruchamiają żadnego programu. Gdy
-`launchctl` jest niedostępny w systemie macOS, polecenie kończy się błędem
-`E_EXTERNAL_MISSING`.
+jako program. Polecenia dla kont, grup i dysków uruchamiają programy systemu
+operacyjnego w każdym systemie (`useradd`, `usermod`, `userdel`, `groupadd`,
+`groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`); strona każdego
+polecenia je wymienia. Polecenia dla montowań, parametrów jądra, modułów
+jądra, tras, DNS, zegara i zasilania używają w systemie Linux wywołań
+systemowych, netlink i D-Bus, a program uruchamiają tylko jako ścieżkę
+zapasową, którą wymienia tabela. Polecenie, które uruchomiło program systemu
+zamiast interfejsu natywnego, zgłasza notę `native_fallback` ze szczegółem
+`fallback: program`. Program, który nie jest zainstalowany, kończy polecenie
+błędem `E_EXTERNAL_MISSING`, a `fix` wskazuje pakiet dystrybucji, który go
+zawiera. System macOS nie udostępnia publicznego interfejsu dla poleceń usług,
+więc `launchctl` jest jedynym składnikiem systemu operacyjnego, który te
+polecenia uruchamiają; uruchamiają go przez interfejs procesów i zgłaszają w
+sprawdzeniu programu. Windows używa interfejsów systemowych dla usług i nie
+uruchamia dla nich żadnego programu. Gdy `launchctl` jest niedostępny w systemie
+macOS, polecenie kończy się błędem `E_EXTERNAL_MISSING`.
 
 ## Przykłady {#examples}
 

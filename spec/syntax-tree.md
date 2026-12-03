@@ -181,8 +181,12 @@ Rules of the surface tree:
 6. An identifier directly followed by `:` always starts a named argument, even
    when it is an operator word (`replace "a" "b" in: ["/srv/a.txt"]`).
 7. The binary operators, in increasing binding strength: `or`; `and`; `not`
-   (unary); `== != < <= > >= ~ !~ in` (non-associative); `+ -`; `* /`;
-   unary `-`; field access `.` and calls.
+   (unary); `== != < <= > >= ~ !~ in` (non-associative); `+ -`; `* / %`;
+   `**` (right associative); unary `-`; field access `.` and calls. `%` and
+   `**` have no node: `a % b` is a `call` of `mod` and `a ** b` is a `call` of
+   `pow`. A `let` whose value is an expression is the `let` of a pipeline of
+   the one stage `evaluate`, and `name += expression` is the `let` of `name`
+   with the value `@name + expression`.
 8. Syntax variant B produces the same surface tree as variant A. Variant C
    writes every argument by name, and the parser keeps the names because it
    does not read the catalog; the surface tree of a variant C program

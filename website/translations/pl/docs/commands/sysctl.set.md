@@ -18,7 +18,7 @@ sysctl.set <key> <value> [name: value]...
 
 ## Opis {#description}
 
-`sysctl.set` ustawia parametr jądra za pomocą `sysctl -w` w systemach Linux i macOS. Bieżąca wartość jest odczytywana za pomocą `sysctl -n` i zapisywana; parametr, który już ma tę wartość, jest `unchanged`. Przy `persistent: true` w systemie Linux wiersz `key = value` jest zapisywany do `/etc/sysctl.d/90-nurt.conf` przez dziennik.
+`sysctl.set` ustawia parametr jądra: w systemie Linux przez plik parametru w `/proc/sys`, a za pomocą `sysctl -w` w systemie macOS oraz gdy `/proc/sys` jest niedostępny (raport zawiera wtedy notę `native_fallback` z `fallback: program`). Bieżąca wartość jest odczytywana tą samą drogą (`sysctl -n` na ścieżce zapasowej) i zapisywana; parametr, który już ma tę wartość, jest `unchanged`. Przy `persistent: true` w systemie Linux wiersz `key = value` jest zapisywany do `/etc/sysctl.d/90-nurt.conf` przez dziennik.
 
 Uprawnienia: polecenie przyjmuje `privilege`; zapisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który zawodzi z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
@@ -48,7 +48,7 @@ Uprawnienia: polecenie przyjmuje `privilege`; zapisz `privilege: elevated`, gdy 
 | Implementacja | `system_program` |
 | Warunki odwracalności | Cofnięcie ustawia zapisaną wartość; plik jest przywracany przez dziennik. |
 | Systemy operacyjne | `linux`, `macos` |
-| External use | `system_program`: `sysctl`; parametry są odczytywane i ustawiane za pomocą sysctl. |
+| External use | `system_program`: `sysctl`; W systemie Linux parametry są odczytywane i ustawiane przez pliki w /proc/sys, z programem sysctl jako ścieżką zapasową; macOS używa sysctl. |
 
 ## Przykłady {#examples}
 

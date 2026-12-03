@@ -1,0 +1,13 @@
+{
+  "id": "files-c01-extract-an-archive",
+  "category": "files",
+  "description": "Extract an archive. Extract a compressed tar archive into a directory.",
+  "expected": "/home/user/data",
+  "bash": [
+    "tar -xzf /home/user/dl/data.tar.gz -C /home/user/data"
+  ],
+  "nurt": [
+    "archive.extract \"/home/user/dl/data.tar.gz\" into: \"/home/user/data\""
+  ],
+  "source": "docs/cookbook/archives-and-network.md: Extract an archive"
+}
