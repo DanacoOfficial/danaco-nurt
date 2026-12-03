@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 187
+total = 194
 
 [[file]]
 name = "core"
@@ -65,6 +65,12 @@ name = "administration"
 file = "administration.toml"
 summary = "System services, accounts, groups, mounts, kernel parameters, power, disks, the registry provider, CIM, the firewall, routes, DNS and the clock."
 commands = 34
+
+[[file]]
+name = "directory"
+file = "directory.toml"
+summary = "Active Directory and LDAP directories: users, groups, computers and organizational units."
+commands = 7
 
 [[file]]
 name = "package"

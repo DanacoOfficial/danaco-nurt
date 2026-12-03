@@ -420,6 +420,13 @@ coverage_cases! {
     power_cancel_is_marked_irreversible => Table(&[("power.cancel", None)]), Plain, procedure::round_trip;
     disks_partition_is_marked_irreversible => Table(&[("disks.partition", None)]), Plain, procedure::round_trip;
     disks_format_is_marked_irreversible => Table(&[("disks.format", None)]), Plain, procedure::round_trip;
+    directory_find_changes_nothing => Table(&[("directory.find", None)]), Plain, procedure::round_trip;
+    directory_create_is_marked_irreversible => Table(&[("directory.create", None)]), Plain, procedure::round_trip;
+    directory_modify_is_marked_irreversible => Table(&[("directory.modify", None)]), Plain, procedure::round_trip;
+    directory_remove_is_marked_irreversible => Table(&[("directory.remove", None)]), Plain, procedure::round_trip;
+    directory_member_is_marked_irreversible => Table(&[("directory.member", None)]), Plain, procedure::round_trip;
+    directory_password_is_marked_irreversible => Table(&[("directory.password", None)]), Plain, procedure::round_trip;
+    directory_account_is_marked_irreversible => Table(&[("directory.account", None)]), Plain, procedure::round_trip;
     save_to_new_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_new_file_is_undone_and_redone;
     save_to_existing_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_existing_file_is_undone_and_redone;
     save_to_of_changing_command_joins_its_entry => Common("save_to"), Plain, journal_rows::save_to_of_changing_command_joins_its_entry;

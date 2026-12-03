@@ -4,9 +4,9 @@
 //
 // Module:           nurt-core::inverse
 // Responsibility:   Inverse operations of changes outside the file system.
-// Dependencies:     nurt_contracts, nurt_sys, serde
+// Dependencies:     nurt_contracts, nurt_directory, nurt_sys, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of changes outside the file system.
@@ -31,6 +31,7 @@
 //! | `enable`, `disable` | start type before | the opposite command |
 //! | `restart` | none | irreversible |
 //! | `accounts.*`, `groups.*`, `mount`, `unmount`, `sysctl.set`, `modules.*`, `power.*`, `disks.*` | states before and after of the account, group, mount point, parameter or module | the inverse of `nurt_sys::admin::inverse` |
+//! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
 
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
@@ -41,6 +42,7 @@ use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::envelope::{Request, Response};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStatus};
 use nurt_contracts::stage::{CancelToken, EventSink};
+use nurt_directory::undo as directory;
 use nurt_sys::admin::undo as admin;
 use serde::{Deserialize, Serialize};
 
@@ -224,6 +226,7 @@ pub fn derive_with(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
         "start" | "stop" | "enable" | "disable" => derive_services(report),
         "restart" => Derived::Irreversible("a restart has no inverse".to_owned()),
         kind if admin::handles(kind) => derive_admin(report),
+        kind if directory::handles(kind) => derive_directory(report),
         _ => derive_administration(report),
     }
 }
@@ -261,12 +264,25 @@ fn derive_admin(report: &Report) -> Derived {
     }
 }
 
+/// Inverse of a directory command, derived by `nurt-directory` from the
+/// recorded states and the connection of the marker.
+fn derive_directory(report: &Report) -> Derived {
+    match directory::derive(&report.kind, &report.changes, &report.irreversible) {
+        Some(directory::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(directory::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
 /// Whether `marker` is dropped from the report when the inverse is kept.
 fn is_inverse_marker(marker: &IrreversibleEntry) -> bool {
     matches!(
         marker.reason,
         Irreversible::PackageChanged | Irreversible::ServiceChanged
     ) || admin::is_marker(marker)
+        || nurt_directory::link::is_marker(marker)
 }
 
 fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -> Derived {
