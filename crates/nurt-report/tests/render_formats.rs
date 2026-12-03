@@ -1558,6 +1558,42 @@ fn the_lines_of_one_file_name_its_path_once_above_the_table() {
 }
 
 #[test]
+fn a_directory_setting_equal_to_the_base_of_the_call_is_written_in_full() {
+    let row = Record::new(RecordKind::Map)
+        .with("session", Value::Text("s-1".to_owned()))
+        .with("base", Value::Text("/srv/app".to_owned()))
+        .with("venv", Value::Text("/srv/app/.venv".to_owned()))
+        .with("changed", Value::Bool(false));
+    let report = read_report("session", RecordKind::Map, vec![row]);
+    let options = RenderOptions {
+        base: Some("/srv/app".to_owned()),
+        ..RenderOptions::default()
+    };
+    let text = render(&report, &options);
+    assert!(text.contains("/srv/app"), "{text}");
+    assert!(text.contains("/srv/app/.venv"), "{text}");
+    assert!(!text.split_whitespace().any(|word| word == "."), "{text}");
+}
+
+#[test]
+fn archive_entries_keep_their_full_member_paths() {
+    let rows = ["proj/src/m.txt", "proj/r.txt"]
+        .into_iter()
+        .map(|path| {
+            Record::new(RecordKind::ArchiveEntry)
+                .with("path", Value::Path(path.to_owned()))
+                .with("name", Value::Text("x".to_owned()))
+        })
+        .collect();
+    let text = text_of(&read_report("archive.list", RecordKind::ArchiveEntry, rows));
+    assert!(!text.contains("under"), "{text}");
+    assert!(
+        text.contains("proj/src/m.txt") && text.contains("proj/r.txt"),
+        "{text}"
+    );
+}
+
+#[test]
 fn rows_of_several_files_keep_the_path_column() {
     let rows = ["/srv/a.txt", "/srv/b.txt"]
         .into_iter()
