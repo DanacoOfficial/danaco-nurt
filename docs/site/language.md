@@ -131,10 +131,26 @@ Positions count characters. A function that maps one text to one text keeps the 
 | `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | the case of the whole text or of the first letter (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
 | `default(value, fallback)` | the fallback for `null`, an empty text and an empty list (`${v:-x}`) |
 | `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
+| `regex_escape(text)` | the text with the characters of the pattern syntax written as themselves, for a value inside a regular expression |
 | `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
 | `format(template, argument…)` | the template with its placeholders filled |
 
 A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
+
+### Values in text
+
+A quoted text may hold places for values: `"{@dir}/file"` and `"{@f.name}.bak"`. A place is `{@name}` or `{@name.field}`; the text is the call `format("{}/file", @dir)`, which the printer writes. The value is inserted as one piece of text. It is never split into words, never read as a pattern and never expanded, so a value with spaces, `*` or `$` stays what it is.
+
+- Only `{@` opens a place. A `{` that is not followed by `@` is the character itself, and `{{@` is the characters `{@`. A place that is not a reference and `}` (`"{@}"`, `"{@A}"`, `"{@a"`) is `E_SYNTAX`.
+- A raw text (`r#"…"#`) holds no places.
+- The value must be one value: a list with one record with one field is that field, any other list is `E_TYPE`. `null` is empty text.
+- The places are rejected where the text is read as code, because a value could change the code: the statements of `sql` (use `params: [@id]`), the one text of a line of a shell in `run` (use `run ["program", @argument]`) and a regular expression (write `format("^{}$", regex_escape(@name))`; `regex_escape(text)` writes every character of the pattern syntax as itself).
+
+```nurt example
+let dir = "/home/user/app"
+let log = evaluate "{@dir}/build.log"
+find "{@dir}/src" glob: "*.rs" |> count
+```
 
 ```nurt example
 let name = "report.final.txt"
