@@ -86,6 +86,24 @@ class PublishedSetTests(unittest.TestCase):
                 with self.subTest(task=task["id"], pair=pair):
                     self.assertNotIn(pair, program)
 
+    def test_edit_programs_do_not_expect_several_matches_of_every_change(self) -> None:
+        pattern = re.compile(r"\] expect: ([0-9]+)$")
+        for task in self.tasks:
+            found = pattern.search(task["oracle_program"])
+            if found and task["oracle_program"].count("{replace:") > 1:
+                with self.subTest(task=task["id"]):
+                    self.assertEqual(found.group(1), "1")
+
+    def test_extract_constant_programs_edit_the_original_text_in_one_step(self) -> None:
+        tasks = [task for task in self.tasks if "extract-constant" in task["tags"]]
+        self.assertTrue(tasks)
+        for task in tasks:
+            program = task["oracle_program"]
+            with self.subTest(task=task["id"]):
+                self.assertTrue(program.startswith("edit "), program)
+                self.assertNotIn("\n", program)
+                self.assertNotIn("(?!", program)
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])
