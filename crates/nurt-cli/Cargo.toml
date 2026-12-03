@@ -45,6 +45,7 @@ path = "src/main.rs"
 [dependencies]
 nurt-contracts = { workspace = true }
 nurt-core = { workspace = true }
+nurt-correct = { workspace = true }
 nurt-ffi = { workspace = true, optional = true }
 nurt-mcp = { workspace = true, optional = true }
 nurt-langserver = { workspace = true, optional = true }
