@@ -233,6 +233,8 @@ fn class_of(kind: &TokenKind) -> Option<u32> {
         | TokenKind::Plus
         | TokenKind::Minus
         | TokenKind::Star
+        | TokenKind::StarStar
+        | TokenKind::Percent
         | TokenKind::Slash
         | TokenKind::Eq
         | TokenKind::DotDot

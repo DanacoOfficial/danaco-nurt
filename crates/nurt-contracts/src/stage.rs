@@ -99,6 +99,9 @@ pub enum CancelReason {
     Limit,
     /// The engine is shutting down (`E_CANCELLED`).
     Shutdown,
+    /// The terminal of the console closed or the session ended: `SIGHUP`, or
+    /// the closing of the console window on Windows (`E_CANCELLED`).
+    Hangup,
 }
 
 impl CancelReason {
@@ -106,7 +109,7 @@ impl CancelReason {
     #[must_use]
     pub fn error_code(self) -> ErrorCode {
         match self {
-            Self::Requested | Self::Shutdown => ErrorCode::Cancelled,
+            Self::Requested | Self::Shutdown | Self::Hangup => ErrorCode::Cancelled,
             Self::Timeout => ErrorCode::Timeout,
             Self::Limit => ErrorCode::Limit,
         }
@@ -120,6 +123,7 @@ impl CancelReason {
             Self::Timeout => "the time limit of the program elapsed",
             Self::Limit => "a resource limit was reached",
             Self::Shutdown => "the engine is shutting down",
+            Self::Hangup => "the terminal of the console closed",
         };
         contract_error(self.error_code(), message)
     }
@@ -1774,6 +1778,7 @@ pub struct ExecCtx {
     extensions: Arc<Extensions>,
     frame: StageFrame,
     notes: Arc<Mutex<Vec<NotableEntry>>>,
+    end: Arc<AtomicBool>,
 }
 
 impl ExecCtx {
@@ -2043,6 +2048,20 @@ impl ExecCtx {
         lock(&self.notes).push(notable);
     }
 
+    /// Asks the executor to end the program once the running statement is
+    /// done, as an `exit` with the code 0 does. A stage calls it when nothing
+    /// may run after it, as `exec` does: the console process is replaced.
+    pub fn end_program(&self) {
+        self.end.store(true, Ordering::Release);
+    }
+
+    /// Whether a stage asked to end the program with
+    /// [`end_program`](ExecCtx::end_program).
+    #[must_use]
+    pub fn program_ended(&self) -> bool {
+        self.end.load(Ordering::Acquire)
+    }
+
     /// Takes all notes recorded so far, in recording order.
     #[must_use]
     pub fn take_notes(&self) -> Vec<NotableEntry> {
@@ -2224,6 +2243,7 @@ impl ExecCtxBuilder {
             extensions: Arc::new(self.extensions),
             frame: self.frame,
             notes: Arc::new(Mutex::new(Vec::new())),
+            end: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -2390,6 +2410,7 @@ mod tests {
         assert_eq!(late.reason(), Some(CancelReason::Timeout));
         assert_eq!(late.check().unwrap_err().code(), ErrorCode::Timeout);
         assert_eq!(CancelReason::Shutdown.error_code(), ErrorCode::Cancelled);
+        assert_eq!(CancelReason::Hangup.error_code(), ErrorCode::Cancelled);
         assert_eq!(CancelReason::Limit.error_code(), ErrorCode::Limit);
     }
 

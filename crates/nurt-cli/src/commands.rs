@@ -14,6 +14,7 @@
 use nurt_contracts::ast::AstDocument;
 use nurt_contracts::envelope::{OutputFormat, Request, RequestOptions};
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::stage::CancelToken;
 use serde_json::Value as Json;
 
 use crate::EngineSource;
@@ -79,6 +80,7 @@ fn options_of(flags: &Flags) -> RequestOptions {
     RequestOptions {
         preview: flags.preview.then_some(true),
         approve: flags.approve.then_some(true),
+        trace: flags.trace.then_some(true),
         format: flags.format,
         limit: flags.limit,
         verbosity: flags.verbosity,
@@ -123,12 +125,29 @@ fn run_request(
     io: &mut Io<'_>,
     source: &dyn EngineSource,
 ) -> Result<u8, CliError> {
+    // The signals are received before the engine starts its threads, so that
+    // they all inherit the mask: the program ends with the reason of the
+    // signal, and the handlers `on_signal` and `on_exit` of the program run.
+    let cancel = CancelToken::new();
+    let listener = nurt_core::listen_for_signals(cancel.clone());
     let context = Context::open(io.terminal, source)?;
+    if let Err(problem) = &listener {
+        writeln!(
+            io.err,
+            "nurt: signals do not run the handlers `on_signal`: {problem}"
+        )?;
+    }
     nurt_core::allow_replacement();
-    let code = run_in(&context, request, format, io)?;
+    let code = run_with(&context, request, format, io, &cancel)?;
+    if let Ok(listener) = &listener {
+        listener.finished();
+    }
     match nurt_core::take_replacement() {
         Some(replacement) if code == exit::SUCCESS => {
             io.out.flush()?;
+            // The mask of the signals and the engine are those of before the
+            // program, so the replacing program starts clean.
+            drop(listener);
             drop(context);
             replace_process(replacement)
         }
@@ -157,6 +176,17 @@ pub(crate) fn run_in(
     format: Option<OutputFormat>,
     io: &mut Io<'_>,
 ) -> Result<u8, CliError> {
+    run_with(context, request, format, io, &CancelToken::new())
+}
+
+/// Runs `request` that `cancel` can cancel, and writes the result.
+fn run_with(
+    context: &Context,
+    request: &Request,
+    format: Option<OutputFormat>,
+    io: &mut Io<'_>,
+    cancel: &CancelToken,
+) -> Result<u8, CliError> {
     // The note is a warning on the error stream, once per process, whatever
     // the verbosity of the result; the result itself is not changed.
     if let Some(note) = context.engine.volume_note() {
@@ -169,7 +199,7 @@ pub(crate) fn run_in(
         .terminal
         .is_interactive()
         .then(|| nurt_core::terminal::enter_interactive_session(false));
-    let response = context.engine.run(request);
+    let response = context.engine.run_cancellable(request, cancel);
     let text = output::render(&response, format.unwrap_or_default(), context.out_style);
     writeln!(io.out, "{text}")?;
     Ok(exit::for_report(&response.report))
@@ -178,7 +208,7 @@ pub(crate) fn run_in(
 /// Replaces this process by the program of `exec`. Where the system replaces
 /// the process image the call does not return; on Windows it returns the exit
 /// code of the program.
-fn replace_process(replacement: nurt_core::Replacement) -> Result<u8, CliError> {
+pub(crate) fn replace_process(replacement: nurt_core::Replacement) -> Result<u8, CliError> {
     let code = replacement.run()?;
     Ok(u8::try_from(code.rem_euclid(256)).unwrap_or(exit::FAILURE))
 }

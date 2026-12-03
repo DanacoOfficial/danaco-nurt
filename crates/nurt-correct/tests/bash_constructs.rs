@@ -108,6 +108,24 @@ fn conditions_translate() {
 }
 
 #[test]
+fn shell_variables_of_a_run_are_read_in_conditions() {
+    check(&[
+        (
+            "if [ $? -ne 0 ]; then rm /srv/a; fi",
+            "when exit_code != 0 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+        (
+            "if [ \"$?\" -eq 0 ]; then rm /srv/a; fi",
+            "when exit_code == 0 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+        (
+            "if [ $SECONDS -gt 60 ]; then rm /srv/a; fi",
+            "when to_int(elapsed() / 1s) > 60 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+    ]);
+}
+
+#[test]
 fn alternative_translate() {
     check(&[
         (

@@ -332,8 +332,14 @@ fn flags_and_operands_outside_the_entry_are_uncorrectable() {
         ("rm *.tmp", "E_PATH_RELATIVE"),
         ("tail -n +5 /srv/a.txt", "E_UNCORRECTABLE"),
         ("tail -n 5 /srv/a.txt", "read \"/srv/a.txt\" last: 5"),
-        ("rm -f /srv/{a,b}.tmp", "E_UNCORRECTABLE"),
-        ("rm -f /srv/a{1..3}.tmp", "E_UNCORRECTABLE"),
+        (
+            "rm -f /srv/{a,b}.tmp",
+            "remove \"/srv/a.tmp\" \"/srv/b.tmp\"",
+        ),
+        (
+            "rm -f /srv/a{1..3}.tmp",
+            "remove \"/srv/a1.tmp\" \"/srv/a2.tmp\" \"/srv/a3.tmp\"",
+        ),
         ("rm -f '/srv/{a,b}.tmp'", "remove \"/srv/{a,b}.tmp\""),
         ("curl -H 'X' https://a.example.com/x", "E_UNCORRECTABLE"),
         ("service nginx > /dev/null", "E_UNCORRECTABLE"),
@@ -397,6 +403,41 @@ fn text_without_a_file_is_evaluated_and_unsupported_formats_are_uncorrectable() 
         ("printf '%d' 5 > /srv/a.txt", "E_UNCORRECTABLE"),
         ("printf 'a' b > /srv/a.txt", "E_UNCORRECTABLE"),
     ]);
+}
+
+#[test]
+fn du_without_summary_lists_the_sizes_of_the_subdirectories() {
+    let text = |input: &str| {
+        translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect("a translation")
+            .text()
+    };
+    assert_eq!(
+        text("du -h /srv/app"),
+        "list \"/srv/app\" depth: 1 type: directory view: sizes"
+    );
+    assert_eq!(
+        text("du /srv/app"),
+        "list \"/srv/app\" depth: 1 type: directory view: sizes"
+    );
+    assert_eq!(
+        text("du -sh /srv/app"),
+        "find \"/srv/app\"\n|> summarize size"
+    );
+}
+
+#[test]
+fn df_with_a_path_is_disks_of_that_path() {
+    let text = |input: &str| {
+        translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect("a translation")
+            .text()
+    };
+    assert_eq!(text("df -h"), "disks");
+    assert_eq!(text("df -h /home/user"), "disks \"/home/user\"");
+    assert_eq!(text("df /srv/app"), "disks \"/srv/app\"");
 }
 
 #[test]

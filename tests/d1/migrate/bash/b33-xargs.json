@@ -55,5 +55,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b33-xargs.sh\"]"
+  "untranslated": "line 7"
 }
