@@ -68,6 +68,10 @@ their own version numbers, described in the specification.
   standard output of the run (`exec.stdout_file`), so `run [...] |> lines |>
   first 5` gives the output of a program as records. The catalog entry of `run`
   takes the input kind `any`.
+- The translation of bash writes pipes between programs as `run ... |> run ...
+  input: stdin`, a command of Nurt after a program as `run ... |> lines |> ...`,
+  and `>`, `>>`, `&>`, `2>`, `2>>`, `<` and `tee` on a program as the
+  parameters `stdout`, `stderr`, `mode`, `tee` and `stdin_file` of `run`.
 - The guides for bash and PowerShell list the forms of pipes, `2>&1`, `>`,
   `>>`, `2>`, `&>`, `<`, `tee` and `$(…)` that `run` replaces.
 
