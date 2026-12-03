@@ -68,7 +68,15 @@ pub fn stage_spec(manifest: &Manifest, entry: &StageEntry) -> Result<StageSpec> 
     if output.is_empty() {
         output.push(IoSpec::Any);
     }
-    let (category, effect, reversibility) = if entry.writes && entry.network {
+    let (category, effect, reversibility) = if entry.call.is_some() {
+        // A call of a native function is an effect that the host cannot see
+        // into, so it cannot be undone.
+        (
+            Category::Change,
+            EffectKind::External,
+            Reversibility::Irreversible,
+        )
+    } else if entry.writes && entry.network {
         // The writes are journaled; what the command sends over the network
         // cannot be undone.
         (
@@ -105,7 +113,10 @@ pub fn stage_spec(manifest: &Manifest, entry: &StageEntry) -> Result<StageSpec> 
         input,
         output,
         summary,
-        reversibility_note: None,
+        reversibility_note: entry
+            .call
+            .is_some()
+            .then(|| "A call of a native function cannot be undone.".to_owned()),
         effects: Vec::new(),
         waits: false,
         os: Vec::new(),

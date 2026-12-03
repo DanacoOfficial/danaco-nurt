@@ -35,9 +35,9 @@ its limits like `run` does, and it keeps the request. The replacement happens
 when the program that contains `exec` has ended, its journal entry was written
 and its report was printed, and only when the program succeeded; after a
 failure the console says on the error stream that the replacement was skipped
-and exits with the code of the failure. Write `exec` as the last statement of
-the program: statements after it run before the replacement, and a second
-`exec` fails with `E_INVALID_VALUE`.
+and exits with the code of the failure. `exec` also ends the program, as
+`exit 0` does: no statement written after it runs, the cleanups of `on_exit`
+do, and a second `exec` fails with `E_INVALID_VALUE`.
 
 **Unix systems.** The process image is replaced (`execvp`): the program keeps
 the process identifier, the parent, the session, the standard streams and the
@@ -47,12 +47,12 @@ other limits apply to the program, as `nice`, `ulimit` and `umask` before
 `exec` do in a shell.
 
 **Windows.** A process image cannot be replaced there, so the program starts in
-a new process, the console waits for it and ends with its exit code; `priority`
-applies as the priority class. The limits of processor time, memory and
-processes fail with `E_OS_ONLY`, because only a job object enforces them; the
-fix is `run`, which starts the program in one. `umask`, `max_open_files`,
-`max_file_size` and `max_stack` fail the same way, because Windows has no
-equivalent.
+a new process that has the console of the process, the console waits for it and
+ends with its exit code; `priority` applies as the priority class. A program
+with `max_cpu`, `max_memory` or `max_processes` joins a job object with those
+limits, as a program of `run` does, and Ctrl-C reaches only the program while
+the console waits. `umask`, `max_open_files`, `max_file_size` and `max_stack`
+fail with `E_OS_ONLY`, because Windows has no equivalent.
 
 **Journal and report.** The entry of the program that holds `exec` is complete
 before the replacement and records the replacement as an irreversible effect
@@ -62,10 +62,13 @@ streams of the console afterwards. The changes the program makes are not
 detected and not journaled, because the console is no longer there to detect
 them: use `run` when the changes must be recorded.
 
-Only a process of the command line can be replaced: a program given as
-arguments (`nurt exec ...`, `nurt <program>`), a program file and a script.
-The interactive session, the servers (`nurt serve`, `nurt mcp`) and the C
-interface serve many programs and fail with `E_UNSUPPORTED` and the fix `run`.
+Only a process that runs one program can be replaced: a program given as
+arguments (`nurt exec ...`, `nurt <program>`), a program file, a script and the
+line of `nurt -c`. In
+the interactive session a line with `exec` ends the session and the program
+takes its place, as `exec` does in a shell; a failed line does not. The servers
+(`nurt serve`, `nurt mcp`) and the C interface answer many programs and fail
+with `E_UNSUPPORTED` and the fix `run`.
 
 ## Parameters
 
@@ -75,12 +78,12 @@ interface serve many programs and fail with `E_UNSUPPORTED` and the fix `run`.
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
-| `max_cpu` | `duration` | none | Limit of processor time (ulimit -t); not on Windows. |
-| `max_memory` | `size` | none | Limit of memory (ulimit -v); not on Windows. |
+| `max_cpu` | `duration` | none | Limit of processor time (ulimit -t); a job object enforces it on Windows. |
+| `max_memory` | `size` | none | Limit of memory (ulimit -v); a job object enforces it on Windows. |
 | `priority` | `enum(low\|normal\|high) \| int` | `normal` | Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it. |
 | `umask` | `text \| int` | none | File mode creation mask of the program in octal digits, 022 or "022"; Unix only. |
 | `max_open_files` | `int` | none | Limit of open files of the program (ulimit -n); Unix only. |
-| `max_processes` | `int` | none | Limit of processes of the account (ulimit -u); Unix only. |
+| `max_processes` | `int` | none | Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows. |
 | `max_file_size` | `size` | none | Limit of the size of a file the program writes (ulimit -f); Unix only. |
 | `max_stack` | `size` | none | Limit of the stack of the program (ulimit -s); Unix only. |
 | `core_dump` | `bool` | none | false forbids core files (ulimit -c 0). |
@@ -130,9 +133,9 @@ exec ["/usr/bin/make", "test"] cwd: "/srv/app" max_open_files: 1024 core_dump: f
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_UNSUPPORTED` | The process serves other programs and cannot be replaced. | Use `run`. |
+| `E_UNSUPPORTED` | The process is a server (`serve`, `mcp`) or the C interface and cannot be replaced. | Use `run`. |
 | `E_PROGRAM_NOT_FOUND` | The program is not found in `PATH`. | Give the program with its directory. |
-| `E_OS_ONLY` | A limit that Windows has no equivalent of. | Use `run` for limits of processor time, memory and processes. |
+| `E_OS_ONLY` | A limit that Windows has no equivalent of: `umask`, `max_open_files`, `max_file_size` or `max_stack`. | Remove the limit on Windows. |
 | `E_INVALID_VALUE` | A mask, limit or niceness is out of range, or the program already replaces the process. | Correct the value; write one `exec`. |
 | `E_SPAWN` | The program cannot be started at the time of the replacement. | Check the permission of the file. |
 

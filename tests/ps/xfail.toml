@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/ps/xfail.toml
+# Responsibility:   Lists the tests of layer T1 that are expected to fail.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Format
+#
+# Every expected failure is a table in the array "xfail":
+#
+#   [[xfail]]
+#   file   = "Language/Operators/ComparisonOperator.Tests.ps1"
+#   name   = "Describe > Context > It"
+#   reason = "needs [System.Globalization.CultureInfo]::GetCultureInfo"
+#   code   = "E_DOTNET_UNAVAILABLE"
+#
+# file    path of the test file below test/powershell of the PowerShell
+#         repository, with forward slashes.
+# name    the names of the Describe, Context and It blocks joined with " > ";
+#         "*" selects every test of the file.
+# reason  one sentence that states why the test fails.
+# code    optional Nurt error code the failure is expected to carry
+#         (E_DOTNET_UNAVAILABLE, E_BINARY_MODULE, E_ADD_TYPE_UNSUPPORTED,
+#         E_PSRP_UNSUPPORTED, E_PLATFORM, E_NOT_IMPLEMENTED,
+#         E_COM_UNSUPPORTED).
+#
+# The harness fails when a listed test passes: the entry is removed in the
+# pull request that makes the test pass. The array is empty until the first
+# run of layer T1 against the interpreter.
+
+xfail = []
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

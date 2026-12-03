@@ -184,6 +184,14 @@ fn construct_extent(statement: &Statement) -> Option<(u32, u32)> {
         Statement::Define(construct) => construct.span,
         Statement::Params(construct) => construct.span,
         Statement::Break(jump) | Statement::Continue(jump) => jump.span,
+        Statement::Chain(construct) => construct.span,
+        Statement::Try(construct) => construct.span,
+        Statement::OnExit(construct) => construct.span,
+        Statement::OnSignal(construct) => construct.span,
+        Statement::Return(construct) => construct.span,
+        Statement::Exit(construct) => construct.span,
+        Statement::Import(construct) => construct.span,
+        Statement::With(construct) => construct.span,
         _ => None,
     };
     span.map(|span| (span.line, span.end_line))
