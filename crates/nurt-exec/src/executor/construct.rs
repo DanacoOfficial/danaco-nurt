@@ -1337,10 +1337,13 @@ impl<'e> Execution<'e> {
                     || function == CALL_BY_NAME
                     || args.iter().any(|arg| self.calls_a_function(arg))
             }
-            BoundExpr::Un { x, .. } => self.calls_a_function(x),
+            BoundExpr::Un { x, .. } | BoundExpr::Spread { x } => self.calls_a_function(x),
             BoundExpr::Bin { l, r, .. } => self.calls_a_function(l) || self.calls_a_function(r),
             BoundExpr::Field { of: Some(of), .. } => self.calls_a_function(of),
             BoundExpr::List { items } => items.iter().any(|item| self.calls_a_function(item)),
+            BoundExpr::Map { entries } => {
+                entries.iter().any(|entry| self.calls_a_function(&entry.v))
+            }
             _ => false,
         }
     }
@@ -1393,6 +1396,20 @@ impl<'e> Execution<'e> {
                 items: items
                     .iter()
                     .map(|item| self.run_calls(item))
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            BoundExpr::Spread { x } => BoundExpr::Spread {
+                x: Box::new(self.run_calls(x)?),
+            },
+            BoundExpr::Map { entries } => BoundExpr::Map {
+                entries: entries
+                    .iter()
+                    .map(|entry| {
+                        Ok(nurt_contracts::bound::BoundMapEntry {
+                            k: entry.k.clone(),
+                            v: self.run_calls(&entry.v)?,
+                        })
+                    })
                     .collect::<Result<Vec<_>>>()?,
             },
             other => other.clone(),
@@ -1760,6 +1777,20 @@ impl<'e> Execution<'e> {
                 items: items
                     .iter()
                     .map(|item| self.resolve(item, counter, false))
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            BoundExpr::Spread { x } => BoundExpr::Spread {
+                x: Box::new(self.resolve(x, counter, false)?),
+            },
+            BoundExpr::Map { entries } => BoundExpr::Map {
+                entries: entries
+                    .iter()
+                    .map(|entry| {
+                        Ok(nurt_contracts::bound::BoundMapEntry {
+                            k: entry.k.clone(),
+                            v: self.resolve(&entry.v, counter, false)?,
+                        })
+                    })
                     .collect::<Result<Vec<_>>>()?,
             },
             other => other.clone(),
