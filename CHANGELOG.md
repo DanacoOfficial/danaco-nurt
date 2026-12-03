@@ -427,6 +427,22 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- The crate `nurt-node-typescript`: TypeScript type stripping with the
+  behavior of Node.js 26 for the Node host. `strip_types` replaces the type
+  syntax of `.ts`, `.mts` and `.cts` sources with spaces, so every remaining
+  token keeps its line and column and no source map is needed. It uses
+  `swc_ts_fast_strip` 59.0.1, the library of the `amaro` module of Node.js
+  26.14.0, in the same strip-only mode. `enum`, `namespace` with code,
+  parameter properties, import aliases, `export =`, angle-bracket assertions
+  and the keyword `module` end with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and the
+  message of Node.js; a parse error ends with `ERR_INVALID_TYPESCRIPT_SYNTAX`.
+  The crate also holds the flags `--no-strip-types`,
+  `--no-experimental-strip-types`, `--experimental-strip-types` and
+  `--experimental-strip-private-modules`, the module kind of `.ts`, `.mts` and
+  `.cts` files, and the rule that refuses TypeScript below `node_modules`
+  (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`) unless the package is private
+  and the flag is given. The page `docs/site/node-typescript.md` describes the
+  use.
 - A native extension can bind its commands to functions of a library. The
   table `[stage.call]` of the manifest names the symbol and the C signature
   (`args`, `returns`: `i32`, `i64`, `u32`, `u64`, `bool`, `f64`, `text` and, for
