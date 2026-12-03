@@ -38,6 +38,18 @@ their own version numbers, described in the specification.
 - `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
   `accept: c1` and the command-line form run it; before, the block had no
   reference and `accept` answered `E_EXPIRED_CANDIDATE`.
+- The time of the entries of the journal no longer runs ahead of the clock of
+  the system. The system clock of the engine gave its monotonic readings as
+  the time since the start of the process, and the journal compared them with
+  readings of other processes of the same boot, so a long-running process such
+  as `nurt serve` moved the time of its entries forward by its own age
+  whenever another process had written to the journal in between. The readings
+  now count from the boot of the computer.
+- `undo` and `redo` show the difference of the content they restore: every
+  restored text file carries its hunks and the numbers of added and removed
+  lines, and a binary or a large file carries the flag `binary` or
+  `too_large_to_compare`. A file that an undo brings back after a removal is
+  reported as `create`, not as `modify`.
 - The tests of the engine no longer depend on the place of the target directory
   of the build: a test that writes in a temporary directory declares it as its
   project, so that the zone rule for the home directory outside the project does
