@@ -36,6 +36,7 @@
 
 mod admin;
 mod awk;
+mod brace;
 mod catalog;
 mod compound;
 mod construct;
@@ -53,6 +54,7 @@ mod syntax;
 mod table;
 mod template;
 mod tree;
+mod value;
 
 use nurt_contracts::ast::AstDocument;
 use nurt_contracts::error::Error;
