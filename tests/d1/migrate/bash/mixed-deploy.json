@@ -126,6 +126,6 @@
       ]
     }
   ],
-  "fallback": "run [\"bash\", \"mixed-deploy.sh\"]",
+  "untranslated": "lines 6, 7, 8, 9, 11, 15, 16",
   "base": "/srv/app/current"
 }

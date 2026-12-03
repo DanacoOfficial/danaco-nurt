@@ -624,6 +624,12 @@ pub(crate) enum Handler {
     Attrib,
     /// `icacls P`.
     Icacls,
+    /// `Tee-Object F` after a program.
+    Tee,
+    /// `New-Object System.Net.Sockets.TcpClient(host, port)`.
+    NewObject,
+    /// `schtasks /create`, `/delete`, `/run`, `/change`, `/query`.
+    Schtasks,
 }
 
 /// A cmdlet or Windows program.
@@ -655,6 +661,9 @@ impl Cmdlet {
             Some("foreach") => Some(Handler::ForEach),
             Some("attrib") => Some(Handler::Attrib),
             Some("icacls") => Some(Handler::Icacls),
+            Some("tee") => Some(Handler::Tee),
+            Some("new_object") => Some(Handler::NewObject),
+            Some("schtasks") => Some(Handler::Schtasks),
             Some(other) => return Err(node.error(format!("unknown handler `{other}`"))),
         };
         let presets = match node.get("presets") {

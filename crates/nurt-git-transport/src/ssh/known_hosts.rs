@@ -527,7 +527,7 @@ impl HostKeyCheck {
                 Err(error) => Decision::Reject(error),
             };
         }
-        if self.policy == Policy::Off {
+        if self.policy == Policy::Off && !pinned {
             return Decision::Accept {
                 addition: None,
                 notice: Some(SshNotice::HostKeyUnverified {
@@ -936,6 +936,19 @@ mod tests {
                 notice: Some(SshNotice::HostKeyUnverified { .. })
             }
         ));
+    }
+
+    #[test]
+    fn off_policy_refuses_a_key_that_differs_from_the_accepted_fingerprint() {
+        let mut pinned = check(KnownHosts::default(), Policy::Off);
+        pinned.accept_fingerprint = Some(fingerprint(&key(2)));
+        let Decision::Reject(error) = pinned.decide(&key(1)) else {
+            panic!("a key other than the accepted fingerprint was accepted");
+        };
+        assert_eq!(
+            error.data().problem.as_deref(),
+            Some("fingerprint_mismatch")
+        );
     }
 
     #[test]

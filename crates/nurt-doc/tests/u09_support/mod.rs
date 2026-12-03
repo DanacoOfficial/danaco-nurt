@@ -332,7 +332,7 @@ pub(crate) fn query(
     query_all(fixture, args, input).into_iter().collect()
 }
 
-/// Items of a source form `query` on `file`.
+/// Items that `query` returns for `expression` on `file`.
 pub(crate) fn query_file(fixture: &Fixture, file: &str, expression: &str) -> Result<Vec<Item>> {
     let args = args(
         "query",

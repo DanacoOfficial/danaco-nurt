@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "core"
-summary = "Core commands for files, text, records, programs, the journal and help."
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
 
 # Sources of files and content.
 
@@ -370,9 +370,9 @@ category = "source"
 reversibility = "read"
 effect = "read"
 implementation = "builtin"
-input = ["none", "entry", "content"]
+input = ["none", "entry", "content", "exec"]
 output = ["line"]
-summary = "Produce the lines of a file or of the input content."
+summary = "Produce the lines of a file, of the input content or of the output of a finished run."
 
 [[command.param]]
 name = "path"
@@ -397,10 +397,10 @@ summary = "Produce lines of the given file."
 
 [[command.form]]
 name = "stage"
-input = ["entry", "content"]
+input = ["entry", "content", "exec"]
 positional = ["range"]
 params = ["range"]
-summary = "Produce lines of the input files or content."
+summary = "Produce lines of the input files, content or run output."
 
 [[command]]
 name = "search"
@@ -1576,7 +1576,7 @@ name = "type"
 type = "enum(file|directory|link|junction|fifo|device)"
 required = true
 values = ["file", "directory", "link", "junction", "fifo", "device"]
-summary = "Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device needs privilege elevated."
+summary = "Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device node needs elevated privilege."
 
 [[command.param]]
 name = "target"
@@ -1725,18 +1725,22 @@ category = "run"
 reversibility = "reversible_if_preserved"
 effect = "process"
 implementation = "user_program"
-input = ["none", "entry", "match"]
-output = ["exec", "job"]
+input = ["none", "any"]
+output = ["exec", "job", "map"]
 summary = "Run a program without a shell; after wait it continues as a background job."
 reversibility_note = "Changes of files under watch are reversible when their previous content was kept; effects outside the file system are irreversible."
 
 [[command.param]]
 name = "command"
-type = "list<text>"
+type = "list<text> | list<list<text>>"
 position = 1
-required = true
 per_record = true
-summary = "Program and arguments; the first element is the program. With shell, one text: the line of the shell."
+summary = "Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. Required unless line is given."
+
+[[command.param]]
+name = "line"
+type = "text"
+summary = "Programs, pipes and redirections written as one text and run without a shell: `git log | grep fix | wc -l`. Words are split at white space, '…' and \"…\" quote, | separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand ($ ` ; & ( ) * ? [ ] { } ~) is an error unless quoted with '…'."
 
 [[command.param]]
 name = "cwd"
@@ -1885,10 +1889,46 @@ summary = "Limit of memory."
 
 [[command.param]]
 name = "priority"
-type = "enum(low|normal|high)"
+type = "enum(low|normal|high) | int"
 default = "normal"
 values = ["low", "normal", "high"]
-summary = "Scheduling priority."
+summary = "Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it; a negative niceness needs the privilege."
+
+[[command.param]]
+name = "io_priority"
+type = "enum(idle|low|normal|high)"
+values = ["idle", "low", "normal", "high"]
+summary = "Priority of the disk input and output of the program (ionice); Linux only."
+
+[[command.param]]
+name = "umask"
+type = "text | int"
+summary = "File mode creation mask of the program in octal digits, 022 or \"022\"; Unix only."
+
+[[command.param]]
+name = "max_open_files"
+type = "int"
+summary = "Limit of open files of the program (ulimit -n); Unix only."
+
+[[command.param]]
+name = "max_processes"
+type = "int"
+summary = "Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows."
+
+[[command.param]]
+name = "max_file_size"
+type = "size"
+summary = "Limit of the size of a file the program writes (ulimit -f); Unix only."
+
+[[command.param]]
+name = "max_stack"
+type = "size"
+summary = "Limit of the stack of the program (ulimit -s); Unix only."
+
+[[command.param]]
+name = "core_dump"
+type = "bool"
+summary = "false forbids core files (ulimit -c 0)."
 
 [[command.param]]
 name = "label"
@@ -1933,6 +1973,93 @@ type = "enum(none|sh|bash|powershell|cmd)"
 default = "none"
 values = ["none", "sh", "bash", "powershell", "cmd"]
 summary = "Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell."
+
+[[command.param]]
+name = "stdin_file"
+type = "path"
+summary = "File whose content is the standard input of the program."
+
+[[command.param]]
+name = "fds"
+type = "map<text>"
+summary = "Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors."
+
+[[command.param]]
+name = "input"
+type = "enum(args|stdin)"
+default = "args"
+values = ["args", "stdin"]
+summary = "Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program."
+
+[[command.param]]
+name = "pipe"
+type = "list<map>"
+summary = "Programs after the first one in a pipe, each a map of its parameters (command, cwd, env, timeout, merge_stderr); written as `run [...] |> run [...] input: stdin`."
+
+[[command.param]]
+name = "pipefail"
+type = "bool"
+default = "false"
+summary = "The exit code of a pipe is the one of the last program that failed, not of the last program."
+
+[[command.param]]
+name = "as_file"
+type = "map<list<text>>"
+summary = "Programs whose standard output is written to temporary files; `<name>` in an argument of command is replaced by the path of the file of name, as `<(...)` is in a shell."
+
+[[command.param]]
+name = "as_sink"
+type = "map<any>"
+summary = "Programs that read a file the program writes, as `>(...)` does in a shell: `<name>` in an argument of command is replaced by the path of a temporary file, and after the program ended the program of name reads the file as its standard input. A value is a command, or a map of `command` and `stdout`, the file that receives the output of the sink."
+
+[[command.param]]
+name = "coproc"
+type = "text"
+summary = "Name of a program that stays running between calls, as `coproc` does in a shell: the first call with the name starts command, later calls with the name and the same command talk to it with send, receive, until and close. The result is one map record."
+
+[[command.param]]
+name = "send"
+type = "text | list<text>"
+summary = "With coproc: the lines written to the standard input of the program; the line break is added."
+
+[[command.param]]
+name = "receive"
+type = "int"
+summary = "With coproc: the number of lines read from the standard output of the program, until timeout."
+
+[[command.param]]
+name = "until"
+type = "regex"
+summary = "With coproc: read lines up to the first one that matches, that line included, until timeout."
+
+[[command.param]]
+name = "close"
+type = "bool"
+default = "false"
+summary = "With coproc: close the input, read what is left and wait for the program to end."
+
+[[command.param]]
+name = "stdout"
+type = "path"
+summary = "File that receives the standard output; the output is not returned in the result."
+
+[[command.param]]
+name = "stderr"
+type = "path | enum(stdout)"
+values = ["stdout"]
+summary = "File that receives the standard error; stdout sends it where the standard output goes."
+
+[[command.param]]
+name = "mode"
+type = "enum(create|overwrite|append)"
+default = "overwrite"
+values = ["create", "overwrite", "append"]
+summary = "How the files of stdout, stderr and tee are opened: create fails when the file exists, overwrite replaces it, append adds to its end."
+
+[[command.param]]
+name = "tee"
+type = "list<path>"
+summary = "Files that receive a copy of the standard output while it still flows on."
 
 [[command.param]]
 name = "retry"
@@ -2066,10 +2193,10 @@ summary = "Stop jobs, processes or services."
 
 [[command.param]]
 name = "signal"
-type = "enum(terminate|kill|interrupt|hangup)"
+type = "enum(terminate|kill|interrupt|hangup|term|int|hup|quit|usr1|usr2|cont|stop|tstp|winch|alrm|pipe|chld|abrt|ill|trap|bus|fpe|segv|ttin|ttou|urg|xcpu|xfsz|vtalrm|prof|io|pwr|sys|stkflt|emt|info|break) | int | text"
 default = "terminate"
-values = ["terminate", "kill", "interrupt", "hangup"]
-summary = "Signal sent first."
+values = ["terminate", "kill", "interrupt", "hangup", "term", "int", "hup", "quit", "usr1", "usr2", "cont", "stop", "tstp", "winch", "alrm", "pipe", "chld", "abrt", "ill", "trap", "bus", "fpe", "segv", "ttin", "ttou", "urg", "xcpu", "xfsz", "vtalrm", "prof", "io", "pwr", "sys", "stkflt", "emt", "info", "break"]
+summary = "Signal sent first: a name such as usr1 or SIGUSR1, or a number; a signal other than terminate, kill, interrupt and hangup is followed by kill after grace when the program goes on."
 
 [[command.param]]
 name = "grace"
@@ -2126,6 +2253,52 @@ summary = "Variables added to the environment of every run of the session; an em
 name = "venv"
 type = "path"
 summary = "Virtual environment to activate: sets VIRTUAL_ENV and puts its bin directory (Scripts on Windows) first in PATH."
+
+[[command.param]]
+name = "umask"
+type = "text | int"
+summary = "File mode creation mask of the programs of the session in octal digits, 022 or \"022\"; Unix only."
+
+[[command.param]]
+name = "max_open_files"
+type = "int"
+summary = "Limit of open files of the programs of the session (ulimit -n); Unix only."
+
+[[command.param]]
+name = "max_processes"
+type = "int"
+summary = "Limit of processes of the programs of the session (ulimit -u)."
+
+[[command.param]]
+name = "max_file_size"
+type = "size"
+summary = "Limit of the size of a file the programs of the session write (ulimit -f); Unix only."
+
+[[command.param]]
+name = "max_stack"
+type = "size"
+summary = "Limit of the stack of the programs of the session (ulimit -s); Unix only."
+
+[[command.param]]
+name = "max_cpu"
+type = "duration"
+summary = "Limit of processor time of the programs of the session (ulimit -t)."
+
+[[command.param]]
+name = "max_memory"
+type = "size"
+summary = "Limit of memory of the programs of the session (ulimit -v)."
+
+[[command.param]]
+name = "core_dump"
+type = "bool"
+summary = "false forbids core files of the programs of the session (ulimit -c 0)."
+
+[[command.param]]
+name = "priority"
+type = "enum(low|normal|high) | int"
+values = ["low", "normal", "high"]
+summary = "Scheduling priority of the programs of the session: low, normal, high, or a niceness from -20 to 19."
 
 [[command.param]]
 name = "reset"

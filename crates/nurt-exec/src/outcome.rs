@@ -24,6 +24,20 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Instant, Record, Value};
 use serde_json::json;
 
+/// One line of the trace of an execution: a statement that started, or a
+/// decision taken at it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TraceEntry {
+    /// Line of the statement in the program, from 1.
+    pub line: u32,
+    /// Number of blocks around the statement.
+    pub depth: u32,
+    /// What happened, without the text of the statement: `None` for the start
+    /// of the statement, which the caller writes as the line of the program.
+    pub note: Option<String>,
+}
+
 /// Result of [`crate::Executor::run`].
 ///
 /// One [`OperationOutcome`] per executed operation, in program order; a
@@ -47,6 +61,10 @@ pub struct Outcome {
     pub finished: Instant,
     /// Duration of the execution on the monotonic clock.
     pub elapsed: Duration,
+    /// Exit code of the process that an `exit` statement asked for.
+    pub exit: Option<u8>,
+    /// The trace of the execution, in order; empty when it was not asked for.
+    pub trace: Vec<TraceEntry>,
 }
 
 impl Outcome {
@@ -59,6 +77,8 @@ impl Outcome {
             started,
             finished: started,
             elapsed: Duration::ZERO,
+            exit: None,
+            trace: Vec::new(),
         }
     }
 
