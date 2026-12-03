@@ -191,7 +191,7 @@ pub trait PsType: Send + Sync + fmt::Debug {
 
     /// Conversion specific to this type, tried by the runtime before its
     /// general rules: parsing text (`[version]'1.2'`, `[guid]'…'`,
-    /// `[ipaddress]'10.0.0.1'`), a constructor with one argument, a
+    /// `[ipaddress]'192.0.2.1'`), a constructor with one argument, a
     /// conversion from a hashtable to properties. `Ok(None)` leaves the
     /// conversion to the general rules.
     ///
