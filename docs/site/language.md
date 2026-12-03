@@ -37,6 +37,28 @@ while @i < 3 {
 @i
 ```
 
+## Variables and counters
+
+`let name = expression` stores a value: `let i = 0`, `let limit = 10mb`, `let names = ["a", "b"]`, `let next = @i + 1`. The right side is an expression when it starts with a literal, `-`, `not`, `(`, `[`, `{`, or with a reference that an operator follows; every other right side is a pipeline (`let n = @files |> count`). The stored value is the result of `evaluate expression`, and the program is printed in that long form.
+
+`name += expression` and the forms `-=`, `*=` and `/=` change a name that is already bound: `i += 1` is `let i = @i + 1`. The operator and the equals sign are written together. A name that is bound before a block and bound again inside it keeps the new value after the block, so a counter, a sum or a flag works in `while`, `each` and `repeat`; a name bound for the first time inside a block is gone after it.
+
+```nurt example
+let total = 0b
+each (find "/home/user/app" glob: "**/*.log") as f {
+    total += f.size
+}
+@total
+```
+
+```nurt example
+let i = 0
+while @i < 3 {
+    i += 1
+}
+@i
+```
+
 ## Values
 
 | Kind | Written as | Example |
