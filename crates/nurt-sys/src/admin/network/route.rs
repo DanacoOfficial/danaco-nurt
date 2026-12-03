@@ -193,6 +193,21 @@ fn is_route_destination(word: &str) -> bool {
     }
 }
 
+/// Whether `text` is the address of a gateway: an IP address, or an IPv6
+/// address followed by the zone of a link (`fe80::1%en0`), as `netstat` lists
+/// it and as the undo of a removed route names it.
+fn valid_gateway(text: &str) -> bool {
+    match text.split_once('%') {
+        Some((address, zone)) => {
+            address.contains(':')
+                && valid_source(address)
+                && !address.contains('/')
+                && valid_interface(zone)
+        }
+        None => valid_source(text) && !text.contains('/'),
+    }
+}
+
 /// Address of a gateway without its zone (`fe80::1%en0` becomes `fe80::1`);
 /// a request names the address only.
 fn without_zone(gateway: &str) -> &str {
@@ -462,7 +477,7 @@ impl RouteChange {
         }
         let gateway = match args.text("gateway")? {
             None => None,
-            Some(text) if valid_source(text) && !text.contains('/') => Some(text.to_owned()),
+            Some(text) if valid_gateway(text) => Some(text.to_owned()),
             Some(text) => return Err(invalid("gateway", text, "an IP address")),
         };
         let interface = match args.text("interface")? {
@@ -712,6 +727,16 @@ mod tests {
             metric: None,
         };
         assert!(request.selects(&routes[0]));
+    }
+
+    #[test]
+    fn gateway_may_carry_the_zone_of_an_ipv6_link() {
+        assert!(valid_gateway("203.0.113.1"));
+        assert!(valid_gateway("fe80::1%en0"));
+        assert!(!valid_gateway("203.0.113.1%en0"));
+        assert!(!valid_gateway("fe80::1/64"));
+        assert!(!valid_gateway("fe80::1%-x"));
+        assert!(!valid_gateway("fe80::1%"));
     }
 
     #[test]
