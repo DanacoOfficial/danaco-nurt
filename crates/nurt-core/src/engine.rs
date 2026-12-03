@@ -31,6 +31,7 @@
 //! without one; a program that only reads runs without a journal.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
@@ -94,7 +95,7 @@ use crate::state::{StateArea, StateDir, write_atomic};
 use crate::system::{SystemClock, SystemHost};
 use nurt_contracts::continuation::{
     Continuation, ContinuationRequest, ContinuationSink, ContinuationSource, ContinuationUnit,
-    CutLine, MoreRead, ResumeOverride, ResumeRunner, ResumedPart,
+    CutLine, EvalRunner, MoreRead, ResumeOverride, ResumeRunner, ResumedPart,
 };
 
 /// Report kind of a request that fails the envelope rules before any program
@@ -1387,6 +1388,60 @@ impl Engine {
         )
     }
 
+    /// Runs the text given to `eval` as a program that only reads and
+    /// returns its records.
+    ///
+    /// The text goes through the same front end, binder, planner and
+    /// executor as a program of a request, so it has the same checks and
+    /// limits. A program that changes the world is refused, since `eval`
+    /// is a source that reads; so is a program that calls `eval`, which
+    /// would let a text build the next text without end.
+    fn eval_program(&self, program: &str, base: Option<&str>) -> Result<Vec<Record>, Error> {
+        let nested = EVAL_DEPTH.with(Cell::get);
+        if nested > 0 {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                "`eval` does not run a program that calls `eval`",
+            ));
+        }
+        let options = RequestOptions {
+            base: base.map(str::to_owned),
+            ..RequestOptions::default()
+        };
+        let request = Request::program(program).with_options(options);
+        let prepared = self.prepare(&request)?;
+        let compiled = self.compile(program, None, &prepared)?;
+        let reports = self.report_context(prepared.config.config());
+        let kind = ProgramKind::of(&compiled.bound);
+        if kind.changing {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                "`eval` runs a program that only reads; a program that changes the world is run by its own call",
+            ));
+        }
+        let sink = Arc::new(ContinuationSink::new());
+        let cancel = CancelToken::new();
+        EVAL_DEPTH.with(|depth| depth.set(depth.get() + 1));
+        let outcome = self.run_program(Run {
+            sink: Arc::clone(&sink),
+            resume: None,
+            compiled: &compiled,
+            prepared: &prepared,
+            kind: &kind,
+            reports: &reports,
+            cancel: &cancel,
+            events: None,
+            started: self.inner.clock.monotonic(),
+            text: Some(program),
+        });
+        EVAL_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
+        let (report, _) = outcome?;
+        if let Some(error) = report.error {
+            return Err(error);
+        }
+        Ok(report.records.map(|page| page.rows).unwrap_or_default())
+    }
+
     /// Runs `program` of a continuation from the cursor of `resume` and
     /// returns its records with the description of what remains.
     fn resume_part(&self, program: &str, resume: ResumeOverride) -> Result<ResumedPart, Error> {
@@ -1485,6 +1540,7 @@ impl Engine {
             .with_extension(sink)
             .with_extension(Arc::clone(&self.inner.continuations))
             .with_extension::<dyn ResumeRunner>(Arc::new(EngineRunner(self.clone())))
+            .with_extension::<dyn EvalRunner>(Arc::new(EngineRunner(self.clone())))
             .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))))
             .with_extension(Arc::new(self.recipe_locations(prepared)))
             .with_extension::<dyn Frontend>(Arc::clone(&self.inner.frontend));
@@ -3278,6 +3334,17 @@ impl ResumeRunner for EngineRunner {
     fn resume(&self, program: &str, resume: ResumeOverride) -> Result<ResumedPart, Error> {
         self.0.resume_part(program, resume)
     }
+}
+
+impl EvalRunner for EngineRunner {
+    fn eval(&self, program: &str, base: Option<&str>) -> Result<Vec<Record>, Error> {
+        self.0.eval_program(program, base)
+    }
+}
+
+thread_local! {
+    /// Number of `eval` calls that run on this thread, one inside the other.
+    static EVAL_DEPTH: Cell<u32> = const { Cell::new(0) };
 }
 
 fn has_items(report: &Report) -> bool {
