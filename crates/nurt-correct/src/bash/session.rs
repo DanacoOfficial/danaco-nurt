@@ -167,6 +167,9 @@ pub(crate) struct Session<'a> {
     sockets: RefCell<Vec<Socket>>,
     /// Programs started with `coproc` and their commands.
     coprocs: RefCell<Vec<(String, Expr)>>,
+    /// The group of `coproc NAME { cmd; }` is open: the next statement must
+    /// be its closing `}`.
+    group_open: Cell<bool>,
 }
 
 /// A connection opened as a descriptor of the shell.
@@ -403,6 +406,7 @@ impl<'a> Session<'a> {
             depth: Cell::new(0),
             sockets: RefCell::new(Vec::new()),
             coprocs: RefCell::new(Vec::new()),
+            group_open: Cell::new(false),
         }
     }
 
@@ -467,6 +471,24 @@ impl<'a> Session<'a> {
         while index < steps.len() {
             let step = steps[index];
             let last = index + 1 == steps.len();
+            if self.group_open.get() {
+                let closes = single_simple(step.pipe).is_some_and(|simple| {
+                    simple.words.len() == 1
+                        && simple.redirects.is_empty()
+                        && self.word(simple, 0).as_deref() == Some("}")
+                });
+                if !closes {
+                    return Err(self.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_syntax",
+                        step.pipe.span,
+                        &[("reason", "a coprocess group of several commands")],
+                    ));
+                }
+                self.group_open.set(false);
+                index += 1;
+                continue;
+            }
             if let Some(simple) = single_simple(step.pipe) {
                 if let Some(found) = produce::assignment_of(simple) {
                     produce::assignment(self, simple, found)?;
@@ -1180,10 +1202,28 @@ impl<'a> Session<'a> {
         if words.is_empty() {
             return Err(unsupported("coproc without a command"));
         }
-        if words.iter().any(|word| word.value.raw == "{") || words[0].value.raw.starts_with('{') {
-            return Err(unsupported(
-                "a named coprocess with a group; write `coproc cmd args`, which is named COPROC",
-            ));
+        // `coproc NAME { cmd args; }` names the program; `coproc cmd args` is
+        // named COPROC.
+        let (name, words) = match words {
+            [name, open, rest @ ..] if open.value.raw == "{" => {
+                let name = name
+                    .value
+                    .literal()
+                    .filter(|name| {
+                        name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                            && !name.is_empty()
+                    })
+                    .ok_or_else(|| unsupported("a coprocess with a name that is not a word"))?;
+                if rest.is_empty() {
+                    return Err(unsupported("a coprocess group without a command"));
+                }
+                self.group_open.set(true);
+                (name, rest)
+            }
+            _ => ("COPROC".to_owned(), words),
+        };
+        if words.iter().any(|word| word.value.raw == "{") {
+            return Err(unsupported("a group inside a coprocess"));
         }
         let started = self.run_program_with(simple, words, None, &RunOptions::default())?;
         let command = started
@@ -1193,7 +1233,6 @@ impl<'a> Session<'a> {
             .and_then(|stage| stage.args.first())
             .map(|arg| arg.value.clone())
             .ok_or_else(|| unsupported("coproc"))?;
-        let name = "COPROC".to_owned();
         self.coprocs
             .borrow_mut()
             .retain(|(known, _)| *known != name);

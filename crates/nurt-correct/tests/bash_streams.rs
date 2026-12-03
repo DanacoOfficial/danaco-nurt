@@ -135,8 +135,15 @@ fn a_coprocess_starts_and_is_sent_lines() {
 }
 
 #[test]
-fn a_named_coprocess_with_a_group_is_refused() {
-    let error = script("cd /srv/app\ncoproc CALC { bc -l; }").unwrap_err();
+fn a_named_coprocess_with_a_group_keeps_its_name() {
+    let text = text_of("cd /srv/app\ncoproc CALC { bc -l; }\necho '2+2' >&\"${CALC[1]}\"");
+    assert!(text.contains("coproc: \"CALC\""), "{text}");
+    assert!(text.contains("send: \"2+2\""), "{text}");
+}
+
+#[test]
+fn a_coprocess_group_of_several_commands_is_refused() {
+    let error = script("cd /srv/app\ncoproc CALC { bc -l; sort; }").unwrap_err();
     assert_eq!(error.code(), ErrorCode::Uncorrectable);
 }
 
