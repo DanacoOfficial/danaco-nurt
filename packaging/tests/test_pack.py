@@ -88,6 +88,42 @@ class PackTest(unittest.TestCase):
         }
         self.assertEqual(names, {f"{top}/{name}" for name in expected})
 
+    def test_linux_and_macos_archives_link_the_interpreter_names_to_nurt(self):
+        for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-musl", "aarch64-apple-darwin"):
+            result = self.pack(target, self.root / "out")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            top = f"nurt-0.1.0-{target}"
+            with tarfile.open(self.root / "out" / f"{top}.tar.gz") as archive:
+                for name in ("sh", "bash", "pwsh", "node", "npm", "npx"):
+                    member = archive.getmember(f"{top}/{name}")
+                    self.assertTrue(member.issym(), f"{target}: {name}")
+                    self.assertEqual(member.linkname, "nurt", f"{target}: {name}")
+                    self.assertEqual(member.uid, 0)
+                    self.assertEqual(member.size, 0)
+                self.assertTrue(archive.getmember(f"{top}/nurt").isfile())
+
+    def test_the_links_are_the_only_symbolic_links_of_the_archive(self):
+        target = "x86_64-unknown-linux-gnu"
+        self.assertEqual(self.pack(target, self.root / "out", "--man", str(self.man)).returncode, 0)
+        top = f"nurt-0.1.0-{target}"
+        with tarfile.open(self.root / "out" / f"{top}.tar.gz") as archive:
+            links = {member.name for member in archive.getmembers() if member.issym()}
+        self.assertEqual(links, {f"{top}/{name}" for name in ("sh", "bash", "pwsh", "node", "npm", "npx")})
+
+    def test_windows_archive_has_no_links_and_no_interpreter_names(self):
+        target = "x86_64-pc-windows-msvc"
+        self.assertEqual(self.pack(target, self.root / "out").returncode, 0)
+        names = self.names(self.root / "out" / f"nurt-0.1.0-{target}.zip")
+        for name in ("sh", "bash", "pwsh", "node", "npm", "npx", "cmd.exe", "node.exe"):
+            self.assertNotIn(name, names)
+
+    def test_library_archive_has_no_links(self):
+        target = "x86_64-unknown-linux-gnu"
+        result = self.pack(target, self.root / "out", "--library", str(self.library))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.root / "out" / f"nurt-lib-0.1.0-{target}.tar.gz") as archive:
+            self.assertFalse([member.name for member in archive.getmembers() if member.issym()])
+
     def test_linux_library_archive_holds_the_library_header_and_pkg_config(self):
         target = "x86_64-unknown-linux-gnu"
         result = self.pack(target, self.root / "out", "--library", str(self.library), "--man", str(self.man))
