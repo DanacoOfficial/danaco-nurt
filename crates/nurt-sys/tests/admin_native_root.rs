@@ -92,9 +92,15 @@ fn a_kernel_parameter_is_written_through_proc_sys() {
 #[ignore = "needs root on the disposable Debian machine"]
 fn a_file_system_is_mounted_and_unmounted_through_system_calls() {
     let target = variable("NURT_TEST_MOUNT");
-    let mounted = |table: &str| table.lines().any(|line| line.contains(&format!(" {target} ")));
+    let mounted = |table: &str| {
+        table
+            .lines()
+            .any(|line| line.contains(&format!(" {target} ")))
+    };
     let _restore = Restore(|| {
-        let _ = std::process::Command::new("/bin/umount").arg(&target).output();
+        let _ = std::process::Command::new("/bin/umount")
+            .arg(&target)
+            .output();
     });
     run_command(
         "mount",
@@ -133,7 +139,9 @@ fn a_kernel_module_is_loaded_and_unloaded_through_system_calls() {
         return;
     }
     let _restore = Restore(|| {
-        let _ = std::process::Command::new("/sbin/rmmod").arg(module).output();
+        let _ = std::process::Command::new("/sbin/rmmod")
+            .arg(module)
+            .output();
     });
     run_command("modules.load", &[("name", text(module))]);
     assert!(loaded());
