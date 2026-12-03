@@ -133,10 +133,22 @@ pub const GROUPS: &[(&str, &str)] = &[
         "Polecenia podstawowe dla plików, tekstu, rekordów, programów, dziennika i pomocy.",
     ),
     (
+        "directory",
+        "Active Directory i katalogi LDAP: użytkownicy, grupy, komputery i jednostki organizacyjne.",
+    ),
+    (
         "documents",
         "Dokumenty strukturalne według kluczy oraz bazy danych SQLite.",
     ),
     ("git", "Repozytoria Git."),
+    (
+        "hyperv",
+        "Maszyny wirtualne, punkty kontrolne, wirtualne dyski twarde i przełączniki Hyper-V przez WMI.",
+    ),
+    (
+        "iis",
+        "Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne i ich stan.",
+    ),
     (
         "journal",
         "Zarządzanie dziennikiem, jego miejscem, limitami, stanem i przypiętymi wpisami oraz zmiany, znaczniki i podsumowanie sesji.",
@@ -150,6 +162,10 @@ pub const GROUPS: &[(&str, &str)] = &[
     (
         "program",
         "Programy zainstalowane w systemie: wyszukiwanie, przeglądanie i opisy.",
+    ),
+    (
+        "remote",
+        "Programy uruchamiane na innym hoście przez ssh lub WinRM.",
     ),
     ("schedule", "Harmonogramy potoków."),
     (

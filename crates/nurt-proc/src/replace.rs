@@ -118,11 +118,14 @@ impl Replacement {
     /// replace a process image, waits for it.
     ///
     /// On Unix systems a successful call does not return. On Windows it
-    /// returns the exit code of the program.
+    /// returns the exit code of the program; a program with a limit of memory,
+    /// processor time or processes runs in a job object with those limits, as
+    /// a program of `run` does.
     ///
     /// # Errors
     ///
-    /// Fails with `E_SPAWN` when the program cannot be started.
+    /// Fails with `E_SPAWN` when the program cannot be started or cannot join
+    /// the job object.
     #[cfg(windows)]
     pub fn run(self) -> Result<i32> {
         use std::os::windows::process::CommandExt;
@@ -143,12 +146,8 @@ impl Replacement {
         command
             .current_dir(&self.cwd)
             .env_clear()
-            .envs(self.env.iter().map(|(name, value)| (name, value)))
-            .creation_flags(crate::os::priority_class(self.limits.priority));
-        let status = command
-            .status()
-            .map_err(|error| crate::os::spawn_error(&self.executable, &error))?;
-        Ok(status.code().unwrap_or(1))
+            .envs(self.env.iter().map(|(name, value)| (name, value)));
+        crate::os::run_replacement(command, &self.executable, &self.limits)
     }
 }
 

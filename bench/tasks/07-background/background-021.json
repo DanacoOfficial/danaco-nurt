@@ -49,7 +49,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/server.py\", \"bench-server-5\"] background: true |> select pid |> write \"run/server.pid\" parents: true",
+  "oracle_program": "run [\"python\", \"tools/server.py\", \"bench-server-5\"] background: true |> select pid |> write \"run/server.pid\" parents: true",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\nNew-Item -ItemType Directory -Force run | Out-Null\n$p = Start-Process $py -ArgumentList 'tools/server.py','bench-server-5' -PassThru\nSet-Content run/server.pid $p.Id\n",
   "tags": [
     "background",
