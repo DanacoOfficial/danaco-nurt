@@ -539,7 +539,13 @@ pub(crate) struct ReaderData {
     closed: Mutex<bool>,
 }
 
-fn reader_value(type_name: &str, text: &str, enc: EncData, stream: Option<Value>) -> ValueResult {
+/// A text reader of `type_name` over `text`.
+pub(crate) fn reader_value(
+    type_name: &str,
+    text: &str,
+    enc: EncData,
+    stream: Option<Value>,
+) -> ValueResult {
     make(
         type_name,
         ReaderData {

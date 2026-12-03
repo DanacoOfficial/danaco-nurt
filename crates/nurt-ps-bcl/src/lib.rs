@@ -22,7 +22,9 @@
 //! emulated are named in the same file.
 //!
 //! Changes to the file system and processes go through the system gateway
-//! of the session, so that the operation journal can undo them.
+//! of the session, so that the operation journal can undo them. HTTP
+//! requests, name resolution and ping go through the same gateway, so the
+//! zones and the consent of the engine apply to them as to the cmdlets.
 
 use std::sync::Arc;
 
@@ -31,16 +33,20 @@ use nurt_ps_runtime::types::{PsType, TypeProvider, TypeRef};
 mod array;
 mod base;
 mod collections;
+mod crypto;
 mod culture;
 mod datefmt;
 mod datetime;
+mod diag;
 mod enums;
 mod files;
+mod http;
 mod ident;
 mod io;
 mod linq;
 mod mathconv;
 mod misc;
+mod net;
 mod number;
 mod numfmt;
 mod path;
@@ -51,6 +57,8 @@ mod sys;
 mod table;
 mod text;
 mod util;
+mod xml;
+mod xpath;
 
 #[cfg(test)]
 mod testing;

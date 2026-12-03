@@ -271,6 +271,26 @@ pub(crate) const IP_STATUS: Table = &[
     ("DestinationHostUnreachable", 11003),
     ("TimedOut", 11010),
 ];
+pub(crate) const NODE_TYPE: Table = &[
+    ("None", 0),
+    ("Element", 1),
+    ("Attribute", 2),
+    ("Text", 3),
+    ("CDATA", 4),
+    ("EntityReference", 5),
+    ("Entity", 6),
+    ("ProcessingInstruction", 7),
+    ("Comment", 8),
+    ("Document", 9),
+    ("DocumentType", 10),
+    ("DocumentFragment", 11),
+    ("Notation", 12),
+    ("Whitespace", 13),
+    ("SignificantWhitespace", 14),
+    ("EndElement", 15),
+    ("EndEntity", 16),
+    ("XmlDeclaration", 17),
+];
 pub(crate) const WILDCARD_OPTIONS: Table = &[
     ("None", 0),
     ("Compiled", 1),
