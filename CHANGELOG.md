@@ -79,6 +79,21 @@ their own version numbers, described in the specification.
 - The parser, the printer and the validator of the syntax tree read, print
   and check the new statements; `&&` and `||` are tokens of the language and no
   longer foreign tokens of the tolerant lexer.
+- Control flow and error handling of release 0.1.6 run: the chains `A && B` and
+  `A || B` (a chain is one journal entry, all or nothing);
+  `try { … } on_error as e { … } finally { … }`, which rolls the body back
+  before the handler runs; the cleanups `on_exit { … }` and
+  `on_signal interrupt { … }`, which run after an error, an interruption or an
+  `exit`; `return` with a value, typed results of functions, recursion and calls
+  of functions in the expressions of conditions and values; `exit N`, which the
+  command line returns as its exit code through the new report member `exit`;
+  `each 1..10 as n step: 2`; `import "lib.nurt"` with a check of the owner and
+  of the permissions of the file, a check of cycles and a path relative to the
+  importing file; and `with cwd: … env: … { … }`.
+- The bash translation of `exit`, `return`, `source` and `.`, `trap` on `EXIT`,
+  `INT`, `TERM` and `HUP`, lists joined by `&&` and `||` that no condition
+  expresses, and groups `{ …; }`. The migration guides and the language page
+  describe the forms, with their Polish translations.
 
 ### Changed
 
