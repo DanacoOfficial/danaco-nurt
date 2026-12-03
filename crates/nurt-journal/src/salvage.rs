@@ -550,13 +550,22 @@ impl Plan {
                     let place = self.place(&components)?;
                     self.directories.insert(place.clone());
                     self.entries.push((place, Planned::Directory));
+                    // Children go below the directory as placed, whose name may
+                    // carry a numbered suffix.
+                    let mut placed = components.clone();
+                    if let (Some(last), Some(name)) = (
+                        placed.last_mut(),
+                        place.file_name().and_then(|name| name.to_str()),
+                    ) {
+                        name.clone_into(last);
+                    }
                     let mut children: Vec<String> = Vec::new();
                     for child in listing.flatten() {
                         children.push(child.name.to_string_lossy().into_owned());
                     }
                     children.sort();
                     for child in children.into_iter().rev() {
-                        let mut nested = components.clone();
+                        let mut nested = placed.clone();
                         nested.push(child.clone());
                         pending.push((
                             current.join_name(&child)?,
@@ -1213,6 +1222,45 @@ mod tests {
             .map(|item| item.path.as_str())
             .collect();
         assert_eq!(paths, ["a/same.txt", "a/same.txt.1"]);
+    }
+
+    #[test]
+    fn a_tree_placed_under_a_numbered_name_keeps_its_children_below_it() {
+        let fs = mem();
+        let damaged = entry(21);
+        let content =
+            |index: u32| BlobId::new(TargetIndex(index), layout::BlobRole::Previous).content_name();
+        let manifest = serde_json::json!({
+            "v": 1,
+            "op": 21,
+            "kind": { "command": "remove" },
+            "targets": [
+                { "index": 0, "path": { "kind": "fs", "at": "/same" },
+                  "before": { "store": "moved", "blob": content(0) } },
+                { "index": 1, "path": { "kind": "fs", "at": "/same" },
+                  "before": { "store": "moved", "blob": content(1) } }
+            ],
+            "integrity": { "algo": "sha256", "chain": null }
+        });
+        fs.seed_file(
+            &damaged.manifest().unwrap(),
+            manifest.to_string().as_bytes(),
+        )
+        .unwrap();
+        fs.seed_file(&blob(21, 0), b"file").unwrap();
+        fs.seed_file(&blob(21, 1).join_name("x.txt").unwrap(), b"leaf")
+            .unwrap();
+        let mut tx = DirectTx::new(&fs);
+        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(21), &abs("/v/out")).unwrap();
+        let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
+        assert_eq!(read("/v/out/same"), b"file");
+        assert_eq!(read("/v/out/same.1/x.txt"), b"leaf");
+        assert!(
+            extraction
+                .items
+                .iter()
+                .any(|item| item.path == "same.1/x.txt")
+        );
     }
 
     const STATE_DIR: &str = "/v/state";

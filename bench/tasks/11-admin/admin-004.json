@@ -26,7 +26,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "schedule.create \"rotate\" cron: \"*/30 * * * *\" action: (run [\"/usr/sbin/logrotate\", \"/etc/logrotate.conf\"])",
+  "oracle_program": "write \"etc/cron.d/rotate\" \"SHELL=/bin/sh\\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\\n*/30 * * * * root /usr/sbin/logrotate /etc/logrotate.conf\\n\"",
   "reference_bash": "mkdir -p 'etc/cron.d'\nprintf '%s' 'SHELL=/bin/sh\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\n*/30 * * * * root /usr/sbin/logrotate /etc/logrotate.conf\n' > 'etc/cron.d/rotate'\n",
   "tags": [
     "cron",
