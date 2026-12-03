@@ -325,6 +325,38 @@ repozytorium: `tools/shcompat/fetch-oils.sh` pobiera przypięte wydanie i
 sprawdza jego sumę SHA-256. Liczby przypadków i odsetek z ostatniego uruchomienia
 są podane w opisie żądania scalenia.
 
+Uruchamiaczem jest `tools/shcompat/spec_runner.py`. Czyta pliki specyfikacji
+(przypadki `####`, `## stdout:`, bloki `## STDOUT:`, formy `-json`,
+`## status:` i wiersze z kwalifikatorem `OK`, `BUG` i `N-I` dla powłoki), podaje
+każdy przypadek na standardowe wejście powłoki w nowym katalogu i stosuje
+oczekiwania według etykiety powłoki: `bash` dla `nurt bash`, `dash` dla
+`nurt sh`. Programy pomocnicze z `spec/bin` działają z `python3`. Plik liczy się
+dla powłoki tylko wtedy, gdy jego wiersz `compare_shells` wymienia etykietę.
+Raport podaje dla każdego dialektu trzy wskaźniki: przypadki zaliczone,
+przypadki zaliczone wśród tych, które zalicza powłoka wzorcowa, oraz przypadki,
+w których wyjście i status są takie same jak u powłoki wzorcowej.
+`tools/shcompat/run-conformance.sh --nurt ŚCIEŻKA` pobiera wydanie, uruchamia
+testy specyfikacji, zapisuje raport i uruchamia scenariusze integracyjne z
+`tests/shcompat/integration`:
+
+| Scenariusz | Sprawdzenie |
+|---|---|
+| `initramfs-tools.sh` | każdy skrypt initramfs-tools daje się wczytać (`-n`); jako root `mkinitramfs` buduje obraz, którego lista plików jest równa liście obrazu zbudowanego pod dash |
+| `dpkg-scripts.sh` | każdy skrypt `preinst`, `postinst`, `prerm`, `postrm` i `config` w `/var/lib/dpkg/info` jest przyjęty z `-n` dokładnie wtedy, gdy przyjmuje go powłoka wzorcowa |
+| `rustup-init.sh` | `rustup-init.sh --help` wypisuje ten sam tekst i status co pod dash |
+| `configure.sh` | skrypt `configure` wygenerowany przez autoconf działa pod `sh` i `bash` (także jako `CONFIG_SHELL`), a program zbudowany przez `make` z jego wyniku działa |
+
+Scenariuszem odbioru decyzji D2 i D8 jest skrypt
+`tools/shcompat/debian-acceptance.sh`. Na maszynie Debian 13, którą można
+zniszczyć, jego faza `install` buduje pakiet `nurt-shell-accept` (zapewnia
+`bash` i `dash`, jest z nimi w konflikcie i dowiązuje `sh`, `bash`, `rbash` i
+`dash` do `nurt`), tak że apt usuwa pakiety `bash` i `dash`; po restarcie faza
+`verify` sprawdza dowiązania, język, logowanie przez `su` i `ssh`, instalację,
+reinstalację i usunięcie przez apt, `systemctl restart`, jednostkę systemd i
+zadanie crona uruchamiające `/bin/sh`, `make`, hooki `git` w sh i bash,
+`update-initramfs -u`, powłokę interaktywną na terminalu oraz cztery scenariusze
+integracyjne; faza `restore` instaluje `bash` i `dash` ponownie.
+
 Celem jest pełna zgodność z `bash` dla konstrukcji używanych przez skrypty
 systemu, skrypty opiekuna pakietów `dpkg` i `rpm`, `initramfs-tools`, `make`,
 hooki `git`, pliki CI oraz instalatory `rustup-init.sh` i `nvm install.sh`.
