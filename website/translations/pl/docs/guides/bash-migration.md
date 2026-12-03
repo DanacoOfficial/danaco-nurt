@@ -170,6 +170,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `for x in PATTERN; do … done` staje się `each (find … ) as x { … }`: zmienna jest rekordem, a `$x` staje się `@x.path`. `for x in $(CMD)` to `each (CMD) as x`, gdy `CMD` odczytuje rekordy. `for x in a b c` to `each ["a", "b", "c"] as x`. `for x in "$@"` to `each @args as x` z parametrem skryptu `args`. `while [ … ]; do … done` staje się `while … { … }`, a `until [ … ]; do …; sleep N; done` staje się `repeat until: … every: Ns { … }` (treść wykonuje się raz przed pierwszym testem, co tłumaczenie zgłasza jako założenie). `break` i `continue` pozostają bez zmian.
 
+Rozwijanie nawiasów klamrowych odbywa się tak jak w powłoce, przed uruchomieniem programu: `rm -f /srv/{a,b}.tmp` to `remove "/srv/a.tmp" "/srv/b.tmp"`, a `{1..3}`, `{01..10}`, `{1..10..2}` i `{a..e}` dają swoje elementy. Kilka grup daje wszystkie kombinacje, od lewej, jak w bash. Grupa w cudzysłowie, grupa bez przecinka i `..` (`{}`, `{a}`) oraz słowo o więcej niż 1000 rozwiniętych elementów nie są rozwijane. W `for` pętla `for i in {1..10}` to `each 1..10 as i { … }`, a każda inna lista jest listą swoich słów.
+
 Nie są tłumaczone: arytmetyczne `for ((…))`, `select`, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
 
 ## Funkcje i parametry skryptu {#functions-and-script-parameters}

@@ -809,6 +809,43 @@ impl<'a> Session<'a> {
         produce::redirected(self, simple, input, &mut options)
     }
 
+    /// The words of a command after the brace expansion of the shell; a word
+    /// without braces stays as it is. More than
+    /// [`brace::MAX_WORDS`](super::brace::MAX_WORDS) words are an error.
+    pub(crate) fn expand_braces(
+        &self,
+        words: &[Located<Word>],
+    ) -> Result<Vec<Located<Word>>, Error> {
+        let mut expanded = Vec::with_capacity(words.len());
+        for word in words {
+            if !word.value.has_brace_expansion() {
+                expanded.push(word.clone());
+                continue;
+            }
+            let Some(each) = super::brace::expand(&word.value) else {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    word.span,
+                    &[("reason", "a brace expansion of too many words")],
+                ));
+            };
+            expanded.extend(each.into_iter().map(|value| Located {
+                value,
+                span: word.span,
+            }));
+            if expanded.len() > super::brace::MAX_WORDS {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    word.span,
+                    &[("reason", "a brace expansion of too many words")],
+                ));
+            }
+        }
+        Ok(expanded)
+    }
+
     /// Translates the words of a simple command after redirections were
     /// handled.
     pub(crate) fn words(
@@ -818,6 +855,16 @@ impl<'a> Session<'a> {
         input: Option<&str>,
         options: &RunOptions,
     ) -> Result<Variants, Error> {
+        // The shell expands a brace expansion into several words before the
+        // command runs; read as one word it would name a path that does not
+        // exist, and a change would silently select nothing.
+        let expanded;
+        let words = if words.iter().any(|word| word.value.has_brace_expansion()) {
+            expanded = self.expand_braces(words)?;
+            expanded.as_slice()
+        } else {
+            words
+        };
         let Some(first) = words.first() else {
             return Err(self.error(
                 ErrorCode::Uncorrectable,
@@ -826,17 +873,6 @@ impl<'a> Session<'a> {
                 &[("reason", "no command")],
             ));
         };
-        // The shell expands a brace expansion into several words; read as one
-        // word it would name a path that does not exist, and a change would
-        // silently select nothing.
-        if let Some(word) = words.iter().find(|word| word.value.has_brace_expansion()) {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "unsupported_syntax",
-                word.span,
-                &[("reason", "brace expansion")],
-            ));
-        }
         let name = first
             .value
             .literal()
