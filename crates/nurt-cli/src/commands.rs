@@ -53,6 +53,7 @@ pub fn run_subcommand(
         "catalog" => catalog(args, io, source),
         "help" => help(args, io, source),
         "history" | "undo" | "redo" => journal_shortcut(name, args, io, source),
+        "ext" => integrations::ext::run_with_engine(args, io, source),
         "doctor" => doctor::run(args, io, source),
         "version" => version(args, io),
         other => integrations::run(other, args),

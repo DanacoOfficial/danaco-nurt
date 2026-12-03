@@ -24,6 +24,7 @@ use nurt_core::{Frontend, LanguageFrontend, UnavailableFrontend};
 use crate::app::CliError;
 
 pub mod ext;
+pub mod ext_packages;
 #[cfg(feature = "journal")]
 pub mod journal;
 #[cfg(feature = "lsp")]

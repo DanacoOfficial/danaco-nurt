@@ -510,20 +510,33 @@ nurt journal salvage /
 
 ## `ext` {#ext}
 
-Zarządza rozszerzeniami.
+Zarządza rozszerzeniami: instalacją katalogu, archiwum, adresu, repozytorium Git lub wpisu rejestru, aktualizacją pakietów z pliku blokady `.nurt.ext.lock`, usuwaniem, listowaniem oraz kluczami, które mogą podpisywać rozszerzenia. Postaci, plik blokady i weryfikację pakietów opisuje [Rozszerzenia](../reference/extensions.md).
 
 Składnia:
 
 ```
-nurt ext install | remove | list
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
 ```
 
-Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
+| Operacja | Wynik |
+|---|---|
+| `install SOURCE` | Pobiera, weryfikuje i instaluje pakiet oraz zapisuje go w `.nurt.ext.lock` bieżącego katalogu. |
+| `install` | Instaluje pakiety z pliku blokady; każde archiwum musi mieć skrót, który podaje plik blokady. |
+| `update [NAME]` | Instaluje nowsze wersje, na które pozwalają wymagania pakietów z rejestru zapisanych w pliku blokady. |
+| `remove NAME` | Usuwa rozszerzenie i jego wpis w pliku blokady. |
+| `list` | Jeden wiersz na rozszerzenie: nazwa, wersja, wersja interfejsu i polecenia. |
+| `trust` | Dodaje klucz publiczny, podany jako tekst lub plik kluczy, do `trusted-keys` albo wypisuje klucze z odciskami. |
+
+Rejestrem jest `--registry URL` albo zmienna środowiskowa `NURT_EXT_REGISTRY`. Kody wyjścia są takie jak w `exec`.
 
 Przykład:
 
 ```
-nurt ext list
+nurt ext install acme@^1.2 --registry https://example.org/ext
 ```
 
 ## `doctor` {#doctor}

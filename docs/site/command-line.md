@@ -36,7 +36,7 @@ nurt lsp
 nurt migrate <file.sh | file.ps1>
 nurt service install|uninstall|start|stop|status|run
 nurt journal salvage <volume>
-nurt ext install|remove|list
+nurt ext install|update|remove|list|trust
 nurt doctor
 nurt version
 ```
