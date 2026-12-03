@@ -102,6 +102,15 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 The server stops on cancellation, after `duration` or after `max_requests`
 responses, and returns a record with its counters.
 
+## File events
+
+| PowerShell | Nurt |
+|---|---|
+| `New-Object System.IO.FileSystemWatcher` with `Register-ObjectEvent` | `watch "C:/Users/user/incoming" events: [create]` |
+| `Wait-Event` for the first change | `watch "C:/Users/user/incoming" count: 1 duration: 10m` |
+
+The command only reads and ends after `count` records or `duration`.
+
 ## Administration
 
 The native commands of the administration group replace the modules of the system. The full list, the systems and the inverse operation of each command are in [administration](administration.md).

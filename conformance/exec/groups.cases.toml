@@ -683,6 +683,15 @@ fs_after = "unchanged"
 expect = { report = { status = "ok", kind = "sleep" } }
 
 [[case]]
+id = "exec/system/watch/quiet"
+kind = "exec"
+summary = "watch of an empty directory reports nothing before its duration ends."
+fs_before = { entries = [] }
+program = 'watch "${base}" duration: 200ms |> assert count: 0'
+fs_after = "unchanged"
+expect = { report = { status = "ok" } }
+
+[[case]]
 id = "exec/system/sleep/timeout"
 kind = "exec"
 summary = "sleep longer than the time limit of the program ends with E_TIMEOUT."
