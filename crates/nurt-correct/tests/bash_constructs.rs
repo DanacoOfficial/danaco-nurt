@@ -406,6 +406,45 @@ fn sql_translate() {
 }
 
 #[test]
+fn counting_the_matches_of_grep_o_with_sort_and_uniq_translates() {
+    check(&[
+        (
+            "grep -o 'ab.' /srv/words.txt",
+            "search /ab./ \"/srv/words.txt\" only_matching: true",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -rn",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count order: desc",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -nr | head -5",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count order: desc\n|> first 5",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -n | head -n 3",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count\n|> first 3",
+        ),
+    ]);
+}
+
+#[test]
+fn a_command_condition_binds_its_exit_code_inside_steps() {
+    let context = SCRIPT;
+    assert_eq!(
+        translated("if sudo nft add table inet filter; then rm /srv/a; fi", &context),
+        "steps {\n    let r1 = run [\"nft\", \"add\", \"table\", \"inet\", \"filter\"] cwd: \"/\" privilege: elevated\n    when @r1.exit_code == 0 {\n        remove \"/srv/a\" on_missing: error\n    }\n}"
+    );
+    assert_eq!(
+        translated("sudo nft add table inet filter || rm /srv/a", &context),
+        "steps {\n    let r1 = run [\"nft\", \"add\", \"table\", \"inet\", \"filter\"] cwd: \"/\" privilege: elevated\n    when not @r1.exit_code == 0 {\n        remove \"/srv/a\" on_missing: error\n    }\n}"
+    );
+}
+
+#[test]
 fn functions_with_functions_translate() {
     let functions = [FunctionSignature {
         name: "rotate".to_owned(),

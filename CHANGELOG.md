@@ -30,6 +30,22 @@ their own version numbers, described in the specification.
   space service and the test of the protected targets of `erase` use the journal
   directory name and the home directory of the host system. The helper of the
   tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+- The `bash-migration` guide and the bash translator no longer produce a
+  program the interpreter rejects: a command used as a condition is translated
+  to a `steps` block with `let r = run …` and `@r.exit_code`, because a `let`
+  that binds a `run` is allowed only inside `steps`. The `E_ONE_EFFECT` of
+  `let … = run …` now names that rule and proposes the `steps` block in `fix`.
+- A regular expression that names a line break (`\n` or `\r`, outside a
+  negated character class) now matches across lines in `search` and `replace`
+  without `multiline: true`, as a literal pattern that contains a line break
+  already did, instead of finding nothing.
+- `query` takes the path first and the filter second, as the other commands do
+  (`query "/srv/app/package.json" ".name"`); the filter-first form with
+  `path:` is unchanged.
+- `grep -o P F | sort | uniq -c`, with `| sort -rn` or `| sort -n` and
+  `| head -N` after it, is translated to `search … only_matching: true`, `sort
+  text`, `group by: text`, `sort count` and `first N`; `grep -o` now reports
+  every match of a line, as `grep -o` does.
 
 ## [0.1.5] - 2026-11-30
 
