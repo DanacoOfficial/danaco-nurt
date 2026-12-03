@@ -20,14 +20,16 @@
 //! | 2 | escapes, operators, blocks, `if`, `for` and redirections into a tree | [`parse`] |
 //! | 3 | delayed expansion `!x!`, when a command runs | [`expand`] |
 //! | 5-7 | display of echo, redirections, internal commands | [`interp`] |
+//! | 7 | programs, batch files, pipes between processes, `start` | [`launch`] |
 //!
 //! The environment of the interpreter and its dynamic variables are in
 //! [`env`], the limits of `cmd.exe` in [`limits`] and the decoding of the
 //! code pages of the console in [`encoding`]. The [`interp::Interpreter`]
-//! runs batch files and command lines.
-//! Unsafe code is limited to the
-//! module `os`, which wraps the path functions of the Windows API; every
-//! block documents its safety conditions.
+//! runs batch files and command lines, and [`launch::ProcessLauncher`] lets
+//! it start programs.
+//! Unsafe code is limited to the module `os`, which wraps the path, process,
+//! console and shell functions of the Windows API and the signal functions of
+//! Unix; every block documents its safety conditions.
 
 #![deny(missing_docs)]
 
@@ -35,6 +37,7 @@ pub mod encoding;
 pub mod env;
 pub mod expand;
 pub mod interp;
+pub mod launch;
 pub mod limits;
 pub mod parse;
 pub mod reader;

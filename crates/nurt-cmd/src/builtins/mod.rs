@@ -38,6 +38,7 @@ mod echo;
 pub(crate) mod flow;
 mod locals;
 mod set;
+mod start;
 
 use crate::interp::{Flow, Interpreter, Io};
 
@@ -69,6 +70,7 @@ pub(crate) static BUILTINS: &[(&str, Builtin)] = &[
     ("set", set::set),
     ("setlocal", locals::setlocal),
     ("shift", flow::shift),
+    ("start", start::start),
 ];
 
 /// The command named `word`, without regard to case. `rest` is the text that

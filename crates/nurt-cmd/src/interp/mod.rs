@@ -30,20 +30,22 @@
 //!
 //! # Programs and batch files
 //!
-//! The interpreter runs the internal commands itself. A name that is not an internal command goes to the [`CommandLauncher`] of
-//! the interpreter. The launcher of this change knows no program, so it
-//! reports the message of `cmd.exe` for a command that is not found and sets
-//! ERRORLEVEL 9009; the change that resolves programs and batch files
-//! installs a launcher with [`Interpreter::set_launcher`].
+//! The interpreter runs the internal commands itself. A name that is not an
+//! internal command goes to the [`CommandLauncher`] of the interpreter. The
+//! launcher that a new interpreter holds knows no program, so it reports the
+//! message of `cmd.exe` for a command that is not found and sets ERRORLEVEL
+//! 9009. [`ProcessLauncher`](crate::launch::ProcessLauncher), installed with
+//! [`Interpreter::set_launcher`], resolves programs through `PATH` and
+//! `PATHEXT`, starts them and runs batch files.
 //!
 //! # Pipes
 //!
-//! `a | b` runs `a` with its standard output collected in memory, then runs
-//! `b` with that text as its standard input. This is a sequential
-//! implementation without processes: the side effects of both sides on the
-//! environment are discarded, as with `cmd.exe`, but a left side that never
-//! ends cannot be interrupted. The change that starts programs replaces it
-//! with threads and `std::io::pipe`.
+//! `a | b` runs `a` on a thread of its own, on a copy of the interpreter, with
+//! its standard output connected to a pipe from `std::io::pipe`, and runs `b`
+//! with the other end of the pipe as its standard input. The two sides run at
+//! the same time, so a left side that never ends does not block the right
+//! side. The side effects of both sides on the environment are discarded, as
+//! with `cmd.exe`, and the status of the pipe is the status of `b`.
 //!
 //! # Stack
 //!
@@ -69,6 +71,7 @@
 mod errorlevel;
 mod frame;
 mod io;
+mod pipe;
 mod redirect;
 mod render;
 mod setlocal;
@@ -168,6 +171,12 @@ pub enum LaunchOutcome {
     /// The program or the batch file asked to end the interpreter with this
     /// code, which is what `exit` without `/b` does in a called batch file.
     Exit(i32),
+    /// A batch file that was run without `call` ended with this code; the
+    /// batch file that ran it ends too, as in `cmd.exe`.
+    Replaced(i32),
+    /// Every batch file ends and the ERRORLEVEL is this code: the calls are
+    /// nested too deeply.
+    Aborted(i32),
     /// The name is not an internal command, a program or a batch file. The
     /// interpreter writes the message of `cmd.exe` and sets ERRORLEVEL 9009.
     NotFound,
@@ -220,6 +229,9 @@ pub struct Interpreter {
     pub(crate) launcher: Arc<dyn CommandLauncher>,
     pub(crate) calling: bool,
     pub(crate) for_runner: ForRunner,
+    /// Set when the user answered `Y` to `Terminate batch job (Y/N)?`: every
+    /// frame ends at its next line until the outermost run returns.
+    pub(crate) aborted: bool,
     large_stack: bool,
 }
 
@@ -245,6 +257,7 @@ impl Interpreter {
             launcher: Arc::new(NotFoundLauncher),
             calling: false,
             for_runner: unsupported_for,
+            aborted: false,
             large_stack: false,
         }
     }
@@ -321,6 +334,9 @@ impl Interpreter {
     /// the name of the file, which is split into `%1` to `%9` and is `%*`.
     pub fn run_script(&mut self, script: Script, name: &str, arguments: &str) -> RunResult {
         self.on_large_stack(move |interpreter| {
+            if interpreter.frames.is_empty() {
+                interpreter.aborted = false;
+            }
             let list = frame::split_arguments(arguments);
             let all = arguments.trim_start_matches([' ', '\t']);
             let setlocal_base = interpreter.setlocals.len();
@@ -370,6 +386,9 @@ impl Interpreter {
 
     fn run_one_line(&mut self, line: &str, interactive: bool) -> RunResult {
         self.on_large_stack(move |interpreter| {
+            if interpreter.frames.is_empty() {
+                interpreter.aborted = false;
+            }
             let setlocal_base = if interactive {
                 0
             } else {
@@ -510,6 +529,14 @@ impl Interpreter {
     pub(crate) fn run_frame(&mut self) -> Flow {
         let mut outcome = Flow::Next;
         loop {
+            if self.aborted {
+                outcome = Flow::Abort;
+                break;
+            }
+            if let Some(flow) = self.poll_interrupt() {
+                outcome = flow;
+                break;
+            }
             let Some(frame) = self.frames.last_mut() else {
                 break;
             };
@@ -649,25 +676,6 @@ impl Interpreter {
         }
     }
 
-    /// Executes `left | right` without processes: the output of the left side
-    /// is collected, then it is the input of the right side. Each side leaves
-    /// the environment as it was.
-    fn execute_pipe(&mut self, compound: &Compound) -> Flow {
-        let outer = self.io.clone();
-        let saved = self.env.clone();
-        let buffer = SharedBuffer::default();
-        self.io.set_output(1, Box::new(buffer.clone()));
-        self.execute(&compound.left);
-        self.env = saved.clone();
-        let mut right = outer.clone();
-        right.set_input(0, Box::new(std::io::Cursor::new(buffer.contents())));
-        self.io = right;
-        self.execute(&compound.right);
-        self.io = outer;
-        self.env = saved;
-        Flow::Next
-    }
-
     /// Executes a command with a name: an internal command, a batch file or
     /// a program.
     fn execute_simple(&mut self, simple: &SimpleCommand) -> Flow {
@@ -719,6 +727,15 @@ impl Interpreter {
             LaunchOutcome::Exit(code) => {
                 self.finish(code);
                 Flow::Exit(code)
+            }
+            LaunchOutcome::Replaced(code) => {
+                self.finish(code);
+                Flow::EndFrame
+            }
+            LaunchOutcome::Aborted(code) => {
+                self.aborted = true;
+                self.finish(code);
+                Flow::Abort
             }
             LaunchOutcome::NotFound => {
                 self.write_error(&not_recognized(name));
