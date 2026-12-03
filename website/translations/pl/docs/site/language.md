@@ -281,6 +281,8 @@ Parametr typu `bool` zapisany bez wartości ma wartość `true`: `remove "/tmp/x
 
 Nurt akceptuje nawyki z innych powłok i formy z drobnymi błędami. Korekta zmienia formę programu i nigdy jego znaczenie. Korekty dotykające celu zmiany są zgłaszane z uszeregowanymi kandydatami zamiast być stosowane. Nawyki bash i PowerShell oraz postać każdego z nich w Nurt wymieniają ściągawki dla [bash](../cheatsheets/nurt-for-bash-users.md) i [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+Nawyk z innej powłoki z flagą, która nie ma odpowiednika w Nurt, nie jest błędem, gdy system ma ten program: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport oznacza korektę `B61` i założenie `fallback: run` (program zewnętrzny, nieprzetłumaczony). Błąd pozostaje dla programu, którego nie zainstalowano.
+
 Słowo bez cudzysłowu w miejscu, gdzie powinien stać tekst, jest odczytywane jako ten tekst w programie, który tylko czyta: `help run` jest wykonywane jako `help "run"`, a raport nazywa korektę. Program, który coś zmienia, nie jest wykonywany; odpowiedzią jest `E_AMBIGUOUS` ze skorygowanym programem. Klucz `correction.auto_accept` ustawiony na `case_only` wykonuje bez `accept` program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń; wartością domyślną jest `none`.
 
 Liczba zapisana bez jednostki tam, gdzie powinien stać `size` lub `duration`, jest błędem `E_TYPE` z programem zastępczym w `fix`: `sleep 5` daje `sleep 5s` (sekundy), a `size: 3000` daje `size: 3kb` (bajty). Wartość będąca całym wierszem (`5`, `"text"`, `10mb`, `true`) nie jest poleceniem; `fix` dopisuje przed nią `evaluate`.

@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::model::resolve
-// Responsibility:   Node selected by a key path.
+// Responsibility:   Resolution of key paths to the nodes of a document tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
