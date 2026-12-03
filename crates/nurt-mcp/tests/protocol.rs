@@ -124,6 +124,76 @@ async fn tools_list_carries_the_mcp_tool_definition() {
 }
 
 #[tokio::test]
+async fn tools_list_offers_every_call_option_that_an_error_may_ask_for() {
+    let mut client = Client::start(MockBackend::new());
+    client.initialize().await;
+    let (response, _) = client.call(1, "tools/list", json!({})).await;
+    let properties = &response["result"]["tools"][0]["inputSchema"]["properties"];
+    for option in [
+        "preview",
+        "approve",
+        "base",
+        "limit",
+        "fields",
+        "format",
+        "verbosity",
+        "diff",
+        "diff_context",
+        "max_chars",
+        "save_to",
+        "timeout",
+        "session",
+        "language",
+        "script",
+        "privilege",
+        "as_user",
+        "cursor",
+        "accept",
+    ] {
+        assert!(
+            properties.get(option).is_some(),
+            "`{option}` is not offered"
+        );
+    }
+    assert_eq!(properties["approve"]["type"], "boolean");
+}
+
+#[tokio::test]
+async fn the_approve_argument_approves_the_call_and_its_absence_does_not() {
+    // The mock backend refuses every program that starts with `needs-approval`
+    // until the call approves; the text after it stands for the commands that
+    // reached `E_APPROVAL_REQUIRED` in practice and runs nothing.
+    let mut client = Client::start(MockBackend::new());
+    client.initialize().await;
+    let mut id = 0;
+    for program in [
+        "needs-approval",
+        "needs-approval http.request \"https://example.com\" method: post",
+        "needs-approval find \"/\" |> stop process",
+        "needs-approval schedule.create \"nightly\" cron: \"0 3 * * *\" action: (list \"/\")",
+    ] {
+        for approve in [None, Some(false)] {
+            id += 1;
+            let mut arguments = json!({"program": program});
+            if let Some(approve) = approve {
+                arguments["approve"] = json!(approve);
+            }
+            let (response, _) = client.tool(id, "nurt", arguments).await;
+            assert_eq!(
+                response["result"]["structuredContent"]["error"]["code"], "E_APPROVAL_REQUIRED",
+                "{program}"
+            );
+        }
+        id += 1;
+        let (response, _) = client
+            .tool(id, "nurt", json!({"program": program, "approve": true}))
+            .await;
+        assert_eq!(text(&response), "approved", "{program}");
+        assert_eq!(response["result"]["isError"], false, "{program}");
+    }
+}
+
+#[tokio::test]
 async fn successful_call_returns_text_and_report() {
     let mut client = Client::start(MockBackend::new());
     client.initialize().await;

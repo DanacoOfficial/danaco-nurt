@@ -93,8 +93,9 @@ impl EffectStage for Redo {
     ) -> Result<EffectOutcome<'a>> {
         ctx.checkpoint()?;
         let request = request(&parse(args)?, ctx)?;
-        let result = super::store(ctx)?.redo(&request)?;
-        Ok(records::undo_outcome(NAME, result, ctx.fs()))
+        let store = super::store(ctx)?;
+        let result = store.redo(&request)?;
+        Ok(records::undo_outcome(NAME, result, ctx.fs(), Some(store)))
     }
 }
 

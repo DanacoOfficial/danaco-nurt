@@ -147,6 +147,12 @@ fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
     assert_eq!(error.details["approve"]["option"]["approve"], true);
     assert_eq!(error.details["approve"]["flag"], "--approve");
     assert!(error.message.contains("--approve"), "{}", error.message);
+    assert!(error.message.contains("call option approve: true"));
+    assert!(
+        error
+            .message
+            .contains("not a parameter written inside the program")
+    );
     assert!(
         error.message.contains("nothing was changed"),
         "{}",

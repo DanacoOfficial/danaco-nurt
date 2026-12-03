@@ -5,8 +5,8 @@
   "summary": {
     "statements": 3,
     "translated": 1,
-    "assumption": 1,
-    "impossible": 1,
+    "assumption": 2,
+    "impossible": 0,
     "error": 0
   },
   "items": [
@@ -46,14 +46,18 @@
       "line": 7,
       "column": 1,
       "source": "find /srv/app -name \"*.go\" | xargs gofmt -l",
-      "status": "impossible",
-      "rules": [],
-      "assumptions": [],
-      "code": "E_UNCORRECTABLE",
-      "reason": "rule",
-      "problem": "the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)",
-      "fix": []
+      "status": "assumption",
+      "rules": [
+        "B14",
+        "L21",
+        "B38",
+        "B33"
+      ],
+      "assumptions": [
+        "file names contain no whitespace; xargs splits its input at whitespace"
+      ],
+      "fix": [],
+      "output": "let x = find \"/srv/app\" glob: \"**/*.go\" type: any\nrun [\"gofmt\", \"-l\", ...@x.path]"
     }
-  ],
-  "fallback": "run [\"bash\", \"b33-xargs.sh\"]"
+  ]
 }
