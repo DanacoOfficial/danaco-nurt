@@ -1,6 +1,6 @@
 ---
 group: network
-summary: Żądania HTTP, pobieranie, rozwiązywanie nazw, ping i interfejsy sieciowe.
+summary: Żądania HTTP, pobieranie, rozwiązywanie nazw, ping, interfejsy sieciowe i gniazda.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -11,8 +11,9 @@ summary: Żądania HTTP, pobieranie, rozwiązywanie nazw, ping i interfejsy siec
 ## Zakres {#scope}
 
 Grupa wysyła żądania HTTP, pobiera pliki, rozwiązuje nazwy DNS, mierzy czasy
-odpowiedzi i wylicza interfejsy sieciowe hosta. Wszystkie polecenia są częścią
-Danaco Nurt; żadne z nich nie uruchamia programu.
+odpowiedzi, wylicza interfejsy sieciowe hosta i wymienia bajty przez gniazda TCP i
+UDP. Wszystkie polecenia są częścią Danaco Nurt; żadne z nich nie uruchamia
+programu.
 
 | Zadanie | Polecenie | Grupa |
 |---|---|---|
@@ -21,8 +22,8 @@ Danaco Nurt; żadne z nich nie uruchamia programu.
 | Cofnięcie pobrania | `undo` | core |
 | Sprawdzenie, z którymi hostami łączy się program | `nurt_check` | wszystkie grupy |
 
-Sprawdzenie programu (`nurt_check`) wylicza cele sieciowe `http.request` i
-`http.download` przed uruchomieniem programu, więc aplikacja osadzająca może
+Sprawdzenie programu (`nurt_check`) wylicza cele sieciowe `http.request`,
+`http.download`, `net.tcp` i `net.udp` przed uruchomieniem programu, więc aplikacja osadzająca może
 zastosować własne reguły.
 
 ## Polecenia {#commands}
@@ -34,6 +35,8 @@ zastosować własne reguły.
 | `network.ping` | source | brak do `ping_result` | read | [network.ping](../commands/network.ping.md) |
 | `network.resolve` | source | brak do `dns_record` | read | [network.resolve](../commands/network.resolve.md) |
 | `network.interfaces` | source | brak do `network_interface` | read | [network.interfaces](../commands/network.interfaces.md) |
+| `net.tcp` | change | brak do `map` | external, irreversible | [net.tcp](../commands/net.tcp.md) |
+| `net.udp` | change | brak do `map` | external, irreversible | [net.udp](../commands/net.udp.md) |
 
 ## Rekordy {#records}
 
@@ -44,6 +47,7 @@ zastosować własne reguły.
 | `dns_record` | `name`, `type`, `value`, `ttl` |
 | `network_interface` | `name`, `addresses`, `up` |
 | `effect` | `status`, `kind` |
+| `map` poleceń `net.tcp` i `net.udp` | `protocol`, `peer`, `local`, `sent`, `received`, `data`, `utf8`, `truncated`, `timed_out`, `elapsed` |
 
 Czasy odpowiedzi `ping_result` (`rtt_min`, `rtt_avg`, `rtt_max`,
 `rtt_stddev`) są podawane w milisekundach. `loss` jest wartością procentową.
@@ -87,6 +91,7 @@ więc `undo` usuwa pobrany plik albo przywraca plik, który został zastąpiony.
 | `network.ping` | echo ICMP przez system | echo ICMP przez system | echo ICMP przez API systemu |
 | `network.resolve` | resolver systemu albo host w `server` | tak samo | tak samo |
 | `network.interfaces` | interfejsy systemu | interfejsy systemu | adaptery systemu |
+| `net.tcp`, `net.udp` | identyczne zachowanie | identyczne zachowanie | identyczne zachowanie |
 
 Polecenia zgłaszają następujące błędy:
 

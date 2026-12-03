@@ -118,7 +118,7 @@ fn command_entries(commands: &[Command]) -> Vec<NameEntry> {
 #[test]
 fn commands_have_one_pair_at_distance_one_and_thirty_at_two() {
     let commands = catalog();
-    assert_eq!(commands.len(), 194);
+    assert_eq!(commands.len(), 196);
     let pairs = close_pairs(&command_entries(&commands), 2);
     let at = |distance| -> Vec<String> {
         pairs

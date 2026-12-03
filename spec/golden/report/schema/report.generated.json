@@ -3001,6 +3001,11 @@
           "description": "An administration command ran the program of the system because the\nnative interface (system call, netlink or D-Bus) is not available on\nthis system; `path` names the target and `detail` is\n`fallback: program` with the reason.",
           "type": "string",
           "const": "native_fallback"
+        },
+        {
+          "description": "A run used a shell: the parameter `shell`, or a call of `bash -c`,\n`sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for\ncompatibility; `detail` names the program of Nurt that replaces it\nwhen the translation of the line has one.",
+          "type": "string",
+          "const": "deprecated_shell"
         }
       ]
     },
