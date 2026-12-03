@@ -67,7 +67,9 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_text::codec::decode;
-use nurt_text::search::{self as text_search, Hit, Pattern, SearchOptions, Searcher, Summary};
+use nurt_text::search::{
+    self as text_search, Hit, Pattern, SearchOptions, Searcher, Summary, regex_crosses_lines,
+};
 
 use super::file_types::TypeFilter;
 use super::lines::{OffsetMapper, record_etag};
@@ -331,7 +333,14 @@ impl Params {
         let multiline = flag(args, MULTILINE, false)?
             || patterns
                 .iter()
-                .any(|spec| !spec.regex && mode != Mode::Syntax && spec.source.contains('\n'));
+                .any(|spec| {
+                    mode != Mode::Syntax
+                        && if spec.regex {
+                            regex_crosses_lines(&spec.source)
+                        } else {
+                            spec.source.contains('\n')
+                        }
+                });
         let context = amount(args, CONTEXT)?.unwrap_or(0);
         let mut params = Self {
             listed,
