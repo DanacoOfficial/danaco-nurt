@@ -46,6 +46,7 @@ use crate::hunk_select::{self, Base, Mode};
 use crate::repo::GitRepo;
 use crate::repo::index::{IndexFile, ResolveUndo, write_index};
 use crate::repo::lock::record_object_writes;
+use crate::repo::pathspec::is_safe_path;
 
 /// Changing action of `git.stage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -684,7 +685,10 @@ fn normalize(repo: &GitRepo, path: &BStr) -> Result<BString> {
                 || component == b"."
                 || component == b".."
                 || component.eq_ignore_ascii_case(b".git")
-        });
+        })
+        // Names that a file system resolves to the repository directory:
+        // `git~1`, `.git.` and `.git ` on NTFS, ignorable code points on HFS+.
+        || !is_safe_path(trimmed.as_bstr());
     if invalid {
         return Err(Error::new(
             ErrorCode::Arg,
@@ -979,7 +983,16 @@ mod tests {
                 .unwrap_or_default()
         };
         assert_eq!(problem(Action::Add, request(&[], &[])), "nothing_selected");
-        for bad in ["../x", "/abs", ".git/config", "a/./b", ""] {
+        for bad in [
+            "../x",
+            "/abs",
+            ".git/config",
+            "a/./b",
+            "",
+            "git~1/hooks/pre-commit",
+            ".git./config",
+            "dir/.GIT /x",
+        ] {
             assert_eq!(
                 problem(Action::Add, request(&[bad], &[])),
                 "invalid_path",
