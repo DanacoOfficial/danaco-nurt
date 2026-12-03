@@ -106,6 +106,10 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: w tekście nie ma zmiennych; należy zapisać katalog |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
+| B50a | `for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done` | `each 1..9 as i step: 2 {     create "/home/user/out" type: directory }` | poprawiane automatycznie |
+| B50b | `while read line; do mkdir -p /home/user/out; done < /home/user/list.txt` | `each (lines "/home/user/list.txt") as line {     create "/home/user/out" type: directory }` | poprawiane automatycznie |
+| B50c | `read -p "Name: " name` | `let name = ask "Name: "` | poprawiane automatycznie: odpowiedź jest rekordem pytania; $name staje się @name.value |
+| B50d | `select c in red green; do mkdir -p /home/user/out; break; done` | `repeat until: false {     let c = ask "#? " choices: ["red", "green"]     create "/home/user/out" type: directory     break }` | poprawiane automatycznie |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

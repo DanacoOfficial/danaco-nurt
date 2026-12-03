@@ -307,6 +307,35 @@ canonical = 'services name: "nginx" |> restart privilege: elevated'
 outcome = "corrected"
 note = "the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user"
 
+[[entry]]
+id = "B50a"
+topic = "Control flow"
+habit = "for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done"
+canonical = "each 1..9 as i step: 2 {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50b"
+topic = "Control flow"
+habit = "while read line; do mkdir -p /home/user/out; done < /home/user/list.txt"
+canonical = "each (lines \"/home/user/list.txt\") as line {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50c"
+topic = "Control flow"
+habit = 'read -p "Name: " name'
+canonical = 'let name = ask "Name: "'
+outcome = "corrected"
+note = "the answer is the record of the question; $name becomes @name.value"
+
+[[entry]]
+id = "B50d"
+topic = "Control flow"
+habit = "select c in red green; do mkdir -p /home/user/out; break; done"
+canonical = "repeat until: false {\n    let c = ask \"#? \" choices: [\"red\", \"green\"]\n    create \"/home/user/out\" type: directory\n    break\n}"
+outcome = "corrected"
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
