@@ -61,6 +61,8 @@ macro_rules! declare_bindings {
 }
 
 declare_bindings! {
+    process_methods,
+    timers,
     uv,
 }
 

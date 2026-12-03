@@ -29,16 +29,26 @@
 #![deny(missing_docs)]
 
 pub mod bindings;
+pub mod dotenv;
 pub mod environment;
 pub mod errors;
+pub mod event_loop;
 pub mod loop_api;
 pub mod registry;
+mod signals;
+mod sys;
+pub mod tasks;
+pub mod thread_pool;
 pub mod uv;
 
+pub use bindings::process_methods::{
+    MEMORY_PROBE_HOST_KEY, MemoryProbe, mark_process_start, process_uptime_seconds,
+};
 pub use environment::{
     ENVIRONMENT_HOST_KEY, Environment, ExitInfo, NodeFlags, ProcessConfig, ThreadRole,
     UnhandledRejections, node_arch, node_platform,
 };
+pub use event_loop::{EventLoop, hrtime_ns};
 pub use loop_api::{
     CloseCallback, CompletionFn, DEFAULT_THREADPOOL_SIZE, Epilogue, ExceptionHandler,
     HandleCallback, HandleId, HandleKind, IoCallback, LoopConfig, LoopCore, LoopPhase, LoopRemote,
@@ -46,6 +56,8 @@ pub use loop_api::{
     RunOutcome, SignalCallback, WorkCompletion, WorkFn, WorkOutput, threadpool_size_from_env,
 };
 pub use registry::{BindingDef, RegisterFn, binding_names, find_binding, internal_binding};
+pub use tasks::{TASK_QUEUE_HOST_KEY, TaskQueue, UnhandledRejection, next_tick_function};
+pub use thread_pool::WorkPanicked;
 pub use uv::{UV_EOF, UV_UNKNOWN, UvEntry, UvException};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
