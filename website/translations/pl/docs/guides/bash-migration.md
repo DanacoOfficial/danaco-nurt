@@ -199,6 +199,20 @@ remove @dir
 
 Reguła wykraczająca poza regułę portu (`iptables -t nat …`, reguła z modułem dopasowania) jest uruchamiana przez `run ["iptables", …] cwd: "/"`, a z `privilege: elevated`, gdy została zapisana z `sudo`. Postać z opcją, która nie ma odpowiednika, jest błędem wskazującym tę opcję. `sudo` przed którymkolwiek z tych poleceń dodaje `privilege: elevated`, jak przy każdym poleceniu.
 
+## Zadania w tle i oczekiwanie {#background-jobs-and-waiting}
+
+| Bash | Nurt |
+|---|---|
+| `CMD &` | `run ["CMD"] background: true`, co zwraca zadanie z identyfikatorem |
+| `wait` | `jobs until: all_finished wait: 10m` |
+| `wait PID1 PID2` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `wait -n` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `wait` zatrzymujące się przy pierwszym niepowodzeniu | `jobs ["j1", "j2"] until: any_failed wait: 10m` |
+| `kill %1 %2` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `xargs -P4 -n8 CMD` | `find … \|> run ["CMD"] batch: 8 parallel: 4` |
+
+Zobacz [parallel-tasks](parallel-tasks.md).
+
 ## Co jest odrzucane {#what-is-rejected}
 
 Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpowłoki `( … )` i grupy `{ …; }`, arytmetyczne `for ((…))`, `select`, wejście interaktywne (`read`) oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Skrypt, który potrzebuje którejś z nich, działa bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`.
