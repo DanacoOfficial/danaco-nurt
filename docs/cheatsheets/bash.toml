@@ -215,6 +215,65 @@ canonical = 'processes pid: 4132 |> stop signal: kill'
 outcome = "corrected"
 
 [[entry]]
+id = "B36b"
+topic = "Processes and system"
+habit = "kill -USR1 4132"
+canonical = 'processes pid: 4132 |> signal usr1'
+outcome = "corrected"
+note = "the program goes on after the signal; stop would end it after grace"
+
+[[entry]]
+id = "B36c"
+topic = "Processes and system"
+habit = "kill -l"
+canonical = 'signals'
+outcome = "corrected"
+
+[[entry]]
+id = "B36d"
+topic = "Processes and system"
+habit = "killall -HUP nginx"
+canonical = 'processes name: "nginx" |> stop signal: hangup'
+outcome = "corrected"
+
+[[entry]]
+id = "B36e"
+topic = "Processes and system"
+habit = "renice -n 10 -p 4132"
+canonical = 'processes pid: 4132 |> renice 10'
+outcome = "corrected"
+
+[[entry]]
+id = "B36f"
+topic = "Processes and system"
+habit = "ulimit -n 4096"
+canonical = 'session max_open_files: 4096'
+outcome = "corrected"
+note = "the limit applies to every program of the session"
+
+[[entry]]
+id = "B36g"
+topic = "Processes and system"
+habit = "umask 022"
+canonical = 'session umask: "022"'
+outcome = "corrected"
+
+[[entry]]
+id = "B36h"
+topic = "Processes and system"
+habit = "wait"
+canonical = 'jobs wait: 1h until: all_finished'
+outcome = "corrected"
+note = "the wait ends after the time given, at most run.max_wait"
+
+[[entry]]
+id = "B36i"
+topic = "Processes and system"
+habit = "disown"
+canonical = 'jobs state: running |> disown'
+outcome = "corrected"
+
+[[entry]]
 id = "B29"
 topic = "Running programs"
 habit = "npm run build &"
@@ -246,6 +305,22 @@ habit = "CI=1 npm test"
 canonical = 'run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}'
 outcome = "error"
 note = "there is no current directory; the fix passes the directory as cwd or base"
+
+[[entry]]
+id = "B60"
+topic = "Running programs"
+habit = "make test -j4"
+canonical = 'run ["make", "test", "-j4"]'
+outcome = "corrected"
+note = "a program of the system needs neither run nor a list; the words keep the quoting of the shell"
+
+[[entry]]
+id = "B60b"
+topic = "Running programs"
+habit = "^find /home/user/app -name build"
+canonical = 'run ["find", "/home/user/app", "-name", "build"]'
+outcome = "corrected"
+note = "a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name"
 
 [[entry]]
 id = "B32"

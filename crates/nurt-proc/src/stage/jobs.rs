@@ -9,8 +9,9 @@
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The `jobs`, `stop`, `retry`, `suspend` and `resume` commands and `remove`
-//! on job records, and `stop`, `suspend` and `resume` on process records.
+//! The `jobs`, `stop`, `retry`, `suspend`, `resume`, `signal`, `renice` and
+//! `disown` commands and `remove` on job records, `stop`, `suspend`, `resume`,
+//! `signal` and `renice` on process records, and the `signals` command.
 
 use std::sync::Arc;
 
@@ -23,7 +24,9 @@ mod control;
 mod list;
 mod process;
 mod remove;
+mod renice;
 mod retry;
+mod signal;
 
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     with_components(&crate::api::components())
@@ -31,7 +34,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 
 /// Stages working with the given parts.
 pub(crate) fn with_components(components: &Components) -> Vec<Arc<dyn StageImpl>> {
-    vec![
+    let mut stages: Vec<Arc<dyn StageImpl>> = vec![
         Arc::new(list::Jobs::new(components.clone())),
         Arc::new(control::Control::new(
             control::Kind::Stop,
@@ -45,12 +48,19 @@ pub(crate) fn with_components(components: &Components) -> Vec<Arc<dyn StageImpl>
             control::Kind::Resume,
             components.clone(),
         )),
+    ];
+    stages.extend(signal::stages(components));
+    stages.extend(renice::stages(components));
+    stages.extend::<[Arc<dyn StageImpl>; 7]>([
         Arc::new(retry::Retry::new(components.clone())),
         Arc::new(remove::Remove::new(components.clone())),
         Arc::new(process::ProcessControl::new(control::Kind::Stop)),
         Arc::new(process::ProcessControl::new(control::Kind::Suspend)),
         Arc::new(process::ProcessControl::new(control::Kind::Resume)),
-    ]
+        Arc::new(process::ProcessSignal),
+        Arc::new(process::ProcessRenice),
+    ]);
+    stages
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
