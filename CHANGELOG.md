@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- A number written without a unit where a `size` or a `duration` belongs is
+  `E_TYPE` with the program in `fix`: `sleep 5` gives `sleep 5s` and
+  `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
+  `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
+
 - The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
   `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
   place of a real program. `.deb` and `.rpm` hold links to `nurt` in

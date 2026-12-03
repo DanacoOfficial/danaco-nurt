@@ -271,6 +271,8 @@ Nurt accepts the habits of other shells and forms with small errors. A correctio
 
 A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
 
+A number written without a unit where a `size` or a `duration` belongs is `E_TYPE` with the replacement program in `fix`: `sleep 5` gives `sleep 5s` (seconds) and `size: 3000` gives `size: 3kb` (bytes). A value that is the whole line (`5`, `"text"`, `10mb`, `true`) is not a command; the `fix` is `evaluate` before it.
+
 ## Errors
 
 An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known, the stage, the position and a replacement program. [Error codes](../../spec/errors.md) lists the codes.
