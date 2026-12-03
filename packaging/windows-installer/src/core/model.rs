@@ -6,7 +6,7 @@
 // Responsibility:   Data model shared by the interface and the engine: scope, options, layout, events and results.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data model of the setup program.
@@ -38,6 +38,19 @@ impl Scope {
         }
     }
 }
+
+/// Names of the files that the setup makes next to `nurt.exe` so that the program runs as the
+/// compatibility interpreters `cmd`, `pwsh`, `powershell`, `node`, `npm`, `npx`, `sh` and `bash`.
+pub(crate) const INTERPRETER_NAMES: [&str; 8] = [
+    "cmd.exe",
+    "pwsh.exe",
+    "powershell.exe",
+    "node.exe",
+    "npm.exe",
+    "npx.exe",
+    "sh.exe",
+    "bash.exe",
+];
 
 /// First configuration of the program, written to `nurt.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +102,20 @@ pub(crate) struct Options {
     pub(crate) write_config: bool,
     /// Values of the first configuration.
     pub(crate) config: ConfigChoices,
+    /// Registers the program as the compatibility interpreters: the names of
+    /// [`INTERPRETER_NAMES`] next to `nurt.exe`, the folder at the start of `PATH`, `ComSpec` and
+    /// the file types `.bat`, `.cmd` and `.ps1`.
+    pub(crate) interpreters: bool,
+    /// Replaces `cmd.exe` through Image File Execution Options. Effective only for all users and
+    /// together with `interpreters`; off by default.
+    pub(crate) replace_cmd: bool,
+}
+
+impl Options {
+    /// The replacement of `cmd.exe` is chosen and possible: for all users, with the names.
+    pub(crate) fn replaces_cmd(&self) -> bool {
+        self.replace_cmd && self.interpreters && self.scope == Scope::Machine
+    }
 }
 
 impl Default for Options {
@@ -106,6 +133,8 @@ impl Default for Options {
             completions: false,
             write_config: true,
             config: ConfigChoices::default(),
+            interpreters: true,
+            replace_cmd: false,
         }
     }
 }

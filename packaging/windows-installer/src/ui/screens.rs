@@ -6,7 +6,7 @@
 // Responsibility:   Screens of the wizard: Welcome, Licence, Location, Options, Review, Install, Finish, Error, Maintenance and Removed.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Screens of the wizard (section 8 of `design/installer/installer.md`).
@@ -652,6 +652,24 @@ impl App {
             Row { id: "desktop", title: "Desktop shortcut", new: false, text: "A shortcut named Danaco Nurt on the desktop.".into(), enabled: true },
             Row { id: "quick", title: "Quick Launch shortcut", new: false, text: "A shortcut in the Quick Launch folder of your account.".into(), enabled: true },
             Row { id: "completion", title: "Tab completion in PowerShell", new: false, text: "Completes the commands of nurt with the Tab key.".into(), enabled: true },
+            Row {
+                id: "names",
+                title: "Run cmd, PowerShell, Node.js, sh and bash with nurt",
+                new: true,
+                text: "Makes cmd.exe, pwsh.exe, powershell.exe, node.exe, npm.exe, npx.exe, sh.exe and bash.exe next to nurt.exe, puts the folder first in PATH and sets ComSpec and the file types .bat, .cmd and .ps1. Those programs can then be removed from the computer.".into(),
+                enabled: true,
+            },
+            Row {
+                id: "ifeo",
+                title: "Replace cmd.exe (IFEO)",
+                new: true,
+                text: if self.options.scope == Scope::Machine {
+                    "Windows starts nurt in place of every cmd.exe, also when a program names the full path. Security tools can report the Debugger value of Image File Execution Options. Off by default.".into()
+                } else {
+                    "Needs the choice \"For all users of this PC\" and the option above. Off by default.".into()
+                },
+                enabled: self.options.interpreters && self.options.scope == Scope::Machine,
+            },
         ];
         let checked = |id: &str, options: &crate::model::Options| match id {
             "path" => options.path,
@@ -661,6 +679,8 @@ impl App {
             "default" => options.terminal_default && options.terminal_profile && wt,
             "desktop" => options.desktop,
             "quick" => options.quick_launch,
+            "names" => options.interpreters,
+            "ifeo" => options.replaces_cmd(),
             _ => options.completions,
         };
         // Measure the card first, so that the border is drawn below the checks.
@@ -726,6 +746,13 @@ impl App {
                     "default" => self.options.terminal_default = !self.options.terminal_default,
                     "desktop" => self.options.desktop = !self.options.desktop,
                     "quick" => self.options.quick_launch = !self.options.quick_launch,
+                    "names" => {
+                        self.options.interpreters = !self.options.interpreters;
+                        if !self.options.interpreters {
+                            self.options.replace_cmd = false;
+                        }
+                    }
+                    "ifeo" => self.options.replace_cmd = !self.options.replace_cmd,
                     _ => self.options.completions = !self.options.completions,
                 }
             }

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, journal, build, signing and limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Setup wizard for Windows
@@ -52,7 +52,7 @@ Screens, the log of the installation and the dialogs are operated by keyboard (T
 | Welcome | The requirements: Windows build, architecture, free space, presence of the embedded archive. A failed requirement blocks the step and states that nothing was changed. |
 | Licence | The full text of `LICENSE` and `NOTICE` from the archive. The button Next is enabled after the text is scrolled to the end; there is no checkbox. |
 | Location | Scope ("Only for me": `%LOCALAPPDATA%\Programs\Nurt\bin`; "For all users of this PC": `%ProgramFiles%\Nurt\bin`) and the folder of `nurt.exe`, with a folder picker. The folder is checked for a full path, for writability and for free space; for all users it must lie inside `%ProgramFiles%`. |
-| Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell. First configuration: language, color and syntax variant of the written `nurt.toml`. |
+| Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell, the interpreter names ("Run cmd, PowerShell, Node.js, sh and bash with nurt", on by default) and "Replace cmd.exe (IFEO)" (off by default, for all users only). First configuration: language, color and syntax variant of the written `nurt.toml`. |
 | Review | The list of journal entries that the installation will write, in order. |
 | Install | Six stages with progress: verify the SHA-256 sum of the embedded archive, extract, copy files, register and update `PATH`, create shortcuts and profiles, write the journal. Details are shown on request as a log in the form of a `nurt` session. An error or Cancel undoes every change made so far. |
 | Finish | Two checkboxes: open a terminal and start nurt; show the documentation (available when the documentation was installed). Close applies them. |
@@ -78,6 +78,8 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 | `--terminal-profile` | Add the Windows Terminal profile. |
 | `--terminal-default` | Make the profile the default profile of Windows Terminal (implies `--terminal-profile`). |
 | `--completions` | Tab completion in PowerShell. |
+| `--no-interpreters` | No `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` next to `nurt.exe`, no `ComSpec`, no file types, and `PATH` gets the folder at its end as before. |
+| `--replace-cmd` | Replace `cmd.exe` through Image File Execution Options. Effective only with `--scope machine` and without `--no-interpreters`; otherwise the setup warns and ignores it. |
 | `--no-config` | Do not write `nurt.toml`. |
 | `--version <X.Y.Z>` | Version that the caller expects. The setup carries exactly one version; another value ends with exit code 2. |
 | `--no-animation` | Open the wizard without the splash. |
@@ -144,11 +146,13 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 
 | `op` | Fields | Meaning | Undo |
 |---|---|---|---|
-| `begin` | `format`, `version`, `target`, `bin`, `root`, `options` | Start of a run. `options` holds every choice of the user: `scope`, `dir`, `path`, `docs`, `start_menu`, `terminal_profile`, `terminal_default`, `desktop`, `quick_launch`, `completions`, `write_config` and `config` (`language`, `color`, `syntax`). | none |
+| `begin` | `format`, `version`, `target`, `bin`, `root`, `options` | Start of a run. `options` holds every choice of the user: `scope`, `dir`, `path`, `docs`, `start_menu`, `terminal_profile`, `terminal_default`, `desktop`, `quick_launch`, `completions`, `write_config`, `config` (`language`, `color`, `syntax`), `interpreters` and `replace_cmd`. | none |
 | `create_dirs` | `paths` | Folders that the run created, parents first. | removes the folders that are empty, last first |
 | `write_files` | `dir`, `files` | Files written below `dir`. Each file has `path` (relative to `dir`), `sha256`, `size` and `replaced` (a file of an earlier installation was replaced). | removes the files; a rollback puts a replaced file back from its `.setup-bak` copy |
 | `registry` | `scope`, `keys` | Keys written (`Uninstall\DanacoNurt`, `App Paths\nurt.exe`). Each key has `key` and `previous` (`existed` and `values`, each value with `name`, `kind` (registry type number) and `data` (hexadecimal bytes)). | rollback restores `previous`; Undo deletes the keys |
-| `set_path` | `scope`, `entry`, `previous` | The folder `entry` was added to `PATH`; `previous` is the value before, or `null`. | removes the entry, or restores `previous` on rollback |
+| `interpreter_names` | `dir`, `files` | `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` below `dir`, hard links to `nurt.exe` (copies where the volume cannot link). Each file has `path`, `sha256` (of `nurt.exe`), `size` and `replaced`. | removes the files; a rollback puts a replaced file back |
+| `registry_values` | `scope`, `values` | Values written with the text `written`: `ComSpec` of the environment, the default values of the commands `batfile`, `cmdfile` and `Microsoft.PowerShellScript.1\Shell\0`, or the `Debugger` values of `cmd.exe` (both views of the registry). Each value has `key`, `name`, `written`, `previous` (the value before, with `name`, `kind` and `data`, or `null`) and `created` (the topmost key that the run created, or `null`). | puts `previous` back, or deletes the value and the keys in `created`; a value whose text is no longer `written` stays |
+| `set_path` | `scope`, `entry`, `previous` | The folder `entry` was added to `PATH`, at the start when the interpreter names are installed; `previous` is the value before, or `null`. | removes the entry, or restores `previous` on rollback |
 | `shortcuts` | `paths`, `dir_created` | `.lnk` files that the run created; `dir_created` is a Start menu folder that did not exist. | removes the files and the folder |
 | `terminal_fragment` | `path`, `dir_created` | The fragment of Windows Terminal with the profile. | removes the file and a folder that the run created |
 | `terminal_default` | `files` | The profile became the default profile. Each file has `path` of `settings.json` and `previous` (the default profile before, or `null`). | puts the previous default profile back |
