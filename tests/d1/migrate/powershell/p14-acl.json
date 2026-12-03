@@ -62,5 +62,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p14-acl.ps1\"]"
+  "untranslated": "line 5"
 }

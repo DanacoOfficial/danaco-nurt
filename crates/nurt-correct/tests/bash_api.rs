@@ -332,8 +332,14 @@ fn flags_and_operands_outside_the_entry_are_uncorrectable() {
         ("rm *.tmp", "E_PATH_RELATIVE"),
         ("tail -n +5 /srv/a.txt", "E_UNCORRECTABLE"),
         ("tail -n 5 /srv/a.txt", "read \"/srv/a.txt\" last: 5"),
-        ("rm -f /srv/{a,b}.tmp", "E_UNCORRECTABLE"),
-        ("rm -f /srv/a{1..3}.tmp", "E_UNCORRECTABLE"),
+        (
+            "rm -f /srv/{a,b}.tmp",
+            "remove \"/srv/a.tmp\" \"/srv/b.tmp\"",
+        ),
+        (
+            "rm -f /srv/a{1..3}.tmp",
+            "remove \"/srv/a1.tmp\" \"/srv/a2.tmp\" \"/srv/a3.tmp\"",
+        ),
         ("rm -f '/srv/{a,b}.tmp'", "remove \"/srv/{a,b}.tmp\""),
         ("curl -H 'X' https://a.example.com/x", "E_UNCORRECTABLE"),
         ("service nginx > /dev/null", "E_UNCORRECTABLE"),

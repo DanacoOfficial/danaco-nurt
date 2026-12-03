@@ -201,6 +201,10 @@ pub enum TokenKind {
     Minus,
     /// `*`.
     Star,
+    /// `**`, the power.
+    StarStar,
+    /// `%`, the remainder.
+    Percent,
     /// `/` as division; see [`LexContext`].
     Slash,
     /// `=`.

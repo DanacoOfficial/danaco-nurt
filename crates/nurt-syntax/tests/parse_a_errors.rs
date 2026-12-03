@@ -90,6 +90,34 @@ fn rejects_keywords_where_a_command_or_a_name_must_stand() {
 }
 
 #[test]
+fn a_value_that_is_the_whole_line_comes_with_the_evaluate_fix() {
+    for (text, fix) in [
+        ("5", "evaluate 5"),
+        ("\"abc\"", "evaluate \"abc\""),
+        ("10mb", "evaluate 10mb"),
+        ("true", "evaluate true"),
+        ("null  # nothing", "evaluate null  # nothing"),
+        ("find \"/a\"\n3000", "find \"/a\"\nevaluate 3000"),
+    ] {
+        let error = assert_syntax(
+            text,
+            "expected_statement",
+            if text.starts_with("find") { 2 } else { 1 },
+            1,
+        );
+        assert_eq!(error.fix, [fix], "{text:?}");
+    }
+}
+
+#[test]
+fn a_value_that_starts_a_longer_line_has_no_fix() {
+    for text in ["5 foo", "\"abc\" |> count", "3000 + 1"] {
+        let error = assert_syntax(text, "expected_statement", 1, 1);
+        assert!(error.fix.is_empty(), "{text:?}");
+    }
+}
+
+#[test]
 fn rejects_a_command_name_longer_than_129_characters() {
     let member = "a".repeat(64);
     assert!(parse_a(&format!("{member}.{member}")).is_ok());
