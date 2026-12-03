@@ -118,6 +118,16 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
+  QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
+  thread pool, `process.nextTick`, the bindings `timers`, `process_methods` and
+  `uv`, the errors of libuv and the `ERR_*` errors of Node) and the crate
+  `nurt-nodehost` (the entry point of the `node` personality with the options
+  of the command line, `process`, `console`, timers, the exit codes of Node and
+  the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
+  the execution, the version, the exit codes and the loop.
+
+- The crate `nurt-node-resolve`: `package.json` reading with a cache, the CommonJS `require.resolve` and the ES module `ESM_RESOLVE` algorithms of Node.js (`exports`, `imports`, conditions, self-reference, built-in modules, `file:` URLs on POSIX and Windows paths) with the error codes and messages of Node.js.
 - An interpreter of the PowerShell 7.5 language runs `.ps1` scripts, modules
   and `pwsh -Command`, `-File` and `-EncodedCommand` calls without PowerShell
   and without .NET on Linux, macOS and Windows; the executable selects it
