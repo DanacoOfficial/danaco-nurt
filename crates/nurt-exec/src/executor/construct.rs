@@ -469,6 +469,14 @@ impl<'e> Execution<'e> {
 
     /// Runs the construct and returns what it asks of the loop around it.
     pub(super) fn run_construct(&self, plan: &'e ConstructPlan) -> Result<Control> {
+        let line = plan.span.map(|span| span.line);
+        self.trace.enter_construct(line);
+        let control = self.run_shape(plan);
+        self.trace.leave_construct(line);
+        control
+    }
+
+    fn run_shape(&self, plan: &'e ConstructPlan) -> Result<Control> {
         match &plan.shape {
             ConstructShape::When {
                 branches,
@@ -517,10 +525,16 @@ impl<'e> Execution<'e> {
                 on_error,
                 finally,
             } => self.run_try(body, on_error.as_ref(), finally.as_deref()),
-            ConstructShape::With { body } => {
+            ConstructShape::With { trace, body } => {
+                if let Some(on) = trace {
+                    self.trace.switch(*on);
+                }
                 self.enter_path("with");
                 let control = self.run_block(body);
                 self.leave_path();
+                if trace.is_some() {
+                    self.trace.unswitch();
+                }
                 control
             }
             ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => Err(internal(
@@ -568,6 +582,7 @@ impl<'e> Execution<'e> {
         for (index, branch) in branches.iter().enumerate() {
             if self.evaluate_condition(&branch.cond)? {
                 let number = u64::try_from(index + 1).unwrap_or(u64::MAX);
+                self.trace.note(format!("when: branch {number}"));
                 let mut part = ReportPart::done(self.at("when"), "branch");
                 part.condition = Some(true);
                 part.branch = Some(number);
@@ -582,6 +597,7 @@ impl<'e> Execution<'e> {
         match otherwise {
             Some(body) => {
                 let number = u64::try_from(branches.len() + 1).unwrap_or(u64::MAX);
+                self.trace.note("when: otherwise".to_owned());
                 part.branch = Some(number);
                 self.push_part(part);
                 self.enter_path(format!("when.branch[{number}]"));
@@ -590,6 +606,7 @@ impl<'e> Execution<'e> {
                 control
             }
             None => {
+                self.trace.note("when: no branch holds".to_owned());
                 part.condition = Some(false);
                 self.push_part(part);
                 Ok(Control::Next)
@@ -804,6 +821,7 @@ impl<'e> Execution<'e> {
     /// iterations completed before stay in the one entry, which reports the
     /// failure.
     fn iteration(&self, atomic: bool, number: u64, body: &'e [PlanStatement]) -> Result<Control> {
+        self.trace.note(format!("iteration {number}"));
         let kept = !atomic && !self.preview && self.with_tx(|tx| tx.savepoint()).is_some();
         if !kept {
             return self.run_block(body);
@@ -985,22 +1003,50 @@ impl<'e> Execution<'e> {
     /// gone after the block.
     pub(super) fn run_block(&self, body: &'e [PlanStatement]) -> Result<Control> {
         let outer = self.binding.names();
+        self.trace.descend();
         let control = self.run_statements(body);
+        self.trace.ascend();
         self.binding.restore_names(outer);
         control
+    }
+
+    /// Writes the line of a statement that starts to the trace.
+    pub(super) fn trace_statement(&self, statement: &PlanStatement) {
+        let span = match statement {
+            PlanStatement::Let(binding) => binding.span,
+            PlanStatement::Operation(operation) => operation.pipeline.span,
+            PlanStatement::Construct(construct) => construct.span,
+            _ => None,
+        };
+        if let Some(span) = span {
+            self.trace.push(span.line, None);
+        }
+    }
+
+    /// Writes the value that a `let` gave to the trace.
+    pub(super) fn trace_let(&self, binding: &LetPlan, value: &Value) {
+        if let Some(span) = binding.span {
+            self.trace.push(
+                span.line,
+                Some(format!("let {} = {}", binding.name, trace_text(value))),
+            );
+        }
     }
 
     fn run_statements(&self, body: &'e [PlanStatement]) -> Result<Control> {
         for (index, statement) in body.iter().enumerate() {
             self.checkpoint()?;
+            self.trace_statement(statement);
             match statement {
                 PlanStatement::Let(binding) if binding.pipeline.effect_stage().is_some() => {
                     let outcome = self.operation_of(0, &binding.pipeline);
                     let value = self.record_step(&binding.pipeline, &outcome, index + 1)?;
+                    self.trace_let(binding, &value);
                     self.binding.define(binding.name.clone(), value);
                 }
                 PlanStatement::Let(binding) => {
                     let value = self.snapshot(&binding.pipeline)?;
+                    self.trace_let(binding, &value);
                     self.binding.define(binding.name.clone(), value.clone());
                     self.with_state(|state| state.last_value = Some(value));
                 }
@@ -1811,9 +1857,47 @@ fn bound_pipeline(pipeline: &PipelinePlan) -> BoundStatement {
     })
 }
 
+/// Longest text of a value in a line of the trace.
+const TRACE_VALUE_CHARS: usize = 80;
+
+/// Short text of a value for the trace: scalars as they are, a list as its
+/// length, any other value as its type; cut to [`TRACE_VALUE_CHARS`].
+fn trace_text(value: &Value) -> String {
+    let text = match value {
+        Value::Null => "null".to_owned(),
+        Value::Bool(flag) => flag.to_string(),
+        Value::Int(number) => number.to_string(),
+        Value::Number(number) => number.to_string(),
+        Value::Text(text) | Value::Path(text) => text.clone(),
+        Value::List(items) => format!("list of {}", items.len()),
+        other => other.type_name().to_owned(),
+    };
+    if text.chars().count() > TRACE_VALUE_CHARS {
+        let kept: String = text.chars().take(TRACE_VALUE_CHARS).collect();
+        format!("{kept}\u{2026}")
+    } else {
+        text
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::overlapping;
+    use super::{overlapping, trace_text};
+    use nurt_contracts::value::Value;
+
+    #[test]
+    fn trace_text_shows_scalars_lists_and_types() {
+        assert_eq!(trace_text(&Value::Int(7)), "7");
+        assert_eq!(trace_text(&Value::Bool(true)), "true");
+        assert_eq!(trace_text(&Value::Text("a".to_owned())), "a");
+        assert_eq!(
+            trace_text(&Value::List(vec![Value::Int(1), Value::Int(2)])),
+            "list of 2"
+        );
+        let long = trace_text(&Value::Text("x".repeat(200)));
+        assert_eq!(long.chars().count(), 81);
+        assert!(long.ends_with('\u{2026}'));
+    }
 
     fn claims(items: &[(&str, usize)]) -> Vec<(String, usize)> {
         items
