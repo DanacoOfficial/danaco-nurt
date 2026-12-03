@@ -1576,7 +1576,7 @@ name = "type"
 type = "enum(file|directory|link|junction|fifo|device)"
 required = true
 values = ["file", "directory", "link", "junction", "fifo", "device"]
-summary = "Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device needs privilege elevated."
+summary = "Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device node needs elevated privilege."
 
 [[command.param]]
 name = "target"
