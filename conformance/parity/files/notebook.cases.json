@@ -113,7 +113,15 @@
           "status": "ok"
         }
       },
-      "fs_after": "unchanged"
+      "fs_after": {
+        "entries": [
+          {
+            "path": "a.ipynb",
+            "type": "file",
+            "content_utf8": "{\n \"cells\": [\n  {\n   \"cell_type\": \"markdown\",\n   \"id\": \"m1\",\n   \"metadata\": {},\n   \"source\": [\n    \"# Title\"\n   ]\n  },\n  {\n   \"cell_type\": \"code\",\n   \"id\": \"c1\",\n   \"metadata\": {},\n   \"execution_count\": 1,\n   \"source\": [\n    \"print(3)\"\n   ],\n   \"outputs\": [\n    {\n     \"output_type\": \"stream\",\n     \"name\": \"stdout\",\n     \"text\": [\n      \"1\\n\"\n     ]\n    }\n   ]\n  }\n ],\n \"metadata\": {},\n \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n"
+          }
+        ]
+      }
     },
     {
       "id": "parity/files/notebook/remove-cell",
@@ -134,7 +142,15 @@
           "status": "ok"
         }
       },
-      "fs_after": "unchanged"
+      "fs_after": {
+        "entries": [
+          {
+            "path": "a.ipynb",
+            "type": "file",
+            "content_utf8": "{\n \"cells\": [\n  {\n   \"cell_type\": \"code\",\n   \"id\": \"c1\",\n   \"metadata\": {},\n   \"execution_count\": 1,\n   \"source\": [\n    \"print(1)\"\n   ],\n   \"outputs\": [\n    {\n     \"output_type\": \"stream\",\n     \"name\": \"stdout\",\n     \"text\": [\n      \"1\\n\"\n     ]\n    }\n   ]\n  }\n ],\n \"metadata\": {},\n \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n"
+          }
+        ]
+      }
     },
     {
       "id": "parity/files/notebook/clear-outputs",
@@ -176,7 +192,15 @@
           "status": "ok"
         }
       },
-      "fs_after": "unchanged"
+      "fs_after": {
+        "entries": [
+          {
+            "path": "a.ipynb",
+            "type": "file",
+            "content_utf8": "{\n \"cells\": [\n  {\n   \"cell_type\": \"code\",\n   \"id\": \"c1\",\n   \"metadata\": {},\n   \"execution_count\": 1,\n   \"source\": [\n    \"print(1)\"\n   ],\n   \"outputs\": [\n    {\n     \"output_type\": \"stream\",\n     \"name\": \"stdout\",\n     \"text\": [\n      \"1\\n\"\n     ]\n    }\n   ]\n  },\n  {\n   \"cell_type\": \"markdown\",\n   \"id\": \"m1\",\n   \"metadata\": {},\n   \"source\": [\n    \"# Title\"\n   ]\n  }\n ],\n \"metadata\": {},\n \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n"
+          }
+        ]
+      }
     },
     {
       "id": "parity/files/notebook/export-script",

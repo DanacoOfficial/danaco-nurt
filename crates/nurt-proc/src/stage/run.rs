@@ -21,9 +21,14 @@
 //! yields a `job` record; a run over input records waits for every batch and
 //! yields one `exec` record with the batches.
 
+mod coproc;
+mod line;
 mod params;
+mod pipe;
 mod record;
+mod replace;
 mod retry;
+mod substitution;
 #[cfg(test)]
 mod tests;
 
@@ -58,7 +63,9 @@ use self::record::{BatchRun, LaunchInfo};
 
 /// Stages of the run group implemented here.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
-    vec![Arc::new(RunStage::default())]
+    let mut stages: Vec<Arc<dyn StageImpl>> = vec![Arc::new(RunStage::default())];
+    stages.extend(replace::stages());
+    stages
 }
 
 /// The `run` command.
@@ -105,6 +112,10 @@ struct RunPlan {
     parallel: usize,
     bail: bool,
     retry: retry::Policy,
+    /// Programs whose output files become arguments of the program.
+    files: Vec<substitution::Substitution>,
+    /// Programs that read the files the program writes, after it ended.
+    sinks: Vec<substitution::Sink>,
 }
 
 impl StageImpl for RunStage {
@@ -112,12 +123,18 @@ impl StageImpl for RunStage {
         StageDescriptor {
             command: "run".to_owned(),
             source: true,
-            input: InputKinds::Only(vec![RecordKind::Entry, RecordKind::Match]),
+            input: InputKinds::Any,
         }
     }
 
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
-        params::static_info(args, ctx)
+        let expanded = line::expand(args)?;
+        let args = expanded.as_ref().unwrap_or(args);
+        let mut info = params::static_info(args, ctx)?;
+        if pipe::programs(args)?.is_some() {
+            pipe::static_programs(args, &mut info);
+        }
+        Ok(info)
     }
 
     fn as_effect(&self) -> Option<&dyn EffectStage> {
@@ -132,8 +149,31 @@ impl EffectStage for RunStage {
         input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
-        let settings = params::read(args, ctx)?;
+        let expanded = line::expand(args)?;
+        let args = expanded.as_ref().unwrap_or(args);
+        let mut settings = params::read(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
+        if coproc::requested(args) {
+            return coproc::plan(args, &input, ctx, &settings);
+        }
+        let (input, stdin_text) = if pipe::records_to_stdin(args) && !input.is_none() {
+            (StageInput::none(), Some(pipe::input_text(input, ctx)?))
+        } else {
+            (input, None)
+        };
+        if let Some(programs) = pipe::programs(args)? {
+            return pipe::plan(&programs, stdin_text, &input, ctx);
+        }
+        if let Some(bytes) = stdin_text {
+            if args.is_given("stdin") {
+                return Err(Error::new(
+                    ErrorCode::Arg,
+                    "`stdin` and `input: stdin` both give the input of the program",
+                )
+                .with_fix("remove `stdin`, or remove `input: stdin`"));
+            }
+            settings.stdin = StdinSource::Bytes(bytes);
+        }
         let batched = !input.is_none();
         if batched && settings.retry.retries > 0 {
             return Err(Error::new(
@@ -185,6 +225,51 @@ impl EffectStage for RunStage {
                 batch_args,
             )?);
         }
+        let files = substitution::plan(args, ctx, &settings, &env, &classifier, launches.len())?;
+        let sinks = substitution::plan_sinks(
+            args,
+            ctx,
+            &settings,
+            &env,
+            &classifier,
+            launches.len() + files.len(),
+        )?;
+        if batched && !(files.is_empty() && sinks.is_empty()) {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`as_file` and `as_sink` give one set of files to one program; a run over input records cannot use them",
+            )
+            .with_fix("remove `as_file` and `as_sink`, or give the command without input records"));
+        }
+        if !sinks.is_empty() && matches!(args.value("background"), Some(Value::Bool(true))) {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`as_sink` starts its programs after the main program ended, so the main program cannot run in the background",
+            )
+            .with_fix("remove `background`"));
+        }
+        // A file that a sink reads is complete only when the program ended, so
+        // the program is waited for, and the files the sinks write are changes
+        // of the run.
+        let wait = if sinks.is_empty() {
+            settings.wait
+        } else {
+            None
+        };
+        for path in sinks.iter().filter_map(|sink| sink.stdout.clone()) {
+            if let Some(first) = launches.first_mut() {
+                first.request.track.preserve.push(path.clone());
+                if !first
+                    .request
+                    .track
+                    .watch
+                    .iter()
+                    .any(|dir| path.starts_with(dir))
+                {
+                    first.request.track.watch.push(path);
+                }
+            }
+        }
         let attached = launches
             .iter()
             .any(|launch| launch.request.spawn.terminal == TerminalUse::Attach);
@@ -198,10 +283,12 @@ impl EffectStage for RunStage {
             command,
             launches,
             batched,
-            wait: if attached { None } else { settings.wait },
+            wait: if attached { None } else { wait },
             parallel: settings.parallel,
             bail: settings.bail,
             retry: settings.retry.clone(),
+            files,
+            sinks,
         }))
     }
 
@@ -209,10 +296,16 @@ impl EffectStage for RunStage {
         &'a self,
         _args: &'a BoundArgs,
         mut plan: EffectPlan,
-        _tx: &mut dyn MutationTx,
+        tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
-        let state = plan.take_state::<RunPlan>().ok_or_else(|| {
+        if let Some(coproc) = plan.take_state::<coproc::Plan>() {
+            return coproc::apply(&coproc, ctx, tx);
+        }
+        if let Some(pipe) = plan.take_state::<pipe::PipePlan>() {
+            return pipe::apply(&pipe, ctx, tx);
+        }
+        let mut state = plan.take_state::<RunPlan>().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 "the plan of `run` holds no processes; plan the stage again",
@@ -222,7 +315,18 @@ impl EffectStage for RunStage {
         if state.batched {
             run_batches(host.as_ref(), ctx, &state)
         } else {
-            run_single(host.as_ref(), ctx, state)
+            let mut files = match state.launches.first_mut() {
+                Some(launch) => substitution::apply(ctx, &state.files, launch, tx)?,
+                None => substitution::Files::default(),
+            };
+            let sink_paths = match state.launches.first_mut() {
+                Some(launch) => substitution::prepare_sinks(ctx, &state.sinks, launch, &mut files)?,
+                None => Vec::new(),
+            };
+            let sinks = std::mem::take(&mut state.sinks);
+            let outcome = run_single(host.as_ref(), ctx, state)?;
+            substitution::run_sinks(ctx, &sinks, &sink_paths, &mut files, tx)?;
+            Ok(outcome)
         }
     }
 }
@@ -417,19 +521,21 @@ fn plan_launch(
         idle_timeout: settings.limits.idle_timeout,
     };
     let external_effect = effects_of(classifier, &command);
+    let mut spawn = launch.request(
+        &settings.cwd,
+        Arc::clone(&env.shared),
+        settings.stdin.clone(),
+        settings.merge_stderr || terminal != TerminalUse::None,
+        limits,
+        terminal,
+        settings.answers.clone(),
+    );
+    spawn.descriptors.clone_from(&settings.descriptors);
     let request = RunRequest {
         command,
         program: launch.program.clone(),
         env_keys: settings.env_keys(),
-        spawn: launch.request(
-            &settings.cwd,
-            Arc::clone(&env.shared),
-            settings.stdin.clone(),
-            settings.merge_stderr || terminal != TerminalUse::None,
-            limits,
-            terminal,
-            settings.answers.clone(),
-        ),
+        spawn,
         track: settings.track.clone(),
         view: settings.view.clone(),
         kind: RunKind::Run,
@@ -532,6 +638,7 @@ fn preview(launch: &PlannedLaunch, settings: &Settings, batched: bool) -> Record
         StdinSource::Null => "none",
         StdinSource::Bytes(_) => "text",
         StdinSource::File(_) => "file",
+        StdinSource::Feed(_) => "pipe",
     };
     let wait = match settings.wait {
         Some(wait) => Value::Duration(record::duration(wait)),
@@ -750,6 +857,7 @@ pub(crate) fn run_tool(
         max_cpu: None,
         max_memory: None,
         priority: Priority::Normal,
+        rlimits: Default::default(),
     };
     let external_effect = effects_of(&effect_classifier(ctx)?, &run.command);
     let request = RunRequest {

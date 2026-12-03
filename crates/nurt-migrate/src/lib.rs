@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell scripts into Danaco Nurt programs.
 // Dependencies:     language, migrate, nurt_bind, nurt_correct, report, translate
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell scripts into Danaco Nurt programs.
@@ -19,8 +19,8 @@
 //! applied and, for probable rules, `# assumption:` lines. A statement
 //! without an equivalent is kept as the comment `# untranslated:` with its
 //! error code and the proposed fix. When any statement is not translated,
-//! the file header and the report propose running the whole script
-//! unchanged with `run ["bash", "s.sh"]` or `run ["pwsh", "s.ps1"]`.
+//! the file header and the report name its place in the script (`line 7`,
+//! `lines 7, 12`); no shell is proposed as the way to run it.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]

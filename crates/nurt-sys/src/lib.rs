@@ -74,12 +74,14 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let system: [Arc<dyn StageImpl>; 8] = [
+    let system: [Arc<dyn StageImpl>; 10] = [
         Arc::new(processes::Processes::new()),
         Arc::new(ports::Ports::new()),
         Arc::new(disks::Disks::new()),
         Arc::new(host::HostStage::new()),
         Arc::new(environment::EnvironmentStage::new()),
+        Arc::new(environment::EnvironmentChange::set()),
+        Arc::new(environment::EnvironmentChange::unset()),
         Arc::new(open_files::OpenFilesStage::new()),
         Arc::new(accounts::AccountsStage::new()),
         Arc::new(sleep::Sleep::new()),

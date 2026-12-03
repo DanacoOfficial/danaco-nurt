@@ -327,6 +327,8 @@ coverage_cases! {
     disks_changes_nothing => Table(&[("disks", None)]), Plain, procedure::round_trip;
     host_changes_nothing => Table(&[("host", None)]), Plain, procedure::round_trip;
     environment_changes_nothing => Table(&[("environment", None)]), Plain, procedure::round_trip;
+    environment_set_is_undone_and_redone => Table(&[("environment.set", None)]), Plain, procedure::round_trip;
+    environment_unset_is_undone_and_redone => Table(&[("environment.unset", None)]), Plain, procedure::round_trip;
     open_files_changes_nothing => Table(&[("open_files", None)]), Plain, procedure::round_trip;
     accounts_changes_nothing => Table(&[("accounts", None)]), Plain, procedure::round_trip;
     sleep_changes_nothing => Table(&[("sleep", None)]), Plain, procedure::round_trip;

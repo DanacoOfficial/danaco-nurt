@@ -263,6 +263,7 @@ static void test_io(void) {
     CHECK(nurt_engine_open(config, &e) == NURT_E_IO, "state directory under a file");
     CHECK(e == NULL, "no engine after a failure");
     CHECK(nurt_engine_open("{\"state\":{\"dir\":\"state\"}}", &e) == NURT_E_ARG, "relative state directory");
+    remove(blocker);
 }
 
 int main(void) {
