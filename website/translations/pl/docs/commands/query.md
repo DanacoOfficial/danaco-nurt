@@ -21,7 +21,7 @@ query <expression> path: <path>
 
 `query` stosuje filtr w składni `jq` do dokumentów i tworzy jeden rekord `item` dla każdego wyniku. Filtry są kompilowane i wykonywane w tym samym procesie; program `jq` nie jest potrzebny.
 
-W postaci źródłowej dokumentem jest plik `path`. W postaci etapu każdy rekord wejściowy dostarcza wartość przekazywaną do filtra:
+W postaci źródłowej dokumentem jest plik `path`. Postać źródłowa przyjmuje też najpierw ścieżkę, a potem filtr, tak jak pozostałe polecenia: `query "/home/user/app/package.json" ".dependencies | keys[]"`. Dwa teksty są czytane w ten sposób, gdy pierwszy jest zapisany jak ścieżka (zaczyna się od `/`, `~/`, `./`, `../` lub litery dysku albo zawiera separator i nic, co zawiera filtr), a drugi nie; każda inna para zachowuje filtr na pierwszym miejscu. W postaci etapu każdy rekord wejściowy dostarcza wartość przekazywaną do filtra:
 
 | Wejście | Wartość przekazywana do filtra |
 |---|---|

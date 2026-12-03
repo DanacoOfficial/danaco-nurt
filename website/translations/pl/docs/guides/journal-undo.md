@@ -36,7 +36,7 @@ redo
 
 ## Konflikty {#conflicts}
 
-Gdy plik zmienił się po operacji, jej cofnięcie odrzuciłoby późniejszą zmianę. `on_conflict` wybiera zachowanie: `report` zatrzymuje i wyświetla konflikty, `abort` pozostawia wszystko bez zmian, `force` przywraca stary stan, `include_later` cofa także późniejsze operacje, a `partial` przywraca ścieżki bez konfliktu. Błąd `E_JOURNAL_CONFLICT` wymienia ścieżki będące w konflikcie.
+Gdy plik zmienił się po operacji, jej cofnięcie odrzuciłoby późniejszą zmianę. `on_conflict` wybiera zachowanie: `report` zatrzymuje i wyświetla konflikty, `abort` pozostawia wszystko bez zmian, `force` cofa tylko zmiany operacji i zachowuje późniejsze zmiany pliku tekstowego (kończy się błędem z listą nakładających się wierszy, gdy późniejsza zmiana dotyka tych samych wierszy), `restore` przywraca cały plik i usuwa późniejsze zmiany, `include_later` cofa także późniejsze operacje, a `partial` przywraca ścieżki bez konfliktu. Błąd `E_JOURNAL_CONFLICT` wymienia ścieżki będące w konflikcie.
 
 ```nurt
 undo on_conflict: partial

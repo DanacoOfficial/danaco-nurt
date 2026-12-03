@@ -624,6 +624,26 @@ fn part_topics_answer_in_both_languages() {
     }
 }
 
+#[test]
+fn every_construct_of_the_language_is_a_help_topic() {
+    for (topic, opening) in [
+        ("when", "when COND"),
+        ("each", "each (find"),
+        ("repeat", "repeat until:"),
+        ("while", "while COND"),
+        ("steps", "steps {"),
+        ("define", "define name("),
+        ("params", "params {"),
+    ] {
+        let english = text(&HelpQuery::topic(topic));
+        let polish = text(&HelpQuery::topic(topic).with_language(Language::Pl));
+        assert!(english.contains(opening), "{topic}: {english}");
+        assert!(polish.contains(opening), "{topic}: {polish}");
+        assert_ne!(english, polish, "{topic}");
+        assert!(!polish.contains(ENGLISH_ONLY_NOTICE), "{topic}");
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

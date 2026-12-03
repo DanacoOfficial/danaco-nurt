@@ -55,7 +55,7 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 
 ## Expressions
 
-`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators are `== != < <= > >= ~ !~ in and or not + - * /`. `~` matches a regular expression. Functions include `ago(duration)`.
+`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators are `== != < <= > >= ~ !~ in and or not + - * /`. `~` matches a regular expression. Functions include `ago(duration)`. A field whose name has a hyphen is written as a text after the dot, `headers."content-type"`, because `headers.content-type` subtracts the field `type` from `headers.content`; the quoted form works in `select` and `filter`.
 
 ## Conditions
 
@@ -104,7 +104,7 @@ steps {
 }
 ```
 
-When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
+When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A `run` step is waited for until the program ends, however long it takes; an exit code other than zero is not an error of the step unless the step has `|> assert exit_code: 0`. The files the program changes belong to the same entry, so `undo <op>` restores them with the others. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
 
 ```nurt example
 write "/home/user/app/a.txt" text: "alpha" mode: overwrite

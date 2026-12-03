@@ -117,6 +117,7 @@ pub(crate) fn generic(
     input: Option<&str>,
 ) -> Result<Variants, Error> {
     let parsed = parse_options(session, entry, words)?;
+    super::protect::refuse(entry, &parsed)?;
     if input.is_none() {
         check_count(session, entry, simple, &parsed)?;
     }

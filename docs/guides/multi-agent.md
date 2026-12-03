@@ -28,13 +28,15 @@ info "/srv/app/config.toml"
 
 The parameter `if_match` makes the check explicit: the change is applied only when the file has the given `etag`. `write`, `replace`, `insert`, `edit`, `set` and `patch` accept it. Without `if_match` the check uses the state that the same call read.
 
+`if_match` takes the `etag` exactly as `info`, `lines`, `read` and the reports give it: `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, followed by `-sha256:<hex>` when the record holds the content hash. The content hash alone, `sha256:<hex>`, is accepted too.
+
 ```nurt
-write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "a41f9c"
+write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "4b-18edd1e4af13e777-905-5e06f99-0"
 ```
 
 ## Stale content
 
-A change to a file that another session modified after it was read fails with `E_STALE` and leaves the file unchanged. The error names the path and the current `etag`. The remedy is to read the file again, decide whether the change still applies and send the change with the new `etag`.
+A change to a file that another session modified after it was read fails with `E_STALE` and leaves the file unchanged. The error names the path and the current `etag` in the form of the `if_match` that was given, and its `fix` is the call with that `etag`. The remedy is to read the file again, decide whether the change still applies and send the change with the new `etag`.
 
 ## Retrying
 

@@ -28,7 +28,9 @@ use crate::analyze::execute::{run_captured, run_in_scratch};
 use crate::analyze::format::{SAMPLE_LINES_MAX, changed_lines};
 use crate::analyze::output::ToolOutput;
 use crate::analyze::scope::{Scope, resolve};
-use crate::analyze::tools::{Tool, candidates, resolve_program, resolve_write_program};
+use crate::analyze::tools::{
+    Tool, candidates, no_tool_error, resolve_program, resolve_write_program, search_path,
+};
 use crate::progress::Tracker;
 use crate::stage::analyze::{base_dir, bool_arg, count_arg, list_arg};
 
@@ -77,26 +79,33 @@ fn in_scope(found: Vec<String>, own: &[String]) -> Vec<String> {
 }
 
 /// Files each available formatter would change, found with its check mode,
-/// and the number of formatters that could be started.
-fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<(Vec<Batch>, usize)> {
-    let search = ctx.host().env_var("PATH");
+/// the number of formatters that could be started and the formatters of the
+/// project that have files in scope and could not be found.
+fn plan_batches(
+    ctx: &ExecCtx,
+    dir: &Path,
+    scope: &Scope,
+) -> Result<(Vec<Batch>, usize, Vec<Tool>)> {
+    let search = search_path(ctx);
     let mut batches = Vec::new();
     let mut available = 0;
+    let mut missing = Vec::new();
     for candidate in candidates(dir, &scope.extensions()) {
         let tool = candidate.tool;
         if !tool.formats() {
             continue;
         }
-        let Some(program) = resolve_program(tool, dir, search.as_deref()) else {
-            continue;
-        };
-        let Some(writer) = resolve_write_program(tool, dir, search.as_deref()) else {
-            continue;
-        };
         let own = scope.with_extensions(tool.extensions());
         if own.is_empty() {
             continue;
         }
+        let (Some(program), Some(writer)) = (
+            resolve_program(tool, dir, search.as_deref()),
+            resolve_write_program(tool, dir, search.as_deref()),
+        ) else {
+            missing.push(tool);
+            continue;
+        };
         available += 1;
         let mut command = vec![program.to_string_lossy().into_owned()];
         command.extend(tool.check_args(&own));
@@ -116,7 +125,7 @@ fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<(Vec<Batch>,
             });
         }
     }
-    Ok((batches, available))
+    Ok((batches, available, missing))
 }
 
 /// Characters of the line of a formatter that names why it failed.
@@ -190,7 +199,7 @@ pub(crate) struct Formatted {
 ///
 /// Fails when a formatter cannot be run or fails to format.
 pub(crate) fn format_in_place(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<Formatted> {
-    let (batches, tools) = plan_batches(ctx, dir, scope)?;
+    let (batches, tools, _) = plan_batches(ctx, dir, scope)?;
     write_batches(ctx, dir, &batches, None)?;
     Ok(Formatted {
         files: batches.into_iter().flat_map(|batch| batch.files).collect(),
@@ -251,7 +260,10 @@ impl EffectStage for Format {
             &list_arg(args, "path"),
             bool_arg(args, "changed_only", false),
         )?;
-        let (batches, _) = plan_batches(ctx, &dir, &scope)?;
+        let (batches, available, missing) = plan_batches(ctx, &dir, &scope)?;
+        if available == 0 && !missing.is_empty() {
+            return Err(no_tool_error(&missing));
+        }
         let limit =
             count_arg(args, "sample_lines", SAMPLE_LINES_DEFAULT).clamp(1, SAMPLE_LINES_MAX);
         let mut plan = EffectPlan::new();

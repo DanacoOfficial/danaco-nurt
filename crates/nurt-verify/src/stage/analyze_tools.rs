@@ -21,7 +21,7 @@ use nurt_contracts::value::{Path as RecordPath, Record};
 
 use crate::analyze::execute::run_captured;
 use crate::analyze::scope::resolve;
-use crate::analyze::tools::{Candidate, Tool, candidates, resolve_program};
+use crate::analyze::tools::{Candidate, Tool, candidates, resolve_program, search_path};
 use crate::stage::analyze::{base_dir, bool_arg, list_arg};
 
 /// Stage of `analyze.tools`.
@@ -83,7 +83,7 @@ impl ReadStage for Tools {
             &list_arg(args, "path"),
             bool_arg(args, "changed_only", false),
         )?;
-        let search = ctx.host().env_var("PATH");
+        let search = search_path(ctx);
         let found: Vec<(Candidate, Option<std::path::PathBuf>)> =
             candidates(&dir, &scope.extensions())
                 .into_iter()

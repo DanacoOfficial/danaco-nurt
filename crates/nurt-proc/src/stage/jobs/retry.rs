@@ -93,6 +93,7 @@ impl EffectStage for Retry {
         let store = JobStore::open(ctx, &self.components)?;
         let timeout = duration(args, "timeout")?;
         let wait = match wait(args)? {
+            Wait::Default if ctx.foreground() => None,
             Wait::Default => Some(ctx.config().run.wait.as_std()),
             Wait::For(limit) => Some(limit),
             Wait::Forever => None,

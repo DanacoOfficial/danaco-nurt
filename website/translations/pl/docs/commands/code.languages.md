@@ -28,6 +28,12 @@ z serwerów. Serwer jest zgłaszany jako znaleziony, gdy jego program znajduje
 się w `PATH`, a `code.servers_allow` na niego zezwala. Bez puli serwerów pole
 `server` podaje skonfigurowany program, a `server_found` ma wartość `false`.
 
+Nurt kończy uruchomione przez siebie serwery języka, gdy są nieużywane przez
+`code.server_idle` (domyślnie `10m`), gdy katalog główny projektu serwera
+przestaje istnieć oraz gdy proces Nurt się kończy. Serwer otrzymuje `shutdown`
+i `exit`; serwer, który się nie zakończy, jest następnie zatrzymywany
+sygnałem.
+
 ## Parametry {#parameters}
 
 Polecenie nie ma parametrów.

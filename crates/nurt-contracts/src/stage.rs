@@ -1774,6 +1774,7 @@ pub struct ExecCtx {
     extensions: Arc<Extensions>,
     frame: StageFrame,
     notes: Arc<Mutex<Vec<NotableEntry>>>,
+    foreground: bool,
 }
 
 impl ExecCtx {
@@ -1807,6 +1808,37 @@ impl ExecCtx {
             frame,
             ..self.clone()
         }
+    }
+
+    /// The same context for a stage that other stages of the program depend
+    /// on, such as a stage inside `steps` or one followed by a stage that
+    /// reads its result. A program started by such a stage is waited for until
+    /// it ends or the time limit passes; it does not move to the background
+    /// after the default `wait`.
+    #[must_use]
+    pub fn with_foreground(&self, foreground: bool) -> Self {
+        Self {
+            foreground,
+            ..self.clone()
+        }
+    }
+
+    /// The same context without a journal store, for a program whose changes
+    /// the caller records in a transaction of its own: the program keeps no
+    /// journal entry of its own.
+    #[must_use]
+    pub fn without_journal(&self) -> Self {
+        Self {
+            journal: None,
+            ..self.clone()
+        }
+    }
+
+    /// Returns `true` when the running stage must be waited for until it ends,
+    /// see [`with_foreground`](ExecCtx::with_foreground).
+    #[must_use]
+    pub fn foreground(&self) -> bool {
+        self.foreground
     }
 
     /// The same context with another cancellation token, for work that must
@@ -2224,6 +2256,7 @@ impl ExecCtxBuilder {
             extensions: Arc::new(self.extensions),
             frame: self.frame,
             notes: Arc::new(Mutex::new(Vec::new())),
+            foreground: false,
         }
     }
 }

@@ -33,14 +33,12 @@ const REWRITTEN_LINES: usize = 2_100;
 const SAMPLE_LINES: usize = 5;
 
 #[test]
-fn format_skips_tools_that_do_not_format_and_those_that_are_not_installed() {
+fn format_skips_tools_that_do_not_format_and_formatters_without_files() {
     let workspace = Workspace::new();
     workspace
         .file("package.json", "{}\n")
         .file(".prettierrc", "{}\n")
         .file("tsconfig.json", "{}\n")
-        .file("go.mod", "module example.com/p\n")
-        .file("main.go", "package main  \n")
         .install("prettier");
     let ctx = workspace.context();
     let (output, summary) = apply(&ctx, "analyze.format", &args("analyze.format", &[])).unwrap();

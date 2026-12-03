@@ -1315,7 +1315,7 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
 }
 
 #[test]
-fn text_of_a_search_shows_the_position_and_the_whole_line() {
+fn text_of_a_search_shows_the_position_and_the_matched_text() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
         .with("no", Value::Int(12))
@@ -1328,8 +1328,23 @@ fn text_of_a_search_shows_the_position_and_the_whole_line() {
     let report = read_report("search", RecordKind::Match, vec![row]);
     assert_eq!(
         table_columns(&text_of(&report)),
-        ["path", "no", "column", "line"]
+        ["path", "no", "column", "text"]
     );
+}
+
+#[test]
+fn every_default_column_is_a_field_of_the_record() {
+    let line = Record::new(RecordKind::Line)
+        .with("path", Value::Path("/srv/app/a.txt".to_owned()))
+        .with("no", Value::Int(1))
+        .with("text", Value::Text("x".to_owned()))
+        .with("etag", Value::Text("4b-1-1-1-0".to_owned()));
+    let columns = table_columns(&text_of(&read_report(
+        "lines",
+        RecordKind::Line,
+        vec![line],
+    )));
+    assert_eq!(columns, ["path", "no", "text"]);
 }
 
 fn content_row(text: &str) -> Record {
