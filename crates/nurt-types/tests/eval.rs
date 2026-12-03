@@ -287,6 +287,126 @@ fn rejects_comparisons_across_type_families() {
 }
 
 #[test]
+fn equality_across_type_families_is_a_type_error_like_the_orderings() {
+    for op in [
+        BinOp::Eq,
+        BinOp::Ne,
+        BinOp::Lt,
+        BinOp::Le,
+        BinOp::Gt,
+        BinOp::Ge,
+    ] {
+        let pairs = [
+            (BoundExpr::Size { v: 1_000_000 }, int(1_000_000)),
+            (field("size"), int(0)),
+            (int(0), field("size")),
+            (BoundExpr::Dur { v: 3_600_000 }, int(3_600)),
+            (int(1), text("1")),
+            (text("1"), int(1)),
+            (boolean(true), int(1)),
+            (field("path"), field("name")),
+            (field("modified"), field("name")),
+            (list(vec![int(1)]), int(1)),
+        ];
+        for (left, right) in pairs {
+            let expr = bin(op, left, right);
+            assert_eq!(eval_err(&expr).code, ErrorCode::Type, "{expr:?}");
+        }
+    }
+    let error = eval_err(&bin(BinOp::Eq, field("size"), int(0)));
+    assert_eq!(error.expected, Some(json!(["size"])));
+    assert_eq!(error.actual, Some(json!("int")));
+    assert!(error.message.contains("`0b`"), "{}", error.message);
+    let error = eval_err(&bin(BinOp::Ne, BoundExpr::Dur { v: 1_000 }, int(1)));
+    assert!(error.message.contains("`30s`"), "{}", error.message);
+}
+
+#[test]
+fn equality_keeps_its_rules_inside_a_type_family_and_for_null() {
+    let cases = [
+        (
+            bin(BinOp::Eq, field("size"), BoundExpr::Size { v: 2_048 }),
+            true,
+        ),
+        (
+            bin(BinOp::Ne, field("size"), BoundExpr::Size { v: 0 }),
+            true,
+        ),
+        (
+            bin(
+                BinOp::Eq,
+                BoundExpr::Dur { v: 3_600_000 },
+                BoundExpr::Dur { v: 3_600_000 },
+            ),
+            true,
+        ),
+        (bin(BinOp::Eq, int(1), BoundExpr::Num { v: 1.0 }), true),
+        (bin(BinOp::Eq, BoundExpr::Null, BoundExpr::Null), true),
+        (bin(BinOp::Eq, BoundExpr::Null, int(0)), false),
+        (bin(BinOp::Ne, field("size"), BoundExpr::Null), true),
+        (bin(BinOp::Eq, BoundExpr::Null, field("size")), false),
+        (bin(BinOp::Eq, boolean(false), field("hidden")), true),
+    ];
+    for (expr, expected) in cases {
+        assert_eq!(eval_ok(&expr), Value::Bool(expected), "{expr:?}");
+    }
+}
+
+#[test]
+fn integer_arithmetic_stays_within_the_range_of_a_literal() {
+    let max = 9_007_199_254_740_991;
+    assert_eq!(
+        eval_ok(&bin(BinOp::Add, int(max - 1), int(1))),
+        Value::Int(max)
+    );
+    assert_eq!(
+        eval_ok(&bin(BinOp::Sub, int(-max + 1), int(1))),
+        Value::Int(-max)
+    );
+    for expr in [
+        bin(BinOp::Add, int(max), int(1)),
+        bin(BinOp::Add, int(max), int(2)),
+        bin(BinOp::Sub, un(UnOp::Neg, int(max)), int(1)),
+        bin(BinOp::Mul, int(max), int(2)),
+        bin(BinOp::Mul, int(94_906_267), int(94_906_267)),
+    ] {
+        let error = eval_err(&expr);
+        assert_eq!(error.code, ErrorCode::InvalidValue, "{expr:?}");
+        assert_eq!(error.problem.as_deref(), Some("overflow"), "{expr:?}");
+    }
+}
+
+#[test]
+fn int_and_number_convert_text_and_refuse_what_is_not_a_number() {
+    assert_eq!(call_ok("int", vec![text("10")]), Value::Int(10));
+    assert_eq!(call_ok("int", vec![text(" -7 ")]), Value::Int(-7));
+    assert_eq!(
+        call_ok("int", vec![BoundExpr::Num { v: 3.0 }]),
+        Value::Int(3)
+    );
+    assert_eq!(call_ok("int", vec![BoundExpr::Null]), Value::Null);
+    assert_eq!(call_ok("number", vec![text("2.5")]), Value::Number(2.5));
+    assert_eq!(call_ok("number", vec![int(2)]), Value::Number(2.0));
+    for text_value in ["abc", "", "1.5", "9007199254740992"] {
+        let code = call_code("int", vec![text(text_value)]);
+        assert!(
+            matches!(code, ErrorCode::InvalidValue),
+            "{text_value}: {code:?}"
+        );
+    }
+    assert_eq!(
+        call_code("int", vec![BoundExpr::Num { v: 1.5 }]),
+        ErrorCode::InvalidValue
+    );
+    assert_eq!(
+        call_code("number", vec![text("inf")]),
+        ErrorCode::InvalidValue
+    );
+    assert_eq!(call_code("number", vec![boolean(true)]), ErrorCode::Type);
+    assert_eq!(call_code("int", vec![]), ErrorCode::Arity);
+}
+
+#[test]
 fn reports_unknown_fields_with_the_fields_of_the_record() {
     let error = eval_err(&field("sise"));
     assert_eq!(error.code, ErrorCode::UnknownField);
@@ -899,7 +1019,7 @@ fn random_functions_are_reproducible_for_a_seed() {
 
 #[test]
 fn every_listed_function_is_known_and_others_are_not() {
-    assert_eq!(FUNCTIONS.len(), 26);
+    assert_eq!(FUNCTIONS.len(), 28);
     for function in FUNCTIONS {
         let result = eval(&call(
             function,
