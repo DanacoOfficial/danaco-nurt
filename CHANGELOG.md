@@ -118,6 +118,18 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- `jobs` takes a list of identifiers in `id`: `jobs ["j1", "j2"] until:
+  all_finished wait: 10m` returns one record per named job in one step and
+  waits for them together, the collection of the results of tasks started in
+  the background (`Promise.all`, `wait PID…`, `Wait-Job`). An unknown
+  identifier fails the call with `E_UNKNOWN_JOB` before anything is waited
+  for, and a list is refused with `view: output` and `view: result`.
+- `jobs … until: any_failed` ends the wait at the first job that does not end
+  with `exited`, or when every job has ended, so a caller can stop the
+  remaining jobs at the first failure. The guide `parallel-tasks` states the
+  equivalents of `Promise.all`, `Promise.race`, `xargs -P`, `wait`,
+  `ForEach-Object -Parallel` and `Stop-Job`, with the limits of concurrency
+  and of time and the cancellation of each form.
 
 ### Changed
 

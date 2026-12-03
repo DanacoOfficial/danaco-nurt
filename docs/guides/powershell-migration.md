@@ -106,6 +106,20 @@ The native commands of the administration group replace the modules of the syste
 | `New-Partition`, `Format-Volume` | `disks.partition`, `disks.format` |
 | `Invoke-CimMethod` | `windows.cim` with `invoke: <method>` |
 
+## Background jobs and waiting
+
+| PowerShell | Nurt |
+|---|---|
+| `Start-Job { CMD }` | `run ["CMD"] background: true`, which returns a job with an identifier |
+| `Wait-Job` | `jobs until: all_finished wait: 10m` |
+| `Wait-Job -Job $a, $b` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `Wait-Job -Any` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `Receive-Job` | `jobs "j1" view: output` or `jobs "j1" view: result` |
+| `Stop-Job` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `ForEach-Object -Parallel { … } -ThrottleLimit 4` | `find … \|> run ["CMD"] batch: 1 parallel: 4` |
+
+See [parallel-tasks](parallel-tasks.md).
+
 ## What is rejected
 
 `Invoke-Expression` is rejected: Nurt has no `eval`. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.

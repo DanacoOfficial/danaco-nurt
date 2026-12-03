@@ -199,6 +199,20 @@ remove @dir
 
 A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is run with `run ["iptables", …] cwd: "/"`, and with `privilege: elevated` when written with `sudo`. A form with an option that has no counterpart is an error that names the option. `sudo` before any of these commands adds `privilege: elevated`, as for every command.
 
+## Background jobs and waiting
+
+| Bash | Nurt |
+|---|---|
+| `CMD &` | `run ["CMD"] background: true`, which returns a job with an identifier |
+| `wait` | `jobs until: all_finished wait: 10m` |
+| `wait PID1 PID2` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `wait -n` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `wait` that stops at the first failure | `jobs ["j1", "j2"] until: any_failed wait: 10m` |
+| `kill %1 %2` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `xargs -P4 -n8 CMD` | `find … \|> run ["CMD"] batch: 8 parallel: 4` |
+
+See [parallel-tasks](parallel-tasks.md).
+
 ## What is rejected
 
 Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )` and groups `{ …; }`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`.

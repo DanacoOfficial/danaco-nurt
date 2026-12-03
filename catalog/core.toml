@@ -2006,9 +2006,9 @@ summary = "Read the state, output or result of background jobs."
 
 [[command.param]]
 name = "id"
-type = "text"
+type = "text | list<text>"
 position = 1
-summary = "Job identifier, such as j7."
+summary = "Job identifier, such as j7, or a list of identifiers that selects those jobs; with a list the call returns one record per job and waits for them together."
 
 [[command.param]]
 name = "state"
@@ -2048,11 +2048,11 @@ summary = "Time to wait for the job to finish; without id, for the jobs of until
 
 [[command.param]]
 name = "until"
-type = "enum(any_finished|all_finished|output)"
-values = ["any_finished", "all_finished", "output"]
+type = "enum(any_finished|all_finished|any_failed|output)"
+values = ["any_finished", "all_finished", "any_failed", "output"]
 waits = true
-default_note = "any_finished when wait is given; without id only"
-summary = "Condition that ends the wait for the running jobs: one ended, all ended, or an output line that matches."
+default_note = "any_finished when wait is given; without id or with a list of identifiers only"
+summary = "Condition that ends the wait for the running jobs: one ended, all ended, one ended without success (or all ended), or an output line that matches."
 
 [[command.param]]
 name = "match"
