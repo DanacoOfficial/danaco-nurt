@@ -725,8 +725,11 @@ write = ["${project}/out", "/var/acme"]
     #[test]
     fn names_of_extensions_and_files_use_ascii_and_multibyte_text_is_refused() {
         for text in [
-            VALID.replace("name = \"acme\"", "name = \"zażółć\""),
-            VALID.replace("acme.wasm", "żółw.wasm\u{0}x"),
+            VALID.replace(
+                "name = \"acme\"",
+                "name = \"za\u{17c}\u{f3}\u{142}\u{107}\"",
+            ),
+            VALID.replace("acme.wasm", "\u{17c}\u{f3}\u{142}w.wasm\u{0}x"),
             VALID.replace("name = \"lint\"", "name = \"lint\u{0}\""),
             VALID.replace("version = \"1.2.0\"", "version = \"1.2.0\\r\\n\""),
         ] {

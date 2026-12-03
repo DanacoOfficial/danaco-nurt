@@ -223,7 +223,16 @@
             {
               "name": "file_type",
               "value": {
-                "t": "null"
+                "t": "list",
+                "items": []
+              },
+              "default": true
+            },
+            {
+              "name": "exclude_file_type",
+              "value": {
+                "t": "list",
+                "items": []
               },
               "default": true
             },
@@ -397,6 +406,22 @@
                   "v": false
                 },
                 "default": true
+              },
+              {
+                "name": "binary",
+                "value": {
+                  "t": "enum",
+                  "v": "skip"
+                },
+                "default": true
+              },
+              {
+                "name": "file_type",
+                "value": {
+                  "t": "list",
+                  "items": []
+                },
+                "default": true
               }
             ]
           },
@@ -532,6 +557,14 @@
                           "default": true
                         },
                         {
+                          "name": "max_bytes",
+                          "value": {
+                            "t": "int",
+                            "v": 4096
+                          },
+                          "default": true
+                        },
+                        {
                           "name": "filter",
                           "value": {
                             "t": "null"
@@ -661,6 +694,45 @@
                           "value": {
                             "t": "bool",
                             "v": false
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "shell",
+                          "value": {
+                            "t": "enum",
+                            "v": "none"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "retry",
+                          "value": {
+                            "t": "int",
+                            "v": 0
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "retry_on",
+                          "value": {
+                            "t": "enum",
+                            "v": "transient"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "retry_codes",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "retry_delay",
+                          "value": {
+                            "t": "dur",
+                            "v": 2000
                           },
                           "default": true
                         }

@@ -6,7 +6,7 @@
 # Responsibility:   Template of the RPM specification of Danaco Nurt.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 %global debug_package %{nil}
@@ -28,7 +28,9 @@ AutoProv:       no
 %description
 Danaco Nurt is a command shell with its own command language. The program is
 a single executable. The package lists it in /etc/shells, so that an account
-can have it as its login shell.
+can have it as its login shell. It also runs the scripts of sh, bash, pwsh,
+node and npm, as an alternative with a low priority that gives way to the real
+programs.
 
 %package -n nurt-shell
 Summary:        Danaco Nurt as the system shells sh, bash, rbash and dash
@@ -74,6 +76,12 @@ tar -xzf %{SOURCE1} -C lib --strip-components=1
 install -D -m 0755 nurt %{buildroot}%{_bindir}/nurt
 : > nurt.files
 echo %{_bindir}/nurt >> nurt.files
+install -D -m 0755 nurt-compat %{buildroot}%{_prefix}/lib/nurt/nurt-compat
+for name in sh bash pwsh powershell node npm npx; do
+    install -d %{buildroot}%{_prefix}/lib/nurt/compat/bin
+    ln -s %{_bindir}/nurt %{buildroot}%{_prefix}/lib/nurt/compat/bin/$name
+done
+echo %{_prefix}/lib/nurt >> nurt.files
 if [ -d man ]; then
     mkdir -p %{buildroot}%{_mandir}
     cp -R man/. %{buildroot}%{_mandir}/
@@ -115,8 +123,14 @@ sed -e 's|^prefix=.*|prefix=%{_prefix}|' \
 ./nurt version | head -n 1 | grep -q '^nurt [0-9]'
 
 %post
+%{_prefix}/lib/nurt/nurt-compat register || :
 if [ -f /etc/shells ] && ! grep -qx %{_bindir}/nurt /etc/shells; then
     echo %{_bindir}/nurt >> /etc/shells
+fi
+
+%preun
+if [ "$1" -eq 0 ]; then
+    %{_prefix}/lib/nurt/nurt-compat unregister || :
 fi
 
 %postun
