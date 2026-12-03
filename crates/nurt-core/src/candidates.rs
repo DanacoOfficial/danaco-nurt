@@ -89,8 +89,10 @@ impl CandidateStore {
     /// Whether `error` offers candidates that can be accepted.
     #[must_use]
     pub fn offers_candidates(error: &Error) -> bool {
-        matches!(error.code, ErrorCode::Ambiguous | ErrorCode::Uncorrectable)
-            && !error.candidates.is_empty()
+        matches!(
+            error.code,
+            ErrorCode::Ambiguous | ErrorCode::Uncorrectable | ErrorCode::OneEffect
+        ) && !error.candidates.is_empty()
     }
 
     /// Numbers the candidates of `error` by rank and keeps them for the
@@ -313,6 +315,17 @@ mod tests {
             store.accept(Some(&named), "c1", at(600)).unwrap_err().code,
             ErrorCode::ExpiredCandidate
         );
+    }
+
+    #[test]
+    fn steps_block_of_one_effect_refusal_can_be_accepted() {
+        let store = CandidateStore::new(TTL, None);
+        let block = "steps {\n  create \"/a\" type: directory\n}";
+        let mut error = Error::new(ErrorCode::OneEffect, "two effect stages")
+            .with_candidate(candidate(1, block));
+        store.register(None, &mut error, at(0)).unwrap();
+        assert_eq!(error.candidates[0].reference.as_deref(), Some("c1"));
+        assert_eq!(store.accept(None, "c1", at(1)).unwrap().program, block);
     }
 
     #[test]
