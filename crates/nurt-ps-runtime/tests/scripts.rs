@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 use nurt_ps_runtime::{BufferHost, Platform, Session, SessionOptions};
 
 fn scripts_directory() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("scripts")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("scripts")
 }
 
 fn run_script(path: &Path) -> Result<String, String> {
@@ -57,7 +59,11 @@ fn scripts_produce_the_expected_output() {
         }
     };
     scripts.sort();
-    assert!(scripts.len() >= 120, "the corpus has {} scripts, 120 are required", scripts.len());
+    assert!(
+        scripts.len() >= 120,
+        "the corpus has {} scripts, 120 are required",
+        scripts.len()
+    );
     let mut failures: Vec<String> = Vec::new();
     for script in &scripts {
         let name = script

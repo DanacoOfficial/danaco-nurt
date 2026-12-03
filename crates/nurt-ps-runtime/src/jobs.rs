@@ -112,7 +112,10 @@ impl JobTable {
 
 impl std::fmt::Debug for Job {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Job").field("id", &self.id).field("name", &self.name).finish()
+        f.debug_struct("Job")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .finish()
     }
 }
 
@@ -147,7 +150,8 @@ impl NetInstance for JobInstance {
             "hasmoredata" => {
                 let result = job.result.lock();
                 Some(Value::Bool(
-                    result.delivered < result.output.len() || result.error_delivered < result.errors.len(),
+                    result.delivered < result.output.len()
+                        || result.error_delivered < result.errors.len(),
                 ))
             }
             "output" => Some(Value::array(job.result.lock().output.clone())),
@@ -174,7 +178,10 @@ impl NetInstance for JobInstance {
             MemberInfo::property("Location", "string Location {get;}"),
             MemberInfo::property("Name", "string Name {get;set;}"),
             MemberInfo::property("PSJobTypeName", "string PSJobTypeName {get;}"),
-            MemberInfo::property("State", "System.Management.Automation.JobState State {get;}"),
+            MemberInfo::property(
+                "State",
+                "System.Management.Automation.JobState State {get;}",
+            ),
         ]
     }
 
@@ -227,10 +234,16 @@ fn single_quoted(text: &str) -> String {
 pub(crate) fn literal_of(ip: &mut Interp, value: &Value) -> String {
     match value {
         Value::Null | Value::AutomationNull => "$null".to_owned(),
-        Value::Bool(flag) | Value::Switch(flag) => if *flag { "$true" } else { "$false" }.to_owned(),
+        Value::Bool(flag) | Value::Switch(flag) => {
+            if *flag { "$true" } else { "$false" }.to_owned()
+        }
         Value::String(text) => single_quoted(text),
         Value::Array(array) => {
-            let items: Vec<String> = array.to_vec().iter().map(|item| literal_of(ip, item)).collect();
+            let items: Vec<String> = array
+                .to_vec()
+                .iter()
+                .map(|item| literal_of(ip, item))
+                .collect();
             format!("@({})", items.join(","))
         }
         Value::Hashtable(table) => {
@@ -262,12 +275,8 @@ impl Interp {
             .iter()
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
-        let mut child = Interp::new_interp(
-            self.shared.clone(),
-            host,
-            environment,
-            self.fs_dir.clone(),
-        );
+        let mut child =
+            Interp::new_interp(self.shared.clone(), host, environment, self.fs_dir.clone());
         child.process_dir = self.process_dir.clone();
         child.location = self.location.clone();
         child.aliases = self.aliases.clone();
@@ -292,7 +301,11 @@ impl Interp {
                 global.data.write().vars.insert(key.clone(), copy);
             }
             for (key, function) in &data.funcs {
-                global.data.write().funcs.insert(key.clone(), function.clone());
+                global
+                    .data
+                    .write()
+                    .funcs
+                    .insert(key.clone(), function.clone());
             }
         }
         child
@@ -333,7 +346,12 @@ impl Interp {
         Value::Instance(Arc::new(JobInstance { job }))
     }
 
-    fn register_job(&mut self, kind: &'static str, name: Option<String>, command: String) -> Arc<Job> {
+    fn register_job(
+        &mut self,
+        kind: &'static str,
+        name: Option<String>,
+        command: String,
+    ) -> Arc<Job> {
         let mut table = self.shared.jobs.lock();
         let id = table.allocate();
         let job = Arc::new(Job {
@@ -394,7 +412,9 @@ impl Interp {
         script.push_str(&format!("& {{ {body} }} {}", rendered.join(" ")));
         let encoded = encode_command(&script);
         let executable = std::env::current_exe().map_err(|error| {
-            Flow::from(RuntimeError::runtime(format!("The program path is not known: {error}")))
+            Flow::from(RuntimeError::runtime(format!(
+                "The program path is not known: {error}"
+            )))
         })?;
         let mut command = Command::new(executable);
         command
@@ -465,7 +485,11 @@ impl Interp {
             drop(result);
             let mut state = worker.state.lock();
             if *state == JobState::Running {
-                *state = if code == Some(0) { JobState::Completed } else { JobState::Failed };
+                *state = if code == Some(0) {
+                    JobState::Completed
+                } else {
+                    JobState::Failed
+                };
             }
         });
         *job.handle.lock() = Some(handle);
@@ -473,7 +497,12 @@ impl Interp {
     }
 
     /// The jobs a `-Job`, `-Id` or `-Name` selects.
-    pub(crate) fn select_jobs(&mut self, values: &[Value], ids: &[Value], names: &[Value]) -> Vec<Arc<Job>> {
+    pub(crate) fn select_jobs(
+        &mut self,
+        values: &[Value],
+        ids: &[Value],
+        names: &[Value],
+    ) -> Vec<Arc<Job>> {
         let table = self.shared.jobs.lock();
         let mut chosen: Vec<Arc<Job>> = Vec::new();
         let all = values.is_empty() && ids.is_empty() && names.is_empty();
@@ -537,7 +566,11 @@ impl Interp {
 
     /// Removes a job from the table.
     pub(crate) fn remove_job(&mut self, job: &Arc<Job>) {
-        self.shared.jobs.lock().jobs.retain(|candidate| candidate.id != job.id);
+        self.shared
+            .jobs
+            .lock()
+            .jobs
+            .retain(|candidate| candidate.id != job.id);
     }
 
     /// Runs `block` once per item on up to `throttle` threads; returns the
@@ -553,7 +586,9 @@ impl Interp {
         let results: Arc<Mutex<Vec<Option<R<Vec<Value>>>>>> =
             Arc::new(Mutex::new((0..total).map(|_| None).collect()));
         let logs: Arc<Mutex<Vec<(HostStream, String)>>> = Arc::new(Mutex::new(Vec::new()));
-        let queue = Arc::new(Mutex::new(items.into_iter().enumerate().collect::<Vec<_>>()));
+        let queue = Arc::new(Mutex::new(
+            items.into_iter().enumerate().collect::<Vec<_>>(),
+        ));
         let mut forks: Vec<Interp> = Vec::new();
         for _ in 0..throttle.min(total) {
             forks.push(self.fork(logs.clone()));
@@ -568,10 +603,15 @@ impl Interp {
                     loop {
                         let next = {
                             let mut guard = queue.lock();
-                            if guard.is_empty() { None } else { Some(guard.remove(0)) }
+                            if guard.is_empty() {
+                                None
+                            } else {
+                                Some(guard.remove(0))
+                            }
                         };
                         let Some((index, item)) = next else { break };
-                        let outcome = child.invoke_script_block_values(&block, Some(item), Vec::new());
+                        let outcome =
+                            child.invoke_script_block_values(&block, Some(item), Vec::new());
                         results.lock()[index] = Some(outcome);
                     }
                 });
@@ -627,8 +667,16 @@ pub(crate) fn encode_command(text: &str) -> String {
         let triple = (b0 << 16) | (b1 << 8) | b2;
         encoded.push(char::from(TABLE[((triple >> 18) & 63) as usize]));
         encoded.push(char::from(TABLE[((triple >> 12) & 63) as usize]));
-        encoded.push(if chunk.len() > 1 { char::from(TABLE[((triple >> 6) & 63) as usize]) } else { '=' });
-        encoded.push(if chunk.len() > 2 { char::from(TABLE[(triple & 63) as usize]) } else { '=' });
+        encoded.push(if chunk.len() > 1 {
+            char::from(TABLE[((triple >> 6) & 63) as usize])
+        } else {
+            '='
+        });
+        encoded.push(if chunk.len() > 2 {
+            char::from(TABLE[(triple & 63) as usize])
+        } else {
+            '='
+        });
     }
     encoded
 }

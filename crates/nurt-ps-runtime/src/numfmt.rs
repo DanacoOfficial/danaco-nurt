@@ -347,17 +347,12 @@ fn general_text(number: Num, precision: usize, upper: bool) -> String {
         return "0".to_owned();
     }
     let precision = precision.max(1);
-    let (negative, mut digits, exponent) =
-        split_scientific(&format!("{value:.*e}", precision - 1));
+    let (negative, mut digits, exponent) = split_scientific(&format!("{value:.*e}", precision - 1));
     while digits.len() > 1 && digits.ends_with('0') {
         digits.pop();
     }
     let text = layout_digits(negative, &digits, exponent, precision as i32);
-    if upper {
-        text
-    } else {
-        text.replace('E', "e")
-    }
+    if upper { text } else { text.replace('E', "e") }
 }
 
 /// Formats a number with a .NET standard or custom format string.
@@ -372,9 +367,8 @@ pub(crate) fn format_number(spec: &str, number: Num) -> Result<String, String> {
     let mut chars = spec.chars();
     let letter = chars.next().unwrap_or('G');
     let rest: String = chars.collect();
-    let standard = letter.is_ascii_alphabetic()
-        && rest.chars().all(|c| c.is_ascii_digit())
-        && rest.len() <= 2;
+    let standard =
+        letter.is_ascii_alphabetic() && rest.chars().all(|c| c.is_ascii_digit()) && rest.len() <= 2;
     if !standard {
         return format_custom_number(spec, number);
     }
@@ -1179,18 +1173,42 @@ mod tests {
     #[test]
     fn standard_number_formats() {
         let int = |v: i128| Num::Int(v, 32, true);
-        assert_eq!(format_number("N2", Num::Float(1234.5678, false)).as_deref(), Ok("1,234.57"));
-        assert_eq!(format_number("N0", Num::Float(2.5, false)).as_deref(), Ok("3"));
-        assert_eq!(format_number("F1", Num::Float(2.25, false)).as_deref(), Ok("2.3"));
+        assert_eq!(
+            format_number("N2", Num::Float(1234.5678, false)).as_deref(),
+            Ok("1,234.57")
+        );
+        assert_eq!(
+            format_number("N0", Num::Float(2.5, false)).as_deref(),
+            Ok("3")
+        );
+        assert_eq!(
+            format_number("F1", Num::Float(2.25, false)).as_deref(),
+            Ok("2.3")
+        );
         assert_eq!(format_number("D5", int(42)).as_deref(), Ok("00042"));
         assert_eq!(format_number("X", int(255)).as_deref(), Ok("FF"));
         assert_eq!(format_number("x4", int(255)).as_deref(), Ok("00ff"));
         assert_eq!(format_number("X", int(-1)).as_deref(), Ok("FFFFFFFF"));
-        assert_eq!(format_number("P1", Num::Float(0.256, false)).as_deref(), Ok("25.6%"));
-        assert_eq!(format_number("C2", Num::Float(1234.5, false)).as_deref(), Ok("$1,234.50"));
-        assert_eq!(format_number("E2", Num::Float(1234.5, false)).as_deref(), Ok("1.23E+003"));
-        assert_eq!(format_number("G3", Num::Float(1234.5, false)).as_deref(), Ok("1.23E+03"));
-        assert_eq!(format_number("N2", int(-1234567)).as_deref(), Ok("-1,234,567.00"));
+        assert_eq!(
+            format_number("P1", Num::Float(0.256, false)).as_deref(),
+            Ok("25.6%")
+        );
+        assert_eq!(
+            format_number("C2", Num::Float(1234.5, false)).as_deref(),
+            Ok("$1,234.50")
+        );
+        assert_eq!(
+            format_number("E2", Num::Float(1234.5, false)).as_deref(),
+            Ok("1.23E+003")
+        );
+        assert_eq!(
+            format_number("G3", Num::Float(1234.5, false)).as_deref(),
+            Ok("1.23E+03")
+        );
+        assert_eq!(
+            format_number("N2", int(-1234567)).as_deref(),
+            Ok("-1,234,567.00")
+        );
     }
 
     #[test]
@@ -1218,7 +1236,12 @@ mod tests {
             Ok("2026-12-03 17:04:05")
         );
         assert_eq!(
-            format_datetime("dddd, MMMM d, yyyy h:mm tt", ticks, DateTimeKind::Unspecified).as_deref(),
+            format_datetime(
+                "dddd, MMMM d, yyyy h:mm tt",
+                ticks,
+                DateTimeKind::Unspecified
+            )
+            .as_deref(),
             Ok("Thursday, December 3, 2026 5:04 PM")
         );
         assert_eq!(
@@ -1235,9 +1258,18 @@ mod tests {
     fn time_span_text() {
         assert_eq!(timespan_text(36_000_000_000), "01:00:00");
         assert_eq!(timespan_text(-10_000_000), "-00:00:01");
-        assert_eq!(timespan_text(864_000_000_000 + 5_000_000), "1.00:00:00.5000000");
-        assert_eq!(format_timespan("g", 36_000_000_000).as_deref(), Ok("1:00:00"));
-        assert_eq!(format_timespan("hh\\:mm", 36_000_000_000).as_deref(), Ok("01:00"));
+        assert_eq!(
+            timespan_text(864_000_000_000 + 5_000_000),
+            "1.00:00:00.5000000"
+        );
+        assert_eq!(
+            format_timespan("g", 36_000_000_000).as_deref(),
+            Ok("1:00:00")
+        );
+        assert_eq!(
+            format_timespan("hh\\:mm", 36_000_000_000).as_deref(),
+            Ok("01:00")
+        );
     }
 }
 

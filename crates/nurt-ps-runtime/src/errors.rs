@@ -189,7 +189,13 @@ pub(crate) fn position_message(error: &RuntimeError) -> String {
     let width = position
         .span
         .len()
-        .min(position.line_text.chars().count().saturating_sub(column as usize - 1))
+        .min(
+            position
+                .line_text
+                .chars()
+                .count()
+                .saturating_sub(column as usize - 1),
+        )
         .max(1);
     format!(
         "{header}\n+ {}\n+ {}{}",
@@ -349,12 +355,27 @@ impl NetInstance for ErrorRecordInstance {
 
     fn members(&self) -> Vec<MemberInfo> {
         vec![
-            MemberInfo::property("CategoryInfo", "System.Management.Automation.ErrorCategoryInfo CategoryInfo {get;}"),
-            MemberInfo::property("ErrorDetails", "System.Management.Automation.ErrorDetails ErrorDetails {get;set;}"),
+            MemberInfo::property(
+                "CategoryInfo",
+                "System.Management.Automation.ErrorCategoryInfo CategoryInfo {get;}",
+            ),
+            MemberInfo::property(
+                "ErrorDetails",
+                "System.Management.Automation.ErrorDetails ErrorDetails {get;set;}",
+            ),
             MemberInfo::property("Exception", "System.Exception Exception {get;}"),
-            MemberInfo::property("FullyQualifiedErrorId", "string FullyQualifiedErrorId {get;}"),
-            MemberInfo::property("InvocationInfo", "System.Management.Automation.InvocationInfo InvocationInfo {get;}"),
-            MemberInfo::property("PipelineIterationInfo", "System.Collections.ObjectModel.ReadOnlyCollection[int] PipelineIterationInfo {get;}"),
+            MemberInfo::property(
+                "FullyQualifiedErrorId",
+                "string FullyQualifiedErrorId {get;}",
+            ),
+            MemberInfo::property(
+                "InvocationInfo",
+                "System.Management.Automation.InvocationInfo InvocationInfo {get;}",
+            ),
+            MemberInfo::property(
+                "PipelineIterationInfo",
+                "System.Collections.ObjectModel.ReadOnlyCollection[int] PipelineIterationInfo {get;}",
+            ),
             MemberInfo::property("ScriptStackTrace", "string ScriptStackTrace {get;}"),
             MemberInfo::property("TargetObject", "System.Object TargetObject {get;}"),
             MemberInfo::method("ToString", "string ToString()"),

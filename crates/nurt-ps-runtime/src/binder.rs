@@ -21,9 +21,7 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use nurt_ps_syntax::ast::{
-    AttributeAst, AttributeBaseAst, ExpressionAst, ParameterAst,
-};
+use nurt_ps_syntax::ast::{AttributeAst, AttributeBaseAst, ExpressionAst, ParameterAst};
 
 use crate::cmdlet::{CmdletInfo, ConfirmImpact};
 use crate::convert::{Prim, int_of, prim_of};
@@ -167,7 +165,10 @@ impl ParamMeta {
 
     fn in_set(&self, set: &str) -> bool {
         self.attrs.is_empty()
-            || self.attrs.iter().any(|attr| attr.set == ALL_SETS || attr.set == set)
+            || self
+                .attrs
+                .iter()
+                .any(|attr| attr.set == ALL_SETS || attr.set == set)
     }
 
     fn mandatory_in(&self, set: &str) -> bool {
@@ -277,9 +278,12 @@ const COMMON_PARAMETERS: &[(&str, &str, &[&str])] = &[
 ];
 
 fn bind_error(id: &str, message: String) -> RuntimeError {
-    RuntimeError::new("System.Management.Automation.ParameterBindingException", message)
-        .with_id(id)
-        .with_category(ErrorCategory::InvalidArgument)
+    RuntimeError::new(
+        "System.Management.Automation.ParameterBindingException",
+        message,
+    )
+    .with_id(id)
+    .with_category(ErrorCategory::InvalidArgument)
 }
 
 fn validation_error(parameter: &str, detail: &str) -> RuntimeError {
@@ -293,8 +297,14 @@ fn validation_error(parameter: &str, detail: &str) -> RuntimeError {
 
 fn attribute_name(attribute: &AttributeAst) -> String {
     let full = attribute.type_name.full_name();
-    let short = full.rsplit('.').next().unwrap_or(&full).to_ascii_lowercase();
-    short.strip_suffix("attribute").map_or(short.clone(), str::to_owned)
+    let short = full
+        .rsplit('.')
+        .next()
+        .unwrap_or(&full)
+        .to_ascii_lowercase();
+    short
+        .strip_suffix("attribute")
+        .map_or(short.clone(), str::to_owned)
 }
 
 impl ParamMeta {
@@ -322,7 +332,11 @@ impl Interp {
         let mut params = Vec::new();
         for spec in &info.parameters {
             let mut meta = ParamMeta::new(spec.name);
-            meta.aliases = spec.aliases.iter().map(|alias| (*alias).to_owned()).collect();
+            meta.aliases = spec
+                .aliases
+                .iter()
+                .map(|alias| (*alias).to_owned())
+                .collect();
             meta.is_switch = spec.is_switch();
             meta.ty = if meta.is_switch {
                 None
@@ -332,7 +346,10 @@ impl Interp {
             let sets: Vec<String> = if spec.parameter_sets.is_empty() {
                 vec![ALL_SETS.to_owned()]
             } else {
-                spec.parameter_sets.iter().map(|s| (*s).to_owned()).collect()
+                spec.parameter_sets
+                    .iter()
+                    .map(|s| (*s).to_owned())
+                    .collect()
             };
             for set in sets {
                 meta.attrs.push(ParamAttr {
@@ -393,12 +410,13 @@ impl Interp {
                             command.supports_should_process = self.truth(&value);
                         }
                         "confirmimpact" => {
-                            command.confirm_impact = match self.text_of(&value).to_ascii_lowercase().as_str() {
-                                "none" => ConfirmImpact::None,
-                                "low" => ConfirmImpact::Low,
-                                "high" => ConfirmImpact::High,
-                                _ => ConfirmImpact::Medium,
-                            };
+                            command.confirm_impact =
+                                match self.text_of(&value).to_ascii_lowercase().as_str() {
+                                    "none" => ConfirmImpact::None,
+                                    "low" => ConfirmImpact::Low,
+                                    "high" => ConfirmImpact::High,
+                                    _ => ConfirmImpact::Medium,
+                                };
                         }
                         "defaultparametersetname" => {
                             command.default_set = Some(self.text_of(&value));
@@ -412,8 +430,13 @@ impl Interp {
         if let Some(block_params) = &ast.param_block {
             for parameter in &block_params.parameters {
                 let meta = self.meta_from_parameter(parameter)?;
-                if meta.attrs.iter().any(|attr| attr.set != ALL_SETS || attr.mandatory || attr.position.is_some() || attr.from_pipeline || attr.from_pipeline_by_name)
-                    || has_parameter_attribute(parameter)
+                if meta.attrs.iter().any(|attr| {
+                    attr.set != ALL_SETS
+                        || attr.mandatory
+                        || attr.position.is_some()
+                        || attr.from_pipeline
+                        || attr.from_pipeline_by_name
+                }) || has_parameter_attribute(parameter)
                 {
                     command.cmdlet_binding = true;
                 }
@@ -452,7 +475,8 @@ impl Interp {
             match attribute {
                 AttributeBaseAst::TypeConstraint(constraint) => {
                     let ty = self.resolve_type(&constraint.type_name)?;
-                    meta.is_switch = ty.full_name() == "System.Management.Automation.SwitchParameter";
+                    meta.is_switch =
+                        ty.full_name() == "System.Management.Automation.SwitchParameter";
                     meta.ty = Some(ParamType::Resolved(ty));
                 }
                 AttributeBaseAst::Attribute(attribute) => {
@@ -468,7 +492,11 @@ impl Interp {
         Ok(meta)
     }
 
-    fn apply_parameter_attribute(&mut self, meta: &mut ParamMeta, attribute: &AttributeAst) -> R<()> {
+    fn apply_parameter_attribute(
+        &mut self,
+        meta: &mut ParamMeta,
+        attribute: &AttributeAst,
+    ) -> R<()> {
         let name = attribute_name(attribute);
         if name == "parameter" {
             let mut attr = ParamAttr::default();
@@ -480,9 +508,13 @@ impl Interp {
                 };
                 match named.argument_name.to_ascii_lowercase().as_str() {
                     "mandatory" => attr.mandatory = self.truth(&value),
-                    "position" => attr.position = int_of(&value).and_then(|n| u32::try_from(n).ok()),
+                    "position" => {
+                        attr.position = int_of(&value).and_then(|n| u32::try_from(n).ok())
+                    }
                     "valuefrompipeline" => attr.from_pipeline = self.truth(&value),
-                    "valuefrompipelinebypropertyname" => attr.from_pipeline_by_name = self.truth(&value),
+                    "valuefrompipelinebypropertyname" => {
+                        attr.from_pipeline_by_name = self.truth(&value)
+                    }
                     "valuefromremainingarguments" => attr.from_remaining = self.truth(&value),
                     "parametersetname" => attr.set = self.text_of(&value),
                     "helpmessage" => attr.help = Some(self.text_of(&value)),
@@ -541,10 +573,22 @@ impl Interp {
                 [Value::String(kind)] => {
                     let zero = Value::Int32(0);
                     match kind.to_ascii_lowercase().as_str() {
-                        "positive" => Validator::Range { min: Some(Value::Double(f64::MIN_POSITIVE)), max: None },
-                        "negative" => Validator::Range { min: None, max: Some(Value::Double(-f64::MIN_POSITIVE)) },
-                        "nonnegative" => Validator::Range { min: Some(zero), max: None },
-                        "nonpositive" => Validator::Range { min: None, max: Some(zero) },
+                        "positive" => Validator::Range {
+                            min: Some(Value::Double(f64::MIN_POSITIVE)),
+                            max: None,
+                        },
+                        "negative" => Validator::Range {
+                            min: None,
+                            max: Some(Value::Double(-f64::MIN_POSITIVE)),
+                        },
+                        "nonnegative" => Validator::Range {
+                            min: Some(zero),
+                            max: None,
+                        },
+                        "nonpositive" => Validator::Range {
+                            min: None,
+                            max: Some(zero),
+                        },
                         _ => return Err(rt_err("The ValidateRange kind is not valid.")),
                     }
                 }
@@ -566,7 +610,10 @@ impl Interp {
                     .iter()
                     .find(|(n, _)| n == "ignorecase")
                     .is_none_or(|(_, v)| self.truth(v));
-                Validator::Set { values, ignore_case }
+                Validator::Set {
+                    values,
+                    ignore_case,
+                }
             }
             "validatepattern" => {
                 let pattern = args.first().map(|v| self.text_of(v)).unwrap_or_default();
@@ -578,7 +625,9 @@ impl Interp {
                 Validator::Pattern { pattern, options }
             }
             "validatescript" => match args.first() {
-                Some(Value::ScriptBlock(block)) => Validator::Script { block: block.clone() },
+                Some(Value::ScriptBlock(block)) => Validator::Script {
+                    block: block.clone(),
+                },
                 _ => return Err(rt_err("ValidateScript needs a script block.")),
             },
             "validatenotnull" => Validator::NotNull,
@@ -598,7 +647,11 @@ impl Interp {
     }
 
     /// Checks `value` against a validator; the error is the detail text.
-    pub(crate) fn check_validator(&mut self, validator: &Validator, value: &Value) -> Result<(), String> {
+    pub(crate) fn check_validator(
+        &mut self,
+        validator: &Validator,
+        value: &Value,
+    ) -> Result<(), String> {
         let elements: Vec<Value> = match value {
             Value::Array(array) => array.to_vec(),
             other => vec![other.clone()],
@@ -639,10 +692,14 @@ impl Interp {
             Validator::Count { min, max } => {
                 let count = elements.len() as i64;
                 if count < *min {
-                    return Err(format!("The number of provided arguments ({count}) is fewer than the minimum number of allowed arguments ({min}). Specify more than {min} arguments and then try the command again."));
+                    return Err(format!(
+                        "The number of provided arguments ({count}) is fewer than the minimum number of allowed arguments ({min}). Specify more than {min} arguments and then try the command again."
+                    ));
                 }
                 if count > *max {
-                    return Err(format!("The number of provided arguments ({count}) exceeds the maximum number of allowed arguments ({max}). Specify less than {max} arguments and then try the command again."));
+                    return Err(format!(
+                        "The number of provided arguments ({count}) exceeds the maximum number of allowed arguments ({max}). Specify less than {max} arguments and then try the command again."
+                    ));
                 }
             }
             Validator::Length { min, max } => {
@@ -650,34 +707,49 @@ impl Interp {
                     let text = self.text_of(item);
                     let length = text.chars().count() as i64;
                     if length < *min {
-                        return Err(format!("The character length of the {length} argument is too short. Specify an argument with a length that is greater than or equal to \"{min}\", and then try the command again."));
+                        return Err(format!(
+                            "The character length of the {length} argument is too short. Specify an argument with a length that is greater than or equal to \"{min}\", and then try the command again."
+                        ));
                     }
                     if length > *max {
-                        return Err(format!("The character length of the {length} argument is too long. Shorten the character length of the argument so it is fewer than or equal to \"{max}\" characters, and then try the command again."));
+                        return Err(format!(
+                            "The character length of the {length} argument is too long. Shorten the character length of the argument so it is fewer than or equal to \"{max}\" characters, and then try the command again."
+                        ));
                     }
                 }
             }
             Validator::Range { min, max } => {
                 for item in &elements {
                     if let Some(low) = min {
-                        let order = self.compare_ordering(item, low, false).map_err(|e| e.message)?;
+                        let order = self
+                            .compare_ordering(item, low, false)
+                            .map_err(|e| e.message)?;
                         if order == std::cmp::Ordering::Less {
                             let shown = self.text_of(item);
                             let bound = self.text_of(low);
-                            return Err(format!("The {shown} argument is less than the minimum allowed range of {bound}. Supply an argument that is greater than or equal to {bound} and then try the command again."));
+                            return Err(format!(
+                                "The {shown} argument is less than the minimum allowed range of {bound}. Supply an argument that is greater than or equal to {bound} and then try the command again."
+                            ));
                         }
                     }
                     if let Some(high) = max {
-                        let order = self.compare_ordering(item, high, false).map_err(|e| e.message)?;
+                        let order = self
+                            .compare_ordering(item, high, false)
+                            .map_err(|e| e.message)?;
                         if order == std::cmp::Ordering::Greater {
                             let shown = self.text_of(item);
                             let bound = self.text_of(high);
-                            return Err(format!("The {shown} argument is greater than the maximum allowed range of {bound}. Supply an argument that is less than or equal to {bound} and then try the command again."));
+                            return Err(format!(
+                                "The {shown} argument is greater than the maximum allowed range of {bound}. Supply an argument that is less than or equal to {bound} and then try the command again."
+                            ));
                         }
                     }
                 }
             }
-            Validator::Set { values, ignore_case } => {
+            Validator::Set {
+                values,
+                ignore_case,
+            } => {
                 for item in &elements {
                     let found = values
                         .iter()
@@ -685,7 +757,10 @@ impl Interp {
                     if !found {
                         let shown = self.text_of(item);
                         let allowed: Vec<String> = values.iter().map(|v| self.text_of(v)).collect();
-                        return Err(format!("The argument \"{shown}\" does not belong to the set \"{}\" specified by the ValidateSet attribute. Supply an argument that is in the set and then try the command again.", allowed.join(",")));
+                        return Err(format!(
+                            "The argument \"{shown}\" does not belong to the set \"{}\" specified by the ValidateSet attribute. Supply an argument that is in the set and then try the command again.",
+                            allowed.join(",")
+                        ));
                     }
                 }
             }
@@ -700,12 +775,15 @@ impl Interp {
                     flags.multiline = lower.contains("multiline");
                     flags.singleline = lower.contains("singleline");
                 }
-                let regex = crate::operators::compile_regex(pattern, flags).map_err(|e| e.message)?;
+                let regex =
+                    crate::operators::compile_regex(pattern, flags).map_err(|e| e.message)?;
                 for item in &elements {
                     let text = self.text_of(item);
                     let matched = regex.is_match(&text).unwrap_or(false);
                     if !matched {
-                        return Err(format!("The argument \"{text}\" does not match the \"{pattern}\" pattern. Supply an argument that matches \"{pattern}\" and try the command again."));
+                        return Err(format!(
+                            "The argument \"{text}\" does not match the \"{pattern}\" pattern. Supply an argument that matches \"{pattern}\" and try the command again."
+                        ));
                     }
                 }
             }
@@ -718,7 +796,10 @@ impl Interp {
                     if !self.truth(&outcome) {
                         let shown = self.text_of(item);
                         let text = crate::convert::script_block_text(block);
-                        return Err(format!("The \"{}\" validation script for the argument with value \"{shown}\" did not return a result of True. Determine why the validation script failed, and then try the command again.", text.trim()));
+                        return Err(format!(
+                            "The \"{}\" validation script for the argument with value \"{shown}\" did not return a result of True. Determine why the validation script failed, and then try the command again.",
+                            text.trim()
+                        ));
                     }
                 }
             }
@@ -768,7 +849,11 @@ impl Interp {
     }
 
     /// Converts a value to the type of a parameter.
-    pub(crate) fn convert_parameter(&mut self, meta: &ParamMeta, value: Value) -> Result<Value, RuntimeError> {
+    pub(crate) fn convert_parameter(
+        &mut self,
+        meta: &ParamMeta,
+        value: Value,
+    ) -> Result<Value, RuntimeError> {
         let converted = match &meta.ty {
             None => {
                 if meta.is_switch {
@@ -787,7 +872,8 @@ impl Interp {
                         return Err(null_to_value_type(&meta.name));
                     }
                 } else {
-                    self.convert_value(&value, ty).map_err(|error| transformation_error(&meta.name, &error))?
+                    self.convert_value(&value, ty)
+                        .map_err(|error| transformation_error(&meta.name, &error))?
                 }
             }
             Some(ParamType::Text(text)) => {
@@ -799,7 +885,8 @@ impl Interp {
                     value
                 } else {
                     let ty = self.resolve_type_text(text)?;
-                    self.convert_value(&value, &ty).map_err(|error| bind_convert_error(&meta.name, &error))?
+                    self.convert_value(&value, &ty)
+                        .map_err(|error| bind_convert_error(&meta.name, &error))?
                 }
             }
         };
@@ -811,10 +898,14 @@ impl Interp {
             return Ok(());
         }
         if let Value::String(text) = value {
-            if text.is_empty() && !meta.allow_empty_string && meta.attrs.iter().any(|a| a.mandatory) {
+            if text.is_empty() && !meta.allow_empty_string && meta.attrs.iter().any(|a| a.mandatory)
+            {
                 return Err(bind_error(
                     "ParameterArgumentValidationErrorEmptyStringNotAllowed",
-                    format!("Cannot bind argument to parameter '{}' because it is an empty string.", meta.name),
+                    format!(
+                        "Cannot bind argument to parameter '{}' because it is an empty string.",
+                        meta.name
+                    ),
                 ));
             }
         }
@@ -846,7 +937,9 @@ impl Interp {
                         if meta.cmdlet_binding {
                             return Err(Flow::from(bind_error(
                                 "NamedParameterNotFound",
-                                format!("A parameter cannot be found that matches parameter name '{name}'."),
+                                format!(
+                                    "A parameter cannot be found that matches parameter name '{name}'."
+                                ),
                             )));
                         }
                         unbound.push(Value::from(raw));
@@ -856,7 +949,9 @@ impl Interp {
                         continue;
                     };
                     let param = &meta.params[index];
-                    let supplied = if param.is_switch || matches!(&param.ty, Some(ParamType::Text(t)) if t.eq_ignore_ascii_case("switch")) {
+                    let supplied = if param.is_switch
+                        || matches!(&param.ty, Some(ParamType::Text(t)) if t.eq_ignore_ascii_case("switch"))
+                    {
                         match value {
                             Some(value) => Value::Switch(self.truth(&value)),
                             None => Value::Switch(true),
@@ -872,7 +967,11 @@ impl Interp {
                                 _ => {
                                     return Err(Flow::from(bind_error(
                                         "MissingArgument",
-                                        format!("Missing an argument for parameter '{}'. Specify a parameter of type '{}' and try again.", param.name, type_label(param)),
+                                        format!(
+                                            "Missing an argument for parameter '{}'. Specify a parameter of type '{}' and try again.",
+                                            param.name,
+                                            type_label(param)
+                                        ),
                                     )));
                                 }
                             },
@@ -881,7 +980,10 @@ impl Interp {
                     if values.contains_key(&param.name) && !param.common {
                         return Err(Flow::from(bind_error(
                             "ParameterAlreadyBound",
-                            format!("Cannot bind parameter because parameter '{}' is specified more than once. To provide multiple values to parameters that can accept multiple values, use the array syntax. For example, \"-parameter value1,value2,value3\".", param.name),
+                            format!(
+                                "Cannot bind parameter because parameter '{}' is specified more than once. To provide multiple values to parameters that can accept multiple values, use the array syntax. For example, \"-parameter value1,value2,value3\".",
+                                param.name
+                            ),
                         )));
                     }
                     if param.common {
@@ -922,10 +1024,9 @@ impl Interp {
             }
         }
         if !queue.is_empty() {
-            let remaining = meta
-                .params
-                .iter()
-                .find(|p| p.attrs.iter().any(|a| a.from_remaining) && !values.contains_key(&p.name));
+            let remaining = meta.params.iter().find(|p| {
+                p.attrs.iter().any(|a| a.from_remaining) && !values.contains_key(&p.name)
+            });
             if let Some(param) = remaining {
                 let rest: Vec<Value> = queue.drain(..).collect();
                 values.insert(param.name.clone(), Value::array(rest));
@@ -934,7 +1035,9 @@ impl Interp {
                 let text = self.text_of(&first);
                 return Err(Flow::from(bind_error(
                     "PositionalParameterNotFound",
-                    format!("A positional parameter cannot be found that accepts argument '{text}'."),
+                    format!(
+                        "A positional parameter cannot be found that accepts argument '{text}'."
+                    ),
                 )));
             } else {
                 unbound.extend(queue.drain(..));
@@ -952,7 +1055,11 @@ impl Interp {
         })
     }
 
-    fn candidate_sets(&mut self, meta: &CommandMeta, values: &IndexMap<String, Value>) -> R<Vec<String>> {
+    fn candidate_sets(
+        &mut self,
+        meta: &CommandMeta,
+        values: &IndexMap<String, Value>,
+    ) -> R<Vec<String>> {
         let mut all: Vec<String> = Vec::new();
         for param in &meta.params {
             for attr in &param.attrs {
@@ -1019,10 +1126,16 @@ impl Interp {
             0 => Ok(None),
             1 => Ok(Some(hits[0])),
             _ => {
-                let names: Vec<String> = hits.iter().map(|&i| format!("-{}", meta.params[i].name)).collect();
+                let names: Vec<String> = hits
+                    .iter()
+                    .map(|&i| format!("-{}", meta.params[i].name))
+                    .collect();
                 Err(Flow::from(bind_error(
                     "AmbiguousParameter",
-                    format!("Parameter cannot be processed because the parameter name '{name}' is ambiguous. Possible matches include: {}.", names.join(" ")),
+                    format!(
+                        "Parameter cannot be processed because the parameter name '{name}' is ambiguous. Possible matches include: {}.",
+                        names.join(" ")
+                    ),
                 )))
             }
         }
@@ -1067,7 +1180,9 @@ impl Interp {
             _ => {
                 return Err(Flow::from(bind_error(
                     "CannotConvertArgument",
-                    format!("Cannot bind parameter 'ErrorAction'. Cannot convert value \"{text}\" to type \"System.Management.Automation.ActionPreference\". Error: \"Unable to match the identifier name {text} to a valid enumerator name. Specify one of the following enumerator names and try again: SilentlyContinue, Stop, Continue, Inquire, Ignore, Suspend, Break\""),
+                    format!(
+                        "Cannot bind parameter 'ErrorAction'. Cannot convert value \"{text}\" to type \"System.Management.Automation.ActionPreference\". Error: \"Unable to match the identifier name {text} to a valid enumerator name. Specify one of the following enumerator names and try again: SilentlyContinue, Stop, Continue, Inquire, Ignore, Suspend, Break\""
+                    ),
                 )));
             }
         };
@@ -1090,7 +1205,11 @@ impl Interp {
             binding.candidates.iter().any(|set| {
                 param.in_set(set)
                     && param.attr_for(set).is_some_and(|attr| {
-                        if by_name { attr.from_pipeline_by_name } else { attr.from_pipeline }
+                        if by_name {
+                            attr.from_pipeline_by_name
+                        } else {
+                            attr.from_pipeline
+                        }
                     })
             })
         };
@@ -1125,7 +1244,10 @@ impl Interp {
             }
         }
         let by_name: Vec<usize> = (0..meta.params.len())
-            .filter(|&i| eligible(&meta.params[i], binding, true) && !extra.contains_key(&meta.params[i].name))
+            .filter(|&i| {
+                eligible(&meta.params[i], binding, true)
+                    && !extra.contains_key(&meta.params[i].name)
+            })
             .collect();
         let mut bound_name = false;
         for index in by_name {
@@ -1167,7 +1289,10 @@ impl Interp {
         let set = &binding.set;
         let mut missing = Vec::new();
         for param in &binding.meta.params {
-            if param.common || binding.values.contains_key(&param.name) || extra.contains_key(&param.name) {
+            if param.common
+                || binding.values.contains_key(&param.name)
+                || extra.contains_key(&param.name)
+            {
                 continue;
             }
             if param.in_set(set) && param.mandatory_in(set) {
@@ -1199,7 +1324,13 @@ impl Interp {
                 let Some(line) = self.host.read_line(Some(&prompt)) else {
                     return Err(Flow::from(missing_error(&missing)));
                 };
-                let Some(param) = binding.meta.params.iter().find(|p| &p.name == name).cloned() else {
+                let Some(param) = binding
+                    .meta
+                    .params
+                    .iter()
+                    .find(|p| &p.name == name)
+                    .cloned()
+                else {
                     continue;
                 };
                 let converted = self.convert_parameter(&param, Value::from(line))?;
@@ -1215,7 +1346,10 @@ impl Interp {
     pub(crate) fn default_for_type(&mut self, meta: &ParamMeta) -> Option<Value> {
         let prim = match &meta.ty {
             Some(ParamType::Resolved(ty)) => prim_of(ty.full_name()),
-            Some(ParamType::Text(text)) => self.resolve_type_text(text).ok().and_then(|ty| prim_of(ty.full_name())),
+            Some(ParamType::Text(text)) => self
+                .resolve_type_text(text)
+                .ok()
+                .and_then(|ty| prim_of(ty.full_name())),
             None => None,
         }?;
         match prim {
@@ -1237,21 +1371,32 @@ fn type_label(param: &ParamMeta) -> String {
 }
 
 fn has_parameter_attribute(parameter: &ParameterAst) -> bool {
-    parameter.attributes.iter().any(|attribute| match attribute {
-        AttributeBaseAst::Attribute(attribute) => attribute_name(attribute) == "parameter",
-        AttributeBaseAst::TypeConstraint(_) => false,
-    })
+    parameter
+        .attributes
+        .iter()
+        .any(|attribute| match attribute {
+            AttributeBaseAst::Attribute(attribute) => attribute_name(attribute) == "parameter",
+            AttributeBaseAst::TypeConstraint(_) => false,
+        })
 }
 
 fn add_common_parameters(command: &mut CommandMeta) {
     for (name, type_name, aliases) in COMMON_PARAMETERS {
-        if command.params.iter().any(|p| p.name.eq_ignore_ascii_case(name)) {
+        if command
+            .params
+            .iter()
+            .any(|p| p.name.eq_ignore_ascii_case(name))
+        {
             continue;
         }
         let mut meta = ParamMeta::new(name);
         meta.common = true;
         meta.is_switch = *type_name == "switch";
-        meta.ty = if meta.is_switch { None } else { Some(ParamType::Text((*type_name).to_owned())) };
+        meta.ty = if meta.is_switch {
+            None
+        } else {
+            Some(ParamType::Text((*type_name).to_owned()))
+        };
         meta.aliases = aliases.iter().map(|a| (*a).to_owned()).collect();
         command.params.push(meta);
     }
@@ -1269,14 +1414,19 @@ fn add_common_parameters(command: &mut CommandMeta) {
 fn null_to_value_type(name: &str) -> RuntimeError {
     bind_error(
         "ParameterArgumentTransformationError",
-        format!("Cannot process argument transformation on parameter '{name}'. Cannot convert null to type."),
+        format!(
+            "Cannot process argument transformation on parameter '{name}'. Cannot convert null to type."
+        ),
     )
 }
 
 fn transformation_error(name: &str, error: &RuntimeError) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.ParameterBindingArgumentTransformationException",
-        format!("Cannot process argument transformation on parameter '{name}'. {}", error.message),
+        format!(
+            "Cannot process argument transformation on parameter '{name}'. {}",
+            error.message
+        ),
     )
     .with_id("ParameterArgumentTransformationError")
     .with_category(ErrorCategory::InvalidData)

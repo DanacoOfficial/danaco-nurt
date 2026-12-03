@@ -21,8 +21,8 @@
 
 use std::sync::Arc;
 
-use nurt_ps_syntax::ast::{RedirectionAst, StatementAst};
 use nurt_ps_syntax::RedirectionStream;
+use nurt_ps_syntax::ast::{RedirectionAst, StatementAst};
 
 use crate::context::HostStream;
 use crate::error::{ErrorCategory, RuntimeError};
@@ -171,7 +171,10 @@ impl Interp {
                 RedirectionAst::File(file) => {
                     let target = self.eval_expr(&file.location)?;
                     let text = self.text_of(&target);
-                    let route = if text.eq_ignore_ascii_case("$null") || text == "/dev/null" || text.eq_ignore_ascii_case("nul") {
+                    let route = if text.eq_ignore_ascii_case("$null")
+                        || text == "/dev/null"
+                        || text.eq_ignore_ascii_case("nul")
+                    {
                         Route::Null
                     } else {
                         let path = self.resolve_fs_path(&text);
@@ -326,9 +329,15 @@ impl Interp {
                 };
                 self.host.write(HostStream::Error, &rendered);
             }
-            Stream::Warning => self.host.write(HostStream::Warning, &format!("WARNING: {text}\n")),
-            Stream::Verbose => self.host.write(HostStream::Verbose, &format!("VERBOSE: {text}\n")),
-            Stream::Debug => self.host.write(HostStream::Debug, &format!("DEBUG: {text}\n")),
+            Stream::Warning => self
+                .host
+                .write(HostStream::Warning, &format!("WARNING: {text}\n")),
+            Stream::Verbose => self
+                .host
+                .write(HostStream::Verbose, &format!("VERBOSE: {text}\n")),
+            Stream::Debug => self
+                .host
+                .write(HostStream::Debug, &format!("DEBUG: {text}\n")),
             Stream::Information => {
                 let no_newline = matches!(
                     value,
@@ -338,7 +347,8 @@ impl Interp {
                     )
                 );
                 let tail = if no_newline { "" } else { "\n" };
-                self.host.write(HostStream::Information, &format!("{text}{tail}"));
+                self.host
+                    .write(HostStream::Information, &format!("{text}{tail}"));
             }
             Stream::Progress => self.host.write(HostStream::Progress, &format!("{text}\n")),
         }
@@ -347,7 +357,9 @@ impl Interp {
     /// Writes a message to a stream when its preference allows it; returns
     /// whether it was shown. A `Stop` preference turns it into an error.
     pub(crate) fn write_message(&mut self, stream: Stream, message: &str) -> R<bool> {
-        let variable = stream.preference_variable().unwrap_or("InformationPreference");
+        let variable = stream
+            .preference_variable()
+            .unwrap_or("InformationPreference");
         let default = match stream {
             Stream::Warning | Stream::Progress => "Continue",
             _ => "SilentlyContinue",
@@ -402,7 +414,10 @@ impl Interp {
     /// Whether a statement list is only a trap statement; used by callers
     /// that must not treat a block of traps as output.
     pub(crate) fn is_trap_only(statements: &[StatementAst]) -> bool {
-        !statements.is_empty() && statements.iter().all(|s| matches!(s, StatementAst::Trap(_)))
+        !statements.is_empty()
+            && statements
+                .iter()
+                .all(|s| matches!(s, StatementAst::Trap(_)))
     }
 }
 
@@ -418,11 +433,18 @@ fn io_error(path: &std::path::Path, error: &std::io::Error) -> RuntimeError {
             "FileOpenFailure",
             ErrorCategory::OpenError,
         ),
-        _ => ("System.IO.IOException", "FileOpenFailure", ErrorCategory::OpenError),
+        _ => (
+            "System.IO.IOException",
+            "FileOpenFailure",
+            ErrorCategory::OpenError,
+        ),
     };
-    RuntimeError::new(kind, format!("Could not open '{}': {error}", path.display()))
-        .with_id(id)
-        .with_category(category)
+    RuntimeError::new(
+        kind,
+        format!("Could not open '{}': {error}", path.display()),
+    )
+    .with_id(id)
+    .with_category(category)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

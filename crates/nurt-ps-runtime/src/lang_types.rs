@@ -22,7 +22,9 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use crate::context::CallContext;
-use crate::convert::{Prim, float_of, int_of, parse_datetime_text, parse_number_text, parse_timespan_text, prim_of};
+use crate::convert::{
+    Prim, float_of, int_of, parse_datetime_text, parse_number_text, parse_timespan_text, prim_of,
+};
 use crate::error::{ErrorCategory, RuntimeError};
 use crate::numfmt::{self, Num};
 use crate::types::{MemberInfo, PsType, TypeKind, TypeProvider, TypeRef};
@@ -36,7 +38,10 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("System.SystemException", "System.Exception"),
     ("System.ArgumentException", "System.SystemException"),
     ("System.ArgumentNullException", "System.ArgumentException"),
-    ("System.ArgumentOutOfRangeException", "System.ArgumentException"),
+    (
+        "System.ArgumentOutOfRangeException",
+        "System.ArgumentException",
+    ),
     ("System.InvalidOperationException", "System.SystemException"),
     ("System.InvalidCastException", "System.SystemException"),
     ("System.FormatException", "System.SystemException"),
@@ -48,46 +53,151 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("System.DivideByZeroException", "System.ArithmeticException"),
     ("System.OverflowException", "System.ArithmeticException"),
     ("System.TimeoutException", "System.SystemException"),
-    ("System.PlatformNotSupportedException", "System.NotSupportedException"),
-    ("System.ObjectDisposedException", "System.InvalidOperationException"),
-    ("System.OperationCanceledException", "System.SystemException"),
-    ("System.UnauthorizedAccessException", "System.SystemException"),
+    (
+        "System.PlatformNotSupportedException",
+        "System.NotSupportedException",
+    ),
+    (
+        "System.ObjectDisposedException",
+        "System.InvalidOperationException",
+    ),
+    (
+        "System.OperationCanceledException",
+        "System.SystemException",
+    ),
+    (
+        "System.UnauthorizedAccessException",
+        "System.SystemException",
+    ),
     ("System.IO.IOException", "System.SystemException"),
     ("System.IO.FileNotFoundException", "System.IO.IOException"),
-    ("System.IO.DirectoryNotFoundException", "System.IO.IOException"),
+    (
+        "System.IO.DirectoryNotFoundException",
+        "System.IO.IOException",
+    ),
     ("System.IO.PathTooLongException", "System.IO.IOException"),
     ("System.IO.EndOfStreamException", "System.IO.IOException"),
-    ("System.Collections.Generic.KeyNotFoundException", "System.SystemException"),
-    ("System.Net.WebException", "System.InvalidOperationException"),
+    (
+        "System.Collections.Generic.KeyNotFoundException",
+        "System.SystemException",
+    ),
+    (
+        "System.Net.WebException",
+        "System.InvalidOperationException",
+    ),
     ("System.Net.Http.HttpRequestException", "System.Exception"),
-    ("System.Security.SecurityException", "System.SystemException"),
-    ("System.Reflection.TargetInvocationException", "System.Exception"),
-    ("System.Text.RegularExpressions.RegexParseException", "System.ArgumentException"),
-    ("System.Management.Automation.RuntimeException", "System.SystemException"),
-    ("System.Management.Automation.CmdletInvocationException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ParameterBindingException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ParameterBindingValidationException", "System.Management.Automation.ParameterBindingException"),
-    ("System.Management.Automation.ParameterBindingArgumentTransformationException", "System.Management.Automation.ParameterBindingException"),
-    ("System.Management.Automation.CommandNotFoundException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.MethodException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.MethodInvocationException", "System.Management.Automation.MethodException"),
-    ("System.Management.Automation.PSInvalidCastException", "System.InvalidCastException"),
-    ("System.Management.Automation.SessionStateException", "System.SystemException"),
-    ("System.Management.Automation.ItemNotFoundException", "System.Management.Automation.SessionStateException"),
-    ("System.Management.Automation.SessionStateUnauthorizedAccessException", "System.Management.Automation.SessionStateException"),
-    ("System.Management.Automation.DriveNotFoundException", "System.Management.Automation.SessionStateException"),
-    ("System.Management.Automation.ProviderNotFoundException", "System.Management.Automation.SessionStateException"),
-    ("System.Management.Automation.PipelineStoppedException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ActionPreferenceStopException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ValidationMetadataException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ArgumentTransformationMetadataException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.PropertyNotFoundException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.SetValueException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.SetValueInvocationException", "System.Management.Automation.SetValueException"),
-    ("System.Management.Automation.GetValueException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ParseException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ExitException", "System.Management.Automation.RuntimeException"),
-    ("System.Management.Automation.ScriptCallDepthException", "System.SystemException"),
+    (
+        "System.Security.SecurityException",
+        "System.SystemException",
+    ),
+    (
+        "System.Reflection.TargetInvocationException",
+        "System.Exception",
+    ),
+    (
+        "System.Text.RegularExpressions.RegexParseException",
+        "System.ArgumentException",
+    ),
+    (
+        "System.Management.Automation.RuntimeException",
+        "System.SystemException",
+    ),
+    (
+        "System.Management.Automation.CmdletInvocationException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ParameterBindingException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ParameterBindingValidationException",
+        "System.Management.Automation.ParameterBindingException",
+    ),
+    (
+        "System.Management.Automation.ParameterBindingArgumentTransformationException",
+        "System.Management.Automation.ParameterBindingException",
+    ),
+    (
+        "System.Management.Automation.CommandNotFoundException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.MethodException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.MethodInvocationException",
+        "System.Management.Automation.MethodException",
+    ),
+    (
+        "System.Management.Automation.PSInvalidCastException",
+        "System.InvalidCastException",
+    ),
+    (
+        "System.Management.Automation.SessionStateException",
+        "System.SystemException",
+    ),
+    (
+        "System.Management.Automation.ItemNotFoundException",
+        "System.Management.Automation.SessionStateException",
+    ),
+    (
+        "System.Management.Automation.SessionStateUnauthorizedAccessException",
+        "System.Management.Automation.SessionStateException",
+    ),
+    (
+        "System.Management.Automation.DriveNotFoundException",
+        "System.Management.Automation.SessionStateException",
+    ),
+    (
+        "System.Management.Automation.ProviderNotFoundException",
+        "System.Management.Automation.SessionStateException",
+    ),
+    (
+        "System.Management.Automation.PipelineStoppedException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ActionPreferenceStopException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ValidationMetadataException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ArgumentTransformationMetadataException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.PropertyNotFoundException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.SetValueException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.SetValueInvocationException",
+        "System.Management.Automation.SetValueException",
+    ),
+    (
+        "System.Management.Automation.GetValueException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ParseException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ExitException",
+        "System.Management.Automation.RuntimeException",
+    ),
+    (
+        "System.Management.Automation.ScriptCallDepthException",
+        "System.SystemException",
+    ),
 ];
 
 /// Whether the exception type `name` is `target` or derives from it.
@@ -195,7 +305,13 @@ impl LanguageTypes {
         *self.registry.write() = Some(registry);
     }
 
-    fn make(&self, name: &str, kind: TypeKind, base: Option<&'static str>, which: LangKind) -> TypeRef {
+    fn make(
+        &self,
+        name: &str,
+        kind: TypeKind,
+        base: Option<&'static str>,
+        which: LangKind,
+    ) -> TypeRef {
         Arc::new(LangType {
             name: name.to_owned(),
             kind,
@@ -261,7 +377,8 @@ impl TypeProvider for LanguageTypes {
             })?;
             return Some(array_type_of(element, 1));
         }
-        let fixed: Option<(&str, TypeKind, Option<&'static str>, LangKind)> = match folded.as_str() {
+        let fixed: Option<(&str, TypeKind, Option<&'static str>, LangKind)> = match folded.as_str()
+        {
             "system.collections.hashtable" => Some((
                 "System.Collections.Hashtable",
                 TypeKind::Class,
@@ -349,7 +466,11 @@ impl TypeProvider for LanguageTypes {
             .iter()
             .find(|(entry, _)| fold_case(entry) == folded)
         {
-            let base = if base.is_empty() { Some("System.Object") } else { Some(*base) };
+            let base = if base.is_empty() {
+                Some("System.Object")
+            } else {
+                Some(*base)
+            };
             return Some(self.make(name, TypeKind::Class, base, LangKind::Exception));
         }
         None
@@ -436,7 +557,11 @@ fn call_error(name: &str, argc: usize, message: &str) -> RuntimeError {
     .with_category(ErrorCategory::NotSpecified)
 }
 
-fn arg_text(args: &[Value], index: usize, cx: &mut dyn CallContext) -> Result<String, RuntimeError> {
+fn arg_text(
+    args: &[Value],
+    index: usize,
+    cx: &mut dyn CallContext,
+) -> Result<String, RuntimeError> {
     match args.get(index) {
         Some(value) => Ok(cx.to_text(value)),
         None => Err(no_overload("", args.len())),
@@ -487,7 +612,11 @@ fn chars_to_string(chars: &[char]) -> String {
 
 fn find_sub(haystack: &[char], needle: &[char], start: usize) -> Option<usize> {
     if needle.is_empty() {
-        return if start <= haystack.len() { Some(start) } else { None };
+        return if start <= haystack.len() {
+            Some(start)
+        } else {
+            None
+        };
     }
     if needle.len() > haystack.len() {
         return None;
@@ -581,7 +710,9 @@ fn string_method(
                     "Index and length must refer to a location within the string. (Parameter 'length')",
                 ));
             }
-            s(chars_to_string(&chars[start as usize..start as usize + length as usize]))
+            s(chars_to_string(
+                &chars[start as usize..start as usize + length as usize],
+            ))
         }
         ("replace", 2) | ("replace", 3) => {
             let from = arg_text(args, 0, cx)?;
@@ -609,7 +740,11 @@ fn string_method(
         }
         ("indexof", 1) | ("indexof", 2) => {
             let needle: Vec<char> = arg_text(args, 0, cx)?.chars().collect();
-            let start = if args.len() == 2 { arg_long(args, 1, cx)?.max(0) as usize } else { 0 };
+            let start = if args.len() == 2 {
+                arg_long(args, 1, cx)?.max(0) as usize
+            } else {
+                0
+            };
             match find_sub(&chars, &needle, start.min(chars.len())) {
                 Some(index) => Value::Int32(index as i32),
                 None => Value::Int32(-1),
@@ -648,7 +783,12 @@ fn string_method(
                 ));
             }
             let (head, tail) = chars.split_at(index as usize);
-            s(format!("{}{}{}", chars_to_string(head), value, chars_to_string(tail)))
+            s(format!(
+                "{}{}{}",
+                chars_to_string(head),
+                value,
+                chars_to_string(tail)
+            ))
         }
         ("remove", 1) | ("remove", 2) => {
             let start = arg_long(args, 0, cx)?;
@@ -884,23 +1024,46 @@ fn date_method(
     cx: &mut dyn CallContext,
 ) -> Result<Option<Value>, RuntimeError> {
     let lower = name.to_ascii_lowercase();
-    let shift = |ticks: i64| -> Value { Value::DateTime(PsDateTime::new(date.ticks + ticks, date.kind())) };
+    let shift =
+        |ticks: i64| -> Value { Value::DateTime(PsDateTime::new(date.ticks + ticks, date.kind())) };
     let result = match (lower.as_str(), args.len()) {
-        ("adddays", 1) => shift((arg_double(args, 0, cx)? * numfmt::TICKS_PER_DAY as f64).round() as i64),
-        ("addhours", 1) => shift((arg_double(args, 0, cx)? * 3600.0 * TICKS_PER_SECOND as f64).round() as i64),
-        ("addminutes", 1) => shift((arg_double(args, 0, cx)? * 60.0 * TICKS_PER_SECOND as f64).round() as i64),
-        ("addseconds", 1) => shift((arg_double(args, 0, cx)? * TICKS_PER_SECOND as f64).round() as i64),
+        ("adddays", 1) => {
+            shift((arg_double(args, 0, cx)? * numfmt::TICKS_PER_DAY as f64).round() as i64)
+        }
+        ("addhours", 1) => {
+            shift((arg_double(args, 0, cx)? * 3600.0 * TICKS_PER_SECOND as f64).round() as i64)
+        }
+        ("addminutes", 1) => {
+            shift((arg_double(args, 0, cx)? * 60.0 * TICKS_PER_SECOND as f64).round() as i64)
+        }
+        ("addseconds", 1) => {
+            shift((arg_double(args, 0, cx)? * TICKS_PER_SECOND as f64).round() as i64)
+        }
         ("addmilliseconds", 1) => shift((arg_double(args, 0, cx)? * 10_000.0).round() as i64),
         ("addticks", 1) => shift(arg_long(args, 0, cx)?),
         ("addmonths", 1) => match add_months(date, arg_long(args, 0, cx)?) {
             Some(result) => Value::DateTime(result),
-            None => return Err(call_error(name, 1, "The added or subtracted value results in an un-representable DateTime.")),
+            None => {
+                return Err(call_error(
+                    name,
+                    1,
+                    "The added or subtracted value results in an un-representable DateTime.",
+                ));
+            }
         },
         ("addyears", 1) => match add_months(date, arg_long(args, 0, cx)? * 12) {
             Some(result) => Value::DateTime(result),
-            None => return Err(call_error(name, 1, "The added or subtracted value results in an un-representable DateTime.")),
+            None => {
+                return Err(call_error(
+                    name,
+                    1,
+                    "The added or subtracted value results in an un-representable DateTime.",
+                ));
+            }
         },
-        ("tostring", 0) => s(numfmt::format_datetime("G", date.ticks, date.kind()).unwrap_or_default()),
+        ("tostring", 0) => {
+            s(numfmt::format_datetime("G", date.ticks, date.kind()).unwrap_or_default())
+        }
         ("tostring", 1) | ("tostring", 2) => {
             let format = arg_text(args, 0, cx)?;
             match numfmt::format_datetime(&format, date.ticks, date.kind()) {
@@ -908,14 +1071,24 @@ fn date_method(
                 Err(message) => return Err(call_error(name, args.len(), &message)),
             }
         }
-        ("toshortdatestring", 0) => s(numfmt::format_datetime("d", date.ticks, date.kind()).unwrap_or_default()),
-        ("tolongdatestring", 0) => s(numfmt::format_datetime("D", date.ticks, date.kind()).unwrap_or_default()),
-        ("toshorttimestring", 0) => s(numfmt::format_datetime("t", date.ticks, date.kind()).unwrap_or_default()),
-        ("tolongtimestring", 0) => s(numfmt::format_datetime("T", date.ticks, date.kind()).unwrap_or_default()),
+        ("toshortdatestring", 0) => {
+            s(numfmt::format_datetime("d", date.ticks, date.kind()).unwrap_or_default())
+        }
+        ("tolongdatestring", 0) => {
+            s(numfmt::format_datetime("D", date.ticks, date.kind()).unwrap_or_default())
+        }
+        ("toshorttimestring", 0) => {
+            s(numfmt::format_datetime("t", date.ticks, date.kind()).unwrap_or_default())
+        }
+        ("tolongtimestring", 0) => {
+            s(numfmt::format_datetime("T", date.ticks, date.kind()).unwrap_or_default())
+        }
         ("touniversaltime", 0) => Value::DateTime(PsDateTime::new(date.ticks, DateTimeKind::Utc)),
         ("tolocaltime", 0) => Value::DateTime(PsDateTime::new(date.ticks, DateTimeKind::Local)),
         ("subtract", 1) => match &args[0] {
-            Value::DateTime(other) => Value::TimeSpan(PsTimeSpan::from_ticks(date.ticks - other.ticks)),
+            Value::DateTime(other) => {
+                Value::TimeSpan(PsTimeSpan::from_ticks(date.ticks - other.ticks))
+            }
             Value::TimeSpan(span) => shift(-span.ticks),
             _ => return Err(no_overload(name, 1)),
         },
@@ -931,7 +1104,9 @@ fn date_method(
             }),
             _ => return Err(no_overload(name, 1)),
         },
-        ("equals", 1) => Value::Bool(matches!(&args[0], Value::DateTime(other) if other.ticks == date.ticks)),
+        ("equals", 1) => {
+            Value::Bool(matches!(&args[0], Value::DateTime(other) if other.ticks == date.ticks))
+        }
         ("gethashcode", 0) => Value::Int32((date.ticks ^ (date.ticks >> 32)) as i32),
         _ => return Ok(None),
     };
@@ -983,7 +1158,13 @@ fn span_method(
                 };
                 match ticks {
                     Some(ticks) => Value::TimeSpan(PsTimeSpan::from_ticks(ticks)),
-                    None => return Err(call_error(name, 1, "The TimeSpan could not be added or subtracted because the result is too large.")),
+                    None => {
+                        return Err(call_error(
+                            name,
+                            1,
+                            "The TimeSpan could not be added or subtracted because the result is too large.",
+                        ));
+                    }
                 }
             }
             _ => return Err(no_overload(name, 1)),
@@ -998,7 +1179,9 @@ fn span_method(
             }),
             _ => return Err(no_overload(name, 1)),
         },
-        ("equals", 1) => Value::Bool(matches!(&args[0], Value::TimeSpan(other) if other.ticks == span.ticks)),
+        ("equals", 1) => {
+            Value::Bool(matches!(&args[0], Value::TimeSpan(other) if other.ticks == span.ticks))
+        }
         ("gethashcode", 0) => Value::Int32((span.ticks ^ (span.ticks >> 32)) as i32),
         _ => return Ok(None),
     };
@@ -1062,7 +1245,10 @@ fn numeric_limits(prim: Prim, name: &str) -> Option<Value> {
         }
         Prim::DateTime => {
             return match lower.as_str() {
-                "minvalue" => Some(Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified))),
+                "minvalue" => Some(Value::DateTime(PsDateTime::new(
+                    0,
+                    DateTimeKind::Unspecified,
+                ))),
                 "maxvalue" => Some(Value::DateTime(PsDateTime::new(
                     3_155_378_975_999_999_999,
                     DateTimeKind::Unspecified,
@@ -1176,22 +1362,31 @@ impl LangType {
                 .first()
                 .map(|v| char_list(v, cx).first().copied().unwrap_or('\0'));
             return Ok(Some(match (lower.as_str(), c) {
-                ("isdigit", Some(c)) => Value::Bool(c.is_ascii_digit() || (c.is_numeric() && c.is_alphanumeric() && !c.is_alphabetic())),
+                ("isdigit", Some(c)) => Value::Bool(
+                    c.is_ascii_digit()
+                        || (c.is_numeric() && c.is_alphanumeric() && !c.is_alphabetic()),
+                ),
                 ("isletter", Some(c)) => Value::Bool(c.is_alphabetic()),
                 ("isletterordigit", Some(c)) => Value::Bool(c.is_alphanumeric()),
                 ("iswhitespace", Some(c)) => Value::Bool(c.is_whitespace()),
                 ("isupper", Some(c)) => Value::Bool(c.is_uppercase()),
                 ("islower", Some(c)) => Value::Bool(c.is_lowercase()),
                 ("ispunctuation", Some(c)) => Value::Bool(c.is_ascii_punctuation()),
-                ("toupper", Some(c)) => Value::Char(c.to_uppercase().next().unwrap_or(c) as u32 as u16),
-                ("tolower", Some(c)) => Value::Char(c.to_lowercase().next().unwrap_or(c) as u32 as u16),
+                ("toupper", Some(c)) => {
+                    Value::Char(c.to_uppercase().next().unwrap_or(c) as u32 as u16)
+                }
+                ("tolower", Some(c)) => {
+                    Value::Char(c.to_lowercase().next().unwrap_or(c) as u32 as u16)
+                }
                 _ => return Ok(None),
             }));
         }
         if prim == Prim::DateTime {
             return Ok(Some(match (lower.as_str(), args.len()) {
                 ("now", 0) => Value::DateTime(local_now()),
-                ("utcnow", 0) => Value::DateTime(PsDateTime::new(local_now().ticks, DateTimeKind::Utc)),
+                ("utcnow", 0) => {
+                    Value::DateTime(PsDateTime::new(local_now().ticks, DateTimeKind::Utc))
+                }
                 ("today", 0) => {
                     let now = local_now();
                     Value::DateTime(PsDateTime::new(
@@ -1216,18 +1411,26 @@ impl LangType {
                     let year = arg_long(args, 0, cx)? as i32;
                     let month = arg_long(args, 1, cx)? as u32;
                     if !(1..=12).contains(&month) {
-                        return Err(call_error(name, 2, "Year, Month, and Day parameters describe an un-representable DateTime."));
+                        return Err(call_error(
+                            name,
+                            2,
+                            "Year, Month, and Day parameters describe an un-representable DateTime.",
+                        ));
                     }
                     Value::Int32(numfmt::days_in_month(year, month) as i32)
                 }
-                ("isleapyear", 1) => Value::Bool(numfmt::is_leap_year(arg_long(args, 0, cx)? as i32)),
+                ("isleapyear", 1) => {
+                    Value::Bool(numfmt::is_leap_year(arg_long(args, 0, cx)? as i32))
+                }
                 _ => return Ok(None),
             }));
         }
         if prim == Prim::TimeSpan {
             let unit = |factor: f64, cx: &mut dyn CallContext| -> Result<Value, RuntimeError> {
                 let amount = arg_double(args, 0, cx)?;
-                Ok(Value::TimeSpan(PsTimeSpan::from_ticks((amount * factor).round() as i64)))
+                Ok(Value::TimeSpan(PsTimeSpan::from_ticks(
+                    (amount * factor).round() as i64,
+                )))
             };
             return Ok(Some(match (lower.as_str(), args.len()) {
                 ("fromdays", 1) => unit(numfmt::TICKS_PER_DAY as f64, cx)?,
@@ -1298,13 +1501,19 @@ impl LangType {
                     };
                 }
                 ("isnan", 1) => {
-                    return Ok(Some(Value::Bool(float_of(&args[0]).is_some_and(f64::is_nan))));
+                    return Ok(Some(Value::Bool(
+                        float_of(&args[0]).is_some_and(f64::is_nan),
+                    )));
                 }
                 ("isinfinity", 1) => {
-                    return Ok(Some(Value::Bool(float_of(&args[0]).is_some_and(f64::is_infinite))));
+                    return Ok(Some(Value::Bool(
+                        float_of(&args[0]).is_some_and(f64::is_infinite),
+                    )));
                 }
                 ("isnegative", 1) => {
-                    return Ok(Some(Value::Bool(float_of(&args[0]).is_some_and(|f| f < 0.0))));
+                    return Ok(Some(Value::Bool(
+                        float_of(&args[0]).is_some_and(|f| f < 0.0),
+                    )));
                 }
                 _ => {}
             }
@@ -1509,7 +1718,11 @@ impl PsType for LangType {
         }
     }
 
-    fn get_static(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
+    fn get_static(
+        &self,
+        name: &str,
+        cx: &mut dyn CallContext,
+    ) -> Result<Option<Value>, RuntimeError> {
         let lower = name.to_ascii_lowercase();
         match &self.which {
             LangKind::Primitive(Prim::Str) if lower == "empty" => Ok(Some(Value::from(""))),
@@ -1603,26 +1816,36 @@ impl PsType for LangType {
                 "length" => Some(Value::Int32(text.chars().count() as i32)),
                 _ => None,
             }),
-            (LangKind::Primitive(Prim::DateTime), Value::DateTime(date)) => Ok(date_part(*date, &lower, cx)),
-            (LangKind::Primitive(Prim::TimeSpan), Value::TimeSpan(span)) => Ok(span_part(*span, &lower)),
+            (LangKind::Primitive(Prim::DateTime), Value::DateTime(date)) => {
+                Ok(date_part(*date, &lower, cx))
+            }
+            (LangKind::Primitive(Prim::TimeSpan), Value::TimeSpan(span)) => {
+                Ok(span_part(*span, &lower))
+            }
             (LangKind::Primitive(Prim::Char), Value::Char(_)) => Ok(None),
             (LangKind::Primitive(Prim::Switch), Value::Switch(flag)) => Ok(match lower.as_str() {
                 "ispresent" => Some(Value::Bool(*flag)),
                 _ => None,
             }),
-            (LangKind::Array { .. } | LangKind::ArrayBase, Value::Array(array)) => Ok(match lower.as_str() {
-                "length" | "count" | "longlength" => Some(Value::Int32(array.len() as i32)),
-                "rank" => Some(Value::Int32(1)),
-                "isfixedsize" => Some(Value::Bool(true)),
-                "isreadonly" => Some(Value::Bool(false)),
-                "issynchronized" => Some(Value::Bool(false)),
-                "syncroot" => Some(target.clone()),
-                _ => None,
-            }),
+            (LangKind::Array { .. } | LangKind::ArrayBase, Value::Array(array)) => {
+                Ok(match lower.as_str() {
+                    "length" | "count" | "longlength" => Some(Value::Int32(array.len() as i32)),
+                    "rank" => Some(Value::Int32(1)),
+                    "isfixedsize" => Some(Value::Bool(true)),
+                    "isreadonly" => Some(Value::Bool(false)),
+                    "issynchronized" => Some(Value::Bool(false)),
+                    "syncroot" => Some(target.clone()),
+                    _ => None,
+                })
+            }
             (LangKind::Hashtable { .. }, Value::Hashtable(table)) => Ok(match lower.as_str() {
                 "count" => Some(Value::Int32(table.len() as i32)),
-                "keys" => Some(Value::array(table.entries().into_iter().map(|(k, _)| k).collect())),
-                "values" => Some(Value::array(table.entries().into_iter().map(|(_, v)| v).collect())),
+                "keys" => Some(Value::array(
+                    table.entries().into_iter().map(|(k, _)| k).collect(),
+                )),
+                "values" => Some(Value::array(
+                    table.entries().into_iter().map(|(_, v)| v).collect(),
+                )),
                 "isreadonly" | "isfixedsize" | "issynchronized" => Some(Value::Bool(false)),
                 "syncroot" => Some(target.clone()),
                 _ => None,
@@ -1651,7 +1874,9 @@ impl PsType for LangType {
         _cx: &mut dyn CallContext,
     ) -> Result<bool, RuntimeError> {
         match (&self.which, target) {
-            (LangKind::Reference, Value::Reference(reference)) if name.eq_ignore_ascii_case("value") => {
+            (LangKind::Reference, Value::Reference(reference))
+                if name.eq_ignore_ascii_case("value") =>
+            {
                 *reference.cell.write() = value;
                 Ok(true)
             }
@@ -1668,12 +1893,20 @@ impl PsType for LangType {
     ) -> Result<Option<Value>, RuntimeError> {
         let lower = name.to_ascii_lowercase();
         match (&self.which, target) {
-            (LangKind::Primitive(Prim::Str), Value::String(text)) => string_method(text, name, args, cx),
-            (LangKind::Primitive(Prim::DateTime), Value::DateTime(date)) => date_method(*date, name, args, cx),
-            (LangKind::Primitive(Prim::TimeSpan), Value::TimeSpan(span)) => span_method(*span, name, args, cx),
+            (LangKind::Primitive(Prim::Str), Value::String(text)) => {
+                string_method(text, name, args, cx)
+            }
+            (LangKind::Primitive(Prim::DateTime), Value::DateTime(date)) => {
+                date_method(*date, name, args, cx)
+            }
+            (LangKind::Primitive(Prim::TimeSpan), Value::TimeSpan(span)) => {
+                span_method(*span, name, args, cx)
+            }
             (LangKind::Primitive(Prim::Bool), Value::Bool(flag)) => Ok(match lower.as_str() {
                 "tostring" => Some(Value::from(if *flag { "True" } else { "False" })),
-                "equals" if args.len() == 1 => Some(Value::Bool(matches!(&args[0], Value::Bool(other) if other == flag))),
+                "equals" if args.len() == 1 => Some(Value::Bool(
+                    matches!(&args[0], Value::Bool(other) if other == flag),
+                )),
                 _ => None,
             }),
             (LangKind::Primitive(Prim::Switch), Value::Switch(flag)) => Ok(match lower.as_str() {
@@ -1683,7 +1916,9 @@ impl PsType for LangType {
             }),
             (LangKind::Primitive(Prim::Char), Value::Char(c)) => Ok(match lower.as_str() {
                 "tostring" => Some(s(cx.to_text(target))),
-                "equals" if args.len() == 1 => Some(Value::Bool(matches!(&args[0], Value::Char(other) if other == c))),
+                "equals" if args.len() == 1 => Some(Value::Bool(
+                    matches!(&args[0], Value::Char(other) if other == c),
+                )),
                 "compareto" if args.len() == 1 => match &args[0] {
                     Value::Char(other) => Some(Value::Int32(match c.cmp(other) {
                         Ordering::Less => -1,
@@ -1694,131 +1929,159 @@ impl PsType for LangType {
                 },
                 _ => None,
             }),
-            (LangKind::Primitive(prim), number) if prim.is_numeric() => match (lower.as_str(), args.len()) {
-                ("tostring", 0) => Ok(Some(s(cx.to_text(number)))),
-                ("tostring", 1) | ("tostring", 2) => {
-                    let format = arg_text(args, 0, cx)?;
-                    match number_to_string(number, &format) {
-                        Ok(text) => Ok(Some(s(text))),
-                        Err(error) => Err(call_error(name, args.len(), &error.message)),
+            (LangKind::Primitive(prim), number) if prim.is_numeric() => {
+                match (lower.as_str(), args.len()) {
+                    ("tostring", 0) => Ok(Some(s(cx.to_text(number)))),
+                    ("tostring", 1) | ("tostring", 2) => {
+                        let format = arg_text(args, 0, cx)?;
+                        match number_to_string(number, &format) {
+                            Ok(text) => Ok(Some(s(text))),
+                            Err(error) => Err(call_error(name, args.len(), &error.message)),
+                        }
                     }
+                    ("equals", 1) => Ok(Some(Value::Bool(cx.equals(number, &args[0], false)))),
+                    ("compareto", 1) => match compare_values(number, &args[0]) {
+                        Some(order) => Ok(Some(Value::Int32(match order {
+                            Ordering::Less => -1,
+                            Ordering::Equal => 0,
+                            Ordering::Greater => 1,
+                        }))),
+                        None => Err(call_error(name, 1, "Object must be of the same type.")),
+                    },
+                    ("gethashcode", 0) => {
+                        Ok(Some(Value::Int32(int_of(number).unwrap_or(0) as i32)))
+                    }
+                    _ => Ok(None),
                 }
-                ("equals", 1) => Ok(Some(Value::Bool(cx.equals(number, &args[0], false)))),
-                ("compareto", 1) => match compare_values(number, &args[0]) {
-                    Some(order) => Ok(Some(Value::Int32(match order {
-                        Ordering::Less => -1,
-                        Ordering::Equal => 0,
-                        Ordering::Greater => 1,
+            }
+            (LangKind::Array { .. } | LangKind::ArrayBase, Value::Array(array)) => {
+                match (lower.as_str(), args.len()) {
+                    ("getvalue", 1) => {
+                        let index = arg_long(args, 0, cx)?;
+                        let items = array.items.read();
+                        match usize::try_from(index).ok().and_then(|i| items.get(i)) {
+                            Some(item) => Ok(Some(item.clone())),
+                            None => Err(call_error(
+                                name,
+                                1,
+                                "Index was outside the bounds of the array.",
+                            )),
+                        }
+                    }
+                    ("setvalue", 2) => {
+                        let index = arg_long(args, 1, cx)?;
+                        let mut items = array.items.write();
+                        match usize::try_from(index).ok().filter(|i| *i < items.len()) {
+                            Some(i) => {
+                                items[i] = args[0].clone();
+                                Ok(Some(Value::AutomationNull))
+                            }
+                            None => Err(call_error(
+                                name,
+                                2,
+                                "Index was outside the bounds of the array.",
+                            )),
+                        }
+                    }
+                    ("clone", 0) => Ok(Some(Value::Array(PsArray {
+                        items: Arc::new(parking_lot::RwLock::new(array.to_vec())),
+                        element_type: array.element_type.clone(),
                     }))),
-                    None => Err(call_error(name, 1, "Object must be of the same type.")),
-                },
-                ("gethashcode", 0) => Ok(Some(Value::Int32(int_of(number).unwrap_or(0) as i32))),
-                _ => Ok(None),
-            },
-            (LangKind::Array { .. } | LangKind::ArrayBase, Value::Array(array)) => match (lower.as_str(), args.len()) {
-                ("getvalue", 1) => {
-                    let index = arg_long(args, 0, cx)?;
-                    let items = array.items.read();
-                    match usize::try_from(index).ok().and_then(|i| items.get(i)) {
-                        Some(item) => Ok(Some(item.clone())),
-                        None => Err(call_error(name, 1, "Index was outside the bounds of the array.")),
-                    }
-                }
-                ("setvalue", 2) => {
-                    let index = arg_long(args, 1, cx)?;
-                    let mut items = array.items.write();
-                    match usize::try_from(index).ok().filter(|i| *i < items.len()) {
-                        Some(i) => {
-                            items[i] = args[0].clone();
-                            Ok(Some(Value::AutomationNull))
+                    ("contains", 1) => {
+                        for item in array.to_vec() {
+                            if cx.equals(&item, &args[0], false) {
+                                return Ok(Some(Value::Bool(true)));
+                            }
                         }
-                        None => Err(call_error(name, 2, "Index was outside the bounds of the array.")),
+                        Ok(Some(Value::Bool(false)))
                     }
-                }
-                ("clone", 0) => Ok(Some(Value::Array(PsArray {
-                    items: Arc::new(parking_lot::RwLock::new(array.to_vec())),
-                    element_type: array.element_type.clone(),
-                }))),
-                ("contains", 1) => {
-                    for item in array.to_vec() {
-                        if cx.equals(&item, &args[0], false) {
-                            return Ok(Some(Value::Bool(true)));
+                    ("indexof", 1) => {
+                        for (index, item) in array.to_vec().iter().enumerate() {
+                            if cx.equals(item, &args[0], false) {
+                                return Ok(Some(Value::Int32(index as i32)));
+                            }
                         }
+                        Ok(Some(Value::Int32(-1)))
                     }
-                    Ok(Some(Value::Bool(false)))
-                }
-                ("indexof", 1) => {
-                    for (index, item) in array.to_vec().iter().enumerate() {
-                        if cx.equals(item, &args[0], false) {
-                            return Ok(Some(Value::Int32(index as i32)));
-                        }
-                    }
-                    Ok(Some(Value::Int32(-1)))
-                }
-                ("getlength", 1) => Ok(Some(Value::Int32(array.len() as i32))),
-                ("getenumerator", 0) => Ok(Some(target.clone())),
-                ("add", 1) | ("remove", 1) | ("insert", 2) | ("removeat", 1) | ("clear", 0) => Err(
-                    call_error(name, args.len(), "Collection was of a fixed size."),
-                ),
-                _ => Ok(None),
-            },
-            (LangKind::Hashtable { .. }, Value::Hashtable(table)) => match (lower.as_str(), args.len()) {
-                ("containskey", 1) | ("contains", 1) => Ok(Some(Value::Bool(table.contains_key(&args[0])))),
-                ("containsvalue", 1) => {
-                    for (_, value) in table.entries() {
-                        if cx.equals(&value, &args[0], false) {
-                            return Ok(Some(Value::Bool(true)));
-                        }
-                    }
-                    Ok(Some(Value::Bool(false)))
-                }
-                ("add", 2) => {
-                    if args[0].is_null() {
-                        return Err(call_error(name, 2, "Key cannot be null. (Parameter 'key')"));
-                    }
-                    if table.contains_key(&args[0]) {
-                        let key = cx.to_text(&args[0]);
-                        return Err(call_error(
+                    ("getlength", 1) => Ok(Some(Value::Int32(array.len() as i32))),
+                    ("getenumerator", 0) => Ok(Some(target.clone())),
+                    ("add", 1) | ("remove", 1) | ("insert", 2) | ("removeat", 1) | ("clear", 0) => {
+                        Err(call_error(
                             name,
-                            2,
-                            &format!("Item has already been added. Key in dictionary: '{key}'  Key being added: '{key}'"),
-                        ));
+                            args.len(),
+                            "Collection was of a fixed size.",
+                        ))
                     }
-                    table.insert(args[0].clone(), args[1].clone());
-                    Ok(Some(Value::AutomationNull))
+                    _ => Ok(None),
                 }
-                ("remove", 1) => {
-                    table.remove(&args[0]);
-                    Ok(Some(Value::AutomationNull))
-                }
-                ("clear", 0) => {
-                    table.data.write().entries.clear();
-                    Ok(Some(Value::AutomationNull))
-                }
-                ("clone", 0) => {
-                    let copy = crate::value::PsHashtable::new(table.is_ordered());
-                    for (key, value) in table.entries() {
-                        copy.insert(key, value);
+            }
+            (LangKind::Hashtable { .. }, Value::Hashtable(table)) => {
+                match (lower.as_str(), args.len()) {
+                    ("containskey", 1) | ("contains", 1) => {
+                        Ok(Some(Value::Bool(table.contains_key(&args[0]))))
                     }
-                    Ok(Some(Value::Hashtable(copy)))
+                    ("containsvalue", 1) => {
+                        for (_, value) in table.entries() {
+                            if cx.equals(&value, &args[0], false) {
+                                return Ok(Some(Value::Bool(true)));
+                            }
+                        }
+                        Ok(Some(Value::Bool(false)))
+                    }
+                    ("add", 2) => {
+                        if args[0].is_null() {
+                            return Err(call_error(
+                                name,
+                                2,
+                                "Key cannot be null. (Parameter 'key')",
+                            ));
+                        }
+                        if table.contains_key(&args[0]) {
+                            let key = cx.to_text(&args[0]);
+                            return Err(call_error(
+                                name,
+                                2,
+                                &format!(
+                                    "Item has already been added. Key in dictionary: '{key}'  Key being added: '{key}'"
+                                ),
+                            ));
+                        }
+                        table.insert(args[0].clone(), args[1].clone());
+                        Ok(Some(Value::AutomationNull))
+                    }
+                    ("remove", 1) => {
+                        table.remove(&args[0]);
+                        Ok(Some(Value::AutomationNull))
+                    }
+                    ("clear", 0) => {
+                        table.data.write().entries.clear();
+                        Ok(Some(Value::AutomationNull))
+                    }
+                    ("clone", 0) => {
+                        let copy = crate::value::PsHashtable::new(table.is_ordered());
+                        for (key, value) in table.entries() {
+                            copy.insert(key, value);
+                        }
+                        Ok(Some(Value::Hashtable(copy)))
+                    }
+                    ("getenumerator", 0) => {
+                        let entries: Vec<Value> = table
+                            .entries()
+                            .into_iter()
+                            .map(|(key, value)| {
+                                let entry = crate::psobject::PsObject::custom();
+                                entry.insert_type_name("System.Collections.DictionaryEntry");
+                                entry.set_note("Key", key);
+                                entry.set_note("Value", value);
+                                entry.set_note("Name", Value::Null);
+                                Value::Object(Arc::new(entry))
+                            })
+                            .collect();
+                        Ok(Some(Value::array(entries)))
+                    }
+                    _ => Ok(None),
                 }
-                ("getenumerator", 0) => {
-                    let entries: Vec<Value> = table
-                        .entries()
-                        .into_iter()
-                        .map(|(key, value)| {
-                            let entry = crate::psobject::PsObject::custom();
-                            entry.insert_type_name("System.Collections.DictionaryEntry");
-                            entry.set_note("Key", key);
-                            entry.set_note("Value", value);
-                            entry.set_note("Name", Value::Null);
-                            Value::Object(Arc::new(entry))
-                        })
-                        .collect();
-                    Ok(Some(Value::array(entries)))
-                }
-                _ => Ok(None),
-            },
+            }
             (LangKind::ScriptBlock, Value::ScriptBlock(block)) => match lower.as_str() {
                 "invoke" => {
                     let output = cx.invoke_script_block(block, None, None, args.to_vec())?;
@@ -1838,7 +2101,9 @@ impl PsType for LangType {
             },
             (LangKind::Type, Value::Type(ty)) => Ok(match lower.as_str() {
                 "tostring" => Some(s(ty.full_name().to_owned())),
-                "isinstanceoftype" if args.len() == 1 => Some(Value::Bool(ty.is_instance(&args[0]))),
+                "isinstanceoftype" if args.len() == 1 => {
+                    Some(Value::Bool(ty.is_instance(&args[0])))
+                }
                 "isassignablefrom" if args.len() == 1 => match &args[0] {
                     Value::Type(other) => {
                         let mut current = Some(other.clone());
@@ -1867,16 +2132,24 @@ impl PsType for LangType {
     fn static_members(&self) -> Vec<MemberInfo> {
         match &self.which {
             LangKind::Primitive(Prim::Str) => vec![
-                MemberInfo::method("Join", "string Join(string separator, string[] value)").into_static(),
-                MemberInfo::method("IsNullOrEmpty", "bool IsNullOrEmpty(string value)").into_static(),
-                MemberInfo::method("IsNullOrWhiteSpace", "bool IsNullOrWhiteSpace(string value)").into_static(),
-                MemberInfo::method("Format", "string Format(string format, Object[] args)").into_static(),
+                MemberInfo::method("Join", "string Join(string separator, string[] value)")
+                    .into_static(),
+                MemberInfo::method("IsNullOrEmpty", "bool IsNullOrEmpty(string value)")
+                    .into_static(),
+                MemberInfo::method(
+                    "IsNullOrWhiteSpace",
+                    "bool IsNullOrWhiteSpace(string value)",
+                )
+                .into_static(),
+                MemberInfo::method("Format", "string Format(string format, Object[] args)")
+                    .into_static(),
                 MemberInfo::method("Concat", "string Concat(Object[] args)").into_static(),
                 MemberInfo::property("Empty", "static string Empty {get;}").into_static(),
             ],
             LangKind::Primitive(prim) if prim.is_numeric() => vec![
                 MemberInfo::method("Parse", "static Parse(string s)").into_static(),
-                MemberInfo::method("TryParse", "static bool TryParse(string s, [ref] result)").into_static(),
+                MemberInfo::method("TryParse", "static bool TryParse(string s, [ref] result)")
+                    .into_static(),
                 MemberInfo::property("MaxValue", "static MaxValue {get;}").into_static(),
                 MemberInfo::property("MinValue", "static MinValue {get;}").into_static(),
             ],
@@ -1895,7 +2168,10 @@ impl PsType for LangType {
                 MemberInfo::method("PadLeft", "string PadLeft(int totalWidth)"),
                 MemberInfo::method("PadRight", "string PadRight(int totalWidth)"),
                 MemberInfo::method("Remove", "string Remove(int startIndex)"),
-                MemberInfo::method("Replace", "string Replace(string oldValue, string newValue)"),
+                MemberInfo::method(
+                    "Replace",
+                    "string Replace(string oldValue, string newValue)",
+                ),
                 MemberInfo::method("Split", "string[] Split(char separator)"),
                 MemberInfo::method("StartsWith", "bool StartsWith(string value)"),
                 MemberInfo::method("Substring", "string Substring(int startIndex)"),
@@ -1947,7 +2223,9 @@ impl PsType for LangType {
 
     fn enum_values(&self) -> Option<Vec<(String, i128)>> {
         match &self.which {
-            LangKind::EnumType(values) => Some(values.iter().map(|(n, v)| ((*n).to_owned(), *v)).collect()),
+            LangKind::EnumType(values) => {
+                Some(values.iter().map(|(n, v)| ((*n).to_owned(), *v)).collect())
+            }
             _ => None,
         }
     }

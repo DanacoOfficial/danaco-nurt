@@ -37,7 +37,9 @@ fn parse_exception(parsed: &ParsedScript) -> Option<RuntimeError> {
             let source: &str = &parsed.source;
             let offset = (first.span.start.offset as usize).min(source.len());
             let start = source[..offset].rfind('\n').map_or(0, |i| i + 1);
-            let end = source[start..].find('\n').map_or(source.len(), |i| start + i);
+            let end = source[start..]
+                .find('\n')
+                .map_or(source.len(), |i| start + i);
             source[start..end].trim_end_matches('\r').to_owned()
         },
     });
@@ -58,7 +60,10 @@ pub(crate) fn parse_file(path: &Path) -> Result<ParsedScript, RuntimeError> {
     let bytes = std::fs::read(path).map_err(|error| {
         RuntimeError::new(
             "System.Management.Automation.ItemNotFoundException",
-            format!("Cannot find path '{}' because it does not exist: {error}", path.display()),
+            format!(
+                "Cannot find path '{}' because it does not exist: {error}",
+                path.display()
+            ),
         )
         .with_id("PathNotFound")
         .with_category(ErrorCategory::ObjectNotFound)

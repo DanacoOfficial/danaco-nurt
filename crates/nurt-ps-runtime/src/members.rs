@@ -33,13 +33,24 @@ use crate::value::{PsArray, Value, fold_case};
 
 fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     let message = if settable {
-        format!("The property '{name}' cannot be found on this object. Verify that the property exists and can be set.")
+        format!(
+            "The property '{name}' cannot be found on this object. Verify that the property exists and can be set."
+        )
     } else {
-        format!("The property '{name}' cannot be found on this object. Verify that the property exists.")
+        format!(
+            "The property '{name}' cannot be found on this object. Verify that the property exists."
+        )
     };
-    RuntimeError::new("System.Management.Automation.PropertyNotFoundException", message)
-        .with_id(if settable { "PropertyAssignmentException" } else { "PropertyNotFoundStrict" })
-        .with_category(ErrorCategory::InvalidOperation)
+    RuntimeError::new(
+        "System.Management.Automation.PropertyNotFoundException",
+        message,
+    )
+    .with_id(if settable {
+        "PropertyAssignmentException"
+    } else {
+        "PropertyNotFoundStrict"
+    })
+    .with_category(ErrorCategory::InvalidOperation)
 }
 
 fn method_not_found(target: &Value, name: &str) -> RuntimeError {
@@ -48,7 +59,9 @@ fn method_not_found(target: &Value, name: &str) -> RuntimeError {
         .map_or_else(|| "null".to_owned(), |n| format!("[{n}]"));
     RuntimeError::new(
         "System.Management.Automation.RuntimeException",
-        format!("Method invocation failed because {type_name} does not contain a method named '{name}'."),
+        format!(
+            "Method invocation failed because {type_name} does not contain a method named '{name}'."
+        ),
     )
     .with_id("MethodNotFound")
     .with_category(ErrorCategory::InvalidOperation)
@@ -93,7 +106,11 @@ impl MemberCollection {
 
     fn name_of(item: &Value) -> Option<String> {
         if let Value::Object(object) = item {
-            if let Some(PsMember::NoteProperty { value: Value::String(name), .. }) = object.member("Name") {
+            if let Some(PsMember::NoteProperty {
+                value: Value::String(name),
+                ..
+            }) = object.member("Name")
+            {
                 return Some(name.to_string());
             }
         }
@@ -157,7 +174,8 @@ impl NetInstance for MemberCollection {
                 self.items
                     .iter()
                     .find(|item| {
-                        MemberCollection::name_of(item).is_some_and(|n| n.eq_ignore_ascii_case(name))
+                        MemberCollection::name_of(item)
+                            .is_some_and(|n| n.eq_ignore_ascii_case(name))
                     })
                     .cloned()
                     .unwrap_or(Value::Null),
@@ -215,9 +233,9 @@ impl NetInstance for PsObjectView {
                     Value::Object(object) if object.is_custom() => object.type_names(),
                     other => {
                         let mut names = Vec::new();
-                        let mut current = cx
-                            .types()
-                            .resolve(&other.type_name().unwrap_or_default(), &[], &[]);
+                        let mut current =
+                            cx.types()
+                                .resolve(&other.type_name().unwrap_or_default(), &[], &[]);
                         if let Value::Instance(instance) = other {
                             current = Some(instance.ps_type());
                         }
@@ -243,9 +261,19 @@ impl NetInstance for PsObjectView {
                         for member in object.members() {
                             if let PsMember::NoteProperty { name, value } = &member {
                                 let type_name = value.type_name().unwrap_or_default();
-                                items.push(member_description(name, value.clone(), "NoteProperty", &type_name));
+                                items.push(member_description(
+                                    name,
+                                    value.clone(),
+                                    "NoteProperty",
+                                    &type_name,
+                                ));
                             } else if member.is_property() {
-                                items.push(member_description(member.name(), Value::Null, member.member_type(), "System.Object"));
+                                items.push(member_description(
+                                    member.name(),
+                                    Value::Null,
+                                    member.member_type(),
+                                    "System.Object",
+                                ));
                             }
                         }
                         if let Some(base) = object.base_value() {
@@ -276,14 +304,21 @@ fn base_properties(value: &Value, cx: &mut dyn CallContext) -> Vec<Value> {
     match value {
         Value::Instance(instance) => {
             for member in instance.members() {
-                if matches!(member.kind, MemberKind::Property | MemberKind::Field) && !member.is_static {
+                if matches!(member.kind, MemberKind::Property | MemberKind::Field)
+                    && !member.is_static
+                {
                     let property = instance
                         .get_property(&member.name, cx)
                         .ok()
                         .flatten()
                         .unwrap_or(Value::Null);
                     let type_name = property.type_name().unwrap_or_default();
-                    items.push(member_description(&member.name, property, "Property", &type_name));
+                    items.push(member_description(
+                        &member.name,
+                        property,
+                        "Property",
+                        &type_name,
+                    ));
                 }
             }
         }
@@ -311,7 +346,11 @@ impl Interp {
     fn read_extended(&mut self, object: &Arc<PsObject>, member: &PsMember) -> R<Value> {
         match member {
             PsMember::NoteProperty { value, .. } => Ok(value.clone()),
-            PsMember::AliasProperty { target, conversion_type, .. } => {
+            PsMember::AliasProperty {
+                target,
+                conversion_type,
+                ..
+            } => {
                 let value = self.get_member(&Value::Object(object.clone()), target)?;
                 match conversion_type {
                     Some(type_name) => Ok(self.convert_to_name(&value, type_name)?),
@@ -320,7 +359,8 @@ impl Interp {
             }
             PsMember::ScriptProperty { getter, .. } => match getter {
                 Some(block) => {
-                    let output = self.invoke_with_this(block, Value::Object(object.clone()), vec![])?;
+                    let output =
+                        self.invoke_with_this(block, Value::Object(object.clone()), vec![])?;
                     Ok(crate::eval::value_of_output(output))
                 }
                 None => Ok(Value::Null),
@@ -450,7 +490,9 @@ impl Interp {
                     }
                     _ => None,
                 };
-                return Ok(Some(Value::Int32(enumerated.map_or(1, |items| items.len() as i32))));
+                return Ok(Some(Value::Int32(
+                    enumerated.map_or(1, |items| items.len() as i32),
+                )));
             }
         }
         Ok(None)
@@ -486,7 +528,10 @@ impl Interp {
                             object.set_note(name, value);
                             return Ok(());
                         }
-                        PsMember::ScriptProperty { setter: Some(block), .. } => {
+                        PsMember::ScriptProperty {
+                            setter: Some(block),
+                            ..
+                        } => {
                             self.invoke_with_this(&block, target.clone(), vec![value])
                                 .map_err(Flow::into_error)?;
                             return Ok(());
@@ -530,7 +575,10 @@ impl Interp {
             return Ok(found);
         }
         if let Some(values) = ty.enum_values() {
-            if let Some((_, number)) = values.iter().find(|(entry, _)| entry.eq_ignore_ascii_case(name)) {
+            if let Some((_, number)) = values
+                .iter()
+                .find(|(entry, _)| entry.eq_ignore_ascii_case(name))
+            {
                 return Ok(Value::Enum(crate::value::EnumValue {
                     enum_type: ty.clone(),
                     value: *number,
@@ -678,7 +726,10 @@ impl Interp {
                         rest = combined;
                     }
                 }
-                Ok(Value::array(vec![Value::array(matched), Value::array(rest)]))
+                Ok(Value::array(vec![
+                    Value::array(matched),
+                    Value::array(rest),
+                ]))
             }
             _ => {
                 if let Some(count) = limit {
@@ -696,7 +747,8 @@ impl Interp {
             Some(Value::ScriptBlock(block)) => {
                 let extra: Vec<Value> = args[1..].to_vec();
                 for item in items {
-                    let output = self.invoke_script_block_values(block, Some(item), extra.clone())?;
+                    let output =
+                        self.invoke_script_block_values(block, Some(item), extra.clone())?;
                     results.extend(output);
                 }
             }
@@ -726,7 +778,12 @@ impl Interp {
     }
 
     /// `$x.Name(args)`.
-    pub(crate) fn invoke_member(&mut self, target: &Value, name: &str, args: Vec<Value>) -> R<Value> {
+    pub(crate) fn invoke_member(
+        &mut self,
+        target: &Value,
+        name: &str,
+        args: Vec<Value>,
+    ) -> R<Value> {
         let lower = name.to_ascii_lowercase();
         if target.is_null() {
             return Err(Flow::from(null_method_call()));
@@ -738,7 +795,10 @@ impl Interp {
                         let output = self.invoke_with_this(&script, target.clone(), args)?;
                         return Ok(crate::eval::value_of_output(output));
                     }
-                    PsMember::NoteProperty { value: Value::ScriptBlock(block), .. } => {
+                    PsMember::NoteProperty {
+                        value: Value::ScriptBlock(block),
+                        ..
+                    } => {
                         let output = self.invoke_script_block_values(&block, None, args)?;
                         return Ok(crate::eval::value_of_output(output));
                     }
@@ -824,13 +884,11 @@ impl Interp {
     fn index_position(&mut self, index: &Value) -> Option<i64> {
         match index {
             Value::String(_) | Value::Bool(_) => None,
-            other => int_of(other)
-                .map(|n| n as i64)
-                .or_else(|| match other {
-                    Value::Double(d) => Some(d.round_ties_even() as i64),
-                    Value::Char(c) => Some(i64::from(*c)),
-                    _ => None,
-                }),
+            other => int_of(other).map(|n| n as i64).or_else(|| match other {
+                Value::Double(d) => Some(d.round_ties_even() as i64),
+                Value::Char(c) => Some(i64::from(*c)),
+                _ => None,
+            }),
         }
     }
 
@@ -843,7 +901,8 @@ impl Interp {
             ))),
             Value::Array(array) => self.index_sequence(&array.to_vec(), index, false),
             Value::String(text) => {
-                let chars: Vec<Value> = text.chars().map(|c| Value::Char(c as u32 as u16)).collect();
+                let chars: Vec<Value> =
+                    text.chars().map(|c| Value::Char(c as u32 as u16)).collect();
                 self.index_sequence(&chars, index, true)
             }
             Value::Hashtable(table) => {
@@ -860,7 +919,9 @@ impl Interp {
                 if table.is_ordered() {
                     if let Some(position) = self.index_position(index) {
                         let entries = table.entries();
-                        if let Some((_, value)) = usize::try_from(position).ok().and_then(|i| entries.get(i)) {
+                        if let Some((_, value)) =
+                            usize::try_from(position).ok().and_then(|i| entries.get(i))
+                        {
                             return Ok(value.clone());
                         }
                     }
@@ -908,7 +969,11 @@ impl Interp {
     fn index_sequence(&mut self, items: &[Value], index: &Value, is_text: bool) -> R<Value> {
         let length = items.len() as i64;
         let pick = |position: i64| -> Value {
-            let resolved = if position < 0 { position + length } else { position };
+            let resolved = if position < 0 {
+                position + length
+            } else {
+                position
+            };
             if resolved < 0 || resolved >= length {
                 Value::Null
             } else {
@@ -936,7 +1001,11 @@ impl Interp {
             }
             other => match self.index_position(other) {
                 Some(position) => {
-                    let resolved = if position < 0 { position + length } else { position };
+                    let resolved = if position < 0 {
+                        position + length
+                    } else {
+                        position
+                    };
                     if is_text && (resolved < 0 || resolved >= length) {
                         return Err(Flow::from(index_error(
                             "Index was outside the bounds of the array.",
@@ -977,7 +1046,11 @@ impl Interp {
                     }
                 };
                 let length = array.len() as i64;
-                let resolved = if position < 0 { position + length } else { position };
+                let resolved = if position < 0 {
+                    position + length
+                } else {
+                    position
+                };
                 if resolved < 0 || resolved >= length {
                     return Err(Flow::from(
                         RuntimeError::new(
@@ -996,9 +1069,13 @@ impl Interp {
             }
             Value::Hashtable(table) => {
                 if table.is_ordered() && !table.contains_key(index) {
-                    if let (Some(position), true) = (self.index_position(index), matches!(index, Value::Int32(_))) {
+                    if let (Some(position), true) =
+                        (self.index_position(index), matches!(index, Value::Int32(_)))
+                    {
                         let entries = table.entries();
-                        if let Some((key, _)) = usize::try_from(position).ok().and_then(|i| entries.get(i)) {
+                        if let Some((key, _)) =
+                            usize::try_from(position).ok().and_then(|i| entries.get(i))
+                        {
                             table.insert(key.clone(), value);
                             return Ok(());
                         }
@@ -1050,9 +1127,18 @@ fn type_property(ty: &TypeRef, lower: &str) -> Option<Value> {
         "isinterface" => Value::Bool(ty.kind() == crate::types::TypeKind::Interface),
         "isprimitive" => Value::Bool(matches!(
             full,
-            "System.Boolean" | "System.Byte" | "System.SByte" | "System.Int16" | "System.UInt16"
-                | "System.Int32" | "System.UInt32" | "System.Int64" | "System.UInt64"
-                | "System.Single" | "System.Double" | "System.Char"
+            "System.Boolean"
+                | "System.Byte"
+                | "System.SByte"
+                | "System.Int16"
+                | "System.UInt16"
+                | "System.Int32"
+                | "System.UInt32"
+                | "System.Int64"
+                | "System.UInt64"
+                | "System.Single"
+                | "System.Double"
+                | "System.Char"
         )),
         "ispublic" => Value::Bool(true),
         "isgenerictype" => Value::Bool(full.contains('[') && !full.ends_with("[]")),

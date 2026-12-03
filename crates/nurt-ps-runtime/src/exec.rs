@@ -30,9 +30,7 @@ use nurt_ps_syntax::ast::{
 use crate::convert::int_of;
 use crate::error::{ErrorCategory, RuntimeError};
 use crate::errors::error_of_value;
-use crate::interp::{
-    Collect, Discard, Flow, Interp, R, Sink, STOP_TYPE, rt_err,
-};
+use crate::interp::{Collect, Discard, Flow, Interp, R, STOP_TYPE, Sink, rt_err};
 use crate::lang_types::exception_is_a;
 use crate::value::{ScriptBlockValue, Value, fold_case};
 
@@ -158,7 +156,11 @@ fn loop_action(flow: Flow, label: Option<&str>) -> LoopAction {
 
 impl Interp {
     /// Runs statements in order.
-    pub(crate) fn exec_statements(&mut self, statements: &[StatementAst], sink: &mut dyn Sink) -> R<()> {
+    pub(crate) fn exec_statements(
+        &mut self,
+        statements: &[StatementAst],
+        sink: &mut dyn Sink,
+    ) -> R<()> {
         for statement in statements {
             self.exec_statement(statement, sink)?;
             self.flush_merged(sink)?;
@@ -236,7 +238,11 @@ impl Interp {
     }
 
     /// Runs one statement.
-    pub(crate) fn exec_statement(&mut self, statement: &StatementAst, sink: &mut dyn Sink) -> R<()> {
+    pub(crate) fn exec_statement(
+        &mut self,
+        statement: &StatementAst,
+        sink: &mut dyn Sink,
+    ) -> R<()> {
         self.frame_mut().span = statement.span();
         if self.shared.stop.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(Flow::Stop(0));
@@ -353,7 +359,11 @@ impl Interp {
     }
 
     /// Runs a pipeline-like statement.
-    pub(crate) fn exec_pipeline_base(&mut self, base: &PipelineBaseAst, sink: &mut dyn Sink) -> R<()> {
+    pub(crate) fn exec_pipeline_base(
+        &mut self,
+        base: &PipelineBaseAst,
+        sink: &mut dyn Sink,
+    ) -> R<()> {
         match base {
             PipelineBaseAst::Pipeline(pipeline) => self.exec_pipeline(pipeline, sink),
             PipelineBaseAst::Chain(chain) => {
@@ -600,7 +610,11 @@ impl Interp {
         if flags.wildcard {
             let pattern = self.text_of(&expected);
             let text = self.text_of(item);
-            return Ok(crate::operators::wildcard_match(&pattern, &text, !case_sensitive));
+            return Ok(crate::operators::wildcard_match(
+                &pattern,
+                &text,
+                !case_sensitive,
+            ));
         }
         if let Value::ScriptBlock(_) = expected {
             return Ok(false);
@@ -692,7 +706,8 @@ impl Interp {
                     Ok(Some(text)) => self.text_of(&text),
                     _ => String::new(),
                 };
-                let mut error = RuntimeError::new(instance.ps_type().full_name().to_owned(), message);
+                let mut error =
+                    RuntimeError::new(instance.ps_type().full_name().to_owned(), message);
                 error.thrown = Some(value.clone());
                 return error;
             }

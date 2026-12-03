@@ -22,8 +22,8 @@ use std::sync::Arc;
 
 use nurt_ps_syntax::Span;
 use nurt_ps_syntax::ast::{
-    CommandAst, CommandBaseAst, CommandElementAst, ExpressionAst, InvocationOperator, NamedBlockAst,
-    RedirectionAst,
+    CommandAst, CommandBaseAst, CommandElementAst, ExpressionAst, InvocationOperator,
+    NamedBlockAst, RedirectionAst,
 };
 use parking_lot::Mutex;
 
@@ -33,7 +33,8 @@ use crate::cmdlet::{Cmdlet, CmdletInstance, CommandKind, CommandSummary};
 use crate::error::{ErrorCategory, RuntimeError};
 use crate::exec::StageRun;
 use crate::interp::{
-    Collect, Discard, Flow, Frame, FunctionDef, Interp, R, RedirectFrame, Route, Scope, Sink, rt_err,
+    Collect, Discard, Flow, Frame, FunctionDef, Interp, R, RedirectFrame, Route, Scope, Sink,
+    rt_err,
 };
 use crate::operators::wildcard_match;
 use crate::streams::Stream;
@@ -194,7 +195,11 @@ impl Interp {
     }
 
     /// Lists the commands whose names match a wildcard.
-    pub(crate) fn discover_commands(&self, pattern: &str, kinds: &[CommandKind]) -> Vec<CommandSummary> {
+    pub(crate) fn discover_commands(
+        &self,
+        pattern: &str,
+        kinds: &[CommandKind],
+    ) -> Vec<CommandSummary> {
         let wants = |kind: CommandKind| kinds.is_empty() || kinds.contains(&kind);
         let mut found = Vec::new();
         if wants(CommandKind::Alias) {
@@ -224,7 +229,11 @@ impl Interp {
         }
         if wants(CommandKind::Function) || wants(CommandKind::Filter) {
             for function in self.function_list() {
-                let kind = if function.is_filter { CommandKind::Filter } else { CommandKind::Function };
+                let kind = if function.is_filter {
+                    CommandKind::Filter
+                } else {
+                    CommandKind::Function
+                };
                 if wants(kind) && wildcard_match(pattern, &function.name, true) {
                     found.push(CommandSummary {
                         name: function.name.clone(),
@@ -286,7 +295,10 @@ impl Interp {
             match element {
                 CommandElementAst::Parameter(parameter) => {
                     if verbatim {
-                        args.push(Arg::Value(Value::from(format!("-{}", parameter.parameter_name))));
+                        args.push(Arg::Value(Value::from(format!(
+                            "-{}",
+                            parameter.parameter_name
+                        ))));
                         continue;
                     }
                     let value = match &parameter.argument {
@@ -386,7 +398,8 @@ impl Interp {
         index: usize,
         last: bool,
     ) -> R<Box<dyn StageRun>> {
-        let Some(CommandElementAst::Expression(name_expression)) = command.command_elements.first() else {
+        let Some(CommandElementAst::Expression(name_expression)) = command.command_elements.first()
+        else {
             return Err(rt_err("The command name is missing."));
         };
         let name_value = self.eval_expr(name_expression)?;
@@ -403,12 +416,15 @@ impl Interp {
             _ => None,
         };
         if let Some(block) = block {
-            let stage = self.block_stage("<ScriptBlock>", &block, args, expecting_input, dot, None)?;
+            let stage =
+                self.block_stage("<ScriptBlock>", &block, args, expecting_input, dot, None)?;
             return Ok(wrap_capture(self, Box::new(stage)));
         }
         let name = self.text_of(&name_value);
         if name.is_empty() {
-            return Err(rt_err("The expression after '&' in a pipeline element produced an object that was not valid. It must result in a command name, a script block, or a CommandInfo object."));
+            return Err(rt_err(
+                "The expression after '&' in a pipeline element produced an object that was not valid. It must result in a command name, a script block, or a CommandInfo object.",
+            ));
         }
         self.stage_for_name(&name, args, id, index, last, expecting_input, dot)
     }
@@ -438,7 +454,9 @@ impl Interp {
                 )?;
                 Ok(wrap_capture(self, Box::new(stage)))
             }
-            Resolved::Cmdlet(cmdlet) => self.cmdlet_stage(cmdlet, name, args, id, index, expecting_input),
+            Resolved::Cmdlet(cmdlet) => {
+                self.cmdlet_stage(cmdlet, name, args, id, index, expecting_input)
+            }
             Resolved::Script(path) => {
                 let parsed = crate::parse::parse_file(&path)?;
                 let block = Arc::new(ScriptBlockValue {
@@ -493,7 +511,12 @@ impl Interp {
     }
 
     /// Runs one command with `args` and `input` and returns its output.
-    pub(crate) fn call_command_by_name(&mut self, name: &str, args: Vec<Value>, input: Vec<Value>) -> R<Vec<Value>> {
+    pub(crate) fn call_command_by_name(
+        &mut self,
+        name: &str,
+        args: Vec<Value>,
+        input: Vec<Value>,
+    ) -> R<Vec<Value>> {
         let mut arguments = Vec::new();
         for value in args {
             let parameter_name = match &value {
@@ -517,7 +540,15 @@ impl Interp {
         }
         let id = self.next_id();
         let expecting = !input.is_empty();
-        let stage = self.stage_for_name(name, arguments, id, usize::from(expecting), true, expecting, false)?;
+        let stage = self.stage_for_name(
+            name,
+            arguments,
+            id,
+            usize::from(expecting),
+            true,
+            expecting,
+            false,
+        )?;
         let mut sink = Collect::default();
         self.run_single_stage(stage, input, &mut sink)?;
         Ok(sink.0)
@@ -576,7 +607,8 @@ impl Interp {
         sink: &mut dyn Sink,
     ) -> R<()> {
         let arguments: Vec<Arg> = args.into_iter().map(Arg::Value).collect();
-        let mut stage = self.block_stage("<ScriptBlock>", block, arguments, false, !new_scope, None)?;
+        let mut stage =
+            self.block_stage("<ScriptBlock>", block, arguments, false, !new_scope, None)?;
         stage.this = this;
         let top = self.scopes.last().cloned();
         let mut saved: Vec<(&str, Option<Value>)> = Vec::new();
@@ -646,7 +678,10 @@ impl Interp {
         };
         let (objects, streams) = {
             let mut guard = out.lock();
-            (std::mem::take(&mut guard.objects), std::mem::take(&mut guard.streams))
+            (
+                std::mem::take(&mut guard.objects),
+                std::mem::take(&mut guard.streams),
+            )
         };
         for (stream, value) in streams {
             self.write_stream(stream, value);
@@ -664,7 +699,12 @@ impl Interp {
         sink: &mut dyn Sink,
     ) -> R<()> {
         let source = self.frame().source.clone();
-        let text = pipeline.span.text(&source).trim_end_matches('&').trim().to_owned();
+        let text = pipeline
+            .span
+            .text(&source)
+            .trim_end_matches('&')
+            .trim()
+            .to_owned();
         let job = self.start_text_job(&text, None)?;
         sink.emit(self, job)
     }
@@ -975,7 +1015,10 @@ impl RedirectStage {
 impl StageRun for RedirectStage {
     fn begin(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
-        let mut route = RouteSink { out: &mut *out, position: self.position };
+        let mut route = RouteSink {
+            out: &mut *out,
+            position: self.position,
+        };
         let result = self.inner.begin(ip, &mut route);
         let left = self.leave(ip, out, false);
         result.and(left)
@@ -983,7 +1026,10 @@ impl StageRun for RedirectStage {
 
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
-        let mut route = RouteSink { out: &mut *out, position: self.position };
+        let mut route = RouteSink {
+            out: &mut *out,
+            position: self.position,
+        };
         let result = self.inner.process(ip, item, &mut route);
         let left = self.leave(ip, out, false);
         result.and(left)
@@ -991,7 +1037,10 @@ impl StageRun for RedirectStage {
 
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
-        let mut route = RouteSink { out: &mut *out, position: self.position };
+        let mut route = RouteSink {
+            out: &mut *out,
+            position: self.position,
+        };
         let result = self.inner.source(ip, &mut route);
         let left = self.leave(ip, out, false);
         result.and(left)
@@ -999,7 +1048,10 @@ impl StageRun for RedirectStage {
 
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
-        let mut route = RouteSink { out: &mut *out, position: self.position };
+        let mut route = RouteSink {
+            out: &mut *out,
+            position: self.position,
+        };
         let result = self.inner.end(ip, &mut route);
         let left = self.leave(ip, out, true);
         result.and(left)
@@ -1044,7 +1096,10 @@ impl CmdletStage {
         if !any {
             return;
         }
-        let scope = self.overrides.get_or_insert_with(|| Scope::new(false)).clone();
+        let scope = self
+            .overrides
+            .get_or_insert_with(|| Scope::new(false))
+            .clone();
         if common.verbose == Some(true) {
             Interp::set_in_scope(&scope, "VerbosePreference", Value::from("Continue"));
         }
@@ -1052,13 +1107,21 @@ impl CmdletStage {
             Interp::set_in_scope(&scope, "DebugPreference", Value::from("Continue"));
         }
         if let Some(action) = &common.error_action {
-            Interp::set_in_scope(&scope, "ErrorActionPreference", Value::from(action.as_str()));
+            Interp::set_in_scope(
+                &scope,
+                "ErrorActionPreference",
+                Value::from(action.as_str()),
+            );
         }
         if let Some(action) = &common.warning_action {
             Interp::set_in_scope(&scope, "WarningPreference", Value::from(action.as_str()));
         }
         if let Some(action) = &common.information_action {
-            Interp::set_in_scope(&scope, "InformationPreference", Value::from(action.as_str()));
+            Interp::set_in_scope(
+                &scope,
+                "InformationPreference",
+                Value::from(action.as_str()),
+            );
         }
         if common.what_if {
             Interp::set_in_scope(&scope, "WhatIfPreference", Value::Bool(true));
@@ -1072,7 +1135,13 @@ impl CmdletStage {
         }
     }
 
-    fn run<F>(&mut self, ip: &mut Interp, out: &mut dyn Sink, input: Option<&Value>, call: F) -> R<()>
+    fn run<F>(
+        &mut self,
+        ip: &mut Interp,
+        out: &mut dyn Sink,
+        input: Option<&Value>,
+        call: F,
+    ) -> R<()>
     where
         F: FnOnce(&mut dyn CmdletInstance, &mut CmdletCx<'_>) -> Result<(), RuntimeError>,
     {
@@ -1110,11 +1179,11 @@ impl CmdletStage {
     }
 
     fn takes_pipeline(&self) -> bool {
-        self.binding
-            .meta
-            .params
-            .iter()
-            .any(|p| p.attrs.iter().any(|a| a.from_pipeline || a.from_pipeline_by_name))
+        self.binding.meta.params.iter().any(|p| {
+            p.attrs
+                .iter()
+                .any(|a| a.from_pipeline || a.from_pipeline_by_name)
+        })
     }
 }
 
@@ -1129,7 +1198,11 @@ impl StageRun for CmdletStage {
                     .params
                     .iter()
                     .find(|p| &p.name == name)
-                    .is_some_and(|p| p.attrs.iter().any(|a| a.from_pipeline || a.from_pipeline_by_name))
+                    .is_some_and(|p| {
+                        p.attrs
+                            .iter()
+                            .any(|a| a.from_pipeline || a.from_pipeline_by_name)
+                    })
             });
         }
         if !missing.is_empty() {
@@ -1203,7 +1276,8 @@ impl Interp {
             Some(meta) => meta,
             None => {
                 let meta = Arc::new(self.meta_from_block(name, block)?);
-                self.meta_cache.insert(key, (block.ast.clone(), meta.clone()));
+                self.meta_cache
+                    .insert(key, (block.ast.clone(), meta.clone()));
                 meta
             }
         };
@@ -1213,7 +1287,11 @@ impl Interp {
         frame.state = state;
         frame.args = binding.unbound.clone();
         frame.expecting_input = expecting_input;
-        frame.function = if module.is_some() || block.file.is_none() { name.to_owned() } else { String::new() };
+        frame.function = if module.is_some() || block.file.is_none() {
+            name.to_owned()
+        } else {
+            String::new()
+        };
         let bound = PsHashtable::new(false);
         for (key, value) in &binding.values {
             bound.insert(Value::from(key.as_str()), value.clone());
@@ -1398,11 +1476,11 @@ impl BlockStage {
     }
 
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
-        let takes_pipeline = self
-            .meta
-            .params
-            .iter()
-            .any(|p| p.attrs.iter().any(|a| a.from_pipeline || a.from_pipeline_by_name));
+        let takes_pipeline = self.meta.params.iter().any(|p| {
+            p.attrs
+                .iter()
+                .any(|a| a.from_pipeline || a.from_pipeline_by_name)
+        });
         let extra = if takes_pipeline {
             Some(ip.bind_pipeline_item(&self.binding, &item)?)
         } else {

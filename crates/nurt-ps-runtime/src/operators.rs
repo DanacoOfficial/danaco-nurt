@@ -23,8 +23,8 @@ use std::str::FromStr;
 use std::sync::{Arc, LazyLock};
 
 use fancy_regex::Regex;
-use nurt_ps_syntax::ast::BinaryOperator;
 use num_bigint::BigInt;
+use nurt_ps_syntax::ast::BinaryOperator;
 use parking_lot::Mutex;
 use rust_decimal::Decimal;
 
@@ -125,7 +125,11 @@ fn translate_pattern(pattern: &str) -> String {
             index += 2;
             continue;
         }
-        if c == '(' && index + 2 < chars.len() && chars[index + 1] == '?' && chars[index + 2] == '\'' {
+        if c == '('
+            && index + 2 < chars.len()
+            && chars[index + 1] == '?'
+            && chars[index + 2] == '\''
+        {
             let mut end = index + 3;
             let mut name = String::new();
             while end < chars.len() && chars[end] != '\'' {
@@ -327,13 +331,26 @@ fn to_bigint(value: &Value) -> Option<BigInt> {
 }
 
 fn arithmetic(op: char, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
-    let has_float = matches!(a, Value::Double(_) | Value::Single(_)) || matches!(b, Value::Double(_) | Value::Single(_));
+    let has_float = matches!(a, Value::Double(_) | Value::Single(_))
+        || matches!(b, Value::Double(_) | Value::Single(_));
     if has_float {
         let x = float_of(a).unwrap_or(0.0);
         let y = float_of(b).unwrap_or(0.0);
-        let both_single = matches!(a, Value::Single(_) | Value::Byte(_) | Value::SByte(_) | Value::Int16(_) | Value::UInt16(_))
-            && matches!(b, Value::Single(_) | Value::Byte(_) | Value::SByte(_) | Value::Int16(_) | Value::UInt16(_))
-            && (matches!(a, Value::Single(_)) || matches!(b, Value::Single(_)));
+        let both_single = matches!(
+            a,
+            Value::Single(_)
+                | Value::Byte(_)
+                | Value::SByte(_)
+                | Value::Int16(_)
+                | Value::UInt16(_)
+        ) && matches!(
+            b,
+            Value::Single(_)
+                | Value::Byte(_)
+                | Value::SByte(_)
+                | Value::Int16(_)
+                | Value::UInt16(_)
+        ) && (matches!(a, Value::Single(_)) || matches!(b, Value::Single(_)));
         let result = match op {
             '+' => x + y,
             '-' => x - y,
@@ -438,7 +455,9 @@ fn arithmetic(op: char, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
 
 fn bit_width(value: &Value) -> u32 {
     match value {
-        Value::SByte(_) | Value::Byte(_) | Value::Int16(_) | Value::UInt16(_) | Value::Int32(_) => 32,
+        Value::SByte(_) | Value::Byte(_) | Value::Int16(_) | Value::UInt16(_) | Value::Int32(_) => {
+            32
+        }
         _ => 64,
     }
 }
@@ -507,7 +526,8 @@ pub(crate) fn format_string(
                 return Err(format_error("Input string was not in a correct format"));
             }
             let body: String = chars[index + 1..end].iter().collect();
-            let item = parse_format_item(&body).map_err(|message| format_error(&message[..message.len() - 1]))?;
+            let item = parse_format_item(&body)
+                .map_err(|message| format_error(&message[..message.len() - 1]))?;
             let Some(value) = args.get(item.index) else {
                 return Err(format_error(
                     "Index (zero based) must be greater than or equal to zero and less than the size of the argument list.",
@@ -542,7 +562,11 @@ pub(crate) fn format_string(
     Ok(result)
 }
 
-fn format_argument(value: &Value, spec: &str, cx: &mut dyn CallContext) -> Result<String, RuntimeError> {
+fn format_argument(
+    value: &Value,
+    spec: &str,
+    cx: &mut dyn CallContext,
+) -> Result<String, RuntimeError> {
     let format_exception = |message: String| {
         RuntimeError::runtime(format!("Error formatting a string: {message}."))
             .with_id("FormatError")
@@ -579,21 +603,12 @@ fn format_argument(value: &Value, spec: &str, cx: &mut dyn CallContext) -> Resul
 
 /// The text of a regular expression match as the object `$matches` and
 /// `-replace` script blocks see.
-pub(crate) fn match_object(
-    caps: &fancy_regex::Captures<'_>,
-    regex: &Regex,
-) -> Value {
+pub(crate) fn match_object(caps: &fancy_regex::Captures<'_>, regex: &Regex) -> Value {
     let whole = caps.get(0);
     let object = PsObject::custom();
     object.set_note("Success", Value::Bool(true));
-    object.set_note(
-        "Value",
-        Value::from(whole.map_or("", |m| m.as_str())),
-    );
-    object.set_note(
-        "Index",
-        Value::Int32(whole.map_or(0, |m| m.start() as i32)),
-    );
+    object.set_note("Value", Value::from(whole.map_or("", |m| m.as_str())));
+    object.set_note("Index", Value::Int32(whole.map_or(0, |m| m.start() as i32)));
     object.set_note(
         "Length",
         Value::Int32(whole.map_or(0, |m| m.as_str().chars().count() as i32)),
@@ -603,7 +618,10 @@ pub(crate) fn match_object(
         let group = caps.get(index);
         let item = PsObject::custom();
         item.set_note("Success", Value::Bool(group.is_some()));
-        item.set_note("Name", Value::from(name.map_or_else(|| index.to_string(), str::to_owned)));
+        item.set_note(
+            "Name",
+            Value::from(name.map_or_else(|| index.to_string(), str::to_owned)),
+        );
         item.set_note("Value", Value::from(group.map_or("", |m| m.as_str())));
         item.set_note("Index", Value::Int32(group.map_or(0, |m| m.start() as i32)));
         item.set_note(
@@ -840,7 +858,9 @@ impl Interp {
                 let result = self.value_is_type(&left, target);
                 Ok(Value::Bool(result == (op == B::Is)))
             }
-            _ => Err(rt_err(format!("The operator {op:?} is not supported here."))),
+            _ => Err(rt_err(format!(
+                "The operator {op:?} is not supported here."
+            ))),
         }
     }
 
@@ -968,7 +988,11 @@ impl Interp {
             (l, r) if l.is_null() || r.is_null() => l.is_null() && r.is_null(),
             (Value::String(a), _) => {
                 let b = self.text_of(right);
-                if cs { **a == *b } else { fold_case(a) == fold_case(&b) }
+                if cs {
+                    **a == *b
+                } else {
+                    fold_case(a) == fold_case(&b)
+                }
             }
             (Value::Char(a), _) => match right {
                 Value::Char(b) => {
@@ -980,7 +1004,11 @@ impl Interp {
                 }
                 Value::String(b) => {
                     let a = self.text_of(left);
-                    if cs { a == **b } else { fold_case(&a) == fold_case(b) }
+                    if cs {
+                        a == **b
+                    } else {
+                        fold_case(&a) == fold_case(b)
+                    }
                 }
                 other => match self.number_for(other) {
                     Some(n) => float_of(&n) == Some(f64::from(*a)),
@@ -995,7 +1023,9 @@ impl Interp {
                 self.numbers_equal(l, &r)
             }
             (Value::Enum(a), _) => match right {
-                Value::Enum(b) => a.value == b.value && a.enum_type.full_name() == b.enum_type.full_name(),
+                Value::Enum(b) => {
+                    a.value == b.value && a.enum_type.full_name() == b.enum_type.full_name()
+                }
                 Value::String(name) => {
                     self.enum_text(a).eq_ignore_ascii_case(name)
                         || name
@@ -1007,14 +1037,18 @@ impl Interp {
                 }
                 other => int_of(other) == Some(a.value),
             },
-            (Value::DateTime(a), _) => match self.convert_prim_quiet(right, crate::convert::Prim::DateTime) {
-                Some(Value::DateTime(b)) => a.ticks == b.ticks,
-                _ => false,
-            },
-            (Value::TimeSpan(a), _) => match self.convert_prim_quiet(right, crate::convert::Prim::TimeSpan) {
-                Some(Value::TimeSpan(b)) => a.ticks == b.ticks,
-                _ => false,
-            },
+            (Value::DateTime(a), _) => {
+                match self.convert_prim_quiet(right, crate::convert::Prim::DateTime) {
+                    Some(Value::DateTime(b)) => a.ticks == b.ticks,
+                    _ => false,
+                }
+            }
+            (Value::TimeSpan(a), _) => {
+                match self.convert_prim_quiet(right, crate::convert::Prim::TimeSpan) {
+                    Some(Value::TimeSpan(b)) => a.ticks == b.ticks,
+                    _ => false,
+                }
+            }
             (Value::Instance(a), _) => {
                 if let Value::Instance(b) = right {
                     if Arc::ptr_eq(a, b) {
@@ -1112,14 +1146,18 @@ impl Interp {
                 let b = self.truth(right);
                 Ok(a.cmp(&b))
             }
-            (Value::DateTime(a), _) => match self.convert_prim(right, crate::convert::Prim::DateTime)? {
-                Value::DateTime(b) => Ok(a.ticks.cmp(&b.ticks)),
-                _ => Ok(Ordering::Equal),
-            },
-            (Value::TimeSpan(a), _) => match self.convert_prim(right, crate::convert::Prim::TimeSpan)? {
-                Value::TimeSpan(b) => Ok(a.ticks.cmp(&b.ticks)),
-                _ => Ok(Ordering::Equal),
-            },
+            (Value::DateTime(a), _) => {
+                match self.convert_prim(right, crate::convert::Prim::DateTime)? {
+                    Value::DateTime(b) => Ok(a.ticks.cmp(&b.ticks)),
+                    _ => Ok(Ordering::Equal),
+                }
+            }
+            (Value::TimeSpan(a), _) => {
+                match self.convert_prim(right, crate::convert::Prim::TimeSpan)? {
+                    Value::TimeSpan(b) => Ok(a.ticks.cmp(&b.ticks)),
+                    _ => Ok(Ordering::Equal),
+                }
+            }
             (Value::Enum(a), _) => match right {
                 Value::Enum(b) => Ok(a.value.cmp(&b.value)),
                 other => match int_of(other) {
@@ -1144,9 +1182,11 @@ impl Interp {
 
     fn not_comparable(&mut self, value: &Value) -> RuntimeError {
         let name = value.type_name().unwrap_or_default();
-        RuntimeError::runtime(format!("Cannot compare \"{name}\" because it is not IComparable."))
-            .with_id("NotIcomparable")
-            .with_category(ErrorCategory::InvalidArgument)
+        RuntimeError::runtime(format!(
+            "Cannot compare \"{name}\" because it is not IComparable."
+        ))
+        .with_id("NotIcomparable")
+        .with_category(ErrorCategory::InvalidArgument)
     }
 
     fn compare_numbers(&self, a: &Value, b: &Value) -> Ordering {
@@ -1352,7 +1392,10 @@ impl Interp {
                     return Ok(Value::TimeSpan(PsTimeSpan::from_ticks(a.ticks - b.ticks)));
                 }
                 (Value::DateTime(a), Value::TimeSpan(b)) => {
-                    return Ok(Value::DateTime(PsDateTime::new(a.ticks - b.ticks, a.kind())));
+                    return Ok(Value::DateTime(PsDateTime::new(
+                        a.ticks - b.ticks,
+                        a.kind(),
+                    )));
                 }
                 (Value::TimeSpan(a), Value::TimeSpan(b)) => {
                     return Ok(Value::TimeSpan(PsTimeSpan::from_ticks(a.ticks - b.ticks)));
@@ -1360,8 +1403,10 @@ impl Interp {
                 _ => {}
             }
         }
-        if matches!(left, Value::Array(_) | Value::Hashtable(_) | Value::Instance(_))
-            || matches!(&left, Value::Object(o) if o.base_value().is_none())
+        if matches!(
+            left,
+            Value::Array(_) | Value::Hashtable(_) | Value::Instance(_)
+        ) || matches!(&left, Value::Object(o) if o.base_value().is_none())
         {
             let name = match op {
                 BinaryOperator::Minus => "op_Subtraction",
@@ -1381,8 +1426,13 @@ impl Interp {
         let b = self.operand_number(right, "-band")?;
         let (Some(x), Some(y)) = (int_of(&a), int_of(&b)) else {
             let (fx, fy) = (float_of(&a).unwrap_or(0.0), float_of(&b).unwrap_or(0.0));
-            let (Some(x), Some(y)) = (crate::convert::round_to_i128(fx), crate::convert::round_to_i128(fy)) else {
-                return Err(rt_err("Cannot convert the operands of the bitwise operator to integers."));
+            let (Some(x), Some(y)) = (
+                crate::convert::round_to_i128(fx),
+                crate::convert::round_to_i128(fy),
+            ) else {
+                return Err(rt_err(
+                    "Cannot convert the operands of the bitwise operator to integers.",
+                ));
             };
             return Ok(Self::bit_result(op, x, y, 64));
         };
@@ -1462,12 +1512,24 @@ impl Interp {
         let fits = |n: i64| i32::try_from(n).is_ok();
         let items: Vec<Value> = if a <= b {
             (a..=b)
-                .map(|n| if fits(n) { Value::Int32(n as i32) } else { Value::Int64(n) })
+                .map(|n| {
+                    if fits(n) {
+                        Value::Int32(n as i32)
+                    } else {
+                        Value::Int64(n)
+                    }
+                })
                 .collect()
         } else {
             (b..=a)
                 .rev()
-                .map(|n| if fits(n) { Value::Int32(n as i32) } else { Value::Int64(n) })
+                .map(|n| {
+                    if fits(n) {
+                        Value::Int32(n as i32)
+                    } else {
+                        Value::Int64(n)
+                    }
+                })
                 .collect()
         };
         Ok(Value::Array(PsArray::new(items)))
@@ -1540,7 +1602,12 @@ impl Interp {
     }
 
     /// Replaces every match of `regex` in `text`.
-    pub(crate) fn replace_in(&mut self, text: &str, regex: &Regex, replacement: &Value) -> R<String> {
+    pub(crate) fn replace_in(
+        &mut self,
+        text: &str,
+        regex: &Regex,
+        replacement: &Value,
+    ) -> R<String> {
         let mut result = String::new();
         let mut last = 0;
         let template = match replacement {
@@ -1589,10 +1656,7 @@ impl Interp {
                 let items = array.to_vec();
                 let pattern = items.first().cloned().unwrap_or(Value::from(""));
                 let max = items.get(1).and_then(int_of).unwrap_or(0);
-                let options = items
-                    .get(2)
-                    .map(|v| self.text_of(v))
-                    .unwrap_or_default();
+                let options = items.get(2).map(|v| self.text_of(v)).unwrap_or_default();
                 (pattern, max, options)
             }
             other => (other.clone(), 0, String::new()),
