@@ -583,6 +583,9 @@ impl<'e> Execution<'e> {
                         self.operation(operation)
                     };
                     let failed = result.error.is_some();
+                    if let Some(code) = construct::exit_code(&result.result) {
+                        self.with_state(|state| state.exit_code = Some(code));
+                    }
                     outcome.push(result);
                     if failed {
                         return;
