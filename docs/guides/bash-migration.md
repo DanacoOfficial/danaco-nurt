@@ -53,6 +53,17 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Sockets
+
+`/dev/tcp/HOST/PORT` and `/dev/udp/HOST/PORT` are written with `net.tcp` and `net.udp`, which send, read and end in one call:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/P; echo X >&3; head -1 <&3` | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `cat < /dev/tcp/H/P` | `net.tcp "H" P` |
+| `echo X > /dev/udp/H/P` | `net.udp "H" P send: "X\n" receive: none` |
+| `nc -l P` (one connection) | `net.tcp port: P listen: true \|> select data` |
+
 ## Pipes, lists and sequences
 
 A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -delete` becomes `find "D" glob: "**/P" |> remove`. `xargs` and `find -exec` become a changing stage after `find`, or a `run` that receives `...@files.path`.

@@ -20,6 +20,17 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The commands `net.tcp` and `net.udp` exchange bytes over a TCP connection or
+  a UDP datagram without a shell: as a client they connect (address), write
+  `send` and read the answer, with `listen: true` they wait for one connection
+  (datagram), read the request and answer it. Every wait ends at `timeout`, the
+  answer is cut at `max_bytes`, and the result is one `map` record with the
+  addresses, the sizes and the data. The group `network` has 7 commands and the
+  catalog 189; the commands replace `/dev/tcp` and `/dev/udp` of bash and
+  `System.Net.Sockets.TcpClient` of PowerShell.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added

@@ -38,6 +38,16 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Group-Object` i `Measure-Object` stają się `group by:` i `summarize`. `X | Get-Member` staje się `X |> describe`.
 
+## Gniazda {#sockets}
+
+`System.Net.Sockets.TcpClient` i `UdpClient` zapisuje się za pomocą `net.tcp` i `net.udp`:
+
+| PowerShell | Nurt |
+|---|---|
+| `$c = [Net.Sockets.TcpClient]::new("H", P)` z zapisem i odczytem jego strumienia | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `Test-NetConnection H -Port P` | `net.tcp "H" P receive: none \|> select peer` |
+| `[Net.Sockets.UdpClient]::new().Send($bytes, $n, "H", P)` | `net.udp "H" P send: "X" receive: none` |
+
 ## Rejestr, usługi i procesy {#registry-services-and-processes}
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
