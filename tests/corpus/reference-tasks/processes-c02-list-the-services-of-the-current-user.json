@@ -1,0 +1,13 @@
+{
+  "id": "processes-c02-list-the-services-of-the-current-user",
+  "category": "processes",
+  "description": "List the services of the current user. List the services of the user manager instead of the system manager.",
+  "expected": "service",
+  "bash": [
+    "systemctl --user list-units --type=service"
+  ],
+  "nurt": [
+    "services scope: user"
+  ],
+  "source": "docs/cookbook/administration.md: List the services of the current user"
+}
