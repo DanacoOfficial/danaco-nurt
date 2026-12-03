@@ -284,8 +284,9 @@ impl EffectStage for Undo {
     ) -> Result<EffectOutcome<'a>> {
         ctx.checkpoint()?;
         let request = request(&parse(args)?, ctx)?;
-        let result = super::store(ctx)?.undo(&request)?;
-        Ok(records::undo_outcome(NAME, result, ctx.fs()))
+        let store = super::store(ctx)?;
+        let result = store.undo(&request)?;
+        Ok(records::undo_outcome(NAME, result, ctx.fs(), Some(store)))
     }
 }
 
@@ -323,6 +324,58 @@ mod tests {
             after.get("sources"),
             Some(&Value::List(vec![Value::Int(1)]))
         );
+    }
+
+    #[test]
+    fn the_report_of_an_undo_carries_the_difference_of_a_text_file() {
+        let env = Env::new();
+        let notes = env.seed("notes.txt", b"one\ntwo\nthree\n");
+        env.write(&notes, b"one\nTWO\nthree\n");
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("id", Value::Int(1))]);
+
+        let done = apply(&env, &Undo, &args, &ctx).unwrap();
+
+        let change = &done.changes[0];
+        assert_eq!((change.added, change.removed), (Some(1), Some(1)));
+        let hunks = change
+            .diff
+            .as_ref()
+            .expect("an undo of a text file has hunks");
+        assert_eq!(hunks.len(), 1);
+        assert_eq!(hunks[0].lines, [" one", "-TWO", "+two", " three"]);
+        assert_eq!(change.flags, None);
+    }
+
+    #[test]
+    fn the_report_of_an_undo_marks_a_binary_file_instead_of_showing_a_difference() {
+        let env = Env::new();
+        let image = env.seed("image.bin", b"\0\x01\x02");
+        env.write(&image, b"\0\x03\x04");
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("id", Value::Int(1))]);
+
+        let done = apply(&env, &Undo, &args, &ctx).unwrap();
+
+        let change = &done.changes[0];
+        assert_eq!(change.diff, None);
+        assert_eq!(change.flags.as_deref(), Some(&["binary".to_owned()][..]));
+    }
+
+    #[test]
+    fn an_undo_of_a_removal_creates_the_file_again_and_shows_its_content() {
+        let env = Env::new();
+        let notes = env.seed("notes.txt", b"one\ntwo\n");
+        env.remove(&notes);
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("id", Value::Int(1))]);
+
+        let done = apply(&env, &Undo, &args, &ctx).unwrap();
+
+        let change = &done.changes[0];
+        assert_eq!(change.action, ChangeAction::Create);
+        let hunks = change.diff.as_ref().expect("a created file has hunks");
+        assert_eq!(hunks[0].lines, ["+one", "+two"]);
     }
 
     #[test]
