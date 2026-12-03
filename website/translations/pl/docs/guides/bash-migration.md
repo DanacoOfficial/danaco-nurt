@@ -79,6 +79,15 @@ Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przeki
 
 Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
 
+Tłumaczenie zapisuje formy z tej tabeli oraz dwie dalsze:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/80; printf 'GET /\r\n' >&3; cat <&3` | `net.tcp "H" 80 send: "GET /\r\n" \|> select data` |
+| `exec 3<>/dev/tcp/H/80; echo ping >&3; exec 3>&-` | `net.tcp "H" 80 send: "ping\n" receive: none` |
+
+Połączenie, które otwarto i z którego nigdy nie czytano, wysyła zapisany do niego tekst i nie czeka na odpowiedź; `/dev/udp/` to `net.udp`. Podstawienie procesu z potokiem lub listą w środku, grupa koprocesu z kilkoma poleceniami i czytanie koprocesu do końca są odrzucane z podaniem powodu, bo każde z nich wymaga osobnego programu albo liczby wierszy (`receive: N`, `until: /pattern/`).
+
 ## Potoki, listy i sekwencje {#pipes-lists-and-sequences}
 
 Potok `A | B` staje się `A |> B`, gdy obie strony się tłumaczą. `find D -name P -delete` staje się `find "D" glob: "**/P" |> remove`. `xargs` i `find -exec` stają się etapem zmieniającym po `find` albo `run`, które otrzymuje `...@files.path`.

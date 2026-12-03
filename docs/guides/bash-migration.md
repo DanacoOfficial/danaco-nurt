@@ -79,6 +79,15 @@ A pipe between programs that Nurt does not run as commands, and the redirections
 
 The files of a redirection are changes of the run: `undo` restores their previous content.
 
+The translation writes the forms of this table, and these two more:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/80; printf 'GET /\r\n' >&3; cat <&3` | `net.tcp "H" 80 send: "GET /\r\n" \|> select data` |
+| `exec 3<>/dev/tcp/H/80; echo ping >&3; exec 3>&-` | `net.tcp "H" 80 send: "ping\n" receive: none` |
+
+A connection that is opened and never read from sends what was written to it and does not wait for an answer; `/dev/udp/` is `net.udp`. A process substitution with a pipe or a list inside, a coprocess group of several commands and the reading of a coprocess to its end are refused with the reason, because each needs a program of its own or a count of lines (`receive: N`, `until: /pattern/`).
+
 ## Pipes, lists and sequences
 
 A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -delete` becomes `find "D" glob: "**/P" |> remove`. `xargs` and `find -exec` become a changing stage after `find`, or a `run` that receives `...@files.path`.
