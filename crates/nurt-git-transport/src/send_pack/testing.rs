@@ -544,7 +544,8 @@ impl MutationTx for RecordingTx {
     }
 }
 
-/// Process host that runs hook scripts with `sh` and records the calls.
+/// Process host that starts programs directly, so that the shebang line of a
+/// hook script selects its interpreter, and records the calls.
 #[derive(Default)]
 pub struct ScriptHost {
     /// Programs run, with their arguments.

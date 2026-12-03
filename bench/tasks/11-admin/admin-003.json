@@ -26,7 +26,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "schedule.create \"certs\" cron: \"0 0 1 * *\" action: (run [\"/usr/local/bin/renew-certs\"])",
+  "oracle_program": "write \"etc/cron.d/certs\" \"SHELL=/bin/sh\\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\\n0 0 1 * * root /usr/local/bin/renew-certs\\n\"",
   "reference_bash": "mkdir -p 'etc/cron.d'\nprintf '%s' 'SHELL=/bin/sh\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\n0 0 1 * * root /usr/local/bin/renew-certs\n' > 'etc/cron.d/certs'\n",
   "tags": [
     "cron",

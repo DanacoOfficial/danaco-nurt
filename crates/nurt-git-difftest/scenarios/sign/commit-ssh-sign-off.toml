@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "sign/commit-ssh-sign-off"
 description = "The signature covers the Signed-off-by trailer appended to the message. The configured signing program is ignored by Nurt, which signs with the key file; the program of the `git` side replays a signature made by ssh-keygen."
 corpus = "empty"
