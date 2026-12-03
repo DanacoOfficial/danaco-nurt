@@ -94,6 +94,10 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa hyperv](/pl/docs/commands/vm.list/) ma 6 poleceń dla Hyper-V na hoście z systemem Windows: `vm.list`, `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` i `vm.remove`. Zastępują one cmdlety PowerShell `Get-VM`, `Start-VM`, `Stop-VM`, `Save-VM`, `Suspend-VM`, `Resume-VM`, `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `New-VM`, `New-VHD`, `Set-VMMemory`, `Set-VMProcessor`, `Rename-VM` i `Remove-VM` i działają przez dostawcę CIM `root\virtualization\v2`, więc moduł Hyper-V nie jest potrzebny. Zmiany zasilania, utworzone punkty kontrolne, nowe maszyny i dyski oraz zmiany nazwy, pamięci i procesorów cofa `undo`; reset, zastosowanie i usunięcie punktu kontrolnego oraz usunięcie maszyny są w podglądzie nazwane nieodwracalnymi.
 
+### Administracja IIS
+
+[Grupa iis](/pl/docs/commands/iis.list/) ma 6 poleceń dla Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` i `iis.state`. Zastępują one cmdlety PowerShell `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` i `Restart-WebAppPool`. Polecenia edytują `applicationHost.config` w miejscu zmiany i pozostawiają resztę tekstu; plik przechodzi przez dziennik, więc `undo` go przywraca, a parametr `config` pozwala uruchomić je na kopii konfiguracji w dowolnym systemie. Uruchamianie, zatrzymywanie i recykling wykonuje `appcmd.exe`; recykling jest w podglądzie nazwany nieodwracalnym.
+
 ### Harmonogramy
 
 [Grupa schedule](/pl/docs/groups/schedule/) ma siedem poleceń. Jedna składnia zastępuje cron, timery systemd, zadania launchd i Harmonogram zadań systemu Windows; akcją harmonogramu jest program języka, wykonywany przez usługę w tle `nurt-service`. Każde uruchomienie jest zwykłą operacją z wpisem w dzienniku.

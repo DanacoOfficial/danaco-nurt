@@ -94,6 +94,10 @@ The [directory group](/docs/commands/directory.find/) has 7 commands for Active 
 
 The [hyperv group](/docs/commands/vm.list/) has 6 commands for Hyper-V on a Windows host: `vm.list`, `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` and `vm.remove`. They replace the `Get-VM`, `Start-VM`, `Stop-VM`, `Save-VM`, `Suspend-VM`, `Resume-VM`, `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `New-VM`, `New-VHD`, `Set-VMMemory`, `Set-VMProcessor`, `Rename-VM` and `Remove-VM` cmdlets of PowerShell and work through the CIM provider `root\virtualization\v2`, so the Hyper-V module is not needed. Power changes, checkpoints that were taken, new machines and disks, and changes of name, memory and processors are undone by `undo`; a reset, the application and the removal of a checkpoint and the removal of a machine are named as irreversible in the preview.
 
+### IIS administration
+
+The [iis group](/docs/commands/iis.list/) has 6 commands for Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` and `iis.state`. They replace the `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and `Restart-WebAppPool` cmdlets of PowerShell. The commands edit `applicationHost.config` at the place of the change and keep the rest of the text; the file goes through the journal, so `undo` restores it, and the parameter `config` lets them run on a copy of the configuration on any system. Starting, stopping and recycling run `appcmd.exe`; a recycle is named as irreversible in the preview.
+
 ### Scheduling
 
 The [schedule group](/docs/groups/schedule/) has seven commands. One syntax replaces cron, systemd timers, launchd jobs and the Windows Task Scheduler; the action of a schedule is a program of the language, executed by the background service `nurt-service`. Each run is an ordinary operation with an entry in the journal.
