@@ -342,6 +342,13 @@ impl<'c> ReportBuilder<'c> {
         self
     }
 
+    /// Sets the lines of the trace of the execution.
+    #[must_use]
+    pub fn trace(mut self, lines: Vec<String>) -> Self {
+        self.report.trace = lines;
+        self
+    }
+
     /// Sets the durations of the processing steps.
     #[must_use]
     pub fn timing(mut self, timing: Timing) -> Self {
