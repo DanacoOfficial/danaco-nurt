@@ -24,14 +24,14 @@
 use std::borrow::Cow;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, Etag};
+use nurt_contracts::fs::{AbsPath, EtagExpectation};
 use nurt_contracts::services::ExcludePreset;
 use nurt_contracts::stage::{BoundArgs, ExecCtx};
 use nurt_contracts::value::Value;
 use nurt_text::codec::Codec;
 use nurt_text::eol::{self, Terminator};
 
-use super::etag::parse_etag;
+use super::etag::parse_expectation;
 use super::path::resolve;
 use crate::walk::WalkOptions;
 
@@ -164,15 +164,15 @@ pub fn on_missing_param(args: &BoundArgs) -> Result<OnMissing> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IfMatch {
     /// One tag, expected of every target.
-    One(Etag),
+    One(EtagExpectation),
     /// Tags of the listed paths; other targets are not checked.
-    PerPath(Vec<(AbsPath, Etag)>),
+    PerPath(Vec<(AbsPath, EtagExpectation)>),
 }
 
 impl IfMatch {
     /// Tag expected of `path`, when any.
     #[must_use]
-    pub fn expected(&self, path: &AbsPath) -> Option<&Etag> {
+    pub fn expected(&self, path: &AbsPath) -> Option<&EtagExpectation> {
         match self {
             Self::One(tag) => Some(tag),
             Self::PerPath(tags) => tags
@@ -195,11 +195,11 @@ pub fn if_match_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<IfMatch>
     let expected = "an etag or a map from path to etag";
     match args.value(IF_MATCH) {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Text(text)) => parse_etag(text).map(|tag| Some(IfMatch::One(tag))),
+        Some(Value::Text(text)) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
         Some(Value::Map(entries)) => entries
             .iter()
             .map(|(path, tag)| match tag {
-                Value::Text(text) => Ok((resolve(ctx, path)?, parse_etag(text)?)),
+                Value::Text(text) => Ok((resolve(ctx, path)?, parse_expectation(text)?)),
                 _ => Err(type_error(args.command(), IF_MATCH, expected)),
             })
             .collect::<Result<Vec<_>>>()
@@ -328,6 +328,8 @@ mod tests {
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Fields;
     use nurt_testkit::ctx::TestContext;
+
+    use nurt_contracts::fs::Etag;
 
     use super::*;
     use crate::common::etag::etag_text;
@@ -464,8 +466,9 @@ mod tests {
         let ctx = ctx_with_base();
         let given = args(IF_MATCH, Value::Text(etag_text(&tag(4))));
         let parsed = if_match_param(&given, &ctx).unwrap().unwrap();
-        assert_eq!(parsed, IfMatch::One(tag(4)));
-        assert_eq!(parsed.expected(&abs("/any")), Some(&tag(4)));
+        let wanted = EtagExpectation::Tag(tag(4));
+        assert_eq!(parsed, IfMatch::One(wanted.clone()));
+        assert_eq!(parsed.expected(&abs("/any")), Some(&wanted));
         assert_eq!(if_match_param(&BoundArgs::new("edit"), &ctx).unwrap(), None);
     }
 
@@ -481,9 +484,24 @@ mod tests {
         let parsed = if_match_param(&args(IF_MATCH, Value::Map(entries)), &ctx)
             .unwrap()
             .unwrap();
-        assert_eq!(parsed.expected(&abs("/base/a.txt")), Some(&tag(1)));
-        assert_eq!(parsed.expected(&abs("/data/b.txt")), Some(&tag(2)));
+        assert_eq!(
+            parsed.expected(&abs("/base/a.txt")),
+            Some(&EtagExpectation::Tag(tag(1)))
+        );
+        assert_eq!(
+            parsed.expected(&abs("/data/b.txt")),
+            Some(&EtagExpectation::Tag(tag(2)))
+        );
         assert_eq!(parsed.expected(&abs("/data/c.txt")), None);
+    }
+
+    #[test]
+    fn if_match_reads_a_content_hash_alone() {
+        let ctx = ctx_with_base();
+        let hash = nurt_contracts::fs::ContentHash([7; 32]);
+        let given = args(IF_MATCH, Value::Text(hash.to_string()));
+        let parsed = if_match_param(&given, &ctx).unwrap().unwrap();
+        assert_eq!(parsed, IfMatch::One(EtagExpectation::Hash(hash)));
     }
 
     #[test]

@@ -187,6 +187,60 @@ fn the_current_etag_allows_the_change() {
 }
 
 #[test]
+fn the_etag_of_a_record_is_accepted_with_and_without_its_hash() {
+    let fixture = fixture();
+    let tag = query_file(&fixture, CONFIG, ".port").unwrap()[0]
+        .etag
+        .clone();
+    let (weak, hash) = tag
+        .split_once("-sha256:")
+        .expect("the tag ends with a hash");
+    for given in [tag.clone(), weak.to_owned(), format!("sha256:{hash}")] {
+        set(
+            &fixture,
+            &[
+                ("key", text("port")),
+                ("value", Value::Int(1)),
+                ("if_match", text(&given)),
+            ],
+        )
+        .unwrap_or_else(|error| panic!("{given}: {error:?}"));
+        fixture.file(CONFIG, CONFIG_TEXT.as_bytes());
+    }
+}
+
+#[test]
+fn a_stale_etag_reports_the_current_one_in_the_given_form() {
+    let fixture = fixture();
+    let tag = query_file(&fixture, CONFIG, ".port").unwrap()[0]
+        .etag
+        .clone();
+    let (weak, hash) = tag
+        .split_once("-sha256:")
+        .expect("the tag ends with a hash");
+    let call = |given: &str| {
+        failure(set(
+            &fixture,
+            &[
+                ("key", text("port")),
+                ("value", Value::Int(1)),
+                ("if_match", text(given)),
+            ],
+        ))
+    };
+    let error = call("1-1-1-1-1");
+    assert_eq!(error.code, ErrorCode::Stale);
+    assert_eq!(error.actual, Some(serde_json::json!(weak)));
+    let error = call(&etag(b"{}"));
+    assert_eq!(error.code, ErrorCode::Stale);
+    assert_eq!(
+        error.actual,
+        Some(serde_json::json!(format!("sha256:{hash}")))
+    );
+    assert_eq!(fixture.text(CONFIG), CONFIG_TEXT);
+}
+
+#[test]
 fn an_old_etag_is_stale() {
     let fixture = fixture();
     let old = etag(b"{}");

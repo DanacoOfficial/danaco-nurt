@@ -33,10 +33,22 @@ their findings and returns the verdict as an `analysis` header followed by
 Analyzers are detected from configuration files (`tsconfig.json`, ESLint,
 Biome, Prettier, `pyproject.toml`, `ruff.toml`, `mypy.ini`, `go.mod`,
 `Cargo.toml`) and run with machine-readable output. A program installed in
-`node_modules/.bin` is used before the program on the search path. A check
-whose tool is not installed, or that the project does not configure, has the
-status `missing` and produces the note `tool_missing`; the command does not
-fail, but the verdict is not `passed` (see below).
+`node_modules/.bin` (or in the virtual environment `.venv/bin` or `venv/bin` of
+a Python project) is used before the program on the search path. The search
+path is the `PATH` of the process, followed by the toolchain directories
+`$GOBIN`, `$GOROOT/bin`, the `bin` directory of each entry of `$GOPATH`,
+`$CARGO_HOME/bin`, and `go/bin`, `.cargo/bin` and `.local/bin` in the home
+directory, so that a process started by a service without the toolchain on its
+`PATH` finds the tools. A check whose tool is not installed, or that the
+project does not configure, has the status `missing` and produces the note
+`tool_missing`; the command does not fail, but the verdict is not `passed`
+(see below).
+
+When the project has tools for a language and none of them is found, there is
+nothing to run for that language, and the command fails with
+`E_EXTERNAL_MISSING` and the message `no tool found for <language>`; the
+error names the programs that were searched for. Such a project never gets a
+result with `0 errors` and `0 warnings`.
 
 Complexity and duplication are computed from the data of the code service.
 Without the service both checks have the status `missing`.
@@ -82,9 +94,15 @@ in which the checks end.
 
 `analyze.format` returns the effect of the formatting and `analyze.tools` the
 list of the tools of the project with `found`; neither returns a verdict, so
-they cannot be taken for a pass: a formatter that is not installed gives the
-note `nothing_matched` and no change, and a tool that is not installed has
-`found: false`.
+they cannot be taken for a pass: when no formatter of the project can be
+started, `analyze.format` fails with `E_EXTERNAL_MISSING` (`nothing_matched`
+means that the formatters ran and no file needs formatting), and a tool that is
+not installed has `found: false`.
+
+The `duration` of the `analysis` header is the time of the whole command, from
+its start to the end of the last check; it includes the listing of the files.
+The tools do not watch the project directory for changes: a check only reads
+the project.
 
 ## Parameters
 
@@ -151,7 +169,7 @@ analyze.check checks: [complexity] complexity_max: 10
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_ARG` | Unknown check or `fail_on` value. | Use a value from the parameter table. |
-| `E_EXTERNAL_MISSING` | `changed_only` without a repository query service. | Run with `changed_only: false`. |
+| `E_EXTERNAL_MISSING` | `changed_only` without a repository query service, or no tool of a language of the project was found (`no tool found for <language>`). | Run with `changed_only: false`; install the tool or add its directory to `PATH`, then run `analyze.tools`. |
 | `E_PROGRAM_NOT_FOUND` | An analyzer program could not be started. | Install the tool or fix its path. |
 
 ## Related
