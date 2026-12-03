@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- A here-document written to a file (`cat > FILE <<'EOF' … EOF`, `<<EOF`,
+  `<<-EOF`, `cat >> FILE`) is translated to `write` as the bash-migration guide
+  states; its lines no longer reach the parser as separate statements, which
+  answered `E_SYNTAX`. An unquoted delimiter whose text expands `$` is refused
+  with the advice to quote the delimiter.
 - `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
   `accept: c1` and the command-line form run it; before, the block had no
   reference and `accept` answered `E_EXPIRED_CANDIDATE`.
