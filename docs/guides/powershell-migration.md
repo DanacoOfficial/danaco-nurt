@@ -67,6 +67,14 @@ The corrections translate single cmdlets. The constructs of a script are written
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` inside a loop |
 | `A; B; C` with changes that must stand or fall together | `steps { A  B  C }` |
+| `try { A } catch { B } finally { C }`, `$_.Exception.Message` | `try { A } on_error as e { B } finally { C }`; `e.message`, `e.code` |
+| `trap { … }`, a `finally` that removes a lock file | `on_exit { … }`, `on_signal interrupt { … }` at the top of the program |
+| `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
+| `return $x` in a function | `return @x`; the function declares its result type with `define F(…): int { … }` |
+| `exit 3` | `exit 3` |
+| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"` |
+| `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
+| `Push-Location D; …; Pop-Location`, `$env:CI = "1"` for a block | `with cwd: "D" env: {"CI": "1"} { … }` |
 
 ## Script parameters
 
