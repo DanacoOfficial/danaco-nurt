@@ -28,7 +28,7 @@ commands = 3
 name = "text"
 file = "text.toml"
 summary = "Differences, patches, hashes, encodings, expressions and record operations."
-commands = 11
+commands = 13
 
 [[file]]
 name = "code"
