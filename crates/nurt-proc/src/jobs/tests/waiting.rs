@@ -97,6 +97,7 @@ fn finished_result(
             usage: ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         },
         output: RenderedOutput {
             stdout_lines: 3,

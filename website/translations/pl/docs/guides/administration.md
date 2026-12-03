@@ -82,6 +82,25 @@ accounts kind: group
 host
 ```
 
+## Wywołania systemowe zamiast programów {#system-calls-instead-of-programs}
+
+W systemie Linux polecenia dla parametrów jądra, montowań, modułów jądra, tras, DNS, zegara i zasilania rozmawiają z jądrem i z systemd zamiast uruchamiać programy:
+
+| Polecenie | Interfejs | Program zapasowy |
+|---|---|---|
+| `sysctl.set` | pliki w `/proc/sys` | `sysctl` |
+| `mount`, `unmount` | `fsopen(2)`, `fsconfig(2)`, `fsmount(2)`, `move_mount(2)`, `mount(2)`, `umount2(2)`; tablica montowań to `/proc/self/mountinfo` | `mount`, `umount`, `findmnt` |
+| `modules.load`, `modules.unload` | `finit_module(2)`, `init_module(2)`, `delete_module(2)`; lista to `/proc/modules`, a zależności to `modules.dep` | `modprobe`, `lsmod` |
+| `network.route_add`, `network.route_remove` | rtnetlink | `ip` |
+| `network.dns_set` | `org.freedesktop.resolve1` na magistrali systemowej | `resolvectl` |
+| `clock.timezone_set`, `clock.ntp` | `org.freedesktop.timedate1` na magistrali systemowej | `timedatectl` |
+| `clock.set` | `clock_settime(2)` | `date` |
+| `power.restart`, `power.shutdown`, `power.cancel` | `org.freedesktop.login1` na magistrali systemowej | `shutdown` |
+
+Interfejs jest wykrywany przy starcie operacji. System bez niego (brak `/proc/sys`, brak magistrali systemowej, jądro bez `fsopen(2)`) nie jest błędem: polecenie uruchamia program, a raport zawiera notę `native_fallback` ze szczegółem `fallback: program` i przyczyną. Moduł wymieniony w konfiguracji `modprobe`, montowanie wymagające programu pomocniczego montowania (`mount.nfs`, `mount.cifs`, `mount.fuse`), urządzenia pętlowego, opcji propagacji albo wykrycia typu systemu plików zawsze trafiają do programu, ponieważ tę konfigurację stosuje tylko program. Odmowa samego interfejsu (brak uprawnień, wartość, której jądro nie przyjmuje) kończy polecenie tak, jak odmowa programu, błędem `E_PERMISSION` lub `E_PRIVILEGE`; program nie jest próbowany po raz drugi. Dziennik, `undo` i `preview: true` działają jak dotąd: zapisane stany i operacje odwrotne nie zależą od sposobu wykonania zmiany.
+
+Konta, grupy, partycje, systemy plików, zapora i menedżery pakietów pozostają przy programach systemu (`useradd`, `usermod`, `userdel`, `groupadd`, `groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`, `nft`, `ufw`, `firewall-cmd`, `apt-get`, `dnf`, `pacman`, `zypper`). Konta i grupy nie są edytowane bezpośrednio w `/etc/passwd`, `/etc/shadow` i `/etc/group`, ponieważ programy stosują także `login.defs`, zakresy identyfikatorów, pliki `/etc/subuid` i `/etc/subgid`, skrzynkę pocztową i pamięć podręczną `nscd` lub `sssd` oraz zakładają blokady (`lckpwdf`, `/etc/passwd.lock`), które respektuje każde inne narzędzie systemu; druga implementacja tego zachowania rozchodziłaby się z programami. Program, który nie jest zainstalowany, kończy polecenie błędem `E_EXTERNAL_MISSING`, a `fix` wskazuje sposób instalacji: `package.install "passwd" manager: apt` w Debianie i Ubuntu, pakiet odpowiedniego menedżera w Fedorze, Arch i openSUSE oraz wiersz polecenia `apk` w Alpine.
+
 ## Dyski {#disks}
 
 `disks` wyświetla zamontowane woluminy wraz z ich pojemnością i wolnym miejscem. Polecenie `journal.space` podaje, ile z tego miejsca zajmuje dziennik.

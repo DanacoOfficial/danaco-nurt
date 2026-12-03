@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nurt_contracts::config::{Config, PreimageMode, TrackChanges};
+use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::record::Launcher;
@@ -28,7 +29,8 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, CheckCtx, ExecCtx, ExternalProg
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
+    Answer, DedupeMode, IoPriority, OutputView, Priority, ProcessLimits, ResourceLimits, ShowMode,
+    StdinSource, TrackMode, TrackSpec,
 };
 use crate::jobs::START_CONFIRMATION;
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
@@ -59,6 +61,10 @@ pub(super) struct Settings {
     pub(super) retry: Policy,
     /// Shell that runs the text of `command`.
     pub(super) shell: Shell,
+    /// The parameter `terminal`; `None` when the call did not give it.
+    pub(super) terminal: Option<bool>,
+    /// Answers to the questions of a program on a captured terminal.
+    pub(super) answers: Vec<Answer>,
 }
 
 impl Settings {
@@ -86,17 +92,14 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         timeout: non_zero(timeout),
         idle_timeout: non_zero(idle),
         kill_grace: config.run.kill_grace.as_std(),
-        max_cpu: optional_duration(args, ctx, "max_cpu")?,
+        max_cpu: optional_duration(args, ctx, "max_cpu")?.or(session_cpu(ctx)),
         max_memory: match given(args, ctx, "max_memory")? {
             Some(Value::Size(size)) => Some(size.bytes()),
             Some(other) => return Err(type_error("max_memory", "size", &other)),
-            None => None,
+            None => session_limits(ctx).max_memory,
         },
-        priority: match text(args, ctx, "priority")?.as_deref() {
-            Some("low") => Priority::Low,
-            Some("high") => Priority::High,
-            _ => Priority::Normal,
-        },
+        priority: priority(args, ctx)?,
+        rlimits: rlimits(args, ctx, platform)?,
     };
     let track = TrackSpec {
         mode: match given(args, ctx, "track_changes")? {
@@ -133,8 +136,302 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         bail: flag(args, ctx, "bail")?.unwrap_or(false),
         retry: retry_policy(args, ctx)?,
         shell: shell(args, ctx)?,
+        terminal: terminal(args, ctx)?,
+        answers: answers(args, ctx)?,
         cwd,
     })
+}
+
+/// The parameter `terminal`: `None` when it is absent, so that the console
+/// decides.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value that is not a boolean.
+fn terminal(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<bool>> {
+    match given(args, ctx, "terminal")? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(flag)) => Ok(Some(flag)),
+        Some(other) => Err(type_error("terminal", "bool", &other)),
+    }
+}
+
+/// The parameter `answers`: a list of maps with a `prompt` (an expression or
+/// a text taken as an expression) and a `text`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for an item that is not a map or has a field of
+/// another type, `E_MISSING_PARAM` for an item without `prompt` or `text`,
+/// and `E_INVALID_VALUE` for an unknown field or an invalid expression.
+fn answers(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Answer>> {
+    let items = match given(args, ctx, "answers")? {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::List(items)) => items,
+        Some(other) => return Err(type_error("answers", "list of maps", &other)),
+    };
+    let answers = items.iter().map(answer).collect::<Result<Vec<_>>>()?;
+    crate::terminal::compile_answers(&answers)?;
+    Ok(answers)
+}
+
+/// One item of `answers`.
+fn answer(item: &Value) -> Result<Answer> {
+    let Value::Map(fields) = item else {
+        return Err(type_error("answers", "map with `prompt` and `text`", item));
+    };
+    let mut prompt = None;
+    let mut text = None;
+    for (name, value) in fields {
+        match (name.as_str(), value) {
+            ("prompt", Value::Regex(regex)) => {
+                let flags = regex.flags.to_string();
+                prompt = Some(if flags.is_empty() {
+                    regex.pattern.clone()
+                } else {
+                    format!("(?{flags}){}", regex.pattern)
+                });
+            }
+            ("prompt", Value::Text(source)) => prompt = Some(source.clone()),
+            ("text", Value::Text(answer)) => text = Some(answer.clone()),
+            ("prompt" | "text", other) => {
+                return Err(type_error(
+                    "answers",
+                    if name == "prompt" {
+                        "regex or text"
+                    } else {
+                        "text"
+                    },
+                    other,
+                ));
+            }
+            (other, _) => {
+                return Err(Error::new(
+                    ErrorCode::InvalidValue,
+                    format!("an answer has the fields `prompt` and `text`, not `{other}`"),
+                )
+                .with_found(other.to_owned()));
+            }
+        }
+    }
+    match (prompt, text) {
+        (Some(prompt), Some(text)) => Ok(Answer { prompt, text }),
+        _ => Err(Error::new(
+            ErrorCode::MissingParam,
+            "an answer needs a `prompt` and a `text`: `{prompt: /Password:/, text: \"secret\"}`",
+        )),
+    }
+}
+
+/// Settings of an `exec` stage: where and how the replacing program starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ReplaceSettings {
+    pub(super) platform: Platform,
+    pub(super) cwd: PathBuf,
+    pub(super) env: Vec<EnvVar>,
+    pub(super) inherit: InheritEnv,
+    pub(super) limits: ProcessLimits,
+}
+
+/// Reads the settings of an `exec` stage; it has the working directory, the
+/// environment, the priority and the limits of `run`, and no time limit or
+/// supervision, because the console does not wait for the program.
+///
+/// # Errors
+///
+/// As [`read`]; `E_OS_ONLY` on Windows for the limits of processor time,
+/// memory and processes, which a job object enforces and a replacing program
+/// does not have.
+pub(super) fn read_replacement(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReplaceSettings> {
+    let platform = Platform::of(ctx.host().info().os);
+    let limits = ProcessLimits {
+        timeout: None,
+        idle_timeout: None,
+        kill_grace: ctx.config().run.kill_grace.as_std(),
+        max_cpu: optional_duration(args, ctx, "max_cpu")?.or(session_cpu(ctx)),
+        max_memory: size_limit(args, ctx, "max_memory")?.or(session_limits(ctx).max_memory),
+        priority: priority(args, ctx)?,
+        rlimits: rlimits(args, ctx, platform)?,
+    };
+    if platform == Platform::Windows
+        && (limits.max_cpu.is_some()
+            || limits.max_memory.is_some()
+            || limits.rlimits.max_processes.is_some())
+    {
+        return Err(Error::new(
+            ErrorCode::OsOnly,
+            "`exec` cannot limit processor time, memory or processes on Windows; a job object does, and `run` uses one",
+        )
+        .with_fix("run"));
+    }
+    Ok(ReplaceSettings {
+        platform,
+        cwd: working_directory(args, ctx)?,
+        env: environment(args, ctx)?,
+        inherit: match text(args, ctx, "inherit_env")?.as_deref() {
+            Some("none") => InheritEnv::None,
+            _ => InheritEnv::All,
+        },
+        limits,
+    })
+}
+
+/// Scheduling priority of the parameter `priority`: `low`, `normal`, `high`
+/// or a niceness from -20 to 19.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type and `E_INVALID_VALUE` for
+/// an unknown name or a niceness outside the range.
+fn priority(args: &BoundArgs, ctx: &ExecCtx) -> Result<Priority> {
+    match given(args, ctx, "priority")? {
+        None | Some(Value::Null) => Ok(session_limits(ctx)
+            .niceness
+            .and_then(|niceness| Priority::from_niceness(i64::from(niceness)))
+            .unwrap_or(Priority::Normal)),
+        Some(Value::Enum(name) | Value::Text(name)) => {
+            Priority::from_name(&name).ok_or_else(|| {
+                invalid(
+                    "priority",
+                    &format!(
+                        "must be low, normal, high or a niceness from -20 to 19, not `{name}`"
+                    ),
+                )
+            })
+        }
+        Some(Value::Int(number)) => Priority::from_niceness(number)
+            .ok_or_else(|| invalid("priority", "a niceness is from -20 to 19")),
+        Some(other) => Err(type_error("priority", "text or int", &other)),
+    }
+}
+
+/// Limits of the parameters `umask`, `max_open_files`, `max_processes`,
+/// `max_file_size`, `max_stack` and `core_dump`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type, `E_INVALID_VALUE` for a
+/// value out of range and `E_OS_ONLY` on Windows for the limits that the job
+/// object does not have.
+fn rlimits(args: &BoundArgs, ctx: &ExecCtx, platform: Platform) -> Result<ResourceLimits> {
+    let windows = platform == Platform::Windows;
+    let session = session_limits(ctx);
+    let umask = match given(args, ctx, "umask")? {
+        None | Some(Value::Null) => None,
+        Some(Value::Int(number)) => Some(octal_mask(&number.to_string())?),
+        Some(Value::Text(text) | Value::Enum(text)) => Some(octal_mask(&text)?),
+        Some(other) => return Err(type_error("umask", "text or int", &other)),
+    };
+    let core_dump = flag(args, ctx, "core_dump")?.or(session.core_dump);
+    let limits = ResourceLimits {
+        umask: umask.or(session.umask),
+        max_open_files: count_limit(args, ctx, "max_open_files")?.or(session.max_open_files),
+        max_processes: count_limit(args, ctx, "max_processes")?.or(session.max_processes),
+        max_file_size: size_limit(args, ctx, "max_file_size")?.or(session.max_file_size),
+        max_stack: size_limit(args, ctx, "max_stack")?.or(session.max_stack),
+        no_core_dump: core_dump == Some(false),
+        io_priority: io_priority(args, ctx)?,
+    };
+    if windows {
+        for (name, set) in [
+            ("umask", limits.umask.is_some()),
+            ("max_open_files", limits.max_open_files.is_some()),
+            ("max_file_size", limits.max_file_size.is_some()),
+            ("max_stack", limits.max_stack.is_some()),
+        ] {
+            if set {
+                return Err(Error::new(
+                    ErrorCode::OsOnly,
+                    format!("`{name}` has no equivalent on Windows"),
+                )
+                .with_problem(windows_equivalent(name))
+                .with_found(name));
+            }
+        }
+    }
+    Ok(limits)
+}
+
+/// Priority of the parameter `io_priority`: `idle`, `low`, `normal` or `high`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type, `E_INVALID_VALUE` for an
+/// unknown name and `E_OS_ONLY` outside Linux.
+fn io_priority(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<IoPriority>> {
+    let Some(name) = text(args, ctx, "io_priority")? else {
+        return Ok(None);
+    };
+    if ctx.host().info().os != Os::Linux {
+        return Err(Error::new(
+            ErrorCode::OsOnly,
+            "`io_priority` is available on Linux only",
+        )
+        .with_found("io_priority"));
+    }
+    IoPriority::from_name(&name).map(Some).ok_or_else(|| {
+        invalid(
+            "io_priority",
+            &format!("must be idle, low, normal or high, not `{name}`"),
+        )
+    })
+}
+
+/// Windows counterpart of a limit that exists only on Unix systems.
+fn windows_equivalent(name: &str) -> &'static str {
+    match name {
+        "umask" => {
+            "Windows creates files with the default ACL of the directory; set it with `attributes acl:`"
+        }
+        "max_open_files" => "Windows has no limit on handles per process",
+        "max_file_size" => "Windows has no limit on the size of a written file",
+        _ => "the stack size of a Windows program is fixed in its image",
+    }
+}
+
+/// File mode creation mask written as octal digits, `022` or `0o022`.
+fn octal_mask(text: &str) -> Result<u32> {
+    crate::session_state::parse_umask(text).ok_or_else(|| {
+        invalid(
+            "umask",
+            &format!("`{text}` is not a mask of octal digits from 000 to 777"),
+        )
+    })
+}
+
+/// Processor time limit the session of the call sets for every program.
+fn session_cpu(ctx: &ExecCtx) -> Option<Duration> {
+    session_limits(ctx).max_cpu_seconds.map(Duration::from_secs)
+}
+
+/// Limits and priority the session of the call sets for every program.
+fn session_limits(ctx: &ExecCtx) -> crate::session_state::SessionLimits {
+    ctx.state_dir()
+        .zip(ctx.options().session.as_deref())
+        .map(|(dir, id)| crate::session_state::load(dir, id).limits)
+        .unwrap_or_default()
+}
+
+/// Positive count limit.
+fn count_limit(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<u64>> {
+    match given(args, ctx, name)? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Int(number)) => u64::try_from(number)
+            .ok()
+            .filter(|count| *count > 0)
+            .map(Some)
+            .ok_or_else(|| invalid(name, "must be 1 or more")),
+        Some(other) => Err(type_error(name, "int", &other)),
+    }
+}
+
+/// Limit given as a size.
+fn size_limit(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<u64>> {
+    match given(args, ctx, name)? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Size(size)) => Ok(Some(size.bytes())),
+        Some(other) => Err(type_error(name, "size", &other)),
+    }
 }
 
 /// Policy of the parameters `retry`, `retry_on`, `retry_codes` and

@@ -77,7 +77,9 @@ każde powiadomienie o anulowaniu znalezione przy swoim uruchomieniu.
 ## 4. Żądania sterujące {#4-control-requests}
 
 Zgłaszający zapisuje `<id>.control/<name>.request.json` z działaniem `stop`
-(z `signal` i `grace`), `suspend`, `resume` lub `cancel`. Wątek zadania procesu
+(z `signal` i `grace`), `signal` (z `signal`, numerem sygnału systemu
+nadzorcy; zadanie trwa dalej), `set_priority` (z `priority` i `io_priority`,
+obydwoma opcjonalnymi), `disown`, `suspend`, `resume` lub `cancel`. Wątek zadania procesu
 nadzorującego odczytuje katalog przy każdym odpytaniu (co 50 ms), usuwa plik
 żądania, wykonuje działanie i zapisuje `<name>.reply.json` z `done` (rekord
 zadania) lub `failed` (błąd). `cancel` nie wymaga odpowiedzi. Zgłaszający, który
@@ -91,7 +93,7 @@ Powiadomienie o anulowaniu jest dodatkowym plikiem; wersja protokołu pozostaje 
 
 | Klient | Nadzorca | Zachowanie |
 |---|---|---|
-| starszy | nowszy | klient nigdy nie zapisuje powiadomienia o anulowaniu; anulowanie po przejęciu żądania przez nadzorcę dociera do programu jak dotychczas, przez żądanie sterujące po uruchomieniu programu, a nadzorca od razu kończy drzewo, gdy znajdzie żądanie po zapisaniu procesu |
+| starszy | nowszy | klient nigdy nie zapisuje działań `signal`, `set_priority` i `disown` ani powiadomienia o anulowaniu; anulowanie po przejęciu żądania przez nadzorcę dociera do programu jak dotychczas, przez żądanie sterujące po uruchomieniu programu, a nadzorca od razu kończy drzewo, gdy znajdzie żądanie po zapisaniu procesu |
 | nowszy | starszy | starszy nadzorca ignoruje pliki `*.cancel.json` (odczytuje tylko `*.request.json`); klient usuwa powiadomienie po odpowiedzi, a anulowanie dociera do programu przez żądanie sterujące |
 
 ## 6. Wiersz poleceń jako klient {#6-the-command-line-as-a-client}
@@ -106,6 +108,55 @@ standardowym wejściem, wyjściem i wyjściem błędów. `nurt serve` i `nurt mc
 trwają dłużej niż ich polecenia i nie rejestrują nadzorcy: uruchomienia nadzorują
 wątki procesu. Przy `run.supervisor = none` wiersz poleceń czeka na zakończenie
 każdego uruchomienia.
+
+## 7. Uruchomienia na terminalu {#7-runs-on-a-terminal}
+
+Uruchomienie, które dostaje terminal użytkownika (`terminal: true` albo znany
+program interaktywny w sesji interaktywnej), nigdy nie trafia do odłączonego
+nadzorcy: terminal należy do procesu, który go trzyma, więc uruchomienie nadzoruje
+wątek tego procesu i jest czekane do końca, bez `wait` i bez `idle_timeout`.
+Uruchomienie na przechwyconym terminalu (`terminal: true` poza terminalem) nie ma
+takiego powiązania i podlega sekcjom 2–4. Plik żądania uruchomienia zawiera
+`terminal` (`none`, `capture` lub `attach`) oraz `answers`; plik bez nich jest
+czytany jako uruchomienie bez terminala.
+
+Proces, który trzyma terminal, prowadzi tabelę programów na nim, osobną od tabeli
+zadań: każdy program ma numer, najniższy wolny, i stan `running`, `stopped` lub
+`done`. Program zatrzymuje się, gdy dyscyplina linii jego pseudoterminala dostarcza
+mu `SIGTSTP` (klawisz Ctrl-Z) albo gdy zatrzyma go `SIGSTOP`; w systemie Windows,
+który nie ma takiego sygnału, pompa terminala wstrzymuje procesy obiektu zadania
+po klawiszu Ctrl-Z, gdy sesja ma kontrolę zadań. Zatrzymanie zwraca terminal sesji,
+która cofa tryby ekranu ustawione przez program (ekran alternatywny, kursor,
+raporty myszy i wklejania) i zapisuje koniec wiersza. Wywołanie, które uruchomiło
+program, kończy się rekordem zadania w stanie `suspended`; uruchomienie trwa dalej
+pod nadzorem tego samego wątku. `fg` oddaje terminal (ponownie ustawia tryby
+ekranu, przekazuje rozmiar okna i wysyła `SIGCONT`), `bg` wysyła `SIGCONT` i
+zostawia terminal sesji, a wyjście programu jest zapisywane w buforze; `kill`
+wysyła `SIGTERM`. Bez kontroli zadań (wiersz poleceń, który uruchamia jeden
+program) zatrzymanie jest natychmiast odwoływane przez `SIGCONT`.
+
+## 8. Przeżycie sesji: `nohup` i `disown` {#8-surviving-the-session-nohup-and-disown}
+
+Uruchomienie, które trwa w tle, jest nadzorowane przez odłączonego nadzorcę
+(punkt 6). Nie ma terminala sterującego i nie dociera do niego sygnał rozłączenia,
+i nie kończy się ani z wierszem poleceń, ani z sesją, która je uruchomiła, więc
+uruchomienie z `background: true` jest odpowiednikiem `nohup CMD &`. Sam program
+działa we własnej sesji i grupie procesów (`setsid`, punkt 3).
+
+Sesją zadania jest pole `session` jego pliku zadania, a `jobs` wypisuje zadania
+własnej sesji. Działanie `disown` ustawia sesję zadania na `*`, której
+`SessionId::new` odmawia dla każdego wywołania, więc każda sesja wypisuje
+zadanie i nim steruje. Zmianę zapisuje proces nadzorujący, ponieważ
+uruchomione zadanie trzyma swój plik w pamięci, a zgłaszający nigdy go nie
+zapisuje; plik zakończonego zadania zapisuje zgłaszający. Zadanie nadzorowane
+przez wątki `nurt serve` lub `nurt mcp` trwa tak długo, jak ten proces.
+
+Działanie `signal` wysyła sygnał do grupy procesów (`kill(-pgid)`) w systemach
+Unix. W systemie Windows zdarzenie konsoli trafia do grupy procesów procesu
+głównego, `TerminateProcess` i zakończenie obiektu zadania kończą drzewo, a
+wstrzymanie i wznowienie wątków to działania `suspend` i `resume`. Działanie
+`set_priority` wywołuje `setpriority(PRIO_PGRP)` i `ioprio_set` dla grupy albo
+`SetPriorityClass` dla każdego procesu obiektu zadania.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

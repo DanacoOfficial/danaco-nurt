@@ -20,7 +20,7 @@ order: 5
 nurt -V | --version
 nurt -h | --help
 nurt <program>
-nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 nurt script <file.nurt> [--preview]
 nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
@@ -34,7 +34,7 @@ nurt serve --stdio
 nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
-nurt service install|uninstall|start|stop|status|run
+nurt service install|uninstall|status|run
 nurt journal salvage <volume>
 nurt ext install|remove|list
 nurt doctor

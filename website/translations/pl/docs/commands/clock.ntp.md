@@ -18,7 +18,7 @@ clock.ntp <state>
 
 ## Opis {#description}
 
-`clock.ntp` włącza lub wyłącza synchronizację z czasem sieciowym: `timedatectl set-ntp` w systemie Linux, `systemsetup -setusingnetworktime` w systemie macOS i usługa `w32time` w systemie Windows. Stan, który system już ma, niczego nie zmienia. `undo` przywraca poprzedni stan.
+`clock.ntp` włącza lub wyłącza synchronizację z czasem sieciowym: `SetNTP` usługi `org.freedesktop.timedate1` w systemie Linux (`timedatectl set-ntp`, gdy magistrala nie odpowiada, z notą `native_fallback`), `systemsetup -setusingnetworktime` w systemie macOS i usługa `w32time` w systemie Windows. Stan, który system już ma, niczego nie zmienia. `undo` przywraca poprzedni stan.
 
 Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock:ntp`.
 
@@ -43,7 +43,7 @@ Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` przywraca poprzedni stan. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; Zegar jest odczytywany i ustawiany za pomocą timedatectl, systemsetup, tzutil, date oraz, w systemie Windows, PowerShell dla usługi czasu. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; W systemie Linux strefę czasową i czas sieciowy obsługuje usługa systemd-timedated na magistrali systemowej, a zegar wywołanie clock_settime(2), z programami timedatectl i date jako ścieżką zapasową; w pozostałych systemach zegar jest odczytywany i ustawiany za pomocą systemsetup, tzutil oraz, w systemie Windows, PowerShell dla usługi czasu. |
 
 ## Przykłady {#examples}
 

@@ -134,7 +134,10 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 99);
+    assert_eq!(Notable::ALL.len(), 101);
+    assert_eq!(Notable::NativeFallback.as_str(), "native_fallback");
+    assert_eq!(Notable::NativeFallback.default_severity(), Severity::Notice);
+    assert!(!Notable::NativeFallback.computed_by_report());
     assert_eq!(
         Notable::ProjectConfigIgnored.as_str(),
         "project_config_ignored"

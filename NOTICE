@@ -34,6 +34,18 @@ The directory crates/jaq-json holds a modified copy of the crate jaq-json 2.0.3,
 Copyright Michael Färber, distributed under the MIT license (the text is in
 crates/jaq-json/LICENSE; the changes are listed in crates/jaq-json/NOTICE).
 
+The directory tests/corpus holds third-party data under their own licenses.
+The example commands in tests/corpus/agent-commands/tldr.jsonl come from the
+pages of tldr-pages, https://github.com/tldr-pages/tldr, Copyright (c) 2014 and
+later the tldr-pages team and contributors, distributed under the Creative
+Commons Attribution 4.0 International License (the text is in
+tests/corpus/licenses/tldr-pages-LICENSE.md); the placeholders of the pages are
+replaced by their content. The commands and scripts from Terminal-Bench,
+https://github.com/laude-institute/terminal-bench, are distributed under the
+Apache License 2.0 (tests/corpus/licenses/terminal-bench-LICENSE). The scripts
+below tests/corpus/scripts/external keep their license files and the origin
+recorded in tests/corpus/scripts/external/SOURCES.tsv.
+
 The Linux and macOS binaries link the library liblzma of XZ Utils 5.8.4
 statically (the crate liblzma-sys 0.4.9 with the feature "static" builds the
 bundled source). liblzma is in the public domain and, in the releases 5.6 and

@@ -18,7 +18,9 @@ run <command> [name: value]...
 
 ## Opis {#description}
 
-`run` uruchamia program z argumentami z `command` jako listą. Powłoka nie bierze udziału: argumenty trafiają do programu dokładnie tak, jak zapisano, a składnia powłoki, taka jak `|`, `>`, `*` lub `$NAME`, nie ma znaczenia. Skrypt powłoki jest uruchamiany jako osobny program, na przykład `run ["bash", "-c", "make && make install"]`.
+`run` uruchamia program z argumentami z `command` jako listą. Powłoka nie bierze udziału: argumenty trafiają do programu dokładnie tak, jak zapisano, a składnia powłoki, taka jak `|`, `>`, `*` lub `$NAME`, nie ma znaczenia. To, co robi wiersz powłoki, ma postać w Nurt: potok to `|>`, `2>&1` to `merge_stderr: true`, `tail -20` to `tail: 20`, lista połączona przez `&&` to `steps`, a program systemu to wiersz `make test -j4`.
+
+Wiersz programu. Słowa `command` można zapisać jako słowa wiersza powłoki, bez `run` i bez listy: wiersz, który zaczyna się od nazwy programu znalezionego w `PATH` (w systemie Windows z rozszerzeniami z `PATHEXT`), a nie od nazwy polecenia, jest `run` tego programu. `make test -j4` to `run ["make", "test", "-j4"]`, a `make test cwd: "/srv/app" timeout: 10m` to `run ["make", "test"] cwd: "/srv/app" timeout: 10m`. Słowa zachowują cytowanie powłok POSIX (`"…"`, `'…'`, `\`); żadne słowo nie jest dzielone, rozwijane ani dopasowywane do nazw plików, a niecytowany wzorzec to `E_UNCORRECTABLE` (należy go ująć w cudzysłów, aby przekazać go bez zmian). Polecenie Nurt ma pierwszeństwo przed programem o tej samej nazwie (`find`, `sort`, `list`); przedrostek `^` uruchamia program: `^sort -u` to `run ["sort", "-u"]`. Raport podaje korektę `B60` i uruchomiony program, a wywołanie kosztuje jedno wywołanie, tak samo jak polecenie. Kolejność pierwszeństwa opisuje [gramatyka](../../spec/grammar.md).
 
 `cwd` jest katalogiem roboczym programu. Bez `cwd` program działa w katalogu z parametru wywołania `base`, a bez `base` w bieżącym katalogu procesu konsoli; niepowodzeniem, z `E_MISSING_PARAM`, kończy się tylko proces bez użytecznego bieżącego katalogu. Względny `cwd` jest traktowany względem `base`, a bez `base` kończy się błędem `E_PATH_RELATIVE`.
 
@@ -28,7 +30,18 @@ W systemie Windows pliki wsadowe (`.bat`, `.cmd`) są uruchamiane przez `%System
 
 Środowisko jest budowane w trzech warstwach, z których każda nadpisuje wcześniejsze: środowisko konsoli (`inherit_env: all`), tabela `run.env_defaults` i `env`. Zmienna z `env` o wartości `null` jest usuwana; pusty tekst ustawia pustą wartość. Z `inherit_env: none` program otrzymuje tylko `run.env_defaults` i `env`; w systemie Windows zachowywane są także `SystemRoot`, `ComSpec` i `PATHEXT`, ponieważ bez nich programy nie uruchamiają się. Program podany nazwą jest wyszukiwany w `PATH` tego środowiska, więc w systemie Unix wymaga `PATH` w `env` (lub w `run.env_defaults`) przy `inherit_env: none`, w przeciwnym razie wynikiem jest `E_PROGRAM_NOT_FOUND`. Wynik wyświetla nazwy podane w `env` w `env_keys`; wartości nigdy nie pojawiają się w wyniku ani w dzienniku. Kontrola statyczna zgłasza zmienne z `run.env_defaults` w `env_defaults`.
 
-Nie ma terminala: standardowe wejście jest puste (`/dev/null`, `NUL`), chyba że `stdin` podaje tekst, zapisywany do programu i następnie zamykany, lub ścieżkę, otwieraną jako wejście programu. Gdy program zamknie wejście przed zapisaniem całego tekstu, reszta jest odrzucana, a raport zawiera `stdin_closed_early`. Program działa we własnej grupie procesów (Windows: obiekt zadania); `timeout`, `idle_timeout`, `max_cpu` i `max_memory` dotyczą całego drzewa procesów.
+Bez terminala standardowe wejście jest puste (`/dev/null`, `NUL`), chyba że `stdin` podaje tekst, zapisywany do programu i następnie zamykany, lub ścieżkę, otwieraną jako wejście programu. Gdy program zamknie wejście przed zapisaniem całego tekstu, reszta jest odrzucana, a raport zawiera `stdin_closed_early`. Program działa we własnej grupie procesów (Windows: obiekt zadania); `timeout`, `idle_timeout`, `max_cpu` i `max_memory` dotyczą całego drzewa procesów.
+
+Terminal. `terminal: true` uruchamia program na pseudoterminalu (Linux i macOS: `posix_openpt`; Windows: ConPTY), dzięki czemu program widzi terminal na standardowym wejściu, wyjściu i wyjściu błędów oraz na `/dev/tty`: `isatty` zwraca prawdę, program jest przywódcą własnej sesji, a pseudoterminal jest jego terminalem sterującym, więc działają pytania o hasło `sudo` i `ssh`, edytory, pagery i programy pełnoekranowe. Pseudoterminal łączy standardowe wyjście błędów ze standardowym wyjściem. `terminal: false` nigdy nie daje terminala.
+
+* W sesji interaktywnej (`nurt repl` albo wiersz poleceń uruchomiony z terminala) program otrzymuje terminal użytkownika: terminal przechodzi w tryb surowy, rozmiar okna jest przekazywany dalej (program otrzymuje `SIGWINCH` w systemach Unix, a rozmiar pseudokonsoli zmienia się w systemie Windows), `Ctrl-C` i pozostałe klawisze sterujące trafiają do programu, a stan terminala jest przywracany, gdy program się kończy albo zatrzymuje. Zatrzymany program pełnoekranowy najpierw opuszcza ekran alternatywny i odzyskuje go po `fg`. Wyjście programu pozostaje na ekranie; wynik zachowuje liczniki i zmiany plików. `Ctrl-Z` zatrzymuje program i wraca do znaku zachęty; program pozostaje na liście zadań sesji, które kontynuują `fg` i `bg` (zob. `nurt repl`). W systemie Windows konsola sama zatrzymuje program po klawiszu `Ctrl-Z`: wstrzymuje każdy proces obiektu zadania, co odpowiada sygnałowi `SIGTSTP`; program, który czyta `Ctrl-Z` jako koniec wejścia, otrzymuje koniec wejścia z `stdin`.
+* Poza terminalem (serwery protokołów, skrypt, wiersz poleceń, którego wejście lub wyjście nie jest terminalem) pseudoterminal jest przechwytywany: wyjście jest odczytywane jako wyjście programu, rozmiar to 50 wierszy na 200 kolumn, `TERM` ma wartość `dumb`, o ile `env` jej nie podaje, wejście nie jest odbijane, a `stdin` jest zapisywane do programu, po czym następuje koniec wejścia. W ten sposób działają programy, które wymagają terminala, na przykład pytające o potwierdzenie na `/dev/tty`. Sekwencje sterujące w wyjściu są usuwane jak w każdym uruchomieniu.
+
+`answers` podaje odpowiedzi przechwyconego uruchomienia: listę `{prompt: /regex/, text: "odpowiedź"}`. Każda odpowiedź jest zapisywana wraz z końcem wiersza, gdy wyjście po poprzedniej odpowiedzi pasuje do jej `prompt`, więc `answers: [{prompt: /Password: ?$/, text: "…"}]` odpowiada na pytanie o hasło. Program, który przestaje pisać w środku wiersza kończącego się jak pytanie (`:`, `?`, `>`, `]`, `)`) i przez sekundę nie zużywa czasu procesora, a żadna odpowiedź nie pasuje, kończy uruchomienie: wywołanie kończy się błędem `E_INTERACTIVE`, który nazywa pytanie i podaje wywołanie z wpisem `answers` dla niego.
+
+Bez `terminal` konsola decyduje na podstawie wiersza poleceń. Program z listy programów interaktywnych (edytory, takie jak `vim` i `nano`, pagery, takie jak `less` i `man`, `top` i `htop`, `ssh` bez polecenia, `git commit` bez komunikatu, `git rebase -i`, `git add -p`, interpretery i klienty baz danych bez skryptu lub instrukcji) otrzymuje terminal użytkownika w sesji interaktywnej; tak samo `sudo`, gdy może zapytać o hasło. Gdy nie ma terminala do przekazania, wywołanie kończy się przed uruchomieniem programu błędem `E_INTERACTIVE`: komunikat wskazuje postać działającą bez terminala (dla edytora polecenia `edit`, `replace` i `write`, dla `top` postać `top -b -n 1` albo polecenie `processes`, dla `ssh` polecenie po nazwie hosta, dla `git commit` opcję `-m`), a `fix` jest wywołaniem z `terminal: true`. Pagery, `sudo` i klienty kontenerów działają bez terminala jak dotąd. Program, któremu podano wejście (`stdin`) lub polecenie (`python -c`, `mysql -e`), nie jest interaktywny. `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `EDITOR` lub `VISUAL` w `env` pozwala uruchomić `git` bez terminala.
+
+Uruchomienie z terminalem użytkownika nie ma `wait` ani `idle_timeout`: użytkownik widzi program. `track_changes`, `watch`, `timeout` i dziennik działają jak przy uruchomieniu bez terminala.
 
 Przetwarzanie wyjścia. Pełne wyjście jest przechowywane w plikach buforowych; poniższe parametry kształtują tylko odpowiedź, która domyślnie jest krótka. Każdy wiersz jest dekodowany (`output_encoding`), czyszczony (usuwane są sekwencje sterujące terminala, przerysowania przez powrót karetki, które zachowują tylko ostatni stan wiersza, oraz białe znaki na końcu), sprawdzany względem `summary` i `progress`, zwijany z powtórzeniami zgodnie z `dedupe` (domyślnie `identical`: kolejne wiersze identyczne znak w znak stają się pierwszym z nich, a po nim ` (×N)`; `numbers` grupuje także kolejne wiersze różniące się tylko liczbami, wersjami albo nazwami po słowie kroku, takim jak `Compiling`, i zapisuje grupę jako jej pierwszy wiersz, ` … `, jej ostatni wiersz i ` (×N)`, na przykład `item 1 … item 3 (×3)`; `off` zachowuje każdy wiersz; `true` i `false` są odczytywane jako `identical` i `off`), wybierany przez `filter` z `context` wierszami wokół każdego dopasowania (albo, dla `show: errors` i dla `show: auto` po niepowodzeniu przy wyjściu dłuższym niż 20 wierszy, przez wbudowane wzorce wierszy błędów z 2 wierszami kontekstu), ograniczany do pierwszych `head` i ostatnich `tail` wierszy oraz obcinany do 400 znaków na wiersz (reszta staje się `… [+N characters]`). Tekst wszystkich strumieni razem mieści się następnie w `max_bytes` bajtów (domyślnie 4096, klucz `output.max_bytes`, `0` oznacza brak limitu), wypełnianych w tej kolejności: błędy znalezione w wyjściu znanego narzędzia, koniec standardowego wyjścia błędów, koniec standardowego wyjścia, początek wyjścia; koniec ma pierwszeństwo przed początkiem. `quiet_on_success` i `show: none` nie zwracają tekstu, ale zachowują liczniki, `summary_lines` i `progress`. `shown` zgłasza dla każdego strumienia wiersze zachowane od początku i od końca, wiersze pominięte między nimi oraz wiersze usunięte przez filtry.
 
@@ -48,9 +61,11 @@ Gdy odpowiedź pomija wiersze lub obcina wiersze, raport zawiera pole `continuat
 
 `run` czeka na program do `wait`. Program, który kończy się w czasie `wait`, daje rekord `exec`. Program nadal działający po `wait` jest kontynuowany jako zadanie w tle, a wynikiem jest rekord `job` ze `state: running`; etapy po skutku są wtedy pomijane, a raport zawiera `post_stages_deferred`. `background: true` jest tym samym co `wait: 0s`, z tą różnicą, że program ma 75 ms na wykazanie, że wystartował: program, który kończy się w tym czasie, na przykład taki, który zawodzi przy starcie, daje swój rekord `exec` z kodem zakończenia, a jego zadanie jest końcowe w `jobs`, gdy wywołanie wraca; `wait: forever` czeka do `timeout`. Parametry, których program nie podaje, przyjmują wartości z kluczy konfiguracji `run.timeout`, `run.wait`, `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`, `output.tail` i `output.max_bytes`.
 
-`run` uruchamia program bez powłoki, więc wiersz z potokami, przekierowaniami lub `&&` wymaga parametru `shell` (`sh`, `bash`, `powershell` lub `cmd`; domyślnie `none`). Z powłoką `command` jest jednym tekstem, wierszem powłoki, a program jest uruchamiany jako `sh -c "line"` (`bash -c`, `pwsh -NoProfile -NonInteractive -Command` albo `powershell`, gdy `pwsh` nie jest zainstalowane, `cmd /C`). Uruchomienie ma zadania, werdykt, limity, `cwd`, `env` i stan sesji jak każde inne `run`; rekord pokazuje wiersz poleceń, który został uruchomiony. Skutek jest klasyfikowany jak dla programu nieznanego poleceniu nurt: zmiany plików są wykrywane i zachowywane, inne skutki nie są znane. Niezainstalowana powłoka kończy się błędem `E_PROGRAM_NOT_FOUND` z `fix` wskazującym powłokę, która jest zainstalowana; `shell` z rekordami wejściowymi jest odrzucane z `E_INVALID_VALUE`.
+Parametr `shell` (`sh`, `bash`, `powershell` lub `cmd`; domyślnie `none`) jest trybem zgodności, który pozostaje dla wiersza powłoki bez postaci w Nurt; żadne tłumaczenie, błąd ani raport go nie proponuje. Jest przestarzały, podobnie jak wywołania `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` i `run ["cmd", "/C", …]`: uruchomienie działa jak dotąd, a raport zawiera notatkę `deprecated_shell` (waga `warning`), której `detail` ma postać `deprecated: shell; use: <program>` z programem Nurt, który korektor podaje dla wiersza, albo samo `deprecated: shell`, gdy wiersz nie ma tłumaczenia. Potok to `|>`, `2>&1` to `merge_stderr: true`, a lista połączona przez `&&` to `steps`. Z powłoką `command` jest jednym tekstem, wierszem powłoki, a program jest uruchamiany jako `sh -c "line"` (`bash -c`, `pwsh -NoProfile -NonInteractive -Command` albo `powershell`, gdy `pwsh` nie jest zainstalowane, `cmd /C`). Uruchomienie ma zadania, werdykt, limity, `cwd`, `env` i stan sesji jak każde inne `run`; rekord pokazuje wiersz poleceń, który został uruchomiony. Skutek jest klasyfikowany jak dla programu nieznanego poleceniu nurt: zmiany plików są wykrywane i zachowywane, inne skutki nie są znane. Niezainstalowana powłoka kończy się błędem `E_PROGRAM_NOT_FOUND` z `fix` wskazującym powłokę, która jest zainstalowana; `shell` z rekordami wejściowymi jest odrzucane z `E_INVALID_VALUE`.
 
 Program, który działa dłużej niż `wait`, nie jest kończony: jest kontynuowany jako zadanie w tle. Bez `timeout` wywołania program nie ma limitu czasu (`run.timeout` wynosi `0s`, a `timeout: 0s` oznacza to samo); `timeout` kończy program błędem `E_TIMEOUT`, jak dotąd. Wynikiem przejścia w tło jest rekord `job` z identyfikatorem, początkiem i końcem dotychczasowego wyjścia w budżecie uruchomienia (`head`, `tail`, `max_bytes`) oraz plikami pełnego wyjścia (`output_file` albo `stdout_file` i `stderr_file`).
+
+Priorytet i limity programu. `priority` to `low`, `normal`, `high` albo wartość `nice` od -20 do 19, tak jak podaje ją `nice -n` (w systemach uniksowych `low` to 10, a `high` to -5; Windows odwzorowuje wartość na najbliższą klasę priorytetu). Wartość niższa od bieżącej wymaga uprawnień i bez nich program zachowuje odziedziczony priorytet. `io_priority` (`idle`, `low`, `normal`, `high`) jest priorytetem wejścia i wyjścia dysku, `ionice`; tylko Linux. `max_open_files` (`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`), `max_stack` (`ulimit -s`) i `core_dump: false` (`ulimit -c 0`) ustawiają limity systemu dla programu, razem z `max_cpu` (`ulimit -t`) i `max_memory` (`ulimit -v`); w systemie Windows istnieją tylko `max_processes`, `max_cpu` i `max_memory`, przez obiekt zadania, a pozostałe kończą się błędem `E_OS_ONLY`. `umask` jest maską tworzenia plików w cyfrach ósemkowych, zapisywaną `umask: "022"`; istnieje tylko w systemach uniksowych, ponieważ Windows tworzy pliki z domyślną listą kontroli dostępu ich katalogu (ustawia się ją przez `attributes acl:`). Limity dotyczą programu i wszystkiego, co uruchamia, tak jak po `ulimit` w powłoce, która go uruchamia. Sesja może przechowywać te same wartości dla każdego programu (zob. `session`); parametry wywołania mają pierwszeństwo. `limits` wypisuje to, co program dziedziczy.
 
 Sesja wywołania może ustawić katalog, zmienne i środowisko wirtualne każdego `run` (zob. `session`): kolejność pierwszeństwa katalogu roboczego to `cwd`, parametr wywołania `base`, `base` sesji, bieżący katalog procesu; zmienne sesji mają pierwszeństwo przed `env` wywołania, a wynik `run` ich nie powtarza.
 
@@ -89,6 +104,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `env` | `map<text>` | none | Zmienne środowiskowe do ustawienia. |
 | `inherit_env` | `enum(all\|none)` | `all` | Dziedziczy środowisko konsoli lub zaczyna od pustego. |
 | `stdin` | `text \| path` | none | Tekst lub plik podany na standardowe wejście; w przeciwnym razie wejście jest puste. |
+| `terminal` | `bool` | decyduje wiersz poleceń | Uruchom program na pseudoterminalu: terminalu użytkownika w sesji interaktywnej, w przeciwnym razie przechwyconym. |
+| `answers` | `list<map<any>>` | none | Odpowiedzi na pytania programu na przechwyconym terminalu: lista `{prompt: /regex/, text: "odpowiedź"}`; pytanie, do którego nie pasuje żadna odpowiedź, kończy uruchomienie błędem `E_INTERACTIVE`. |
 | `timeout` | `duration` | `0s` | Limit czasu programu; 0s oznacza brak limitu. |
 | `idle_timeout` | `duration` | `60s` | Limit czasu bez wyjścia. |
 | `wait` | `duration \| enum(forever)` | `3s` | Czas oczekiwania na program, zanim będzie kontynuowany jako zadanie; forever czeka do timeout. |
@@ -107,7 +124,14 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Metoda wykrywania zmian wprowadzonych przez program. |
 | `max_cpu` | `duration` | none | Limit czasu procesora. |
 | `max_memory` | `size` | none | Limit pamięci. |
-| `priority` | `enum(low\|normal\|high)` | `normal` | Priorytet szeregowania. |
+| `priority` | `enum(low\|normal\|high) \| int` | `normal` | Priorytet szeregowania: low, normal, high albo wartość nice od -20 do 19, jak podaje ją nice -n; ujemna wartość wymaga uprawnień. |
+| `io_priority` | `enum(idle\|low\|normal\|high)` | none | Priorytet wejścia i wyjścia dysku programu (ionice); tylko Linux. |
+| `umask` | `text \| int` | none | Maska tworzenia plików programu w cyfrach ósemkowych, 022 lub "022"; tylko systemy uniksowe. |
+| `max_open_files` | `int` | none | Limit otwartych plików programu (ulimit -n); tylko systemy uniksowe. |
+| `max_processes` | `int` | none | Limit procesów: konta w systemach uniksowych (ulimit -u), całego drzewa w systemie Windows. |
+| `max_file_size` | `size` | none | Limit rozmiaru pliku zapisywanego przez program (ulimit -f); tylko systemy uniksowe. |
+| `max_stack` | `size` | none | Limit stosu programu (ulimit -s); tylko systemy uniksowe. |
+| `core_dump` | `bool` | none | false zabrania plików core (ulimit -c 0). |
 | `label` | `text` | none | Krótka nazwa zadania. |
 | `description` | `text` | none | Opis zadania. |
 | `progress` | `regex` | none | Wzorzec wierszy wyjścia zgłaszających postęp. |
@@ -155,6 +179,18 @@ Uruchomienie kompilacji w tle z etykietą:
 run ["npm", "run", "build"] cwd: "/home/user/app" background: true label: "build"
 ```
 
+Otwarcie edytora na terminalu użytkownika w sesji (`terminal` jest domyślne dla `vim`, więc można je pominąć):
+
+```nurt example
+run ["vim", "notes.txt"] cwd: "/home/user/app" terminal: true
+```
+
+Uruchomienie instalatora, który zadaje pytanie, poza terminalem, wraz z odpowiedzią:
+
+```nurt example
+run ["./install.sh"] cwd: "/home/user/app" terminal: true answers: [{prompt: /Continue\?/, text: "y"}]
+```
+
 Sformatowanie plików Go znalezionych w projekcie, po 20 plików na proces, dwa procesy naraz:
 
 ```nurt example
@@ -179,10 +215,10 @@ Powtórzenie uruchomienia, które kończy się kodem 75, używanym przez program
 run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
 ```
 
-Uruchomienie potoku powłoki:
+Połączenie standardowego wyjścia błędów ze standardowym wyjściem i zachowanie ostatnich 20 wierszy, jak robi to wiersz powłoki `cargo test 2>&1 | tail -20`:
 
 ```nurt example
-run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
 ```
 
 Zakończenie niepowodzeniem, gdy program kończy się kodem innym niż zero:
@@ -213,6 +249,8 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_PROGRAM_NOT_FOUND` | Z `shell` nie jest zainstalowany żaden program powłoki; `fix` wskazuje zainstalowaną powłokę. | Wykonaj `fix`. |
 | `E_INVALID_VALUE` | `shell` użyto z rekordami wejściowymi albo `command` nie jest jednym tekstem. | Usuń `shell` albo podaj jeden tekst. |
 | `E_NOT_FOUND` | Plik `stdin` nie istnieje. | Podaj istniejący plik lub tekst. |
+| `E_INTERACTIVE` | Znany program interaktywny uruchomiono tam, gdzie nie ma terminala do przekazania, albo program na przechwyconym terminalu zadał pytanie, do którego nie pasuje żaden wpis `answers`; szczegóły podają `prompt`. | Użyj postaci niewymagającej terminala albo wykonaj `fix`: `terminal: true` z wpisem `answers`. |
+| `E_INVALID_VALUE` | `terminal: true` użyto z rekordami wejściowymi albo `prompt` w `answers` nie jest wyrażeniem regularnym. | Usuń `terminal` albo zapisz poprawne wyrażenie. |
 | `E_TIMEOUT` | Program osiągnął `timeout` lub `idle_timeout`; szczegóły podają `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` i rozmiary wyjścia, bez zagnieżdżonego rekordu. | Podnieś limit lub uruchom program z `background: true`. |
 | `E_LIMIT` | Program przekroczył `max_cpu` lub `max_memory`. | Podnieś limit. |
 | `E_CANCELLED` | Wywołanie zostało anulowane w trakcie działania programu. | Uruchom wywołanie ponownie. |
