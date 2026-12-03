@@ -24,7 +24,9 @@ Wiersz, który zaczyna się od cmdletu w postaci `Verb-Noun` lub od jego aliasu 
 
 `Get-ChildItem -Path D` staje się `list "D"`. Z `-Recurse -Filter "*.go"` staje się `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` staje się `read "F" last: N`. `Set-Content`, `Add-Content` i `Out-File` stają się `write` z `mode: overwrite` lub `mode: append`. `Select-String` domyślnie ignoruje wielkość liter, więc tłumaczenie dodaje `case_sensitive: false`.
 
-`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` i `New-Item` stają się `copy`, `move`, `remove`, `rename` i `create`. `Test-Path P` staje się `info "P"`, którego rekord ma pole `exists`.
+`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` i `New-Item` stają się `copy`, `move`, `remove`, `rename` i `create`. `Test-Path P` staje się `info "P"`, którego rekord ma pole `exists`. `New-Item -ItemType SymbolicLink -Path L -Value T` (oraz `Junction`) staje się `create "L" type: link target: "T"`, ponieważ `-Value` dowiązania jest jego celem, a nie tekstem do zapisu.
+
+`Get-Content F -Wait` nie ma tłumaczenia, ponieważ żadne polecenie nie śledzi pliku: należy ponownie odczytać koniec pliku przez `read "F" last: N`. `Set-Acl` przyjmuje obiekt kontroli dostępu, który nie ma postaci w Nurt; w systemie Linux wpisy zapisuje się przez `attributes acl:`, a w systemie Windows plik chroni się przez `attributes readonly: true`.
 
 ```nurt
 find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: desc |> first 5
@@ -41,6 +43,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 ## Rejestr, usługi i procesy {#registry-services-and-processes}
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
+
+`Wait-Process -Name N` nie ma własnego polecenia; błąd podaje pętlę, która robi to samo: `while (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }` (dla `-Id` jest to `processes pid: N`). `ForEach-Object -Parallel { … } -ThrottleLimit N` to `each (REKORDY) as item { … } parallel: N`; blok należy napisać ręcznie, a błąd podaje tę postać.
 
 `Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, nie ma tłumaczenia tekstowego; zapisz `processes pid: N |> renice low`. `[Environment]::Exit(N)` kończy proces konsoli, co nie jest poleceniem, i nie ma tłumaczenia; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
 

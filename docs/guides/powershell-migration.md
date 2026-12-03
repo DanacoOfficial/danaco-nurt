@@ -24,7 +24,9 @@ A line that starts with a cmdlet in the form `Verb-Noun`, or with an alias of on
 
 `Get-ChildItem -Path D` becomes `list "D"`. With `-Recurse -Filter "*.go"` it becomes `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` becomes `read "F" last: N`. `Set-Content`, `Add-Content` and `Out-File` become `write` with `mode: overwrite` or `mode: append`. `Select-String` ignores case by default, so the translation adds `case_sensitive: false`.
 
-`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` and `New-Item` become `copy`, `move`, `remove`, `rename` and `create`. `Test-Path P` becomes `info "P"`, whose record has the field `exists`.
+`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` and `New-Item` become `copy`, `move`, `remove`, `rename` and `create`. `Test-Path P` becomes `info "P"`, whose record has the field `exists`. `New-Item -ItemType SymbolicLink -Path L -Value T` (and `Junction`) becomes `create "L" type: link target: "T"`, because the `-Value` of a link is its target, not text to write.
+
+`Get-Content F -Wait` has no translation, because no command follows a file: read the end again with `read "F" last: N`. `Set-Acl` takes an access control object, which has no Nurt form; on Linux write the entries with `attributes acl:`, and on Windows protect a file with `attributes readonly: true`.
 
 ```nurt
 find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: desc |> first 5
@@ -41,6 +43,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 ## Registry, services and processes
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
+
+`Wait-Process -Name N` has no command of its own; the error gives the loop that does the same: `while (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }` (for `-Id`, `processes pid: N`). `ForEach-Object -Parallel { … } -ThrottleLimit N` is `each (RECORDS) as item { … } parallel: N`; the block must be written by hand, and the error names the form.
 
 `Suspend-Process` and `Resume-Process` become `processes pid: N |> suspend` and `|> resume`. `Start-Process -Priority Idle` becomes `run [...] priority: low`: `Idle` and `BelowNormal` are `low`, `AboveNormal`, `High` and `RealTime` are `high`. The assignment `$p.PriorityClass = 'Idle'` of a process that already runs has no text translation; write `processes pid: N |> renice low`. `[Environment]::Exit(N)` ends the process of the console, which is not a command, and has no translation; `exec` replaces the process by a program. A signal has no meaning on Windows, and `signal` maps the names that have an equivalent: `int` to `CTRL_C_EVENT`, `quit` and `break` to `CTRL_BREAK_EVENT`, `term`, `hup` and `kill` to `TerminateProcess`, `stop` and `cont` to the suspension and the resumption of the threads; `signals` lists them, and any other signal fails with `E_OS_ONLY` and the fix `signals`. Limits of a process on Windows are the limits of a job object: `run` takes `max_processes`, `max_cpu` and `max_memory`, and `limits` reads them.
 

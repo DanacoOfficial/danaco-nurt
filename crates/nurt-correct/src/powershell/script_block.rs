@@ -881,6 +881,14 @@ impl<'r> Parser<'_, 'r> {
     }
 }
 
+/// Whether the command is `ForEach-Object -Parallel`, which runs the script
+/// block for several objects at the same time.
+pub(crate) fn has_parallel(command: &Command) -> bool {
+    command.args.iter().any(
+        |arg| matches!(arg, RawArg::Param { name, .. } if name.eq_ignore_ascii_case("Parallel")),
+    )
+}
+
 /// Properties selected by `ForEach-Object { $_.Name }` or
 /// `ForEach-Object Name`; `None` for any other block.
 pub(crate) fn selected_properties(command: &Command) -> Option<Vec<String>> {
