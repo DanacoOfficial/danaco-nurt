@@ -561,7 +561,7 @@ impl<'a> Session<'a> {
             .collect()
     }
 
-    fn known_let(&self, written: &str) -> Option<String> {
+    pub(crate) fn known_let(&self, written: &str) -> Option<String> {
         let_name(written).filter(|name| self.let_record(name).is_some())
     }
 
@@ -856,7 +856,16 @@ impl<'a> Session<'a> {
             ValueKind::Literal(_)
             | ValueKind::Expandable(_)
             | ValueKind::Bare(_)
-            | ValueKind::Number(_) => {
+            | ValueKind::Number(_)
+            | ValueKind::Binary { .. }
+            | ValueKind::Member { .. } => {
+                let computed = matches!(
+                    value.kind,
+                    ValueKind::Binary { .. } | ValueKind::Member { .. }
+                );
+                if continued && computed {
+                    return Err(self.expression_error(value));
+                }
                 if continued {
                     chain.literal = Some(value.clone());
                     return Ok(());
@@ -882,7 +891,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn expression_error(&self, value: &Value) -> Error {
+    pub(crate) fn expression_error(&self, value: &Value) -> Error {
         self.uncorrectable(
             "expression",
             "a PowerShell expression has no Nurt form; write the commands that compute the value",
@@ -892,7 +901,7 @@ impl<'a> Session<'a> {
         )
     }
 
-    fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
+    pub(crate) fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
         self.uncorrectable(
             "unknown_variable",
             format!("`${name}` is not a result named with let in this program"),
@@ -928,6 +937,12 @@ impl<'a> Session<'a> {
                     .collect::<Result<_, _>>()?,
                 span: Some(span),
             }),
+            ValueKind::Binary { .. } | ValueKind::Member { .. } => self.value_expr(value),
+            ValueKind::Expandable(parts)
+                if parts.iter().any(|part| !matches!(part, StrPart::Text(_))) =>
+            {
+                self.value_expr(value)
+            }
             _ => Ok(text(self.plain(value)?, span)),
         }
     }
