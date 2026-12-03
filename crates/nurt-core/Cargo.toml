@@ -52,6 +52,7 @@ nurt-syslog = { workspace = true }
 nurt-git = { workspace = true }
 nurt-git-ops = { workspace = true }
 nurt-sys = { workspace = true }
+nurt-directory = { workspace = true }
 nurt-net = { workspace = true }
 nurt-sched = { workspace = true }
 nurt-programs = { workspace = true }
