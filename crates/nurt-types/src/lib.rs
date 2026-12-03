@@ -26,7 +26,7 @@
 //! | conversions | [`ValueType`], [`converts_implicitly`], [`coerce`], [`coerce_in`] |
 //! | arithmetic | [`add`], [`sub`], [`mul`], [`div`], [`neg`] |
 //! | fields | [`get_field`], [`get_path`], [`field_names`], [`single_value`] |
-//! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RandomSource`], [`FUNCTIONS`] |
+//! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RunFacts`], [`FixedFacts`], [`RandomSource`], [`FUNCTIONS`] |
 //!
 //! # Expressions
 //!
@@ -94,7 +94,7 @@ pub use check::{Operand, function_error, operation_error};
 pub use coerce::{ValueType, coerce, coerce_in, converts_implicitly};
 pub use compare::{OrderedValue, comparable, compare, equal};
 pub use display::display_short;
-pub use env::{ClockEnv, EvalEnv, FixedEnv, RandomSource, instant_from_wall};
+pub use env::{ClockEnv, EvalEnv, FixedEnv, FixedFacts, RandomSource, RunFacts, instant_from_wall};
 pub use eval::Evaluator;
 pub use units::{
     display_duration, display_instant, display_size, format_duration, format_size, parse_duration,

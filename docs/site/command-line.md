@@ -10,7 +10,7 @@ order: 5
 <!-- Responsibility:   Documents Command line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Command line
 
@@ -20,7 +20,7 @@ order: 5
 nurt -V | --version
 nurt -h | --help
 nurt <program>
-nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 nurt script <file.nurt> [--preview]
 nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
@@ -34,9 +34,10 @@ nurt serve --stdio
 nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
-nurt service install|uninstall|start|stop|status|run
+nurt service install|uninstall|status|run
 nurt journal salvage <volume>
 nurt ext install|update|remove|list|trust
+nurt sh|bash|cmd|pwsh|node|npm|npx [arguments]
 nurt doctor
 nurt version
 ```
@@ -86,12 +87,15 @@ License: Apache-2.0
 | `service` | manages the background service of the journal |
 | `journal salvage` | repairs entries marked `corrupt` |
 | `ext` | manages extensions |
+| `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm`, `npx` | run the compatibility interpreter of that name with the arguments that follow; the exit code is the exit code of the interpreter |
 | `doctor` | reports file system properties, permissions, the service, versions and language servers |
 | `version` | prints the version |
 
 ## Environment
 
 Variables with the prefix `NURT_` set configuration keys; see [Configuration](configuration.md). `NURT_CONFIG` names an additional configuration file.
+
+`NURT_PERSONALITY` selects the compatibility interpreter for the process: a value equal to `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx` runs that interpreter whatever the name of the executable is; an empty or unknown value is ignored. The executable also runs as an interpreter when it is started under one of those names. The details are in the reference of `nurt`.
 
 ## Files
 
