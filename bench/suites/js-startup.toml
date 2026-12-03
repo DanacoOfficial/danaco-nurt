@@ -1,0 +1,74 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           bench/suites/js-startup.toml
+# Responsibility:   Suite js-startup: time from the start of the process to its exit for the smallest programs.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-bench-suite/1"
+id = "js-startup"
+description = "Start of the process: an empty script, one printed line, `-e 1`, core modules, an ES module and a TypeScript file."
+
+# Scenarios of the layer engine run on every subject; the others run on the
+# subjects of the layer node only. `-e 1` is the measurement of gate C17.
+
+[[scenario]]
+id = "empty-file"
+description = "Engine start and exit with a script that has no statements."
+layer = "engine"
+argv = ["{node}", "{suites}/scripts/empty.js"]
+repeats = 50
+warmup = 5
+
+[[scenario]]
+id = "print-hello"
+description = "Engine start, one call of console.log and exit."
+layer = "engine"
+argv = ["{node}", "{suites}/scripts/hello.js"]
+expect_stdout = "hello"
+compare_output = true
+repeats = 50
+warmup = 5
+
+[[scenario]]
+id = "eval-1"
+description = "Gate C17: `node -e 1`, 50 runs."
+layer = "node"
+argv = ["{node}", "-e", "1"]
+repeats = 50
+warmup = 5
+
+[[scenario]]
+id = "require-core"
+description = "Start with the loading of the core modules fs, path, os, http, crypto, zlib and stream."
+layer = "node"
+argv = ["{node}", "-e", "require('fs');require('path');require('os');require('http');require('crypto');require('zlib');require('stream');console.log('core ok')"]
+expect_stdout = "core ok"
+repeats = 30
+warmup = 3
+
+[[scenario]]
+id = "esm-import"
+description = "Start of an ES module that imports node:fs, node:os and node:path."
+layer = "node"
+argv = ["{node}", "{suites}/scripts/esm-import.mjs"]
+expect_stdout = "function function 1"
+repeats = 30
+warmup = 3
+
+[[scenario]]
+id = "typescript-hello"
+description = "Start of a TypeScript file with erasable syntax (type stripping)."
+layer = "node"
+argv = ["{node}", "{suites}/scripts/hello.ts"]
+expect_stdout = "hello ts"
+repeats = 30
+warmup = 3
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           bench/engines/deno-core-runner/Cargo.toml
+# Responsibility:   Package of the program that runs a JavaScript file with deno_core and V8, for the engine measurement.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# The package is not a member of the workspace of Danaco Nurt: it carries its
+# own empty workspace table, so that the large dependency tree of V8 stays out
+# of the lock file of the product. It is built only for the measurement.
+
+[package]
+name = "deno-core-runner"
+description = "Runs a JavaScript file with deno_core and V8 for the engine measurement of Danaco Nurt."
+version = "0.1.6"
+edition = "2024"
+rust-version = "1.98"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+deno_core = "=0.413.0"
+tokio = { version = "1", default-features = false, features = ["rt"] }
+
+[workspace]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z basha {#bash-migration}
@@ -38,6 +38,12 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 
 Flaga długa lub krótka staje się parametrem nazwanym polecenia o tym samym znaczeniu: `grep -i` staje się `case_sensitive: false`, `grep -v` staje się `invert: true`, `grep -l` staje się `output: files`. Flaga bez odpowiednika jest błędem, który wymienia parametry polecenia.
 
+## Programy systemu {#programs-of-the-system}
+
+Program, dla którego Nurt nie ma polecenia, nie wymaga ani `run`, ani listy. Wiersz, który zaczyna się od nazwy programu znalezionego w `PATH` (w systemie Windows z rozszerzeniami z `PATHEXT`), uruchamia ten program bez powłoki, w tym samym wywołaniu: `make test -j4` to `run ["make", "test", "-j4"]`, `cargo build --release` to `run ["cargo", "build", "--release"]`, a `node build.js cwd: "/srv/app"` to `run ["node", "build.js"] cwd: "/srv/app"`. Słowa zachowują cytowanie powłoki i nigdy nie są dzielone, rozwijane ani dopasowywane do nazw plików; niecytowany wzorzec jest błędem, a słowo w cudzysłowie jest przekazywane bez zmian. Korekta to `B60`.
+
+Kolejność pierwszeństwa to przedrostek `^`, polecenie Nurt, nawyk, który tłumaczy tabela, program w `PATH`. Dlatego `find /a -name x` jest tłumaczone na polecenie `find`, a `^find /a -name x` to `run ["find", "/a", "-name", "x"]`. Program, którego nie ma w `PATH`, nie jest uruchamiany: wiersz otrzymuje zwykłą korektę nazwy.
+
 ## Podwyższanie uprawnień {#privilege-elevation}
 
 `sudo CMD`, `doas CMD` i `run0 CMD` stają się tłumaczeniem `CMD` z parametrem wywołania `privilege: elevated`, a `sudo -u NAME CMD` (także `--user NAME`, `--user=NAME`) staje się tłumaczeniem `CMD` z `as_user: "NAME"`. Opcje `-n`, `-H`, `-E`, `-k`, `-b` i `--` są pomijane. `sudo systemctl restart nginx` staje się `services name: "nginx" |> restart` z `privilege: elevated`; `sudo PROGRAM ARGS`, gdzie `PROGRAM` nie ma odpowiednika, staje się `run ["PROGRAM", ARGS...] cwd: "..."` z `privilege: elevated`. `sudo -i`, `sudo -s`, `su` i `su -` otwierają sesję z podwyższonymi uprawnieniami, która nie jest poleceniem: kończą się błędem `E_AMBIGUOUS` i następnym krokiem podającym polecenie z `privilege: elevated`. Grupa (`sudo -g`) i inne opcje bez odpowiednika są zgłaszane wraz z opcją. Poprawka `run ["sudo", ...]` zapisanego w Nurt jest zastępowana tym samym `run` bez `sudo` i z `privilege: elevated`.
@@ -63,11 +69,43 @@ Zadania powłoki mają w sesji te same słowa, a w skrypcie stają się poleceni
 
 `echo "x" > F` staje się `write "F" "x\n" mode: overwrite`, a `>>` staje się `mode: append`. Dokument here zapisany do pliku staje się `write` z tekstem surowym.
 
-`$NAME` staje się `@NAME`, gdy program ma pasujące `let`. Wewnątrz tekstu podstawienie nie jest tłumaczone: zamiast tego należy zapisać `@name.path` jako argument.
+`$NAME` staje się `@NAME`, gdy program ma pasujące `let`.
 
 ```nurt
 let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
+```
+
+### Przypisania, tekst i arytmetyka {#assignments-text-and-arithmetic}
+
+`NAME=value` w osobnym wierszu staje się `let name = evaluate "value"`; nazwą jest zmienna zapisana małymi literami. Wartość złożona z samych cyfr jest liczbą (`i=0` staje się `let i = evaluate 0`), każda inna wartość jest tekstem. Inna zmienna wewnątrz wartości lub słowa jest miejscem na swoją wartość, zapisanym jako `"{@name}"`: `DIR="$BASE/app"` staje się `let dir = evaluate "{@base}/app"`. Wartość jest jednym kawałkiem tekstu, więc nie ma dzielenia na słowa ani rozwijania wzorców, tak jak w słowie powłoki z cudzysłowami. Zmienna, której nie definiuje żadne wcześniejsze `let` ani przypisanie, zachowuje swój błąd. `FOO=1 program` w jednym wierszu jest parametrem `env:` polecenia `run`.
+
+`export NAME=value` i `unset NAME` bez programu po sobie to `session env: {"NAME": "value"}` i `session env: {"NAME": null}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. Przed programem zmienna zostaje w tym uruchomieniu (`env:`), tak jak przy `FOO=1 program`. `export NAME` bez wartości nie ma tłumaczenia. Trwałych zmiennych konta ani maszyny polecenie `session` nie zmienia; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/NAME"`.
+
+`$(( … ))` jest wyrażeniem: tłumaczone są `+ - * % **`, porównania, `&& || !`, `<< >> & | ^ ~` oraz `a ? b : c`, a dzielenie całkowite `/` staje się `quotient(a, b)`, ponieważ `/` w Nurt daje liczbę. `i=$((i + 1))` staje się `let i = evaluate @i + 1`. Literały ósemkowe i szesnastkowe, przypisania wewnątrz wyrażenia oraz `$1` nie są tłumaczone.
+
+Rozwinięcia parametrów są tłumaczone na funkcje języka wyrażeń:
+
+| Bash | Nurt |
+|---|---|
+| `${v#p}`, `${v##p}` | `strip_prefix(@v, "p")`, `strip_prefix(@v, glob("p"), true)` |
+| `${v%p}`, `${v%%p}` | `strip_suffix(@v, "p")`, `strip_suffix(@v, glob("p"), true)` |
+| `${v/a/b}`, `${v//a/b}` | `replace_first(@v, "a", "b")`, `replace_text(@v, "a", "b")` |
+| `${v:0:5}`, `${v: -3}` | `substring(@v, 0, 5)`, `substring(@v, -3)` |
+| `${#v}` | `len(@v)` |
+| `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
+| `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
+
+Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` nie ma tłumaczenia.
+
+`${v:=x}` przypisuje podczas odczytu i nie ma tłumaczenia; należy zapisać `let v = evaluate default(@v, "x")`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
+
+```nurt example
+let base = "/home/user/app"
+let dir = "{@base}/build"
+let i = 0
+let i = @i + 1
+let name = evaluate strip_suffix("report.txt", ".txt")
 ```
 
 ## Potoki, listy i sekwencje {#pipes-lists-and-sequences}
@@ -88,6 +126,33 @@ steps {
 ```
 
 Lista z jednym poleceniem zmieniającym pozostaje tym poleceniem. `cd D && make && make install` staje się blokiem `steps` z dwóch kroków `run` z `cwd: "D"`.
+
+## Procesy, sygnały i limity {#processes-signals-and-limits}
+
+Polecenia sterujące procesami są tłumaczone na polecenia Nurt, a nie na powłokę:
+
+| Bash | Nurt |
+|---|---|
+| `kill -9 4132`, `kill -KILL 4132` | `processes pid: 4132 \|> stop signal: kill` |
+| `kill -USR1 4132`, `kill -s USR1 4132`, `kill -n 10 4132` | `processes pid: 4132 \|> signal usr1` (numer jest odczytywany tak, jak robi to `kill`, według działającego systemu) |
+| `kill -l` | `signals` |
+| `killall -HUP nginx`, `pkill -USR1 nginx` | `processes name: "nginx" \|> stop signal: hangup`, `processes name: "nginx" \|> signal usr1` (`pkill` dopasowuje nazwę, a nie cały wiersz poleceń, i jest tłumaczeniem prawdopodobnym) |
+| `ulimit -n 4096`, `-u`, `-c 0`, `-t`, `-v`, `-s`, `-f` | `session max_open_files: 4096`, `max_processes:`, `core_dump: false`, `max_cpu:`, `max_memory:`, `max_stack:`, `max_file_size:` (kibibajty i sekundy są przeliczane); `ulimit -a` to `limits` |
+| `umask 022` | `session umask: "022"`; samo `umask` to `limits` |
+| `nice -n 10 CMD`, `nice -10 CMD` | `run [...] priority: 10` (tłumaczenie `CMD` z parametrem `priority`; `CMD` musi być programem) |
+| `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
+| `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
+| `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
+| `nohup CMD &` | `run [...] background: true`; nadzorca zadania jest odłączony od terminala i od sesji, więc sygnał rozłączenia nie dociera do programu |
+| `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; rekordy zawierają kody zakończenia |
+| `exec CMD ARGS` | `exec [...] cwd: "D"`: proces jest zastępowany po zakończeniu programu (zob. `exec`) |
+
+`ulimit` i `umask` wpisane osobno zmieniają powłokę, więc stają się stanem
+sesji; `limits` odczytuje to, co dziedziczą programy. Limit w kibibajtach jest
+przeliczany na rozmiar, a `unlimited` nie ma tłumaczenia. Flaga, która nie ma
+parametru, taka jak `ulimit -l`, kończy się błędem `E_UNCORRECTABLE` z listą
+parametrów.
 
 ## Warunki {#conditions}
 
@@ -110,6 +175,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 ## Pętle {#loops}
 
 `for x in PATTERN; do … done` staje się `each (find … ) as x { … }`: zmienna jest rekordem, a `$x` staje się `@x.path`. `for x in $(CMD)` to `each (CMD) as x`, gdy `CMD` odczytuje rekordy. `for x in a b c` to `each ["a", "b", "c"] as x`. `for x in "$@"` to `each @args as x` z parametrem skryptu `args`. `while [ … ]; do … done` staje się `while … { … }`, a `until [ … ]; do …; sleep N; done` staje się `repeat until: … every: Ns { … }` (treść wykonuje się raz przed pierwszym testem, co tłumaczenie zgłasza jako założenie). `break` i `continue` pozostają bez zmian.
+
+Rozwijanie nawiasów klamrowych odbywa się tak jak w powłoce, przed uruchomieniem programu: `rm -f /srv/{a,b}.tmp` to `remove "/srv/a.tmp" "/srv/b.tmp"`, a `{1..3}`, `{01..10}`, `{1..10..2}` i `{a..e}` dają swoje elementy. Kilka grup daje wszystkie kombinacje, od lewej, jak w bash. Grupa w cudzysłowie, grupa bez przecinka i `..` (`{}`, `{a}`) oraz słowo o więcej niż 1000 rozwiniętych elementów nie są rozwijane. W `for` pętla `for i in {1..10}` to `each 1..10 as i { … }`, a każda inna lista jest listą swoich słów.
 
 Nie są tłumaczone: arytmetyczne `for ((…))`, `select`, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
 
@@ -195,6 +262,25 @@ Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpow
 ## Skrypty {#scripts}
 
 Istniejący skrypt powłoki jest uruchamiany bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Polecenie `nurt migrate` tłumaczy skrypt na program Nurt z warunkami, pętlami, funkcjami i `params` oraz zgłasza to, czego nie udało się przetłumaczyć. Funkcja zdefiniowana w skrypcie jest `define`, a jej późniejsze wywołania są wywołaniami.
+
+## Konfiguracja powłoki {#configuring-the-shell}
+
+Instrukcje `~/.bashrc` i `~/.inputrc`, które konfigurują powłokę interaktywną, mają odpowiednie słowo powłoki `nurt`. W sesji albo w `init.nurt` są tłumaczone, gdy są zapisane w notacji bash, a `source ~/.bashrc` tłumaczy cały plik instrukcja po instrukcji, pomija polecenia złożone i podaje liczbę instrukcji, których nie udało się przetłumaczyć. Zob. [interactive-shell](interactive-shell.md).
+
+| Bash | Nurt |
+|---|---|
+| `alias ll='ls -l'`, `unalias ll`, `unalias -a` | `alias ll = "ls -l"`, `unalias ll`, `unalias -a` |
+| `source F`, `. F` | `source "F"`; początkowe `~` albo `$HOME/` oznacza katalog domowy |
+| `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, kolory `\e[…m` i `$(__git_ps1 " (%s)")` są tłumaczone, każde inne podstawienie jest pomijane |
+| `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` i `\ex` to `alt-x` |
+| `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+| `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
+| `!!`, `!$`, `!n`, `!prefix`, `^old^new` | Te same formy w sesji interaktywnej |
+| `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |
+| `compgen -W 'a b' -- x`, `compgen -f x` | `complete list words: "a b" prefix: "x"`, `complete list args: files prefix: "x"` |
+| `bash -c 'LINE'`, `sh -c 'LINE'` | `nurt -c 'LINE'`; wiersz jest tłumaczony jak powyżej |
+
+Funkcja uzupełniania (`complete -F`), klawisz przypisany do polecenia powłoki (`bind -x`) i znak zachęty uruchamiający polecenia nie są tłumaczone.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

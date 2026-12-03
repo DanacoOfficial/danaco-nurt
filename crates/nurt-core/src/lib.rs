@@ -64,7 +64,9 @@ pub use frontend::{Compiled, Corrected, Frontend, UnavailableFrontend};
 pub use language::LanguageFrontend;
 pub use nurt_catalog::CatalogQuery;
 pub use nurt_plan::CheckSummary;
-pub use nurt_proc::{Supervision, SupervisorCommand, terminal};
+pub use nurt_proc::{
+    Replacement, Supervision, SupervisorCommand, allow_replacement, take_replacement, terminal,
+};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
