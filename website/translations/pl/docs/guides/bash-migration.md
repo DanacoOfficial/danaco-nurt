@@ -44,6 +44,21 @@ Program, dla którego Nurt nie ma polecenia, nie wymaga ani `run`, ani listy. Wi
 
 Kolejność pierwszeństwa to przedrostek `^`, polecenie Nurt, nawyk, który tłumaczy tabela, program w `PATH`. Dlatego `find /a -name x` jest tłumaczone na polecenie `find`, a `^find /a -name x` to `run ["find", "/a", "-name", "x"]`. Program, którego nie ma w `PATH`, nie jest uruchamiany: wiersz otrzymuje zwykłą korektę nazwy.
 
+Tabela zna następujące programy i uruchamia je tak, jak zapisano (`B62`), więc nie potrzebują one ani `PATH`, ani katalogu roboczego w skrypcie tłumaczonym przez `nurt migrate`: `tee`, `cut`, `tr`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `watch`, `yes`, `nl`, `column`, `paste`, `join`, `comm`, `split`, `fold`, `rev`, `shuf`, `tac`, `base64`, `xxd`, `od`, `hexdump`, `bc`, `expr`, `realpath`, `readlink`, `mktemp`, `install`, `truncate`, `sync`, `flock`, `envsubst`, `getent`, `id`, `groups`, `who`, `w`, `last`, `free`, `vmstat`, `lscpu`, `lsblk`, `findmnt`, `dmesg`, `nc`, `traceroute`, `7z`, `rg`, `fd`, `fzf`, `host`, `make`, `cmake`, `npm`, `npx`, `pnpm`, `yarn`, `node`, `python`, `python3`, `pip`, `pip3`, `cargo`, `go`, `dotnet`, `java`, `mvn`, `gradle`, `docker`, `kubectl` i `gh`. Każda flaga jest przekazywana programowi. Program z tej listy po potoku nie ma tłumaczenia, ponieważ rekordy poprzedniego etapu nie są jego wejściem. Polecenia `git`, dla których Nurt nie ma polecenia, są uruchamiane jako `run ["git", …]` w repozytorium.
+
+Dla niektórych programów Nurt ma polecenie, a tabela tłumaczy ich zwykłe flagi (`B63`):
+
+| Bash | Nurt |
+|---|---|
+| `ping -c N HOST` | `network.ping "HOST" count: N` |
+| `dig HOST`, `nslookup HOST` | `network.resolve "HOST"` |
+| `journalctl -u UNIT -n N` | `logs unit: "UNIT" limit: N` |
+| `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` daje `decompress`; `xz` i `bzip2` usuwają źródło, jeśli nie podano `-k` |
+
+Postać z większą liczbą operandów lub inną flagą, niż ma tłumaczenie (`dig +short A HOST`, `ping -W 2 HOST`), jest uruchamiana jako program, gdy system go ma (`B61`).
+
+`A | xargs CMD` staje się uruchomieniem po rekordach `A`. `-n N` to `batch: N`, a `-P M` to `parallel: M` polecenia `run`: `find "/srv/app" glob: "**/*.go" |> run ["gofmt", "-w"] cwd: "/srv/app" batch: 20 parallel: 2` odpowiada `find /srv/app -name '*.go' | xargs -n 20 -P 2 gofmt -w` (katalog programu jest jego `cwd`). Bez `-n` `run` uruchamia jeden proces na rekord, co raport podaje jako założenie (`xargs_one_process_per_entry`).
+
 ## Podwyższanie uprawnień {#privilege-elevation}
 
 `sudo CMD`, `doas CMD` i `run0 CMD` stają się tłumaczeniem `CMD` z parametrem wywołania `privilege: elevated`, a `sudo -u NAME CMD` (także `--user NAME`, `--user=NAME`) staje się tłumaczeniem `CMD` z `as_user: "NAME"`. Opcje `-n`, `-H`, `-E`, `-k`, `-b` i `--` są pomijane. `sudo systemctl restart nginx` staje się `services name: "nginx" |> restart` z `privilege: elevated`; `sudo PROGRAM ARGS`, gdzie `PROGRAM` nie ma odpowiednika, staje się `run ["PROGRAM", ARGS...] cwd: "..."` z `privilege: elevated`. `sudo -i`, `sudo -s`, `su` i `su -` otwierają sesję z podwyższonymi uprawnieniami, która nie jest poleceniem: kończą się błędem `E_AMBIGUOUS` i następnym krokiem podającym polecenie z `privilege: elevated`. Grupa (`sudo -g`) i inne opcje bez odpowiednika są zgłaszane wraz z opcją. Poprawka `run ["sudo", ...]` zapisanego w Nurt jest zastępowana tym samym `run` bez `sudo` i z `privilege: elevated`.

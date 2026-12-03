@@ -44,6 +44,21 @@ A program that Nurt has no command for needs neither `run` nor a list. A line th
 
 The order of precedence is the prefix `^`, a command of Nurt, a habit that the table translates, a program in `PATH`. `find /a -name x` is therefore translated to the command `find`, and `^find /a -name x` is `run ["find", "/a", "-name", "x"]`. A program that is not in `PATH` is not run: the line gets the usual correction of a name.
 
+The table knows the following programs and runs them as written (`B62`), so that they need neither `PATH` nor a working directory in a script that `nurt migrate` translates: `tee`, `cut`, `tr`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `watch`, `yes`, `nl`, `column`, `paste`, `join`, `comm`, `split`, `fold`, `rev`, `shuf`, `tac`, `base64`, `xxd`, `od`, `hexdump`, `bc`, `expr`, `realpath`, `readlink`, `mktemp`, `install`, `truncate`, `sync`, `flock`, `envsubst`, `getent`, `id`, `groups`, `who`, `w`, `last`, `free`, `vmstat`, `lscpu`, `lsblk`, `findmnt`, `dmesg`, `nc`, `traceroute`, `7z`, `rg`, `fd`, `fzf`, `host`, `make`, `cmake`, `npm`, `npx`, `pnpm`, `yarn`, `node`, `python`, `python3`, `pip`, `pip3`, `cargo`, `go`, `dotnet`, `java`, `mvn`, `gradle`, `docker`, `kubectl` and `gh`. Every flag is passed to the program. A program of this list after a pipe has no translation, because the records of the previous stage are not its input. `git` commands that have no command of Nurt run as `run ["git", …]` in the repository.
+
+For some programs Nurt has a command, and the table translates their usual flags (`B63`):
+
+| Bash | Nurt |
+|---|---|
+| `ping -c N HOST` | `network.ping "HOST" count: N` |
+| `dig HOST`, `nslookup HOST` | `network.resolve "HOST"` |
+| `journalctl -u UNIT -n N` | `logs unit: "UNIT" limit: N` |
+| `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` gives `decompress`; `xz` and `bzip2` remove the source unless `-k` is given |
+
+A form with more operands or another flag than the translation has (`dig +short A HOST`, `ping -W 2 HOST`) runs as the program when the system has it (`B61`).
+
+`A | xargs CMD` becomes a run over the records of `A`. `-n N` is `batch: N` and `-P M` is `parallel: M` of `run`: `find "/srv/app" glob: "**/*.go" |> run ["gofmt", "-w"] cwd: "/srv/app" batch: 20 parallel: 2` is `find /srv/app -name '*.go' | xargs -n 20 -P 2 gofmt -w` (the directory of the program is its `cwd`). Without `-n`, `run` starts one process per record, which the report states as an assumption (`xargs_one_process_per_entry`).
+
 ## Privilege elevation
 
 `sudo CMD`, `doas CMD` and `run0 CMD` become the translation of `CMD` with the call parameter `privilege: elevated`, and `sudo -u NAME CMD` (also `--user NAME`, `--user=NAME`) becomes the translation of `CMD` with `as_user: "NAME"`. The options `-n`, `-H`, `-E`, `-k`, `-b` and `--` are dropped. `sudo systemctl restart nginx` becomes `services name: "nginx" |> restart` with `privilege: elevated`; `sudo PROGRAM ARGS` where `PROGRAM` has no counterpart becomes `run ["PROGRAM", ARGS...] cwd: "..."` with `privilege: elevated`. `sudo -i`, `sudo -s`, `su` and `su -` open an elevated session, which is not a command: they end with `E_AMBIGUOUS` and a next step that gives the command with `privilege: elevated`. A group (`sudo -g`) and other options without a counterpart are reported with the option. The correction `run ["sudo", ...]` written in Nurt is replaced by the same `run` without `sudo` and with `privilege: elevated`.

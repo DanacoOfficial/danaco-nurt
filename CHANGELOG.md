@@ -39,6 +39,20 @@ their own version numbers, described in the specification.
   external program, not translated`. The error stays when the program is not
   in `PATH`, when the command is a stage after `|`, and for an unquoted
   pattern.
+- The bash table knows 81 more programs. 74 of them run as written, without a
+  shell and without a working directory of their own (`B62`): `tee`, `cut`,
+  `tr`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
+  `npx`, `pnpm`, `yarn`, `node`, `python`, `pip`, `cargo`, `go`, `dotnet`,
+  `java`, `mvn`, `gradle`, `docker`, `kubectl`, `gh`, the text, system and
+  network utilities of the list in `docs/guides/bash-migration.md`; `nurt
+  migrate` translates them without a lookup in `PATH`. `ping -c`, `dig`,
+  `nslookup`, `journalctl -u -n`, and the compression programs `zstd`, `xz`
+  and `bzip2` are replaced by `network.ping`, `network.resolve`, `logs`,
+  `compress` and `decompress` (`B63`); a form that the translation does not
+  have runs as the program when the system has it (`B61`).
+- `xargs -n N -P M CMD` after a command that lists files becomes
+  `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
+  assumption that `run` starts one process per record.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
