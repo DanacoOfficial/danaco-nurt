@@ -31,6 +31,7 @@
 //! without one; a program that only reads runs without a journal.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
@@ -62,7 +63,7 @@ use nurt_contracts::stage::{
     CancelReason, CancelToken, EventSink, ExecCtx, ExecStep, Extensions, Limits, StageImpl,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
-use nurt_exec::{ExecEnv, Executor, OperationOutcome, Outcome, ResultData};
+use nurt_exec::{ExecEnv, Executor, OperationOutcome, Outcome, ResultData, TraceEntry};
 use nurt_lspclient::provider::LspProvider;
 use nurt_plan::{CheckSummary, Plan, PlanOptions};
 use nurt_report::assemble::{ReportBuilder, ReportContext, TargetChange};
@@ -94,7 +95,7 @@ use crate::state::{StateArea, StateDir, write_atomic};
 use crate::system::{SystemClock, SystemHost};
 use nurt_contracts::continuation::{
     Continuation, ContinuationRequest, ContinuationSink, ContinuationSource, ContinuationUnit,
-    CutLine, MoreRead, ResumeOverride, ResumeRunner, ResumedPart,
+    CutLine, EvalRunner, MoreRead, ResumeOverride, ResumeRunner, ResumedPart,
 };
 
 /// Report kind of a request that fails the envelope rules before any program
@@ -1346,6 +1347,7 @@ impl Engine {
             let report = failure(&reports, &kind, Some(&compiled), error);
             return self.finish(report, &prepared, None, started);
         }
+        let trace_source = program_text.clone();
         let program = ProgramRef::of(&compiled.bound.program, program_text);
         let sink = Arc::new(ContinuationSink::new());
         let report = cancel
@@ -1361,6 +1363,7 @@ impl Engine {
                     cancel,
                     events,
                     started,
+                    text: trace_source.as_deref(),
                 };
                 self.run_program(run)
             })
@@ -1383,6 +1386,60 @@ impl Engine {
             Some(&sink),
             &pipelines,
         )
+    }
+
+    /// Runs the text given to `eval` as a program that only reads and
+    /// returns its records.
+    ///
+    /// The text goes through the same front end, binder, planner and
+    /// executor as a program of a request, so it has the same checks and
+    /// limits. A program that changes the world is refused, since `eval`
+    /// is a source that reads; so is a program that calls `eval`, which
+    /// would let a text build the next text without end.
+    fn eval_program(&self, program: &str, base: Option<&str>) -> Result<Vec<Record>, Error> {
+        let nested = EVAL_DEPTH.with(Cell::get);
+        if nested > 0 {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                "`eval` does not run a program that calls `eval`",
+            ));
+        }
+        let options = RequestOptions {
+            base: base.map(str::to_owned),
+            ..RequestOptions::default()
+        };
+        let request = Request::program(program).with_options(options);
+        let prepared = self.prepare(&request)?;
+        let compiled = self.compile(program, None, &prepared)?;
+        let reports = self.report_context(prepared.config.config());
+        let kind = ProgramKind::of(&compiled.bound);
+        if kind.changing {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                "`eval` runs a program that only reads; a program that changes the world is run by its own call",
+            ));
+        }
+        let sink = Arc::new(ContinuationSink::new());
+        let cancel = CancelToken::new();
+        EVAL_DEPTH.with(|depth| depth.set(depth.get() + 1));
+        let outcome = self.run_program(Run {
+            sink: Arc::clone(&sink),
+            resume: None,
+            compiled: &compiled,
+            prepared: &prepared,
+            kind: &kind,
+            reports: &reports,
+            cancel: &cancel,
+            events: None,
+            started: self.inner.clock.monotonic(),
+            text: Some(program),
+        });
+        EVAL_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
+        let (report, _) = outcome?;
+        if let Some(error) = report.error {
+            return Err(error);
+        }
+        Ok(report.records.map(|page| page.rows).unwrap_or_default())
     }
 
     /// Runs `program` of a continuation from the cursor of `resume` and
@@ -1418,6 +1475,7 @@ impl Engine {
             cancel: &cancel,
             events: None,
             started: self.inner.clock.monotonic(),
+            text: None,
         })?;
         if let Some(error) = report.error {
             return Err(error);
@@ -1468,6 +1526,7 @@ impl Engine {
             cancel,
             events,
             started,
+            text,
         } = run;
         let clock = &self.inner.clock;
         let planning = clock.monotonic();
@@ -1481,6 +1540,7 @@ impl Engine {
             .with_extension(sink)
             .with_extension(Arc::clone(&self.inner.continuations))
             .with_extension::<dyn ResumeRunner>(Arc::new(EngineRunner(self.clone())))
+            .with_extension::<dyn EvalRunner>(Arc::new(EngineRunner(self.clone())))
             .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))))
             .with_extension(Arc::new(self.recipe_locations(prepared)))
             .with_extension::<dyn Frontend>(Arc::clone(&self.inner.frontend));
@@ -1500,7 +1560,11 @@ impl Engine {
                 Some(millis(planned.saturating_sub(planning)) + timing.plan_ms.unwrap_or(0));
             timing
         });
-        report_of(reports, kind, compiled, outcome, timing)
+        let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing, text)?;
+        report
+            .notable
+            .extend(crate::shell_notice::notices(&compiled.bound));
+        Ok((report, stages))
     }
 
     /// Binds the values given for the parameters of the script to its
@@ -1978,10 +2042,11 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
+        let source = self.resolve_imports(text, variant, prepared)?;
         match self
             .inner
             .frontend
-            .compile(text, variant, &request_config(prepared))
+            .compile(&source, variant, &request_config(prepared))
         {
             Ok(compiled) => Ok(compiled),
             Err(mut error) => {
@@ -1992,6 +2057,54 @@ impl Engine {
                 Err(error)
             }
         }
+    }
+
+    /// The text of a program with every `import` statement replaced by the
+    /// functions of its file; the text itself when it imports nothing or does
+    /// not parse, so that the syntax error is reported by the compilation.
+    fn resolve_imports<'t>(
+        &self,
+        text: &'t str,
+        variant: Option<SyntaxVariant>,
+        prepared: &Prepared,
+    ) -> Result<Cow<'t, str>, Error> {
+        if !text.contains("import") {
+            return Ok(Cow::Borrowed(text));
+        }
+        let config = request_config(prepared);
+        let Ok(document) = self.inner.frontend.parse(text, variant, &config) else {
+            return Ok(Cow::Borrowed(text));
+        };
+        let imports = document
+            .program
+            .statements
+            .iter()
+            .any(|statement| matches!(statement, nurt_contracts::ast::Statement::Import(_)));
+        if !imports {
+            return Ok(Cow::Borrowed(text));
+        }
+        let fs = self
+            .inner
+            .fs
+            .as_deref()
+            .ok_or_else(|| unavailable("file system"))?;
+        let importer = crate::imports::Importer {
+            frontend: self.inner.frontend.as_ref(),
+            fs,
+            home: &self.inner.host.info().home,
+            config: &config,
+            variant,
+        };
+        let expanded = importer.expand(
+            document,
+            config.scope.base.as_deref(),
+            &mut crate::imports::Loading::default(),
+        )?;
+        let printed = self
+            .inner
+            .frontend
+            .print(&expanded, variant.unwrap_or(config.syntax.variant))?;
+        Ok(Cow::Owned(printed))
     }
 
     pub(crate) fn bind(
@@ -2250,6 +2363,7 @@ fn effective_options(
         script: Some(options.script()),
         privilege: Some(options.privilege.unwrap_or(config.privilege.default)),
         as_user: options.as_user.clone(),
+        trace: Some(options.trace()),
     }
 }
 
@@ -2354,6 +2468,11 @@ fn collect_pipelines<'b>(
             BoundStatement::Repeat(_) => "repeat",
             BoundStatement::While(_) => "while",
             BoundStatement::Steps(_) => "steps",
+            BoundStatement::Chain(_) => "chain",
+            BoundStatement::Try(_) => "try",
+            BoundStatement::With(_) => "with",
+            BoundStatement::OnExit(_) => "on_exit",
+            BoundStatement::OnSignal(_) => "on_signal",
             _ => continue,
         };
         if construct.is_none() {
@@ -2383,6 +2502,18 @@ fn statements_change(statements: &[BoundStatement]) -> bool {
         BoundStatement::While(construct) => statements_change(&construct.body),
         BoundStatement::Steps(construct) => statements_change(&construct.body),
         BoundStatement::Define(construct) => statements_change(&construct.body),
+        BoundStatement::Chain(construct) => statements_change(&construct.items),
+        BoundStatement::With(construct) => statements_change(&construct.body),
+        BoundStatement::OnExit(construct) => statements_change(&construct.body),
+        BoundStatement::OnSignal(construct) => statements_change(&construct.body),
+        BoundStatement::Try(construct) => {
+            statements_change(&construct.body)
+                || construct
+                    .on_error
+                    .as_ref()
+                    .is_some_and(|handler| statements_change(&handler.body))
+                || construct.finally.as_deref().is_some_and(statements_change)
+        }
         _ => false,
     })
 }
@@ -2462,6 +2593,19 @@ pub(crate) fn nested_pipelines<'b>(
             BoundStatement::While(construct) => nested_pipelines(&construct.body, found),
             BoundStatement::Steps(construct) => nested_pipelines(&construct.body, found),
             BoundStatement::Define(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::Chain(construct) => nested_pipelines(&construct.items, found),
+            BoundStatement::With(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::OnExit(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::OnSignal(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::Try(construct) => {
+                nested_pipelines(&construct.body, found);
+                if let Some(handler) = &construct.on_error {
+                    nested_pipelines(&handler.body, found);
+                }
+                if let Some(body) = &construct.finally {
+                    nested_pipelines(body, found);
+                }
+            }
             _ => {}
         }
     }
@@ -2478,6 +2622,8 @@ struct Run<'a> {
     cancel: &'a CancelToken,
     events: Option<Arc<dyn EventSink>>,
     started: Duration,
+    /// The text the positions of the program refer to, for the trace.
+    text: Option<&'a str>,
 }
 
 fn millis(duration: Duration) -> u64 {
@@ -2640,11 +2786,14 @@ fn report_of(
     compiled: &Compiled,
     outcome: Outcome,
     timing: Option<Timing>,
+    text: Option<&str>,
 ) -> Result<(Report, Vec<Report>), Error> {
     let Outcome {
         status,
         error,
         operations,
+        exit,
+        trace,
         ..
     } = outcome;
     let mut pipelines = Vec::new();
@@ -2695,6 +2844,12 @@ fn report_of(
     if let Some(error) = error {
         builder = builder.error(error);
     }
+    if let Some(code) = exit {
+        builder = builder.exit(code);
+    }
+    if !trace.is_empty() {
+        builder = builder.trace(trace_lines(&trace, text));
+    }
     if let Some(timing) = timing {
         builder = builder.timing(timing);
     }
@@ -2705,6 +2860,28 @@ fn report_of(
         )
     })?;
     Ok((report, pipelines))
+}
+
+/// The lines of the trace of an execution: `+` once more for every enclosing
+/// block, the line of the statement and, for the start of a statement, its
+/// first line as written, for a decision the note of the executor.
+fn trace_lines(entries: &[TraceEntry], text: Option<&str>) -> Vec<String> {
+    let source: Vec<&str> = text.map(|text| text.lines().collect()).unwrap_or_default();
+    entries
+        .iter()
+        .map(|entry| {
+            let marks = "+".repeat(entry.depth as usize + 1);
+            let shown = match &entry.note {
+                Some(note) => note.clone(),
+                None => source
+                    .get((entry.line as usize).saturating_sub(1))
+                    .map_or_else(String::new, |line| line.trim().to_owned()),
+            };
+            format!("{marks} L{}  {shown}", entry.line)
+                .trim_end()
+                .to_owned()
+        })
+        .collect()
 }
 
 /// Adds to the report of a script with several pipelines what belongs to the
@@ -3161,6 +3338,17 @@ impl ResumeRunner for EngineRunner {
     fn resume(&self, program: &str, resume: ResumeOverride) -> Result<ResumedPart, Error> {
         self.0.resume_part(program, resume)
     }
+}
+
+impl EvalRunner for EngineRunner {
+    fn eval(&self, program: &str, base: Option<&str>) -> Result<Vec<Record>, Error> {
+        self.0.eval_program(program, base)
+    }
+}
+
+thread_local! {
+    /// Number of `eval` calls that run on this thread, one inside the other.
+    static EVAL_DEPTH: Cell<u32> = const { Cell::new(0) };
 }
 
 fn has_items(report: &Report) -> bool {

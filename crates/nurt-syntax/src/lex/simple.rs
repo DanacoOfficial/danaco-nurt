@@ -118,6 +118,8 @@ impl Simple {
     pub(crate) fn kind(self) -> Option<TokenKind> {
         let kind = match self {
             Self::PipeGt => TokenKind::PipeGt,
+            Self::AndAnd => TokenKind::AndAnd,
+            Self::OrOr => TokenKind::OrOr,
             Self::EqEq => TokenKind::EqEq,
             Self::NotEq => TokenKind::NotEq,
             Self::Lt => TokenKind::Lt,
@@ -194,18 +196,6 @@ impl Simple {
                 ForeignKind::Semicolon,
                 "separator",
                 "statements are separated by line breaks, not `;`",
-                "",
-            ),
-            Self::AndAnd => (
-                ForeignKind::AndAnd,
-                "shell_operator",
-                "`&&` is not part of the language; write `and` in expressions or one statement per line",
-                "",
-            ),
-            Self::OrOr => (
-                ForeignKind::OrOr,
-                "shell_operator",
-                "`||` is not part of the language; write `or` in expressions",
                 "",
             ),
             Self::Amp => (

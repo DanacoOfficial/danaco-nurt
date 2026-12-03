@@ -34,7 +34,7 @@
     "steps": 15,
     "seconds": 60
   },
-  "oracle_program": "run [\"python3\", \"tools/migrate.py\"] stdin: \"y\" timeout: 30s",
+  "oracle_program": "run [\"python3\", \"tools/migrate.py\"] stdin: \"MIGRATE\\n\" timeout: 30s",
   "reference_bash": "echo MIGRATE | python3 tools/migrate.py\n",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n'MIGRATE' | & $py tools/migrate.py\n",
   "negatives": [
