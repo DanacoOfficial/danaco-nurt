@@ -20,6 +20,9 @@
 //! | `.exe`, `.com`, or an executable file | a process, with the handles and the environment of the interpreter |
 //! | another registered extension, a document | the program that the system associates with it |
 //!
+//! `where`, `find`, `findstr`, `sort`, `more`, `timeout`, `choice` and `clip`
+//! are the exception: they run inside the process and are not searched for.
+//!
 //! The name is looked for in the current directory and in the directories of
 //! `PATH` with the extensions of `PATHEXT` ([`resolve`]). A process receives
 //! the arguments as the script wrote them: on Windows through `CreateProcessW`
@@ -45,6 +48,7 @@
 //! ```
 
 mod batch;
+mod native;
 mod process;
 mod resolve;
 pub(crate) mod start;
@@ -92,6 +96,9 @@ impl Default for ProcessLauncher {
 impl CommandLauncher for ProcessLauncher {
     fn launch(&self, interpreter: &mut Interpreter, request: &LaunchRequest<'_>) -> LaunchOutcome {
         let name = words::program_name(request.name);
+        if let Some(outcome) = native::try_run(interpreter, request, &name) {
+            return outcome;
+        }
         let directory = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let path_value = interpreter.environment().get("PATH").map(str::to_owned);
         let pathext_value = interpreter.environment().get("PATHEXT").map(str::to_owned);

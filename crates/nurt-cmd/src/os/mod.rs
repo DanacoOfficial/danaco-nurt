@@ -37,12 +37,15 @@
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub(crate) mod clipboard;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
 mod win32;
 #[cfg(windows)]
 mod win32_process;
+#[cfg(windows)]
+mod win32_system;
 
 #[cfg(windows)]
 pub(crate) use win32::{full_path, short_path};
@@ -172,6 +175,157 @@ pub(crate) fn shell_open(target: &str, directory: Option<&str>) -> bool {
             command.current_dir(directory);
         }
         command.status().is_ok_and(|status| status.success())
+    }
+}
+
+/// The label and the serial number of a volume.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct VolumeInfo {
+    /// The label of the volume; empty when the volume has none.
+    pub(crate) label: String,
+    /// The serial number of the volume.
+    pub(crate) serial: u32,
+}
+
+/// The version that a system without Windows reports: Windows 11 24H2.
+#[cfg(not(windows))]
+const EMULATED_VERSION: (u32, u32, u32) = (10, 0, 26100);
+
+/// Writes `bytes` to the standard output when it is a terminal; returns
+/// whether the terminal received them.
+#[cfg(not(windows))]
+fn write_to_terminal(bytes: &[u8]) -> bool {
+    use std::io::{IsTerminal, Write};
+    let mut stdout = std::io::stdout();
+    stdout.is_terminal() && stdout.write_all(bytes).is_ok() && stdout.flush().is_ok()
+}
+
+/// Sets the title of the console window.
+pub(crate) fn set_console_title(title: &str) -> bool {
+    #[cfg(windows)]
+    {
+        win32_system::set_console_title(title)
+    }
+    #[cfg(not(windows))]
+    {
+        let clean: String = title.chars().filter(|c| !c.is_control()).collect();
+        write_to_terminal(format!("\u{1b}]0;{clean}\u{7}").as_bytes())
+    }
+}
+
+/// Sets the colours of the console: the low four bits of `attributes` are
+/// the foreground and the next four the background, in the encoding of the
+/// `color` command.
+pub(crate) fn set_console_colors(attributes: u8) -> bool {
+    #[cfg(windows)]
+    {
+        win32_system::set_console_colors(attributes)
+    }
+    #[cfg(not(windows))]
+    {
+        let ansi = |bits: u8, base: u8, bright: u8| {
+            let index = ((bits & 1) << 2) | (bits & 2) | ((bits & 4) >> 2);
+            if bits & 8 == 0 {
+                base + index
+            } else {
+                bright + index
+            }
+        };
+        let foreground = ansi(attributes & 0x0F, 30, 90);
+        let background = ansi(attributes >> 4, 40, 100);
+        write_to_terminal(format!("\u{1b}[{foreground};{background}m").as_bytes())
+    }
+}
+
+/// Restores the colours that the console had before the first change.
+pub(crate) fn reset_console_colors() -> bool {
+    #[cfg(windows)]
+    {
+        win32_system::reset_console_colors()
+    }
+    #[cfg(not(windows))]
+    {
+        write_to_terminal(b"\x1b[0m")
+    }
+}
+
+/// Clears the console and puts the cursor in the upper left corner.
+pub(crate) fn clear_console() -> bool {
+    #[cfg(windows)]
+    {
+        win32_system::clear_console()
+    }
+    #[cfg(not(windows))]
+    {
+        write_to_terminal(b"\x1b[2J\x1b[3J\x1b[H")
+    }
+}
+
+/// Sets the code page of the console input and output. Systems other than
+/// Windows have no code page to set and accept every value.
+pub(crate) fn set_console_code_page(code_page: u16) -> bool {
+    #[cfg(windows)]
+    {
+        win32_system::set_console_code_page(code_page)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = code_page;
+        true
+    }
+}
+
+/// The label and the serial number of the volume whose root is `root`, for
+/// example `C:\`. Systems other than Windows have no answer.
+pub(crate) fn volume_info(root: &str) -> Option<VolumeInfo> {
+    #[cfg(windows)]
+    {
+        win32_system::volume_info(root)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = root;
+        None
+    }
+}
+
+/// The version of the system as major, minor and build number. Systems other
+/// than Windows report the version of Windows 11 24H2.
+pub(crate) fn windows_version() -> (u32, u32, u32) {
+    #[cfg(windows)]
+    {
+        win32_system::windows_version()
+    }
+    #[cfg(not(windows))]
+    {
+        EMULATED_VERSION
+    }
+}
+
+/// The default value of the registry key `HKEY_CLASSES_ROOT\<subkey>`.
+/// Systems other than Windows have no registry.
+pub(crate) fn registry_default(subkey: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        win32_system::registry_default(subkey)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = subkey;
+        None
+    }
+}
+
+/// The names of the keys directly under `HKEY_CLASSES_ROOT`, sorted without
+/// regard to case. Systems other than Windows have no registry.
+pub(crate) fn registry_class_names() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        win32_system::registry_class_names()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
     }
 }
 

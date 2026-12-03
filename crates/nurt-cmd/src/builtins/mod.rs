@@ -33,12 +33,19 @@
 //! leaves the ERRORLEVEL as it is) or a flow that ends a frame.
 
 mod arith;
+mod associations;
+mod clock;
+mod console;
 pub(crate) mod core;
 mod echo;
 pub(crate) mod flow;
 mod locals;
 mod set;
+mod settings;
 mod start;
+mod system;
+
+pub(crate) use system::{SystemState, version_banner};
 
 use crate::interp::{Flow, Interpreter, Io};
 
@@ -62,15 +69,30 @@ pub(crate) type Builtin = fn(&mut Interpreter, &Invocation<'_>) -> Flow;
 
 /// The internal commands, sorted by name in lower case.
 pub(crate) static BUILTINS: &[(&str, Builtin)] = &[
+    ("assoc", associations::assoc),
+    ("break", system::break_command),
     ("call", flow::call),
+    ("chcp", system::chcp),
+    ("cls", console::cls),
+    ("color", console::color),
+    ("date", clock::date),
     ("echo", echo::echo),
     ("endlocal", locals::endlocal),
     ("exit", flow::exit),
+    ("ftype", associations::ftype),
     ("goto", flow::goto),
+    ("path", settings::path),
+    ("pause", console::pause),
+    ("prompt", settings::prompt),
     ("set", set::set),
     ("setlocal", locals::setlocal),
     ("shift", flow::shift),
     ("start", start::start),
+    ("time", clock::time),
+    ("title", console::title),
+    ("ver", system::ver),
+    ("verify", system::verify),
+    ("vol", system::vol),
 ];
 
 /// The command named `word`, without regard to case. `rest` is the text that
