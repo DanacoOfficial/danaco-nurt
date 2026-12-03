@@ -24,6 +24,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `select` yields `null` for a named field that an earlier record lacks only
+  when the record is of the same kind as the one that had the field; a record of
+  another kind without the field fails with `E_UNKNOWN_FIELD`, so a commit field
+  selected from the stream of `git.show` still offers `hunks: false`.
 - `help` with `language: pl` answers guides, error codes and searches in
   Polish (the Polish guide translations, new Polish meanings and fixes of all
   error codes, Polish summaries in search results) instead of an English text
