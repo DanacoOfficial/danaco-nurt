@@ -106,6 +106,9 @@ pub(crate) fn require_with(program: &str, strict: bool) -> Option<PathBuf> {
 
 /// Runs `program` in `cwd` and waits at most `timeout`.
 ///
+/// The program runs with `LC_ALL=C`, so that its messages are the
+/// untranslated ones that the tests compare whatever the locale of the host.
+///
 /// # Errors
 ///
 /// Returns `DiffError::Timeout` after killing the process when the limit is
@@ -119,6 +122,7 @@ pub(crate) fn run<S: AsRef<OsStr>>(
     let mut child = Command::new(program)
         .args(args)
         .current_dir(cwd)
+        .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -116,7 +116,6 @@ fn specs() -> Vec<Spec> {
 
 fn fd_list(fd: &Path, root: &Path, spec: &Spec) -> Vec<String> {
     let mut args: Vec<&str> = vec![
-        "--no-config",
         "--color",
         "never",
         "--print0",
@@ -126,7 +125,14 @@ fn fd_list(fd: &Path, root: &Path, spec: &Spec) -> Vec<String> {
     ];
     args.extend(&spec.fd);
     let output = run_expect(fd, &args, root, &[0]);
-    normalize_nul_paths(&output.stdout, root).unwrap()
+    // fd ends the path of a directory with a separator, Nurt does not.
+    let mut paths: Vec<String> = normalize_nul_paths(&output.stdout, root)
+        .unwrap()
+        .into_iter()
+        .map(|path| path.trim_end_matches('/').to_owned())
+        .collect();
+    paths.sort();
+    paths
 }
 
 fn nurt_list(root: &Path, spec: &Spec) -> Vec<String> {
