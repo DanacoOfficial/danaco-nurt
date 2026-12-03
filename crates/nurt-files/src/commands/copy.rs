@@ -640,6 +640,24 @@ mod tests {
     }
 
     #[test]
+    fn a_target_that_is_a_link_to_a_protected_directory_gets_the_answer_of_the_directory() {
+        let test = TestContext::new();
+        file(&test, "/etc/hosts", b"h");
+        file(&test, "/src/a.txt", b"a");
+        test.fs()
+            .symlink(abs("/etc").as_path(), &abs("/out-link"))
+            .unwrap();
+        let outcome = |target: &str| {
+            let call = to(args(&[&abs("/src/a.txt")]), &abs(target));
+            run(&Copy, &test, &call, None)
+                .err()
+                .map(|error| (error.code(), error.problem.clone()))
+        };
+        let direct = outcome("/etc");
+        assert_eq!(outcome("/out-link"), direct);
+    }
+
+    #[test]
     fn copies_a_tree_with_links_and_merges_into_an_existing_directory() {
         let test = TestContext::new();
         file(&test, "/src/tree/a.txt", b"a");

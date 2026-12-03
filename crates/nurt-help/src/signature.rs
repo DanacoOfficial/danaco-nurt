@@ -227,7 +227,10 @@ pub fn effect_text(spec: &StageSpec) -> String {
 #[must_use]
 pub fn effect_text_in(spec: &StageSpec, language: Language) -> String {
     let polish = language == Language::Pl;
+    let noted = spec.effect == EffectKind::Read && spec.reversibility_note.is_some();
     let effect = match (spec.effect, polish) {
+        (EffectKind::Read, false) if noted => "reads by default",
+        (EffectKind::Read, true) if noted => "domyślnie tylko odczyt",
         (EffectKind::Read, false) => "reads only",
         (EffectKind::Read, true) => "tylko odczyt",
         (EffectKind::Local, false) => "changes local files",
@@ -248,7 +251,10 @@ pub fn effect_text_in(spec: &StageSpec, language: Language) -> String {
         (Reversibility::Irreversible, false) => "; irreversible",
         (Reversibility::Irreversible, true) => "; nieodwracalne",
     };
-    format!("{effect}{reversibility}")
+    match spec.reversibility_note.as_deref().filter(|_| noted) {
+        Some(note) => format!("{effect}{reversibility}; {}", note.trim()),
+        None => format!("{effect}{reversibility}"),
+    }
 }
 
 /// Joins items into lines of at most `width` characters, each line starting
@@ -430,6 +436,17 @@ summary = "Push."
     #[test]
     fn effect_text_states_reversibility() {
         assert_eq!(effect_text(&list()), "reads only");
+    }
+
+    #[test]
+    fn effect_text_of_a_reading_command_with_a_note_does_not_claim_reads_only() {
+        let mut command = list();
+        command.reversibility_note = Some("With parameters it changes the settings.".to_owned());
+        assert_eq!(
+            effect_text(&command),
+            "reads by default; With parameters it changes the settings."
+        );
+        assert!(effect_text_in(&command, Language::Pl).starts_with("domy\u{15b}lnie tylko odczyt"));
     }
 
     #[test]

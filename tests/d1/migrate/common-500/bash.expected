@@ -1,4 +1,4 @@
-translated without error: 224 of 250
+translated without error: 225 of 250
 translated	rm /tmp/build.log	remove "/tmp/build.log" on_missing: error
 translated	rm -f /var/tmp/app.pid	remove "/var/tmp/app.pid"
 translated	rm -rf /srv/app/build	remove "/srv/app/build"
@@ -62,7 +62,7 @@ translated	head -n 20 /srv/app/data.csv	read "/srv/app/data.csv" lines: ..20
 translated	head -5 /etc/passwd	read "/etc/passwd" lines: ..5
 translated	tail /var/log/syslog	read "/var/log/syslog" last: 10
 translated	tail -n 100 /var/log/nginx/access.log	read "/var/log/nginx/access.log" last: 100
-failed	tail -f /var/log/app.log	E_UNCORRECTABLE: flag `-f` of `tail` has no equivalent; parameters of `read`: path, lines, last, around, context, symbol, section, cell, targets, key, depth, view, pages, mode, encoding, decompress, unchanged_since, since, known, line_numbers, max_line (flag_without_equivalent)
+failed	tail -f /var/log/app.log	E_UNCORRECTABLE: Nurt 0.1.5 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run ["tail", "-f", "<absolute path>"] background: true` and read it with `jobs` (tail_follow)
 translated	tail -n 50 /srv/app/logs/error.log	read "/srv/app/logs/error.log" last: 50
 translated	head -n 1 /srv/app/data.csv	read "/srv/app/data.csv" lines: ..1
 failed	tail -n +2 /srv/app/data.csv	E_UNCORRECTABLE: `+2` is not a non-negative integer (invalid_number)
@@ -73,16 +73,16 @@ failed	wc -w /home/dev/essay.txt	E_UNCORRECTABLE: flag `-w` of `wc` has no equiv
 translated	wc -c /srv/app/blob.bin	info "/srv/app/blob.bin" |> select size
 translated	cat /var/log/syslog | wc -l	lines "/var/log/syslog" |> count
 translated	ls /srv/app	list "/srv/app" hidden: false
-translated	ls -l /srv/app	list "/srv/app" hidden: false
-translated	ls -la /home/dev	list "/home/dev"
-translated	ls -lh /var/log	list "/var/log" hidden: false
+translated	ls -l /srv/app	list "/srv/app" hidden: false |> select [mode, owner, group, size, modified, name]
+translated	ls -la /home/dev	list "/home/dev" |> select [mode, owner, group, size, modified, name]
+translated	ls -lh /var/log	list "/var/log" hidden: false |> select [mode, owner, group, size, modified, name]
 translated	ls -a /etc	list "/etc"
-translated	ls -lt /srv/app/logs	list "/srv/app/logs" sort: modified order: desc hidden: false
+translated	ls -lt /srv/app/logs	list "/srv/app/logs" sort: modified order: desc hidden: false |> select [mode, owner, group, size, modified, name]
 translated	ls -R /srv/app/src	find "/srv/app/src" type: any hidden: false
 translated	ls /srv/app/*.log	find "/srv/app" glob: "*.log" depth: 1 hidden: false
-translated	ls -lS /data/export	list "/data/export" sort: size order: desc hidden: false
-translated	ls -ltr /var/log	list "/var/log" sort: modified order: asc hidden: false
-translated	ls -alh /tmp	list "/tmp"
+translated	ls -lS /data/export	list "/data/export" sort: size order: desc hidden: false |> select [mode, owner, group, size, modified, name]
+translated	ls -ltr /var/log	list "/var/log" sort: modified order: asc hidden: false |> select [mode, owner, group, size, modified, name]
+translated	ls -alh /tmp	list "/tmp" |> select [mode, owner, group, size, modified, name]
 translated	ls /etc/nginx/sites-enabled	list "/etc/nginx/sites-enabled" hidden: false
 translated	find /srv/app -name "*.log"	find "/srv/app" glob: "**/*.log" type: any
 translated	find /srv/app -name '*.go'	find "/srv/app" glob: "**/*.go" type: any
@@ -157,7 +157,7 @@ translated	NOW=$(date)	let now = evaluate now()
 translated	sudo systemctl restart nginx	services name: "nginx" |> restart privilege: elevated
 translated	sudo rm -rf /var/cache/app	remove "/var/cache/app" privilege: elevated
 failed	tar -czf /backup/app.tgz /srv/app &	E_UNCORRECTABLE: only a program run with `run` can run in the background (background_change)
-failed	export NODE_ENV=production	E_UNCORRECTABLE: environment variables apply only to a program run in the same line: `VAR=x program` or `export VAR=x; program` (environment_without_program)
+translated	export NODE_ENV=production	session env: {"NODE_ENV": "production"}
 translated	curl https://example.com	http.request "https://example.com" follow_redirects: false
 failed	curl -O https://example.com/file.tar.gz	E_PATH_RELATIVE: relative path `file.tar.gz` without the call parameter `base`; write an absolute path or set `base` (relative_path)
 translated	curl -s https://api.example.com/status	http.request "https://api.example.com/status" follow_redirects: false

@@ -605,6 +605,115 @@ fn grep_patterns_and_operands_follow_the_dialect() {
 }
 
 #[test]
+fn export_alone_sets_the_environment_of_the_session() {
+    assert_reactions(&[
+        ("export FOO=bar", "session env: {\"FOO\": \"bar\"}"),
+        (
+            "export A=1 B=two",
+            "session env: {\"A\": \"1\", \"B\": \"two\"}",
+        ),
+    ]);
+}
+
+#[test]
+fn double_dash_ends_the_options_of_file_commands() {
+    assert_reactions(&[
+        ("rm -- /srv/a", "remove \"/srv/a\" on_missing: error"),
+        ("rm -f -- /srv/-a", "remove \"/srv/-a\""),
+        (
+            "mkdir -- /srv/-d",
+            "create \"/srv/-d\" type: directory parents: false",
+        ),
+        (
+            "touch -- /srv/-t",
+            "create \"/srv/-t\" type: file on_exists: touch",
+        ),
+        ("cat -- /srv/-c", "read \"/srv/-c\""),
+        (
+            "cp -- /srv/a /srv/b",
+            "copy \"/srv/a\" to: \"/srv/b\" preserve: false",
+        ),
+        ("mv -- /srv/a /srv/b", "move \"/srv/a\" to: \"/srv/b\""),
+    ]);
+}
+
+#[test]
+fn read_loops_become_each_over_lines() {
+    let text = |input: &str| {
+        translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect("a translation")
+            .text()
+    };
+    assert_eq!(
+        text("while read line; do gzip \"$line\"; done < /srv/a.txt"),
+        "each (lines \"/srv/a.txt\") as line {\n    compress @line.text keep: false\n}"
+    );
+    assert_eq!(
+        text("while IFS= read -r l; do rm -f \"$l\"; done < /srv/a.txt"),
+        "each (lines \"/srv/a.txt\") as l {\n    remove @l.text\n}"
+    );
+    assert_eq!(
+        text("cat /srv/a.txt | while read x; do rm -f \"$x\"; done"),
+        "each (lines \"/srv/a.txt\") as x {\n    remove @x.text\n}"
+    );
+    for input in [
+        "while read line; do gzip \"$line\"; done",
+        "ps aux | while read x; do gzip \"$x\"; done",
+    ] {
+        let error = translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect_err("no translation");
+        assert!(
+            error.message.contains("each (lines"),
+            "{input}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn a_substitution_inside_text_names_the_let_form() {
+    assert_reactions(&[("echo \"version: $(cat /srv/VERSION)\"", "E_UNCORRECTABLE")]);
+    let error = translate_with("echo \"version: $(cat /srv/VERSION)\"", &SCRIPT)
+        .expect("a bash habit")
+        .expect_err("no translation");
+    assert!(error.message.contains("let name"), "{}", error.message);
+}
+
+#[test]
+fn following_a_file_names_the_job_form() {
+    for input in [
+        "tail -f /srv/a.log",
+        "tail -n 5 -F /srv/a.log",
+        "tail --follow /srv/a.log",
+    ] {
+        let error = translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect_err("no translation");
+        assert!(
+            error.message.contains("background: true") && error.message.contains("jobs"),
+            "{input}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn grep_after_curl_filters_the_page() {
+    assert_reactions(&[
+        (
+            "curl https://example.com/a | grep foo",
+            "http.request \"https://example.com/a\" follow_redirects: false find: /foo/ find_context: 0",
+        ),
+        (
+            "curl -s https://example.com/a | grep -i foo",
+            "http.request \"https://example.com/a\" follow_redirects: false find: /foo/i find_context: 0",
+        ),
+    ]);
+}
+
+#[test]
 fn shell_constructs_without_an_equivalent_are_uncorrectable() {
     assert_reactions(&[
         ("export FOO && make", "E_UNCORRECTABLE"),
