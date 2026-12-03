@@ -74,6 +74,43 @@ The corrections translate single cmdlets. The constructs of a script are written
 | `break`, `continue` | `break`, `continue` inside a loop |
 | `A; B; C` with changes that must stand or fall together | `steps { A  B  C }` |
 
+## Variables and expressions
+
+`$name = value` is `let name = evaluate value`, and a later `$name` is `@name`. The expression on the right side is translated by the precedence of PowerShell, which is not the order of writing: `$i = $i + 1` is `let i = evaluate @i + 1` and `$x = 1 + 2 * 3` keeps the product first.
+
+| PowerShell | Nurt |
+|---|---|
+| `+ - * /`, `%` | `+ - * /`, `mod(a, b)` |
+| `-eq -ne -lt -le -gt -ge`, `-and -or` | `== != < <= > >=`, `and or` |
+| `-band -bor -bxor -shl -shr` | `bit_and bit_or bit_xor shift_left shift_right` |
+| `-match 're'`, `-notmatch` | `~ /re/i`, `!~ /re/i` (PowerShell ignores case) |
+| `-contains`, `-in` | `in` (the list is on the right) |
+| `"$dir/app"` | `"{@dir}/app"` |
+| `'{0}/{1}' -f $a, $b` | `"{@a}/{@b}"`; other placeholders stay a call of `format` |
+| `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
+| `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
+| `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
+| `.Substring(a, b)`, `.Replace(a, b)`, `.IndexOf(x)` | `substring(@s, a, b)`, `replace_text(@s, a, b)`, `index_of(@s, x)` |
+| `.StartsWith(x)`, `.EndsWith(x)`, `.Contains(x)` | `starts_with(@s, x)`, `ends_with(@s, x)`, `contains(@s, x)` |
+| `.PadLeft(w, c)`, `.PadRight(w, c)`, `.Split(c)`, `.ToString()` | `pad_left(@s, w, c)`, `pad_right(@s, w, c)`, `split(@s, c)`, `to_text(@s)` |
+| `[math]::Pow`, `Abs`, `Min`, `Max`, `Round` | `pow`, `abs`, `min`, `max`, `round` |
+| `[string]::Join(sep, list)`, `[regex]::Escape(x)` | `join(list, sep)`, `regex_escape(x)` |
+| `1..10` | `1..10` |
+
+`$env:X = 'v'` is `session env: {"X": "v"}`: the session keeps the variable, and every later `run` of the session gets it. `$env:X = $null` and `Remove-Item Env:X` give `null` and remove it. Persistent variables of the account or of the machine (`setx`, `[Environment]::SetEnvironmentVariable`) are not translated; on Windows they are written with `write "registry:/HKCU/Environment/X"`.
+
+In an expression `$env:X` is `env("X")`, `$env:COMPUTERNAME` and `[Environment]::MachineName` are `hostname()`, `$PID` and `[Environment]::ProcessId` are `pid()`, and `[Environment]::GetEnvironmentVariable('X')` is `env("X")`. `$LASTEXITCODE` is the name `exit_code` that a condition reads.
+
+`$_` and the variables of other scopes are not values of an expression. A `$x` that no earlier assignment defines keeps its error. A method or a type that has no function (`[math]::Sqrt`, `.TrimStart()`) is refused with the name of the member.
+
+```nurt example
+let dir = "/home/user/app"
+let log = "{@dir}/build.log"
+let i = 0
+let i = @i + 1
+let words = evaluate split("a,b,c", ",")
+```
+
 ## Script parameters
 
 A script declares its parameters with `params`; `-WhatIf` becomes `preview`, as in this example.
