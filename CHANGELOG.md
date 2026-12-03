@@ -22,6 +22,15 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
+  QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
+  thread pool, `process.nextTick`, the bindings `timers`, `process_methods` and
+  `uv`, the errors of libuv and the `ERR_*` errors of Node) and the crate
+  `nurt-nodehost` (the entry point of the `node` personality with the options
+  of the command line, `process`, `console`, timers, the exit codes of Node and
+  the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
+  the execution, the version, the exit codes and the loop.
+
 - The crate `nurt-ps` is the entry point of the `pwsh` and `powershell.exe`
   personality: `nurt_ps::run(Invocation) -> i32`. It reads the options
   `-Command`, `-File`, `-EncodedCommand`, `-NoProfile`, `-NoLogo`,
