@@ -28,7 +28,7 @@ os = ["windows"]
 name = "name"
 type = "text"
 position = 1
-summary = "Name, wildcard pattern or GUID; for the kinds of a machine, the machine."
+summary = "Name or wildcard pattern; for the kinds of a machine, the machine by name or GUID."
 
 [[command.param]]
 name = "kind"

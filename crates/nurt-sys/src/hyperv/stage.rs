@@ -239,7 +239,7 @@ fn creation(args: &BoundArgs) -> Result<Creation> {
                 }
             };
             Ok(Creation::Disk(CreateDiskRequest {
-                path: required(args, "path")?,
+                path: required(args, "path")?.replace('/', "\\"),
                 size,
                 dynamic: args.bool("dynamic")?.unwrap_or(true),
             }))
