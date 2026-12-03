@@ -411,6 +411,7 @@ klucze obejmują tylko to, czego Git nie definiuje.
 | `log.level` | `error`, `warn`, `info`, `debug`, `trace` | `warn` | poziom logów diagnostycznych |
 | `session.id` | tekst | brak | identyfikator sesji zapisywany w dzienniku |
 | `session.ttl` | czas trwania | `24h` | czas bez wywołań, po którym wygasają ustawienia sesji (na przykład limity ustawione przez `journal.limits` dla sesji) |
+| `session.prompt` | tekst | brak: znak zachęty produktu z katalogiem bazowym | format lewego znaku zachęty sesji interaktywnej; symbole zastępcze w nawiasach klamrowych: `{dir}`, `{dirname}`, `{git}`, `{code}`, `{time}`, `{user}`, `{host}`, `{jobs}`, `{sigil}`, `{shell}`, `{nl}` oraz kolory; polecenie `prompt "<format>"` w sesji lub w pliku `init.nurt` zastępuje ten klucz |
 
 ### 7.15 `[privilege]` {#715-privilege}
 
