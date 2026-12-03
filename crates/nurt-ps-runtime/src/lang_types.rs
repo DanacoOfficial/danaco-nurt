@@ -1349,7 +1349,14 @@ impl PsType for LangType {
             },
             LangKind::Exception => match value {
                 Value::Instance(instance) => {
-                    exception_is_a(instance.ps_type().full_name(), &self.name)
+                    let mut current = Some(instance.ps_type());
+                    while let Some(ty) = current {
+                        if exception_is_a(ty.full_name(), &self.name) {
+                            return true;
+                        }
+                        current = ty.base_type();
+                    }
+                    false
                 }
                 _ => false,
             },
@@ -1795,7 +1802,21 @@ impl PsType for LangType {
                     }
                     Ok(Some(Value::Hashtable(copy)))
                 }
-                ("getenumerator", 0) => Ok(Some(target.clone())),
+                ("getenumerator", 0) => {
+                    let entries: Vec<Value> = table
+                        .entries()
+                        .into_iter()
+                        .map(|(key, value)| {
+                            let entry = crate::psobject::PsObject::custom();
+                            entry.insert_type_name("System.Collections.DictionaryEntry");
+                            entry.set_note("Key", key);
+                            entry.set_note("Value", value);
+                            entry.set_note("Name", Value::Null);
+                            Value::Object(Arc::new(entry))
+                        })
+                        .collect();
+                    Ok(Some(Value::array(entries)))
+                }
                 _ => Ok(None),
             },
             (LangKind::ScriptBlock, Value::ScriptBlock(block)) => match lower.as_str() {
