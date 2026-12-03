@@ -6,7 +6,7 @@
 // Responsibility:   Text of the `.nurt` file written by a migration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text of the `.nurt` file written by a migration.
@@ -86,16 +86,11 @@ pub(crate) fn render(report: &MigrationReport, blocks: &[Block]) -> String {
         summary.impossible,
         summary.error,
     );
-    if let Some(fallback) = &report.fallback {
-        let mut fallback_lines = fallback.lines();
-        let first = fallback_lines.next().unwrap_or_default();
+    if let Some(untranslated) = &report.untranslated {
         let _ = writeln!(
             text,
-            "# Untranslated statements run unchanged with: {first}"
+            "# Untranslated statements: {untranslated}; each is described below with its problem."
         );
-        for line in fallback_lines {
-            let _ = writeln!(text, "{}", comment(line, ""));
-        }
     }
     if let Some(base) = &report.base {
         let _ = writeln!(

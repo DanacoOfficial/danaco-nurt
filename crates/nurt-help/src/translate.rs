@@ -380,6 +380,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::NativeFallback => {
             "polecenie administracyjne uruchomiło program systemu, bo interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny"
         }
+        Notable::DeprecatedShell => {
+            "uruchomiono powłokę (parametr shell albo bash -c, sh -c, pwsh -Command, cmd /C); ta postać pozostaje tylko dla zgodności, a szczegół podaje program Nurt, który ją zastępuje"
+        }
         _ => return None,
     })
 }
