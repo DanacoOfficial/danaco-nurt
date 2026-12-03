@@ -327,6 +327,7 @@ fn defaults_follow_the_envelope_and_the_configuration() {
         script: Some(false),
         privilege: Some(nurt_contracts::envelope::Privilege::Account),
         as_user: None,
+        trace: Some(false),
     };
     assert_eq!(ctx.options(), &expected);
 }

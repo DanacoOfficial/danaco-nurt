@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Język {#language}
 
@@ -26,6 +26,40 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` zapisuje wynik pod nazwą, a `@name` go używa. W tekście nie ma zmiennych ani podstawiania `$` w wartościach.
+
+Wiersz, który zaczyna się od nazwy programu systemu (pliku w `PATH`, w systemie Windows z rozszerzeniami z `PATHEXT`), a nie od nazwy polecenia, uruchamia ten program bez powłoki: `make test -j4` to `run ["make", "test", "-j4"]`. Słowa zachowują cytowanie powłoki i nigdy nie są dzielone, rozwijane ani dopasowywane do nazw plików, a argumenty `run` następują po nich (`make test cwd: "/srv/app" timeout: 10m`). Polecenie Nurt ma pierwszeństwo przed programem o tej samej nazwie; przedrostek `^` uruchamia program: `^sort -u` to `run ["sort", "-u"]`. Kolejność pierwszeństwa opisuje [gramatyka](../../spec/grammar.md). Raport pokazuje korektę `B60` i uruchomiony program, więc wiersz kosztuje jedno wywołanie, tak samo jak polecenie.
+
+Powiązanie `let`, które przechowuje jeden rekord z jedną wartością (`let i = evaluate 0`), w wyrażeniu jest tą wartością: `@i + 1`, `(@i) < 3`, `@i == 0` i `-@i` używają liczby, natomiast `@i |> …`, `each @i as r` i `@i.0.value` używają rekordów. Powiązanie `let`, które przechowuje wiele rekordów, jest listą, a nie liczbą: `@files < 3` kończy się błędem `E_TYPE`. Nazwa zdefiniowana przez `let` wewnątrz bloku znika po bloku, z wyjątkiem nazwy, która była już zdefiniowana na zewnątrz: takie `let` zastępuje nazwę zewnętrzną, dzięki czemu licznik działa w pętli.
+
+```nurt example
+let i = evaluate 0
+while @i < 3 {
+    let i = evaluate @i + 1
+}
+@i
+```
+
+## Zmienne i liczniki {#variables-and-counters}
+
+`let name = expression` zapisuje wartość: `let i = 0`, `let limit = 10mb`, `let names = ["a", "b"]`, `let next = @i + 1`. Prawa strona jest wyrażeniem, gdy zaczyna się od literału, `-`, `not`, `(`, `[`, `{` albo od odwołania, po którym następuje operator; każda inna prawa strona jest potokiem (`let n = @files |> count`). Zapisaną wartością jest wynik `evaluate expression`, a program jest drukowany w tej długiej postaci.
+
+`name += expression` oraz postacie `-=`, `*=` i `/=` zmieniają nazwę, która jest już powiązana: `i += 1` oznacza `let i = @i + 1`. Operator i znak równości zapisuje się razem. Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje nową wartość po bloku, więc licznik, suma lub flaga działają w `while`, `each` i `repeat`; nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
+```nurt example
+let total = 0b
+each (find "/home/user/app" glob: "**/*.log") as f {
+    total += f.size
+}
+@total
+```
+
+```nurt example
+let i = 0
+while @i < 3 {
+    i += 1
+}
+@i
+```
 
 ## Wartości {#values}
 
@@ -55,7 +89,109 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 
 ## Wyrażenia {#expressions}
 
-`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`.
+`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory, od wiążącego najsłabiej, to `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` oraz jednoargumentowy `-`. `~` dopasowuje wyrażenie regularne. `%` jest resztą z dzielenia ze znakiem lewego argumentu, a `**` potęgowaniem, które jest prawostronnie łączne (`2 ** 3 ** 2` oznacza `2 ** 9`) i działa na argument zanegowany tak, jak zapisano (`-2 ** 2` oznacza `(-2) ** 2`). Żaden z tych operatorów nie ma własnego węzła w drzewie składni: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`; drukarka zapisuje wywołanie.
+
+### Funkcje liczbowe {#numeric-functions}
+
+| Funkcja | Wynik |
+|---|---|
+| `mod(a, b)` | reszta z dzielenia `a / b`; `int` dla liczb całkowitych; dzielenie przez zero kończy się błędem `E_INVALID_VALUE` |
+| `pow(a, b)` | potęga; `int` dla liczb całkowitych i nieujemnego wykładnika, w pozostałych przypadkach `number`; wynik, który się nie mieści, kończy się błędem `E_INVALID_VALUE` z problemem `overflow` |
+| `quotient(a, b)` | część całkowita `a / b`, obcięta w stronę zera |
+| `bit_and(a, b)`, `bit_or(a, b)`, `bit_xor(a, b)`, `bit_not(a)` | operacje bitowe na liczbach całkowitych |
+| `shift_left(a, n)`, `shift_right(a, n)` | przesunięcie o `n` miejsc, od 0 do 63; przesunięcie w lewo, które gubi bit, jest przepełnieniem |
+| `choose(condition, then, otherwise)` | `then` dla `true`, `otherwise` dla `false` i `null`; obie wartości są obliczane przed wywołaniem |
+| `to_int(value)`, `to_int(text, base)` | liczba całkowita z tekstu cyfr, z liczby (obciętej w stronę zera) lub z `bool`; podstawa jest od 2 do 36 |
+| `to_number(value)` | liczba z tekstu lub z liczby całkowitej |
+
+Argument `null` daje `null`, z wyjątkiem `choose`.
+
+```nurt example
+let n = 17
+let remainder = @n % 5
+let power = 2 ** 10
+let kind = evaluate choose(@n % 2 == 0, "even", "odd")
+let flags = evaluate bit_and(255, 6)
+```
+
+### Funkcje tekstowe {#text-functions}
+
+Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, zachowuje typ swojego argumentu, więc `path` pozostaje `path`. Argument `null` daje `null`, z wyjątkiem `default` i `require`. Powiązanie `let`, które przechowuje jeden rekord z jedną wartością, jest w argumencie tą wartością.
+
+| Funkcja | Wynik |
+|---|---|
+| `substring(text, start)`, `substring(text, start, length)` | wycinek; ujemne `start` liczy od końca, ujemne `length` kończy wycinek tyle znaków przed końcem (`${v:0:5}` oznacza `substring(@v, 0, 5)`) |
+| `strip_prefix(text, pattern)`, `strip_suffix(text, pattern)` | tekst bez najkrótszego przedrostka lub przyrostka, który pasuje do wzorca; trzeci argument `true` usuwa najdłuższy. Wzorcem jest tekst, `glob("*/")` albo wyrażenie regularne, które musi pasować do całej usuwanej części (`${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`) |
+| `glob(text)` | wzorzec glob dla `strip_prefix` i `strip_suffix` |
+| `replace_text(text, from, to)`, `replace_first(text, from, to)` | zamiana wszystkich wystąpień albo pierwszego (`${v//a/b}`, `${v/a/b}`) |
+| `split(text)`, `split(text, separator)`, `split(text, separator, limit)` | lista tekstów; bez separatora tekst jest dzielony na białych znakach, pusty separator daje znaki, separatorem może być także wyrażenie regularne |
+| `join(list)`, `join(list, separator)` | elementy zapisane jako tekst i połączone |
+| `pad_left(text, width)`, `pad_left(text, width, fill)`, `pad_right(…)` | tekst dopełniony do `width` znaków wypełnieniem z jednego znaku; liczba jest wcześniej zapisywana jako tekst |
+| `repeat_text(text, count)` | powtórzony tekst, do 1 MiB |
+| `index_of(text, needle)`, `index_of(list, item)` | pozycja pierwszego wystąpienia albo `-1` |
+| `len(text)` | liczba znaków (`${#v}`) |
+| `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | wielkość liter całego tekstu albo pierwszej litery (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
+| `default(value, fallback)` | wartość zastępcza dla `null`, pustego tekstu i pustej listy (`${v:-x}`) |
+| `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
+| `regex_replace(text, pattern, replacement)` | zamiana każdego dopasowania wyrażenia regularnego; `$1` i `${name}` w zamienniku są grupami dopasowania; wzorzec podany jako tekst nie ma flag |
+| `regex_escape(text)` | tekst ze znakami składni wzorca zapisanymi jako one same, dla wartości wewnątrz wyrażenia regularnego |
+| `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `format(template, argument…)` | szablon z wypełnionymi miejscami |
+
+Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
+
+### Listy, czas i adresy URL {#lists-time-and-urls}
+
+Polecenia `sort` i `summarize` działają na rekordach; te funkcje działają na liście, którą trzyma wyrażenie. Argument `null` daje `null`.
+
+| Funkcja | Wynik |
+|---|---|
+| `sum(list)` | suma liczb całkowitych (`int`) lub liczb (`number`); `0` dla pustej listy; przepełnienie to `E_INVALID_VALUE` |
+| `sort(list)`, `sort(list, "desc")` | elementy w porządku rosnącym lub malejącym; elementy z różnych rodzin typów to `E_TYPE` |
+| `reverse(list)` | elementy w odwrotnej kolejności |
+| `at(list, index)` | element na pozycji liczonej od 0, od końca dla liczby ujemnej, `null` poza listą |
+| `format_time(instant, layout)`, `format_time(instant, layout, zone)` | chwila zapisana układem `strftime`, na przykład `%Y-%m-%d %H:%M`; strefa to nazwa IANA, na przykład `"Europe/Warsaw"`, bez niej UTC |
+| `time_parts(instant)`, `time_parts(instant, zone)` | mapa z polami `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 to poniedziałek), `day_of_year` i `unix` |
+| `url_encode(text)` | tekst jako część adresu URL: każdy bajt poza literą, cyfrą, `-`, `_`, `.` i `~` to `%` i dwie cyfry szesnastkowe |
+
+### Fakty o działającym programie {#facts-of-the-running-program}
+
+| Funkcja | Wynik |
+|---|---|
+| `pid()` | identyfikator procesu silnika (`$$`, `$PID`) |
+| `parent_pid()` | identyfikator jego rodzica (`$PPID`); znany tylko w Linuksie, gdzie indziej `E_UNSUPPORTED`, a polecenie `processes` go podaje |
+| `hostname()` | nazwa hosta (`$HOSTNAME`, `$env:COMPUTERNAME`) |
+| `elapsed()` | `duration` od uruchomienia programu; wywołanie w argumencie jest obliczane dla każdego rekordu |
+| `env(name)` | wartość zmiennej środowiska procesu silnika albo `null`; `default(env("X"), "y")` to `${X:-y}`. Zmienna ustawiona przez `session env:` trafia do programów `run` i nie jest czytana przez `env` |
+| `random(0..32767)` | `$RANDOM` powłoki bash |
+
+Funkcje kończą się błędem `E_UNSUPPORTED` w obliczeniu bez działającego programu, na przykład przy sprawdzaniu tekstu poza silnikiem.
+
+### Wartości w tekście {#values-in-text}
+
+Tekst w cudzysłowach może zawierać miejsca na wartości: `"{@dir}/file"` i `"{@f.name}.bak"`. Miejscem jest `{@name}` albo `{@name.field}`; tekst jest wywołaniem `format("{}/file", @dir)`, które zapisuje drukarka. Wartość jest wstawiana jako jeden kawałek tekstu. Nie jest dzielona na słowa, nie jest czytana jako wzorzec i nie jest rozwijana, więc wartość ze spacjami, `*` lub `$` pozostaje taka, jaka jest.
+
+- Miejsce otwiera wyłącznie `{@`. Znak `{`, po którym nie następuje `@`, jest sobą samym, a `{{@` oznacza znaki `{@`. Miejsce, które nie jest odwołaniem i znakiem `}` (`"{@}"`, `"{@A}"`, `"{@a"`), kończy się błędem `E_SYNTAX`.
+- Tekst surowy (`r#"…"#`) nie zawiera miejsc.
+- Wartość musi być jedna: lista z jednym rekordem z jednym polem jest tym polem, każda inna lista kończy się błędem `E_TYPE`. `null` jest pustym tekstem.
+- Miejsca są odrzucane tam, gdzie tekst jest czytany jako kod, ponieważ wartość mogłaby zmienić kod: instrukcje `sql` (użyj `params: [@id]`), jeden tekst wiersza powłoki w `run` (użyj `run ["program", @argument]`) oraz wyrażenie regularne (zapisz `format("^{}$", regex_escape(@name))`; `regex_escape(text)` zapisuje każdy znak składni wzorca jako on sam).
+
+```nurt example
+let dir = "/home/user/app"
+let log = evaluate "{@dir}/build.log"
+find "{@dir}/src" glob: "*.rs" |> count
+```
+
+```nurt example
+let name = "report.final.txt"
+let stem = evaluate strip_suffix(@name, glob(".*"), true)
+let parts = evaluate split("a,b,c", ",")
+let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
+```
+
+### Wynik programu jako wartość {#output-of-a-program-as-a-value}
+
+Potok w nawiasach, zapisany tam, gdzie argument przyjmuje tekst lub ścieżkę, jest wartością tego argumentu, tak jak `$(…)` w powłoce: `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`, `lines (run ["git", "rev-parse", "--show-toplevel"])` oraz `run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]`. Wartością `run` jest jego standardowe wyjście bez znaków końca wiersza na końcu; jest jednym słowem polecenia zewnętrznego i nigdy nie jest dzielone na spacjach. Program kończący się kodem innym niż 0 kończy podstawienie błędem `E_STAGE_FAILED`, a etap zewnętrzny nie startuje. Potok odczytu (`find`, `git.branch`, …) daje jedyne pole jedynego rekordu. Potok zmieniający pliki to `E_TYPE`. W warunku `when`, `while` i `verify` wartościami są tylko potoki odczytu. Szczegóły opisuje strona `run`.
 
 ## Warunki {#conditions}
 
@@ -73,12 +209,22 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 
 ## Pętle {#loops}
 
-`each <records> as name { … }` uruchamia blok raz dla każdego rekordu, po kolei; `name` jest rekordem, a `name.path` polem. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` uruchamia blok, a następnie sprawdza warunek; `while <bool> limit: <duration or number> { … }` sprawdza warunek przed każdym przebiegiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut): `repeat` kończy się wtedy `E_LIMIT`, `while` kończy się normalnie, a raport mówi, że zakończył ją limit. Z `limit` pętla ignoruje skonfigurowane wartości domyślne: liczba iteracji nie jest wtedy ograniczona czasem, a czas trwania nie jest ograniczony liczbą iteracji. `preview` planuje jedną iterację `repeat` lub `while`, ponieważ liczba iteracji jest znana dopiero po uruchomieniu; `each` planuje każdą iterację. `and` i `or` obliczają oba operandy, więc potok w prawym operandzie również się uruchamia, gdy rozstrzyga lewy. `break` i `continue` działają wewnątrz pętli, zwykle po `when`. `each` przyjmuje `parallel: N`; każda pętla przyjmuje `atomic: false`, które zachowuje iteracje ukończone przed niepowodzeniem i wskazuje tę, która się nie powiodła.
+`each <records> as name { … }` uruchamia blok raz dla każdego rekordu, po kolei; `name` jest rekordem, a `name.path` polem. Lista wartości daje te wartości, a zakres z obiema granicami daje swoje liczby całkowite: `each 1..10 as n { … }` uruchamia blok dziesięć razy, a `n` jest liczbą całkowitą (`for n in {1..10}`); `step: 2` przebiega co drugą z nich, a zakres, którego pierwsza granica jest większa od ostatniej, nie przebiega niczego. Zakres zapisany w `each`, dłuższy niż `loop.max_iterations`, kończy się `E_LIMIT`; zakres zapisany w wartości, mający więcej niż 100 000 elementów, oraz zakres bez jednej z granic kończy się błędem `E_INVALID_VALUE`. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` uruchamia blok, a następnie sprawdza warunek; `while <bool> limit: <duration or number> { … }` sprawdza warunek przed każdym przebiegiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut): `repeat` kończy się wtedy `E_LIMIT`, `while` kończy się normalnie, a raport mówi, że zakończył ją limit. Z `limit` pętla ignoruje skonfigurowane wartości domyślne: liczba iteracji nie jest wtedy ograniczona czasem, a czas trwania nie jest ograniczony liczbą iteracji. `preview` planuje jedną iterację `repeat` lub `while`, ponieważ liczba iteracji jest znana dopiero po uruchomieniu; `each` planuje każdą iterację. `and` i `or` obliczają oba operandy, więc potok w prawym operandzie również się uruchamia, gdy rozstrzyga lewy. `break` i `continue` działają wewnątrz pętli, zwykle po `when`. `each` przyjmuje `parallel: N`; każda pętla przyjmuje `atomic: false`, które zachowuje iteracje ukończone przed niepowodzeniem i wskazuje tę, która się nie powiodła. Wynikiem `each`, który tylko czyta, są rekordy wszystkich jego iteracji, po kolei, do limitu rekordów wyniku; `each`, który zmienia świat, zgłasza skutki swoich iteracji, a `parallel` nie zbiera rekordów. Po programie, który został uruchomiony, także własną instrukcją, `exit_code` w warunku jest kodem wyjścia ostatniego uruchomionego programu.
 
 ```nurt example
 each (find "/srv/app" glob: "**/*.log") as f {
     lines f.path |> filter text ~ /ERROR/ |> write "/srv/reports/" + f.name + ".err" mode: overwrite
 }
+```
+
+## Programy wymieniające bajty {#programs-that-exchange-bytes}
+
+`run`, które następuje po `run` i podaje `input: stdin`, jest następnym programem potoku: bajty standardowego wyjścia pierwszego płyną na standardowe wejście drugiego, gdy oba działają, bez pliku i bez powłoki, a wynik wymienia kod zakończenia każdego programu w `pipe_status`. `run [["a"], ["b"]]` jest tym samym potokiem zapisanym jako lista. `stdout:`, `stderr:`, `mode:` i `tee:` kierują wyjście do plików, które dziennik potrafi przywrócić. Po `run` etap `lines` odczytuje wyjście programu jako rekordy.
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: stdout mode: append
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
 ```
 
 ## Kilka zmian w jednym wywołaniu {#several-changes-in-one-call}
@@ -114,7 +260,7 @@ verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
 
 ## Funkcje {#functions}
 
-`define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64).
+`define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem albo wartością `return`, które natychmiast kończy funkcję: `return @n * 2`. Typ wyniku po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wartość, którą funkcja daje (`E_TYPE`). Funkcja może wywoływać samą siebie, a wywołanie może stać w wyrażeniu konstrukcji, w warunku albo w wartości `return`: `return @n * fact(@n - 1)`; funkcję, która zmienia świat, wywołuje się jako instrukcję. Wywołanie może też stać w argumencie etapu, takim jak `evaluate fact(5) + 1` albo `write "/srv/out.txt" label(3)`: jest wykonywane raz, przed etapem, a jego argumenty nie czytają pól rekordów etapu. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64). `define` w ciele funkcji jest domknięciem: jego ciało widzi także parametry i nazwy `let` funkcji otaczającej, z wartościami, które miały, gdy `define` się wykonało. Funkcje nie są wartościami; `call("name", argument, …)` wywołuje funkcję, którą nazywa tekst, więc funkcja może być parametrem innej (`define apply(f: text, x: int): int { return call(@f, @x) }`), a `call` odrzuca funkcję, która zmienia świat. Funkcja zdefiniowana w funkcji jest widoczna dla reszty programu po wykonaniu funkcji otaczającej, z wartościami jej ostatniego uruchomienia.
 
 ```nurt example
 define rotate_logs(dir: path, keep: int = 7) {
@@ -122,6 +268,92 @@ define rotate_logs(dir: path, keep: int = 7) {
 }
 rotate_logs("/var/log/app1")
 rotate_logs("/var/log/app2", keep: 14)
+```
+
+## Łańcuchy {#chains}
+
+`A && B` uruchamia `B`, gdy `A` zakończyło się powodzeniem, a `A || B` uruchamia `B`, gdy `A` zakończyło się niepowodzeniem; łączniki mają ten sam priorytet i są łączne lewostronnie, więc `A && B || C` to `(A && B) || C`. Instrukcja kończy się powodzeniem, gdy kończy się bez błędu, a dla uruchomienia programu z kodem wyjścia 0; instrukcja pominięta zostawia wynik poprzedniej. Składnikami są potoki, wywołania funkcji, `break`, `continue`, `return` i `exit`; konstrukcję zapisuje się w osobnym wierszu. Instrukcja, która zakończyła się błędem, jest wycofywana, zanim wykona się następna, a anulowanie i limit czasu kończą łańcuch. Łańcuch, który kończy się błędem, jest wycofywany w całości, tak jak każda konstrukcja.
+
+```nurt
+run ["make"] cwd: "/srv/app" && write "/srv/app/.built" "1\n" mode: overwrite
+remove "/srv/app/cache" || write "/srv/app/cache.failed" "1\n" mode: overwrite
+run ["make", "test"] cwd: "/srv/app" || exit 2
+```
+
+## Błędy, sprzątanie i wyjście {#errors-cleanup-and-exit}
+
+`try { … } on_error as e { … } finally { … }` obejmuje blok. Gdy instrukcja bloku kończy się niepowodzeniem, zmiany bloku są najpierw przywracane; potem wykonuje się procedura obsługi z `e` związanym z rekordem tekstów: `e.code` (`E_NOT_FOUND`), `e.message` i `e.step` (krok przetwarzania, który zgłosił błąd); na końcu wykonuje się `finally`, cokolwiek się stało. `try` ma `on_error`, `finally` albo oba; nazwa po `as` jest opcjonalna. Procedura obsługi nie wykonuje się przy anulowaniu ani przy limicie czasu. Błąd procedury obsługi kończy konstrukcję po wykonaniu `finally`, a konstrukcja jest jednym wpisem dziennika jak każda inna.
+
+```nurt
+try {
+    run ["make", "test"] cwd: "/srv/app" |> assert exit_code: 0
+} on_error as e {
+    write "/srv/app/failure.txt" e.message mode: overwrite
+} finally {
+    remove "/srv/app/.lock" on_missing: skip
+}
+```
+
+`on_exit { … }` i `on_signal interrupt { … }` rejestrują sprzątanie na początku programu; tam, gdzie stoją, niczego nie wykonują. Sprzątania wykonują się po ostatniej instrukcji, po błędzie, po `exit` i po anulowaniu, ostatnio zarejestrowane jako pierwsze, każde jako osobny wpis dziennika i w wykonaniu, które nie jest anulowane, więc `remove` pliku blokady wykonuje się także po Ctrl-C. `on_signal` przyjmuje `interrupt`, `terminate` albo `hangup` i wykonuje się tylko wtedy, gdy program zakończył ten sygnał; `on_exit` wykonuje się zawsze. Niepowodzenie programu jest wycofywane, zanim wykonają się sprzątania, a niepowodzenie sprzątania nie zastępuje błędu programu.
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+on_signal interrupt {
+    write "/srv/app/interrupted" "1\n" mode: overwrite
+}
+run ["make"] cwd: "/srv/app"
+```
+
+`exit N` kończy program z kodem wyjścia `N` procesu `nurt`, liczbą całkowitą od 0 do 255; samo `exit` to `exit 0`, a raport ma składnik `exit`. Program, który kończy się uruchomieniem programu o kodzie wyjścia innym niż 0, kończy się tym kodem, tak jak powłoka. `exit` wewnątrz funkcji jest odrzucane; funkcję kończy `return`.
+
+## Bloki z katalogiem i środowiskiem {#blocks-with-a-directory-and-an-environment}
+
+`with cwd: "/srv/app" env: {"CI": "1"} { … }` uruchamia blok, którego programy i polecenia startują w `cwd` i otrzymują zmienne z `env`: opcje są przekazywane każdemu etapowi bloku, który przyjmuje parametr `cwd` lub `env` i go nie podaje. Etap, który podaje własne `env`, zachowuje swoje wpisy ponad wpisami bloku. Nic nie jest widoczne po bloku, a ścieżki względne innych parametrów są nadal liczone od parametru wywołania `base`.
+
+```nurt
+with cwd: "/srv/app" env: {"CI": "1"} {
+    run ["npm", "ci"]
+    run ["npm", "test"]
+}
+```
+
+## Ślad wykonania {#trace-of-the-execution}
+
+`nurt --trace <program>` (opcja wywołania `trace: true`) oraz blok `with trace: true { … }` zapisują ślad wykonania w składniku raportu `trace`; jest to odpowiednik `set -x` powłoki i `Set-PSDebug -Trace 1`. Wiersz składa się z `+`, jeszcze jednego `+` dla każdego obejmującego bloku, `L` i numeru wiersza instrukcji w programie oraz instrukcji tak, jak została zapisana; decyzja `when` (`when: branch 2`, `when: otherwise`) i każda iteracja pętli (`iteration 3`) mają własny wiersz, a `let` zapisuje wartość, którą nadał. Blok `with trace: false { … }` wyłącza ślad wewnątrz bloku. Ślad pokazuje, co się wykonało; błąd pozostaje w składniku `error`.
+
+```nurt
+each 1..2 as n {
+    write "/srv/app/out.txt" "x" mode: overwrite
+}
+```
+
+Przy `--trace` wynik tego programu kończy się wierszami `+ L1  each 1..2 as n {`, `+ L1  iteration 1`, `++ L2  write "/srv/app/out.txt" "x" mode: overwrite`, `+ L1  iteration 2` oraz wierszem drugiego zapisu.
+
+## Uruchamianie tekstu jako programu {#running-text-as-a-program}
+
+`eval "<program>"` uruchamia tekst jako program Nurt i zwraca jego rekordy, tak jak `eval` powłoki i `Invoke-Expression` dla tekstu polecenia; tekst przechodzi przez ten sam parser, binder, planer i wykonawcę co każdy program, więc ma te same kontrole i limity. `eval` uruchamia tylko program, który czyta: tekst zmieniający świat oraz tekst wywołujący `eval` jest odrzucany błędem `E_ARG`, a zmianę wykonuje się osobnym wywołaniem, z własnym wpisem w dzienniku. Tekst nie widzi nazw programu wokół siebie; wartość trafia do niego przez dołączenie jej znakiem `+`.
+
+```nurt
+eval "evaluate 6 * 7"
+```
+
+## Pytanie do użytkownika {#asking-the-user}
+
+`ask "<pytanie>"` czyta jeden wiersz od użytkownika przy terminalu i zwraca go jako rekord `value`, tak jak `read -p` powłoki i `Read-Host`; `choices: ["a", "b"]` zmienia pytanie w menu, jak `select`, a `default: "x"` jest odpowiedzią pustego wiersza. Wywołanie bez terminala dla użytkownika (agent, skrypt uruchomiony z potoku) kończy się błędem `E_INTERACTIVE`, którego `fix` jest postacią działającą w takim wywołaniu: odpowiedź jest parametrem skryptu, zadeklarowanym przez `params` i podanym w wierszu poleceń.
+
+```nurt
+let name = ask "Name: "
+```
+
+## Import funkcji {#importing-functions}
+
+`import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w dzienniku, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.
+
+```nurt
+import "/srv/lib/deploy.nurt"
+rotate_logs("/var/log/app1", keep: 14)
 ```
 
 ## Parametry skryptu {#script-parameters}
@@ -153,7 +385,11 @@ Parametr typu `bool` zapisany bez wartości ma wartość `true`: `remove "/tmp/x
 
 Nurt akceptuje nawyki z innych powłok i formy z drobnymi błędami. Korekta zmienia formę programu i nigdy jego znaczenie. Korekty dotykające celu zmiany są zgłaszane z uszeregowanymi kandydatami zamiast być stosowane. Nawyki bash i PowerShell oraz postać każdego z nich w Nurt wymieniają ściągawki dla [bash](../cheatsheets/nurt-for-bash-users.md) i [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+Nawyk z innej powłoki z flagą, która nie ma odpowiednika w Nurt, nie jest błędem, gdy system ma ten program: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport oznacza korektę `B61` i założenie `fallback: run` (program zewnętrzny, nieprzetłumaczony). Błąd pozostaje dla programu, którego nie zainstalowano.
+
 Słowo bez cudzysłowu w miejscu, gdzie powinien stać tekst, jest odczytywane jako ten tekst w programie, który tylko czyta: `help run` jest wykonywane jako `help "run"`, a raport nazywa korektę. Program, który coś zmienia, nie jest wykonywany; odpowiedzią jest `E_AMBIGUOUS` ze skorygowanym programem. Klucz `correction.auto_accept` ustawiony na `case_only` wykonuje bez `accept` program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń; wartością domyślną jest `none`.
+
+Liczba zapisana bez jednostki tam, gdzie powinien stać `size` lub `duration`, jest błędem `E_TYPE` z programem zastępczym w `fix`: `sleep 5` daje `sleep 5s` (sekundy), a `size: 3000` daje `size: 3kb` (bajty). Wartość będąca całym wierszem (`5`, `"text"`, `10mb`, `true`) nie jest poleceniem; `fix` dopisuje przed nią `evaluate`.
 
 ## Błędy {#errors}
 

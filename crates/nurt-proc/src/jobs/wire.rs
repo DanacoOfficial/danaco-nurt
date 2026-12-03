@@ -31,9 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    Answer, DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput,
-    ResourceUsage, RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource,
-    TerminalUse, TrackMode, TrackOutcome, TrackSpec,
+    Answer, DedupeMode, ExtraDescriptor, Feed, IoPriority, OutputView, Priority, ProcessEnd,
+    ProcessLimits, RenderedOutput, ResourceLimits, ResourceUsage, RunKind, RunRequest, RunResult,
+    ShowMode, SpawnRequest, StdinSource, TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -63,6 +63,9 @@ enum StdinSourceDef {
     Null,
     Bytes(Vec<u8>),
     File(PathBuf),
+    /// A feed lives in the memory of one process and is never stored.
+    #[serde(skip)]
+    Feed(Feed),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -71,7 +74,19 @@ enum PriorityDef {
     Low,
     Normal,
     High,
-    Nice(u8),
+    Nice(i8),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "ResourceLimits")]
+struct ResourceLimitsDef {
+    umask: Option<u32>,
+    max_open_files: Option<u64>,
+    max_processes: Option<u64>,
+    max_file_size: Option<u64>,
+    max_stack: Option<u64>,
+    no_core_dump: bool,
+    io_priority: Option<IoPriority>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -84,6 +99,8 @@ struct ProcessLimitsDef {
     max_memory: Option<u64>,
     #[serde(with = "PriorityDef")]
     priority: Priority,
+    #[serde(with = "ResourceLimitsDef", default)]
+    rlimits: ResourceLimits,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -150,6 +167,8 @@ struct SpawnRequestDef {
     terminal: TerminalUse,
     #[serde(with = "answers_wire", default)]
     answers: Vec<Answer>,
+    #[serde(default)]
+    descriptors: Vec<ExtraDescriptor>,
 }
 
 #[derive(Serialize, Deserialize)]

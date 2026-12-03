@@ -240,7 +240,8 @@ class _Connection:
             return
         request = params.get("request")
         with self._lock:
-            pending = self._pending.get(int(request)) if isinstance(request, str) and request.isdigit() else None
+            numeric = isinstance(request, str) and request.isascii() and request.isdigit()
+            pending = self._pending.get(int(request)) if numeric else None
         if pending is not None and pending.execution is not None:
             pending.execution.deliver(params)
 

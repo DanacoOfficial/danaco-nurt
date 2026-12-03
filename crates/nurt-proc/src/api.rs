@@ -25,12 +25,14 @@ use nurt_contracts::value::Record;
 
 use crate::iface::{Components, RunHost};
 
-/// Stages of the commands `run`, `jobs`, `stop`, `retry`, `suspend`,
-/// `resume` and `remove` on job records.
+/// Stages of the commands `run`, `exec`, `jobs`, `stop`, `signal`,
+/// `signals`, `renice`, `disown`, `retry`, `suspend`, `resume`, `remove`,
+/// `session` and `limits`.
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     let mut stages = crate::stage::run::stages();
     stages.extend(crate::stage::jobs::stages());
     stages.extend(crate::stage::session::stages());
+    stages.extend(crate::stage::limits::stages());
     stages
 }
 

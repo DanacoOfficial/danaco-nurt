@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grammar
@@ -21,8 +21,12 @@ line break that ends a statement, `IDENT` is `[a-z][a-z0-9_]*`.
 
 ```ebnf
 program     = { NL } , statement , { NL , { NL } , statement } , { NL } ;
-statement   = let | pipeline | when | each | repeat | while
-            | "break" | "continue" | steps | define | params ;
+statement   = chain | single ;
+single      = let | pipeline | when | each | repeat | while
+            | "break" | "continue" | steps | define | params
+            | try | on_exit | on_signal | return | exit | import | with ;
+chain       = operand , ( "&&" | "||" ) , operand , { ( "&&" | "||" ) , operand } ;
+operand     = pipeline | "break" | "continue" | return | exit ;
 let         = "let" , IDENT , "=" , pipeline ;
 pipeline    = head , { "|>" , stage } ;
 head        = stage | call | ref ;
@@ -57,10 +61,17 @@ while       = "while" , condition , { option } , block ;
 option      = IDENT , [ ":" , expression ] ;
 ```
 
-Options: `parallel` and `atomic` for `each`; `until`, `every`, `limit` and
-`atomic` for `repeat`, where `until` is required; `limit` and `atomic` for
+Options: `parallel`, `atomic` and `step` for `each`; `until`, `every`, `limit`
+and `atomic` for `repeat`, where `until` is required; `limit` and `atomic` for
 `while`. `limit` is a duration or a number of iterations. An option written
 without a value is `true`.
+
+The source of an `each` is a list or a range with both bounds written
+(`each 1..10 as n`). A range visits the integers from the first bound to the
+last bound, both included, in steps of the option `step`, a positive integer
+whose default is 1; a range whose first bound is greater than the last one
+visits nothing. The loop limit `loop.max_iterations` applies to a range as to
+any loop, and `step` is refused for a source that is not a range.
 
 ## 4. Several changes in one call
 
@@ -78,17 +89,63 @@ ends with such a `verify` is bound as one `steps` block, after its leading
 existing pipeline of one stage. A `verify` of this kind in a block inside
 another construct, and a block with only a `verify`, is `E_ARG`.
 
+## 4a. Chains, error handling, cleanup and blocks with a context
+
+```ebnf
+try         = "try" , block , [ "on_error" , [ "as" , IDENT ] , block ] ,
+              [ "finally" , block ] ;
+on_exit     = "on_exit" , block ;
+on_signal   = "on_signal" , IDENT , block ;
+return      = "return" , [ expression ] ;
+exit        = "exit" , [ expression ] ;
+import      = "import" , TEXT , [ "names" , ":" , list ] ;
+with        = "with" , { option } , block ;
+```
+
+`&&` and `||` join pipelines, calls, `break`, `continue`, `return` and `exit`
+in one statement; they have the same precedence and associate to the left, a
+line break after a connector continues the statement, and a connector never
+joins a construct with a block (write the construct on its own line).
+`on_error` and `finally` may follow the closing brace on the same line or
+after line breaks, as `otherwise` does; a `try` has at least one of them.
+`return` and `exit` have no value when the line, the block, a `&&` or a `||`
+ends after them. The words `try`, `on_exit`, `on_signal`, `return`, `exit`,
+`import` and `with` are reserved only where a statement starts. `with` takes
+the options `cwd`, `env` and `trace` (at least one); the signals of `on_signal` are `interrupt`,
+`terminate` and `hangup`. The meaning is in
+[`syntax-tree.md`](syntax-tree.md), section 3.
+
 ## 5. Functions
 
 ```ebnf
-define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" , block ;
+define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" ,
+              [ ":" , type ] , block ;
 param       = IDENT , ":" , type , [ "=" , expression ] ;
 type        = IDENT , [ "<" , type , ">" | "(" , IDENT , { "," , IDENT } , ")" ] ;
 call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
 ```
 
 A call is written with parentheses and commas in all three syntax variants,
-for a name defined earlier with `define`.
+for a name defined earlier with `define`. A call is an operand of an
+expression wherever an expression stands: in a condition, in a value of
+`return`, and in an argument of a stage (`evaluate fact(5) + 1`,
+`write "/srv/out.txt" label(3)`). A call in an argument of a stage runs once,
+before the stage starts, and its value is the value of the argument; the
+arguments of the call are evaluated at the same time, so they do not read the
+fields of the records that the stage processes.
+
+A `define` may stand in the body of a function, at the level of its
+statements. The function it defines is a closure: its body sees the names of
+the enclosing function, its parameters and its `let` names, with the values
+that they had when the `define` ran. Functions are not values. A function is
+called by its name, or through a text that holds its name, with the
+expression function `call(name, argument, …)`, which lets a function be the
+parameter of another one:
+`define apply(f: text, x: int): int { return call(@f, @x) }`. The first
+argument of `call` is the name; a name that no function has is
+`E_UNKNOWN_NAME`. A function defined in a function is visible to the rest of
+the program after the enclosing function has run, and has one set of values,
+those of the last run of the enclosing function.
 
 ## 6. Script parameters
 
@@ -112,7 +169,8 @@ and         = not , { "and" , not } ;
 not         = [ "not" ] , comparison ;
 comparison  = sum , [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" | "in" ) , sum ] ;
 sum         = product , { ( "+" | "-" ) , product } ;
-product     = unary , { ( "*" | "/" ) , unary } ;
+product     = power , { ( "*" | "/" | "%" ) , power } ;
+power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
 postfix     = operand , { "." , IDENT } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
@@ -122,6 +180,114 @@ A pipeline in parentheses is a value: in a condition or a source it runs and
 yields the only field of its only record, the only record, or the list of
 records. A pipeline of the form `((a …) |> b)` is the pipeline `a … |> b`.
 
+## 8. Values and assignment
+
+```ebnf
+let         = "let" , IDENT , "=" , ( pipeline | value_expression ) ;
+statement   = … | assignment ;
+assignment  = IDENT , ( "+=" | "-=" | "*=" | "/=" ) , expression ;
+value_expression = literal | "-" , postfix | "not" , comparison
+                 | "(" , expression , ")" | list | map
+                 | ref , binary_operator , expression ;
+```
+
+The right side of a `let` is an expression when it starts with a literal, `-`,
+`not`, `(`, `[`, `{` or `..`, or with a reference that a binary operator
+follows. Any other right side is a pipeline, so `let b = @a`, `let b = @a |> count`
+and `let n = f(1)` keep their meaning. The surface tree has no node for the
+expression form: `let i = @i + 1` is the `let` of the pipeline
+`evaluate @i + 1`, and the printer writes that long form.
+
+`name op= expression` is the `let` of the same name whose value is
+`@name op expression`: `i += 1` is `let i = evaluate @i + 1`. The operator and the
+equals sign are written together; the statement is a compound assignment only
+when an identifier at the start of a statement is followed by one of the four
+operators and `=` without whitespace between them.
+
+A name that is bound before a block and bound again inside it keeps the new value
+after the block, so a counter or a sum works in `while`, `each` and `repeat`. A
+name that is bound for the first time inside a block is gone after it.
+
+`%` and `**` bind as written in section 7: `%` with `*` and `/`, `**` tighter and
+associating to the right, the unary `-` tighter than `**`. They have no node in
+the tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
+`name %= expression` and `name **= expression` are assignments like the four of
+the production `assignment`.
+
+## 9. Values in text
+
+```ebnf
+text        = '"' , { character | place | "{{@" } , '"' ;
+place       = "{@" , IDENT , { "." , IDENT } , "}" ;
+```
+
+A place inserts the value of a reference into a quoted text. The parser reads the
+text `"a{@x}b"` as the call `format("a{}b", @x)`, so the tree has no node for a
+place; the other `{` and every `}` of the text are doubled in the template. Only
+`{@` opens a place: `{` followed by another character is itself, and `{{@` is the
+two characters `{@`. A `{@` that is not followed by a name, optional fields and `}`
+is `E_SYNTAX`. A raw text holds no places. The printer writes the call of `format`
+and writes `{@` in a text as `{{@`.
+
+## 10. Program lines
+
+```ebnf
+program-line = [ "^" ] , NAME , { word } , { IDENT , ":" , expression } ;
+NAME         = ( letter | digit ) , { letter | digit | "." | "_" | "+" | "-" } ;
+```
+
+A stage whose name is not a command is a program line when `NAME` is a program
+of the system: a file found in the entries of `PATH` (on Windows also with the
+extensions of `PATHEXT`) that can be started. The line is the call
+`run ["NAME", word, …]`; the named arguments after the words are the arguments
+of `run`. The words follow the quoting of POSIX shells (`"…"`, `'…'` and the
+escape `\`), and nothing else is done to them: a word is never split, never
+expanded and never matched against file names. An unquoted `*`, `?` or `[…]`
+is `E_UNCORRECTABLE`: quote the word to pass it as written, or select the
+files with `find`. A name followed by `(` is a call, not a program line.
+
+The prefix `^` forces the program: `^find /a -name x` is
+`run ["find", "/a", "-name", "x"]` whether or not Nurt has a command of that
+name. The order of precedence, from the first rule that applies:
+
+1. the prefix `^` (a program);
+2. a command of the catalog, its spelling variants and its synonyms (the
+   command);
+3. a word of a habit of another shell that the correction translates (the
+   translation);
+4. a program found in `PATH` (a program line);
+5. otherwise the correction of the name, or `E_UNKNOWN_COMMAND`.
+
+The words of the statement language (`let`, `when`, `each`, `repeat`, `while`,
+`steps`, `define`, `params`, `exists`, `as`, `and`, `or`, `not`, `in`) are never
+program names.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
+
+## 10. Programs written as text
+
+The parameter `line` of `run` is a text that Nurt reads as programs, pipes and
+redirections, with no shell. Its grammar, over the characters of the text:
+
+```text
+line        = ws , program , { ws , "|" , ws , program } , { ws , redirect } , ws ;
+program     = word , { ws , word } ;
+redirect    = ( ">" | ">>" | "2>" | "<" ) , ws , word | "2>&1" ;
+word        = piece , { piece } ;
+piece       = char | "'" , { any - "'" } , "'"
+            | '"' , { any - '"' - "\" - "$" - "`" | "\" , ( '"' | "\" ) } , '"'
+            | "\" , any ;
+char        = any - ws - "|" - ">" - "<" - "$" - "`" - ";" - "&" - "(" - ")"
+              - "*" - "?" - "[" - "]" - "{" - "}" - "~" ;
+```
+
+A `#` at the start of a word is not a `char` either. The redirections describe
+the whole pipe: `>`, `>>` and `2>` are `stdout`, `stderr` and `mode`, `2>&1` is
+`merge_stderr` and `<` is `stdin_file` of the first program; an input
+redirection after a `|` is an error. The line is the text of the parameter,
+not a syntax of the language: the surface tree holds `run` with the argument
+`line: "…"`, and the executor turns it into `command` and the redirections
+before the program is planned. The line is the shortest form of a pipe of
+programs; the measured sizes are in `docs/commands/run.md`.

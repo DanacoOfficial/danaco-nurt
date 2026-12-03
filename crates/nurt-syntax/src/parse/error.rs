@@ -136,6 +136,17 @@ pub(crate) fn literal(p: &Parser<'_>, token: &Token, lexical: LexError) -> Synta
     error
 }
 
+/// Error for a `{@` in a text that is not followed by a reference and `}`.
+pub(crate) fn bad_interpolation(p: &Parser<'_>, token: &Token, content: &str) -> SyntaxError {
+    let message = format!(
+        "`{open}{content}` in a text is not a place for a value; write {open}name{close} to insert @name, or {escaped} for the characters {open} themselves",
+        open = "{@",
+        close = "}",
+        escaped = "{{@",
+    );
+    at_token(p, token, "bad_interpolation", message).with_expected(["{@name}", "{@name.field}"])
+}
+
 /// Error for nesting deeper than the maximum depth.
 pub(crate) fn too_deep_at(span: Span) -> SyntaxError {
     SyntaxError::syntax("nesting too deep; split the expression or the program")
@@ -154,10 +165,12 @@ pub(crate) fn empty_program(p: &Parser<'_>) -> SyntaxError {
     .with_expected(["command", "`let`", "`@name`"])
 }
 
-/// Error for a token where a statement must start.
+/// Error for a token where a statement must start. A value that is the
+/// whole line (`5`, `"text"`, `10mb`, `true`) comes with the program that
+/// shows it, `evaluate VALUE`.
 pub(crate) fn not_a_statement(p: &Parser<'_>) -> SyntaxError {
     let token = p.current();
-    at_token(
+    let error = at_token(
         p,
         token,
         "expected_statement",
@@ -166,7 +179,41 @@ pub(crate) fn not_a_statement(p: &Parser<'_>) -> SyntaxError {
             quoted(p, token)
         ),
     )
-    .with_expected(["command", "`let`", "`@name`"])
+    .with_expected(["command", "`let`", "`@name`"]);
+    if is_literal(&token.kind) && ends_the_line(p.text(), token.range.end) {
+        error.with_fix(edit(
+            p.text(),
+            &(token.range.start..token.range.start),
+            "evaluate ",
+        ))
+    } else {
+        error
+    }
+}
+
+/// Whether the token is a literal value: a text, a number, a size, a
+/// duration, a percentage, a regular expression, `true`, `false` or `null`.
+fn is_literal(kind: &TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Text
+            | TokenKind::Int
+            | TokenKind::Number
+            | TokenKind::Size
+            | TokenKind::Duration
+            | TokenKind::Percent
+            | TokenKind::Regex
+            | TokenKind::True
+            | TokenKind::False
+            | TokenKind::Null
+    )
+}
+
+/// Whether nothing but white space or a comment follows `end` on its line.
+fn ends_the_line(text: &str, end: usize) -> bool {
+    let rest = text.get(end..).unwrap_or_default();
+    let line = rest.split('\n').next().unwrap_or_default().trim();
+    line.is_empty() || line.starts_with('#')
 }
 
 /// Error for a token where a command name must start.
@@ -235,6 +282,21 @@ pub(crate) fn call_on_field(p: &Parser<'_>, name: &Token) -> SyntaxError {
             quoted(p, name)
         ),
     )
+}
+
+/// Error for a `&&` or `||` next to a statement that cannot be joined: only
+/// pipelines, calls, `break`, `continue`, `return` and `exit` form a chain.
+pub(crate) fn chain_operand(p: &Parser<'_>) -> SyntaxError {
+    let token = p.current();
+    at_token(
+        p,
+        token,
+        "chain_operand",
+        "`&&` and `||` join pipelines, calls, `break`, `continue`, `return` and `exit`; \
+         write a construct on its own line"
+            .to_owned(),
+    )
+    .with_expected(["command"])
 }
 
 /// Error for a token after a complete statement.

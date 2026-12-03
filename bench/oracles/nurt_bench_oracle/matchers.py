@@ -172,8 +172,9 @@ def answer_failures(matcher: Mapping[str, Any], answer: str | None) -> list[str]
     for needle in matcher.get("not_contains", []):
         if fold(needle) in haystack:
             failures.append(f"answer contains {needle!r}")
+    folded_answer = answer.replace("\\", "/")
     for pattern in matcher.get("regex", []):
-        if re.search(pattern, answer, flags) is None:
+        if re.search(pattern, folded_answer, flags) is None:
             failures.append(f"answer does not match /{pattern}/")
     return failures
 
