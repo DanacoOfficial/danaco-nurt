@@ -399,7 +399,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `command` | `list<text> \| list<list<text>>` | required | Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. |
+| `command` | `list<text> \| list<list<text>>` | none | Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. Required unless line is given. |
+| `line` | `text` | none | Programs, pipes and redirections written as one text and run without a shell: `git log \| grep fix \| wc -l`. Words are split at white space, '…' and "…" quote, \| separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand ($ ` ; & ( ) * ? [ ] { } ~) is an error unless quoted with '…'. |
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
@@ -482,6 +483,40 @@ run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
   C runtime (`lpReserved2` of the start information) and in the list of handles
   of `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); only programs built
   with the C runtime of Microsoft see them, and other programs ignore them.
+
+## A pipe written as one text
+
+`line` writes the programs, the pipes and the redirections of a call as one
+text, which Nurt reads and which no shell runs:
+
+```
+run line: "git log --oneline | grep fix | wc -l"
+run line: "sort data.txt | uniq -c > counts.txt 2>&1" cwd: "/srv/app"
+run line: "gzip -dc a.tar.gz | tar -t"
+```
+
+* Words are separated by white space. `'…'` keeps every character; `"…"` keeps
+  every character except `\"` and `\\`; a backslash outside quotes makes the
+  next character part of the word.
+* An unquoted `|` ends a program. `> F`, `>> F`, `2> F` and `2>&1` are the
+  parameters `stdout`, `mode`, `stderr` and `merge_stderr` of the whole pipe,
+  and `< F` is `stdin_file` of the first program; a call that also gives such a
+  parameter is `E_INVALID_VALUE`.
+* Nothing is expanded. A character that a shell would expand or execute, an
+  unquoted `$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~`
+  or `#`, and a `$` or `` ` `` inside `"…"`, is `E_INVALID_VALUE`, so that a line
+  never means something else than it reads. `'$HOME'` is the five characters.
+* One program is `run ["git", "log"]`; two or more are the pipe
+  `run [["git", "log"], ["wc", "-l"]]`, with the same `pipefail`, `pipe_status`
+  and files as that form. `line` and `command` together are `E_ARG`.
+
+The line is the shortest text for a pipe of programs: for
+`producer --all | filter -x | consumer -n 5` (42 characters in a shell) the
+chain `run [...] |> run [...] input: stdin` takes 106 characters, the list of
+lists 70 and the line 54; for `tar -cf - src | gzip -9 | sha256sum` the same
+forms take 35, 63 and 47. No form can reach 70% of the shell text, because the
+words of the programs are the shell text; the line adds `run line: ""` and the
+spaces of the pipe.
 
 ## Programs that read a file the program writes
 

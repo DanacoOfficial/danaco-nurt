@@ -348,7 +348,7 @@ pub(super) fn command(
         Some(other) => Err(type_error("command", "list<text>", &other)),
         None => Err(Error::new(
             ErrorCode::MissingParam,
-            "`run` needs a command; give the program and its arguments as a list",
+            "`run` needs a command; give the program and its arguments as a list, or a text with `line`",
         )),
     }
 }
