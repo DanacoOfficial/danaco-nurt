@@ -26,17 +26,12 @@ workspace = true
 
 [features]
 default = ["engine-quickjs"]
-# QuickJS-ng through the rquickjs bindings, with the prebuilt bindings of
-# rquickjs-sys (the `bindgen` feature stays off).
+# QuickJS-ng through the C bindings of rquickjs (the `qjs` module), with the
+# prebuilt bindings of rquickjs-sys; the `bindgen` feature stays off.
 engine-quickjs = ["dep:rquickjs"]
 
 [dependencies]
-rquickjs = { version = "0.15.0", default-features = false, features = [
-  "std",
-  "loader",
-  "classes",
-  "array-buffer",
-], optional = true }
+rquickjs = { version = "0.15.0", default-features = false, features = ["std"], optional = true }
 thiserror = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

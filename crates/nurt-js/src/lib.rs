@@ -63,6 +63,18 @@ mod scope;
 mod shared;
 mod value;
 
+#[cfg(feature = "engine-quickjs")]
+mod quickjs;
+
+#[cfg(feature = "engine-quickjs")]
+pub use quickjs::QuickJsEngine;
+
+/// The engine that the Cargo features of the crate select.
+#[cfg(feature = "engine-quickjs")]
+pub fn default_engine() -> &'static dyn JsEngine {
+    &QuickJsEngine
+}
+
 pub use engine::{
     Context, ContextBackend, InterruptHandle, InterruptHandler, JsEngine, MemoryUsage, Runtime,
     RuntimeBackend,
