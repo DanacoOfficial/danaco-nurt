@@ -340,12 +340,12 @@ summary = "Inherit the environment of the console or start with an empty one."
 [[command.param]]
 name = "max_cpu"
 type = "duration"
-summary = "Limit of processor time (ulimit -t); not on Windows."
+summary = "Limit of processor time (ulimit -t); a job object enforces it on Windows."
 
 [[command.param]]
 name = "max_memory"
 type = "size"
-summary = "Limit of memory (ulimit -v); not on Windows."
+summary = "Limit of memory (ulimit -v); a job object enforces it on Windows."
 
 [[command.param]]
 name = "priority"
@@ -367,7 +367,7 @@ summary = "Limit of open files of the program (ulimit -n); Unix only."
 [[command.param]]
 name = "max_processes"
 type = "int"
-summary = "Limit of processes of the account (ulimit -u); Unix only."
+summary = "Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows."
 
 [[command.param]]
 name = "max_file_size"
