@@ -20,6 +20,13 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- `du -h DIR` without `-s` is translated (`B37`) to `list "DIR" depth: 1 type:
+  directory view: sizes`: the subdirectories of the first level, each with the
+  total size of its contents. `du -h` without a directory still runs as the
+  program (`B61`).
+
 ### Changed
 
 - The program `shell-replacement` of the crate `nurt-bench` has no default

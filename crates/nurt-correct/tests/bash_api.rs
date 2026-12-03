@@ -406,6 +406,28 @@ fn text_without_a_file_is_evaluated_and_unsupported_formats_are_uncorrectable() 
 }
 
 #[test]
+fn du_without_summary_lists_the_sizes_of_the_subdirectories() {
+    let text = |input: &str| {
+        translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect("a translation")
+            .text()
+    };
+    assert_eq!(
+        text("du -h /srv/app"),
+        "list \"/srv/app\" depth: 1 type: directory view: sizes"
+    );
+    assert_eq!(
+        text("du /srv/app"),
+        "list \"/srv/app\" depth: 1 type: directory view: sizes"
+    );
+    assert_eq!(
+        text("du -sh /srv/app"),
+        "find \"/srv/app\"\n|> summarize size"
+    );
+}
+
+#[test]
 fn command_substitutions_assigned_to_a_name_become_results() {
     let text = |input: &str| {
         translate_with(input, &SCRIPT)
