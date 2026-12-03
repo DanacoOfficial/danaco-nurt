@@ -425,6 +425,12 @@ their own version numbers, described in the specification.
   `E_INTERACTIVE` unless `terminal: true`, and in `nurt serve`, `nurt mcp` and
   `nurt lsp`, where the standard input carries the protocol, the command ends
   with `E_UNSUPPORTED`.
+- The guide `nodejs-to-nurt` is the cheat sheet from Node.js to Nurt: for what a
+  script does with files, JSON, programs, concurrency and time, HTTP,
+  WebSocket, events and the standard input, packages, tests and native code,
+  it gives the form of Nurt that does the same, and it lists what has no
+  counterpart (`async` and `await`, `EventEmitter`, the modules of npm in a
+  program, classes).
 - The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
   the interpreter of the POSIX sh and bash languages, with which Nurt runs as
   `/bin/sh` and `/bin/bash`. This change holds the types of the interface
