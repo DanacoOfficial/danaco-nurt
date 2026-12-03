@@ -280,7 +280,7 @@ fn refusal(
     Error::new(
         ErrorCode::ApprovalRequired,
         format!(
-            "`{command}` needs approval (zone: {zone}): {reason}; nothing was changed by this effect and its plan is shown; repeat the same program with approve: true (command line: --approve) to apply it",
+            "`{command}` needs approval (zone: {zone}): {reason}; nothing was changed by this effect and its plan is shown; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to apply it",
         ),
     )
     .with_problem("approval_required")

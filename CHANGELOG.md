@@ -20,6 +20,17 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- The refusal `E_APPROVAL_REQUIRED` and its help no longer suggest a form that
+  ends in `E_UNKNOWN_PARAM`: `approve: true` is an option of the call (the
+  argument `approve` of the MCP tool, the request field, `--approve` in the
+  command line), not a parameter written inside a program. A program that
+  carries `approve` is refused with `E_UNKNOWN_PARAM` that names these forms and
+  offers no program without it. The same error now names the remaining options
+  of the call (`fields`, `budget_chars`, `timeout`, `session`, `script`,
+  `privilege`, `as_user`, `approve`) when they are written as parameters.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
