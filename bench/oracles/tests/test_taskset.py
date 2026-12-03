@@ -79,6 +79,46 @@ class PublishedSetTests(unittest.TestCase):
         self.assertEqual({task["split"] for task in self.tasks}, {"public"})
         self.assertEqual(self.holdout["format"], "nurt-bench-holdout/1")
 
+    def test_reference_programs_do_not_escape_a_regex_group_twice(self) -> None:
+        for task in self.tasks:
+            program = task["oracle_program"]
+            for pair in ("\\\\(", "\\\\)"):
+                with self.subTest(task=task["id"], pair=pair):
+                    self.assertNotIn(pair, program)
+
+    def test_edit_programs_do_not_expect_several_matches_of_every_change(self) -> None:
+        pattern = re.compile(r"\] expect: ([0-9]+)$")
+        for task in self.tasks:
+            found = pattern.search(task["oracle_program"])
+            if found and task["oracle_program"].count("{replace:") > 1:
+                with self.subTest(task=task["id"]):
+                    self.assertEqual(found.group(1), "1")
+
+    def test_batch_files_do_not_put_a_digit_before_a_redirection(self) -> None:
+        digit_before_redirection = re.compile(r"[0-9]>")
+        for task in self.tasks:
+            for entry in task["fs_before"].get("entries", []):
+                if entry["path"].lower().endswith((".cmd", ".bat")):
+                    with self.subTest(task=task["id"], path=entry["path"]):
+                        self.assertIsNone(digit_before_redirection.search(entry.get("content_utf8", "")))
+
+    def test_key_file_programs_cover_the_identity_files_of_the_tree(self) -> None:
+        for task in self.tasks:
+            names = [entry["path"] for entry in task["fs_before"].get("entries", [])]
+            if any(name.endswith("/id_ed25519") for name in names):
+                with self.subTest(task=task["id"]):
+                    self.assertIn("id_", task["oracle_program"])
+
+    def test_extract_constant_programs_edit_the_original_text_in_one_step(self) -> None:
+        tasks = [task for task in self.tasks if "extract-constant" in task["tags"]]
+        self.assertTrue(tasks)
+        for task in tasks:
+            program = task["oracle_program"]
+            with self.subTest(task=task["id"]):
+                self.assertTrue(program.startswith("edit "), program)
+                self.assertNotIn("\n", program)
+                self.assertNotIn("(?!", program)
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])
