@@ -25,12 +25,14 @@ shell. It starts external programs directly (`fork` and `execve` on Unix).
 
 | Dialect | Name in reports | Selected by |
 |---|---|---|
-| `Sh` | `sh` | `argv[0]` is `sh` or `dash`; the option `nurt --sh`; the call `Dialect::Sh` |
-| `Bash` | `bash` | `argv[0]` is `bash`; the option `nurt --bash`; the call `Dialect::Bash` |
+| `Sh` | `sh` | the personality `Sh` of the interpreter host: `argv[0]` is `sh`, `dash` or `ash`, `NURT_PERSONALITY=sh`, or the subcommand `nurt sh` |
+| `Bash` | `bash` | the personality `Bash` of the interpreter host: `argv[0]` is `bash`, `NURT_PERSONALITY=bash`, or the subcommand `nurt bash` |
 
-The program name is the basename of `argv[0]` without a directory and without
-the suffix `.exe`. A name that begins with `-` is a login shell: the profile
-files are read as the dialect prescribes.
+The selection of the personality belongs to the crate `nurt-interp-host` and
+to `nurt-cli`. The crate `nurt-shcompat` receives the personality in the
+invocation (section 2). The program name is the basename of `argv[0]` without a
+directory and without the suffix `.exe`. A name that begins with `-` is a login
+shell: the profile files are read as the dialect prescribes.
 
 `Sh` implements the POSIX.1-2024 shell command language with the extensions
 that `dash` provides, among them `local` and `echo -n`. `Bash` implements the language of bash 5.2 as documented
@@ -72,16 +74,41 @@ depend on other crates of the workspace.
 | `ShellOptions` | the initial state of `set -e -u -x -f -C -o pipefail` and of `shopt` |
 | `ParseError` | a syntax error with the line, the column and the message of the dialect |
 | `parse(source, dialect)` | parses a complete text into a syntax tree without running it; used by `-n` |
-| `run(request)` | runs the request in a forked process, with the working directory and the environment of the request, and captures the output |
-| `run_in_process(request)` | runs the request in the current process on its standard descriptors; returns the exit status |
-| `main_entry(argv)` | the command line of the shell as in section 1.1; returns the exit status |
+| `execute(request)` | runs the request in a forked process, with the working directory and the environment of the request, and captures the output |
+| `execute_in_process(request)` | runs the request in the current process on its standard descriptors; returns the exit status |
+| `run(invocation)` | the entry point of the interpreter contract: takes a `nurt_interp_host::Invocation`, reads the shell command line of section 1.1 from `invocation.args`, uses `invocation.personality` to choose the dialect and `invocation.program` for `$0` and the login shell, and returns the exit status of the process |
 
-`run` isolates the caller: the working directory, the environment, the
+`execute` isolates the caller: the working directory, the environment, the
 variables, the traps and an `exit` of the script do not reach the calling
 process. The caller must not hold a lock that the child could need; the Nurt
 command line calls it from a single-threaded state.
 
-### 2.1 Report marker {#21-report-marker}
+### 2.1 Parser and syntax tree {#21-parser-and-syntax-tree}
+
+`parse(source, dialect)` reads a complete text. `Parser::new(source, dialect)`
+reads incrementally: `next_line()` returns the items of one line of commands,
+or of the whole compound command that the line starts, and `None` at the end of
+the text. An interpreter defines an alias or a function from one line before it
+asks for the next, so that the definition applies to the following lines as in
+bash. `Parser::set_aliases` gives the aliases that the parser expands at the
+position of a command name; a name is not expanded again inside its own
+expansion.
+
+The syntax tree is the public module `ast`. A word is a list of parts, each of
+which is unquoted text, single-quoted text, an escaped character, `$'...'` text,
+double-quoted parts, a parameter expansion, a command substitution, an
+arithmetic expansion, a process substitution or a tilde prefix. Expansions are
+not evaluated by the parser. A here-document body is stored in the redirection
+and is filled when the parser has read the lines that follow the command line.
+The depth of nested constructs is limited to 256; a deeper text is a syntax
+error.
+
+The error of the parser is a `ParseError` with the line, the column and the
+message of bash (``syntax error near unexpected token `X'``,
+`syntax error: unexpected end of file`, ``unexpected EOF while looking for matching `"'``).
+`incomplete` is true when more text could complete the construct.
+
+### 2.2 Report marker {#22-report-marker}
 
 A report of Nurt for a run by this interpreter carries the note
 `compat: sh` or `compat: bash` (`Dialect::compat_label`). A run by the
@@ -239,11 +266,11 @@ word, a variable or a file name is replaced by `U+FFFD` when it enters the
 interpreter. The environment and the arguments of external programs are
 passed as UTF-8.
 
-The interpreter is built for Unix systems. On Windows the crate provides the
-parser and `parse`; `run`, `run_in_process` and `main_entry` return the error
-`E_UNSUPPORTED`, and `nurt -c` keeps translating lines with `nurt-correct`.
-The interpreters of `.bat`, `.cmd` and `.ps1` files are separate packages of
-the release.
+The interpreter runs on Unix systems. On Windows the crate provides the parser
+and `parse`; `execute`, `execute_in_process` and `run` report that the
+interpreter needs a Unix system and return the status 1, and `nurt -c` keeps
+translating lines with `nurt-correct`. The interpreters of `.bat`, `.cmd` and
+`.ps1` files are separate packages of the release.
 
 ## 5. Conformance {#5-conformance}
 

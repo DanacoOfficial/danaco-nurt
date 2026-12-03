@@ -109,8 +109,13 @@ their own version numbers, described in the specification.
 - The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
   the interpreter of the POSIX sh and bash languages, with which Nurt runs as
   `/bin/sh` and `/bin/bash`. This change holds the types of the interface
-  (`Dialect`, `Request`, `Outcome`, `ShellOptions`, `ParseError`); the parser,
-  the expansions, the execution and the commands follow in separate changes.
+  (`Dialect`, `Request`, `Outcome`, `ShellOptions`, `ParseError`); the
+  expansions, the execution and the commands follow in separate changes.
+- The parser of `nurt-shcompat` (`parse`, `Parser`, module `ast`): the POSIX
+  shell grammar with the bash extensions `[[ ]]`, `(( ))`, arrays, `select`,
+  `coproc`, `case` terminators `;&` and `;;&`, process substitution, extended
+  glob groups, `$'...'` and every form of `${...}`. It reads here-documents,
+  expands aliases at read time and reports errors in the wording of bash.
 
 ### Changed
 
