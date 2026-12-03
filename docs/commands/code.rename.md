@@ -29,7 +29,11 @@ code.rename <to> path: <path> [name: value]...
 Renames one symbol and every reference to it. The source form addresses the
 symbol by `path` with `line` and `column`, or by `symbol`, a name or a
 qualified name such as `Parser.parse`. Without `column`, the first identifier
-of `line` is used. The stage form renames each input `symbol` record.
+of `line` is used. The stage form renames the symbol of each input `symbol`
+record at the `path` and `line` of the record, with the same choice of
+language server as the source form. Records that name the same symbol more
+than once, as a repeated record does, are renamed once: a record whose name
+lies in an edit planned for an earlier record is skipped.
 
 The edits come from the language server of the language (`source: lsp`) or
 from syntax analysis (`source: syntax`), which replaces the whole identifier
