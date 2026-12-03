@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::service::serialize
-// Responsibility:   Indentation of JSON and YAML output, in spaces.
+// Responsibility:   Serialization of records as JSON, YAML, TOML, CSV and TSV.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27

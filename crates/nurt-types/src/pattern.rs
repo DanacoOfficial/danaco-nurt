@@ -48,7 +48,17 @@ impl RegexCache {
 
 /// Compiles `regex` in the dialect of the `regex` library with its flags.
 pub(crate) fn build(regex: &Regex) -> Result<regex::Regex> {
-    regex::RegexBuilder::new(&regex.pattern)
+    build_pattern(regex, &regex.pattern)
+}
+
+/// Compiles `regex` so that it matches a whole text and nothing less: the
+/// pattern of `regex` between `^` and `$`.
+pub(crate) fn build_anchored(regex: &Regex) -> Result<regex::Regex> {
+    build_pattern(regex, &format!("^(?:{})$", regex.pattern))
+}
+
+fn build_pattern(regex: &Regex, pattern: &str) -> Result<regex::Regex> {
+    regex::RegexBuilder::new(pattern)
         .case_insensitive(regex.flags.case_insensitive)
         .multi_line(regex.flags.multi_line)
         .dot_matches_new_line(regex.flags.dot_matches_new_line)

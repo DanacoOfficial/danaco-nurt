@@ -35,6 +35,9 @@ class PackTest(unittest.TestCase):
         (self.repository / "crates" / "nurt-ffi" / "include" / "nurt.h").write_text("/* header */\n")
         for name in ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md"):
             (self.repository / name).write_text(f"{name}\n")
+        (self.repository / "packaging" / "common").mkdir(parents=True)
+        for name in ("nurt-compat", "nurt-compat.ps1"):
+            (self.repository / "packaging" / "common" / name).write_text(f"{name}\n")
         self.binary = self.root / "nurt"
         self.binary.write_bytes(b"executable")
         self.library = self.root / "libnurt_ffi.so"
@@ -81,12 +84,14 @@ class PackTest(unittest.TestCase):
             self.assertEqual(archive.getmember(f"{top}/nurt").mode, 0o755)
             self.assertEqual(archive.getmember(f"{top}/nurt").uid, 0)
         expected = {
-            "nurt", "LICENSE", "NOTICE", "README.md",
+            "nurt", "nurt-compat", "LICENSE", "NOTICE", "README.md",
             "CHANGELOG.md", "man/man1/nurt.1", "man/man1/nurt-journal.1",
             "completions/nurt.bash", "completions/_nurt.ps1", "doc/index.html",
             "doc/commands/find.html",
         }
         self.assertEqual(names, {f"{top}/{name}" for name in expected})
+        with tarfile.open(self.root / "out" / f"{top}.tar.gz") as archive:
+            self.assertEqual(archive.getmember(f"{top}/nurt-compat").mode, 0o755)
 
     def test_linux_library_archive_holds_the_library_header_and_pkg_config(self):
         target = "x86_64-unknown-linux-gnu"
@@ -113,7 +118,7 @@ class PackTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.names(self.root / "out" / f"nurt-0.1.0-{target}.zip"),
-            {"nurt.exe", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "completions/nurt.bash",
+            {"nurt.exe", "nurt-compat.ps1", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "completions/nurt.bash",
              "completions/_nurt.ps1", "doc/index.html", "doc/commands/find.html"},
         )
         self.assertEqual(

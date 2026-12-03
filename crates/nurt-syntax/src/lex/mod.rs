@@ -436,6 +436,8 @@ impl<'a> Lexer<'a> {
         }
         self.previous = match kind {
             TokenKind::PipeGt
+            | TokenKind::AndAnd
+            | TokenKind::OrOr
             | TokenKind::Eq
             | TokenKind::Comma
             | TokenKind::Foreign(
@@ -525,13 +527,14 @@ impl<'a> Lexer<'a> {
         let starts_regex = match context {
             LexContext::Value => true,
             LexContext::Operator => {
+                let rest = self.text.get(start + 1..).unwrap_or_default();
                 self.options.arguments_by_whitespace
                     && space_before
-                    && self
-                        .text
-                        .get(start + 1..)
-                        .and_then(|rest| rest.chars().next())
+                    && rest
+                        .chars()
+                        .next()
                         .is_some_and(|next| !foreign::is_space(next))
+                    && !is_division_assignment(rest)
             }
         };
         if !starts_regex {
@@ -654,6 +657,15 @@ impl<'a> Lexer<'a> {
             Err(unexpected_character(self.text, start))
         }
     }
+}
+
+/// Whether the text after a `/` is the `=` of the compound assignment `/=`:
+/// the sign followed by whitespace, which no regular expression argument
+/// starts with.
+fn is_division_assignment(rest: &str) -> bool {
+    rest.strip_prefix('=')
+        .and_then(|after| after.chars().next())
+        .is_some_and(foreign::is_space)
 }
 
 fn span(start: Cursor, end: Cursor) -> Span {

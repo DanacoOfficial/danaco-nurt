@@ -41,13 +41,22 @@ mod unix;
 mod windows;
 
 #[cfg(unix)]
+pub(crate) mod unix_priority {
+    //! Priority calls of Unix systems shared by the tree and the commands on
+    //! single processes.
+
+    pub(crate) use super::unix::{IoTarget, niceness_of, priority_error, set_io_priority};
+}
+#[cfg(unix)]
 pub(crate) use target::Target;
 #[cfg(all(test, unix))]
 pub(crate) use target::start_time;
 #[cfg(unix)]
 pub(crate) use unix::Tree;
+#[cfg(unix)]
+pub(crate) use unix::replace_process;
 #[cfg(windows)]
-pub(crate) use windows::{ServiceJob, Target, Tree};
+pub(crate) use windows::{ServiceJob, Target, Tree, io_priority_unavailable, priority_class};
 
 /// Largest difference between the start time of a `process` record and the
 /// start time the system reports now for the same process. The systems derive

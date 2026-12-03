@@ -157,19 +157,24 @@ def build(target: str, files_dir: Path, out_dir: Path, version: str, date_epoch:
     wheel = out_dir / f"nurt-{version}-py3-none-{'.'.join(tags)}.whl"
     dist_info = f"nurt-{version}.dist-info"
     writer = WheelWriter(wheel, stamp)
-    for path in package_files():
-        writer.add(f"nurt/{path.relative_to(SOURCE_DIR).as_posix()}", path.read_bytes())
-    writer.add(f"nurt/_bin/{executable.name}", executable.read_bytes(), executable=True)
-    if library.is_file():
-        writer.add(f"nurt/_bin/{library.name}", library.read_bytes(), executable=True)
-    writer.add(f"{dist_info}/METADATA", metadata(version).encode("utf-8"))
-    wheel_file = ["Wheel-Version: 1.0", f"Generator: {GENERATOR}", "Root-Is-Purelib: false"]
-    wheel_file += [f"Tag: py3-none-{tag}" for tag in tags]
-    writer.add(f"{dist_info}/WHEEL", ("\n".join(wheel_file) + "\n").encode("utf-8"))
-    writer.add(f"{dist_info}/entry_points.txt", b"[console_scripts]\nnurt = nurt._cli:main\n")
-    for name in LICENSE_FILES:
-        writer.add(f"{dist_info}/licenses/{name}", (REPOSITORY_DIR / name).read_bytes())
-    writer.close(f"{dist_info}/RECORD")
+    try:
+        for path in package_files():
+            writer.add(f"nurt/{path.relative_to(SOURCE_DIR).as_posix()}", path.read_bytes())
+        writer.add(f"nurt/_bin/{executable.name}", executable.read_bytes(), executable=True)
+        if library.is_file():
+            writer.add(f"nurt/_bin/{library.name}", library.read_bytes(), executable=True)
+        writer.add(f"{dist_info}/METADATA", metadata(version).encode("utf-8"))
+        wheel_file = ["Wheel-Version: 1.0", f"Generator: {GENERATOR}", "Root-Is-Purelib: false"]
+        wheel_file += [f"Tag: py3-none-{tag}" for tag in tags]
+        writer.add(f"{dist_info}/WHEEL", ("\n".join(wheel_file) + "\n").encode("utf-8"))
+        writer.add(f"{dist_info}/entry_points.txt", b"[console_scripts]\nnurt = nurt._cli:main\n")
+        for name in LICENSE_FILES:
+            writer.add(f"{dist_info}/licenses/{name}", (REPOSITORY_DIR / name).read_bytes())
+        writer.close(f"{dist_info}/RECORD")
+    except BaseException:
+        writer.archive.close()
+        wheel.unlink(missing_ok=True)
+        raise
     return wheel
 
 

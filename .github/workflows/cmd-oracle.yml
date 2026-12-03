@@ -1,0 +1,57 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/cmd-oracle.yml
+# Responsibility:   Records the expected results of the batch interpreter corpus from the cmd.exe of a Windows runner.
+# Dependencies:     tools/cmd-oracle/record.cmd, tools/cmd-oracle/record.ps1
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: cmd-oracle
+
+# Runs only on manual dispatch. The job runs every case of tests/cmd/corpus
+# through the cmd.exe of the runner and uploads the golden files as the artifact
+# "cmd-oracle-golden". A maintainer reviews the files and commits them; the
+# workflow does not push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: Text that the path of a case must contain, without regard to case; empty records every case.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record golden files (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Show the version of Windows
+        shell: cmd
+        run: ver
+      - name: Record the corpus
+        shell: cmd
+        env:
+          CASE_FILTER: ${{ inputs.filter }}
+        run: tools\cmd-oracle\record.cmd "%CASE_FILTER%"
+      - name: Keep the golden files
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cmd-oracle-golden
+          path: tests/cmd/corpus/**/*.golden
+          if-no-files-found: error
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
