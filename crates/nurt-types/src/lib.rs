@@ -25,7 +25,7 @@
 //! | order | [`compare`], [`equal`], [`comparable`], [`OrderedValue`] |
 //! | conversions | [`ValueType`], [`converts_implicitly`], [`coerce`], [`coerce_in`] |
 //! | arithmetic | [`add`], [`sub`], [`mul`], [`div`], [`neg`] |
-//! | fields | [`get_field`], [`get_path`], [`field_names`] |
+//! | fields | [`get_field`], [`get_path`], [`field_names`], [`single_value`] |
 //! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RandomSource`], [`FUNCTIONS`] |
 //!
 //! # Expressions
@@ -87,7 +87,7 @@ mod path;
 mod pattern;
 mod units;
 
-pub use access::{field_names, get_field, get_path};
+pub use access::{field_names, get_field, get_path, single_value};
 pub use arith::{add, div, mul, neg, sub};
 pub use builtins::FUNCTIONS;
 pub use check::{Operand, function_error, operation_error};
