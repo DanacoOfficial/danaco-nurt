@@ -86,6 +86,17 @@ their own version numbers, described in the specification.
   content is kept and `undo` restores it. `stdin_file:` is the input from a
   file and `input: stdin` writes the input records, one line each, to the
   standard input of the program instead of passing them as arguments.
+- `run` has `>(...)` and `coproc` of a shell. `as_sink: {log: ["gzip", "-c"]}`
+  gives the program the path of a temporary file where `<log>` stands, and after
+  the program ended the sink reads the file as its standard input (a map with
+  `command` and `stdout` writes the output of the sink to a file that `undo`
+  restores); the sink starts after the program, which is the difference from a
+  shell that streams. `coproc: "calc"` keeps a program running between calls of
+  one process: `run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1`, then
+  `until: /pattern/` to read up to a line and `close: true` to end it; the
+  result is one `map` record with `lines`, `timed_out` and `exit_code`, and the
+  output kinds of `run` now include `map`. Golden files to refresh: `nurt-bind`
+  (`bind_golden`), `nurt-tooldef`, `nurt-docgen --test repository`.
 - `run` gives a program files as descriptors above 2, `3>file`, `3>>file`,
   `3<file` and `3<>file` of a shell: `fds: {"3": ">status.log", "4":
   "<key.bin"}`. The files are opened before the program starts (`E_SPAWN` when
