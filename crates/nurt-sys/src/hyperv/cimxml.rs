@@ -68,7 +68,11 @@ pub(crate) fn unsigned64(name: &'static str, value: u64) -> Property {
 
 /// A property of type `boolean`.
 pub(crate) fn boolean(name: &'static str, value: bool) -> Property {
-    (name, CimType::Boolean, if value { "TRUE" } else { "FALSE" }.to_owned())
+    (
+        name,
+        CimType::Boolean,
+        if value { "TRUE" } else { "FALSE" }.to_owned(),
+    )
 }
 
 /// Escapes the characters that XML reserves.

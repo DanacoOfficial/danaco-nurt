@@ -24,8 +24,8 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
-use nurt_contracts::record::EffectStatus;
-use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable};
+use nurt_contracts::record::{Effect, EffectStatus};
+use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
     RecordStream, StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
@@ -75,8 +75,13 @@ fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
 
+/// A text, an enumeration word or a path parameter.
 fn text_arg(args: &BoundArgs, name: &str) -> Result<Option<String>> {
-    Ok(args.text(name)?.map(str::to_owned))
+    match args.value(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Text(text) | Value::Enum(text) | Value::Path(text)) => Ok(Some(text.clone())),
+        Some(_) => args.text(name).map(|_| None),
+    }
 }
 
 fn required(args: &BoundArgs, name: &str) -> Result<String> {
@@ -91,9 +96,7 @@ fn required(args: &BoundArgs, name: &str) -> Result<String> {
 
 fn number_arg(args: &BoundArgs, name: &str) -> Result<Option<u64>> {
     args.int(name)?
-        .map(|value| {
-            u64::try_from(value).map_err(|_| invalid(format!("`{name}` is not negative")))
-        })
+        .map(|value| u64::try_from(value).map_err(|_| invalid(format!("`{name}` is not negative"))))
         .transpose()
 }
 
@@ -139,9 +142,10 @@ fn wait_arg(args: &BoundArgs) -> Result<Duration> {
 }
 
 fn list_request(args: &BoundArgs) -> Result<ListRequest> {
-    let kind = match args.text("kind")? {
-        Some(word) => ListKind::parse(word)
-            .ok_or_else(|| invalid(format!("`{word}` is not a kind to list")).with_found(word))?,
+    let kind = match text_arg(args, "kind")? {
+        Some(word) => ListKind::parse(&word).ok_or_else(|| {
+            invalid(format!("`{word}` is not a kind to list")).with_found(word.clone())
+        })?,
         None => ListKind::Machine,
     };
     let properties = match args.value("properties") {
@@ -153,7 +157,10 @@ fn list_request(args: &BoundArgs) -> Result<ListRequest> {
                     Value::Text(text) => Ok(text.clone()),
                     other => Err(Error::new(
                         ErrorCode::Type,
-                        format!("`vm.list` expects text items in `properties`, not {}", other.type_name()),
+                        format!(
+                            "`vm.list` expects text items in `properties`, not {}",
+                            other.type_name()
+                        ),
                     )),
                 })
                 .collect::<Result<Vec<_>>>()?,
@@ -161,7 +168,10 @@ fn list_request(args: &BoundArgs) -> Result<ListRequest> {
         Some(other) => {
             return Err(Error::new(
                 ErrorCode::Type,
-                format!("`vm.list` expects list<text> for `properties`, not {}", other.type_name()),
+                format!(
+                    "`vm.list` expects list<text> for `properties`, not {}",
+                    other.type_name()
+                ),
             ));
         }
     };
@@ -174,8 +184,9 @@ fn list_request(args: &BoundArgs) -> Result<ListRequest> {
 
 fn power_request(args: &BoundArgs) -> Result<PowerRequest> {
     let word = required(args, "action")?;
-    let action = PowerAction::parse(&word)
-        .ok_or_else(|| invalid(format!("`{word}` is not a power action")).with_found(word.clone()))?;
+    let action = PowerAction::parse(&word).ok_or_else(|| {
+        invalid(format!("`{word}` is not a power action")).with_found(word.clone())
+    })?;
     Ok(PowerRequest {
         name: required(args, "name")?,
         action,
@@ -185,9 +196,10 @@ fn power_request(args: &BoundArgs) -> Result<PowerRequest> {
 }
 
 fn checkpoint_request(args: &BoundArgs) -> Result<CheckpointRequest> {
-    let action = match args.text("action")? {
-        Some(word) => CheckpointAction::parse(word)
-            .ok_or_else(|| invalid(format!("`{word}` is not a checkpoint action")).with_found(word))?,
+    let action = match text_arg(args, "action")? {
+        Some(word) => CheckpointAction::parse(&word).ok_or_else(|| {
+            invalid(format!("`{word}` is not a checkpoint action")).with_found(word.clone())
+        })?,
         None => CheckpointAction::Create,
     };
     Ok(CheckpointRequest {
@@ -205,7 +217,7 @@ enum Creation {
 
 fn creation(args: &BoundArgs) -> Result<Creation> {
     args.require("kind")?;
-    match args.text("kind")? {
+    match text_arg(args, "kind")?.as_deref() {
         Some("machine") => {
             let generation = number_arg(args, "generation")?.unwrap_or(2);
             Ok(Creation::Machine(CreateMachineRequest {
@@ -247,7 +259,10 @@ fn modify_request(args: &BoundArgs) -> Result<ModifyRequest> {
         memory_mb: mebibytes(args, "memory")?,
         processors: number_arg(args, "processors")?,
     };
-    if request.processors.is_some_and(|count| count == 0 || count > MAX_PROCESSORS) {
+    if request
+        .processors
+        .is_some_and(|count| count == 0 || count > MAX_PROCESSORS)
+    {
         return Err(invalid(format!(
             "`processors` is a number from 1 to {MAX_PROCESSORS}"
         )));
@@ -383,7 +398,6 @@ fn effect_plan(command: &str, prepared: Prepared) -> EffectPlan {
             .first()
             .map_or(command, |state| state.target.as_str());
         effect.notable.push(unchanged(target, reason));
-        let _ = Notable::Unchanged;
         return effect.with_state(prepared);
     }
     let plan = &prepared.plan;
@@ -403,13 +417,13 @@ fn effect_plan(command: &str, prepared: Prepared) -> EffectPlan {
         ));
     }
     for line in &plan.notes {
-        let mut preview = nurt_contracts::record::Effect {
+        let preview = Effect {
             status: EffectStatus::Planned,
             kind: command.to_owned(),
-            ..nurt_contracts::record::Effect::default()
+            action: Some(line.clone()),
+            ..Effect::default()
         };
-        preview.action = Some(line.clone());
-        effect.preview.push(preview.into());
+        effect.preview.push(Record::from(preview));
     }
     let target = plan
         .states
@@ -460,9 +474,9 @@ impl EffectStage for VmChange {
         tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
-        let prepared = plan.take_state::<Prepared>().ok_or_else(|| {
-            Error::new(ErrorCode::StageFailed, "the Hyper-V command has no plan")
-        })?;
+        let prepared = plan
+            .take_state::<Prepared>()
+            .ok_or_else(|| Error::new(ErrorCode::StageFailed, "the Hyper-V command has no plan"))?;
         let mut outcome = EffectOutcome::new(StageOutput::none());
         let Some(action) = &prepared.plan.action else {
             return Ok(outcome);
@@ -534,7 +548,10 @@ mod tests {
                 ("name", word("web01")),
                 ("action", word("stop")),
                 ("force", Value::Bool(true)),
-                ("wait", Value::Duration(nurt_contracts::value::Duration::from_millis(30_000))),
+                (
+                    "wait",
+                    Value::Duration(nurt_contracts::value::Duration::from_millis(30_000)),
+                ),
             ],
         );
         let request = power_request(&given).unwrap();
@@ -542,7 +559,10 @@ mod tests {
         assert!(request.force);
         assert_eq!(request.wait, Duration::from_secs(30));
         let bad = args(POWER, &[("name", word("a")), ("action", word("dance"))]);
-        assert_eq!(power_request(&bad).unwrap_err().code(), ErrorCode::InvalidValue);
+        assert_eq!(
+            power_request(&bad).unwrap_err().code(),
+            ErrorCode::InvalidValue
+        );
     }
 
     #[test]
@@ -575,8 +595,14 @@ mod tests {
         };
         assert!(request.dynamic);
         assert_eq!(request.size, 1_073_741_824);
-        let no_size = args(CREATE, &[("kind", word("disk")), ("path", word("D:\\a.vhdx"))]);
-        assert_eq!(creation(&no_size).unwrap_err().code(), ErrorCode::MissingParam);
+        let no_size = args(
+            CREATE,
+            &[("kind", word("disk")), ("path", word("D:\\a.vhdx"))],
+        );
+        assert_eq!(
+            creation(&no_size).unwrap_err().code(),
+            ErrorCode::MissingParam
+        );
     }
 
     #[test]
@@ -588,8 +614,14 @@ mod tests {
                 ("memory", Value::Size(Size::from_bytes(1_000_000))),
             ],
         );
-        assert_eq!(modify_request(&odd).unwrap_err().code(), ErrorCode::InvalidValue);
-        let zero = args(MODIFY, &[("name", word("a")), ("processors", Value::Int(0))]);
+        assert_eq!(
+            modify_request(&odd).unwrap_err().code(),
+            ErrorCode::InvalidValue
+        );
+        let zero = args(
+            MODIFY,
+            &[("name", word("a")), ("processors", Value::Int(0))],
+        );
         assert!(modify_request(&zero).is_err());
     }
 

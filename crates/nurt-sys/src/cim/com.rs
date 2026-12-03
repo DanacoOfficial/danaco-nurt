@@ -705,9 +705,8 @@ fn wait_for_job(
 
 /// The variant of an array of texts: `VT_ARRAY | VT_BSTR`.
 fn text_list_variant(items: &[String]) -> Result<VARIANT> {
-    let count = u32::try_from(items.len()).map_err(|_| {
-        Error::new(ErrorCode::Limit, "an array parameter has too many items")
-    })?;
+    let count = u32::try_from(items.len())
+        .map_err(|_| Error::new(ErrorCode::Limit, "an array parameter has too many items"))?;
     // SAFETY: creates a one-dimensional array of `count` strings with the
     // lower bound 0; a null result is handled below.
     let array = unsafe { SafeArrayCreateVector(VT_BSTR, 0, count) };
@@ -727,9 +726,8 @@ fn text_list_variant(items: &[String]) -> Result<VARIANT> {
         inner.Anonymous.parray = array;
     }
     for (index, item) in items.iter().enumerate() {
-        let position = i32::try_from(index).map_err(|_| {
-            Error::new(ErrorCode::Limit, "an array parameter has too many items")
-        })?;
+        let position = i32::try_from(index)
+            .map_err(|_| Error::new(ErrorCode::Limit, "an array parameter has too many items"))?;
         let text = BSTR::from(item.as_str());
         // SAFETY: `array` is a live one-dimensional array of strings, the
         // index is inside its bounds and `text` is a valid `BSTR`; the call

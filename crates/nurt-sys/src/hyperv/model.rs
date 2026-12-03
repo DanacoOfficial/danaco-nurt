@@ -243,7 +243,12 @@ mod tests {
         assert_eq!(VmState::from_code(32_769), VmState::Saved);
         assert_eq!(VmState::from_code(32_773), VmState::Busy);
         assert_eq!(VmState::from_code(0), VmState::Unknown);
-        for state in [VmState::Running, VmState::Off, VmState::Paused, VmState::Saved] {
+        for state in [
+            VmState::Running,
+            VmState::Off,
+            VmState::Paused,
+            VmState::Saved,
+        ] {
             assert_eq!(VmState::parse(state.word()), Some(state));
         }
         assert_eq!(VmState::parse("busy"), None);
@@ -253,7 +258,10 @@ mod tests {
     fn literals_cannot_leave_their_quotes() {
         assert_eq!(literal("it's").unwrap(), "'it\\'s'");
         assert_eq!(literal("a\\b").unwrap(), "'a\\\\b'");
-        assert_eq!(literal("x' OR Name LIKE '%").unwrap(), "'x\\' OR Name LIKE \\'%'");
+        assert_eq!(
+            literal("x' OR Name LIKE '%").unwrap(),
+            "'x\\' OR Name LIKE \\'%'"
+        );
         assert!(literal("a\nb").is_err());
     }
 
@@ -282,7 +290,10 @@ mod tests {
             Some("Msvm_ComputerSystem")
         );
         let snapshot = "Msvm_VirtualSystemSettingData.InstanceID=\"Microsoft:SNAP\\\\1\"";
-        assert_eq!(instance_id_of_path(snapshot).as_deref(), Some("Microsoft:SNAP\\1"));
+        assert_eq!(
+            instance_id_of_path(snapshot).as_deref(),
+            Some("Microsoft:SNAP\\1")
+        );
     }
 }
 

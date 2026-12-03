@@ -2357,6 +2357,58 @@ coverage = "none"
 irreversible = ["external_effect"]
 exception = "Enable and disable are undone by the opposite action; a lifted lockout is not restored."
 
+[[row]]
+command = "vm.list"
+group = "hyperv"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "vm.power"
+group = "hyperv"
+changes = "Power state of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Hyper-V holds the machine; the entry records the states before and after and undo makes the opposite change. A reset discards the memory of the machine and is irreversible."
+
+[[row]]
+command = "vm.checkpoint"
+group = "hyperv"
+changes = "Checkpoints of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A checkpoint that was taken is removed by undo. Applying a checkpoint discards the changes made since it was taken and removing one merges it into the disks; the preview names both."
+
+[[row]]
+command = "vm.create"
+group = "hyperv"
+changes = "Definition of a virtual machine or the file of a virtual hard disk."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Hyper-V holds the machine; the entry records the created machine or disk and undo removes it."
+
+[[row]]
+command = "vm.modify"
+group = "hyperv"
+changes = "Name, startup memory and number of processors of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Hyper-V holds the machine; the entry records the settings before and after and undo writes the previous ones."
+
+[[row]]
+command = "vm.remove"
+group = "hyperv"
+changes = "Definition of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The definition, the checkpoints and the settings of the machine are destroyed; the preview names the machine and its state, and the files of the disks stay."
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
