@@ -112,6 +112,9 @@ const CANDIDATES_FILE: &str = "candidates.json";
 const EXEC_THREAD_NAME: &str = "nurt-exec";
 /// Cargo feature compiled into this build, listed by [`Engine::info`].
 const FIXTURES_FEATURE: &str = "testkit";
+/// Characters of a line that `output.first_chars` is divided by to give the
+/// number of lines in a part of the output of a program.
+const LINE_CHARS: u64 = 100;
 /// Codes of the errors about the form of the call of one command. An error
 /// of such a code that names the command as its help topic is given with the
 /// signature of the command.
@@ -1679,12 +1682,12 @@ impl Engine {
             }
         }
         let read = sink.and_then(ContinuationSink::take_read);
+        let limit = first_page_limit(&report, prepared);
         let advanced = sink.is_some_and(|sink| {
             let requests = sink.take();
             let existing = requests
                 .iter()
                 .any(|request| matches!(request.source, ContinuationSource::Existing));
-            let limit = prepared.options.limit();
             let read_only = report.op.is_none() && report.changes.is_empty();
             let resume = requests
                 .iter()
@@ -1720,7 +1723,7 @@ impl Engine {
                 let registration = Registration {
                     program: program.and_then(|program| program.text.clone()),
                     session: self.continuation_session(prepared),
-                    part: request.shown,
+                    part: default_part(&request, prepared),
                     options: serde_json::to_value(&prepared.options).ok(),
                 };
                 match self.inner.continuations.register(
@@ -1748,7 +1751,6 @@ impl Engine {
             existing
         });
         if let (Some(program), false) = (program, advanced) {
-            let limit = prepared.options.limit();
             report = self
                 .inner
                 .cursors
@@ -1757,10 +1759,12 @@ impl Engine {
         let mut response = if advanced {
             let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
             let mut options = prepared.options.clone();
-            options.limit = Some(options.limit().max(u32::try_from(rows).unwrap_or(u32::MAX)));
+            options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
             respond_with(&report, &options)
         } else {
-            respond_with(&report, &prepared.options)
+            let mut options = prepared.options.clone();
+            options.limit = Some(limit);
+            respond_with(&report, &options)
         };
         let mut pipelines = pipelines.to_vec();
         if !prepared.options.preview() {
@@ -2969,6 +2973,54 @@ fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&Pro
             .is_some_and(names_read_selector);
     let bulk = BULK_READ_KINDS.contains(&report.kind.as_str());
     asked_max_chars || diagnostic || effect || report.error.is_some() || selected || !bulk
+}
+
+/// Page size of the first response. A call that gave `limit` gets exactly
+/// that many records or changes. A call that gave none gets the default page,
+/// and a result of up to a page and half of it is given whole: a result a
+/// little longer than a page then costs one call instead of a page and a call
+/// of `next` for the few that are left.
+fn first_page_limit(report: &Report, prepared: &Prepared) -> u32 {
+    let limit = prepared.options.limit();
+    if prepared.asked_limit {
+        return limit;
+    }
+    let items = report
+        .records
+        .as_ref()
+        .map_or(0, |records| records.rows.len())
+        .max(report.changes.len());
+    let items = u64::try_from(items).unwrap_or(u64::MAX);
+    if items > u64::from(limit) && items <= whole_limit(u64::from(limit)) {
+        u32::try_from(items).unwrap_or(limit)
+    } else {
+        limit
+    }
+}
+
+/// Size of a part that `next` gives when the call gives no count, in the unit
+/// of the continuation. A part of records or of text is the size of the first
+/// response. A part of lines is the `limit` that the call gave, or else as
+/// many lines as `output.first_chars` holds at [`LINE_CHARS`] characters a line
+/// (1000 with the default; the default of the key when the key is `0`), and
+/// never fewer than the first response showed, so that the output of a long
+/// `run` is not read a few lines at a time.
+fn default_part(request: &ContinuationRequest, prepared: &Prepared) -> u64 {
+    if request.unit != ContinuationUnit::Lines {
+        return request.shown;
+    }
+    let lines = if prepared.asked_limit {
+        u64::from(prepared.options.limit())
+    } else {
+        let configured = u64::from(prepared.config.config().output.first_chars);
+        let chars = if configured == 0 {
+            u64::from(nurt_contracts::config::OutputConfig::default().first_chars)
+        } else {
+            configured
+        };
+        (chars / LINE_CHARS).max(1)
+    };
+    lines.max(request.shown)
 }
 
 /// The line that ends a part of the text of a response: the characters given

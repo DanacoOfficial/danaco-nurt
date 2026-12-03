@@ -7,7 +7,7 @@
 # Responsibility:   Builds the Debian packages nurt, libnurt1 and libnurt-dev from a release archive of the glibc Linux target.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Builds the Debian packages nurt, libnurt1 and libnurt-dev from a release
@@ -179,6 +179,13 @@ mkdir -p "$output"
 nurt_dir=$work/pkg/nurt
 mkdir -p "$nurt_dir/usr/bin"
 install -m 755 "$root/nurt" "$nurt_dir/usr/bin/nurt"
+# The names of the compatibility interpreters live in a private directory; the
+# maintainer scripts register them with a priority below the real programs.
+mkdir -p "$nurt_dir/usr/lib/nurt/compat/bin"
+install -m 755 "$here/../common/nurt-compat" "$nurt_dir/usr/lib/nurt/nurt-compat"
+for name in sh bash pwsh powershell node npm npx; do
+    ln -s /usr/bin/nurt "$nurt_dir/usr/lib/nurt/compat/bin/$name"
+done
 if [ -d "$root/man" ]; then
     install_tree "$root/man" "$nurt_dir/usr/share/man"
     find "$nurt_dir/usr/share/man" -type f -name '*.[0-9]' -exec gzip -9n {} +
@@ -207,7 +214,13 @@ write_control nurt "$nurt_dir" \
     "Depends: libc6 (>= 2.17), libgcc-s1" \
     "Description: $summary" \
     " Danaco Nurt is a command shell with its own command language. The" \
-    " program is a single executable."
+    " program is a single executable. The package lists it in /etc/shells," \
+    " so that an account can have it as its login shell. It also runs the" \
+    " scripts of sh, bash, pwsh, node and npm, as an alternative with a low" \
+    " priority that gives way to the real programs."
+install -m 755 "$here/postinst" "$nurt_dir/DEBIAN/postinst"
+install -m 755 "$here/prerm" "$nurt_dir/DEBIAN/prerm"
+install -m 755 "$here/postrm" "$nurt_dir/DEBIAN/postrm"
 build_package nurt "$nurt_dir"
 
 lib_dir=$work/pkg/libnurt1

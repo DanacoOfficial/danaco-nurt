@@ -18,7 +18,7 @@ modules.unload <name>
 
 ## Opis {#description}
 
-`modules.unload` wyładowuje moduł jądra za pomocą `modprobe -r` w systemie Linux. Moduł, który nie jest załadowany, ma wynik `unchanged`.
+`modules.unload` wyładowuje moduł jądra w systemie Linux za pomocą `delete_module(2)`, a następnie moduły, których potrzebował i których nic już nie używa; moduł wymieniony w konfiguracji `modprobe` jest obsługiwany przez `modprobe -r`, a raport zawiera notę `native_fallback`. Moduł, który nie jest załadowany, ma wynik `unchanged`.
 
 Uprawnienia: polecenie przyjmuje `privilege`; wpisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je po podniesieniu uprawnień. Wpis z podniesionymi uprawnieniami jest cofany przez ten sam proces z podniesionymi uprawnieniami.
 
@@ -46,7 +46,7 @@ Cofnięcie (`undo`) uruchamia `modules.load`.
 | Implementacja | `system_program` |
 | Warunki odwracalności | Cofnięcie ładuje moduł. |
 | Systemy operacyjne | `linux` |
-| External use | `system_program`: `modprobe`, `lsmod`; Moduły są wyświetlane za pomocą lsmod i wyładowywane za pomocą modprobe -r. |
+| External use | `system_program`: `modprobe`, `lsmod`; W systemie Linux moduły są wyświetlane z /proc/modules i wyładowywane przez delete_module(2), z programami lsmod i modprobe -r jako ścieżką zapasową dla modułów, które wymienia konfiguracja modprobe. |
 
 ## Przykłady {#examples}
 

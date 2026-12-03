@@ -90,6 +90,22 @@ The identifier, the count and the words `all` and `full` are positional; a
 bare word `all` or `full` stands for the parameter of the same meaning. The
 long forms stay valid and give the same result.
 
+Size of a part without a count. A part of records or of text is the size of the
+first response: the page of the call (`limit`, 50 by default) or
+`output.first_chars` characters. A part of lines, which is what a long `run`
+leaves out, is the `limit` that the call gave, or else `output.first_chars`
+divided by 100 lines (1000 with the default; the default of the key when the
+key is `0`), and never fewer lines than the first response showed, so that the
+output of a program of thousands of lines is read in a few calls and not a few
+lines at a time. `next` is needed only when the report carries `continuation`
+with `remaining` other than `0`; a response without `continuation` is complete,
+and a call with `max_chars` or `save_to` gets its text whole.
+
+A result that has no `limit` in the call is given whole when it has up to a
+page and half of it (75 records or changes with the default page): the cut
+would add the continuation and one more call for the few records that are left.
+A call with `limit` gets exactly that many.
+
 The part has the same record type as the first response of a reading command
 and the record type `line` for the output of `run`, so a pipeline continues it:
 `next |> filter severity == "error"`. A call followed by further stages reads
