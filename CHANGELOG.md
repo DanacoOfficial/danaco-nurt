@@ -84,6 +84,20 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- An interpreter of the PowerShell 7.5 language runs `.ps1` scripts, modules
+  and `pwsh -Command`, `-File` and `-EncodedCommand` calls without PowerShell
+  and without .NET on Linux, macOS and Windows; the executable selects it
+  under the names `pwsh`, `powershell` and `pwsh-preview` and as `nurt pwsh`.
+  File, process and service cmdlets run through the engine, so `nurt undo`
+  reverts the changes of a script and `-WhatIf` is a preview. The interpreter
+  emulates the frequently used .NET types, the COM classes `WScript.Shell`,
+  `Scripting.FileSystemObject` and `Shell.Application` on Windows, modules
+  with manifests and a subset of Pester; the administration modules
+  (`ScheduledTasks`, `NetSecurity`, `Storage`, `ActiveDirectory`, `Hyper-V`,
+  IIS and others) call the native Nurt commands. Unsupported .NET types,
+  binary modules, `Add-Type` with source code and the WSMan remoting protocol
+  end with `E_DOTNET_UNAVAILABLE`, `E_BINARY_MODULE`,
+  `E_ADD_TYPE_UNSUPPORTED` and `E_PSRP_UNSUPPORTED`.
 - The commands `net.tcp` and `net.udp` exchange bytes over a TCP connection or
   a UDP datagram without a shell: as a client they connect (address), write
   `send` and read the answer, with `listen: true` they wait for one connection
