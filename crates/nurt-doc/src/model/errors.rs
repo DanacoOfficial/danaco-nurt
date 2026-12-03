@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::model::errors
-// Responsibility:   Most candidates attached to a key error.
+// Responsibility:   Errors of documents and key paths: parse errors, key conflicts, ambiguous and missing keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27

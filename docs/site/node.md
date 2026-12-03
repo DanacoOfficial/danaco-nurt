@@ -1,0 +1,132 @@
+---
+title: Node.js programs
+order: 13
+---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/site/node.md -->
+<!-- Responsibility:   Documents Node.js programs. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+# Node.js programs
+
+The `node` personality of the executable runs JavaScript with the API of
+Node.js on an embedded engine (QuickJS-ng), without an installed `node`. The
+personality is selected by the name under which the executable starts (`node`
+or `nodejs`), by the environment variable `NURT_PERSONALITY=node`, or by the
+subcommand `nurt node`.
+
+This page describes the core of the personality: starting a program, the
+reported version, the exit codes and the behavior of the event loop. The module
+loaders, the module library of Node and the command line options beyond those
+listed here are added by later changes.
+
+## Running a program
+
+| Form | Effect |
+|---|---|
+| `node file.js [arguments]` | Runs the file as a script. `process.argv` holds the executable, the absolute path of the file and the arguments |
+| `node -e "code"` | Runs the code; `process.argv` holds the executable and the arguments |
+| `node -p "expression"` | Runs the code and prints the completion value |
+| `node -` | Reads the code from the standard input |
+| `node -c file.js` | Checks the syntax of the file and exits with code 0 or 1 |
+| `node -v`, `node --version` | Prints the version |
+| `node -h`, `node --help` | Prints the options |
+
+A first line that starts with `#!` is ignored. The code of `-e`, `-p` and the
+standard input is CommonJS unless `--input-type=module` is given.
+
+## Options
+
+| Option | Value | Default | Effect |
+|---|---|---|---|
+| `--stack-size=n` | KiB | 984 | Limit of the stack of the script |
+| `--max-old-space-size=n` | MiB | 2048 | Limit of the memory of the engine |
+| `--unhandled-rejections=mode` | `throw`, `strict`, `warn`, `none`, `warn-with-error-code` | `throw` | Handling of a promise that is rejected without a handler |
+| `--env-file=file` | path | none | Sets the variables of the file that the environment does not define; repeatable |
+| `--input-type=type` | `commonjs`, `module` | `commonjs` | Type of the code of `-e` and of the standard input |
+| `--no-warnings`, `--no-deprecation`, `--trace-warnings`, `--trace-deprecation`, `--throw-deprecation` | none | off | Control of process warnings |
+| `--title=text` | text | `node` | Initial value of `process.title` |
+
+An option that Node does not define ends the program with the message
+`node: bad option: --name` and the exit code 9. An option that needs a value and
+has none ends it with code 9 as well.
+
+## Version
+
+`process.version` is `v26.14.0`, the newest release line with long-term support
+at the time of the release. `process.versions` lists `node`, `nurt`, `quickjs`,
+`modules` and `uv`. `process.platform` is `linux`, `darwin` or `win32`, and
+`process.arch` is `x64` or `arm64`. `process.release.name` is `node`.
+
+## Exit codes
+
+| Code | Cause |
+|---|---|
+| 0 | The program ended normally and `process.exitCode` is not set |
+| 1 | An uncaught exception, or a promise that was rejected without a handler in the mode `throw` |
+| 7 | A listener of `uncaughtException` threw an exception |
+| 9 | An invalid option or option value |
+| `n` | `process.exit(n)`, or `process.exitCode = n` when the program ends by itself |
+
+An exit code is reduced to eight bits on Linux and macOS.
+
+## Event loop
+
+The program runs on one thread with an event loop. Work is processed in this
+order in every iteration:
+
+1. Timers (`setTimeout`, `setInterval`) whose time has come.
+2. Pending callbacks of operations that finished synchronously.
+3. Idle and prepare handles.
+4. Poll: input and output readiness, finished work of the thread pool, tasks
+   from other threads and signals. The poll waits no longer than until the next
+   timer.
+5. Check: callbacks of `setImmediate`.
+6. Close callbacks.
+
+After every callback, and before the next one, the queue of `process.nextTick`
+runs, then the microtasks of promises, and then the rejection check. A tick
+callback therefore runs before a promise reaction that was queued at the same
+time.
+
+The loop ends when no referenced handle and no outstanding request remains.
+`timer.unref()` and `immediate.unref()` remove a timer or an immediate from that
+count, and `ref()` restores it. The thread pool has 4 threads; the environment
+variable `UV_THREADPOOL_SIZE` sets another number from 1 to 1024.
+
+When the loop ends, `process` emits `beforeExit`. A handler that starts new
+work, for example a timer, keeps the program running, and the event repeats
+after that work. When nothing is left, `process` emits `exit` and the program
+ends with `process.exitCode`, or 0. `process.exit(n)` emits `exit` once and ends
+the program at once; the loop does not run again.
+
+### Uncaught exceptions and rejected promises
+
+An exception that no code catches runs the listeners of `uncaughtException`.
+Without a listener, the program prints the stack of the error to the standard
+error stream, emits `exit` with code 1 and ends with code 1.
+
+A promise that is rejected without a handler, and still has none after the
+microtasks ran, emits `unhandledRejection`. Without a listener the mode `throw`
+raises the reason as an uncaught exception. In the mode `strict` the reason is
+raised even when a listener exists. In the mode `warn` a warning is printed,
+in `warn-with-error-code` the exit code becomes 1 as well, and in `none` the
+rejection is ignored.
+
+### Signals
+
+`process.on('SIGINT', handler)` and the same call for `SIGTERM`, `SIGHUP` and
+the other signals of the system install a handler that runs on the loop. A
+handler that is installed does not keep the program running. On Windows only
+`SIGINT` can be watched.
+
+## Limits of this release
+
+The module loaders (`require`, `import`), the modules of the Node library and
+the options `-r` and `--import` are not part of the core; a program that needs
+them ends with an error message. The interactive mode is not available yet.

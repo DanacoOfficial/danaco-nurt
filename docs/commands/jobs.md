@@ -119,6 +119,10 @@ session that were running when the call started; `state` narrows them.
 * `any_finished`: one of the jobs ends. This is the default when `wait` is
   given;
 * `all_finished`: every one of the jobs ends;
+* `any_failed`: one of the jobs ends in a state other than `exited`, or every
+  one of them ends. A job that ends with `exit_code` 0 is `exited`; every other
+  end (`failed`, `stopped`, `timed_out`, `stalled`, `limit`, `lost`) is a
+  failure;
 * `output`: a line of the output of one of the jobs matches the regular
   expression `match`, which `until: output` requires. The lines written before
   the call count. The record of each job with a match holds the first 3
@@ -135,6 +139,29 @@ for returns at once with a note. `until` and `match` are refused with `id`
 (`E_INVALID_VALUE`); `match` without `until: output` is refused with
 `E_INVALID_VALUE` and `until: output` without `match` with
 `E_MISSING_PARAM`.
+
+### Several jobs named by identifier
+
+`id` also takes a list of identifiers. The call then returns one `job` record
+for each named job, in the order of a list without `id` (running and suspended
+jobs first, then the finished ones, each group by identifier), and the other parameters of the
+list apply to these jobs only: `state` narrows them, `wait` and `until` wait
+for them together. This is the collection of the results of tasks started in
+the background in one step, the equivalent of `Promise.all`, of `wait` with
+several process identifiers in bash and of `Wait-Job` with several jobs in
+PowerShell. Every identifier must name a job of the session; an unknown one
+fails the whole call with `E_UNKNOWN_JOB` before anything is waited for. A list
+is refused with `view: output` and `view: result` (`E_INVALID_VALUE`), which
+read one job.
+
+With a list, `wait` without `until` ends when one of the jobs ends, as it does
+without `id`. `until: all_finished` waits for every job, `until: any_failed`
+ends the wait at the first failure so that a caller can stop the remaining
+jobs, and `until: any_finished` returns the first job that ends, the
+equivalent of `Promise.race`. When the time limit ends the wait first, the
+result is not an error: the header has `timed_out_wait: true` and the records
+list the jobs that still run, which the next statement of the program can stop
+with `stop`.
 
 The records of jobs that another session started, listed with
 `all_sessions: true`, do not name their output files: a result names only the
@@ -175,14 +202,14 @@ for these commands (see `test.run`, `analyze.check` and `project.check`).
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `id` | `text` | none | Job identifier, such as j7. |
+| `id` | `text \| list<text>` | none | Job identifier, such as j7, or a list of identifiers that selects those jobs; with a list the call returns one record per job and waits for them together. |
 | `state` | `enum(any\|running\|suspended\|exited\|failed\|stopped\|timed_out\|stalled\|limit\|lost)` | `any` | State of the jobs to list. |
 | `head` | `int` | none | Number of first output lines returned. |
 | `tail` | `int` | none | Number of last output lines returned. |
 | `stream` | `enum(both\|stdout\|stderr)` | `both` | Output stream to read. |
 | `since` | `text` | none | Cursor of an earlier read; only newer output is returned. |
 | `wait` | `duration` | `0s` | Time to wait for the job to finish; without id, for the jobs of until, up to run.max_wait. |
-| `until` | `enum(any_finished\|all_finished\|output)` | any_finished when wait is given; without id only | Condition that ends the wait for the running jobs: one ended, all ended, or an output line that matches. |
+| `until` | `enum(any_finished\|all_finished\|any_failed\|output)` | any_finished when wait is given; without id or with a list of identifiers only | Condition that ends the wait for the running jobs: one ended, all ended, one ended without success (or all ended), or an output line that matches. |
 | `match` | `regex` | none | Pattern of the output line to wait for with until: output. |
 | `view` | `enum(status\|output\|result)` | `status` | State, output, or final result of the job. |
 | `filter` | `regex` | none | Return only output lines that match. |
@@ -248,6 +275,18 @@ Wait until every running job has ended.
 
 ```nurt example
 jobs until: all_finished wait: 30m
+```
+
+Collect the results of three background jobs in one step.
+
+```nurt example
+jobs ["j1", "j2", "j3"] until: all_finished wait: 5m
+```
+
+End the wait at the first failure among two jobs.
+
+```nurt example
+jobs ["j1", "j2"] until: any_failed wait: 5m
 ```
 
 Wait until a background server prints that it is ready.

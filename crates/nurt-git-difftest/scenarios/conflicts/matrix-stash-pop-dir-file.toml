@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "conflicts/matrix-stash-pop-dir-file"
 description = "Pop of a stash that conflicts with a later commit, directory-file: the side adds the file thing, main adds thing/inner.txt."
 corpus = "linear-small"

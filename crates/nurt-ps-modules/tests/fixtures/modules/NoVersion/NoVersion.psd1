@@ -1,0 +1,3 @@
+@{
+    RootModule = 'NoVersion.psm1'
+}

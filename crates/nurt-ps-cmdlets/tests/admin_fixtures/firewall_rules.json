@@ -1,0 +1,28 @@
+[
+  {
+    "key": "web-in",
+    "display_name": "Web in",
+    "backend": "windows",
+    "managed": true,
+    "action": "allow",
+    "protocol": "tcp",
+    "port": "443",
+    "direction": "inbound",
+    "source": "any",
+    "zone": "public",
+    "rule": "nurt:web-in"
+  },
+  {
+    "key": "dns-out",
+    "display_name": "DNS out",
+    "backend": "windows",
+    "managed": true,
+    "action": "deny",
+    "protocol": "udp",
+    "port": "53",
+    "direction": "outbound",
+    "source": "198.51.100.0/24",
+    "zone": "private",
+    "rule": "nurt:dns-out"
+  }
+]
