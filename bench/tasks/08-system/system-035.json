@@ -45,7 +45,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "find \"keys\" glob: \"*.key\" type: file |> attributes mode: \"0600\"",
+  "oracle_program": "find \"keys\" glob: \"{*.key,id_*}\" type: file |> attributes mode: \"0600\"",
   "reference_bash": "find keys -type f \\( -name '*.key' -o -name 'id_*' \\) -exec chmod 0600 {} +\n",
   "tags": [
     "permissions"
