@@ -187,13 +187,6 @@ to = "rename"
 rule = "L06"
 class = "C"
 kind = "command"
-from = ["exec"]
-to = "run"
-
-[[entry]]
-rule = "L06"
-class = "C"
-kind = "command"
 from = ["checksum"]
 to = "hash"
 
@@ -857,6 +850,209 @@ class = "C"
 kind = "function"
 from = ["b64decode", "atob"]
 to = "base64_decode"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["modulo", "rem", "remainder", "fmod"]
+to = "mod"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["power", "powf"]
+to = "pow"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["intdiv", "int_div", "floor_div"]
+to = "quotient"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["ternary", "iif", "if_else"]
+to = "choose"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["parseint", "int", "to_integer", "atoi"]
+to = "to_int"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["tonumber", "parsefloat", "float", "to_float", "atof"]
+to = "to_number"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["tostring", "to_string", "str", "string"]
+to = "to_text"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["sprintf", "fmt"]
+to = "format"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["substr", "slice", "mid"]
+to = "substring"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["removeprefix", "remove_prefix", "trim_prefix"]
+to = "strip_prefix"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["removesuffix", "remove_suffix", "trim_suffix"]
+to = "strip_suffix"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["replace_once"]
+to = "replace_first"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["explode", "tokenize"]
+to = "split"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["implode", "concat"]
+to = "join"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["padstart", "pad_start", "lpad", "rjust"]
+to = "pad_left"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["padend", "pad_end", "rpad", "ljust"]
+to = "pad_right"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["repeat", "str_repeat"]
+to = "repeat_text"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["indexof", "strpos"]
+to = "index_of"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["capitalize", "ucfirst"]
+to = "upper_first"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["lcfirst", "decapitalize"]
+to = "lower_first"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["coalesce", "nvl", "ifnull"]
+to = "default"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["getpid", "get_pid"]
+to = "pid"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["getppid", "get_ppid"]
+to = "parent_pid"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["gethostname", "get_hostname", "host_name"]
+to = "hostname"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["getenv", "get_env", "environ"]
+to = "env"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["array_sum", "total"]
+to = "sum"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["sorted", "array_sort"]
+to = "sort"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["strftime", "date_format", "formatdate"]
+to = "format_time"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["urlencode", "encodeuricomponent", "quote_plus", "rawurlencode"]
+to = "url_encode"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

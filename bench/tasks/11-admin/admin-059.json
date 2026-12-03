@@ -35,7 +35,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "schedule.create \"NurtBench-Backup-2\" cron: \"0 4 * * *\" action: (run [\"pwsh.exe\", \"-NoProfile\", \"-File\", \"C:/Tools/backup-2.ps1\"])",
+  "oracle_program": "run [\"schtasks\", \"/Create\", \"/TN\", \"\\\\NurtBench\\\\NurtBench-Backup-2\", \"/TR\", \"pwsh.exe -NoProfile -File C:\\\\Tools\\\\backup-2.ps1\", \"/SC\", \"DAILY\", \"/ST\", \"04:00\"]",
   "reference_pwsh": "$a = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument '-NoProfile -File C:\\Tools\\backup-2.ps1'\n$t = New-ScheduledTaskTrigger -Daily -At '04:00'\nRegister-ScheduledTask -TaskPath '\\NurtBench\\' -TaskName 'NurtBench-Backup-2' -Action $a -Trigger $t | Out-Null\n",
   "tags": [
     "schedule",

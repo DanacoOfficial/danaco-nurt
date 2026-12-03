@@ -88,6 +88,9 @@ function pointerGet(document, pointer) {
   if (pointer === "") {
     return { found: true, value: target };
   }
+  if (!pointer.startsWith("/")) {
+    return { found: false };
+  }
   for (const raw of pointer.split("/").slice(1)) {
     const part = raw.replaceAll("~1", "/").replaceAll("~0", "~");
     if (Array.isArray(target)) {
@@ -384,6 +387,7 @@ describe("runner of the binding cases", () => {
     assert.equal(pointerGet(document, "/value/1").found, false);
     assert.equal(pointerGet(document, "/value/-1").found, false);
     assert.equal(pointerGet(document, "/missing").found, false);
+    assert.equal(pointerGet(document, "value").found, false);
     assert.deepEqual(pointerGet(document, ""), { found: true, value: document });
   });
 
