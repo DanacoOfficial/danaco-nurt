@@ -112,6 +112,37 @@ let kind = evaluate choose(@n % 2 == 0, "even", "odd")
 let flags = evaluate bit_and(255, 6)
 ```
 
+### Text functions
+
+Positions count characters. A function that maps one text to one text keeps the type of its argument, so a `path` stays a `path`. A `null` argument gives `null`, except in `default` and `require`. A `let` that holds one record with one value is that value in an argument.
+
+| Function | Result |
+|---|---|
+| `substring(text, start)`, `substring(text, start, length)` | a slice; a negative `start` counts from the end, a negative `length` stops that many characters before the end (`${v:0:5}` is `substring(@v, 0, 5)`) |
+| `strip_prefix(text, pattern)`, `strip_suffix(text, pattern)` | the text without the shortest prefix or suffix that the pattern matches; a third argument `true` removes the longest. The pattern is a text, `glob("*/")` or a regular expression, and must match the whole removed part (`${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`) |
+| `glob(text)` | a glob pattern, for `strip_prefix` and `strip_suffix` |
+| `replace_text(text, from, to)`, `replace_first(text, from, to)` | every occurrence, or the first one, replaced (`${v//a/b}`, `${v/a/b}`) |
+| `split(text)`, `split(text, separator)`, `split(text, separator, limit)` | a list of texts; without a separator the text is cut at white space, an empty separator gives the characters, a regular expression is a separator too |
+| `join(list)`, `join(list, separator)` | the items written as text, joined |
+| `pad_left(text, width)`, `pad_left(text, width, fill)`, `pad_right(…)` | the text widened to `width` characters with a fill of one character; a number is written as text first |
+| `repeat_text(text, count)` | the text repeated, up to 1 MiB |
+| `index_of(text, needle)`, `index_of(list, item)` | the position of the first occurrence, or `-1` |
+| `len(text)` | the number of characters (`${#v}`) |
+| `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | the case of the whole text or of the first letter (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
+| `default(value, fallback)` | the fallback for `null`, an empty text and an empty list (`${v:-x}`) |
+| `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
+| `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `format(template, argument…)` | the template with its placeholders filled |
+
+A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
+
+```nurt example
+let name = "report.final.txt"
+let stem = evaluate strip_suffix(@name, glob(".*"), true)
+let parts = evaluate split("a,b,c", ",")
+let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
+```
+
 ## Conditions
 
 `when` runs one branch. The condition is a `bool` expression: comparisons, `and`, `or`, `not`, `exists <path>`, a reading pipeline in parentheses (`(processes name: "nginx" |> count) > 0`), `exit_code` and the fields of a record held by a `let`. `otherwise when` repeats and `otherwise` is optional. The condition is evaluated once, before its branch; the report gives its value and the number of the branch. A condition that is not `bool` is `E_TYPE` before any effect when its type is known at binding: a comparison, a bare pipeline, `exit_code`, and a field of the loop record whose type the output record of the source command declares. The same holds for every use of such a field that no value of its type can satisfy: `f.size ~ "x"`, `f.name < 3`, `f.name == 3`, `not f.name`, `f.path - 1`, `1 in f.size`. The only exception is a field typed `any` or `json`, whose type depends on the data: it is checked when the condition is evaluated, and a failure then restores the construct. A pipeline in a condition only reads: a stage that may change the world and takes its action from a value that is not a literal (`http.request … method: @m`, `git.branch delete: @a`) is `E_TYPE` at binding.
