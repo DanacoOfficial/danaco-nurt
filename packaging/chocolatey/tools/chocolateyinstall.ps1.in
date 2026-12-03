@@ -6,7 +6,7 @@
 # Responsibility:   Template of the Chocolatey installation script of Danaco Nurt.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +32,11 @@ $packageArgs = @{
 }
 
 Install-ChocolateyZipPackage @packageArgs
+
+# The names cmd, pwsh, powershell, node, npm, npx, sh and bash go to a folder at
+# the end of PATH, so that the real programs keep precedence.
+$env:NURT_COMPAT_PATH_SCOPE = 'Machine'
+& (Join-Path $toolsDir 'nurt-compat.ps1') register
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
