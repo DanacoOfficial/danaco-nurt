@@ -73,15 +73,16 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ast::{AST_VERSION, BinOp, Meta, Span, UnOp};
+use crate::ast::{AST_VERSION, BinOp, ChainOp, Meta, Span, UnOp};
 use crate::kinds::EffectKind;
 
 mod flow;
 
 pub use flow::{
-    BoundBranch, BoundCall, BoundDefine, BoundEach, BoundJump, BoundLimit, BoundParam, BoundParams,
-    BoundRepeat, BoundSteps, BoundWhen, BoundWhile, DEFAULT_MAX_DEPTH, DEFAULT_MAX_ITERATIONS,
-    DEFAULT_MAX_TIME_MS, FLOW_BOUND_KINDS,
+    BoundBranch, BoundCall, BoundChain, BoundDefine, BoundEach, BoundExit, BoundHandler, BoundJump,
+    BoundLimit, BoundOnExit, BoundOnSignal, BoundParam, BoundParams, BoundRepeat, BoundReturn,
+    BoundSteps, BoundTry, BoundWhen, BoundWhile, BoundWith, DEFAULT_MAX_DEPTH,
+    DEFAULT_MAX_ITERATIONS, DEFAULT_MAX_TIME_MS, FLOW_BOUND_KINDS,
 };
 
 /// Name of the bound tree format.
@@ -89,7 +90,7 @@ pub const BOUND_FORMAT: &str = "nurt-bound/1";
 
 /// Bound tree version written into the member `"bound"` by this version of
 /// the contract.
-pub const BOUND_VERSION: &str = "1.1";
+pub const BOUND_VERSION: &str = "1.2";
 
 /// Media type of a bound tree encoded as JSON.
 pub const BOUND_MEDIA_TYPE_JSON: &str = "application/vnd.nurt.bound+json; v=1";
@@ -100,11 +101,49 @@ pub const BOUND_MEDIA_TYPE_CBOR: &str = "application/vnd.nurt.bound+cbor; v=1";
 /// Node kinds of the bound tree: the admissible values of the member `"t"`.
 ///
 /// A reader reports node kinds outside this list with `E_AST_VERSION`.
-pub const BOUND_KINDS: [&str; 35] = [
-    "let", "pipeline", "stage", "ref", "null", "bool", "int", "num", "text", "path", "glob", "key",
-    "enum", "instant", "size", "dur", "regex", "list", "map", "range", "sub", "field", "call",
-    "un", "bin", "spread", "when", "each", "repeat", "while", "break", "continue", "steps",
-    "define", "params",
+pub const BOUND_KINDS: [&str; 42] = [
+    "let",
+    "pipeline",
+    "stage",
+    "ref",
+    "null",
+    "bool",
+    "int",
+    "num",
+    "text",
+    "path",
+    "glob",
+    "key",
+    "enum",
+    "instant",
+    "size",
+    "dur",
+    "regex",
+    "list",
+    "map",
+    "range",
+    "sub",
+    "field",
+    "call",
+    "un",
+    "bin",
+    "spread",
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "chain",
+    "try",
+    "on_exit",
+    "on_signal",
+    "return",
+    "exit",
+    "with",
 ];
 
 /// Root of a bound tree document.
@@ -181,6 +220,20 @@ pub enum BoundStatement {
     Define(BoundDefine),
     /// Parameters of a script.
     Params(BoundParams),
+    /// Statements joined with `&&` and `||`.
+    Chain(BoundChain),
+    /// Error handling.
+    Try(BoundTry),
+    /// Cleanup at the end of the program.
+    OnExit(BoundOnExit),
+    /// Cleanup on a signal.
+    OnSignal(BoundOnSignal),
+    /// Ends a function with a value.
+    Return(BoundReturn),
+    /// Ends the program with an exit code.
+    Exit(BoundExit),
+    /// Block with a directory and an environment.
+    With(BoundWith),
 }
 
 /// Bound named result.

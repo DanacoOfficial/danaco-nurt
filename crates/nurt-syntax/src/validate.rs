@@ -259,6 +259,11 @@ fn surface_statement(place: &Place, statement: &Statement) -> Checked {
             place.object(construct.span.as_ref())?;
             name(&place.member("name"), &construct.name)?;
             surface_params(&place.member("params"), &construct.params)?;
+            if let Some(returns) = &construct.returns {
+                place
+                    .member("returns")
+                    .ensure(!returns.is_empty(), "the type of the result is not empty")?;
+            }
             surface_block(&place.member("body"), &construct.body)
         }
         Statement::Params(construct) => {
@@ -269,6 +274,92 @@ fn surface_statement(place: &Place, statement: &Statement) -> Checked {
                 "`params` declares at least one parameter",
             )?;
             surface_params(&params, &construct.params)
+        }
+        Statement::Try(construct) => {
+            place.object(construct.span.as_ref())?;
+            place.ensure(
+                construct.on_error.is_some() || construct.finally.is_some(),
+                "a `try` has an `on_error` handler or a `finally` block",
+            )?;
+            surface_block(&place.member("body"), &construct.body)?;
+            if let Some(handler) = &construct.on_error {
+                let at = place.member("on_error");
+                at.object(handler.span.as_ref())?;
+                if let Some(bound) = &handler.name {
+                    name(&at.member("name"), bound)?;
+                }
+                surface_block(&at.member("body"), &handler.body)?;
+            }
+            match &construct.finally {
+                Some(body) => surface_block(&place.member("finally"), body),
+                None => Ok(()),
+            }
+        }
+        Statement::OnExit(construct) => {
+            place.object(construct.span.as_ref())?;
+            surface_block(&place.member("body"), &construct.body)
+        }
+        Statement::OnSignal(construct) => {
+            place.object(construct.span.as_ref())?;
+            name(&place.member("signal"), &construct.signal)?;
+            surface_block(&place.member("body"), &construct.body)
+        }
+        Statement::Return(construct) => {
+            place.object(construct.span.as_ref())?;
+            match &construct.value {
+                Some(value) => surface_expr(&place.member("value"), value, false),
+                None => Ok(()),
+            }
+        }
+        Statement::Exit(construct) => {
+            place.object(construct.span.as_ref())?;
+            match &construct.code {
+                Some(code) => surface_expr(&place.member("code"), code, false),
+                None => Ok(()),
+            }
+        }
+        Statement::Import(construct) => {
+            place.object(construct.span.as_ref())?;
+            place
+                .member("path")
+                .ensure(!construct.path.is_empty(), "an `import` names a file")?;
+            for (index, imported) in construct.names.iter().enumerate() {
+                name(&place.member("names").index(index), imported)?;
+            }
+            Ok(())
+        }
+        Statement::With(construct) => {
+            place.object(construct.span.as_ref())?;
+            surface_options(&place.member("options"), &construct.options)?;
+            surface_block(&place.member("body"), &construct.body)
+        }
+        Statement::Chain(construct) => {
+            place.object(construct.span.as_ref())?;
+            let items = place.member("items");
+            items.ensure(
+                construct.items.len() >= 2,
+                "a chain joins at least two statements",
+            )?;
+            place.member("ops").ensure(
+                construct.ops.len() + 1 == construct.items.len(),
+                "a chain has one connector fewer than statements",
+            )?;
+            for (index, item) in construct.items.iter().enumerate() {
+                let at = items.index(index);
+                at.ensure(
+                    matches!(
+                        item,
+                        Statement::Pipeline(_)
+                            | Statement::Break(_)
+                            | Statement::Continue(_)
+                            | Statement::Return(_)
+                            | Statement::Exit(_)
+                    ),
+                    "a chain joins pipelines, `break`, `continue`, `return` and `exit`",
+                )?;
+                surface_statement(&at, item)?;
+            }
+            Ok(())
         }
         _ => Err(place.fail("unsupported statement kind")),
     }
@@ -568,6 +659,11 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
                     .member("parallel")
                     .ensure(parallel >= 1, "`parallel` is at least 1")?;
             }
+            if let Some(step) = construct.step {
+                place
+                    .member("step")
+                    .ensure(step >= 1, "`step` is at least 1")?;
+            }
             bound_block(&place.member("body"), &construct.body)
         }
         BoundStatement::Repeat(construct) => {
@@ -602,6 +698,11 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
             place.object(construct.span.as_ref())?;
             name(&place.member("name"), &construct.name)?;
             bound_params(&place.member("params"), &construct.params)?;
+            if let Some(returns) = &construct.returns {
+                place
+                    .member("returns")
+                    .ensure(!returns.is_empty(), "the type of the result is not empty")?;
+            }
             bound_block(&place.member("body"), &construct.body)
         }
         BoundStatement::Params(construct) => {
@@ -612,6 +713,91 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
                 "`params` declares at least one parameter",
             )?;
             bound_params(&params, &construct.params)
+        }
+        BoundStatement::Try(construct) => {
+            place.object(construct.span.as_ref())?;
+            place.ensure(
+                construct.on_error.is_some() || construct.finally.is_some(),
+                "a `try` has an `on_error` handler or a `finally` block",
+            )?;
+            bound_block(&place.member("body"), &construct.body)?;
+            if let Some(handler) = &construct.on_error {
+                let at = place.member("on_error");
+                at.object(handler.span.as_ref())?;
+                if let Some(bound) = &handler.name {
+                    name(&at.member("name"), bound)?;
+                }
+                bound_block(&at.member("body"), &handler.body)?;
+            }
+            match &construct.finally {
+                Some(body) => bound_block(&place.member("finally"), body),
+                None => Ok(()),
+            }
+        }
+        BoundStatement::OnExit(construct) => {
+            place.object(construct.span.as_ref())?;
+            bound_block(&place.member("body"), &construct.body)
+        }
+        BoundStatement::OnSignal(construct) => {
+            place.object(construct.span.as_ref())?;
+            name(&place.member("signal"), &construct.signal)?;
+            bound_block(&place.member("body"), &construct.body)
+        }
+        BoundStatement::Return(construct) => {
+            place.object(construct.span.as_ref())?;
+            match &construct.value {
+                Some(value) => bound_expr(&place.member("value"), value, false),
+                None => Ok(()),
+            }
+        }
+        BoundStatement::Exit(construct) => {
+            place.object(construct.span.as_ref())?;
+            match &construct.code {
+                Some(code) => bound_expr(&place.member("code"), code, false),
+                None => Ok(()),
+            }
+        }
+        BoundStatement::With(construct) => {
+            place.object(construct.span.as_ref())?;
+            place.ensure(
+                construct.cwd.is_some() || construct.env.is_some(),
+                "a `with` sets `cwd`, `env` or both",
+            )?;
+            if let Some(cwd) = &construct.cwd {
+                bound_expr(&place.member("cwd"), cwd, false)?;
+            }
+            if let Some(env) = &construct.env {
+                bound_expr(&place.member("env"), env, false)?;
+            }
+            bound_block(&place.member("body"), &construct.body)
+        }
+        BoundStatement::Chain(construct) => {
+            place.object(construct.span.as_ref())?;
+            let items = place.member("items");
+            items.ensure(
+                construct.items.len() >= 2,
+                "a chain joins at least two statements",
+            )?;
+            place.member("ops").ensure(
+                construct.ops.len() + 1 == construct.items.len(),
+                "a chain has one connector fewer than statements",
+            )?;
+            for (index, item) in construct.items.iter().enumerate() {
+                let at = items.index(index);
+                at.ensure(
+                    matches!(
+                        item,
+                        BoundStatement::Pipeline(_)
+                            | BoundStatement::Break(_)
+                            | BoundStatement::Continue(_)
+                            | BoundStatement::Return(_)
+                            | BoundStatement::Exit(_)
+                    ),
+                    "a chain joins pipelines, `break`, `continue`, `return` and `exit`",
+                )?;
+                bound_statement_in(&at, item, true)?;
+            }
+            Ok(())
         }
         _ => Err(place.fail("unsupported statement kind")),
     }
