@@ -95,6 +95,7 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | Rule | PowerShell | Nurt | Result |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | corrected automatically |
+| P32 | `$total = 2 * 21 + 1` | `let total = evaluate 2 * 21 + 1` | corrected automatically: the expression is read by the precedence of PowerShell; see the guide powershell-migration for `-f`, `-replace`, `-split`, `-join`, the methods of a string and `[math]::` |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | error without fix: there is no current directory; pass the directory of the next program as cwd or base |
 | P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | error without fix: the language has no eval; run the program explicitly |
 

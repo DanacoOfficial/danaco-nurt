@@ -17,7 +17,7 @@
 //! text keeps the type of its argument: a `path` stays a `path`.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::value::Value;
+use nurt_contracts::value::{Regex, Value};
 
 use super::format::to_text_of;
 use super::{Args, CallCtx, context, map_text, text_of};
@@ -48,6 +48,7 @@ pub(super) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Option<Result<
         "require" => require(args),
         "glob" => glob(args),
         "regex_escape" => regex_escape(args),
+        "regex_replace" => regex_replace(args, ctx),
         _ => return None,
     };
     Some(result)
@@ -233,7 +234,28 @@ fn glob(args: &Args) -> Result<Value> {
 /// literally when it is part of a pattern.
 fn regex_escape(args: &Args) -> Result<Value> {
     args.exactly("regex_escape", 1)?;
-    map_text("regex_escape", args.get(0), |text| regex::escape(text))
+    map_text("regex_escape", args.get(0), regex::escape)
+}
+
+/// `regex_replace(text, pattern, replacement)`: every match of the regular
+/// expression replaced; `$1` and `${name}` in the replacement are the groups
+/// of the match. A pattern given as a text is compiled without flags.
+fn regex_replace(args: &Args, ctx: &CallCtx<'_>) -> Result<Value> {
+    args.exactly("regex_replace", 3)?;
+    let compiled = match args.get(1) {
+        Value::Regex(regex) => ctx.regexes.compile(regex)?,
+        other => {
+            let pattern = text_of("regex_replace", other)?;
+            let regex = Regex::new(pattern, "").map_err(|error| {
+                Error::new(ErrorCode::Regex, error.to_string()).with_help("regex")
+            })?;
+            ctx.regexes.compile(&regex)?
+        }
+    };
+    let replacement = text_of("regex_replace", args.get(2))?;
+    map_text("regex_replace", args.get(0), |text| {
+        compiled.replace_all(text, replacement).into_owned()
+    })
 }
 
 /// `replace_first(text, from, to)`: replaces the first occurrence only.
