@@ -343,6 +343,20 @@ The command refuses a terminal unless `terminal: true` and reads at most `max_by
 
 A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is run with `run ["iptables", …] cwd: "/"`, and with `privilege: elevated` when written with `sudo`. A form with an option that has no counterpart is an error that names the option. `sudo` before any of these commands adds `privilege: elevated`, as for every command.
 
+## Background jobs and waiting
+
+| Bash | Nurt |
+|---|---|
+| `CMD &` | `run ["CMD"] background: true`, which returns a job with an identifier |
+| `wait` | `jobs until: all_finished wait: 10m` |
+| `wait PID1 PID2` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `wait -n` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `wait` that stops at the first failure | `jobs ["j1", "j2"] until: any_failed wait: 10m` |
+| `kill %1 %2` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `xargs -P4 -n8 CMD` | `find … \|> run ["CMD"] batch: 8 parallel: 4` |
+
+See [parallel-tasks](parallel-tasks.md).
+
 ## Exit, return, source and trap
 
 `exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound. `trap 'CMD' EXIT` is `on_exit { CMD }`, and `trap 'CMD' INT`, `TERM` and `HUP` are `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` and `on_signal hangup { CMD }`; a trap on `ERR` is rejected, because the form of the language is `try { … } on_error { … }` around the commands. A group `{ …; }` with several changing commands is a `steps` block. `set -e`, `set -u` and `set -o pipefail` are the behaviour of the language: a program stops at the first error, an unknown name is an error before any effect, and a pipeline fails when one of its stages fails. `set -x` … `set +x` is the block `with trace: true { … }`, and `set -x` at the start of a script is the option `--trace`; the trace is the report member `trace`, one line for every statement, branch and iteration.

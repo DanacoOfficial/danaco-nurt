@@ -214,6 +214,20 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 | `New-Partition`, `Format-Volume` | `disks.partition`, `disks.format` |
 | `Invoke-CimMethod` | `windows.cim` z `invoke: <method>` |
 
+## Zadania w tle i oczekiwanie {#background-jobs-and-waiting}
+
+| PowerShell | Nurt |
+|---|---|
+| `Start-Job { CMD }` | `run ["CMD"] background: true`, co zwraca zadanie z identyfikatorem |
+| `Wait-Job` | `jobs until: all_finished wait: 10m` |
+| `Wait-Job -Job $a, $b` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `Wait-Job -Any` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `Receive-Job` | `jobs "j1" view: output` lub `jobs "j1" view: result` |
+| `Stop-Job` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `ForEach-Object -Parallel { … } -ThrottleLimit 4` | `find … \|> run ["CMD"] batch: 1 parallel: 4` |
+
+Zobacz [parallel-tasks](parallel-tasks.md).
+
 ## Co jest odrzucane {#what-is-rejected}
 
 `Invoke-Expression` z tekstem zbudowanym w czasie działania jest odrzucane: tekst jest tekstem PowerShell, a polecenie `eval` uruchamia tekst języka. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.

@@ -343,6 +343,20 @@ Polecenie odrzuca terminal, chyba że `terminal: true`, i odczytuje najwyżej `m
 
 Reguła wykraczająca poza regułę portu (`iptables -t nat …`, reguła z modułem dopasowania) jest uruchamiana przez `run ["iptables", …] cwd: "/"`, a z `privilege: elevated`, gdy została zapisana z `sudo`. Postać z opcją, która nie ma odpowiednika, jest błędem wskazującym tę opcję. `sudo` przed którymkolwiek z tych poleceń dodaje `privilege: elevated`, jak przy każdym poleceniu.
 
+## Zadania w tle i oczekiwanie {#background-jobs-and-waiting}
+
+| Bash | Nurt |
+|---|---|
+| `CMD &` | `run ["CMD"] background: true`, co zwraca zadanie z identyfikatorem |
+| `wait` | `jobs until: all_finished wait: 10m` |
+| `wait PID1 PID2` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `wait -n` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `wait` zatrzymujące się przy pierwszym niepowodzeniu | `jobs ["j1", "j2"] until: any_failed wait: 10m` |
+| `kill %1 %2` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `xargs -P4 -n8 CMD` | `find … \|> run ["CMD"] batch: 8 parallel: 4` |
+
+Zobacz [parallel-tasks](parallel-tasks.md).
+
 ## Exit, return, source i trap {#exit-return-source-and-trap}
 
 `exit N` to `exit N`: kod wyjścia procesu `nurt`, którego nie zmieniają sprzątania opisane niżej. `exit` wewnątrz funkcji kończy w bashu cały skrypt i jest tu odrzucane; funkcję kończy się przez `return`. `return N` to `return N`, wartość funkcji, a nie kod wyjścia, który zawodzi wywołującego, więc tłumaczenie jest prawdopodobne i podaje swoje założenie. `source F` i `. F` z zapisanym wprost plikiem to `import "F"`: funkcje pliku są wczytywane przed powiązaniem programu. `trap 'CMD' EXIT` to `on_exit { CMD }`, a `trap 'CMD' INT`, `TERM` i `HUP` to `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` i `on_signal hangup { CMD }`; trap na `ERR` jest odrzucany, ponieważ postacią języka jest `try { … } on_error { … }` wokół poleceń. Grupa `{ …; }` z kilkoma poleceniami zmieniającymi to blok `steps`. `set -e`, `set -u` i `set -o pipefail` są zachowaniem języka: program zatrzymuje się na pierwszym błędzie, nieznana nazwa jest błędem przed jakimkolwiek skutkiem, a potok kończy się niepowodzeniem, gdy zawiedzie jeden z jego etapów. `set -x` … `set +x` to blok `with trace: true { … }`, a `set -x` na początku skryptu to opcja `--trace`; ślad jest składnikiem raportu `trace`, jednym wierszem dla każdej instrukcji, gałęzi i iteracji.
