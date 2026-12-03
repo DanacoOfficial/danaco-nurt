@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kontrakt dziennika i systemu plików {#journal-and-file-system-contract}
@@ -106,7 +106,21 @@ powrocie etapu. Etap nigdy nie zatwierdza.
    odzyskiwanie, które przywraca każdy cel nieposiadający zapisanego
    poprzedniego stanu, niezależnie od tego, jaka część nowej zawartości
    dotarła na dysk (sekcja 4). Nic nie jest zatwierdzane, zanim opróżnienie
-   zwróci wynik; nieudane opróżnienie wycofuje transakcję.
+   zwróci wynik; nieudane opróżnienie wycofuje transakcję. Gdy wolumin
+   istniejącego zwykłego pliku nie ma miejsca na plik pośredni (`E_NO_SPACE`
+   podczas tworzenia lub wypełniania pliku pośredniego), a nowa zawartość nie
+   powiększa pliku (`WriteBytes` i `CopyFrom` co najwyżej o rozmiarze pliku,
+   `WriteAt` kończący się wewnątrz pliku, `SetLength` nie większy niż rozmiar),
+   dziennik zapisuje zawartość w samym pliku, po zachowaniu poprzedniej
+   zawartości: przez kopię we wpisie albo, gdy ta kopia zawodzi z braku
+   miejsca, przez kaskadę ścieżek zachowania. Wpis zapisuje cel jako zapisany w
+   miejscu, tak aby wycofanie i `undo` przywracały zawartość przez zapisanie jej
+   z powrotem. Zmiana, która powiększa plik, `CommitStaged` i zmiana pliku, który
+   nie istnieje, nie są zapisywane w miejscu: kończą się błędem
+   `E_NO_SPACE` i nic nie jest zmieniane. Brak miejsca dla samego dziennika nigdy
+   nie kończy operacji błędem: ani kopia poprzedniej zawartości, ani
+   przeniesienie poprzedniego pliku lub zastąpionego celu do wpisu, ani
+   zatwierdzenie.
 3. Oczekiwany stan. `TargetSpec::expect` (`unchecked`, `absent`, znacznik
    encji lub skrót zawartości) jest sprawdzany atomowo ze zmianą.
    Niezgodność kończy się błędem `E_STALE` i wycofuje całą transakcję.
@@ -229,7 +243,19 @@ przed tym formatem jest odczytywany bez zmian (wersja 1); czytnik wersji 1
 odrzuca wersję 2 i niczego nie zmienia.
 
 `JournalStore::recover` działa przed pierwszą transakcją procesu i przed
-pierwszą operacją po restarcie; wygasza także przeterminowane wpisy. Systemy
+pierwszą operacją po restarcie; wygasza także przeterminowane wpisy.
+Przebieg wygaszania odczytuje każdy wpis każdego woluminu dziennika, także
+wpisy innych kont, więc host uruchamiany często może ustawić odstęp
+przeglądu (`JournalBuilder::review_interval`; program `nurt` ustawia 60
+sekund). W odstępie po przeglądzie `recover` pomija przebieg wygaszania, chyba
+że zmienił się rozruch, konto wykonało operację (zmieniła się długość jego
+indeksu operacji) albo zmieniły się ustawienia retencji. Zapis ostatniego
+przeglądu to plik `review-stamp.json` w katalogu stanu. Usługa miejsca,
+`sweep`, `journal.limits`, `journal.pin` i `journal.purge` nie korzystają z
+odstępu. Wpis może więc przeżyć swój limit wieku najwyżej o długość odstępu, a
+wpisy dodawane przez inne konta mogą w tym czasie przekraczać budżet rozmiaru.
+Przebieg wygaszania odczytuje manifest wpisu innego konta, ale nie jego plik
+stanu, ponieważ wygasza wyłącznie wpisy własnego konta. Systemy
 plików bez trwałych metadanych po opróżnieniu mają dziennik domyślnie
 wyłączony.
 
