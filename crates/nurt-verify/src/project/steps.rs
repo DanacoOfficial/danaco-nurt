@@ -173,6 +173,7 @@ fn lint_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep, checks: &[Stri
         include_tests: true,
         complexity_max: COMPLEXITY_MAX_DEFAULT,
         fail_on: FailOn::Error,
+        begun: started,
     };
     let outcome = resolve(ctx, &request.dir, &[], request.changed_only)
         .and_then(|scope| perform(ctx, &request, &scope, &spec.id, None));
