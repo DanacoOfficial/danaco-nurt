@@ -1,0 +1,7 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 9009
+stdout = "9009\r\n"
+stderr = "'nosuchcmd2' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n"
+cwd = "{CASE_DIR}"

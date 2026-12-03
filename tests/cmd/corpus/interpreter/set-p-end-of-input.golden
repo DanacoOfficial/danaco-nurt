@@ -1,0 +1,9 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 1
+stdout = "ask: [] 1\r\n"
+stderr = ""
+cwd = "{CASE_DIR}"
+
+[env]
