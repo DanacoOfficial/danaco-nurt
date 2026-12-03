@@ -55,6 +55,33 @@ fn one_operand_removes_the_match() {
 }
 
 #[test]
+fn tee_object_at_the_end_of_a_pipeline_is_write() {
+    let text = outcome("Get-Content /srv/app/a.txt | Tee-Object -FilePath /srv/app/b.txt")
+        .expect("a translation");
+    assert!(text.starts_with("lines \"/srv/app/a.txt\""), "{text}");
+    assert!(
+        text.ends_with("write \"/srv/app/b.txt\" mode: overwrite"),
+        "{text}"
+    );
+    let appended = outcome("Get-Content /srv/app/a.txt | Tee-Object /srv/app/b.txt -Append")
+        .expect("a translation");
+    assert!(
+        appended.ends_with("write \"/srv/app/b.txt\" mode: append"),
+        "{appended}"
+    );
+}
+
+#[test]
+fn tee_object_in_the_middle_of_a_pipeline_stays_untranslated() {
+    for input in [
+        "Get-Content /srv/app/a.txt | Tee-Object /srv/app/b.txt | Measure-Object",
+        "Get-Content /srv/app/a.txt | Tee-Object -Variable lines",
+    ] {
+        assert_eq!(outcome(input), Err(ErrorCode::Uncorrectable), "{input}");
+    }
+}
+
+#[test]
 fn other_records_and_other_blocks_stay_untranslated() {
     for input in [
         "Get-ChildItem /srv/app | ForEach-Object { $_ -replace 'a', 'b' }",

@@ -22,7 +22,7 @@ A line that starts with a cmdlet in the form `Verb-Noun`, or with an alias of on
 
 ## Files and text
 
-`Get-ChildItem -Path D` becomes `list "D"`. With `-Recurse -Filter "*.go"` it becomes `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` becomes `read "F" last: N`. `Set-Content`, `Add-Content` and `Out-File` become `write` with `mode: overwrite` or `mode: append`. `Select-String` ignores case by default, so the translation adds `case_sensitive: false`.
+`Get-ChildItem -Path D` becomes `list "D"`. With `-Recurse -Filter "*.go"` it becomes `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` becomes `read "F" last: N`. `Set-Content`, `Add-Content` and `Out-File` become `write` with `mode: overwrite` or `mode: append`. `Tee-Object` at the end of a pipeline is `Out-File` (`-Append` is `mode: append`); in the middle of a pipeline, or with `-Variable`, it has no translation, because `write` passes nothing on. `Select-String` ignores case by default, so the translation adds `case_sensitive: false`.
 
 `Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` and `New-Item` become `copy`, `move`, `remove`, `rename` and `create`. `Test-Path P` becomes `info "P"`, whose record has the field `exists`.
 

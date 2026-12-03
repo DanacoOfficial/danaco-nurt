@@ -93,6 +93,7 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 | Reguła | PowerShell | Nurt | Wynik |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | poprawiane automatycznie |
+| P04b | `Get-Process \| Tee-Object C:\Users\user\p.txt -Append` | `processes \|> write "C:/Users/user/p.txt" mode: append` | poprawiane automatycznie: Tee-Object na końcu potoku to Out-File; w środku potoku nie ma tłumaczenia |
 | P41 | `Disable-ScheduledTask -TaskName Backup` | `schedule.pause "Backup"` | poprawiane automatycznie: zadanie harmonogramu jest harmonogramem; Start, Unregister i Enable dają schedule.run, schedule.remove i schedule.resume |
 | P41b | `schtasks /create /tn Backup /tr C:\Users\user\backup.cmd /sc daily /st 03:00` | `schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])` | poprawiane automatycznie: schtasks /create z harmonogramem daily, hourly lub minute staje się schedule.create; program z /tr jest dzielony na białych znakach |
 | P19 | `Get-Content C:\Users\user\a.txt \| ForEach-Object { $_ -replace 'a', 'b' }` | `lines "C:/Users/user/a.txt" \|> replace /a/i "b"` | poprawiane automatycznie: -replace pomija wielkość liter, tak jak flaga i wzorca; -creplace zachowuje wielkość liter |

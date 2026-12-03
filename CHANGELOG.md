@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `Tee-Object -FilePath F [-Append]` at the end of a pipeline becomes
+  `write "F"` (`mode: overwrite` or `append`), as `Out-File` does; in the
+  middle of a pipeline, or with `-Variable`, it ends with `E_UNCORRECTABLE`,
+  because `write` passes nothing on.
 - The fallback to the program (`B61`) also covers a form with a missing or an
   extra operand (`du -h`, `date +%F`) and a `find` predicate that Nurt has no
   counterpart of (`find . -type f -empty -delete`): the program runs as
