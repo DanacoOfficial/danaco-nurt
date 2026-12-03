@@ -235,6 +235,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The README of `tools/release` describes the release and the build mode of
+  `build-release.sh`, the checks before the build and how the macOS archives
+  that the workflow `release.yml` builds join the release and `checksums.txt`.
 - `next` gives a part of the lines that a long `run` left out of the size of
   the `limit` of the call or, without it, of `output.first_chars` divided by
   100 (1000 lines with the default), and never fewer lines than the first
@@ -268,6 +271,18 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `tools/release/build-release.sh` no longer leaves targets out of a release
+  without a word. A run with `--sign` or `--codesign` builds the full set of
+  six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64
+  and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and
+  `NURT_RELEASE_AARCH64=0`; `auto` is kept for a build without signing, which
+  now logs every skipped target with the reason. Before anything is built, the
+  script checks the installed Rust targets (`rustup target list --installed`),
+  zig, `cargo-xwin`, clang, the resource compiler and `llvm-objcopy`, and stops
+  at once with every problem listed and the fix (`rustup target add ...`, the
+  `RUSTUP_HOME` that was searched). In 0.1.5 the build skipped the musl and
+  Linux aarch64 targets because their libraries were not installed, and the
+  build of `aarch64-pc-windows-msvc` failed after more than ten minutes.
 - The process tests of `nurt-cli` that keep a private journal directory
   (`.nurt-journal-test-*`) now remove it from every ancestor of their
   temporary directories and from `$HOME` when the test ends for any reason,
