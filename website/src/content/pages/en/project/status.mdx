@@ -4,23 +4,23 @@ description: The current version of Danaco Nurt, the systems and architectures i
 section: project
 order: 2
 eyebrow: Project
-lead: Danaco Nurt is at version 0.1.5, released on 30 November 2026.
+lead: Danaco Nurt is at version 0.1.6, released on 3 December 2026.
 updated: 2026-12-03
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [current state, version 0.1.5, systems, architectures, interfaces, command catalog]
+keywords: [current state, version 0.1.6, systems, architectures, interfaces, command catalog]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Version 0.1.5
+## Version 0.1.6
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.5, dated 30 November 2026; release 0.1.4 was not made. The language front end, the engine, the command catalog, the undo journal, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.6, dated 3 December 2026, a release of fixes to 0.1.5; release 0.1.4 was not made. The language front end, the engine, the command catalog, the undo journal, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
 
-Version 0.1.5 brings the permanent removal [`erase`](/docs/commands/erase/) with a confirmation, the [`session`](/docs/commands/session/) with its base directory, marks, net changes and summary, the undo of a whole session or task, [`recipe`](/docs/commands/recipe/), [`project.check`](/docs/commands/project.check/), a [`verify`](/docs/commands/verify/) over several steps as one transaction, the approval of large changes and of changes outside the project, a check of free space before a write, and a first line with the verdict `OK`, `ERROR` or `DECISION` in every result. Version 0.1.3 gave responses in parts that [`next`](/docs/commands/next/) reads further and a base directory of the interactive session.
+Version 0.1.6 fixes 0.1.5: protected paths such as the root of a file system, home directories and system directories are refused by every command that removes, moves or copies, also through a link and with `approve` or `privilege: elevated`; an effect in a pipeline argument no longer bypasses the approval; a connection to a local address needs an approval; `==` and `!=` between values of different types are `E_TYPE`; `undo … on_conflict: force` undoes only the changes of the operation; and `help` answers in Polish with `language: pl`. Version 0.1.5 brought the permanent removal [`erase`](/docs/commands/erase/) with a confirmation, the [`session`](/docs/commands/session/) with its base directory, marks, net changes and summary, the undo of a whole session or task, [`recipe`](/docs/commands/recipe/), [`project.check`](/docs/commands/project.check/), a [`verify`](/docs/commands/verify/) over several steps as one transaction, the approval of large changes and of changes outside the project, a check of free space before a write, and a first line with the verdict `OK`, `ERROR` or `DECISION` in every result. Version 0.1.3 gave responses in parts that [`next`](/docs/commands/next/) reads further and a base directory of the interactive session.
 
 ## Figures
 
@@ -37,7 +37,7 @@ The test numbers belong to version 0.1.1; the [testing](/quality/testing/) page 
 
 Danaco Nurt is one executable for each operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows. The executable has no runtime dependencies beyond the system itself.
 
-| System | Architectures | Archives of release 0.1.5 |
+| System | Architectures | Archives of release 0.1.6 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc and static musl |
 | Windows | x86-64, aarch64 | MSVC, as an archive and as a setup wizard |
@@ -49,7 +49,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 
 | Interface | Identifier | Version |
 |---|---|---|
-| Program | `nurt` | 0.1.5, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.6, Semantic Versioning 2.0.0 |
 | Syntax tree | `nurt-ast/1` | 1.1; documents of version 1.0 are read unchanged |
 | Bound tree | `nurt-bound/1` | 1 |
 | Command catalog | `nurt-catalog/1` | 1 |

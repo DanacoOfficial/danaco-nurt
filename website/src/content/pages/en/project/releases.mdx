@@ -1,10 +1,10 @@
 ---
 title: Releases
-description: The releases of Danaco Nurt from 0.1.0 of 22 November 2026 to 0.1.5 of 30 November 2026, with what each brought and the way to verify a download.
+description: The releases of Danaco Nurt from 0.1.0 of 22 November 2026 to 0.1.6 of 3 December 2026, with what each brought and the way to verify a download.
 section: project
 order: 1
 eyebrow: Project
-lead: Five releases between 22 and 30 November 2026, each with its additions, changes and fixes. Release 0.1.4 was not made.
+lead: Six releases between 22 November and 3 December 2026, each with its additions, changes and fixes. Release 0.1.4 was not made.
 updated: 2026-12-03
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [releases, changelog, archives, checksums, signature]
@@ -19,29 +19,35 @@ keywords: [releases, changelog, archives, checksums, signature]
 <Timeline
   items={[
     {
+      label: '2026-12-03',
+      title: 'Version 0.1.6',
+      text: 'A release of fixes to 0.1.5: protected paths refused through links and with elevated rights, no effect in a pipeline argument that bypasses the approval, an approval for connections to local addresses, E_TYPE for comparisons of different types, an undo with force that keeps the later changes of other lines, and help in Polish.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md',
+      current: true,
+    },
+    {
       label: '2026-11-30',
       title: 'Version 0.1.5',
       text: 'Permanent removal with erase, sessions with a base directory, marks, a summary and undo of a whole session, recipes, project.check, a verify over several steps, approval of large changes and of changes outside the project, a check of free space, and a first line with the verdict in every result.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
-      current: true,
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md',
     },
     {
       label: '2026-11-29',
       title: 'Version 0.1.3',
       text: 'Responses given in parts that next reads further, a base directory of the interactive session, the signature of a command in the errors about its call, and shorter results of read, lines and info.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md',
     },
     {
       label: '2026-11-28',
       title: 'Version 0.1.2',
       text: 'A setup wizard for Windows, search and replace with a regular expression in time proportional to the matches, a static check that accepts every valid literal, a journal that is active on the data volume of macOS, and a library archive for musl about four times smaller. The release has archives for Linux and Windows; macOS is built from source.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md',
     },
     {
       label: '2026-11-27',
       title: 'Version 0.1.1',
       text: 'Control constructs, administration commands, privilege elevation, the command next, a short response of run, a faster journal for many small files, updated dependencies and static linking of liblzma on Linux.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md',
     },
     {
       label: '2026-11-22',
@@ -52,7 +58,24 @@ keywords: [releases, changelog, archives, checksums, signature]
   ]}
 />
 
-The [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md) follows Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0.
+The [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md) follows Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0.
+
+## Version 0.1.6
+
+Release 0.1.6 is dated 2026-12-03. It fixes release 0.1.5 and adds no command.
+
+**Fixed.**
+
+- Protected paths: `remove`, `erase`, `move`, `rename` and `copy` refuse the root of a file system, the home directory of every account, the system directories, the state directory and the journal directories with `E_INVALID_VALUE`, also with `approve` and with `privilege: elevated`, and also through a link to such a path. `rm -rf /`, `rm -rf ~` and similar shell commands end with the same error instead of a translation to `remove`.
+- Security: an effect in a pipeline argument, such as a `run` in the `check:` of `verify`, no longer bypasses the approval; it is judged and counted like the effect of the main pipeline.
+- [`http.request`](/docs/commands/http.request/) and [`http.download`](/docs/commands/http.download/) need an approval to connect to a local address, judged after name resolution and on every redirect.
+- `==` and `!=` between values of different type families are `E_TYPE`, like `<` and `>`, instead of a silent `false` or `true`; `summarize` refuses mixed types, and the new functions `int` and `number` convert text.
+- [`undo`](/docs/commands/undo/) `on_conflict: force` undoes only the changes of the operation in a text file that changed later (a three-way merge); `on_conflict: restore` restores the whole file. `undo` and `redo` show the difference of the content they restore.
+- A `run` that other stages depend on is waited for, and the files it changes inside `steps` are in the journal entry of `steps`.
+- `help` with `language: pl` answers guides, error codes and searches in Polish.
+- The detection of the encoding no longer reads UTF-8 with a few invalid bytes as a single-byte encoding; `git.review` finds AWS secret keys and session tokens; the correction of bash habits translates here-documents, `xargs`, `while read` and `grep -o | sort | uniq -c`.
+
+**Platforms.** The release has archives for Linux (glibc and musl) and Windows (MSVC), each on x86_64 and aarch64, and the setup wizard for Windows. No macOS archive is published yet.
 
 ## Version 0.1.5
 
@@ -167,7 +190,7 @@ The first release, dated 2026-11-22. Added:
 
 ## Archives
 
-The packaging definitions in [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.5/packaging) name a program archive `nurt-<version>-<target>` and a library archive `nurt-lib-<version>-<target>`. The archives of release 0.1.5 are `.tar.gz` for Linux and `.zip` for Windows.
+The packaging definitions in [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.6/packaging) name a program archive `nurt-<version>-<target>` and a library archive `nurt-lib-<version>-<target>`. The archives of release 0.1.6 are `.tar.gz` for Linux and `.zip` for Windows.
 
 | Target | Form |
 |---|---|
@@ -188,7 +211,7 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-The tag of each release is signed with the same key (`git tag -v`), and `nurt.exe` carries an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/SECURITY.md) and on [supply chain](/quality/supply-chain/).
+The tag of each release is signed with the same key (`git tag -v`), and `nurt.exe` carries an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/SECURITY.md) and on [supply chain](/quality/supply-chain/).
 
 ## Where releases are published
 

@@ -56,7 +56,7 @@ The server in `crates/nurt-mcp` offers three tools and read-only resources.
 | `nurt_help` | built-in help as text |
 | resources | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` |
 
-The server negotiates four protocol versions, from `2024-11-05` to `2025-11-25`. Progress goes out as `notifications/progress`, and `notifications/cancelled` stops the running program. The HTTP transport listens on `127.0.0.1` by default and accepts an optional bearer token ([crate README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/crates/nurt-mcp/README.md)).
+The server negotiates four protocol versions, from `2024-11-05` to `2025-11-25`. Progress goes out as `notifications/progress`, and `notifications/cancelled` stops the running program. The HTTP transport listens on `127.0.0.1` by default and accepts an optional bearer token ([crate README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/crates/nurt-mcp/README.md)).
 
 ## The JSON-RPC server
 
@@ -81,7 +81,7 @@ response = nurt.run(program)
 
 The example is from [policy](/docs/integrators/policy/). A host that asks the user before a change runs `preview: true`, shows the result, and then runs the same program without it.
 
-Since 0.1.5 the console also holds back a risky change by itself. A change that reaches `scope.approve_targets` or `scope.approve_bytes`, summed over the whole program, and, under the rule of the zones of risk (`scope.zones`, on by default), a write, removal or move outside the project and the temporary directory or an external or irreversible effect such as `git.push`, ends with `E_APPROVAL_REQUIRED` and the plan. The verdict of the result is `DECISION`, and the `fix` repeats the same program with the call option `approve: true`. [`erase`](/docs/commands/erase/) keeps its own confirmation with a token (`E_CONFIRM`).
+Since 0.1.5 the console also holds back a risky change by itself. A change that reaches `scope.approve_targets` or `scope.approve_bytes`, summed over the whole program, and, under the rule of the zones of risk (`scope.zones`, on by default), a write, removal or move outside the project and the temporary directory or an external or irreversible effect such as `git.push`, ends with `E_APPROVAL_REQUIRED` and the plan. The `fix` repeats the program with the call option `approve: true`. Since 0.1.6 a connection to a local address also needs the approval, and no approval removes or moves a protected path such as `/`.
 
 ## Remote use and events
 

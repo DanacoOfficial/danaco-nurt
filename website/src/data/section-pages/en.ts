@@ -302,18 +302,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.5',
-      version: '0.1.5',
-      date: '30 November 2026',
-      text: 'Permanent removal with a confirmation, sessions whose changes can be listed, summarised and undone as a whole, recipes, the check of a whole project in one call, a verify over several steps, approval of large and risky changes and a first line with the verdict in every result.',
+      title: 'Version 0.1.6',
+      version: '0.1.6',
+      date: '3 December 2026',
+      text: 'A release of fixes to 0.1.5: protected paths refused through links and with elevated rights, no effect that bypasses the approval, an approval for connections to local addresses, errors for comparisons of different types, an undo that keeps later changes of other lines, and help in Polish.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-12-03', title: 'Version 0.1.6', text: 'Fixes: protected paths, approvals, comparisons of types, the undo of a changed file and help in Polish.' },
         { label: '2026-11-30', title: 'Version 0.1.5', text: 'erase, session, recipe, project.check, a verify over several steps, approval of risky changes and the verdict in the first line.' },
         { label: '2026-11-29', title: 'Version 0.1.3', text: 'Responses in parts read further with next, the base directory of the interactive session and shorter results of read.' },
-        { label: '2026-11-28', title: 'Version 0.1.2', text: 'The setup wizard for Windows, faster search and replace, the journal on the data volume of macOS.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'What the project consists of' },
@@ -322,7 +322,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Three operating systems, one executable each',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable has no run-time dependencies beyond the system itself.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.5'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.6'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

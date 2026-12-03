@@ -28,7 +28,7 @@ The policy is the file `deny.toml`, checked by `cargo deny --locked check`. All 
 
 Banned crates include `openssl` and `openssl-sys` (TLS uses rustls), `git2` and `libgit2-sys` (Git support is `gix`), `curl-sys`, `serde_yaml` (unmaintained), `sequoia-openpgp` (LGPL; OpenPGP signatures are made by GnuPG started as a program) and `unrar` (its licence forbids creating a RAR compressor). The workspace code is licensed under Apache-2.0; the crate `nurt-pdf-extract` is a copy of `pdf-extract` 0.12.1 under MIT.
 
-In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps, and the workflow has a daily scheduled run (04:17 UTC) for new security advisories and toolchain regressions. `cargo audit` ended with exit code 0 and `cargo deny` 0.20.2 ended without errors (version 0.1.1, 27 November 2026).
+In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps, and the workflow has a daily scheduled run (04:17 UTC) for new security advisories and toolchain regressions. `cargo audit` ended with exit code 0 and `cargo deny` 0.20.2 ended without errors (version 0.1.1, 27 November 2026).
 
 ## Lock files and fuzz targets
 
