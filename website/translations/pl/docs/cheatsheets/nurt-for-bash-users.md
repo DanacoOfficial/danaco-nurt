@@ -106,7 +106,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
-| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `lines "/home/user/app/files.txt"` | poprawiane automatycznie: pętla to `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`; pętla `read` z `done < plik` albo z `cat plik \|` przed nią jest pętlą `each` po wierszach, a wiersz jest polem text |
+| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `each (lines "/home/user/app/files.txt") as line {     compress @line.text keep: false }` | poprawiane automatycznie: pętla to `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`; pętla `read` z `done < plik` albo z `cat plik \|` przed nią jest pętlą `each` po wierszach, a wiersz jest polem text |
 | B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | błąd bez poprawki: Nurt 0.1.6 nie ma polecenia śledzącego plik; program należy uruchomić jako zadanie i odczytywać przez `jobs` |
 | B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | błąd bez poprawki: wynik programu nie jest podstawiany w tekście; należy zapisać go przez `let` i przekazać `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |

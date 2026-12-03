@@ -311,7 +311,10 @@ note = "alone in the line the variable stays for the programs of the session; be
 id = "B41"
 topic = "Control flow"
 habit = "while read line; do gzip \"$line\"; done < /home/user/app/files.txt"
-canonical = 'lines "/home/user/app/files.txt"'
+canonical = '''
+each (lines "/home/user/app/files.txt") as line {
+    compress @line.text keep: false
+}'''
 outcome = "corrected"
 note = "the loop is `each (lines \"/home/user/app/files.txt\") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file |` before it is an `each` over the lines, and the line is the field text"
 
