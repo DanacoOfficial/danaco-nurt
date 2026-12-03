@@ -163,6 +163,10 @@ pub const GROUPS: &[(&str, &str)] = &[
         "program",
         "Programy zainstalowane w systemie: wyszukiwanie, przeglądanie i opisy.",
     ),
+    (
+        "remote",
+        "Programy uruchamiane na innym hoście przez ssh lub WinRM.",
+    ),
     ("schedule", "Harmonogramy potoków."),
     (
         "system",

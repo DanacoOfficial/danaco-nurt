@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 206
+total = 208
 
 [[file]]
 name = "core"
@@ -83,6 +83,12 @@ name = "iis"
 file = "iis.toml"
 summary = "Internet Information Services: sites, application pools, bindings, applications, virtual directories and their state."
 commands = 6
+
+[[file]]
+name = "remote"
+file = "remote.toml"
+summary = "Programs run on another host through ssh or WinRM."
+commands = 2
 
 [[file]]
 name = "package"
