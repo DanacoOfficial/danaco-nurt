@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -27,8 +27,24 @@ run <command> [name: value]...
 
 `run` starts a program with the arguments of `command` as a list. No shell
 takes part: the arguments reach the program exactly as written, and shell
-syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
-a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+syntax such as `|`, `>`, `*` or `$NAME` has no meaning. What a shell line does
+has a form in Nurt: a pipe is `|>`, `2>&1` is `merge_stderr: true`, `tail -20`
+is `tail: 20`, a list joined with `&&` is `steps`, and a program of the system
+is the line `make test -j4`.
+
+Program line. The words of `command` can be written as the words of a shell
+line, without `run` and without the list: a line that starts with the name of
+a program found in `PATH` (on Windows with the extensions of `PATHEXT`), and not
+with the name of a command, is `run` of that program. `make test -j4` is
+`run ["make", "test", "-j4"]`, and `make test cwd: "/srv/app" timeout: 10m` is
+`run ["make", "test"] cwd: "/srv/app" timeout: 10m`. The words follow the
+quoting of POSIX shells (`"…"`, `'…'`, `\`); no word is split, expanded or
+matched against file names, and an unquoted pattern is `E_UNCORRECTABLE` (quote
+it to pass it as written). A command of Nurt has precedence over a program of
+the same name (`find`, `sort`, `list`); the prefix `^` runs the program
+instead: `^sort -u` is `run ["sort", "-u"]`. The report names the correction
+`B60` and the program that ran, and the call costs one call, as a command does.
+The order of precedence is in the [grammar](../../spec/grammar.md).
 
 `cwd` is the working directory of the program. Without `cwd` the program runs
 in the call parameter `base`, and without `base` in the current directory of
@@ -238,9 +254,16 @@ take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
 
-`run` starts the program without a shell, so a line with pipes, redirections
-or `&&` needs the parameter `shell` (`sh`, `bash`, `powershell` or `cmd`;
-default `none`). With a shell, `command` is one text, the line of the shell,
+The parameter `shell` (`sh`, `bash`, `powershell` or `cmd`; default `none`) is a
+mode of compatibility that remains for a line of a shell that has no form in
+Nurt; no translation, error or report proposes it. It is deprecated, as are the
+calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command",
+…]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
+the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
+shell; use: <program>` with the program of Nurt that the correction gives for
+the line, or `deprecated: shell` alone when the line has no translation. A pipe
+is `|>`, `2>&1` is `merge_stderr: true`, a list joined with `&&` is `steps`.
+With a shell, `command` is one text, the line of the shell,
 and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
 -NonInteractive -Command` or `powershell` where `pwsh` is not installed,
 `cmd /C`). The run has the jobs, the verdict, the limits, `cwd`, `env` and the
@@ -257,6 +280,25 @@ as before. The result of the move to the background is the `job` record with
 the identifier, the beginning and the end of the output so far within the
 budget of the run (`head`, `tail`, `max_bytes`) and the files of the full
 output (`output_file`, or `stdout_file` and `stderr_file`).
+
+Priority and limits of the program. `priority` is `low`, `normal`, `high` or a
+niceness from -20 to 19, as `nice -n` gives it (`low` is 10 and `high` is -5 on
+Unix systems; Windows maps the value to the nearest priority class). A niceness
+below the current one needs the privilege and falls back to the inherited
+priority without it. `io_priority` (`idle`, `low`, `normal`, `high`) is the
+priority of the disk input and output, `ionice`; Linux only. `max_open_files`
+(`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`),
+`max_stack` (`ulimit -s`) and `core_dump: false` (`ulimit -c 0`) set the limits
+of the system on the program, together with `max_cpu` (`ulimit -t`) and
+`max_memory` (`ulimit -v`); on Windows only `max_processes`, `max_cpu` and
+`max_memory` exist, through the job object, and the others fail with
+`E_OS_ONLY`. `umask` is the file mode creation mask in octal digits, written
+`umask: "022"`; it exists on Unix systems only, because Windows creates files
+with the default access control list of their directory (set it with
+`attributes acl:`). The limits apply to the program and to everything it
+starts, as they would after `ulimit` in the shell that starts it. The session
+can keep the same values for every program (see `session`); the parameters of
+the call have precedence. `limits` lists what a program inherits.
 
 The session of the call can set the directory, variables and virtual
 environment of every `run` (see `session`): the order of precedence of the
@@ -429,7 +471,14 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |
-| `priority` | `enum(low\|normal\|high)` | `normal` | Scheduling priority. |
+| `priority` | `enum(low\|normal\|high) \| int` | `normal` | Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it; a negative niceness needs the privilege. |
+| `io_priority` | `enum(idle\|low\|normal\|high)` | none | Priority of the disk input and output of the program (ionice); Linux only. |
+| `umask` | `text \| int` | none | File mode creation mask of the program in octal digits, 022 or "022"; Unix only. |
+| `max_open_files` | `int` | none | Limit of open files of the program (ulimit -n); Unix only. |
+| `max_processes` | `int` | none | Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows. |
+| `max_file_size` | `size` | none | Limit of the size of a file the program writes (ulimit -f); Unix only. |
+| `max_stack` | `size` | none | Limit of the stack of the program (ulimit -s); Unix only. |
+| `core_dump` | `bool` | none | false forbids core files (ulimit -c 0). |
 | `label` | `text` | none | Short name of the job. |
 | `description` | `text` | none | Description of the job. |
 | `progress` | `regex` | none | Pattern of output lines that report progress. |
@@ -524,10 +573,11 @@ resource:
 run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
 ```
 
-Run a pipeline of the shell:
+Merge standard error into standard output and keep the last 20 lines, as the
+shell line `cargo test 2>&1 | tail -20` does:
 
 ```nurt example
-run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
 ```
 
 Fail when the program exits with a code other than zero:

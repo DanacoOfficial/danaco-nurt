@@ -20,5 +20,8 @@
     "timeout_seconds": {"type": "integer", "minimum": 1, "default": 300},
     "retries": {"type": "integer", "minimum": 0, "default": 4},
     "retry_delay_ms": {"type": "integer", "minimum": 0, "default": 2000}
-  }
+  },
+  "if": {"properties": {"provider": {"const": "openai-compatible"}}, "required": ["provider"]},
+  "then": {"required": ["base_url"]},
+  "else": {"required": ["api_key_env"]}
 }

@@ -50,8 +50,8 @@ fn open(id: &DocFormatId, text: &str) -> nurt_doc::registry::OpenDocument {
         .unwrap()
 }
 
-/// The fastest of [`RUNS`] runs of `edit` on a document made by `build(size)`;
-/// building and opening the document are not timed.
+/// The fastest of [`RUNS`] runs of `edit` on a text made by `build(size)`;
+/// building the text is not timed, opening the document and the edit are.
 fn fastest(
     size: usize,
     build: &dyn Fn(usize) -> String,
