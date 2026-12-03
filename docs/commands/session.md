@@ -89,6 +89,7 @@ without a session fails with `E_MISSING_PARAM`.
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| Reversibility conditions | With parameters it changes the settings of the session in the state directory, outside the journal; reset: true or new values restore them. |
 
 ## Examples
 
