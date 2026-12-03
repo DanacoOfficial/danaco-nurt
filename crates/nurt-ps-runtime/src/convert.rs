@@ -20,9 +20,9 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use num_bigint::BigInt;
 use nurt_ps_syntax::Span;
 use nurt_ps_syntax::ast::TypeName;
-use num_bigint::BigInt;
 use rust_decimal::Decimal;
 
 use crate::error::{ErrorCategory, RuntimeError};
@@ -32,8 +32,8 @@ use crate::numfmt;
 use crate::psobject::PsObject;
 use crate::types::{TypeKind, TypeRef};
 use crate::value::{
-    DateTimeKind, EnumValue, PsArray, PsDateTime, PsHashtable, PsTimeSpan, ScriptBlockValue,
-    Value, fold_case,
+    DateTimeKind, EnumValue, PsArray, PsDateTime, PsHashtable, PsTimeSpan, ScriptBlockValue, Value,
+    fold_case,
 };
 
 /// A primitive type the conversion knows by name.
@@ -300,7 +300,11 @@ pub(crate) fn parse_number_text(text: &str) -> Option<Value> {
         multiplier_of(suffix)?
     };
     let is_float = number.contains('.') || number.contains('e');
-    if number.is_empty() || !number.chars().next().is_some_and(|c| c.is_ascii_digit() || c == '.')
+    if number.is_empty()
+        || !number
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit() || c == '.')
     {
         return None;
     }
@@ -357,15 +361,8 @@ pub(crate) fn parse_datetime_text(text: &str) -> Option<PsDateTime> {
             digits.parse::<u32>().unwrap_or(0)
         });
         let year = caps.get(1)?.as_str().parse::<i32>().ok()?;
-        let mut ticks = numfmt::ticks_from_civil(
-            year,
-            num(2),
-            num(3),
-            num(4),
-            num(5),
-            num(6),
-            fraction,
-        )?;
+        let mut ticks =
+            numfmt::ticks_from_civil(year, num(2), num(3), num(4), num(5), num(6), fraction)?;
         let mut kind = DateTimeKind::Unspecified;
         if let Some(zone) = caps.get(8) {
             let zone = zone.as_str();
@@ -450,7 +447,11 @@ pub(crate) fn parse_timespan_text(text: &str) -> Option<PsTimeSpan> {
     } else {
         body.parse::<i64>().ok()? * per_day
     };
-    Some(PsTimeSpan::from_ticks(if negative { -ticks } else { ticks }))
+    Some(PsTimeSpan::from_ticks(if negative {
+        -ticks
+    } else {
+        ticks
+    }))
 }
 
 /// The error of a failed cast.
@@ -550,7 +551,11 @@ impl Interp {
                 }
                 let base_name = base.full_name();
                 let namespaces = self.namespaces.clone();
-                match self.shared.types.resolve(&base_name, &resolved, &namespaces) {
+                match self
+                    .shared
+                    .types
+                    .resolve(&base_name, &resolved, &namespaces)
+                {
                     Some(found) => Ok(found),
                     None => Err(type_not_found(&name.full_name())),
                 }
@@ -918,7 +923,11 @@ impl Interp {
                             return Decimal::from_str(&n.to_string())
                                 .map(Value::Decimal)
                                 .map_err(|_| {
-                                    cast_error(&n.to_string(), target, Prim::Decimal.overflow_text())
+                                    cast_error(
+                                        &n.to_string(),
+                                        target,
+                                        Prim::Decimal.overflow_text(),
+                                    )
                                 });
                         }
                         match Decimal::try_from(float_of(other).unwrap_or(0.0)) {
@@ -1004,8 +1013,7 @@ impl Interp {
                 });
             }
             "System.Management.Automation.PSCustomObject" => return self.to_custom_object(value),
-            "System.Collections.Hashtable"
-            | "System.Collections.Specialized.OrderedDictionary" => {
+            "System.Collections.Hashtable" | "System.Collections.Specialized.OrderedDictionary" => {
                 return self.to_hashtable(value, name.ends_with("OrderedDictionary"));
             }
             "System.Management.Automation.ScriptBlock" => {
@@ -1279,7 +1287,9 @@ pub(crate) fn script_block_text(block: &ScriptBlockValue) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Prim, int_of, parse_datetime_text, parse_number_text, parse_timespan_text, prim_of};
+    use super::{
+        Prim, int_of, parse_datetime_text, parse_number_text, parse_timespan_text, prim_of,
+    };
     use crate::value::Value;
 
     #[test]
@@ -1316,7 +1326,10 @@ mod tests {
             span.map(|s| s.ticks),
             Some((((26 * 60 + 3) * 60) + 4) * 10_000_000)
         );
-        assert_eq!(parse_timespan_text("-00:00:01").map(|s| s.ticks), Some(-10_000_000));
+        assert_eq!(
+            parse_timespan_text("-00:00:01").map(|s| s.ticks),
+            Some(-10_000_000)
+        );
     }
 }
 

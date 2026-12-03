@@ -291,7 +291,9 @@ impl CmdletContext for CmdletCx<'_> {
     }
 
     fn write_object(&mut self, value: Value) -> Result<(), RuntimeError> {
-        self.out.emit(&mut *self.ip, value).map_err(Flow::into_error)
+        self.out
+            .emit(&mut *self.ip, value)
+            .map_err(Flow::into_error)
     }
 
     fn write_error(&mut self, error: RuntimeError) -> Result<(), RuntimeError> {
@@ -339,14 +341,15 @@ impl CmdletContext for CmdletCx<'_> {
             String::new()
         };
         let text = format!("{}: {}{}", record.activity, record.status, percent);
-        self.ip.host.write(HostStream::Progress, &format!("{text}\n"));
+        self.ip
+            .host
+            .write(HostStream::Progress, &format!("{text}\n"));
     }
 
     fn should_process(&mut self, target: &str, action: &str) -> Result<bool, RuntimeError> {
         if self.what_if() {
-            let text = format!(
-                "What if: Performing the operation \"{action}\" on target \"{target}\".\n"
-            );
+            let text =
+                format!("What if: Performing the operation \"{action}\" on target \"{target}\".\n");
             self.ip.host.write(HostStream::Output, &text);
             return Ok(false);
         }

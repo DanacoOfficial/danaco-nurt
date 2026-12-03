@@ -19,13 +19,13 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use num_bigint::BigInt;
 use nurt_ps_syntax::Span;
 use nurt_ps_syntax::ast::{
     AssignmentOperator, BinaryOperator, CommandBaseAst, ExpandablePart, ExpressionAst,
     HashtableAst, PipelineBaseAst, StatementAst, UnaryOperator, VariableExpressionAst,
 };
 use nurt_ps_syntax::literal::{Constant, ScopeQualifier, VariablePath};
-use num_bigint::BigInt;
 use rust_decimal::Decimal;
 
 use crate::convert::{float_of, int_of};
@@ -87,9 +87,9 @@ pub(crate) fn constant_value(constant: &Constant) -> Value {
         Constant::UInt64(v) => Value::UInt64(*v),
         Constant::Double(v) => Value::Double(*v),
         Constant::Decimal(text) => Value::Decimal(Decimal::from_str(text).unwrap_or(Decimal::ZERO)),
-        Constant::BigInt(text) => {
-            Value::BigInt(Arc::new(BigInt::from_str(text).unwrap_or_else(|_| BigInt::from(0))))
-        }
+        Constant::BigInt(text) => Value::BigInt(Arc::new(
+            BigInt::from_str(text).unwrap_or_else(|_| BigInt::from(0)),
+        )),
     }
 }
 
@@ -106,7 +106,9 @@ impl Interp {
         crate::error::ScriptPosition {
             file: frame.file.clone(),
             span,
-            line_text: source[line_start..line_end].trim_end_matches('\r').to_owned(),
+            line_text: source[line_start..line_end]
+                .trim_end_matches('\r')
+                .to_owned(),
         }
     }
 
@@ -192,7 +194,11 @@ impl Interp {
                 Ok(Value::Type(ty))
             }
             ExpressionAst::Convert(node) => {
-                let type_name = node.type_constraint.type_name.full_name().to_ascii_lowercase();
+                let type_name = node
+                    .type_constraint
+                    .type_name
+                    .full_name()
+                    .to_ascii_lowercase();
                 if type_name == "ref" || type_name == "system.management.automation.psreference" {
                     if let ExpressionAst::Variable(variable) = node.child.as_ref() {
                         return Ok(Value::Reference(self.reference_to(&variable.variable_path)));
@@ -558,7 +564,9 @@ impl Interp {
             ExpressionAst::Attributed(node) => self.resolve_place(&node.child),
             ExpressionAst::Paren(node) => {
                 if let PipelineBaseAst::Pipeline(pipeline) = node.pipeline.as_ref() {
-                    if let Some(CommandBaseAst::Expression(element)) = pipeline.pipeline_elements.first() {
+                    if let Some(CommandBaseAst::Expression(element)) =
+                        pipeline.pipeline_elements.first()
+                    {
                         return self.resolve_place(&element.expression);
                     }
                 }

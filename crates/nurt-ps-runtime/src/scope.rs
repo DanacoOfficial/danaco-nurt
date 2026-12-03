@@ -28,9 +28,7 @@ use crate::cmdlet::{
 use crate::error::{ErrorCategory, RuntimeError};
 use crate::interp::{FunctionDef, Interp, Scope, VarOptions, Variable};
 use crate::psobject::PsObject;
-use crate::value::{
-    PsArray, PsHashtable, ScriptBlockRef, Value, fold_case, new_cell,
-};
+use crate::value::{PsArray, PsHashtable, ScriptBlockRef, Value, fold_case, new_cell};
 
 /// Lexically normalizes a path: removes `.` and resolves `..`.
 pub(crate) fn normalize_path(path: &Path) -> PathBuf {
@@ -94,7 +92,9 @@ impl Interp {
     /// `Script`, `Local`, `Private` or a number of parents.
     pub(crate) fn scope_by_name(&self, name: Option<&str>) -> Option<Scope> {
         match name.map(str::to_ascii_lowercase).as_deref() {
-            None | Some("local") | Some("private") => Some(self.scopes[self.scopes.len() - 1].clone()),
+            None | Some("local") | Some("private") => {
+                Some(self.scopes[self.scopes.len() - 1].clone())
+            }
             Some("global") => Some(self.scopes[0].clone()),
             Some("script") => Some(self.scope_for(Some(ScopeQualifier::Script))),
             Some(number) => {
@@ -142,11 +142,16 @@ impl Interp {
                 "function" => self
                     .find_function(&path.name)
                     .map(|def| Value::ScriptBlock(def.block)),
-                "variable" => self.find_in_scopes(&fold_case(&path.name), None).map(|variable| {
-                    let value = variable.cell.read().clone();
-                    value
-                }),
-                "alias" => self.aliases.get(&fold_case(&path.name)).map(|(_, t)| Value::from(t.as_str())),
+                "variable" => self
+                    .find_in_scopes(&fold_case(&path.name), None)
+                    .map(|variable| {
+                        let value = variable.cell.read().clone();
+                        value
+                    }),
+                "alias" => self
+                    .aliases
+                    .get(&fold_case(&path.name))
+                    .map(|(_, t)| Value::from(t.as_str())),
                 _ => None,
             };
         }
@@ -229,7 +234,10 @@ impl Interp {
         object.set_note("BoundParameters", Value::Hashtable(frame.bound.clone()));
         object.set_note("UnboundArguments", Value::array(frame.args.clone()));
         object.set_note("ExpectingInput", Value::Bool(frame.expecting_input));
-        object.set_note("ScriptLineNumber", Value::Int32(frame.span.start.line as i32));
+        object.set_note(
+            "ScriptLineNumber",
+            Value::Int32(frame.span.start.line as i32),
+        );
         object.set_note("OffsetInLine", Value::Int32(frame.span.start.column as i32));
         object.set_note(
             "ScriptName",
@@ -252,10 +260,7 @@ impl Interp {
                 None => Value::Null,
             },
         );
-        object.set_note(
-            "Line",
-            Value::from(self.current_position().line_text),
-        );
+        object.set_note("Line", Value::from(self.current_position().line_text));
         Value::Object(Arc::new(object))
     }
 
@@ -417,7 +422,10 @@ impl Interp {
             return self.assign_drive(drive, &path.name, value);
         }
         let key = fold_case(&path.name);
-        if matches!(key.as_str(), "?" | "NULL" | "TRUE" | "FALSE" | "PID" | "PWD" | "HOME") {
+        if matches!(
+            key.as_str(),
+            "?" | "NULL" | "TRUE" | "FALSE" | "PID" | "PWD" | "HOME"
+        ) {
             if key == "NULL" {
                 return Ok(());
             }
@@ -572,7 +580,9 @@ impl Interp {
         let (qualifier, bare) = split_function_name(name);
         let key = fold_case(bare);
         match qualifier {
-            Some(ScopeQualifier::Global) | Some(ScopeQualifier::Script) | Some(ScopeQualifier::Local) => {
+            Some(ScopeQualifier::Global)
+            | Some(ScopeQualifier::Script)
+            | Some(ScopeQualifier::Local) => {
                 let scope = self.scope_for(qualifier);
                 let found = scope.data.read().funcs.get(&key).cloned();
                 found
@@ -759,10 +769,7 @@ impl SessionAccess for Interp {
         {
             return Err(RuntimeError::new(
                 "System.Management.Automation.SessionStateException",
-                format!(
-                    "A drive with the name '{}' already exists.",
-                    drive.name
-                ),
+                format!("A drive with the name '{}' already exists.", drive.name),
             )
             .with_id("DriveAlreadyExists")
             .with_category(ErrorCategory::ResourceExists));
@@ -831,7 +838,8 @@ impl SessionAccess for Interp {
     }
 
     fn invoke_text(&mut self, script: &str) -> Result<Vec<Value>, RuntimeError> {
-        self.run_text_in_scope(script).map_err(|flow| flow.into_error())
+        self.run_text_in_scope(script)
+            .map_err(|flow| flow.into_error())
     }
 
     fn invoke_command(

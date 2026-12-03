@@ -377,8 +377,7 @@ impl Interp {
     /// The frame of the running code, mutable.
     pub(crate) fn frame_mut(&mut self) -> &mut Frame {
         if self.frames.is_empty() {
-            self.frames
-                .push(Frame::new(Arc::from(""), None, ""));
+            self.frames.push(Frame::new(Arc::from(""), None, ""));
         }
         let last = self.frames.len() - 1;
         &mut self.frames[last]
@@ -398,7 +397,9 @@ impl Interp {
         ScriptPosition {
             file: frame.file.clone(),
             span,
-            line_text: source[line_start..line_end].trim_end_matches('\r').to_owned(),
+            line_text: source[line_start..line_end]
+                .trim_end_matches('\r')
+                .to_owned(),
         }
     }
 

@@ -235,7 +235,9 @@ impl crate::interp::Interp {
             Value::Instance(instance) => instance
                 .members()
                 .into_iter()
-                .filter(|m| matches!(m.kind, MemberKind::Property | MemberKind::Field) && !m.is_static)
+                .filter(|m| {
+                    matches!(m.kind, MemberKind::Property | MemberKind::Field) && !m.is_static
+                })
                 .map(|m| m.name)
                 .collect(),
             _ => Vec::new(),
@@ -247,7 +249,11 @@ impl crate::interp::Interp {
             Value::Object(object) if object.is_custom() => {
                 let names = object.type_names();
                 let properties = self.property_names_of(value);
-                format!("{}|{}", names.first().cloned().unwrap_or_default(), properties.join(","))
+                format!(
+                    "{}|{}",
+                    names.first().cloned().unwrap_or_default(),
+                    properties.join(",")
+                )
             }
             Value::Hashtable(_) => "hashtable".to_owned(),
             Value::Instance(instance) => instance.ps_type().full_name().to_owned(),
@@ -278,7 +284,9 @@ impl crate::interp::Interp {
         let value = self.read_column(item, column);
         if let Some(format) = &column.format {
             let args = vec![value.clone()];
-            if let Ok(text) = crate::operators::format_string(&format!("{{0:{format}}}"), &args, self) {
+            if let Ok(text) =
+                crate::operators::format_string(&format!("{{0:{format}}}"), &args, self)
+            {
                 return text;
             }
         }
@@ -317,7 +325,10 @@ impl crate::interp::Interp {
 
     fn wildcard_columns(&mut self, items: &[Value], requested: &[Column]) -> Vec<Column> {
         let mut result = Vec::new();
-        let available = items.first().map(|first| self.property_names_of(first)).unwrap_or_default();
+        let available = items
+            .first()
+            .map(|first| self.property_names_of(first))
+            .unwrap_or_default();
         for column in requested {
             match &column.property {
                 Some(name) if name.contains('*') || name.contains('?') => {
@@ -355,7 +366,10 @@ impl crate::interp::Interp {
             width: Some(width),
             right: Some(right),
         };
-        if lower == "system.io.fileinfo" || lower == "system.io.directoryinfo" || lower == "system.io.filesysteminfo" {
+        if lower == "system.io.fileinfo"
+            || lower == "system.io.directoryinfo"
+            || lower == "system.io.filesysteminfo"
+        {
             return Some((
                 vec![
                     column("Mode", 7, false),
@@ -382,7 +396,11 @@ impl crate::interp::Interp {
         }
         if lower == "system.serviceprocess.servicecontroller" {
             return Some((
-                vec![column("Status", 8, false), column("Name", 18, false), column("DisplayName", 0, false)],
+                vec![
+                    column("Status", 8, false),
+                    column("Name", 18, false),
+                    column("DisplayName", 0, false),
+                ],
                 None,
             ));
         }
@@ -397,8 +415,10 @@ impl crate::interp::Interp {
         match name {
             "LastWriteTime" => match self.try_get_member(item, "LastWriteTime") {
                 Ok(Some(Value::DateTime(date))) => {
-                    let day = numfmt::format_datetime("d", date.ticks, date.kind()).unwrap_or_default();
-                    let time = numfmt::format_datetime("t", date.ticks, date.kind()).unwrap_or_default();
+                    let day =
+                        numfmt::format_datetime("d", date.ticks, date.kind()).unwrap_or_default();
+                    let time =
+                        numfmt::format_datetime("t", date.ticks, date.kind()).unwrap_or_default();
                     format!("{day:>10} {time:>8}")
                 }
                 _ => String::new(),
@@ -483,7 +503,11 @@ impl crate::interp::Interp {
             .enumerate()
             .map(|(index, column)| {
                 let header = display_width(&column.header);
-                let content = rows.iter().map(|row| display_width(&row[index])).max().unwrap_or(0);
+                let content = rows
+                    .iter()
+                    .map(|row| display_width(&row[index]))
+                    .max()
+                    .unwrap_or(0);
                 match column.width {
                     Some(fixed) if fixed > 0 => fixed.max(header),
                     _ => header.max(content),
@@ -545,7 +569,11 @@ impl crate::interp::Interp {
 
     /// A list of `items`.
     fn render_list(&mut self, items: &[Value], columns: &[Column]) -> String {
-        let label_width = columns.iter().map(|c| display_width(&c.header)).max().unwrap_or(0);
+        let label_width = columns
+            .iter()
+            .map(|c| display_width(&c.header))
+            .max()
+            .unwrap_or(0);
         let mut text = String::from("\n");
         for item in items {
             for column in columns {
@@ -563,7 +591,13 @@ impl crate::interp::Interp {
         text
     }
 
-    fn render_wide(&mut self, items: &[Value], columns: &[Column], options: &FormatOptions, width: usize) -> String {
+    fn render_wide(
+        &mut self,
+        items: &[Value],
+        columns: &[Column],
+        options: &FormatOptions,
+        width: usize,
+    ) -> String {
         let column = columns.first().cloned().unwrap_or(Column {
             header: "Name".to_owned(),
             property: Some("Name".to_owned()),
@@ -572,7 +606,10 @@ impl crate::interp::Interp {
             width: None,
             right: None,
         });
-        let texts: Vec<String> = items.iter().map(|item| self.column_text(item, &column)).collect();
+        let texts: Vec<String> = items
+            .iter()
+            .map(|item| self.column_text(item, &column))
+            .collect();
         let widest = texts.iter().map(|t| display_width(t)).max().unwrap_or(1);
         let column_width = widest + 1;
         let per_row = options
@@ -600,13 +637,22 @@ impl crate::interp::Interp {
             for (key, value) in &entries {
                 rows.push((self.cell_text(key), self.cell_text(value)));
             }
-            let name_width = rows.iter().map(|(k, _)| display_width(k)).max().unwrap_or(0).max(30);
+            let name_width = rows
+                .iter()
+                .map(|(k, _)| display_width(k))
+                .max()
+                .unwrap_or(0)
+                .max(30);
             text.push('\n');
             text.push_str(&format!("{} Value\n", pad("Name", name_width, false)));
             text.push_str(&format!("{} -----\n", pad("----", name_width, false)));
             for (key, value) in rows {
                 let value = value.replace(['\r', '\n'], " ");
-                text.push_str(&format!("{} {}\n", pad(&key, name_width, false), value).trim_end().to_owned());
+                text.push_str(
+                    &format!("{} {}\n", pad(&key, name_width, false), value)
+                        .trim_end()
+                        .to_owned(),
+                );
                 text.push('\n');
             }
             text.push('\n');
@@ -619,17 +665,40 @@ impl crate::interp::Interp {
         for ty in types {
             let name = ty.full_name();
             let short = name.rsplit('.').next().unwrap_or(name).to_owned();
-            let base = ty.base_type().map(|b| b.full_name().to_owned()).unwrap_or_default();
-            let serial = matches!(ty.kind(), crate::types::TypeKind::ValueType | crate::types::TypeKind::Enum);
+            let base = ty
+                .base_type()
+                .map(|b| b.full_name().to_owned())
+                .unwrap_or_default();
+            let serial = matches!(
+                ty.kind(),
+                crate::types::TypeKind::ValueType | crate::types::TypeKind::Enum
+            );
             rows.push((short, base, serial));
         }
-        let name_width = rows.iter().map(|r| r.0.chars().count()).max().unwrap_or(4).max(4);
+        let name_width = rows
+            .iter()
+            .map(|r| r.0.chars().count())
+            .max()
+            .unwrap_or(4)
+            .max(4);
         let mut text = String::from("\n");
-        text.push_str(&format!("IsPublic IsSerial {} BaseType\n", pad("Name", name_width, false)));
-        text.push_str(&format!("-------- -------- {} --------\n", pad("----", name_width, false)));
+        text.push_str(&format!(
+            "IsPublic IsSerial {} BaseType\n",
+            pad("Name", name_width, false)
+        ));
+        text.push_str(&format!(
+            "-------- -------- {} --------\n",
+            pad("----", name_width, false)
+        ));
         for (short, base, serial) in rows {
             let serial_text = if serial { "True" } else { "False" };
-            let line = format!("{:<8} {:<8} {} {}", "True", serial_text, pad(&short, name_width, false), base);
+            let line = format!(
+                "{:<8} {:<8} {} {}",
+                "True",
+                serial_text,
+                pad(&short, name_width, false),
+                base
+            );
             text.push_str(line.trim_end());
             text.push('\n');
         }
@@ -641,10 +710,23 @@ impl crate::interp::Interp {
         let value = Value::TimeSpan(span);
         let object = crate::psobject::PsObject::custom();
         for name in [
-            "Days", "Hours", "Minutes", "Seconds", "Milliseconds", "Ticks", "TotalDays", "TotalHours",
-            "TotalMinutes", "TotalSeconds", "TotalMilliseconds",
+            "Days",
+            "Hours",
+            "Minutes",
+            "Seconds",
+            "Milliseconds",
+            "Ticks",
+            "TotalDays",
+            "TotalHours",
+            "TotalMinutes",
+            "TotalSeconds",
+            "TotalMilliseconds",
         ] {
-            let item = self.try_get_member(&value, name).ok().flatten().unwrap_or(Value::Null);
+            let item = self
+                .try_get_member(&value, name)
+                .ok()
+                .flatten()
+                .unwrap_or(Value::Null);
             object.set_note(name, item);
         }
         let holder = Value::Object(Arc::new(object));
@@ -652,7 +734,12 @@ impl crate::interp::Interp {
         self.render_list(std::slice::from_ref(&holder), &columns)
     }
 
-    fn format_groups(&mut self, groups: Vec<Group>, options: &FormatOptions, width: usize) -> String {
+    fn format_groups(
+        &mut self,
+        groups: Vec<Group>,
+        options: &FormatOptions,
+        width: usize,
+    ) -> String {
         let mut output = String::new();
         for group in groups {
             if group.key == "scalar" {
@@ -689,7 +776,9 @@ impl crate::interp::Interp {
                 self.type_key(value)
             };
             match groups.last_mut() {
-                Some(group) if group.key == key && key != "scalar" => group.items.push(value.clone()),
+                Some(group) if group.key == key && key != "scalar" => {
+                    group.items.push(value.clone())
+                }
                 _ => groups.push(Group {
                     key,
                     items: vec![value.clone()],
@@ -741,7 +830,9 @@ impl crate::interp::Interp {
 
     fn scalar_text(&mut self, value: &Value) -> String {
         match value {
-            Value::DateTime(date) => numfmt::format_datetime("F", date.ticks, date.kind()).unwrap_or_default(),
+            Value::DateTime(date) => {
+                numfmt::format_datetime("F", date.ticks, date.kind()).unwrap_or_default()
+            }
             Value::ScriptBlock(block) => crate::convert::script_block_text(block),
             other => self.text_of(other),
         }
@@ -766,14 +857,26 @@ impl crate::interp::Interp {
                 Value::Hashtable(_) => {
                     let tables: Vec<PsHashtable> = items
                         .iter()
-                        .filter_map(|v| if let Value::Hashtable(t) = v { Some(t.clone()) } else { None })
+                        .filter_map(|v| {
+                            if let Value::Hashtable(t) = v {
+                                Some(t.clone())
+                            } else {
+                                None
+                            }
+                        })
                         .collect();
                     return self.hashtable_view(&tables);
                 }
                 Value::Type(_) => {
                     let types: Vec<crate::types::TypeRef> = items
                         .iter()
-                        .filter_map(|v| if let Value::Type(t) = v { Some(t.clone()) } else { None })
+                        .filter_map(|v| {
+                            if let Value::Type(t) = v {
+                                Some(t.clone())
+                            } else {
+                                None
+                            }
+                        })
                         .collect();
                     return self.type_view(&types);
                 }
@@ -816,7 +919,11 @@ impl crate::interp::Interp {
                 }
             }
         }
-        let known = if options.columns.is_empty() { self.known_view(items) } else { None };
+        let known = if options.columns.is_empty() {
+            self.known_view(items)
+        } else {
+            None
+        };
         let (columns, special, group_property) = match known {
             Some((columns, group)) => (columns, true, group),
             None => {
@@ -838,7 +945,11 @@ impl crate::interp::Interp {
         }
         let kind = match options.kind {
             ViewKind::Default => {
-                if columns.len() <= 4 || special { ViewKind::Table } else { ViewKind::List }
+                if columns.len() <= 4 || special {
+                    ViewKind::Table
+                } else {
+                    ViewKind::List
+                }
             }
             other => other,
         };
@@ -915,7 +1026,11 @@ impl crate::interp::Interp {
         for item in items {
             if let Some(error) = crate::errors::error_of_value(item) {
                 let command = crate::errors::command_of_value(item);
-                text.push_str(&crate::errors::concise_view(&error, command.as_deref(), false));
+                text.push_str(&crate::errors::concise_view(
+                    &error,
+                    command.as_deref(),
+                    false,
+                ));
             }
         }
         Some(text)

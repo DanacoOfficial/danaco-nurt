@@ -137,7 +137,9 @@ fn is_cmd_script(path: &Path) -> bool {
         .file_name()
         .map(|n| n.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    [".bat", ".cmd", ".js", ".vbs", ".wsf"].iter().any(|ext| name.ends_with(ext))
+    [".bat", ".cmd", ".js", ".vbs", ".wsf"]
+        .iter()
+        .any(|ext| name.ends_with(ext))
         || ["cmd.exe", "cscript.exe", "wscript.exe", "msiexec.exe"].contains(&name.as_str())
 }
 
@@ -188,7 +190,11 @@ impl Interp {
         }
         let mode_text = self.preference(
             "PSNativeCommandArgumentPassing",
-            if self.shared.platform == crate::context::Platform::Windows { "Windows" } else { "Standard" },
+            if self.shared.platform == crate::context::Platform::Windows {
+                "Windows"
+            } else {
+                "Standard"
+            },
         );
         let mode = match mode_text.to_ascii_lowercase().as_str() {
             "legacy" => PassingMode::Legacy,
@@ -209,7 +215,11 @@ impl Interp {
             args: arguments,
             expecting_input,
             raw_output: false,
-            mode: if verbatim { PassingMode::Legacy } else { effective },
+            mode: if verbatim {
+                PassingMode::Legacy
+            } else {
+                effective
+            },
             directory: self.fs_dir.clone(),
             environment: self
                 .env
@@ -347,7 +357,11 @@ impl NativeStage {
             return Err(flow);
         }
         let code = status.and_then(|s| s.code()).unwrap_or(-1);
-        ip.set_global("LASTEXITCODE", Value::Int32(code), crate::interp::VarOptions::default());
+        ip.set_global(
+            "LASTEXITCODE",
+            Value::Int32(code),
+            crate::interp::VarOptions::default(),
+        );
         ip.last_ok = code == 0;
         if code != 0 && ip.flag_preference("PSNativeCommandUseErrorActionPreference") {
             let error = RuntimeError::new(

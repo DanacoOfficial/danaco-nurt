@@ -178,16 +178,31 @@ fn make_version_table(platform: Platform) -> Value {
     table.insert(Value::from("PSVersion"), Value::from("7.5.0"));
     table.insert(Value::from("PSEdition"), Value::from("Core"));
     table.insert(Value::from("GitCommitId"), Value::from("7.5.0"));
-    table.insert(Value::from("OS"), Value::from(format!("Danaco Nurt on {}", platform.name())));
+    table.insert(
+        Value::from("OS"),
+        Value::from(format!("Danaco Nurt on {}", platform.name())),
+    );
     table.insert(Value::from("Platform"), Value::from(platform.ps_platform()));
     table.insert(
         Value::from("PSCompatibleVersions"),
-        Value::array(vec![Value::from("1.0"), Value::from("2.0"), Value::from("3.0"), Value::from("4.0"), Value::from("5.0"), Value::from("5.1"), Value::from("6.0"), Value::from("7.0")]),
+        Value::array(vec![
+            Value::from("1.0"),
+            Value::from("2.0"),
+            Value::from("3.0"),
+            Value::from("4.0"),
+            Value::from("5.0"),
+            Value::from("5.1"),
+            Value::from("6.0"),
+            Value::from("7.0"),
+        ]),
     );
     table.insert(Value::from("PSRemotingProtocolVersion"), Value::from("2.3"));
     table.insert(Value::from("SerializationVersion"), Value::from("1.1.0.1"));
     table.insert(Value::from("WSManStackVersion"), Value::from("3.0"));
-    table.insert(Value::from("Nurt"), Value::from("Danaco Nurt 0.1.6 (PowerShell 7.5 compatible)"));
+    table.insert(
+        Value::from("Nurt"),
+        Value::from("Danaco Nurt 0.1.6 (PowerShell 7.5 compatible)"),
+    );
     Value::Hashtable(table)
 }
 
@@ -203,14 +218,22 @@ fn make_host_object(name: &str) -> Value {
     ui.set_note("RawUI", Value::Object(Arc::new(raw)));
     host.set_note("UI", Value::Object(Arc::new(ui)));
     host.set_note("PrivateData", Value::Null);
-    host.set_note("InstanceId", Value::from("00000000-0000-0000-0000-000000000000"));
+    host.set_note(
+        "InstanceId",
+        Value::from("00000000-0000-0000-0000-000000000000"),
+    );
     host.set_note("CurrentCulture", Value::from("en-US"));
     host.set_note("CurrentUICulture", Value::from("en-US"));
     Value::Object(Arc::new(host))
 }
 
 impl Interp {
-    pub(crate) fn new_interp(shared: Arc<Shared>, host: Box<dyn PsHost>, environment: Vec<(String, String)>, location: PathBuf) -> Interp {
+    pub(crate) fn new_interp(
+        shared: Arc<Shared>,
+        host: Box<dyn PsHost>,
+        environment: Vec<(String, String)>,
+        location: PathBuf,
+    ) -> Interp {
         let platform = shared.platform;
         let global = Scope::new(false);
         let mut interp = Interp {
@@ -221,7 +244,11 @@ impl Interp {
             aliases: IndexMap::new(),
             drives: Interp::initial_drives(platform),
             location: PsLocation {
-                drive: if platform == Platform::Windows { String::new() } else { "/".to_owned() },
+                drive: if platform == Platform::Windows {
+                    String::new()
+                } else {
+                    "/".to_owned()
+                },
                 provider: "FileSystem".to_owned(),
                 path: location.to_string_lossy().into_owned(),
             },
@@ -259,39 +286,107 @@ impl Interp {
         };
         let version_table = make_version_table(platform);
         self.set_global("PSVersionTable", version_table, read_only);
-        self.set_global("IsWindows", Value::Bool(platform == Platform::Windows), read_only);
-        self.set_global("IsLinux", Value::Bool(platform == Platform::Linux), read_only);
-        self.set_global("IsMacOS", Value::Bool(platform == Platform::MacOs), read_only);
+        self.set_global(
+            "IsWindows",
+            Value::Bool(platform == Platform::Windows),
+            read_only,
+        );
+        self.set_global(
+            "IsLinux",
+            Value::Bool(platform == Platform::Linux),
+            read_only,
+        );
+        self.set_global(
+            "IsMacOS",
+            Value::Bool(platform == Platform::MacOs),
+            read_only,
+        );
         self.set_global("IsCoreCLR", Value::Bool(true), read_only);
         self.set_global("ShellId", Value::from("Microsoft.PowerShell"), constant);
         self.set_global("PSHOME", Value::from(""), read_only);
         self.set_global("PSEdition", Value::from("Core"), VarOptions::default());
         let host_name = self.host.name().to_owned();
         self.set_global("Host", make_host_object(&host_name), VarOptions::default());
-        self.set_global("ErrorActionPreference", Value::from("Continue"), VarOptions::default());
-        self.set_global("WarningPreference", Value::from("Continue"), VarOptions::default());
-        self.set_global("VerbosePreference", Value::from("SilentlyContinue"), VarOptions::default());
-        self.set_global("DebugPreference", Value::from("SilentlyContinue"), VarOptions::default());
-        self.set_global("InformationPreference", Value::from("SilentlyContinue"), VarOptions::default());
-        self.set_global("ProgressPreference", Value::from("Continue"), VarOptions::default());
-        self.set_global("ConfirmPreference", Value::from("High"), VarOptions::default());
-        self.set_global("WhatIfPreference", Value::Bool(false), VarOptions::default());
-        self.set_global("ErrorView", Value::from("ConciseView"), VarOptions::default());
-        self.set_global("OutputEncoding", Value::from("utf-8"), VarOptions::default());
-        self.set_global("MaximumHistoryCount", Value::Int32(4096), VarOptions::default());
         self.set_global(
-            "PSNativeCommandArgumentPassing",
-            Value::from(if platform == Platform::Windows { "Windows" } else { "Standard" }),
+            "ErrorActionPreference",
+            Value::from("Continue"),
             VarOptions::default(),
         );
-        self.set_global("PSNativeCommandUseErrorActionPreference", Value::Bool(false), VarOptions::default());
+        self.set_global(
+            "WarningPreference",
+            Value::from("Continue"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "VerbosePreference",
+            Value::from("SilentlyContinue"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "DebugPreference",
+            Value::from("SilentlyContinue"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "InformationPreference",
+            Value::from("SilentlyContinue"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "ProgressPreference",
+            Value::from("Continue"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "ConfirmPreference",
+            Value::from("High"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "WhatIfPreference",
+            Value::Bool(false),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "ErrorView",
+            Value::from("ConciseView"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "OutputEncoding",
+            Value::from("utf-8"),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "MaximumHistoryCount",
+            Value::Int32(4096),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "PSNativeCommandArgumentPassing",
+            Value::from(if platform == Platform::Windows {
+                "Windows"
+            } else {
+                "Standard"
+            }),
+            VarOptions::default(),
+        );
+        self.set_global(
+            "PSNativeCommandUseErrorActionPreference",
+            Value::Bool(false),
+            VarOptions::default(),
+        );
         self.set_global("LASTEXITCODE", Value::Int32(0), VarOptions::default());
         self.set_global("Error", Value::array(Vec::new()), VarOptions::default());
         self.set_global("StackTrace", Value::Null, VarOptions::default());
         let context = PsObject::custom();
         context.set_note("SessionState", Value::Null);
         context.set_note("InvokeCommand", Value::Null);
-        self.set_global("ExecutionContext", Value::Object(Arc::new(context)), read_only);
+        self.set_global(
+            "ExecutionContext",
+            Value::Object(Arc::new(context)),
+            read_only,
+        );
         let profile = self.profile_path();
         self.set_global("PROFILE", Value::from(profile), VarOptions::default());
         if let Some(loader) = self.shared.module_loader.clone() {
@@ -318,7 +413,11 @@ impl Interp {
             match statement.kind {
                 UsingStatementKind::Namespace => {
                     if let Some(name) = &statement.name {
-                        if !self.namespaces.iter().any(|n| n.eq_ignore_ascii_case(&name.value)) {
+                        if !self
+                            .namespaces
+                            .iter()
+                            .any(|n| n.eq_ignore_ascii_case(&name.value))
+                        {
                             self.namespaces.push(name.value.clone());
                         }
                     }
@@ -327,7 +426,10 @@ impl Interp {
                     self.using_module(statement)?;
                 }
                 UsingStatementKind::Assembly => {
-                    let name = statement.name.as_ref().map_or_else(String::new, |n| n.value.clone());
+                    let name = statement
+                        .name
+                        .as_ref()
+                        .map_or_else(String::new, |n| n.value.clone());
                     let known = self.shared.types.resolve(&name, &[], &[]).is_some()
                         || name.starts_with("System");
                     if !known {
@@ -361,10 +463,10 @@ impl Interp {
         });
         let arguments: Vec<Arg> = args.into_iter().map(Arg::Value).collect();
         let is_file = script.file.is_some();
-        let name = script
-            .file
-            .as_ref()
-            .map_or_else(|| "<ScriptBlock>".to_owned(), |f| f.to_string_lossy().into_owned());
+        let name = script.file.as_ref().map_or_else(
+            || "<ScriptBlock>".to_owned(),
+            |f| f.to_string_lossy().into_owned(),
+        );
         let mut stage = self.block_stage(&name, &block, arguments, false, !is_file, None)?;
         if is_file {
             stage.scope = Scope::new(true);
@@ -464,7 +566,11 @@ impl Session {
     ///
     /// The terminating error that ended the script; `exit` is not an error
     /// and sets [`Session::exit_code`].
-    pub fn run_script(&mut self, script: &ParsedScript, args: Vec<Value>) -> Result<Vec<Value>, RuntimeError> {
+    pub fn run_script(
+        &mut self,
+        script: &ParsedScript,
+        args: Vec<Value>,
+    ) -> Result<Vec<Value>, RuntimeError> {
         let result = self.on_big_stack(|ip| {
             let mut sink = Collect::default();
             ip.run_parsed(script, args, &mut sink).map(|()| sink.0)

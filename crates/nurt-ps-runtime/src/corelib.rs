@@ -133,7 +133,12 @@ pub(crate) fn info(
     }
 }
 
-fn add(registry: &mut CommandRegistry, platform: Platform, info: CmdletInfo, make: fn() -> Box<dyn CmdletInstance>) {
+fn add(
+    registry: &mut CommandRegistry,
+    platform: Platform,
+    info: CmdletInfo,
+    make: fn() -> Box<dyn CmdletInstance>,
+) {
     registry.register(Arc::new(FnCmdlet { info, make }), platform);
 }
 
@@ -178,7 +183,10 @@ pub(crate) fn bound_text(cx: &mut dyn CmdletContext, name: &str) -> Option<Strin
 
 /// Whether a switch is bound and on.
 pub(crate) fn flag(cx: &dyn CmdletContext, name: &str) -> bool {
-    matches!(cx.bound().get(name), Some(Value::Switch(true)) | Some(Value::Bool(true)))
+    matches!(
+        cx.bound().get(name),
+        Some(Value::Switch(true)) | Some(Value::Bool(true))
+    )
 }
 
 fn p(name: &'static str, type_name: &'static str) -> ParameterSpec {
@@ -295,7 +303,9 @@ impl CmdletInstance for ForEachObject {
     fn end(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         if cx.is_bound("Parallel") {
             let Some(Value::ScriptBlock(block)) = cx.bound().get("Parallel").cloned() else {
-                return Err(RuntimeError::runtime("The Parallel parameter needs a script block."));
+                return Err(RuntimeError::runtime(
+                    "The Parallel parameter needs a script block.",
+                ));
             };
             let throttle = match cx.bound().get("ThrottleLimit").cloned() {
                 Some(value) => crate::convert::int_of(&value).unwrap_or(5) as usize,
@@ -303,7 +313,9 @@ impl CmdletInstance for ForEachObject {
             };
             let items = std::mem::take(&mut self.parallel_items);
             let ip = interp_of(cx)?;
-            let output = ip.run_parallel(&block, items, throttle).map_err(flow_error)?;
+            let output = ip
+                .run_parallel(&block, items, throttle)
+                .map_err(flow_error)?;
             for value in output {
                 cx.write_object(value)?;
             }
@@ -395,7 +407,8 @@ fn where_process(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         }
         (None, _) => match filter {
             Some(Value::ScriptBlock(block)) => {
-                let output = cx.invoke_script_block(&block, None, Some(item.clone()), Vec::new())?;
+                let output =
+                    cx.invoke_script_block(&block, None, Some(item.clone()), Vec::new())?;
                 let result = crate::eval::value_of_output(output);
                 cx.to_bool(&result)
             }
@@ -476,7 +489,8 @@ fn write_error_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         _ => bound_text(cx, "Message").unwrap_or_default(),
     };
     let mut error = RuntimeError::new("Microsoft.PowerShell.Commands.WriteErrorException", message);
-    error.error_id = bound_text(cx, "ErrorId").unwrap_or_else(|| "Microsoft.PowerShell.Commands.WriteErrorException".to_owned());
+    error.error_id = bound_text(cx, "ErrorId")
+        .unwrap_or_else(|| "Microsoft.PowerShell.Commands.WriteErrorException".to_owned());
     if let Some(category) = bound_text(cx, "Category") {
         error.category = category_of(&category);
     } else {
@@ -505,7 +519,11 @@ fn write_debug_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 }
 
 fn write_information_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
-    let data = cx.bound().get("MessageData").cloned().unwrap_or(Value::Null);
+    let data = cx
+        .bound()
+        .get("MessageData")
+        .cloned()
+        .unwrap_or(Value::Null);
     let tags = bound_texts(cx, "Tags");
     cx.write_information(data, &tags);
     Ok(())
@@ -601,13 +619,21 @@ fn out_string_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<()
     };
     let text = ip.format_with(&items, &options);
     if stream {
-        let lines: Vec<Value> = text.trim_end_matches('\n').split('\n').map(Value::from).collect();
+        let lines: Vec<Value> = text
+            .trim_end_matches('\n')
+            .split('\n')
+            .map(Value::from)
+            .collect();
         for line in lines {
             cx.write_object(line)?;
         }
         return Ok(());
     }
-    let text = if no_newline { text.trim_end_matches('\n').to_owned() } else { text };
+    let text = if no_newline {
+        text.trim_end_matches('\n').to_owned()
+    } else {
+        text
+    };
     cx.write_object(Value::from(text))
 }
 
@@ -629,9 +655,7 @@ fn column_from_spec(cx: &mut dyn CmdletContext, spec: &Value) -> Column {
                 .or_else(|| table.get_str("L"))
                 .map(|v| cx.to_text(&v))
                 .unwrap_or_default();
-            let expression = table
-                .get_str("Expression")
-                .or_else(|| table.get_str("E"));
+            let expression = table.get_str("Expression").or_else(|| table.get_str("E"));
             let (property, expression) = match expression {
                 Some(Value::ScriptBlock(block)) => (None, Some(Value::ScriptBlock(block))),
                 Some(other) => (Some(cx.to_text(&other)), None),
@@ -688,7 +712,11 @@ fn format_options(cx: &mut dyn CmdletContext, kind: ViewKind) -> FormatOptions {
     }
 }
 
-fn format_finish_with(cx: &mut dyn CmdletContext, items: Vec<Value>, kind: ViewKind) -> Result<(), RuntimeError> {
+fn format_finish_with(
+    cx: &mut dyn CmdletContext,
+    items: Vec<Value>,
+    kind: ViewKind,
+) -> Result<(), RuntimeError> {
     let options = format_options(cx, kind);
     let ip = interp_of(cx)?;
     let text = ip.format_with(&items, &options);
@@ -731,7 +759,9 @@ fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         .with_nurt_code(crate::error::E_PSRP_UNSUPPORTED));
     }
     let Some(Value::ScriptBlock(block)) = cx.bound().get("ScriptBlock").cloned() else {
-        return Err(RuntimeError::runtime("Invoke-Command needs a script block."));
+        return Err(RuntimeError::runtime(
+            "Invoke-Command needs a script block.",
+        ));
     };
     let args = bound_list(cx, "ArgumentList");
     let no_new_scope = flag(cx, "NoNewScope");
@@ -822,7 +852,11 @@ fn variable_object(info: &crate::cmdlet::VariableInfo) -> Value {
     }
     object.set_note(
         "Options",
-        Value::from(if options.is_empty() { "None".to_owned() } else { options.join(", ") }),
+        Value::from(if options.is_empty() {
+            "None".to_owned()
+        } else {
+            options.join(", ")
+        }),
     );
     object.set_note("Visibility", Value::from("Public"));
     Value::Object(Arc::new(object))
@@ -974,7 +1008,12 @@ fn alias_object(name: &str, definition: &str) -> Value {
         name: "PSStandardMembers".to_owned(),
         members: vec![crate::psobject::PsMember::PropertySet {
             name: "DefaultDisplayPropertySet".to_owned(),
-            properties: vec!["CommandType".to_owned(), "Name".to_owned(), "Version".to_owned(), "Source".to_owned()],
+            properties: vec![
+                "CommandType".to_owned(),
+                "Name".to_owned(),
+                "Version".to_owned(),
+                "Source".to_owned(),
+            ],
         }],
     });
     object.set_note("Version", Value::from(""));
@@ -1029,7 +1068,9 @@ fn new_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     if cx.session().get_alias(&name).is_some() && !flag(cx, "Force") {
         let error = RuntimeError::new(
             "System.Management.Automation.SessionStateException",
-            format!("The alias is not allowed, because an alias with the name '{name}' already exists."),
+            format!(
+                "The alias is not allowed, because an alias with the name '{name}' already exists."
+            ),
         )
         .with_id("AliasAlreadyExists")
         .with_category(ErrorCategory::ResourceExists);
@@ -1047,8 +1088,14 @@ fn command_object(summary: &crate::cmdlet::CommandSummary) -> Value {
         CommandKind::Cmdlet => ("System.Management.Automation.CmdletInfo", "Cmdlet"),
         CommandKind::Function => ("System.Management.Automation.FunctionInfo", "Function"),
         CommandKind::Filter => ("System.Management.Automation.FilterInfo", "Filter"),
-        CommandKind::ExternalScript => ("System.Management.Automation.ExternalScriptInfo", "ExternalScript"),
-        CommandKind::Application => ("System.Management.Automation.ApplicationInfo", "Application"),
+        CommandKind::ExternalScript => (
+            "System.Management.Automation.ExternalScriptInfo",
+            "ExternalScript",
+        ),
+        CommandKind::Application => (
+            "System.Management.Automation.ApplicationInfo",
+            "Application",
+        ),
     };
     object.insert_type_name(type_name);
     object.set_note("CommandType", Value::from(kind_text));
@@ -1068,7 +1115,12 @@ fn command_object(summary: &crate::cmdlet::CommandSummary) -> Value {
         name: "PSStandardMembers".to_owned(),
         members: vec![crate::psobject::PsMember::PropertySet {
             name: "DefaultDisplayPropertySet".to_owned(),
-            properties: vec!["CommandType".to_owned(), "Name".to_owned(), "Version".to_owned(), "Source".to_owned()],
+            properties: vec![
+                "CommandType".to_owned(),
+                "Name".to_owned(),
+                "Version".to_owned(),
+                "Source".to_owned(),
+            ],
         }],
     });
     Value::Object(Arc::new(object))
@@ -1095,14 +1147,22 @@ fn get_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             }
         }
     }
-    let patterns = if names.is_empty() { vec!["*".to_owned()] } else { names.clone() };
+    let patterns = if names.is_empty() {
+        vec!["*".to_owned()]
+    } else {
+        names.clone()
+    };
     let mut found_any = false;
     for pattern in &patterns {
         let mut results = cx.session().find_commands(pattern, &kinds);
         if let Some(module) = &module {
             results.retain(|r| crate::operators::wildcard_match(module, &r.module, true));
         }
-        if results.is_empty() && !pattern.contains('*') && !pattern.contains('?') && module.is_none() {
+        if results.is_empty()
+            && !pattern.contains('*')
+            && !pattern.contains('?')
+            && module.is_none()
+        {
             let mut error = RuntimeError::new(
                 "System.Management.Automation.CommandNotFoundException",
                 format!("The term '{pattern}' is not recognized as a name of a cmdlet, function, script file, or executable program.\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again."),
@@ -1151,11 +1211,17 @@ fn get_help(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 fn location_object(location: &PsLocation) -> Value {
     let object = PsObject::wrap(
         Value::from(location_text(location)),
-        vec!["System.Management.Automation.PathInfo".to_owned(), "System.Object".to_owned()],
+        vec![
+            "System.Management.Automation.PathInfo".to_owned(),
+            "System.Object".to_owned(),
+        ],
     );
     object.set_note("Path", Value::from(location_text(location)));
     object.set_note("Drive", Value::from(location.drive.as_str()));
-    object.set_note("Provider", Value::from(format!("Microsoft.PowerShell.Core\\{}", location.provider)));
+    object.set_note(
+        "Provider",
+        Value::from(format!("Microsoft.PowerShell.Core\\{}", location.provider)),
+    );
     object.set_note("ProviderPath", Value::from(location.path.as_str()));
     Value::Object(Arc::new(object))
 }
@@ -1186,11 +1252,7 @@ fn resolve_location(cx: &mut dyn CmdletContext, text: &str) -> Result<PsLocation
     let metadata = std::fs::metadata(&path);
     match metadata {
         Ok(meta) if meta.is_dir() => {
-            let drive = cx
-                .session()
-                .location()
-                .drive
-                .clone();
+            let drive = cx.session().location().drive.clone();
             Ok(PsLocation {
                 drive,
                 provider: "FileSystem".to_owned(),
@@ -1199,14 +1261,20 @@ fn resolve_location(cx: &mut dyn CmdletContext, text: &str) -> Result<PsLocation
         }
         Ok(_) => Err(RuntimeError::new(
             "System.Management.Automation.ItemNotFoundException",
-            format!("Cannot find path '{}' because it is not a directory.", path.display()),
+            format!(
+                "Cannot find path '{}' because it is not a directory.",
+                path.display()
+            ),
         )
         .with_id("PathNotFound")
         .with_category(ErrorCategory::ObjectNotFound)),
         Err(_) => {
             let mut error = RuntimeError::new(
                 "System.Management.Automation.ItemNotFoundException",
-                format!("Cannot find path '{}' because it does not exist.", path.display()),
+                format!(
+                    "Cannot find path '{}' because it does not exist.",
+                    path.display()
+                ),
             )
             .with_id("PathNotFound")
             .with_category(ErrorCategory::ObjectNotFound);
@@ -1220,7 +1288,10 @@ fn set_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let text = match bound_text(cx, "Path").or_else(|| bound_text(cx, "LiteralPath")) {
         Some(text) => text,
         None => {
-            let home = cx.get_variable("HOME").map(|v| cx.to_text(&v)).unwrap_or_default();
+            let home = cx
+                .get_variable("HOME")
+                .map(|v| cx.to_text(&v))
+                .unwrap_or_default();
             home
         }
     };
@@ -1257,14 +1328,18 @@ fn push_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             Ok(location) => location,
             Err(error) => return cx.write_error(error),
         };
-        cx.session().location_stack(stack_name.as_deref()).push(current);
+        cx.session()
+            .location_stack(stack_name.as_deref())
+            .push(current);
         cx.session().set_location(target.clone());
         if flag(cx, "PassThru") {
             cx.write_object(location_object(&target))?;
         }
         return Ok(());
     }
-    cx.session().location_stack(stack_name.as_deref()).push(current);
+    cx.session()
+        .location_stack(stack_name.as_deref())
+        .push(current);
     Ok(())
 }
 
@@ -1297,7 +1372,10 @@ fn drive_object(drive: &DriveInfo) -> Value {
     object.set_note("Name", Value::from(drive.name.as_str()));
     object.set_note("Used", Value::Null);
     object.set_note("Free", Value::Null);
-    object.set_note("Provider", Value::from(format!("Microsoft.PowerShell.Core\\{}", drive.provider)));
+    object.set_note(
+        "Provider",
+        Value::from(format!("Microsoft.PowerShell.Core\\{}", drive.provider)),
+    );
     object.set_note("Root", Value::from(drive.root.as_str()));
     object.set_note("Description", Value::from(drive.description.as_str()));
     object.set_note("CurrentLocation", Value::from(""));
@@ -1309,9 +1387,13 @@ fn get_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let providers = bound_texts(cx, "PSProvider");
     for drive in cx.session().drives() {
         let by_name = names.is_empty()
-            || names.iter().any(|n| crate::operators::wildcard_match(n, &drive.name, true));
+            || names
+                .iter()
+                .any(|n| crate::operators::wildcard_match(n, &drive.name, true));
         let by_provider = providers.is_empty()
-            || providers.iter().any(|n| crate::operators::wildcard_match(n, &drive.provider, true));
+            || providers
+                .iter()
+                .any(|n| crate::operators::wildcard_match(n, &drive.provider, true));
         if by_name && by_provider {
             cx.write_object(drive_object(&drive))?;
         }
@@ -1375,12 +1457,16 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
         CORE,
         &["foreach", "%"],
         vec![
-            p("Process", "object[]").position(0).sets(&["ScriptBlockSet"]),
+            p("Process", "object[]")
+                .position(0)
+                .sets(&["ScriptBlockSet"]),
             p("InputObject", "object").from_pipeline(),
             p("Begin", "object[]"),
             p("End", "object[]"),
             p("RemainingScripts", "object[]").remaining(),
-            p("MemberName", "string").position(0).sets(&["PropertyAndMethodSet"]),
+            p("MemberName", "string")
+                .position(0)
+                .sets(&["PropertyAndMethodSet"]),
             p("ArgumentList", "object[]").aliases(&["Args"]),
             p("Parallel", "scriptblock").sets(&["ParallelParameterSet"]),
             p("ThrottleLimit", "int").sets(&["ParallelParameterSet"]),
@@ -1399,7 +1485,9 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     });
 
     let mut where_params = vec![
-        p("FilterScript", "object").position(0).sets(&["ScriptBlockSet"]),
+        p("FilterScript", "object")
+            .position(0)
+            .sets(&["ScriptBlockSet"]),
         p("InputObject", "object").from_pipeline(),
         p("Property", "string").sets(&["EqualSet"]),
         p("Value", "object").position(1),
@@ -1416,7 +1504,9 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
         "Selects objects from a collection based on their property values.",
     );
     where_info.default_parameter_set = Some("ScriptBlockSet");
-    add(registry, platform, where_info, || only_process(where_process));
+    add(registry, platform, where_info, || {
+        only_process(where_process)
+    });
 
     add(
         registry,
@@ -1426,7 +1516,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             UTILITY,
             &["echo", "write"],
             vec![
-                p("InputObject", "object[]").position(0).from_pipeline().remaining(),
+                p("InputObject", "object[]")
+                    .position(0)
+                    .from_pipeline()
+                    .remaining(),
                 sw("NoEnumerate"),
             ],
             "Sends the specified objects to the next command in the pipeline.",
@@ -1458,15 +1551,33 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
         || only_process(write_error_cmd),
     );
     for (name, handler, synopsis) in [
-        ("Write-Warning", write_warning_cmd as Handler, "Writes a warning message."),
-        ("Write-Verbose", write_verbose_cmd as Handler, "Writes text to the verbose message stream."),
-        ("Write-Debug", write_debug_cmd as Handler, "Writes a debug message to the console."),
+        (
+            "Write-Warning",
+            write_warning_cmd as Handler,
+            "Writes a warning message.",
+        ),
+        (
+            "Write-Verbose",
+            write_verbose_cmd as Handler,
+            "Writes text to the verbose message stream.",
+        ),
+        (
+            "Write-Debug",
+            write_debug_cmd as Handler,
+            "Writes a debug message to the console.",
+        ),
     ] {
         let declared = info(
             name,
             UTILITY,
             &[],
-            vec![p("Message", "string").position(0).mandatory().from_pipeline().aliases(&["Msg"])],
+            vec![
+                p("Message", "string")
+                    .position(0)
+                    .mandatory()
+                    .from_pipeline()
+                    .aliases(&["Msg"]),
+            ],
             synopsis,
         );
         let make: fn() -> Box<dyn CmdletInstance> = match name {
@@ -1485,7 +1596,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             UTILITY,
             &[],
             vec![
-                p("MessageData", "object").position(0).mandatory().aliases(&["Msg"]),
+                p("MessageData", "object")
+                    .position(0)
+                    .mandatory()
+                    .aliases(&["Msg"]),
                 p("Tags", "string[]").position(1),
             ],
             "Specifies how PowerShell handles information stream data for a command.",
@@ -1500,7 +1614,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             UTILITY,
             &[],
             vec![
-                p("Object", "object").position(0).from_pipeline().remaining(),
+                p("Object", "object")
+                    .position(0)
+                    .from_pipeline()
+                    .remaining(),
                 sw("NoNewline"),
                 p("Separator", "object"),
                 p("ForegroundColor", "string"),
@@ -1546,10 +1663,18 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     );
     for name in ["Out-Default", "Out-Host"] {
         let declared = info(
-            if name == "Out-Default" { "Out-Default" } else { "Out-Host" },
+            if name == "Out-Default" {
+                "Out-Default"
+            } else {
+                "Out-Host"
+            },
             CORE,
             &[],
-            vec![p("InputObject", "object").from_pipeline(), sw("Paging"), sw("Transcript")],
+            vec![
+                p("InputObject", "object").from_pipeline(),
+                sw("Paging"),
+                sw("Transcript"),
+            ],
             "Sends the output to the host.",
         );
         add(registry, platform, declared, || Box::new(OutDefault));
@@ -1596,7 +1721,13 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     add(
         registry,
         platform,
-        info("Format-Table", UTILITY, &["ft"], format_params(), "Formats the output as a table."),
+        info(
+            "Format-Table",
+            UTILITY,
+            &["ft"],
+            format_params(),
+            "Formats the output as a table.",
+        ),
         || {
             Box::new(Collector {
                 items: Vec::new(),
@@ -1607,7 +1738,13 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     add(
         registry,
         platform,
-        info("Format-List", UTILITY, &["fl"], format_params(), "Formats the output as a list of properties."),
+        info(
+            "Format-List",
+            UTILITY,
+            &["fl"],
+            format_params(),
+            "Formats the output as a list of properties.",
+        ),
         || {
             Box::new(Collector {
                 items: Vec::new(),
@@ -1618,7 +1755,13 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     add(
         registry,
         platform,
-        info("Format-Wide", UTILITY, &["fw"], format_params(), "Formats objects as a wide table."),
+        info(
+            "Format-Wide",
+            UTILITY,
+            &["fw"],
+            format_params(),
+            "Formats objects as a wide table.",
+        ),
         || {
             Box::new(Collector {
                 items: Vec::new(),
@@ -1629,7 +1772,13 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     add(
         registry,
         platform,
-        info("Format-Custom", UTILITY, &["fc"], format_params(), "Uses a customized view to format the output."),
+        info(
+            "Format-Custom",
+            UTILITY,
+            &["fc"],
+            format_params(),
+            "Uses a customized view to format the output.",
+        ),
         || {
             Box::new(Collector {
                 items: Vec::new(),
@@ -1644,7 +1793,12 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             "Invoke-Expression",
             UTILITY,
             &["iex"],
-            vec![p("Command", "string").position(0).mandatory().from_pipeline()],
+            vec![
+                p("Command", "string")
+                    .position(0)
+                    .mandatory()
+                    .from_pipeline(),
+            ],
             "Runs commands or expressions on the local computer.",
         ),
         || only_process(invoke_expression),
@@ -1685,7 +1839,9 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
         || only_process(set_strict_mode),
     );
     let variable_name = |mandatory: bool| {
-        let spec = p("Name", "string[]").position(0).from_pipeline_by_name_flag();
+        let spec = p("Name", "string[]")
+            .position(0)
+            .from_pipeline_by_name_flag();
         if mandatory { spec.mandatory() } else { spec }
     };
     add(
@@ -1708,7 +1864,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     );
     let setter_params = || {
         vec![
-            p("Name", "string[]").position(0).mandatory().from_property(),
+            p("Name", "string[]")
+                .position(0)
+                .mandatory()
+                .from_property(),
             p("Value", "object").position(1).from_pipeline(),
             p("Option", "string[]"),
             p("Description", "string"),
@@ -1721,13 +1880,25 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     add(
         registry,
         platform,
-        info("Set-Variable", UTILITY, &["set", "sv"], setter_params(), "Sets the value of a variable."),
+        info(
+            "Set-Variable",
+            UTILITY,
+            &["set", "sv"],
+            setter_params(),
+            "Sets the value of a variable.",
+        ),
         || only_process(set_variable_cmd),
     );
     add(
         registry,
         platform,
-        info("New-Variable", UTILITY, &["nv"], setter_params(), "Creates a new variable."),
+        info(
+            "New-Variable",
+            UTILITY,
+            &["nv"],
+            setter_params(),
+            "Creates a new variable.",
+        ),
         || only_process(new_variable_cmd),
     );
     add(
@@ -1774,7 +1945,12 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             "Get-Alias",
             UTILITY,
             &["gal"],
-            vec![p("Name", "string[]").position(0), p("Exclude", "string[]"), p("Scope", "string"), p("Definition", "string[]")],
+            vec![
+                p("Name", "string[]").position(0),
+                p("Exclude", "string[]"),
+                p("Scope", "string"),
+                p("Definition", "string[]"),
+            ],
             "Gets the aliases for the current session.",
         ),
         || only_process(get_alias),
@@ -1793,13 +1969,25 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
     add(
         registry,
         platform,
-        info("Set-Alias", UTILITY, &["sal"], alias_params(), "Creates or changes an alias for a cmdlet or other command in the current PowerShell session."),
+        info(
+            "Set-Alias",
+            UTILITY,
+            &["sal"],
+            alias_params(),
+            "Creates or changes an alias for a cmdlet or other command in the current PowerShell session.",
+        ),
         || only_process(set_alias),
     );
     add(
         registry,
         platform,
-        info("New-Alias", UTILITY, &["nal"], alias_params(), "Creates a new alias."),
+        info(
+            "New-Alias",
+            UTILITY,
+            &["nal"],
+            alias_params(),
+            "Creates a new alias.",
+        ),
         || only_process(new_alias),
     );
     add(
@@ -1810,7 +1998,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             CORE,
             &["gcm"],
             vec![
-                p("Name", "string[]").position(0).from_pipeline().from_property(),
+                p("Name", "string[]")
+                    .position(0)
+                    .from_pipeline()
+                    .from_property(),
                 p("CommandType", "string[]"),
                 p("Module", "string[]"),
                 sw("All"),
@@ -1851,7 +2042,12 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             "Get-Location",
             MANAGEMENT,
             &["gl", "pwd"],
-            vec![sw("Stack"), p("StackName", "string[]"), p("PSProvider", "string[]"), p("PSDrive", "string[]")],
+            vec![
+                sw("Stack"),
+                p("StackName", "string[]"),
+                p("PSProvider", "string[]"),
+                p("PSDrive", "string[]"),
+            ],
             "Gets information about the current working location or a location stack.",
         ),
         || only_process(get_location),
@@ -1864,7 +2060,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             MANAGEMENT,
             &["sl", "cd", "chdir"],
             vec![
-                p("Path", "string").position(0).from_pipeline().from_property(),
+                p("Path", "string")
+                    .position(0)
+                    .from_pipeline()
+                    .from_property(),
                 p("LiteralPath", "string").aliases(&["PSPath", "LP"]),
                 sw("PassThru"),
                 p("StackName", "string"),
@@ -1881,7 +2080,10 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             MANAGEMENT,
             &["pushd"],
             vec![
-                p("Path", "string").position(0).from_pipeline().from_property(),
+                p("Path", "string")
+                    .position(0)
+                    .from_pipeline()
+                    .from_property(),
                 p("LiteralPath", "string").aliases(&["PSPath", "LP"]),
                 sw("PassThru"),
                 p("StackName", "string"),
@@ -1909,7 +2111,11 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             "Get-PSDrive",
             MANAGEMENT,
             &["gdr"],
-            vec![p("Name", "string[]").position(0), p("PSProvider", "string[]"), p("Scope", "string")],
+            vec![
+                p("Name", "string[]").position(0),
+                p("PSProvider", "string[]"),
+                p("Scope", "string"),
+            ],
             "Gets drives in the current session.",
         ),
         || only_process(get_psdrive),
@@ -1940,7 +2146,12 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
             "Remove-PSDrive",
             MANAGEMENT,
             &["rdr"],
-            vec![p("Name", "string[]").position(0).mandatory(), p("PSProvider", "string[]"), p("Scope", "string"), sw("Force")],
+            vec![
+                p("Name", "string[]").position(0).mandatory(),
+                p("PSProvider", "string[]"),
+                p("Scope", "string"),
+                sw("Force"),
+            ],
             "Removes temporary PowerShell drives and disconnects mapped network drives.",
         ),
         || only_process(remove_psdrive),

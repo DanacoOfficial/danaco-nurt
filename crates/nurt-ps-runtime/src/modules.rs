@@ -71,7 +71,9 @@ fn not_found(name: &str) -> RuntimeError {
 }
 
 fn matches_any(patterns: &[String], name: &str) -> bool {
-    patterns.iter().any(|pattern| wildcard_match(pattern, name, true))
+    patterns
+        .iter()
+        .any(|pattern| wildcard_match(pattern, name, true))
 }
 
 impl Interp {
@@ -115,7 +117,9 @@ impl Interp {
             spec.name = name.value.clone();
         }
         if let Some(table) = &statement.module_specification {
-            let value = self.eval_expr(&nurt_ps_syntax::ast::ExpressionAst::Hashtable(table.clone()))?;
+            let value = self.eval_expr(&nurt_ps_syntax::ast::ExpressionAst::Hashtable(
+                table.clone(),
+            ))?;
             if let Value::Hashtable(table) = value {
                 let read = |ip: &mut Interp, key: &str| -> Option<String> {
                     table.get_str(key).map(|v| ip.text_of(&v))
@@ -173,8 +177,14 @@ impl Interp {
                 ));
             }
         }
-        if requirements.required_ps_editions.iter().any(|e| e.eq_ignore_ascii_case("Desktop"))
-            && !requirements.required_ps_editions.iter().any(|e| e.eq_ignore_ascii_case("Core"))
+        if requirements
+            .required_ps_editions
+            .iter()
+            .any(|e| e.eq_ignore_ascii_case("Desktop"))
+            && !requirements
+                .required_ps_editions
+                .iter()
+                .any(|e| e.eq_ignore_ascii_case("Core"))
         {
             return Err(crate::interp::Flow::from(
                 RuntimeError::runtime(
@@ -225,7 +235,11 @@ impl Interp {
     }
 
     /// Imports the module `spec` names and returns its description.
-    pub(crate) fn import_module(&mut self, spec: &ModuleSpec, options: &ImportOptions) -> R<ModuleInfo> {
+    pub(crate) fn import_module(
+        &mut self,
+        spec: &ModuleSpec,
+        options: &ImportOptions,
+    ) -> R<ModuleInfo> {
         let Some(loader) = self.shared.module_loader.clone() else {
             return Err(crate::interp::Flow::from(not_found(&spec.name)));
         };
@@ -258,7 +272,10 @@ impl Interp {
             return Err(crate::interp::Flow::from(
                 RuntimeError::new(
                     "System.Management.Automation.RuntimeException",
-                    format!("The binary module '{}' needs .NET and cannot be loaded.", plan.info.name),
+                    format!(
+                        "The binary module '{}' needs .NET and cannot be loaded.",
+                        plan.info.name
+                    ),
                 )
                 .with_id("BinaryModule")
                 .with_nurt_code(crate::error::E_BINARY_MODULE),
@@ -280,7 +297,14 @@ impl Interp {
                 session_state: Some(self.frame().state),
                 is_filter: false,
             });
-            self.run_block_simple(&block, None, None, Vec::new(), false, &mut crate::interp::Discard)?;
+            self.run_block_simple(
+                &block,
+                None,
+                None,
+                Vec::new(),
+                false,
+                &mut crate::interp::Discard,
+            )?;
         }
         let state = SessionStateId::next();
         let scope = Scope::new(true);
@@ -298,7 +322,11 @@ impl Interp {
                 Some(patterns) => matches_any(patterns, &function.name),
                 None => !request.explicit || matches_any(&request.functions, &function.name),
             };
-            if wanted && (!request.explicit || matches_any(&request.functions, &function.name) || plan.exports.functions.is_some()) {
+            if wanted
+                && (!request.explicit
+                    || matches_any(&request.functions, &function.name)
+                    || plan.exports.functions.is_some())
+            {
                 functions.push(function.name.clone());
             }
         }
@@ -336,7 +364,12 @@ impl Interp {
         Ok(loaded)
     }
 
-    fn run_module_scripts(&mut self, plan: &ModulePlan, state: SessionStateId, scope: &Scope) -> R<()> {
+    fn run_module_scripts(
+        &mut self,
+        plan: &ModulePlan,
+        state: SessionStateId,
+        scope: &Scope,
+    ) -> R<()> {
         let saved_scopes = std::mem::take(&mut self.scopes);
         self.scopes.push(saved_scopes[0].clone());
         self.scopes.push(scope.clone());
@@ -365,10 +398,21 @@ impl Interp {
                 session_state: Some(state),
                 is_filter: false,
             });
-            let mut frame = crate::interp::Frame::new(parsed.source.clone(), Some(path.clone()), &plan.info.name);
+            let mut frame = crate::interp::Frame::new(
+                parsed.source.clone(),
+                Some(path.clone()),
+                &plan.info.name,
+            );
             frame.state = state;
             self.frames.push(frame);
-            let run = self.run_block_simple(&block, None, None, Vec::new(), false, &mut crate::interp::Discard);
+            let run = self.run_block_simple(
+                &block,
+                None,
+                None,
+                Vec::new(),
+                false,
+                &mut crate::interp::Discard,
+            );
             self.frames.pop();
             if let Err(error) = run {
                 result = Err(error);
@@ -407,7 +451,11 @@ impl Interp {
                 continue;
             }
             if let Some(variable) = source.vars.get(&fold_case(name)) {
-                target.data.write().vars.insert(fold_case(name), variable.clone());
+                target
+                    .data
+                    .write()
+                    .vars
+                    .insert(fold_case(name), variable.clone());
             }
         }
         drop(source);
@@ -416,7 +464,8 @@ impl Interp {
                 continue;
             }
             let shown = Interp::exported_name(&options.prefix, alias);
-            self.aliases.insert(fold_case(&shown), (shown, definition.clone()));
+            self.aliases
+                .insert(fold_case(&shown), (shown, definition.clone()));
         }
     }
 
@@ -438,8 +487,9 @@ impl Interp {
         for module in &removed {
             for scope in &self.scopes {
                 let mut data = scope.data.write();
-                data.funcs
-                    .retain(|_, function| function.module.as_deref() != Some(module.info.name.as_str()));
+                data.funcs.retain(|_, function| {
+                    function.module.as_deref() != Some(module.info.name.as_str())
+                });
             }
             self.module_state_scopes.remove(&module.state.0);
         }
@@ -471,7 +521,14 @@ impl Interp {
         let mut frame = crate::interp::Frame::new(block.source.clone(), block.file.clone(), name);
         frame.state = state;
         self.frames.push(frame);
-        let run = self.run_block_simple(&module_block, None, None, args, false, &mut crate::interp::Discard);
+        let run = self.run_block_simple(
+            &module_block,
+            None,
+            None,
+            args,
+            false,
+            &mut crate::interp::Discard,
+        );
         self.frames.pop();
         self.scopes = saved_scopes;
         let request = self.export_requests.pop().unwrap_or_default();
@@ -525,8 +582,14 @@ impl Interp {
         let object = PsObject::custom();
         object.insert_type_name("System.Management.Automation.PSModuleInfo");
         object.set_note("Name", Value::from(info.name.as_str()));
-        object.set_note("Path", Value::from(info.path.to_string_lossy().into_owned()));
-        object.set_note("ModuleBase", Value::from(info.module_base.to_string_lossy().into_owned()));
+        object.set_note(
+            "Path",
+            Value::from(info.path.to_string_lossy().into_owned()),
+        );
+        object.set_note(
+            "ModuleBase",
+            Value::from(info.module_base.to_string_lossy().into_owned()),
+        );
         object.set_note("Version", Value::from(info.version.as_str()));
         object.set_note(
             "ModuleType",
@@ -537,18 +600,27 @@ impl Interp {
                 ModuleType::Dynamic => "Script",
             }),
         );
-        object.set_note("Description", match &info.description {
-            Some(text) => Value::from(text.as_str()),
-            None => Value::from(""),
-        });
-        object.set_note("Author", match &info.author {
-            Some(text) => Value::from(text.as_str()),
-            None => Value::Null,
-        });
-        object.set_note("Guid", match &info.guid {
-            Some(text) => Value::from(text.as_str()),
-            None => Value::Null,
-        });
+        object.set_note(
+            "Description",
+            match &info.description {
+                Some(text) => Value::from(text.as_str()),
+                None => Value::from(""),
+            },
+        );
+        object.set_note(
+            "Author",
+            match &info.author {
+                Some(text) => Value::from(text.as_str()),
+                None => Value::Null,
+            },
+        );
+        object.set_note(
+            "Guid",
+            match &info.guid {
+                Some(text) => Value::from(text.as_str()),
+                None => Value::Null,
+            },
+        );
         object.set_note("PrivateData", info.private_data.clone());
         let names: Vec<Value> = functions.iter().map(|n| Value::from(n.as_str())).collect();
         object.set_note("ExportedCommands", Value::array(names.clone()));
@@ -569,7 +641,12 @@ impl Interp {
     }
 
     /// `Export-ModuleMember`.
-    pub(crate) fn export_members(&mut self, functions: Vec<String>, variables: Vec<String>, aliases: Vec<String>) -> R<()> {
+    pub(crate) fn export_members(
+        &mut self,
+        functions: Vec<String>,
+        variables: Vec<String>,
+        aliases: Vec<String>,
+    ) -> R<()> {
         match self.export_requests.last_mut() {
             Some(request) => {
                 request.explicit = true;
@@ -579,9 +656,11 @@ impl Interp {
                 Ok(())
             }
             None => Err(crate::interp::Flow::from(
-                RuntimeError::runtime("The Export-ModuleMember cmdlet can only be called from inside a module.")
-                    .with_id("Modules_CanOnlyExecuteExportModuleMemberInsideAModule")
-                    .with_category(ErrorCategory::PermissionDenied),
+                RuntimeError::runtime(
+                    "The Export-ModuleMember cmdlet can only be called from inside a module.",
+                )
+                .with_id("Modules_CanOnlyExecuteExportModuleMemberInsideAModule")
+                .with_category(ErrorCategory::PermissionDenied),
             )),
         }
     }

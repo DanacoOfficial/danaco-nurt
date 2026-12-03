@@ -125,7 +125,10 @@ impl NetInstance for PsCmdletInstance {
                 Ok(void)
             }
             ("writeerror", 1) => {
-                self.out.lock().streams.push((Stream::Error, args[0].clone()));
+                self.out
+                    .lock()
+                    .streams
+                    .push((Stream::Error, args[0].clone()));
                 Ok(void)
             }
             ("writewarning", 1) => {
@@ -140,7 +143,10 @@ impl NetInstance for PsCmdletInstance {
                 let text = cx.to_text(&args[0]);
                 let shown = cx
                     .get_variable("VerbosePreference")
-                    .and_then(|v| v.as_str().map(|s| !s.eq_ignore_ascii_case("SilentlyContinue")))
+                    .and_then(|v| {
+                        v.as_str()
+                            .map(|s| !s.eq_ignore_ascii_case("SilentlyContinue"))
+                    })
                     .unwrap_or(false);
                 if shown {
                     self.out
@@ -154,7 +160,10 @@ impl NetInstance for PsCmdletInstance {
                 let text = cx.to_text(&args[0]);
                 let shown = cx
                     .get_variable("DebugPreference")
-                    .and_then(|v| v.as_str().map(|s| !s.eq_ignore_ascii_case("SilentlyContinue")))
+                    .and_then(|v| {
+                        v.as_str()
+                            .map(|s| !s.eq_ignore_ascii_case("SilentlyContinue"))
+                    })
                     .unwrap_or(false);
                 if shown {
                     self.out
@@ -184,7 +193,9 @@ impl NetInstance for PsCmdletInstance {
                 let text = if args.len() == 3 {
                     format!("What if: {action}\n")
                 } else {
-                    format!("What if: Performing the operation \"{action}\" on target \"{target}\".\n")
+                    format!(
+                        "What if: Performing the operation \"{action}\" on target \"{target}\".\n"
+                    )
                 };
                 cx.host().write(HostStream::Output, &text);
                 Ok(Some(Value::Bool(false)))
@@ -207,12 +218,27 @@ impl NetInstance for PsCmdletInstance {
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("ParameterSetName", "string ParameterSetName {get;}"),
-            MemberInfo::property("MyInvocation", "System.Management.Automation.InvocationInfo MyInvocation {get;}"),
+            MemberInfo::property(
+                "MyInvocation",
+                "System.Management.Automation.InvocationInfo MyInvocation {get;}",
+            ),
             MemberInfo::method("ShouldProcess", "bool ShouldProcess(string target)"),
-            MemberInfo::method("ShouldContinue", "bool ShouldContinue(string query, string caption)"),
-            MemberInfo::method("ThrowTerminatingError", "void ThrowTerminatingError(System.Management.Automation.ErrorRecord errorRecord)"),
-            MemberInfo::method("WriteObject", "void WriteObject(System.Object sendToPipeline)"),
-            MemberInfo::method("WriteError", "void WriteError(System.Management.Automation.ErrorRecord errorRecord)"),
+            MemberInfo::method(
+                "ShouldContinue",
+                "bool ShouldContinue(string query, string caption)",
+            ),
+            MemberInfo::method(
+                "ThrowTerminatingError",
+                "void ThrowTerminatingError(System.Management.Automation.ErrorRecord errorRecord)",
+            ),
+            MemberInfo::method(
+                "WriteObject",
+                "void WriteObject(System.Object sendToPipeline)",
+            ),
+            MemberInfo::method(
+                "WriteError",
+                "void WriteError(System.Management.Automation.ErrorRecord errorRecord)",
+            ),
             MemberInfo::method("WriteWarning", "void WriteWarning(string text)"),
             MemberInfo::method("WriteVerbose", "void WriteVerbose(string text)"),
             MemberInfo::method("WriteDebug", "void WriteDebug(string text)"),

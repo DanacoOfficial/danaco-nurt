@@ -77,7 +77,9 @@ pub(crate) struct ClassType {
 
 impl std::fmt::Debug for ClassType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ClassType").field("name", &self.name).finish_non_exhaustive()
+        f.debug_struct("ClassType")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
     }
 }
 
@@ -90,7 +92,9 @@ pub(crate) struct ClassInstance {
 
 impl std::fmt::Debug for ClassInstance {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ClassInstance").field("type", &self.ty.name).finish_non_exhaustive()
+        f.debug_struct("ClassInstance")
+            .field("type", &self.ty.name)
+            .finish_non_exhaustive()
     }
 }
 
@@ -126,13 +130,17 @@ impl PsType for ScriptEnum {
     fn static_members(&self) -> Vec<MemberInfo> {
         self.values
             .iter()
-            .map(|(name, number)| MemberInfo::property(name, &format!("static {} {name} = {number}", self.name)).into_static())
+            .map(|(name, number)| {
+                MemberInfo::property(name, &format!("static {} {name} = {number}", self.name))
+                    .into_static()
+            })
             .collect()
     }
 }
 
 fn type_name_text(name: &Option<TypeName>) -> String {
-    name.as_ref().map_or_else(|| "System.Object".to_owned(), TypeName::full_name)
+    name.as_ref()
+        .map_or_else(|| "System.Object".to_owned(), TypeName::full_name)
 }
 
 fn class_chain(class: &Arc<ClassType>) -> Vec<Arc<ClassType>> {
@@ -150,9 +158,9 @@ fn class_methods(class: &Arc<ClassType>, name: &str, want_static: bool) -> Vec<A
     for level in class_chain(class) {
         for method in &level.methods {
             if method.name.eq_ignore_ascii_case(name) && method.is_static == want_static {
-                let same_signature = found
-                    .iter()
-                    .any(|existing: &Arc<MethodDef>| existing.parameters.len() == method.parameters.len());
+                let same_signature = found.iter().any(|existing: &Arc<MethodDef>| {
+                    existing.parameters.len() == method.parameters.len()
+                });
                 if !same_signature {
                     found.push(method.clone());
                 }
@@ -165,8 +173,14 @@ fn class_methods(class: &Arc<ClassType>, name: &str, want_static: bool) -> Vec<A
 fn class_derives(class: &Arc<ClassType>, name: &str) -> bool {
     class_chain(class).iter().any(|level| {
         level.name.eq_ignore_ascii_case(name)
-            || level.interfaces.iter().any(|i| i.eq_ignore_ascii_case(name))
-            || level.base.as_ref().is_some_and(|b| exception_is_a(b.full_name(), name))
+            || level
+                .interfaces
+                .iter()
+                .any(|i| i.eq_ignore_ascii_case(name))
+            || level
+                .base
+                .as_ref()
+                .is_some_and(|b| exception_is_a(b.full_name(), name))
     })
 }
 
@@ -175,7 +189,9 @@ impl ClassType {
         let mut current: Option<&ClassType> = Some(self);
         while let Some(class) = current {
             if let Some(base) = &class.base {
-                if exception_is_a(base.full_name(), "System.Exception") && class.base_class.is_none() {
+                if exception_is_a(base.full_name(), "System.Exception")
+                    && class.base_class.is_none()
+                {
                     return true;
                 }
             }
@@ -197,7 +213,9 @@ fn arity_error(name: &str, count: usize) -> RuntimeError {
 fn runtime_of<'a>(cx: &'a mut dyn CallContext) -> Result<&'a mut Interp, RuntimeError> {
     cx.runtime_any()
         .and_then(|any| any.downcast_mut::<Interp>())
-        .ok_or_else(|| RuntimeError::runtime("A script class can be used only inside the interpreter."))
+        .ok_or_else(|| {
+            RuntimeError::runtime("A script class can be used only inside the interpreter.")
+        })
 }
 
 impl Interp {
@@ -210,17 +228,21 @@ impl Interp {
         match node.kind {
             TypeDefinitionKind::Enum => self.define_enum(node),
             TypeDefinitionKind::Class => self.define_class(node),
-            TypeDefinitionKind::Interface => Err(rt_err("Interfaces cannot be defined in scripts.")),
+            TypeDefinitionKind::Interface => {
+                Err(rt_err("Interfaces cannot be defined in scripts."))
+            }
         }
     }
 
     fn define_enum(&mut self, node: &TypeDefinitionAst) -> R<()> {
         let mut values = Vec::new();
         let mut next: i128 = 0;
-        let flags = node
-            .attributes
-            .iter()
-            .any(|a| a.type_name.full_name().to_ascii_lowercase().starts_with("flags"));
+        let flags = node.attributes.iter().any(|a| {
+            a.type_name
+                .full_name()
+                .to_ascii_lowercase()
+                .starts_with("flags")
+        });
         for member in &node.members {
             if let MemberAst::Property(property) = member {
                 let number = match &property.initial_value {
@@ -243,7 +265,13 @@ impl Interp {
         Ok(())
     }
 
-    fn method_block(&self, member: &FunctionMemberAst, source: &Arc<str>, file: &Option<std::path::PathBuf>, state: SessionStateId) -> Arc<ScriptBlockValue> {
+    fn method_block(
+        &self,
+        member: &FunctionMemberAst,
+        source: &Arc<str>,
+        file: &Option<std::path::PathBuf>,
+        state: SessionStateId,
+    ) -> Arc<ScriptBlockValue> {
         let mut ast: ScriptBlockAst = (*member.body).clone();
         ast.param_block = Some(ParamBlockAst {
             span: member.span,
@@ -270,7 +298,10 @@ impl Interp {
         for (index, constraint) in node.base_types.iter().enumerate() {
             let name = constraint.type_name.full_name();
             if let Some(class) = self.class_from_type(&name) {
-                base = self.shared.types.resolve(&name, &[], &self.namespaces.clone());
+                base = self
+                    .shared
+                    .types
+                    .resolve(&name, &[], &self.namespaces.clone());
                 base_class = Some(class);
                 continue;
             }
@@ -287,10 +318,10 @@ impl Interp {
                     if name.starts_with('I') && name.len() > 1 {
                         interfaces.push(name);
                     } else {
-                        return Err(Flow::from(RuntimeError::runtime(format!(
-                            "Unable to find type [{name}]."
-                        ))
-                        .with_id("TypeNotFound")));
+                        return Err(Flow::from(
+                            RuntimeError::runtime(format!("Unable to find type [{name}]."))
+                                .with_id("TypeNotFound"),
+                        ));
                     }
                 }
             }
@@ -309,7 +340,9 @@ impl Interp {
                     ..
                 }) => props.push(PropDef {
                     name: name.clone(),
-                    ty: property_type.as_ref().map(|t: &TypeConstraintAst| t.type_name.clone()),
+                    ty: property_type
+                        .as_ref()
+                        .map(|t: &TypeConstraintAst| t.type_name.clone()),
                     initial: initial_value.clone(),
                     is_static: modifiers.is_static,
                     hidden: modifiers.is_hidden,
@@ -350,7 +383,10 @@ impl Interp {
             file,
             state,
         });
-        self.shared.classes.lock().insert(fold_case(&node.name), class.clone());
+        self.shared
+            .classes
+            .lock()
+            .insert(fold_case(&node.name), class.clone());
         let as_type: TypeRef = class.clone();
         self.shared.types.define(as_type);
         self.initialize_statics(&class)?;
@@ -361,7 +397,11 @@ impl Interp {
         for property in class.props.iter().filter(|p| p.is_static) {
             let value = match &property.initial {
                 Some(expression) => {
-                    self.frames.push(Frame::new(class.source.clone(), class.file.clone(), &class.name));
+                    self.frames.push(Frame::new(
+                        class.source.clone(),
+                        class.file.clone(),
+                        &class.name,
+                    ));
                     let result = self.eval_expr(expression);
                     self.frames.pop();
                     result?
@@ -375,23 +415,36 @@ impl Interp {
                 }
                 _ => value,
             };
-            class.statics.write().insert(fold_case(&property.name), value);
+            class
+                .statics
+                .write()
+                .insert(fold_case(&property.name), value);
         }
         Ok(())
     }
 
     fn default_for_declared(&mut self, ty: &Option<TypeName>) -> Value {
-        let Some(type_name) = ty else { return Value::Null };
-        let Ok(resolved) = self.resolve_type(type_name) else { return Value::Null };
+        let Some(type_name) = ty else {
+            return Value::Null;
+        };
+        let Ok(resolved) = self.resolve_type(type_name) else {
+            return Value::Null;
+        };
         match prim_of(resolved.full_name()) {
             Some(Prim::Str) => Value::Null,
             Some(Prim::Bool) => Value::Bool(false),
-            Some(prim) if prim.is_numeric() => self.convert_prim(&Value::Int32(0), prim).unwrap_or(Value::Null),
+            Some(prim) if prim.is_numeric() => self
+                .convert_prim(&Value::Int32(0), prim)
+                .unwrap_or(Value::Null),
             _ => Value::Null,
         }
     }
 
-    fn pick_method(&mut self, candidates: &[Arc<MethodDef>], args: &[Value]) -> Option<Arc<MethodDef>> {
+    fn pick_method(
+        &mut self,
+        candidates: &[Arc<MethodDef>],
+        args: &[Value],
+    ) -> Option<Arc<MethodDef>> {
         let mut fallback: Option<Arc<MethodDef>> = None;
         for method in candidates {
             if method.parameters.len() != args.len() {
@@ -400,10 +453,15 @@ impl Interp {
             let mut exact = true;
             let mut convertible = true;
             for (parameter, arg) in method.parameters.iter().zip(args) {
-                let declared = parameter.attributes.iter().find_map(|attribute| match attribute {
-                    nurt_ps_syntax::ast::AttributeBaseAst::TypeConstraint(t) => Some(t.type_name.clone()),
-                    nurt_ps_syntax::ast::AttributeBaseAst::Attribute(_) => None,
-                });
+                let declared = parameter
+                    .attributes
+                    .iter()
+                    .find_map(|attribute| match attribute {
+                        nurt_ps_syntax::ast::AttributeBaseAst::TypeConstraint(t) => {
+                            Some(t.type_name.clone())
+                        }
+                        nurt_ps_syntax::ast::AttributeBaseAst::Attribute(_) => None,
+                    });
                 let Some(type_name) = declared else { continue };
                 let Ok(ty) = self.resolve_type(&type_name) else {
                     convertible = false;
@@ -437,7 +495,8 @@ impl Interp {
         this: Option<Value>,
         args: Vec<Value>,
     ) -> R<Vec<Value>> {
-        let arguments: Vec<crate::binder::Arg> = args.into_iter().map(crate::binder::Arg::Value).collect();
+        let arguments: Vec<crate::binder::Arg> =
+            args.into_iter().map(crate::binder::Arg::Value).collect();
         let name = format!("{}.{}", class.name, method.name);
         let mut stage = self.block_stage(&name, &method.block, arguments, false, false, None)?;
         stage.this = this;
@@ -480,7 +539,11 @@ impl Interp {
             for property in level.props.iter().filter(|p| !p.is_static) {
                 let value = match &property.initial {
                     Some(expression) => {
-                        self.frames.push(Frame::new(level.source.clone(), level.file.clone(), &level.name));
+                        self.frames.push(Frame::new(
+                            level.source.clone(),
+                            level.file.clone(),
+                            &level.name,
+                        ));
                         let result = self.eval_expr(expression);
                         self.frames.pop();
                         let value = result?;
@@ -563,7 +626,9 @@ impl Interp {
                     None => return Err(Flow::from(arity_error("new", values.len()))),
                 }
             }
-            Some((ConstructorCallKind::Base, values)) => self.run_base_constructor(class, instance, values, depth)?,
+            Some((ConstructorCallKind::Base, values)) => {
+                self.run_base_constructor(class, instance, values, depth)?
+            }
             None => self.run_base_constructor(class, instance, Vec::new(), depth)?,
         }
         self.run_method_def(class, &ctor, Some(instance.clone()), args)?;
@@ -584,10 +649,10 @@ impl Interp {
             if let (Value::Instance(inner), Some(message)) = (instance, values.first()) {
                 if let Some(object) = inner.as_any().downcast_ref::<ClassInstance>() {
                     let text = self.text_of(message);
-                    object
-                        .props
-                        .write()
-                        .insert(fold_case("Message"), ("Message".to_owned(), Value::from(text)));
+                    object.props.write().insert(
+                        fold_case("Message"),
+                        ("Message".to_owned(), Value::from(text)),
+                    );
                 }
             }
         }
@@ -639,7 +704,10 @@ impl PsType for ClassType {
         };
         class_chain(&object.ty).iter().any(|class| {
             class.name.eq_ignore_ascii_case(&self.name)
-                || class.interfaces.iter().any(|i| i.eq_ignore_ascii_case(&self.name))
+                || class
+                    .interfaces
+                    .iter()
+                    .any(|i| i.eq_ignore_ascii_case(&self.name))
         })
     }
 
@@ -658,11 +726,13 @@ impl PsType for ClassType {
             .into_iter()
             .find(|class| class.name.eq_ignore_ascii_case(&self.name));
         match target {
-            Some(class) if !Arc::ptr_eq(&class, &object.ty) => Ok(Some(Value::Instance(Arc::new(ClassInstance {
-                ty: object.ty.clone(),
-                view: class,
-                props: object.props.clone(),
-            })))),
+            Some(class) if !Arc::ptr_eq(&class, &object.ty) => {
+                Ok(Some(Value::Instance(Arc::new(ClassInstance {
+                    ty: object.ty.clone(),
+                    view: class,
+                    props: object.props.clone(),
+                }))))
+            }
             Some(_) => Ok(Some(value.clone())),
             None => Ok(None),
         }
@@ -671,7 +741,10 @@ impl PsType for ClassType {
     fn construct(&self, args: &[Value], cx: &mut dyn CallContext) -> Result<Value, RuntimeError> {
         let ip = runtime_of(cx)?;
         let Some(class) = ip.class_from_type(&self.name) else {
-            return Err(RuntimeError::runtime(format!("The class '{}' is not defined.", self.name)));
+            return Err(RuntimeError::runtime(format!(
+                "The class '{}' is not defined.",
+                self.name
+            )));
         };
         let result = (|| -> R<Value> {
             let instance = ip.new_instance(&class)?;
@@ -682,7 +755,11 @@ impl PsType for ClassType {
         result.map_err(Flow::into_error)
     }
 
-    fn get_static(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
+    fn get_static(
+        &self,
+        name: &str,
+        cx: &mut dyn CallContext,
+    ) -> Result<Option<Value>, RuntimeError> {
         let ip = runtime_of(cx)?;
         let Some(class) = ip.class_from_type(&self.name) else {
             return Ok(None);
@@ -695,13 +772,21 @@ impl PsType for ClassType {
         Ok(None)
     }
 
-    fn set_static(&self, name: &str, value: Value, cx: &mut dyn CallContext) -> Result<bool, RuntimeError> {
+    fn set_static(
+        &self,
+        name: &str,
+        value: Value,
+        cx: &mut dyn CallContext,
+    ) -> Result<bool, RuntimeError> {
         let ip = runtime_of(cx)?;
         let Some(class) = ip.class_from_type(&self.name) else {
             return Ok(false);
         };
         for level in class_chain(&class) {
-            let declared = level.props.iter().find(|p| p.is_static && p.name.eq_ignore_ascii_case(name));
+            let declared = level
+                .props
+                .iter()
+                .find(|p| p.is_static && p.name.eq_ignore_ascii_case(name));
             if let Some(property) = declared {
                 let value = match &property.ty {
                     Some(type_name) => {
@@ -864,7 +949,11 @@ impl NetInstance for ClassInstance {
                 .into_iter()
                 .find(|class| class.methods.iter().any(|m| Arc::ptr_eq(m, &method)))
                 .unwrap_or_else(|| self.ty.clone());
-            let this_value = if method.is_static { None } else { Some(this.clone()) };
+            let this_value = if method.is_static {
+                None
+            } else {
+                Some(this.clone())
+            };
             let items = ip.run_method_def(&owner, &method, this_value, args.to_vec())?;
             ip.method_result(&method, items)
         })();
@@ -879,7 +968,10 @@ impl NetInstance for ClassInstance {
                     continue;
                 }
                 let type_name = type_name_text(&property.ty);
-                let mut info = MemberInfo::property(&property.name, &format!("{type_name} {} {{get;set;}}", property.name));
+                let mut info = MemberInfo::property(
+                    &property.name,
+                    &format!("{type_name} {} {{get;set;}}", property.name),
+                );
                 info.is_static = property.is_static;
                 members.push(info);
             }
@@ -894,7 +986,12 @@ impl NetInstance for ClassInstance {
                     .collect();
                 members.push(MemberInfo::method(
                     &method.name,
-                    &format!("{} {}({})", type_name_text(&method.return_type), method.name, parameters.join(", ")),
+                    &format!(
+                        "{} {}({})",
+                        type_name_text(&method.return_type),
+                        method.name,
+                        parameters.join(", ")
+                    ),
                 ));
             }
         }

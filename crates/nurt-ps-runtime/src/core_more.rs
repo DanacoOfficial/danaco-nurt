@@ -57,7 +57,13 @@ fn add(
     declared: crate::cmdlet::CmdletInfo,
     make: fn() -> Box<dyn CmdletInstance>,
 ) {
-    registry.register(Arc::new(FnCmdlet { info: declared, make }), platform);
+    registry.register(
+        Arc::new(FnCmdlet {
+            info: declared,
+            make,
+        }),
+        platform,
+    );
 }
 
 // ---------------------------------------------------------------- jobs
@@ -77,11 +83,17 @@ fn start_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         Some(Value::ScriptBlock(block)) => crate::convert::script_block_text(&block),
         _ => match bound_text(cx, "FilePath") {
             Some(path) => format!("& '{}'", path.replace('\'', "''")),
-            None => return Err(RuntimeError::runtime("Start-Job needs a script block or a file path.")),
+            None => {
+                return Err(RuntimeError::runtime(
+                    "Start-Job needs a script block or a file path.",
+                ));
+            }
         },
     };
     let ip = interp_of(cx)?;
-    let job = ip.start_process_job(&text, args, name).map_err(flow_error)?;
+    let job = ip
+        .start_process_job(&text, args, name)
+        .map_err(flow_error)?;
     cx.write_object(job)
 }
 
@@ -89,7 +101,9 @@ fn start_thread_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name");
     let args = bound_list(cx, "ArgumentList");
     let Some(Value::ScriptBlock(block)) = cx.bound().get("ScriptBlock").cloned() else {
-        return Err(RuntimeError::runtime("Start-ThreadJob needs a script block."));
+        return Err(RuntimeError::runtime(
+            "Start-ThreadJob needs a script block.",
+        ));
     };
     let ip = interp_of(cx)?;
     let job = ip.start_thread_job(&block, args, name);
@@ -409,7 +423,8 @@ fn export_module_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> 
 }
 
 fn new_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
-    let name = bound_text(cx, "Name").unwrap_or_else(|| format!("__DynamicModule_{}", std::process::id()));
+    let name =
+        bound_text(cx, "Name").unwrap_or_else(|| format!("__DynamicModule_{}", std::process::id()));
     let Some(Value::ScriptBlock(block)) = cx.bound().get("ScriptBlock").cloned() else {
         return Err(RuntimeError::runtime("New-Module needs a script block."));
     };
@@ -418,7 +433,9 @@ fn new_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let return_result = flag(cx, "ReturnResult");
     let ip = interp_of(cx)?;
     if return_result {
-        let output = ip.invoke_script_block_values(&block, None, args).map_err(flow_error)?;
+        let output = ip
+            .invoke_script_block_values(&block, None, args)
+            .map_err(flow_error)?;
         for value in output {
             cx.write_object(value)?;
         }
@@ -428,7 +445,9 @@ fn new_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         global: false,
         ..ImportOptions::default()
     };
-    let info = ip.new_dynamic_module(&name, &block, args, &options).map_err(flow_error)?;
+    let info = ip
+        .new_dynamic_module(&name, &block, args, &options)
+        .map_err(flow_error)?;
     let functions = {
         let modules = ip.shared.modules.lock();
         modules
@@ -470,23 +489,37 @@ fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let patterns = bound_texts(cx, "Name");
     let kinds: Vec<String> = bound_texts(cx, "MemberType")
         .iter()
-        .flat_map(|text| text.split(',').map(|s| s.trim().to_ascii_lowercase()).collect::<Vec<_>>())
+        .flat_map(|text| {
+            text.split(',')
+                .map(|s| s.trim().to_ascii_lowercase())
+                .collect::<Vec<_>>()
+        })
         .collect();
     let want_static = flag(cx, "Static");
     let mut rows: Vec<(String, String, String, String)> = Vec::new();
     for item in items {
         let ip = interp_of(cx)?;
-        let (type_name, members): (String, Vec<(String, crate::types::MemberInfo)>) = if want_static {
+        let (type_name, members): (String, Vec<(String, crate::types::MemberInfo)>) = if want_static
+        {
             match &item {
                 Value::Type(ty) => (
                     ty.full_name().to_owned(),
-                    ty.static_members().into_iter().map(|m| (m.kind.name().to_owned(), m)).collect(),
+                    ty.static_members()
+                        .into_iter()
+                        .map(|m| (m.kind.name().to_owned(), m))
+                        .collect(),
                 ),
                 other => {
                     let ty = ip.type_of(other);
                     (
-                        ty.as_ref().map(|t| t.full_name().to_owned()).unwrap_or_default(),
-                        ty.map(|t| t.static_members()).unwrap_or_default().into_iter().map(|m| (m.kind.name().to_owned(), m)).collect(),
+                        ty.as_ref()
+                            .map(|t| t.full_name().to_owned())
+                            .unwrap_or_default(),
+                        ty.map(|t| t.static_members())
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(|m| (m.kind.name().to_owned(), m))
+                            .collect(),
                     )
                 }
             }
@@ -499,7 +532,10 @@ fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             };
             let mut members = crate::members::member_infos(ip, &item);
             for (name, definition) in STANDARD_METHODS {
-                if !members.iter().any(|(_, m)| m.name.eq_ignore_ascii_case(name)) {
+                if !members
+                    .iter()
+                    .any(|(_, m)| m.name.eq_ignore_ascii_case(name))
+                {
                     members.push((
                         "Method".to_owned(),
                         crate::types::MemberInfo::method(name, definition),
@@ -512,14 +548,24 @@ fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             continue;
         }
         for (kind, member) in members {
-            rows.push((type_name.clone(), member.name.clone(), kind, member.definition.clone()));
+            rows.push((
+                type_name.clone(),
+                member.name.clone(),
+                kind,
+                member.definition.clone(),
+            ));
         }
     }
-    rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| {
-        crate::value::fold_case(&a.1).cmp(&crate::value::fold_case(&b.1))
-    }));
+    rows.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| crate::value::fold_case(&a.1).cmp(&crate::value::fold_case(&b.1)))
+    });
     for (type_name, name, kind, definition) in rows {
-        if !patterns.is_empty() && !patterns.iter().any(|p| crate::operators::wildcard_match(p, &name, true)) {
+        if !patterns.is_empty()
+            && !patterns
+                .iter()
+                .any(|p| crate::operators::wildcard_match(p, &name, true))
+        {
             continue;
         }
         if !kinds.is_empty() {
@@ -548,7 +594,11 @@ fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let target = match cx.input() {
         Some(item) => item.clone(),
-        None => cx.bound().get("InputObject").cloned().unwrap_or(Value::Null),
+        None => cx
+            .bound()
+            .get("InputObject")
+            .cloned()
+            .unwrap_or(Value::Null),
     };
     let force = flag(cx, "Force");
     let pass_through = flag(cx, "PassThru");
@@ -569,7 +619,11 @@ fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         }
     }
     if let Some(name) = bound_text(cx, "NotePropertyName") {
-        let value = cx.bound().get("NotePropertyValue").cloned().unwrap_or(Value::Null);
+        let value = cx
+            .bound()
+            .get("NotePropertyValue")
+            .cloned()
+            .unwrap_or(Value::Null);
         members.push(PsMember::NoteProperty { name, value });
     }
     if let Some(kind) = bound_text(cx, "MemberType") {
@@ -592,7 +646,11 @@ fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             }),
             "scriptmethod" => match block(&value) {
                 Some(script) => members.push(PsMember::ScriptMethod { name, script }),
-                None => return Err(RuntimeError::runtime("A ScriptMethod needs a script block as its value.")),
+                None => {
+                    return Err(RuntimeError::runtime(
+                        "A ScriptMethod needs a script block as its value.",
+                    ));
+                }
             },
             "aliasproperty" => {
                 let target_name = match &value {
@@ -653,8 +711,13 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
             CORE,
             &["sajb"],
             vec![
-                p("ScriptBlock", "scriptblock").position(0).mandatory().sets(&["ComputerName"]),
-                p("FilePath", "string").mandatory().sets(&["FilePathComputerName"]),
+                p("ScriptBlock", "scriptblock")
+                    .position(0)
+                    .mandatory()
+                    .sets(&["ComputerName"]),
+                p("FilePath", "string")
+                    .mandatory()
+                    .sets(&["FilePathComputerName"]),
                 p("Name", "string"),
                 p("ArgumentList", "object[]"),
                 p("InitializationScript", "scriptblock"),
@@ -696,7 +759,13 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
     add(
         registry,
         platform,
-        info("Receive-Job", CORE, &["rcjb"], receive, "Gets the results of the PowerShell background jobs in the current session."),
+        info(
+            "Receive-Job",
+            CORE,
+            &["rcjb"],
+            receive,
+            "Gets the results of the PowerShell background jobs in the current session.",
+        ),
         || only_process(receive_job),
     );
     let mut wait = job_selectors();
@@ -704,7 +773,13 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
     add(
         registry,
         platform,
-        info("Wait-Job", CORE, &["wjb"], wait, "Waits until one or all of the PowerShell jobs running in the session are in a terminating state."),
+        info(
+            "Wait-Job",
+            CORE,
+            &["wjb"],
+            wait,
+            "Waits until one or all of the PowerShell jobs running in the session are in a terminating state.",
+        ),
         || only_process(wait_job),
     );
     add(
@@ -714,7 +789,12 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
             "Get-Job",
             CORE,
             &["gjb"],
-            vec![p("Name", "string[]").position(0), p("Id", "int[]"), p("State", "string"), p("HasMoreData", "bool")],
+            vec![
+                p("Name", "string[]").position(0),
+                p("Id", "int[]"),
+                p("State", "string"),
+                p("HasMoreData", "bool"),
+            ],
             "Gets PowerShell background jobs that are running in the current session.",
         ),
         || only_process(get_job),
@@ -724,7 +804,13 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
     add(
         registry,
         platform,
-        info("Remove-Job", CORE, &["rjb"], remove, "Deletes a PowerShell background job."),
+        info(
+            "Remove-Job",
+            CORE,
+            &["rjb"],
+            remove,
+            "Deletes a PowerShell background job.",
+        ),
         || only_process(remove_job),
     );
     let mut stop = job_selectors();
@@ -732,7 +818,13 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
     add(
         registry,
         platform,
-        info("Stop-Job", CORE, &["spjb"], stop, "Stops a PowerShell background job."),
+        info(
+            "Stop-Job",
+            CORE,
+            &["spjb"],
+            stop,
+            "Stops a PowerShell background job.",
+        ),
         || only_process(stop_job),
     );
     add(
@@ -771,7 +863,13 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
             "Remove-Module",
             CORE,
             &["rmo"],
-            vec![p("Name", "string[]").position(0).from_pipeline().from_property(), sw("Force")],
+            vec![
+                p("Name", "string[]")
+                    .position(0)
+                    .from_pipeline()
+                    .from_property(),
+                sw("Force"),
+            ],
             "Removes modules from the current session.",
         ),
         || only_process(remove_module),
