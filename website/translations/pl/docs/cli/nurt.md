@@ -465,6 +465,8 @@ Składnia:
 nurt migrate <file.sh | file.ps1>
 ```
 
+Instrukcja bez tłumaczenia pozostaje w programie jako komentarz z kodem błędu, problemem i poprawką. Nagłówek programu i pole `untranslated` raportu nazywają miejsca tych instrukcji (`line 7`, `lines 7, 12`). `nurt migrate` nigdy nie proponuje powłoki (`bash`, `pwsh`) jako sposobu uruchomienia tego, czego nie udało się przetłumaczyć.
+
 Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
 
 Przykład:

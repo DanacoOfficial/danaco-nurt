@@ -89,7 +89,7 @@ id = "errors/bind/invalid-cron-expression"
 kind = "error"
 code = "E_INVALID_VALUE"
 summary = "A cron expression out of range is an invalid value and creates no schedule."
-program = 'schedule.create "nightly" cron: "99 * * * *" program: "count"'
+program = 'schedule.create "nightly" cron: "99 * * * *" action: (run ["true"])'
 expect = { report = { status = "failed", error = { code = "E_INVALID_VALUE" } } }
 fs_after = "unchanged"
 
