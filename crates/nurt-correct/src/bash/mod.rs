@@ -6,7 +6,7 @@
 // Responsibility:   Translation of commands written in bash notation into Nurt programs.
 // Dependencies:     lex, nurt_contracts, params, table
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of commands written in bash notation into Nurt programs.
@@ -36,6 +36,7 @@
 
 mod admin;
 mod awk;
+mod brace;
 mod catalog;
 mod compound;
 mod construct;
@@ -46,12 +47,14 @@ mod lex;
 mod params;
 mod pattern;
 mod produce;
+mod program;
 mod sed;
 mod session;
 mod syntax;
 mod table;
 mod template;
 mod tree;
+mod value;
 
 use nurt_contracts::ast::AstDocument;
 use nurt_contracts::error::Error;
@@ -64,6 +67,8 @@ pub use lex::{
 };
 pub use params::{ParamKind, Rewritten, ScriptParam, rewrite_positionals};
 pub use table::{BashTable, TABLE_FORMAT, TableError};
+
+pub(crate) use program::split_run_options;
 
 /// How the translated text is executed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -229,6 +234,46 @@ pub fn translate_by_word(
 ) -> Option<Result<Translation, Error>> {
     match BashTable::embedded() {
         Ok(table) => session::translate_by_word(input, context, table),
+        Err(error) => Some(Err(Error::new(
+            nurt_contracts::error::ErrorCode::InternalCorrection,
+            format!("invalid bash translation table: {error}"),
+        ))),
+    }
+}
+
+/// Translates a Nurt line that starts with a program of the system, written
+/// like a shell command, with the embedded table.
+///
+/// `make test -j4` is `run ["make", "test", "-j4"]`, in the directory of
+/// the call. The prefix `^` runs the program although Nurt has a command or a
+/// translation of the same name: `^sort -u` is `run ["sort", "-u"]`. Returns
+/// `None` when the text holds no word.
+///
+/// # Errors
+///
+/// As [`translate_with`].
+///
+/// # Examples
+///
+/// ```
+/// use nurt_correct::bash::{TranslateContext, translate_program};
+///
+/// let translation = translate_program("make test -j4", &TranslateContext::default())
+///     .expect("a word")
+///     .expect("a translation");
+/// assert_eq!(translation.text(), "run [\"make\", \"test\", \"-j4\"]");
+/// let forced = translate_program("^sort -u", &TranslateContext::default())
+///     .expect("a word")
+///     .expect("a translation");
+/// assert_eq!(forced.text(), "run [\"sort\", \"-u\"]");
+/// ```
+#[must_use]
+pub fn translate_program(
+    input: &str,
+    context: &TranslateContext<'_>,
+) -> Option<Result<Translation, Error>> {
+    match BashTable::embedded() {
+        Ok(table) => session::translate_program(input, context, table),
         Err(error) => Some(Err(Error::new(
             nurt_contracts::error::ErrorCode::InternalCorrection,
             format!("invalid bash translation table: {error}"),

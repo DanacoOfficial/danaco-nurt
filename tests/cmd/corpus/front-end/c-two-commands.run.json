@@ -1,0 +1,4 @@
+{
+  "command_line": "/d /c \"echo a & echo b\"",
+  "platform": "any"
+}

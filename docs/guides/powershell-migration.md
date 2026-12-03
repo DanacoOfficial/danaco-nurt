@@ -42,6 +42,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
 
+`Suspend-Process` and `Resume-Process` become `processes pid: N |> suspend` and `|> resume`. `Start-Process -Priority Idle` becomes `run [...] priority: low`: `Idle` and `BelowNormal` are `low`, `AboveNormal`, `High` and `RealTime` are `high`. The assignment `$p.PriorityClass = 'Idle'` of a process that already runs has no text translation; write `processes pid: N |> renice low`. `[Environment]::Exit(N)` ends the process of the console, which is not a command, and has no translation; `exec` replaces the process by a program. A signal has no meaning on Windows, and `signal` maps the names that have an equivalent: `int` to `CTRL_C_EVENT`, `quit` and `break` to `CTRL_BREAK_EVENT`, `term`, `hup` and `kill` to `TerminateProcess`, `stop` and `cont` to the suspension and the resumption of the threads; `signals` lists them, and any other signal fails with `E_OS_ONLY` and the fix `signals`. Limits of a process on Windows are the limits of a job object: `run` takes `max_processes`, `max_cpu` and `max_memory`, and `limits` reads them.
+
 ## Jobs and programs on a terminal
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` and `Remove-Job` become `jobs`, `jobs id: "jN" wait: 1h` (with `-Timeout`, the given time), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` and `jobs id: "jN" |> remove`; the number of `-Id N` is the identifier `jN`. `Start-Job -FilePath P -ArgumentList A` becomes `run ["P", "A"] background: true`; a script block (`Start-Job { … }`) has no translation, write the program itself with `run [...] background: true`. A program that needs a terminal (`vim`, `less`, `ssh`, `python`) is a `run`, which gets the terminal of the user in an interactive session and ends with `E_INTERACTIVE` outside one; `terminal: true` and `answers:` run it on a captured terminal. The key `Ctrl-Z` of the session suspends the processes of the program on Windows as `SIGTSTP` does on Unix, and `fg` and `bg` of the session continue it.
@@ -67,6 +69,43 @@ The corrections translate single cmdlets. The constructs of a script are written
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` inside a loop |
 | `A; B; C` with changes that must stand or fall together | `steps { A  B  C }` |
+
+## Variables and expressions
+
+`$name = value` is `let name = evaluate value`, and a later `$name` is `@name`. The expression on the right side is translated by the precedence of PowerShell, which is not the order of writing: `$i = $i + 1` is `let i = evaluate @i + 1` and `$x = 1 + 2 * 3` keeps the product first.
+
+| PowerShell | Nurt |
+|---|---|
+| `+ - * /`, `%` | `+ - * /`, `mod(a, b)` |
+| `-eq -ne -lt -le -gt -ge`, `-and -or` | `== != < <= > >=`, `and or` |
+| `-band -bor -bxor -shl -shr` | `bit_and bit_or bit_xor shift_left shift_right` |
+| `-match 're'`, `-notmatch` | `~ /re/i`, `!~ /re/i` (PowerShell ignores case) |
+| `-contains`, `-in` | `in` (the list is on the right) |
+| `"$dir/app"` | `"{@dir}/app"` |
+| `'{0}/{1}' -f $a, $b` | `"{@a}/{@b}"`; other placeholders stay a call of `format` |
+| `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
+| `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
+| `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
+| `.Substring(a, b)`, `.Replace(a, b)`, `.IndexOf(x)` | `substring(@s, a, b)`, `replace_text(@s, a, b)`, `index_of(@s, x)` |
+| `.StartsWith(x)`, `.EndsWith(x)`, `.Contains(x)` | `starts_with(@s, x)`, `ends_with(@s, x)`, `contains(@s, x)` |
+| `.PadLeft(w, c)`, `.PadRight(w, c)`, `.Split(c)`, `.ToString()` | `pad_left(@s, w, c)`, `pad_right(@s, w, c)`, `split(@s, c)`, `to_text(@s)` |
+| `[math]::Pow`, `Abs`, `Min`, `Max`, `Round` | `pow`, `abs`, `min`, `max`, `round` |
+| `[string]::Join(sep, list)`, `[regex]::Escape(x)` | `join(list, sep)`, `regex_escape(x)` |
+| `1..10` | `1..10` |
+
+`$env:X = 'v'` is `session env: {"X": "v"}`: the session keeps the variable, and every later `run` of the session gets it. `$env:X = $null` and `Remove-Item Env:X` give `null` and remove it. Persistent variables of the account or of the machine (`setx`, `[Environment]::SetEnvironmentVariable`) are not translated; on Windows they are written with `write "registry:/HKCU/Environment/X"`.
+
+In an expression `$env:X` is `env("X")`, `$env:COMPUTERNAME` and `[Environment]::MachineName` are `hostname()`, `$PID` and `[Environment]::ProcessId` are `pid()`, and `[Environment]::GetEnvironmentVariable('X')` is `env("X")`. `$LASTEXITCODE` is the name `exit_code` that a condition reads.
+
+`$_` and the variables of other scopes are not values of an expression. A `$x` that no earlier assignment defines keeps its error. A method or a type that has no function (`[math]::Sqrt`, `.TrimStart()`) is refused with the name of the member.
+
+```nurt example
+let dir = "/home/user/app"
+let log = "{@dir}/build.log"
+let i = 0
+let i = @i + 1
+let words = evaluate split("a,b,c", ",")
+```
 
 ## Script parameters
 
