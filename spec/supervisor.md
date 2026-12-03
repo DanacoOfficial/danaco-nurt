@@ -107,6 +107,34 @@ their commands and register no supervisor: threads of the process supervise
 the runs. With `run.supervisor = none` the command line waits for every run
 until it ends.
 
+## 7. Runs on a terminal
+
+A run that gets the terminal of the user (`terminal: true` or a known
+interactive program in an interactive session) is never given to the detached
+supervisor: the terminal belongs to the process that holds it, so the run is
+supervised by a thread of that process and waited for until it ends, without
+`wait` and without `idle_timeout`. A run on a captured terminal
+(`terminal: true` outside a terminal) has no such tie and follows sections 2 to
+4. The request file of a run carries `terminal` (`none`, `capture` or `attach`)
+and `answers`; a file without them reads as a run without a terminal.
+
+The process that holds the terminal keeps a table of the programs on it, apart
+from the job table: each program has a number, the lowest free one, and the
+state `running`, `stopped` or `done`. A program stops when the line discipline
+of its pseudoterminal delivers `SIGTSTP` to it (the key Ctrl-Z) or when it is
+stopped by `SIGSTOP`; on Windows, which has no such signal, the pump of the
+terminal stops the processes of the job object on the key Ctrl-Z when the
+session has job control. A stop returns the terminal to the session, which
+undoes the screen modes the program set (the alternate screen, the cursor,
+mouse and paste reports) and writes the end of the line. The call that started
+the run ends with the record of the job in the state `suspended`; the run goes on
+under the supervision of the same thread. `fg` gives the terminal back (it
+re-applies the screen modes, passes the size of the window and sends `SIGCONT`),
+`bg` sends `SIGCONT` and leaves the terminal with the session, where the output of
+the program is kept in the spool; `kill` sends `SIGTERM`. Without job control
+(a command line that runs one program) a stop is answered with `SIGCONT` at
+once.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

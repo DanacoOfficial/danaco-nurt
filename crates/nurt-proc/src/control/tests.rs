@@ -26,6 +26,7 @@ use super::supervisor::Supervised;
 use super::system;
 use crate::iface::{
     OutputSink, Priority, ProcessEnd, ProcessLimits, RunningProcess, SpawnRequest, StdinSource,
+    TerminalUse,
 };
 
 /// Bound on any single wait in these tests.
@@ -74,6 +75,8 @@ fn request(args: &[&str], limits: ProcessLimits) -> SpawnRequest {
         stdin: StdinSource::Null,
         merge_stderr: false,
         limits,
+        terminal: TerminalUse::None,
+        answers: Vec::new(),
     }
 }
 

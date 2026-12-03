@@ -1922,8 +1922,8 @@ write = [
   "format", "files", "value_type", "file_mode", "size", "data", "offset", "validate", "if_match",
 ]
 run = [
-  "command", "cwd", "env", "inherit_env", "stdin", "timeout", "idle_timeout", "wait",
-  "background", "merge_stderr", "show", "head", "tail", "filter", "context", "dedupe",
+  "command", "cwd", "env", "inherit_env", "stdin", "terminal", "answers", "timeout",
+  "idle_timeout", "wait", "background", "merge_stderr", "show", "head", "tail", "filter", "context", "dedupe",
   "quiet_on_success", "output_encoding", "watch", "track_changes", "max_cpu", "max_memory",
   "priority", "label", "description", "progress", "summary", "batch", "parallel", "bail",
 ]

@@ -1764,6 +1764,16 @@ type = "text | path"
 summary = "Text or file given on standard input; the input is empty otherwise."
 
 [[command.param]]
+name = "terminal"
+type = "bool"
+summary = "Run the program on a pseudoterminal: the terminal of the user in an interactive session, otherwise a captured one. Absent: a known interactive program gets one in a session."
+
+[[command.param]]
+name = "answers"
+type = "list<map<any>>"
+summary = "Answers to the questions of a program on a captured terminal: a list of {prompt: /regex/, text: \"answer\"}; a question no answer matches ends the run with E_INTERACTIVE."
+
+[[command.param]]
 name = "timeout"
 type = "duration"
 default = "0s"

@@ -54,7 +54,7 @@ use crate::iface::{
     ChangeTracker, Components, OutputSink, OutputStore, OutputView, PreparedScan, Priority,
     ProcessControl, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage, RunHost, RunKind,
     RunRequest, RunWait, RunningProcess, ShowMode, SpawnRequest, SpoolFactory, StdinSource,
-    TrackMode, TrackOutcome, TrackSpec,
+    TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Variable that carries the state directory to the test processes.
@@ -293,6 +293,7 @@ impl FakeProcess {
             usage: ResourceUsage::default(),
             suspended_total: self.suspended_total,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 
@@ -636,6 +637,8 @@ fn request(dir: &Path, millis: u64, code: i32, lines: u32) -> RunRequest {
                 max_memory: None,
                 priority: Priority::Normal,
             },
+            terminal: TerminalUse::None,
+            answers: Vec::new(),
         },
         track: TrackSpec {
             mode: TrackMode::Scan,

@@ -107,6 +107,32 @@ trwają dłużej niż ich polecenia i nie rejestrują nadzorcy: uruchomienia nad
 wątki procesu. Przy `run.supervisor = none` wiersz poleceń czeka na zakończenie
 każdego uruchomienia.
 
+## 7. Uruchomienia na terminalu {#7-runs-on-a-terminal}
+
+Uruchomienie, które dostaje terminal użytkownika (`terminal: true` albo znany
+program interaktywny w sesji interaktywnej), nigdy nie trafia do odłączonego
+nadzorcy: terminal należy do procesu, który go trzyma, więc uruchomienie nadzoruje
+wątek tego procesu i jest czekane do końca, bez `wait` i bez `idle_timeout`.
+Uruchomienie na przechwyconym terminalu (`terminal: true` poza terminalem) nie ma
+takiego powiązania i podlega sekcjom 2–4. Plik żądania uruchomienia zawiera
+`terminal` (`none`, `capture` lub `attach`) oraz `answers`; plik bez nich jest
+czytany jako uruchomienie bez terminala.
+
+Proces, który trzyma terminal, prowadzi tabelę programów na nim, osobną od tabeli
+zadań: każdy program ma numer, najniższy wolny, i stan `running`, `stopped` lub
+`done`. Program zatrzymuje się, gdy dyscyplina linii jego pseudoterminala dostarcza
+mu `SIGTSTP` (klawisz Ctrl-Z) albo gdy zatrzyma go `SIGSTOP`; w systemie Windows,
+który nie ma takiego sygnału, pompa terminala wstrzymuje procesy obiektu zadania
+po klawiszu Ctrl-Z, gdy sesja ma kontrolę zadań. Zatrzymanie zwraca terminal sesji,
+która cofa tryby ekranu ustawione przez program (ekran alternatywny, kursor,
+raporty myszy i wklejania) i zapisuje koniec wiersza. Wywołanie, które uruchomiło
+program, kończy się rekordem zadania w stanie `suspended`; uruchomienie trwa dalej
+pod nadzorem tego samego wątku. `fg` oddaje terminal (ponownie ustawia tryby
+ekranu, przekazuje rozmiar okna i wysyła `SIGCONT`), `bg` wysyła `SIGCONT` i
+zostawia terminal sesji, a wyjście programu jest zapisywane w buforze; `kill`
+wysyła `SIGTERM`. Bez kontroli zadań (wiersz poleceń, który uruchamia jeden
+program) zatrzymanie jest natychmiast odwoływane przez `SIGCONT`.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
