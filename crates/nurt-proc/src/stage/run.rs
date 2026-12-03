@@ -21,6 +21,7 @@
 //! yields a `job` record; a run over input records waits for every batch and
 //! yields one `exec` record with the batches.
 
+mod coproc;
 mod params;
 mod pipe;
 mod record;
@@ -108,6 +109,8 @@ struct RunPlan {
     retry: retry::Policy,
     /// Programs whose output files become arguments of the program.
     files: Vec<substitution::Substitution>,
+    /// Programs that read the files the program writes, after it ended.
+    sinks: Vec<substitution::Sink>,
 }
 
 impl StageImpl for RunStage {
@@ -141,6 +144,9 @@ impl EffectStage for RunStage {
     ) -> Result<EffectPlan> {
         let mut settings = params::read(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
+        if coproc::requested(args) {
+            return coproc::plan(args, &input, ctx, &settings);
+        }
         let (input, stdin_text) = if pipe::records_to_stdin(args) && !input.is_none() {
             (StageInput::none(), Some(pipe::input_text(input, ctx)?))
         } else {
@@ -203,12 +209,49 @@ impl EffectStage for RunStage {
             )?);
         }
         let files = substitution::plan(args, ctx, &settings, &env, &classifier, launches.len())?;
-        if batched && !files.is_empty() {
+        let sinks = substitution::plan_sinks(
+            args,
+            ctx,
+            &settings,
+            &env,
+            &classifier,
+            launches.len() + files.len(),
+        )?;
+        if batched && !(files.is_empty() && sinks.is_empty()) {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
-                "`as_file` gives one set of files to one program; a run over input records cannot use it",
+                "`as_file` and `as_sink` give one set of files to one program; a run over input records cannot use them",
             )
-            .with_fix("remove `as_file`, or give the command without input records"));
+            .with_fix("remove `as_file` and `as_sink`, or give the command without input records"));
+        }
+        if !sinks.is_empty() && matches!(args.value("background"), Some(Value::Bool(true))) {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`as_sink` starts its programs after the main program ended, so the main program cannot run in the background",
+            )
+            .with_fix("remove `background`"));
+        }
+        // A file that a sink reads is complete only when the program ended, so
+        // the program is waited for, and the files the sinks write are changes
+        // of the run.
+        let wait = if sinks.is_empty() {
+            settings.wait
+        } else {
+            None
+        };
+        for path in sinks.iter().filter_map(|sink| sink.stdout.clone()) {
+            if let Some(first) = launches.first_mut() {
+                first.request.track.preserve.push(path.clone());
+                if !first
+                    .request
+                    .track
+                    .watch
+                    .iter()
+                    .any(|dir| path.starts_with(dir))
+                {
+                    first.request.track.watch.push(path);
+                }
+            }
         }
         let mut plan = EffectPlan::new();
         plan.preview = launches
@@ -220,11 +263,12 @@ impl EffectStage for RunStage {
             command,
             launches,
             batched,
-            wait: settings.wait,
+            wait,
             parallel: settings.parallel,
             bail: settings.bail,
             retry: settings.retry.clone(),
             files,
+            sinks,
         }))
     }
 
@@ -235,6 +279,9 @@ impl EffectStage for RunStage {
         tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
+        if let Some(coproc) = plan.take_state::<coproc::Plan>() {
+            return coproc::apply(&coproc, ctx, tx);
+        }
         if let Some(pipe) = plan.take_state::<pipe::PipePlan>() {
             return pipe::apply(&pipe, ctx, tx);
         }
@@ -248,11 +295,18 @@ impl EffectStage for RunStage {
         if state.batched {
             run_batches(host.as_ref(), ctx, &state)
         } else {
-            let _files = match state.launches.first_mut() {
+            let mut files = match state.launches.first_mut() {
                 Some(launch) => substitution::apply(ctx, &state.files, launch, tx)?,
                 None => substitution::Files::default(),
             };
-            run_single(host.as_ref(), ctx, state)
+            let sink_paths = match state.launches.first_mut() {
+                Some(launch) => substitution::prepare_sinks(ctx, &state.sinks, launch, &mut files)?,
+                None => Vec::new(),
+            };
+            let sinks = std::mem::take(&mut state.sinks);
+            let outcome = run_single(host.as_ref(), ctx, state)?;
+            substitution::run_sinks(ctx, &sinks, &sink_paths, &mut files, tx)?;
+            Ok(outcome)
         }
     }
 }

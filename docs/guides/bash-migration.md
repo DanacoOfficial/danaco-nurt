@@ -74,6 +74,8 @@ A pipe between programs that Nurt does not run as commands, and the redirections
 | `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
 | `$(A)` for the lines of the output | `run ["A"] \|> lines` |
 | `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+| `P >(A)` | `run ["P", "<a>"] as_sink: {a: ["A"]}`; the sink starts after `P` ended |
+| `coproc C { A; }`, `echo x >&${C[1]}; read y <&${C[0]}` | `run ["A"] coproc: "C" send: "x" receive: 1`; `close: true` ends it |
 
 The files of a redirection are changes of the run: `undo` restores their previous content.
 
