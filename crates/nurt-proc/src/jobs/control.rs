@@ -37,6 +37,8 @@ use super::state::{Action, check_action, is_live};
 use super::table::{
     JobTable, PROTOCOL, create_private_dir, io_error, read_json, remove_file, write_json,
 };
+use crate::iface::{IoPriority, Priority};
+use crate::signals::SignalSpec;
 
 /// Interval at which requesters look for replies.
 pub(crate) const CONTROL_POLL: Duration = Duration::from_millis(20);
@@ -64,6 +66,21 @@ pub(crate) enum ControlAction {
         /// Time before the tree is killed.
         grace: Duration,
     },
+    /// Send `signal` to the process tree and leave the job running.
+    Signal {
+        /// Signal sent, as a number of the system of the supervisor.
+        signal: SignalSpec,
+    },
+    /// Change the scheduling priority and the input and output priority of
+    /// the process tree.
+    SetPriority {
+        /// Scheduling priority; `None` keeps it.
+        priority: Option<Priority>,
+        /// Input and output priority; `None` keeps it.
+        io_priority: Option<IoPriority>,
+    },
+    /// Detach the job from its session.
+    Disown,
     /// Suspend the process tree.
     Suspend,
     /// Resume the process tree.
@@ -77,6 +94,9 @@ impl ControlAction {
     pub(crate) fn action(self) -> Action {
         match self {
             Self::Stop { .. } | Self::Cancel => Action::Stop,
+            Self::Signal { .. } => Action::Signal,
+            Self::SetPriority { .. } => Action::SetPriority,
+            Self::Disown => Action::Disown,
             Self::Suspend => Action::Suspend,
             Self::Resume => Action::Resume,
         }
