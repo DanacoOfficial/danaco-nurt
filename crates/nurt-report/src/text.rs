@@ -611,7 +611,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::GitConflict => Some(&["path", "kind", "markers", "hunks"]),
         RecordKind::Finding => Some(&["path", "line", "severity", "rule", "message"]),
         RecordKind::Job => Some(&["id", "state", "exit_code", "elapsed", "label"]),
-        RecordKind::Process => Some(&["pid", "name", "user", "memory"]),
+        RecordKind::Process => Some(&["pid", "name", "user", "cpu", "memory"]),
         RecordKind::Disk => Some(&["mount", "total", "free", "type"]),
         RecordKind::TestRun => Some(&[
             "id",
@@ -1240,6 +1240,7 @@ fn shown_columns<'a>(
     }
     let kind = row_kind(page);
     let narrowed = options.fields.is_none()
+        && !report.projected
         && options.verbosity != Verbosity::Detailed
         && required_column(kind)
             .is_none_or(|column| page.rows.iter().all(|row| row.get(column).is_some()));

@@ -426,7 +426,8 @@ impl Printer {
         ctx: Ctx,
         out: &mut Out,
     ) {
-        if !literal::is_identifier(name) {
+        let quoted = of.is_some() && !literal::is_identifier(name);
+        if !quoted && !literal::is_identifier(name) {
             self.unprintable("field", NAME_PROBLEM, span);
         }
         let Some(of) = of else {
@@ -449,7 +450,11 @@ impl Printer {
             out.push(")");
         }
         out.push(".");
-        out.push(name);
+        if quoted {
+            out.push(&literal::text(name));
+        } else {
+            out.push(name);
+        }
     }
 
     fn call(&mut self, function: &str, args: &[Expr], span: Option<Span>, ctx: Ctx, out: &mut Out) {
