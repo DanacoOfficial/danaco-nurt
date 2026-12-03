@@ -140,6 +140,20 @@ Positions count characters. A function that maps one text to one text keeps the 
 
 A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
 
+### Lists, time and URLs
+
+The commands `sort` and `summarize` work on records; these functions work on a list that an expression holds. A `null` argument gives `null`.
+
+| Function | Result |
+|---|---|
+| `sum(list)` | the sum of integers (an `int`) or of numbers (a `number`); `0` for an empty list; an overflow is `E_INVALID_VALUE` |
+| `sort(list)`, `sort(list, "desc")` | the items in ascending or descending order; items of different families are `E_TYPE` |
+| `reverse(list)` | the items in the opposite order |
+| `at(list, index)` | the item at a position counted from 0, from the end when negative, `null` outside the list |
+| `format_time(instant, layout)`, `format_time(instant, layout, zone)` | the instant written by a `strftime` layout such as `%Y-%m-%d %H:%M`; the zone is an IANA name such as `"Europe/Warsaw"`, UTC without it |
+| `time_parts(instant)`, `time_parts(instant, zone)` | a map with `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `day_of_year` and `unix` |
+| `url_encode(text)` | the text as a part of a URL: every byte but a letter, a digit, `-`, `_`, `.` and `~` is `%` and two hexadecimal digits |
+
 ### Facts of the running program
 
 | Function | Result |
@@ -175,6 +189,10 @@ let parts = evaluate split("a,b,c", ",")
 let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
 ```
 
+### Output of a program as a value
+
+A pipeline in parentheses where an argument takes a text or a path is the value of that argument, as `$(…)` of a shell is: `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`, `lines (run ["git", "rev-parse", "--show-toplevel"])` and `run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]`. The value of a `run` is its standard output without the line breaks at its end; it is one word of the outer command and is never split at spaces. A program that ends with a code other than 0 fails with `E_STAGE_FAILED` and the outer stage does not start. A reading pipeline (`find`, `git.branch`, …) gives the only field of its only record. A pipeline that changes files is `E_TYPE`. In the condition of `when`, `while` and `verify` only reading pipelines are values. The details are in the page of `run`.
+
 ## Conditions
 
 `when` runs one branch. The condition is a `bool` expression: comparisons, `and`, `or`, `not`, `exists <path>`, a reading pipeline in parentheses (`(processes name: "nginx" |> count) > 0`), `exit_code` and the fields of a record held by a `let`. `otherwise when` repeats and `otherwise` is optional. The condition is evaluated once, before its branch; the report gives its value and the number of the branch. A condition that is not `bool` is `E_TYPE` before any effect when its type is known at binding: a comparison, a bare pipeline, `exit_code`, and a field of the loop record whose type the output record of the source command declares. The same holds for every use of such a field that no value of its type can satisfy: `f.size ~ "x"`, `f.name < 3`, `f.name == 3`, `not f.name`, `f.path - 1`, `1 in f.size`. The only exception is a field typed `any` or `json`, whose type depends on the data: it is checked when the condition is evaluated, and a failure then restores the construct. A pipeline in a condition only reads: a stage that may change the world and takes its action from a value that is not a literal (`http.request … method: @m`, `git.branch delete: @a`) is `E_TYPE` at binding.
@@ -197,6 +215,16 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 each (find "/srv/app" glob: "**/*.log") as f {
     lines f.path |> filter text ~ /ERROR/ |> write "/srv/reports/" + f.name + ".err" mode: overwrite
 }
+```
+
+## Programs that exchange bytes
+
+A `run` that follows a `run` and gives `input: stdin` is the next program of a pipe: the bytes of the standard output of the first flow into the standard input of the second while both run, without a file and without a shell, and the result lists the exit code of every program in `pipe_status`. `run [["a"], ["b"]]` is the same pipe as a list. `stdout:`, `stderr:`, `mode:` and `tee:` send the output to files, which the journal can restore. After `run` the stage `lines` reads the output of the program as records.
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: stdout mode: append
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
 ```
 
 ## Several changes in one call
