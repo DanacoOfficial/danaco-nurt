@@ -55,7 +55,11 @@ External programs connected with `|`, their error stream and their output files 
 | `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, with `mode: append` |
 | `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
 | `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `Start-Process a -RedirectStandardError F -RedirectStandardInput G` | `run ["a"] stderr: "F" stdin_file: "G"` |
+| `New-Object Net.Sockets.TcpClient("h", 80)` | `net.tcp "h" 80 receive: none`; `UdpClient` is `net.udp` |
 | `$(a)` | `run ["a"] \|> lines` |
+
+The translator writes these forms for a program (`& a`, `a.exe`). After records, `Tee-Object` and the redirections of the other streams (`3>` to `6>`) have no form and are refused. The TcpClient is not kept as an object: the translation is one exchange, and the text to send is given with `send:`.
 
 The files of a redirection are changes of the run: `undo` restores their previous content.
 
