@@ -1011,8 +1011,25 @@ impl<'e> Execution<'e> {
                 },
                 _ => return Err(internal("the plan holds a statement of an unknown kind")),
             }
+            if self.ended_by_stage() {
+                return Ok(Control::Exit);
+            }
         }
         Ok(Control::Next)
+    }
+
+    /// Whether a stage ended the program, as `exec` does when it replaces the
+    /// console process. The program then ends as with `exit 0`: nothing after
+    /// the statement runs, the cleanups do.
+    pub(super) fn ended_by_stage(&self) -> bool {
+        if !self.ctx.program_ended() {
+            return false;
+        }
+        self.exit
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert(0);
+        true
     }
 
     /// Whether an `exit` asked to end the program.
@@ -1040,6 +1057,7 @@ impl<'e> Execution<'e> {
         let raised = match self.ctx.cancel().reason() {
             Some(CancelReason::Requested) => Some("interrupt"),
             Some(CancelReason::Shutdown) => Some("terminate"),
+            Some(CancelReason::Hangup) => Some("hangup"),
             _ => None,
         };
         let cleaner = match self.for_cleanup() {
@@ -1699,7 +1717,8 @@ fn is_fatal(error: &Error) -> bool {
 }
 
 /// Whether a handler for `wanted` runs when the program was ended by
-/// `raised`: `hangup` is handled by the same cancellation as `terminate`.
+/// `raised`: a handler of `hangup` also runs when the program is asked to
+/// `terminate`, which a console treats alike.
 fn signal_matches(wanted: &str, raised: &str) -> bool {
     wanted == raised || (wanted == "hangup" && raised == "terminate")
 }
