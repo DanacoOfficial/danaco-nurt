@@ -55,7 +55,12 @@ pub(crate) fn fold_units(units: &[u16]) -> Vec<u16> {
 }
 
 /// The first position at or after `from` where `needle` occurs in `hay`.
-pub(crate) fn find_units(hay: &[u16], needle: &[u16], from: usize, ignore_case: bool) -> Option<usize> {
+pub(crate) fn find_units(
+    hay: &[u16],
+    needle: &[u16],
+    from: usize,
+    ignore_case: bool,
+) -> Option<usize> {
     if needle.is_empty() {
         return if from <= hay.len() { Some(from) } else { None };
     }
@@ -71,7 +76,12 @@ pub(crate) fn find_units(hay: &[u16], needle: &[u16], from: usize, ignore_case: 
 }
 
 /// The last position of `needle` in `hay[..end]`.
-pub(crate) fn rfind_units(hay: &[u16], needle: &[u16], end: usize, ignore_case: bool) -> Option<usize> {
+pub(crate) fn rfind_units(
+    hay: &[u16],
+    needle: &[u16],
+    end: usize,
+    ignore_case: bool,
+) -> Option<usize> {
     let end = end.min(hay.len());
     if needle.is_empty() {
         return Some(end);
@@ -89,7 +99,11 @@ pub(crate) fn rfind_units(hay: &[u16], needle: &[u16], end: usize, ignore_case: 
         .find(|&i| h[i..i + n.len()] == n[..])
 }
 
-fn needle_units(cx: &mut dyn CallContext, value: &Value, param: &str) -> Result<Vec<u16>, RuntimeError> {
+fn needle_units(
+    cx: &mut dyn CallContext,
+    value: &Value,
+    param: &str,
+) -> Result<Vec<u16>, RuntimeError> {
     match value {
         Value::Char(c) => Ok(vec![*c]),
         Value::Null | Value::AutomationNull => Err(arg_null(param)),
@@ -136,7 +150,12 @@ fn ordinal_diff(a: &[u16], b: &[u16]) -> i32 {
 
 /// Compares two strings with a comparison argument (`None` is culture
 /// sensitive and case sensitive).
-pub(crate) fn compare_strings(a: &str, b: &str, comparison: Option<&Value>, ignore_case: bool) -> i32 {
+pub(crate) fn compare_strings(
+    a: &str,
+    b: &str,
+    comparison: Option<&Value>,
+    ignore_case: bool,
+) -> i32 {
     let ordinal = comparison.is_some_and(is_ordinal);
     if ordinal {
         let (ua, ub) = (u16s(a), u16s(b));
@@ -179,7 +198,11 @@ pub(crate) fn format_value(
                 Ok(e.value.to_string())
             } else if spec_lower == "x" {
                 let text = format!("{:x}", e.value);
-                Ok(if spec == "X" { text.to_uppercase() } else { text })
+                Ok(if spec == "X" {
+                    text.to_uppercase()
+                } else {
+                    text
+                })
             } else {
                 Ok(cx.to_text(value))
             }
@@ -442,7 +465,10 @@ fn pad(
     left: bool,
 ) -> Result<Value, RuntimeError> {
     if args.is_empty() || args.len() > 2 {
-        return Err(no_overload(if left { "PadLeft" } else { "PadRight" }, args.len()));
+        return Err(no_overload(
+            if left { "PadLeft" } else { "PadRight" },
+            args.len(),
+        ));
     }
     let width = to_i64(cx, &args[0])?;
     if width < 0 {
@@ -550,7 +576,11 @@ impl Module for StringModule {
                     if start + count > items.len() {
                         return Err(arg_range("count"));
                     }
-                    return Ok(Some(Value::string(join_values(cx, &sep, &items[start..start + count]))));
+                    return Ok(Some(Value::string(join_values(
+                        cx,
+                        &sep,
+                        &items[start..start + count],
+                    ))));
                 }
                 let items: Vec<Value> = if n == 2 {
                     match &args[1] {
@@ -581,7 +611,9 @@ impl Module for StringModule {
                 } else {
                     rest[1..].to_vec()
                 };
-                Ok(Some(Value::string(composite_format(cx, culture, &fmt, &items)?)))
+                Ok(Some(Value::string(composite_format(
+                    cx, culture, &fmt, &items,
+                )?)))
             }
             ("concat", n) if n >= 1 => {
                 let items: Vec<Value> = if n == 1 {
@@ -764,7 +796,11 @@ impl Module for StringModule {
                     return Err(no_overload(name, argc));
                 }
                 let set = needle_set(cx, &args[0])?;
-                let start = if argc >= 2 { to_usize(cx, &args[1], "startIndex")? } else { 0 };
+                let start = if argc >= 2 {
+                    to_usize(cx, &args[1], "startIndex")?
+                } else {
+                    0
+                };
                 let found = if name == "indexofany" {
                     (start..len).find(|&i| set.contains(&u[i]))
                 } else {
@@ -834,12 +870,18 @@ impl Module for StringModule {
                     match arg {
                         Value::Enum(e) => options = e.value,
                         other => match plain_i128(other) {
-                            Some(n) if args.len() >= 2 && i == 1 && !matches!(other, Value::Enum(_)) => {
+                            Some(n)
+                                if args.len() >= 2
+                                    && i == 1
+                                    && !matches!(other, Value::Enum(_)) =>
+                            {
                                 count = n as i64;
                             }
                             Some(n) => options = n,
                             None => {
-                                if let Some(flags) = enum_arg(other, crate::enums::STRING_SPLIT_OPTIONS) {
+                                if let Some(flags) =
+                                    enum_arg(other, crate::enums::STRING_SPLIT_OPTIONS)
+                                {
                                     options = flags;
                                 }
                             }
@@ -855,7 +897,9 @@ impl Module for StringModule {
                     }
                 }
                 let seps = separators(cx, sep_value)?;
-                if matches!(&seps, Seps::Chars(c) if c.is_empty()) || matches!(&seps, Seps::Strings(s) if s.is_empty()) {
+                if matches!(&seps, Seps::Chars(c) if c.is_empty())
+                    || matches!(&seps, Seps::Strings(s) if s.is_empty())
+                {
                     return Ok(Some(string_pieces(cx, vec![u.clone()])));
                 }
                 string_pieces(cx, split_units(&u, &seps, count, options))
@@ -892,7 +936,11 @@ impl Module for StringModule {
                 if at > len {
                     return Err(arg_range("startIndex"));
                 }
-                let count = if argc == 2 { to_usize(cx, &args[1], "count")? } else { len - at };
+                let count = if argc == 2 {
+                    to_usize(cx, &args[1], "count")?
+                } else {
+                    len - at
+                };
                 if at + count > len {
                     return Err(arg_range("count"));
                 }
@@ -972,7 +1020,10 @@ impl Module for StringModule {
             &[
                 ("Empty", "string Empty {get;}"),
                 ("IsNullOrEmpty", "bool IsNullOrEmpty(string value)"),
-                ("IsNullOrWhiteSpace", "bool IsNullOrWhiteSpace(string value)"),
+                (
+                    "IsNullOrWhiteSpace",
+                    "bool IsNullOrWhiteSpace(string value)",
+                ),
                 (
                     "Join",
                     "string Join(string separator, string[] value), string Join(string separator, System.Object[] values), string Join(char separator, string[] value)",
@@ -981,12 +1032,18 @@ impl Module for StringModule {
                     "Format",
                     "string Format(string format, System.Object arg0), string Format(string format, System.Object arg0, System.Object arg1), string Format(string format, System.Object[] args)",
                 ),
-                ("Concat", "string Concat(System.Object arg0), string Concat(string str0, string str1)"),
+                (
+                    "Concat",
+                    "string Concat(System.Object arg0), string Concat(string str0, string str1)",
+                ),
                 (
                     "Compare",
                     "int Compare(string strA, string strB), int Compare(string strA, string strB, bool ignoreCase), int Compare(string strA, string strB, System.StringComparison comparisonType)",
                 ),
-                ("CompareOrdinal", "int CompareOrdinal(string strA, string strB)"),
+                (
+                    "CompareOrdinal",
+                    "int CompareOrdinal(string strA, string strB)",
+                ),
                 (
                     "Equals",
                     "bool Equals(string a, string b), bool Equals(string a, string b, System.StringComparison comparisonType)",
@@ -1015,7 +1072,10 @@ impl Module for StringModule {
                     "LastIndexOf",
                     "int LastIndexOf(char value), int LastIndexOf(string value), int LastIndexOf(string value, int startIndex)",
                 ),
-                ("IndexOfAny", "int IndexOfAny(char[] anyOf), int IndexOfAny(char[] anyOf, int startIndex)"),
+                (
+                    "IndexOfAny",
+                    "int IndexOfAny(char[] anyOf), int IndexOfAny(char[] anyOf, int startIndex)",
+                ),
                 ("LastIndexOfAny", "int LastIndexOfAny(char[] anyOf)"),
                 (
                     "Contains",
@@ -1041,26 +1101,59 @@ impl Module for StringModule {
                     "Trim",
                     "string Trim(), string Trim(char trimChar), string Trim(char[] trimChars)",
                 ),
-                ("TrimStart", "string TrimStart(), string TrimStart(char trimChar), string TrimStart(char[] trimChars)"),
-                ("TrimEnd", "string TrimEnd(), string TrimEnd(char trimChar), string TrimEnd(char[] trimChars)"),
-                ("PadLeft", "string PadLeft(int totalWidth), string PadLeft(int totalWidth, char paddingChar)"),
-                ("PadRight", "string PadRight(int totalWidth), string PadRight(int totalWidth, char paddingChar)"),
-                ("ToUpper", "string ToUpper(), string ToUpper(cultureinfo culture)"),
-                ("ToLower", "string ToLower(), string ToLower(cultureinfo culture)"),
+                (
+                    "TrimStart",
+                    "string TrimStart(), string TrimStart(char trimChar), string TrimStart(char[] trimChars)",
+                ),
+                (
+                    "TrimEnd",
+                    "string TrimEnd(), string TrimEnd(char trimChar), string TrimEnd(char[] trimChars)",
+                ),
+                (
+                    "PadLeft",
+                    "string PadLeft(int totalWidth), string PadLeft(int totalWidth, char paddingChar)",
+                ),
+                (
+                    "PadRight",
+                    "string PadRight(int totalWidth), string PadRight(int totalWidth, char paddingChar)",
+                ),
+                (
+                    "ToUpper",
+                    "string ToUpper(), string ToUpper(cultureinfo culture)",
+                ),
+                (
+                    "ToLower",
+                    "string ToLower(), string ToLower(cultureinfo culture)",
+                ),
                 ("ToUpperInvariant", "string ToUpperInvariant()"),
                 ("ToLowerInvariant", "string ToLowerInvariant()"),
                 ("Insert", "string Insert(int startIndex, string value)"),
-                ("Remove", "string Remove(int startIndex), string Remove(int startIndex, int count)"),
-                ("ToCharArray", "char[] ToCharArray(), char[] ToCharArray(int startIndex, int length)"),
-                ("Normalize", "string Normalize(), string Normalize(System.Text.NormalizationForm normalizationForm)"),
+                (
+                    "Remove",
+                    "string Remove(int startIndex), string Remove(int startIndex, int count)",
+                ),
+                (
+                    "ToCharArray",
+                    "char[] ToCharArray(), char[] ToCharArray(int startIndex, int length)",
+                ),
+                (
+                    "Normalize",
+                    "string Normalize(), string Normalize(System.Text.NormalizationForm normalizationForm)",
+                ),
                 ("IsNormalized", "bool IsNormalized()"),
-                ("CompareTo", "int CompareTo(System.Object value), int CompareTo(string strB)"),
+                (
+                    "CompareTo",
+                    "int CompareTo(System.Object value), int CompareTo(string strB)",
+                ),
                 (
                     "Equals",
                     "bool Equals(System.Object obj), bool Equals(string value), bool Equals(string value, System.StringComparison comparisonType)",
                 ),
                 ("GetHashCode", "int GetHashCode()"),
-                ("ToString", "string ToString(), string ToString(System.IFormatProvider provider)"),
+                (
+                    "ToString",
+                    "string ToString(), string ToString(System.IFormatProvider provider)",
+                ),
                 ("Clone", "System.Object Clone()"),
             ],
             false,

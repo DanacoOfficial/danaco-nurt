@@ -21,15 +21,17 @@ use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
 use nurt_ps_runtime::value::{PsArray, Value};
 
-use crate::collections::{call_bool, call_value};
 use crate::base::{BclType, MemberResult, Module, defs};
+use crate::collections::{call_bool, call_value};
 use crate::util::{arg_null, arg_range, no_overload, plain_i128, set_ref, to_i64, to_usize};
 
 fn array_arg(value: &Value) -> Result<&PsArray, RuntimeError> {
     match value {
         Value::Array(array) => Ok(array),
         Value::Null | Value::AutomationNull => Err(arg_null("array")),
-        _ => Err(RuntimeError::argument("Object must be an array. (Parameter 'array')")),
+        _ => Err(RuntimeError::argument(
+            "Object must be an array. (Parameter 'array')",
+        )),
     }
 }
 
@@ -116,7 +118,9 @@ impl Module for ArrayModule {
                 let n = to_usize(cx, &args[1], "length")?;
                 let zero = match t.full_name() {
                     "System.String" | "System.Object" => Value::Null,
-                    other => cx.convert_to(&Value::Int32(0), other).unwrap_or(Value::Null),
+                    other => cx
+                        .convert_to(&Value::Int32(0), other)
+                        .unwrap_or(Value::Null),
                 };
                 let items = vec![zero; n];
                 return Ok(Some(Value::Array(PsArray::typed(items, t.clone()))));
@@ -128,9 +132,26 @@ impl Module for ArrayModule {
         }
         let known = matches!(
             name,
-            "reverse" | "sort" | "indexof" | "lastindexof" | "copy" | "resize" | "clear" | "exists"
-                | "find" | "findall" | "findindex" | "findlast" | "findlastindex" | "trueforall"
-                | "foreach" | "binarysearch" | "convertall" | "fill" | "contains" | "clone"
+            "reverse"
+                | "sort"
+                | "indexof"
+                | "lastindexof"
+                | "copy"
+                | "resize"
+                | "clear"
+                | "exists"
+                | "find"
+                | "findall"
+                | "findindex"
+                | "findlast"
+                | "findlastindex"
+                | "trueforall"
+                | "foreach"
+                | "binarysearch"
+                | "convertall"
+                | "fill"
+                | "contains"
+                | "clone"
         );
         if !known {
             return Ok(None);
@@ -150,7 +171,11 @@ impl Module for ArrayModule {
                 _ => return Err(RuntimeError::argument("Object must be an array.")),
             };
             let filler = match &like {
-                Some(a) if a.element_type.as_ref().is_some_and(|t| t.full_name() != "System.String" && t.full_name() != "System.Object") => {
+                Some(a)
+                    if a.element_type.as_ref().is_some_and(|t| {
+                        t.full_name() != "System.String" && t.full_name() != "System.Object"
+                    }) =>
+                {
                     match &a.element_type {
                         Some(t) => cx.convert(&Value::Int32(0), t).unwrap_or(Value::Null),
                         None => Value::Null,
@@ -174,7 +199,10 @@ impl Module for ArrayModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("sort", 1 | 2 | 3 | 4) => {
-                let comparison = args.get(1).filter(|a| matches!(a, Value::ScriptBlock(_))).cloned();
+                let comparison = args
+                    .get(1)
+                    .filter(|a| matches!(a, Value::ScriptBlock(_)))
+                    .cloned();
                 let mut items = array.to_vec();
                 let mut failure: Option<RuntimeError> = None;
                 items.sort_by(|a, b| match &comparison {
@@ -199,7 +227,11 @@ impl Module for ArrayModule {
             }
             ("indexof" | "lastindexof", 2 | 3 | 4) => {
                 let items = array.to_vec();
-                let start = if args.len() >= 3 { to_usize(cx, &args[2], "startIndex")? } else { 0 };
+                let start = if args.len() >= 3 {
+                    to_usize(cx, &args[2], "startIndex")?
+                } else {
+                    0
+                };
                 let found = if name == "indexof" {
                     let mut hit = None;
                     for (i, item) in items.iter().enumerate().skip(start) {
@@ -377,7 +409,10 @@ impl Module for ArrayModule {
         match (name, args.len()) {
             ("getvalue", 1) => {
                 let i = to_i64(cx, &args[0])?;
-                match usize::try_from(i).ok().and_then(|i| array.items.read().get(i).cloned()) {
+                match usize::try_from(i)
+                    .ok()
+                    .and_then(|i| array.items.read().get(i).cloned())
+                {
                     Some(v) => Ok(Some(v)),
                     None => Err(RuntimeError::new(
                         "System.IndexOutOfRangeException",
@@ -454,29 +489,59 @@ impl Module for ArrayModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("BinarySearch", "int BinarySearch(array array, System.Object value)"),
+                (
+                    "BinarySearch",
+                    "int BinarySearch(array array, System.Object value)",
+                ),
                 ("Clear", "void Clear(array array, int index, int length)"),
-                ("ConvertAll", "TOutput[] ConvertAll(TInput[] array, System.Converter converter)"),
+                (
+                    "ConvertAll",
+                    "TOutput[] ConvertAll(TInput[] array, System.Converter converter)",
+                ),
                 (
                     "Copy",
                     "void Copy(array sourceArray, array destinationArray, int length), void Copy(array sourceArray, int sourceIndex, array destinationArray, int destinationIndex, int length)",
                 ),
-                ("CreateInstance", "array CreateInstance(type elementType, int length)"),
+                (
+                    "CreateInstance",
+                    "array CreateInstance(type elementType, int length)",
+                ),
                 ("Empty", "T[] Empty()"),
                 ("Exists", "bool Exists(T[] array, System.Predicate match)"),
                 ("Fill", "void Fill(T[] array, T value)"),
                 ("Find", "T Find(T[] array, System.Predicate match)"),
                 ("FindAll", "T[] FindAll(T[] array, System.Predicate match)"),
-                ("FindIndex", "int FindIndex(T[] array, System.Predicate match)"),
+                (
+                    "FindIndex",
+                    "int FindIndex(T[] array, System.Predicate match)",
+                ),
                 ("FindLast", "T FindLast(T[] array, System.Predicate match)"),
-                ("FindLastIndex", "int FindLastIndex(T[] array, System.Predicate match)"),
+                (
+                    "FindLastIndex",
+                    "int FindLastIndex(T[] array, System.Predicate match)",
+                ),
                 ("ForEach", "void ForEach(T[] array, System.Action action)"),
-                ("IndexOf", "int IndexOf(array array, System.Object value), int IndexOf(array array, System.Object value, int startIndex)"),
-                ("LastIndexOf", "int LastIndexOf(array array, System.Object value)"),
+                (
+                    "IndexOf",
+                    "int IndexOf(array array, System.Object value), int IndexOf(array array, System.Object value, int startIndex)",
+                ),
+                (
+                    "LastIndexOf",
+                    "int LastIndexOf(array array, System.Object value)",
+                ),
                 ("Resize", "void Resize([ref] T[] array, int newSize)"),
-                ("Reverse", "void Reverse(array array), void Reverse(array array, int index, int length)"),
-                ("Sort", "void Sort(array array), void Sort(array array, System.Comparison comparison)"),
-                ("TrueForAll", "bool TrueForAll(T[] array, System.Predicate match)"),
+                (
+                    "Reverse",
+                    "void Reverse(array array), void Reverse(array array, int index, int length)",
+                ),
+                (
+                    "Sort",
+                    "void Sort(array array), void Sort(array array, System.Comparison comparison)",
+                ),
+                (
+                    "TrueForAll",
+                    "bool TrueForAll(T[] array, System.Predicate match)",
+                ),
             ],
             true,
         )
@@ -495,7 +560,10 @@ impl Module for ArrayModule {
                 ("Clone", "System.Object Clone()"),
                 ("CopyTo", "void CopyTo(array array, int index)"),
                 ("Equals", "bool Equals(System.Object obj)"),
-                ("GetEnumerator", "System.Collections.IEnumerator GetEnumerator()"),
+                (
+                    "GetEnumerator",
+                    "System.Collections.IEnumerator GetEnumerator()",
+                ),
                 ("GetLength", "int GetLength(int dimension)"),
                 ("GetLowerBound", "int GetLowerBound(int dimension)"),
                 ("GetUpperBound", "int GetUpperBound(int dimension)"),

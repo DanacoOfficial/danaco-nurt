@@ -28,7 +28,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::gateway::{GatewayOptions, nurt_string};
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{DateTimeKind, PsDateTime, Value, TICKS_PER_SECOND, UNIX_EPOCH_TICKS};
+use nurt_ps_runtime::value::{DateTimeKind, PsDateTime, TICKS_PER_SECOND, UNIX_EPOCH_TICKS, Value};
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
 use crate::datefmt::{MAX_TICKS, utc_to_local};
@@ -73,10 +73,15 @@ fn gateway_run(cx: &mut dyn CallContext, program: &str) -> Result<bool, RuntimeE
 
 fn require_parent(path: &Path) -> Result<(), RuntimeError> {
     match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() && !parent.is_dir() => Err(RuntimeError::new(
-            "System.IO.DirectoryNotFoundException",
-            format!("Could not find a part of the path '{}'.", path.to_string_lossy()),
-        )),
+        Some(parent) if !parent.as_os_str().is_empty() && !parent.is_dir() => {
+            Err(RuntimeError::new(
+                "System.IO.DirectoryNotFoundException",
+                format!(
+                    "Could not find a part of the path '{}'.",
+                    path.to_string_lossy()
+                ),
+            ))
+        }
         _ => Ok(()),
     }
 }
@@ -120,20 +125,46 @@ pub(crate) fn write_file(
     result.map_err(|e| io_error(&e, &shown, false))
 }
 
-fn copy_entry(cx: &mut dyn CallContext, from: &Path, to: &Path, overwrite: bool) -> Result<(), RuntimeError> {
-    let (f, t) = (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned());
+fn copy_entry(
+    cx: &mut dyn CallContext,
+    from: &Path,
+    to: &Path,
+    overwrite: bool,
+) -> Result<(), RuntimeError> {
+    let (f, t) = (
+        from.to_string_lossy().into_owned(),
+        to.to_string_lossy().into_owned(),
+    );
     let conflict = if overwrite { "overwrite" } else { "error" };
-    let program = format!("copy {} {} on_conflict: {conflict}", nurt_string(&f), nurt_string(&t));
+    let program = format!(
+        "copy {} {} on_conflict: {conflict}",
+        nurt_string(&f),
+        nurt_string(&t)
+    );
     if gateway_run(cx, &program)? {
         return Ok(());
     }
-    fs::copy(from, to).map(|_| ()).map_err(|e| io_error(&e, &t, false))
+    fs::copy(from, to)
+        .map(|_| ())
+        .map_err(|e| io_error(&e, &t, false))
 }
 
-fn move_entry(cx: &mut dyn CallContext, from: &Path, to: &Path, overwrite: bool) -> Result<(), RuntimeError> {
-    let (f, t) = (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned());
+fn move_entry(
+    cx: &mut dyn CallContext,
+    from: &Path,
+    to: &Path,
+    overwrite: bool,
+) -> Result<(), RuntimeError> {
+    let (f, t) = (
+        from.to_string_lossy().into_owned(),
+        to.to_string_lossy().into_owned(),
+    );
     let conflict = if overwrite { "overwrite" } else { "error" };
-    let program = format!("move {} {} on_conflict: {conflict}", nurt_string(&f), nurt_string(&t));
+    let program = format!(
+        "move {} {} on_conflict: {conflict}",
+        nurt_string(&f),
+        nurt_string(&t)
+    );
     if gateway_run(cx, &program)? {
         return Ok(());
     }
@@ -172,7 +203,9 @@ fn create_directory(cx: &mut dyn CallContext, path: &Path) -> Result<(), Runtime
     if path.is_file() {
         return Err(RuntimeError::new(
             "System.IO.IOException",
-            format!("Cannot create '{shown}' because a file or directory with the same name already exists."),
+            format!(
+                "Cannot create '{shown}' because a file or directory with the same name already exists."
+            ),
         ));
     }
     let program = format!(
@@ -187,7 +220,11 @@ fn create_directory(cx: &mut dyn CallContext, path: &Path) -> Result<(), Runtime
 
 fn ticks_of(time: std::time::SystemTime) -> i64 {
     match time.duration_since(UNIX_EPOCH) {
-        Ok(d) => UNIX_EPOCH_TICKS + (d.as_secs() as i64) * TICKS_PER_SECOND + i64::from(d.subsec_nanos() / 100),
+        Ok(d) => {
+            UNIX_EPOCH_TICKS
+                + (d.as_secs() as i64) * TICKS_PER_SECOND
+                + i64::from(d.subsec_nanos() / 100)
+        }
         Err(e) => {
             let d = e.duration();
             UNIX_EPOCH_TICKS - (d.as_secs() as i64) * TICKS_PER_SECOND
@@ -215,7 +252,10 @@ fn time_value(path: &Path, which: Which, utc: bool) -> Value {
     if utc {
         Value::DateTime(PsDateTime::new(ticks, DateTimeKind::Utc))
     } else {
-        Value::DateTime(PsDateTime::new(utc_to_local(ticks).clamp(0, MAX_TICKS), DateTimeKind::Local))
+        Value::DateTime(PsDateTime::new(
+            utc_to_local(ticks).clamp(0, MAX_TICKS),
+            DateTimeKind::Local,
+        ))
     }
 }
 
@@ -240,11 +280,19 @@ fn attributes_of(path: &Path) -> i128 {
 }
 
 fn glob_match(pattern: &[char], name: &[char], fold: bool) -> bool {
-    let eq = |a: char, b: char| if fold { a.to_lowercase().eq(b.to_lowercase()) } else { a == b };
+    let eq = |a: char, b: char| {
+        if fold {
+            a.to_lowercase().eq(b.to_lowercase())
+        } else {
+            a == b
+        }
+    };
     let (mut p, mut n) = (0usize, 0usize);
     let (mut star, mut mark) = (usize::MAX, 0usize);
     while n < name.len() {
-        if p < pattern.len() && (pattern[p] == '?' || (pattern[p] != '*' && eq(pattern[p], name[n]))) {
+        if p < pattern.len()
+            && (pattern[p] == '?' || (pattern[p] != '*' && eq(pattern[p], name[n])))
+        {
             p += 1;
             n += 1;
         } else if p < pattern.len() && pattern[p] == '*' {
@@ -300,7 +348,11 @@ fn collect(
     }
     names.sort_by(|a, b| a.0.cmp(&b.0));
     for (name, path, is_dir) in names {
-        let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+        let relative = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
         if pattern_matches(pattern, &name, windows) {
             out.push(Entry {
                 path: path.clone(),
@@ -308,7 +360,10 @@ fn collect(
                 is_dir,
             });
         }
-        if recursive && is_dir && !fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+        if recursive
+            && is_dir
+            && !fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink())
+        {
             collect(&path, &relative, pattern, recursive, windows, out)?;
         }
     }
@@ -332,8 +387,12 @@ fn list_entries(
     let mut recursive = false;
     for arg in args {
         match arg {
-            Value::String(text) if enum_arg(arg, SEARCH_OPTION).is_none() => pattern = text.to_string(),
-            Value::String(_) | Value::Enum(_) => recursive = enum_arg(arg, SEARCH_OPTION) == Some(1),
+            Value::String(text) if enum_arg(arg, SEARCH_OPTION).is_none() => {
+                pattern = text.to_string()
+            }
+            Value::String(_) | Value::Enum(_) => {
+                recursive = enum_arg(arg, SEARCH_OPTION) == Some(1)
+            }
             other => {
                 if crate::util::plain_i128(other) == Some(1) {
                     recursive = true;
@@ -358,12 +417,17 @@ fn path_text(cx: &mut dyn CallContext, value: &Value, param: &str) -> Result<Str
     }
     let text = text_arg(cx, value);
     if text.is_empty() {
-        return Err(RuntimeError::argument(format!("The value cannot be an empty string. (Parameter '{param}')")));
+        return Err(RuntimeError::argument(format!(
+            "The value cannot be an empty string. (Parameter '{param}')"
+        )));
     }
     Ok(text)
 }
 
-fn encoding_or_default(cx: &mut dyn CallContext, value: Option<&Value>) -> Result<EncData, RuntimeError> {
+fn encoding_or_default(
+    cx: &mut dyn CallContext,
+    value: Option<&Value>,
+) -> Result<EncData, RuntimeError> {
     match value {
         Some(v) if !v.is_null() => encoding_arg(cx, v),
         _ => Ok(EncData {
@@ -402,7 +466,11 @@ fn split_lines(text: &str) -> Vec<String> {
 }
 
 fn text_bytes(enc: &EncData, text: &str, include_bom: bool) -> Vec<u8> {
-    let mut bytes = if include_bom { enc.preamble() } else { Vec::new() };
+    let mut bytes = if include_bom {
+        enc.preamble()
+    } else {
+        Vec::new()
+    };
     bytes.extend(enc.encode(text));
     bytes
 }
@@ -454,13 +522,38 @@ impl Module for FileModule {
         }
         let known = matches!(
             name,
-            "exists" | "readalltext" | "readalllines" | "readallbytes" | "readlines" | "writealltext"
-                | "writealllines" | "writeallbytes" | "appendalltext" | "appendalllines" | "copy"
-                | "move" | "delete" | "create" | "open" | "openread" | "openwrite" | "opentext"
-                | "createtext" | "appendtext" | "getlastwritetime" | "getlastwritetimeutc"
-                | "getcreationtime" | "getcreationtimeutc" | "getlastaccesstime"
-                | "getlastaccesstimeutc" | "getattributes" | "setlastwritetime" | "setattributes"
-                | "getunixfilemode" | "readallbytesasync" | "readalltextasync"
+            "exists"
+                | "readalltext"
+                | "readalllines"
+                | "readallbytes"
+                | "readlines"
+                | "writealltext"
+                | "writealllines"
+                | "writeallbytes"
+                | "appendalltext"
+                | "appendalllines"
+                | "copy"
+                | "move"
+                | "delete"
+                | "create"
+                | "open"
+                | "openread"
+                | "openwrite"
+                | "opentext"
+                | "createtext"
+                | "appendtext"
+                | "getlastwritetime"
+                | "getlastwritetimeutc"
+                | "getcreationtime"
+                | "getcreationtimeutc"
+                | "getlastaccesstime"
+                | "getlastaccesstimeutc"
+                | "getattributes"
+                | "setlastwritetime"
+                | "setattributes"
+                | "getunixfilemode"
+                | "readallbytesasync"
+                | "readalltextasync"
         );
         if !known {
             return Ok(None);
@@ -479,7 +572,11 @@ impl Module for FileModule {
         }
         let text = path_text(cx, &args[0], "path")?;
         let path = crate::util::fs_path(cx, &text);
-        let full = PathBuf::from(full_path(rules, &path.to_string_lossy(), &cx.process_directory().to_string_lossy()));
+        let full = PathBuf::from(full_path(
+            rules,
+            &path.to_string_lossy(),
+            &cx.process_directory().to_string_lossy(),
+        ));
         match (name, args.len()) {
             ("readalltext" | "readalltextasync", 1 | 2) => {
                 let enc = encoding_or_default(cx, args.get(1))?;
@@ -489,7 +586,10 @@ impl Module for FileModule {
             ("readalllines" | "readlines", 1 | 2) => {
                 let enc = encoding_or_default(cx, args.get(1))?;
                 let bytes = read_file_bytes(&full)?;
-                Ok(Some(string_array(cx, &split_lines(&decode_file(&bytes, enc)))))
+                Ok(Some(string_array(
+                    cx,
+                    &split_lines(&decode_file(&bytes, enc)),
+                )))
             }
             ("readallbytes" | "readallbytesasync", 1) => {
                 let bytes = read_file_bytes(&full)?;
@@ -541,7 +641,10 @@ impl Module for FileModule {
                 if target.is_dir() {
                     return Err(RuntimeError::new(
                         "System.UnauthorizedAccessException",
-                        format!("Access to the path '{}' is denied.", target.to_string_lossy()),
+                        format!(
+                            "Access to the path '{}' is denied.",
+                            target.to_string_lossy()
+                        ),
                     ));
                 }
                 if target.exists() && !overwrite {
@@ -574,9 +677,12 @@ impl Module for FileModule {
             ("openread", 1) => Ok(Some(open_file_stream(cx, &text, 3, 1)?)),
             ("openwrite", 1) => Ok(Some(open_file_stream(cx, &text, 4, 2)?)),
             ("open", 2..=4) => {
-                let mode = enum_arg(&args[1], FILE_MODE).ok_or_else(|| crate::util::arg_range("mode"))?;
+                let mode =
+                    enum_arg(&args[1], FILE_MODE).ok_or_else(|| crate::util::arg_range("mode"))?;
                 let access = match args.get(2) {
-                    Some(a) => enum_arg(a, FILE_ACCESS).ok_or_else(|| crate::util::arg_range("access"))?,
+                    Some(a) => {
+                        enum_arg(a, FILE_ACCESS).ok_or_else(|| crate::util::arg_range("access"))?
+                    }
                     None => {
                         if mode == 6 {
                             2
@@ -591,7 +697,10 @@ impl Module for FileModule {
             ("createtext", 1) => {
                 let ty = crate::base::resolve_bt("System.IO.StreamWriter", &[])
                     .ok_or_else(|| RuntimeError::dotnet_unavailable("System.IO.StreamWriter"))?;
-                ty.entry.module.construct(&ty, &[args[0].clone()], cx).map(Some)
+                ty.entry
+                    .module
+                    .construct(&ty, &[args[0].clone()], cx)
+                    .map(Some)
             }
             ("appendtext", 1) => {
                 let ty = crate::base::resolve_bt("System.IO.StreamWriter", &[])
@@ -629,33 +738,87 @@ impl Module for FileModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("AppendAllLines", "void AppendAllLines(string path, System.Collections.Generic.IEnumerable[string] contents)"),
-                ("AppendAllText", "void AppendAllText(string path, string contents), void AppendAllText(string path, string contents, System.Text.Encoding encoding)"),
-                ("AppendText", "System.IO.StreamWriter AppendText(string path)"),
-                ("Copy", "void Copy(string sourceFileName, string destFileName), void Copy(string sourceFileName, string destFileName, bool overwrite)"),
+                (
+                    "AppendAllLines",
+                    "void AppendAllLines(string path, System.Collections.Generic.IEnumerable[string] contents)",
+                ),
+                (
+                    "AppendAllText",
+                    "void AppendAllText(string path, string contents), void AppendAllText(string path, string contents, System.Text.Encoding encoding)",
+                ),
+                (
+                    "AppendText",
+                    "System.IO.StreamWriter AppendText(string path)",
+                ),
+                (
+                    "Copy",
+                    "void Copy(string sourceFileName, string destFileName), void Copy(string sourceFileName, string destFileName, bool overwrite)",
+                ),
                 ("Create", "System.IO.FileStream Create(string path)"),
-                ("CreateText", "System.IO.StreamWriter CreateText(string path)"),
+                (
+                    "CreateText",
+                    "System.IO.StreamWriter CreateText(string path)",
+                ),
                 ("Delete", "void Delete(string path)"),
                 ("Exists", "bool Exists(string path)"),
-                ("GetAttributes", "System.IO.FileAttributes GetAttributes(string path)"),
+                (
+                    "GetAttributes",
+                    "System.IO.FileAttributes GetAttributes(string path)",
+                ),
                 ("GetCreationTime", "datetime GetCreationTime(string path)"),
-                ("GetCreationTimeUtc", "datetime GetCreationTimeUtc(string path)"),
-                ("GetLastAccessTime", "datetime GetLastAccessTime(string path)"),
-                ("GetLastAccessTimeUtc", "datetime GetLastAccessTimeUtc(string path)"),
+                (
+                    "GetCreationTimeUtc",
+                    "datetime GetCreationTimeUtc(string path)",
+                ),
+                (
+                    "GetLastAccessTime",
+                    "datetime GetLastAccessTime(string path)",
+                ),
+                (
+                    "GetLastAccessTimeUtc",
+                    "datetime GetLastAccessTimeUtc(string path)",
+                ),
                 ("GetLastWriteTime", "datetime GetLastWriteTime(string path)"),
-                ("GetLastWriteTimeUtc", "datetime GetLastWriteTimeUtc(string path)"),
-                ("Move", "void Move(string sourceFileName, string destFileName), void Move(string sourceFileName, string destFileName, bool overwrite)"),
-                ("Open", "System.IO.FileStream Open(string path, System.IO.FileMode mode), System.IO.FileStream Open(string path, System.IO.FileMode mode, System.IO.FileAccess access)"),
+                (
+                    "GetLastWriteTimeUtc",
+                    "datetime GetLastWriteTimeUtc(string path)",
+                ),
+                (
+                    "Move",
+                    "void Move(string sourceFileName, string destFileName), void Move(string sourceFileName, string destFileName, bool overwrite)",
+                ),
+                (
+                    "Open",
+                    "System.IO.FileStream Open(string path, System.IO.FileMode mode), System.IO.FileStream Open(string path, System.IO.FileMode mode, System.IO.FileAccess access)",
+                ),
                 ("OpenRead", "System.IO.FileStream OpenRead(string path)"),
                 ("OpenText", "System.IO.StreamReader OpenText(string path)"),
                 ("OpenWrite", "System.IO.FileStream OpenWrite(string path)"),
                 ("ReadAllBytes", "byte[] ReadAllBytes(string path)"),
-                ("ReadAllLines", "string[] ReadAllLines(string path), string[] ReadAllLines(string path, System.Text.Encoding encoding)"),
-                ("ReadAllText", "string ReadAllText(string path), string ReadAllText(string path, System.Text.Encoding encoding)"),
-                ("ReadLines", "System.Collections.Generic.IEnumerable[string] ReadLines(string path)"),
-                ("WriteAllBytes", "void WriteAllBytes(string path, byte[] bytes)"),
-                ("WriteAllLines", "void WriteAllLines(string path, string[] contents), void WriteAllLines(string path, string[] contents, System.Text.Encoding encoding)"),
-                ("WriteAllText", "void WriteAllText(string path, string contents), void WriteAllText(string path, string contents, System.Text.Encoding encoding)"),
+                (
+                    "ReadAllLines",
+                    "string[] ReadAllLines(string path), string[] ReadAllLines(string path, System.Text.Encoding encoding)",
+                ),
+                (
+                    "ReadAllText",
+                    "string ReadAllText(string path), string ReadAllText(string path, System.Text.Encoding encoding)",
+                ),
+                (
+                    "ReadLines",
+                    "System.Collections.Generic.IEnumerable[string] ReadLines(string path)",
+                ),
+                (
+                    "WriteAllBytes",
+                    "void WriteAllBytes(string path, byte[] bytes)",
+                ),
+                (
+                    "WriteAllLines",
+                    "void WriteAllLines(string path, string[] contents), void WriteAllLines(string path, string[] contents, System.Text.Encoding encoding)",
+                ),
+                (
+                    "WriteAllText",
+                    "void WriteAllText(string path, string contents), void WriteAllText(string path, string contents, System.Text.Encoding encoding)",
+                ),
             ],
             true,
         )
@@ -675,20 +838,33 @@ impl Module for DirectoryModule {
     ) -> MemberResult {
         let rules = Rules::of(cx);
         match (name, args.len()) {
-            ("getcurrentdirectory", 0) => {
-                Ok(Some(Value::string(cx.process_directory().to_string_lossy().into_owned())))
-            }
+            ("getcurrentdirectory", 0) => Ok(Some(Value::string(
+                cx.process_directory().to_string_lossy().into_owned(),
+            ))),
             ("setcurrentdirectory", 1) => Err(RuntimeError::new(
                 "System.NotSupportedException",
                 "Setting the current directory is not supported in Danaco Nurt; use Set-Location.",
             )),
             ("getlogicaldrives", 0) => Ok(Some(string_array(cx, &crate::sys::logical_drives(cx)))),
             (
-                "exists" | "createdirectory" | "delete" | "getfiles" | "getdirectories"
-                | "getfilesystementries" | "enumeratefiles" | "enumeratedirectories"
-                | "enumeratefilesystementries" | "getparent" | "move" | "getlastwritetime"
-                | "getlastwritetimeutc" | "getcreationtime" | "getcreationtimeutc"
-                | "getlastaccesstime" | "getlastaccesstimeutc" | "getdirectoryroot",
+                "exists"
+                | "createdirectory"
+                | "delete"
+                | "getfiles"
+                | "getdirectories"
+                | "getfilesystementries"
+                | "enumeratefiles"
+                | "enumeratedirectories"
+                | "enumeratefilesystementries"
+                | "getparent"
+                | "move"
+                | "getlastwritetime"
+                | "getlastwritetimeutc"
+                | "getcreationtime"
+                | "getcreationtimeutc"
+                | "getlastaccesstime"
+                | "getlastaccesstimeutc"
+                | "getdirectoryroot",
                 n,
             ) if n >= 1 => {
                 if name == "exists" {
@@ -731,8 +907,12 @@ impl Module for DirectoryModule {
                         remove_entry(cx, &full)?;
                         Ok(Some(Value::AutomationNull))
                     }
-                    "getfiles" | "getdirectories" | "getfilesystementries" | "enumeratefiles"
-                    | "enumeratedirectories" | "enumeratefilesystementries" => {
+                    "getfiles"
+                    | "getdirectories"
+                    | "getfilesystementries"
+                    | "enumeratefiles"
+                    | "enumeratedirectories"
+                    | "enumeratefilesystementries" => {
                         let entries = list_entries(cx, &text, &args[1..])?;
                         let want_files = name.ends_with("files") || name.ends_with("entries");
                         let want_dirs = name.ends_with("directories") || name.ends_with("entries");
@@ -772,8 +952,14 @@ impl Module for DirectoryModule {
                     "getdirectoryroot" => {
                         let root = crate::util::fs_path(cx, &text);
                         let text = root.to_string_lossy().into_owned();
-                        let len = if rules.windows { text.chars().take(3).count() } else { 1 };
-                        Ok(Some(Value::string(text.chars().take(len).collect::<String>())))
+                        let len = if rules.windows {
+                            text.chars().take(3).count()
+                        } else {
+                            1
+                        };
+                        Ok(Some(Value::string(
+                            text.chars().take(len).collect::<String>(),
+                        )))
                     }
                     "getlastwritetime" => Ok(Some(time_value(&full, Which::Written, false))),
                     "getlastwritetimeutc" => Ok(Some(time_value(&full, Which::Written, true))),
@@ -790,23 +976,56 @@ impl Module for DirectoryModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("CreateDirectory", "System.IO.DirectoryInfo CreateDirectory(string path)"),
-                ("Delete", "void Delete(string path), void Delete(string path, bool recursive)"),
-                ("EnumerateDirectories", "System.Collections.Generic.IEnumerable[string] EnumerateDirectories(string path)"),
-                ("EnumerateFiles", "System.Collections.Generic.IEnumerable[string] EnumerateFiles(string path), System.Collections.Generic.IEnumerable[string] EnumerateFiles(string path, string searchPattern, System.IO.SearchOption searchOption)"),
-                ("EnumerateFileSystemEntries", "System.Collections.Generic.IEnumerable[string] EnumerateFileSystemEntries(string path)"),
+                (
+                    "CreateDirectory",
+                    "System.IO.DirectoryInfo CreateDirectory(string path)",
+                ),
+                (
+                    "Delete",
+                    "void Delete(string path), void Delete(string path, bool recursive)",
+                ),
+                (
+                    "EnumerateDirectories",
+                    "System.Collections.Generic.IEnumerable[string] EnumerateDirectories(string path)",
+                ),
+                (
+                    "EnumerateFiles",
+                    "System.Collections.Generic.IEnumerable[string] EnumerateFiles(string path), System.Collections.Generic.IEnumerable[string] EnumerateFiles(string path, string searchPattern, System.IO.SearchOption searchOption)",
+                ),
+                (
+                    "EnumerateFileSystemEntries",
+                    "System.Collections.Generic.IEnumerable[string] EnumerateFileSystemEntries(string path)",
+                ),
                 ("Exists", "bool Exists(string path)"),
                 ("GetCreationTime", "datetime GetCreationTime(string path)"),
                 ("GetCurrentDirectory", "string GetCurrentDirectory()"),
-                ("GetDirectories", "string[] GetDirectories(string path), string[] GetDirectories(string path, string searchPattern), string[] GetDirectories(string path, string searchPattern, System.IO.SearchOption searchOption)"),
+                (
+                    "GetDirectories",
+                    "string[] GetDirectories(string path), string[] GetDirectories(string path, string searchPattern), string[] GetDirectories(string path, string searchPattern, System.IO.SearchOption searchOption)",
+                ),
                 ("GetDirectoryRoot", "string GetDirectoryRoot(string path)"),
-                ("GetFiles", "string[] GetFiles(string path), string[] GetFiles(string path, string searchPattern), string[] GetFiles(string path, string searchPattern, System.IO.SearchOption searchOption)"),
-                ("GetFileSystemEntries", "string[] GetFileSystemEntries(string path)"),
+                (
+                    "GetFiles",
+                    "string[] GetFiles(string path), string[] GetFiles(string path, string searchPattern), string[] GetFiles(string path, string searchPattern, System.IO.SearchOption searchOption)",
+                ),
+                (
+                    "GetFileSystemEntries",
+                    "string[] GetFileSystemEntries(string path)",
+                ),
                 ("GetLastWriteTime", "datetime GetLastWriteTime(string path)"),
                 ("GetLogicalDrives", "string[] GetLogicalDrives()"),
-                ("GetParent", "System.IO.DirectoryInfo GetParent(string path)"),
-                ("Move", "void Move(string sourceDirName, string destDirName)"),
-                ("SetCurrentDirectory", "void SetCurrentDirectory(string path)"),
+                (
+                    "GetParent",
+                    "System.IO.DirectoryInfo GetParent(string path)",
+                ),
+                (
+                    "Move",
+                    "void Move(string sourceDirName, string destDirName)",
+                ),
+                (
+                    "SetCurrentDirectory",
+                    "void SetCurrentDirectory(string path)",
+                ),
             ],
             true,
         )
@@ -823,11 +1042,12 @@ fn info_paths(cx: &dyn CallContext, d: &InfoData) -> (Rules, PathBuf) {
     let rules = Rules::of(cx);
     let base = cx.process_directory().to_string_lossy().into_owned();
     let full = full_path(rules, &d.original, &base);
-    let trimmed = if d.dir && full.len() > 1 && full.ends_with(['/', '\\']) && !full.ends_with(":\\") {
-        full[..full.len() - 1].to_owned()
-    } else {
-        full
-    };
+    let trimmed =
+        if d.dir && full.len() > 1 && full.ends_with(['/', '\\']) && !full.ends_with(":\\") {
+            full[..full.len() - 1].to_owned()
+        } else {
+            full
+        };
     (rules, PathBuf::from(trimmed))
 }
 
@@ -838,7 +1058,15 @@ impl Module for InfoModule {
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [one] => {
-                let text = path_text(cx, one, if ty.entry.name.ends_with("FileInfo") { "fileName" } else { "path" })?;
+                let text = path_text(
+                    cx,
+                    one,
+                    if ty.entry.name.ends_with("FileInfo") {
+                        "fileName"
+                    } else {
+                        "path"
+                    },
+                )?;
                 if ty.entry.name == "System.IO.DirectoryInfo" {
                     dir_info(&text)
                 } else {
@@ -874,7 +1102,11 @@ impl Module for InfoModule {
             )
         };
         Ok(Some(match name {
-            "name" => Value::string(if d.dir { file_name(rules, full_text.trim_end_matches(['/', '\\'])) } else { file_name(rules, &full_text) }),
+            "name" => Value::string(if d.dir {
+                file_name(rules, full_text.trim_end_matches(['/', '\\']))
+            } else {
+                file_name(rules, &full_text)
+            }),
             "fullname" => Value::string(full_text.clone()),
             "extension" => Value::string(extension(rules, &full_text)),
             "exists" => Value::Bool(if d.dir { full.is_dir() } else { full.is_file() }),
@@ -898,7 +1130,9 @@ impl Module for InfoModule {
                 Ok(m) if m.is_file() => Value::Int64(m.len() as i64),
                 _ => return Err(missing(false)),
             },
-            "isreadonly" if !d.dir => Value::Bool(fs::metadata(&full).is_ok_and(|m| m.permissions().readonly())),
+            "isreadonly" if !d.dir => {
+                Value::Bool(fs::metadata(&full).is_ok_and(|m| m.permissions().readonly()))
+            }
             "attributes" => {
                 let flags = attributes_of(&full);
                 if flags < 0 {
@@ -939,7 +1173,11 @@ impl Module for InfoModule {
             (true, "delete", 0 | 1) => {
                 let recursive = args.first().is_some_and(|v| to_bool(cx, v));
                 if !full.is_dir() {
-                    return Err(io_error(&std::io::Error::from(std::io::ErrorKind::NotFound), &full_text, true));
+                    return Err(io_error(
+                        &std::io::Error::from(std::io::ErrorKind::NotFound),
+                        &full_text,
+                        true,
+                    ));
                 }
                 if !recursive && fs::read_dir(&full).is_ok_and(|mut e| e.next().is_some()) {
                     return Err(RuntimeError::new(
@@ -966,7 +1204,11 @@ impl Module for InfoModule {
                 let target = crate::util::fs_path(cx, &target_text);
                 let overwrite = args.get(1).is_some_and(|v| to_bool(cx, v));
                 if !full.is_file() {
-                    return Err(io_error(&std::io::Error::from(std::io::ErrorKind::NotFound), &full_text, false));
+                    return Err(io_error(
+                        &std::io::Error::from(std::io::ErrorKind::NotFound),
+                        &full_text,
+                        false,
+                    ));
                 }
                 require_parent(&target)?;
                 if target.exists() && !overwrite {
@@ -983,13 +1225,20 @@ impl Module for InfoModule {
                 let target = crate::util::fs_path(cx, &target_text);
                 let overwrite = args.get(1).is_some_and(|v| to_bool(cx, v));
                 if !full.exists() {
-                    return Err(io_error(&std::io::Error::from(std::io::ErrorKind::NotFound), &full_text, d.dir));
+                    return Err(io_error(
+                        &std::io::Error::from(std::io::ErrorKind::NotFound),
+                        &full_text,
+                        d.dir,
+                    ));
                 }
                 require_parent(&target)?;
                 if target.exists() && !overwrite {
                     return Err(RuntimeError::new(
                         "System.IO.IOException",
-                        format!("Cannot create '{}' because a file or directory with the same name already exists.", target.to_string_lossy()),
+                        format!(
+                            "Cannot create '{}' because a file or directory with the same name already exists.",
+                            target.to_string_lossy()
+                        ),
                     ));
                 }
                 move_entry(cx, &full, &target, overwrite)?;
@@ -998,9 +1247,12 @@ impl Module for InfoModule {
             (false, "openread", 0) => Ok(Some(open_file_stream(cx, &full_text, 3, 1)?)),
             (false, "openwrite", 0) => Ok(Some(open_file_stream(cx, &full_text, 4, 2)?)),
             (false, "open", 1..=3) => {
-                let mode = enum_arg(&args[0], FILE_MODE).ok_or_else(|| crate::util::arg_range("mode"))?;
+                let mode =
+                    enum_arg(&args[0], FILE_MODE).ok_or_else(|| crate::util::arg_range("mode"))?;
                 let access = match args.get(1) {
-                    Some(a) => enum_arg(a, FILE_ACCESS).ok_or_else(|| crate::util::arg_range("access"))?,
+                    Some(a) => {
+                        enum_arg(a, FILE_ACCESS).ok_or_else(|| crate::util::arg_range("access"))?
+                    }
                     None => 3,
                 };
                 Ok(Some(open_file_stream(cx, &full_text, mode, access)?))
@@ -1015,15 +1267,26 @@ impl Module for InfoModule {
                 }
                 ty.entry.module.construct(&ty, &ctor_args, cx).map(Some)
             }
-            (true, "getfiles" | "getdirectories" | "getfilesysteminfos" | "enumeratefiles"
-                | "enumeratedirectories" | "enumeratefilesysteminfos", _) => {
+            (
+                true,
+                "getfiles"
+                | "getdirectories"
+                | "getfilesysteminfos"
+                | "enumeratefiles"
+                | "enumeratedirectories"
+                | "enumeratefilesysteminfos",
+                _,
+            ) => {
                 let entries = list_entries(cx, &full_text, args)?;
                 let want_files = name.ends_with("files") || name.ends_with("infos");
                 let want_dirs = name.ends_with("directories") || name.ends_with("infos");
                 let mut files = Vec::new();
                 let mut dirs = Vec::new();
                 let mut both = Vec::new();
-                for e in entries.iter().filter(|e| if e.is_dir { want_dirs } else { want_files }) {
+                for e in entries
+                    .iter()
+                    .filter(|e| if e.is_dir { want_dirs } else { want_files })
+                {
                     let text = e.path.to_string_lossy().into_owned();
                     if e.is_dir {
                         let v = dir_info(&text)?;
@@ -1048,7 +1311,9 @@ impl Module for InfoModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        obj.data::<InfoData>().map(|d| d.original.clone()).unwrap_or_default()
+        obj.data::<InfoData>()
+            .map(|d| d.original.clone())
+            .unwrap_or_default()
     }
 
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
@@ -1065,7 +1330,10 @@ impl Module for InfoModule {
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Attributes", "System.IO.FileAttributes Attributes {get;set;}"),
+                (
+                    "Attributes",
+                    "System.IO.FileAttributes Attributes {get;set;}",
+                ),
                 ("CreationTime", "datetime CreationTime {get;set;}"),
                 ("CreationTimeUtc", "datetime CreationTimeUtc {get;set;}"),
                 ("Directory", "System.IO.DirectoryInfo Directory {get;}"),
@@ -1083,16 +1351,37 @@ impl Module for InfoModule {
                 ("Parent", "System.IO.DirectoryInfo Parent {get;}"),
                 ("Root", "System.IO.DirectoryInfo Root {get;}"),
                 ("AppendText", "System.IO.StreamWriter AppendText()"),
-                ("CopyTo", "System.IO.FileInfo CopyTo(string destFileName), System.IO.FileInfo CopyTo(string destFileName, bool overwrite)"),
+                (
+                    "CopyTo",
+                    "System.IO.FileInfo CopyTo(string destFileName), System.IO.FileInfo CopyTo(string destFileName, bool overwrite)",
+                ),
                 ("Create", "System.IO.FileStream Create()"),
-                ("CreateSubdirectory", "System.IO.DirectoryInfo CreateSubdirectory(string path)"),
+                (
+                    "CreateSubdirectory",
+                    "System.IO.DirectoryInfo CreateSubdirectory(string path)",
+                ),
                 ("CreateText", "System.IO.StreamWriter CreateText()"),
                 ("Delete", "void Delete(), void Delete(bool recursive)"),
-                ("EnumerateDirectories", "System.Collections.Generic.IEnumerable[System.IO.DirectoryInfo] EnumerateDirectories()"),
-                ("EnumerateFiles", "System.Collections.Generic.IEnumerable[System.IO.FileInfo] EnumerateFiles()"),
-                ("GetDirectories", "System.IO.DirectoryInfo[] GetDirectories(), System.IO.DirectoryInfo[] GetDirectories(string searchPattern)"),
-                ("GetFiles", "System.IO.FileInfo[] GetFiles(), System.IO.FileInfo[] GetFiles(string searchPattern), System.IO.FileInfo[] GetFiles(string searchPattern, System.IO.SearchOption searchOption)"),
-                ("GetFileSystemInfos", "System.IO.FileSystemInfo[] GetFileSystemInfos()"),
+                (
+                    "EnumerateDirectories",
+                    "System.Collections.Generic.IEnumerable[System.IO.DirectoryInfo] EnumerateDirectories()",
+                ),
+                (
+                    "EnumerateFiles",
+                    "System.Collections.Generic.IEnumerable[System.IO.FileInfo] EnumerateFiles()",
+                ),
+                (
+                    "GetDirectories",
+                    "System.IO.DirectoryInfo[] GetDirectories(), System.IO.DirectoryInfo[] GetDirectories(string searchPattern)",
+                ),
+                (
+                    "GetFiles",
+                    "System.IO.FileInfo[] GetFiles(), System.IO.FileInfo[] GetFiles(string searchPattern), System.IO.FileInfo[] GetFiles(string searchPattern, System.IO.SearchOption searchOption)",
+                ),
+                (
+                    "GetFileSystemInfos",
+                    "System.IO.FileSystemInfo[] GetFileSystemInfos()",
+                ),
                 ("MoveTo", "void MoveTo(string destFileName)"),
                 ("Open", "System.IO.FileStream Open(System.IO.FileMode mode)"),
                 ("OpenRead", "System.IO.FileStream OpenRead()"),
@@ -1156,7 +1445,11 @@ impl Module for DriveModule {
             return Err(crate::util::no_ctor("System.IO.DriveInfo"));
         };
         let text = text_arg(cx, name);
-        let wanted = if text.len() == 1 { format!("{text}:\\") } else { text.clone() };
+        let wanted = if text.len() == 1 {
+            format!("{text}:\\")
+        } else {
+            text.clone()
+        };
         let drives = all_drives();
         let best = drives
             .into_iter()
@@ -1166,7 +1459,9 @@ impl Module for DriveModule {
             Some(d) => drive_value(d),
             None => Err(RuntimeError::new(
                 "System.IO.DriveNotFoundException",
-                format!("Could not find the drive '{text}'. The drive might not be ready or might not be mapped."),
+                format!(
+                    "Could not find the drive '{text}'. The drive might not be ready or might not be mapped."
+                ),
             )),
         }
     }
@@ -1208,7 +1503,9 @@ impl Module for DriveModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        obj.data::<DriveData>().map(|d| d.root.clone()).unwrap_or_default()
+        obj.data::<DriveData>()
+            .map(|d| d.root.clone())
+            .unwrap_or_default()
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
@@ -1223,7 +1520,10 @@ impl Module for DriveModule {
                 ("DriveType", "System.IO.DriveType DriveType {get;}"),
                 ("IsReady", "bool IsReady {get;}"),
                 ("Name", "string Name {get;}"),
-                ("RootDirectory", "System.IO.DirectoryInfo RootDirectory {get;}"),
+                (
+                    "RootDirectory",
+                    "System.IO.DirectoryInfo RootDirectory {get;}",
+                ),
                 ("TotalFreeSpace", "long TotalFreeSpace {get;}"),
                 ("TotalSize", "long TotalSize {get;}"),
                 ("VolumeLabel", "string VolumeLabel {get;set;}"),

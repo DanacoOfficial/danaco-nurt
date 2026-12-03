@@ -131,7 +131,9 @@ impl TestContext {
         let t = self.ty(ty)?;
         match t.get_static(member, self)? {
             Some(v) => Ok(v),
-            None => Err(RuntimeError::runtime(format!("no static property {ty}::{member}"))),
+            None => Err(RuntimeError::runtime(format!(
+                "no static property {ty}::{member}"
+            ))),
         }
     }
 
@@ -145,7 +147,9 @@ impl TestContext {
         let t = self.ty(ty)?;
         match t.invoke_static(member, args, self)? {
             Some(v) => Ok(v),
-            None => Err(RuntimeError::runtime(format!("no static method {ty}::{member}"))),
+            None => Err(RuntimeError::runtime(format!(
+                "no static method {ty}::{member}"
+            ))),
         }
     }
 
@@ -244,7 +248,11 @@ impl TestContext {
 
     fn convert_named(&mut self, value: &Value, name: &str) -> Result<Value, RuntimeError> {
         let bad = |from: &Value, to: &str| {
-            RuntimeError::invalid_cast(&format!("{from:?}"), &from.type_name().unwrap_or_default(), to)
+            RuntimeError::invalid_cast(
+                &format!("{from:?}"),
+                &from.type_name().unwrap_or_default(),
+                to,
+            )
         };
         let as_text = |this: &mut TestContext| this.to_text(value);
         match name {
@@ -287,7 +295,11 @@ impl TestContext {
                     Value::String(s) => s.trim().parse::<f64>().map_err(|_| bad(value, name))?,
                     other => self.number(other).ok_or_else(|| bad(value, name))?,
                 };
-                Ok(if name == "System.Double" { Value::Double(n) } else { Value::Single(n as f32) })
+                Ok(if name == "System.Double" {
+                    Value::Double(n)
+                } else {
+                    Value::Single(n as f32)
+                })
             }
             "System.Decimal" => {
                 let text = as_text(self);
@@ -337,8 +349,9 @@ impl CallContext for TestContext {
         }
         match target.full_name() {
             "System.Int32" | "System.Int64" | "System.Int16" | "System.Byte" | "System.UInt32"
-            | "System.UInt64" | "System.UInt16" | "System.SByte" | "System.Double" | "System.Single"
-            | "System.Decimal" | "System.Boolean" | "System.Char" | "System.String" | "System.Object" => {
+            | "System.UInt64" | "System.UInt16" | "System.SByte" | "System.Double"
+            | "System.Single" | "System.Decimal" | "System.Boolean" | "System.Char"
+            | "System.String" | "System.Object" => {
                 let name = target.full_name().to_owned();
                 self.convert_named(value, &name)
             }
@@ -361,10 +374,9 @@ impl CallContext for TestContext {
         let name = target.full_name().to_owned();
         match name.as_str() {
             "System.Int32" | "System.Int64" | "System.Int16" | "System.Byte" | "System.UInt32"
-            | "System.UInt64" | "System.UInt16" | "System.SByte" | "System.Double" | "System.Single"
-            | "System.Decimal" | "System.Boolean" | "System.Char" | "System.String" | "System.Object" => {
-                self.convert_named(value, &name)
-            }
+            | "System.UInt64" | "System.UInt16" | "System.SByte" | "System.Double"
+            | "System.Single" | "System.Decimal" | "System.Boolean" | "System.Char"
+            | "System.String" | "System.Object" => self.convert_named(value, &name),
             _ => self.convert(value, &target),
         }
     }
@@ -469,7 +481,9 @@ impl CallContext for TestContext {
         _input: Option<Value>,
         _args: Vec<Value>,
     ) -> Result<Vec<Value>, RuntimeError> {
-        Err(RuntimeError::runtime("script blocks cannot be invoked in this test context"))
+        Err(RuntimeError::runtime(
+            "script blocks cannot be invoked in this test context",
+        ))
     }
 
     fn get_variable(&self, _name: &str) -> Option<Value> {
@@ -490,11 +504,18 @@ impl CallContext for TestContext {
 
     fn resolve_path(&self, path: &str) -> PathBuf {
         let p = std::path::Path::new(path);
-        if p.is_absolute() { p.to_path_buf() } else { self.dir.join(p) }
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            self.dir.join(p)
+        }
     }
 
     fn env_var(&self, name: &str) -> Option<String> {
-        self.env.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+        self.env
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
     }
 
     fn set_env_var(&mut self, name: &str, value: Option<String>) {

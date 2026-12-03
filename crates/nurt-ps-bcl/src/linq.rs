@@ -24,9 +24,11 @@ use nurt_ps_runtime::types::MemberInfo;
 use nurt_ps_runtime::value::{HashKey, Value};
 use rust_decimal::Decimal;
 
-use crate::collections::{call_bool, call_value};
 use crate::base::{BclType, MemberResult, Module, defs, make_generic, type_ref};
-use crate::util::{arg_null, arg_range, no_overload, to_f64, to_i64, to_usize, typed_array, value_list};
+use crate::collections::{call_bool, call_value};
+use crate::util::{
+    arg_null, arg_range, no_overload, to_f64, to_i64, to_usize, typed_array, value_list,
+};
 
 fn source_of(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<Value>, RuntimeError> {
     if value.is_null() {
@@ -57,7 +59,8 @@ fn call_with_index(
 }
 
 fn list_of(items: Vec<Value>) -> Result<Value, RuntimeError> {
-    let object = type_ref("System.Object").ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
+    let object = type_ref("System.Object")
+        .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
     make_generic(
         "System.Collections.Generic.List`1",
         &[object],
@@ -76,7 +79,10 @@ fn numeric_total(cx: &mut dyn CallContext, items: &[Value]) -> Result<Value, Run
         }
         return Ok(Value::Decimal(total));
     }
-    if items.iter().any(|v| matches!(v, Value::Double(_) | Value::Single(_))) {
+    if items
+        .iter()
+        .any(|v| matches!(v, Value::Double(_) | Value::Single(_)))
+    {
         let mut total = 0.0;
         for v in items {
             total += to_f64(cx, v)?;
@@ -88,16 +94,26 @@ fn numeric_total(cx: &mut dyn CallContext, items: &[Value]) -> Result<Value, Run
         total += i128::from(to_i64(cx, v)?);
     }
     if items.iter().all(|v| matches!(v, Value::Int32(_))) {
-        return i32::try_from(total)
-            .map(Value::Int32)
-            .map_err(|_| RuntimeError::new("System.OverflowException", "Arithmetic operation resulted in an overflow."));
+        return i32::try_from(total).map(Value::Int32).map_err(|_| {
+            RuntimeError::new(
+                "System.OverflowException",
+                "Arithmetic operation resulted in an overflow.",
+            )
+        });
     }
-    i64::try_from(total)
-        .map(Value::Int64)
-        .map_err(|_| RuntimeError::new("System.OverflowException", "Arithmetic operation resulted in an overflow."))
+    i64::try_from(total).map(Value::Int64).map_err(|_| {
+        RuntimeError::new(
+            "System.OverflowException",
+            "Arithmetic operation resulted in an overflow.",
+        )
+    })
 }
 
-fn keyed(cx: &mut dyn CallContext, items: &[Value], selector: Option<&Value>) -> Result<Vec<(Value, Value)>, RuntimeError> {
+fn keyed(
+    cx: &mut dyn CallContext,
+    items: &[Value],
+    selector: Option<&Value>,
+) -> Result<Vec<(Value, Value)>, RuntimeError> {
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         let key = match selector {
@@ -149,10 +165,16 @@ impl Module for EnumerableModule {
         match (name, argc) {
             ("range", 2) => {
                 let (start, count) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
-                if count < 0 || start.checked_add(count - 1).is_none_or(|e| e > i64::from(i32::MAX)) {
+                if count < 0
+                    || start
+                        .checked_add(count - 1)
+                        .is_none_or(|e| e > i64::from(i32::MAX))
+                {
                     return Err(arg_range("count"));
                 }
-                let items: Vec<Value> = (0..count).map(|i| Value::Int32((start + i) as i32)).collect();
+                let items: Vec<Value> = (0..count)
+                    .map(|i| Value::Int32((start + i) as i32))
+                    .collect();
                 return Ok(Some(typed_array(cx, "System.Int32", items)));
             }
             ("repeat", 2) => {
@@ -167,14 +189,59 @@ impl Module for EnumerableModule {
         }
         let known = matches!(
             name,
-            "where" | "select" | "selectmany" | "first" | "firstordefault" | "last" | "lastordefault"
-                | "single" | "singleordefault" | "count" | "longcount" | "any" | "all" | "toarray"
-                | "tolist" | "todictionary" | "tohashset" | "distinct" | "orderby" | "orderbydescending"
-                | "order" | "orderdescending" | "sum" | "max" | "min" | "average" | "reverse" | "skip"
-                | "take" | "skipwhile" | "takewhile" | "concat" | "union" | "intersect" | "except"
-                | "zip" | "contains" | "sequenceequal" | "elementat" | "elementatordefault"
-                | "defaultifempty" | "aggregate" | "cast" | "oftype" | "append" | "prepend" | "chunk"
-                | "skiplast" | "takelast" | "distinctby" | "maxby" | "minby" | "asenumerable"
+            "where"
+                | "select"
+                | "selectmany"
+                | "first"
+                | "firstordefault"
+                | "last"
+                | "lastordefault"
+                | "single"
+                | "singleordefault"
+                | "count"
+                | "longcount"
+                | "any"
+                | "all"
+                | "toarray"
+                | "tolist"
+                | "todictionary"
+                | "tohashset"
+                | "distinct"
+                | "orderby"
+                | "orderbydescending"
+                | "order"
+                | "orderdescending"
+                | "sum"
+                | "max"
+                | "min"
+                | "average"
+                | "reverse"
+                | "skip"
+                | "take"
+                | "skipwhile"
+                | "takewhile"
+                | "concat"
+                | "union"
+                | "intersect"
+                | "except"
+                | "zip"
+                | "contains"
+                | "sequenceequal"
+                | "elementat"
+                | "elementatordefault"
+                | "defaultifempty"
+                | "aggregate"
+                | "cast"
+                | "oftype"
+                | "append"
+                | "prepend"
+                | "chunk"
+                | "skiplast"
+                | "takelast"
+                | "distinctby"
+                | "maxby"
+                | "minby"
+                | "asenumerable"
         );
         if !known {
             return Ok(None);
@@ -207,7 +274,11 @@ impl Module for EnumerableModule {
                 }
                 Value::array(out)
             }
-            ("first" | "firstordefault" | "last" | "lastordefault" | "single" | "singleordefault", 1 | 2) => {
+            (
+                "first" | "firstordefault" | "last" | "lastordefault" | "single"
+                | "singleordefault",
+                1 | 2,
+            ) => {
                 let mut matched = Vec::new();
                 for item in &items {
                     let keep = match delegate {
@@ -222,7 +293,13 @@ impl Module for EnumerableModule {
                 let base = name.trim_end_matches("ordefault");
                 match (base, matched.len()) {
                     (_, 0) if or_default => Value::Null,
-                    (_, 0) => return Err(no_match(if delegate.is_some() { "Sequence contains no matching element" } else { "Sequence contains no elements" })),
+                    (_, 0) => {
+                        return Err(no_match(if delegate.is_some() {
+                            "Sequence contains no matching element"
+                        } else {
+                            "Sequence contains no elements"
+                        }));
+                    }
                     ("first", _) => matched[0].clone(),
                     ("last", n) => matched[n - 1].clone(),
                     (_, 1) => matched[0].clone(),
@@ -230,7 +307,11 @@ impl Module for EnumerableModule {
                 }
             }
             ("count" | "longcount", 1) => {
-                if name == "count" { Value::Int32(items.len() as i32) } else { Value::Int64(items.len() as i64) }
+                if name == "count" {
+                    Value::Int32(items.len() as i32)
+                } else {
+                    Value::Int64(items.len() as i64)
+                }
             }
             ("count" | "longcount", 2) => {
                 let mut n = 0i64;
@@ -239,7 +320,11 @@ impl Module for EnumerableModule {
                         n += 1;
                     }
                 }
-                if name == "count" { Value::Int32(n as i32) } else { Value::Int64(n) }
+                if name == "count" {
+                    Value::Int32(n as i32)
+                } else {
+                    Value::Int64(n)
+                }
             }
             ("any", 1) => Value::Bool(!items.is_empty()),
             ("any", 2) => {
@@ -261,7 +346,8 @@ impl Module for EnumerableModule {
             ("toarray" | "asenumerable" | "cast" | "oftype", 1) => Value::array(items),
             ("tolist", 1) => list_of(items)?,
             ("tohashset", 1) => {
-                let object = type_ref("System.Object").ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
+                let object = type_ref("System.Object")
+                    .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
                 let unique = distinct(items);
                 make_generic(
                     "System.Collections.Generic.HashSet`1",
@@ -270,11 +356,16 @@ impl Module for EnumerableModule {
                 )?
             }
             ("todictionary", 2 | 3) => {
-                let object = type_ref("System.Object").ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
+                let object = type_ref("System.Object")
+                    .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
                 let mut pairs = Vec::with_capacity(items.len());
                 for item in &items {
                     let key = call_value(cx, &args[1], vec![item.clone()])?;
-                    let value = if argc == 3 { call_value(cx, &args[2], vec![item.clone()])? } else { item.clone() };
+                    let value = if argc == 3 {
+                        call_value(cx, &args[2], vec![item.clone()])?
+                    } else {
+                        item.clone()
+                    };
                     pairs.push((key, value));
                 }
                 make_generic(
@@ -338,7 +429,9 @@ impl Module for EnumerableModule {
                 let mut best = mapped[0].clone();
                 for v in mapped.iter().skip(1) {
                     let order = compare(cx, v, &best);
-                    if (name == "max" && order == Ordering::Greater) || (name == "min" && order == Ordering::Less) {
+                    if (name == "max" && order == Ordering::Greater)
+                        || (name == "min" && order == Ordering::Less)
+                    {
                         best = v.clone();
                     }
                 }
@@ -352,7 +445,9 @@ impl Module for EnumerableModule {
                 let mut best = pairs[0].clone();
                 for p in pairs.iter().skip(1) {
                     let order = compare(cx, &p.0, &best.0);
-                    if (name == "maxby" && order == Ordering::Greater) || (name == "minby" && order == Ordering::Less) {
+                    if (name == "maxby" && order == Ordering::Greater)
+                        || (name == "minby" && order == Ordering::Less)
+                    {
                         best = p.clone();
                     }
                 }
@@ -496,7 +591,12 @@ impl Module for EnumerableModule {
                 if size == 0 {
                     return Err(arg_range("size"));
                 }
-                Value::array(items.chunks(size).map(|c| Value::array(c.to_vec())).collect())
+                Value::array(
+                    items
+                        .chunks(size)
+                        .map(|c| Value::array(c.to_vec()))
+                        .collect(),
+                )
             }
             _ => return Err(no_overload(name, argc)),
         };
@@ -506,50 +606,131 @@ impl Module for EnumerableModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Aggregate", "TSource Aggregate(IEnumerable source, System.Func func)"),
+                (
+                    "Aggregate",
+                    "TSource Aggregate(IEnumerable source, System.Func func)",
+                ),
                 ("All", "bool All(IEnumerable source, System.Func predicate)"),
-                ("Any", "bool Any(IEnumerable source), bool Any(IEnumerable source, System.Func predicate)"),
-                ("Append", "IEnumerable Append(IEnumerable source, TSource element)"),
+                (
+                    "Any",
+                    "bool Any(IEnumerable source), bool Any(IEnumerable source, System.Func predicate)",
+                ),
+                (
+                    "Append",
+                    "IEnumerable Append(IEnumerable source, TSource element)",
+                ),
                 ("Average", "double Average(IEnumerable source)"),
                 ("Chunk", "IEnumerable Chunk(IEnumerable source, int size)"),
-                ("Concat", "IEnumerable Concat(IEnumerable first, IEnumerable second)"),
-                ("Contains", "bool Contains(IEnumerable source, TSource value)"),
-                ("Count", "int Count(IEnumerable source), int Count(IEnumerable source, System.Func predicate)"),
-                ("DefaultIfEmpty", "IEnumerable DefaultIfEmpty(IEnumerable source)"),
+                (
+                    "Concat",
+                    "IEnumerable Concat(IEnumerable first, IEnumerable second)",
+                ),
+                (
+                    "Contains",
+                    "bool Contains(IEnumerable source, TSource value)",
+                ),
+                (
+                    "Count",
+                    "int Count(IEnumerable source), int Count(IEnumerable source, System.Func predicate)",
+                ),
+                (
+                    "DefaultIfEmpty",
+                    "IEnumerable DefaultIfEmpty(IEnumerable source)",
+                ),
                 ("Distinct", "IEnumerable Distinct(IEnumerable source)"),
-                ("ElementAt", "TSource ElementAt(IEnumerable source, int index)"),
-                ("ElementAtOrDefault", "TSource ElementAtOrDefault(IEnumerable source, int index)"),
+                (
+                    "ElementAt",
+                    "TSource ElementAt(IEnumerable source, int index)",
+                ),
+                (
+                    "ElementAtOrDefault",
+                    "TSource ElementAtOrDefault(IEnumerable source, int index)",
+                ),
                 ("Empty", "IEnumerable Empty()"),
-                ("Except", "IEnumerable Except(IEnumerable first, IEnumerable second)"),
-                ("First", "TSource First(IEnumerable source), TSource First(IEnumerable source, System.Func predicate)"),
-                ("FirstOrDefault", "TSource FirstOrDefault(IEnumerable source), TSource FirstOrDefault(IEnumerable source, System.Func predicate)"),
-                ("Intersect", "IEnumerable Intersect(IEnumerable first, IEnumerable second)"),
-                ("Last", "TSource Last(IEnumerable source), TSource Last(IEnumerable source, System.Func predicate)"),
+                (
+                    "Except",
+                    "IEnumerable Except(IEnumerable first, IEnumerable second)",
+                ),
+                (
+                    "First",
+                    "TSource First(IEnumerable source), TSource First(IEnumerable source, System.Func predicate)",
+                ),
+                (
+                    "FirstOrDefault",
+                    "TSource FirstOrDefault(IEnumerable source), TSource FirstOrDefault(IEnumerable source, System.Func predicate)",
+                ),
+                (
+                    "Intersect",
+                    "IEnumerable Intersect(IEnumerable first, IEnumerable second)",
+                ),
+                (
+                    "Last",
+                    "TSource Last(IEnumerable source), TSource Last(IEnumerable source, System.Func predicate)",
+                ),
                 ("LastOrDefault", "TSource LastOrDefault(IEnumerable source)"),
                 ("Max", "TSource Max(IEnumerable source)"),
                 ("Min", "TSource Min(IEnumerable source)"),
-                ("OrderBy", "IEnumerable OrderBy(IEnumerable source, System.Func keySelector)"),
-                ("OrderByDescending", "IEnumerable OrderByDescending(IEnumerable source, System.Func keySelector)"),
-                ("Prepend", "IEnumerable Prepend(IEnumerable source, TSource element)"),
+                (
+                    "OrderBy",
+                    "IEnumerable OrderBy(IEnumerable source, System.Func keySelector)",
+                ),
+                (
+                    "OrderByDescending",
+                    "IEnumerable OrderByDescending(IEnumerable source, System.Func keySelector)",
+                ),
+                (
+                    "Prepend",
+                    "IEnumerable Prepend(IEnumerable source, TSource element)",
+                ),
                 ("Range", "IEnumerable[int] Range(int start, int count)"),
                 ("Repeat", "IEnumerable Repeat(TResult element, int count)"),
                 ("Reverse", "IEnumerable Reverse(IEnumerable source)"),
-                ("Select", "IEnumerable Select(IEnumerable source, System.Func selector)"),
-                ("SelectMany", "IEnumerable SelectMany(IEnumerable source, System.Func selector)"),
-                ("SequenceEqual", "bool SequenceEqual(IEnumerable first, IEnumerable second)"),
+                (
+                    "Select",
+                    "IEnumerable Select(IEnumerable source, System.Func selector)",
+                ),
+                (
+                    "SelectMany",
+                    "IEnumerable SelectMany(IEnumerable source, System.Func selector)",
+                ),
+                (
+                    "SequenceEqual",
+                    "bool SequenceEqual(IEnumerable first, IEnumerable second)",
+                ),
                 ("Single", "TSource Single(IEnumerable source)"),
                 ("Skip", "IEnumerable Skip(IEnumerable source, int count)"),
-                ("SkipWhile", "IEnumerable SkipWhile(IEnumerable source, System.Func predicate)"),
-                ("Sum", "int Sum(IEnumerable source), double Sum(IEnumerable source)"),
+                (
+                    "SkipWhile",
+                    "IEnumerable SkipWhile(IEnumerable source, System.Func predicate)",
+                ),
+                (
+                    "Sum",
+                    "int Sum(IEnumerable source), double Sum(IEnumerable source)",
+                ),
                 ("Take", "IEnumerable Take(IEnumerable source, int count)"),
-                ("TakeWhile", "IEnumerable TakeWhile(IEnumerable source, System.Func predicate)"),
+                (
+                    "TakeWhile",
+                    "IEnumerable TakeWhile(IEnumerable source, System.Func predicate)",
+                ),
                 ("ToArray", "TSource[] ToArray(IEnumerable source)"),
-                ("ToDictionary", "Dictionary ToDictionary(IEnumerable source, System.Func keySelector)"),
+                (
+                    "ToDictionary",
+                    "Dictionary ToDictionary(IEnumerable source, System.Func keySelector)",
+                ),
                 ("ToHashSet", "HashSet ToHashSet(IEnumerable source)"),
                 ("ToList", "List ToList(IEnumerable source)"),
-                ("Union", "IEnumerable Union(IEnumerable first, IEnumerable second)"),
-                ("Where", "IEnumerable Where(IEnumerable source, System.Func predicate)"),
-                ("Zip", "IEnumerable Zip(IEnumerable first, IEnumerable second)"),
+                (
+                    "Union",
+                    "IEnumerable Union(IEnumerable first, IEnumerable second)",
+                ),
+                (
+                    "Where",
+                    "IEnumerable Where(IEnumerable source, System.Func predicate)",
+                ),
+                (
+                    "Zip",
+                    "IEnumerable Zip(IEnumerable first, IEnumerable second)",
+                ),
             ],
             true,
         )

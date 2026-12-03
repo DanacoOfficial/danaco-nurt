@@ -56,8 +56,14 @@ impl Module for ObjectModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Equals", "bool Equals(System.Object objA, System.Object objB)"),
-                ("ReferenceEquals", "bool ReferenceEquals(System.Object objA, System.Object objB)"),
+                (
+                    "Equals",
+                    "bool Equals(System.Object objA, System.Object objB)",
+                ),
+                (
+                    "ReferenceEquals",
+                    "bool ReferenceEquals(System.Object objA, System.Object objB)",
+                ),
             ],
             true,
         )

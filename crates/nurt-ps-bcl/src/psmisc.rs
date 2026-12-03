@@ -28,7 +28,9 @@ use nurt_ps_syntax::ParsedScript;
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
-use crate::util::{arg_null, arg_range, from_u16, no_overload, set_ref, text_arg, to_char, to_usize, u16s};
+use crate::util::{
+    arg_null, arg_range, from_u16, no_overload, set_ref, text_arg, to_char, to_usize, u16s,
+};
 
 /// State of a `SecureString`.
 pub(crate) struct SecureData {
@@ -101,7 +103,10 @@ impl Module for SecureStringModule {
         let Some(s) = obj.data::<SecureData>() else {
             return Ok(None);
         };
-        let mutating = matches!(name, "appendchar" | "clear" | "insertat" | "removeat" | "setat");
+        let mutating = matches!(
+            name,
+            "appendchar" | "clear" | "insertat" | "removeat" | "setat"
+        );
         if mutating && *s.read_only.lock() {
             return Err(read_only_error());
         }
@@ -216,7 +221,11 @@ impl Module for NetworkCredentialModule {
             [] => net_cred("", Value::string("")),
             [user, password] | [user, password, _] => {
                 let secure = state_of::<SecureData>(password).is_some();
-                let pw = if secure { password.clone() } else { Value::string(text_arg(cx, password)) };
+                let pw = if secure {
+                    password.clone()
+                } else {
+                    Value::string(text_arg(cx, password))
+                };
                 let mut value = net_cred(&text_arg(cx, user), pw)?;
                 if let Some(domain) = args.get(2) {
                     let text = text_arg(cx, domain);
@@ -264,7 +273,10 @@ impl Module for NetworkCredentialModule {
             &[
                 ("Domain", "string Domain {get;set;}"),
                 ("Password", "string Password {get;set;}"),
-                ("SecurePassword", "System.Security.SecureString SecurePassword {get;set;}"),
+                (
+                    "SecurePassword",
+                    "System.Security.SecureString SecurePassword {get;set;}",
+                ),
                 ("UserName", "string UserName {get;set;}"),
             ],
             false,
@@ -279,7 +291,10 @@ pub(crate) struct CredData {
 }
 
 fn cred_value(user: String, password: Value) -> ValueResult {
-    make("System.Management.Automation.PSCredential", CredData { user, password })
+    make(
+        "System.Management.Automation.PSCredential",
+        CredData { user, password },
+    )
 }
 
 /// `System.Management.Automation.PSCredential`.
@@ -301,7 +316,9 @@ impl Module for CredentialModule {
                 }
                 cred_value(text_arg(cx, user), password.clone())
             }
-            _ => Err(crate::util::no_ctor("System.Management.Automation.PSCredential")),
+            _ => Err(crate::util::no_ctor(
+                "System.Management.Automation.PSCredential",
+            )),
         }
     }
 
@@ -334,9 +351,7 @@ impl Module for CredentialModule {
             return Ok(None);
         };
         match (name, args.len()) {
-            ("getnetworkcredential", 0) => {
-                Ok(Some(net_cred(&c.user, c.password.clone())?))
-            }
+            ("getnetworkcredential", 0) => Ok(Some(net_cred(&c.user, c.password.clone())?)),
             _ => Ok(None),
         }
     }
@@ -346,7 +361,13 @@ impl Module for CredentialModule {
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
-        defs(&[("Empty", "System.Management.Automation.PSCredential Empty {get;}")], true)
+        defs(
+            &[(
+                "Empty",
+                "System.Management.Automation.PSCredential Empty {get;}",
+            )],
+            true,
+        )
     }
 
     fn instance_members(&self) -> Vec<MemberInfo> {
@@ -369,7 +390,10 @@ enum Item {
     Any,
     One,
     Literal(char),
-    Class { negate: bool, ranges: Vec<(char, char)> },
+    Class {
+        negate: bool,
+        ranges: Vec<(char, char)>,
+    },
 }
 
 fn compile_wildcard(pattern: &str) -> Result<Vec<Item>, RuntimeError> {
@@ -463,7 +487,9 @@ fn match_items(items: &[Item], text: &[char], ignore_case: bool) -> bool {
         let step = match items.get(p) {
             Some(Item::One) => true,
             Some(Item::Literal(c)) => same_char(*c, text[t], ignore_case),
-            Some(Item::Class { negate, ranges }) => class_hit(*negate, ranges, text[t], ignore_case),
+            Some(Item::Class { negate, ranges }) => {
+                class_hit(*negate, ranges, text[t], ignore_case)
+            }
             _ => false,
         };
         if step {
@@ -488,7 +514,11 @@ fn match_items(items: &[Item], text: &[char], ignore_case: bool) -> bool {
 }
 
 /// Whether `text` matches the PowerShell wildcard `pattern`.
-pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> Result<bool, RuntimeError> {
+pub(crate) fn wildcard_match(
+    pattern: &str,
+    text: &str,
+    ignore_case: bool,
+) -> Result<bool, RuntimeError> {
     let items = compile_wildcard(pattern)?;
     let chars: Vec<char> = text.chars().collect();
     Ok(match_items(&items, &chars, ignore_case))
@@ -533,14 +563,18 @@ impl Module for WildcardModule {
                     return Err(arg_null("pattern"));
                 }
                 let options = match args.get(1) {
-                    Some(o) => crate::util::enum_arg(o, crate::enums::WILDCARD_OPTIONS).unwrap_or(0),
+                    Some(o) => {
+                        crate::util::enum_arg(o, crate::enums::WILDCARD_OPTIONS).unwrap_or(0)
+                    }
                     None => 0,
                 };
                 let text = text_arg(cx, pattern);
                 compile_wildcard(&text)?;
                 wild_value(text, options)
             }
-            _ => Err(crate::util::no_ctor("System.Management.Automation.WildcardPattern")),
+            _ => Err(crate::util::no_ctor(
+                "System.Management.Automation.WildcardPattern",
+            )),
         }
     }
 
@@ -553,7 +587,9 @@ impl Module for WildcardModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("get", 1 | 2) => self.construct(ty, args, cx).map(Some),
-            ("escape", 1) => Ok(Some(Value::string(escape_wildcard(&text_arg(cx, &args[0]))))),
+            ("escape", 1) => Ok(Some(Value::string(escape_wildcard(&text_arg(
+                cx, &args[0],
+            ))))),
             ("unescape", 1) => {
                 let text = text_arg(cx, &args[0]);
                 let mut out = String::new();
@@ -569,9 +605,9 @@ impl Module for WildcardModule {
                 }
                 Ok(Some(Value::string(out)))
             }
-            ("containswildcardcharacters", 1) => {
-                Ok(Some(Value::Bool(contains_wildcards(&text_arg(cx, &args[0])))))
-            }
+            ("containswildcardcharacters", 1) => Ok(Some(Value::Bool(contains_wildcards(
+                &text_arg(cx, &args[0]),
+            )))),
             _ => Ok(None),
         }
     }
@@ -589,7 +625,11 @@ impl Module for WildcardModule {
         match (name, args.len()) {
             ("ismatch", 1) => {
                 let text = text_arg(cx, &args[0]);
-                Ok(Some(Value::Bool(wildcard_match(&w.pattern, &text, w.options & 4 != 0)?)))
+                Ok(Some(Value::Bool(wildcard_match(
+                    &w.pattern,
+                    &text,
+                    w.options & 4 != 0,
+                )?)))
             }
             ("towql", 0) => {
                 let converted: String = w
@@ -608,13 +648,18 @@ impl Module for WildcardModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        obj.data::<WildData>().map(|w| w.pattern.clone()).unwrap_or_default()
+        obj.data::<WildData>()
+            .map(|w| w.pattern.clone())
+            .unwrap_or_default()
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("ContainsWildcardCharacters", "bool ContainsWildcardCharacters(string pattern)"),
+                (
+                    "ContainsWildcardCharacters",
+                    "bool ContainsWildcardCharacters(string pattern)",
+                ),
                 ("Escape", "string Escape(string pattern)"),
                 (
                     "Get",
@@ -671,14 +716,29 @@ fn parse_to_values(
                 Value::Object(Arc::new(PsObject::with_properties(vec![
                     ("Kind".to_owned(), Value::string(format!("{:?}", t.kind))),
                     ("Text".to_owned(), Value::string(t.text.as_str())),
-                    ("StartLineNumber".to_owned(), Value::Int32(t.span.start.line as i32)),
-                    ("StartColumnNumber".to_owned(), Value::Int32(t.span.start.column as i32)),
-                    ("StartOffset".to_owned(), Value::Int32(t.span.start.offset as i32)),
-                    ("EndOffset".to_owned(), Value::Int32(t.span.end.offset as i32)),
+                    (
+                        "StartLineNumber".to_owned(),
+                        Value::Int32(t.span.start.line as i32),
+                    ),
+                    (
+                        "StartColumnNumber".to_owned(),
+                        Value::Int32(t.span.start.column as i32),
+                    ),
+                    (
+                        "StartOffset".to_owned(),
+                        Value::Int32(t.span.start.offset as i32),
+                    ),
+                    (
+                        "EndOffset".to_owned(),
+                        Value::Int32(t.span.end.offset as i32),
+                    ),
                 ])))
             })
             .collect();
-        set_ref(target, crate::util::typed_array(cx, "System.Object", tokens));
+        set_ref(
+            target,
+            crate::util::typed_array(cx, "System.Object", tokens),
+        );
     }
     if let Some(target) = errors_ref {
         let errors: Vec<Value> = parsed
@@ -688,17 +748,35 @@ fn parse_to_values(
                 Value::Object(Arc::new(PsObject::with_properties(vec![
                     ("Message".to_owned(), Value::string(e.message.as_str())),
                     ("ErrorId".to_owned(), Value::string(e.id.as_str())),
-                    ("IncompleteInput".to_owned(), Value::Bool(e.incomplete_input)),
-                    ("StartLineNumber".to_owned(), Value::Int32(e.span.start.line as i32)),
-                    ("StartColumnNumber".to_owned(), Value::Int32(e.span.start.column as i32)),
-                    ("StartOffset".to_owned(), Value::Int32(e.span.start.offset as i32)),
-                    ("EndOffset".to_owned(), Value::Int32(e.span.end.offset as i32)),
+                    (
+                        "IncompleteInput".to_owned(),
+                        Value::Bool(e.incomplete_input),
+                    ),
+                    (
+                        "StartLineNumber".to_owned(),
+                        Value::Int32(e.span.start.line as i32),
+                    ),
+                    (
+                        "StartColumnNumber".to_owned(),
+                        Value::Int32(e.span.start.column as i32),
+                    ),
+                    (
+                        "StartOffset".to_owned(),
+                        Value::Int32(e.span.start.offset as i32),
+                    ),
+                    (
+                        "EndOffset".to_owned(),
+                        Value::Int32(e.span.end.offset as i32),
+                    ),
                 ])))
             })
             .collect();
         set_ref(target, Value::array(errors));
     }
-    make("System.Management.Automation.Language.ScriptBlockAst", AstData { parsed })
+    make(
+        "System.Management.Automation.Language.ScriptBlockAst",
+        AstData { parsed },
+    )
 }
 
 /// `System.Management.Automation.Language.Parser`.
@@ -717,7 +795,12 @@ impl Module for ParserModule {
                 let source = text_arg(cx, &args[0]);
                 let parsed = nurt_ps_syntax::parse_input(&source);
                 let last = args.len();
-                Ok(Some(parse_to_values(cx, parsed, Some(&args[last - 2]), Some(&args[last - 1]))?))
+                Ok(Some(parse_to_values(
+                    cx,
+                    parsed,
+                    Some(&args[last - 2]),
+                    Some(&args[last - 1]),
+                )?))
             }
             ("parsefile", 3) => {
                 let path_text = text_arg(cx, &args[0]);
@@ -726,7 +809,12 @@ impl Module for ParserModule {
                 let source = crate::io::decode_file(&bytes, crate::text::EncData::UTF8);
                 let mut parsed = nurt_ps_syntax::parse_input(&source);
                 parsed.file = Some(path);
-                Ok(Some(parse_to_values(cx, parsed, Some(&args[1]), Some(&args[2]))?))
+                Ok(Some(parse_to_values(
+                    cx,
+                    parsed,
+                    Some(&args[1]),
+                    Some(&args[2]),
+                )?))
             }
             ("parseinput" | "parsefile", n) => Err(no_overload(name, n)),
             _ => Ok(None),
@@ -793,14 +881,22 @@ impl Module for AstModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        obj.data::<AstData>().map(|a| a.parsed.source.to_string()).unwrap_or_default()
+        obj.data::<AstData>()
+            .map(|a| a.parsed.source.to_string())
+            .unwrap_or_default()
     }
 
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Extent", "System.Management.Automation.Language.IScriptExtent Extent {get;}"),
-                ("Parent", "System.Management.Automation.Language.Ast Parent {get;}"),
+                (
+                    "Extent",
+                    "System.Management.Automation.Language.IScriptExtent Extent {get;}",
+                ),
+                (
+                    "Parent",
+                    "System.Management.Automation.Language.Ast Parent {get;}",
+                ),
                 ("GetScriptBlock", "scriptblock GetScriptBlock()"),
                 ("ToString", "string ToString()"),
             ],

@@ -28,10 +28,13 @@ use nurt_ps_runtime::value::{HashKey, PsHashtable, ScriptBlockRef, Value};
 use parking_lot::Mutex;
 
 use crate::base::{
-    BclObject, BclType, MemberResult, Module, ValueResult, defs, make, make_generic, state_of, type_ref,
+    BclObject, BclType, MemberResult, Module, ValueResult, defs, make, make_generic, state_of,
+    type_ref,
 };
 use crate::culture::culture_compare;
-use crate::util::{arg_null, arg_range, plain_i128, set_ref, text_arg, to_i64, to_usize, value_list};
+use crate::util::{
+    arg_null, arg_range, plain_i128, set_ref, text_arg, to_i64, to_usize, value_list,
+};
 
 /// State of a case-comparing object (`StringComparer`).
 pub(crate) struct CmpData {
@@ -40,7 +43,13 @@ pub(crate) struct CmpData {
 }
 
 fn comparer_value(ignore_case: bool, ordinal: bool) -> ValueResult {
-    make("System.StringComparer", CmpData { ignore_case, ordinal })
+    make(
+        "System.StringComparer",
+        CmpData {
+            ignore_case,
+            ordinal,
+        },
+    )
 }
 
 /// `System.StringComparer`.
@@ -73,7 +82,8 @@ impl Module for ComparerModule {
                 let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
                 let order = if c.ordinal {
                     if c.ignore_case {
-                        nurt_ps_runtime::value::fold_case(&a).cmp(&nurt_ps_runtime::value::fold_case(&b))
+                        nurt_ps_runtime::value::fold_case(&a)
+                            .cmp(&nurt_ps_runtime::value::fold_case(&b))
                     } else {
                         a.cmp(&b)
                     }
@@ -98,10 +108,14 @@ impl Module for ComparerModule {
             }
             ("gethashcode", 1) => {
                 let a = text_arg(cx, &args[0]);
-                let key = if c.ignore_case { nurt_ps_runtime::value::fold_case(&a) } else { a };
-                Ok(Some(Value::Int32(
-                    key.bytes().fold(17i32, |h, b| h.wrapping_mul(31).wrapping_add(i32::from(b))),
-                )))
+                let key = if c.ignore_case {
+                    nurt_ps_runtime::value::fold_case(&a)
+                } else {
+                    a
+                };
+                Ok(Some(Value::Int32(key.bytes().fold(17i32, |h, b| {
+                    h.wrapping_mul(31).wrapping_add(i32::from(b))
+                }))))
             }
             _ => Ok(None),
         }
@@ -122,11 +136,26 @@ impl Module for ComparerModule {
         defs(
             &[
                 ("Ordinal", "System.StringComparer Ordinal {get;}"),
-                ("OrdinalIgnoreCase", "System.StringComparer OrdinalIgnoreCase {get;}"),
-                ("InvariantCulture", "System.StringComparer InvariantCulture {get;}"),
-                ("InvariantCultureIgnoreCase", "System.StringComparer InvariantCultureIgnoreCase {get;}"),
-                ("CurrentCulture", "System.StringComparer CurrentCulture {get;}"),
-                ("CurrentCultureIgnoreCase", "System.StringComparer CurrentCultureIgnoreCase {get;}"),
+                (
+                    "OrdinalIgnoreCase",
+                    "System.StringComparer OrdinalIgnoreCase {get;}",
+                ),
+                (
+                    "InvariantCulture",
+                    "System.StringComparer InvariantCulture {get;}",
+                ),
+                (
+                    "InvariantCultureIgnoreCase",
+                    "System.StringComparer InvariantCultureIgnoreCase {get;}",
+                ),
+                (
+                    "CurrentCulture",
+                    "System.StringComparer CurrentCulture {get;}",
+                ),
+                (
+                    "CurrentCultureIgnoreCase",
+                    "System.StringComparer CurrentCultureIgnoreCase {get;}",
+                ),
             ],
             true,
         )
@@ -181,7 +210,12 @@ pub(crate) struct CollData {
     non_generic: bool,
 }
 
-fn conv(cx: &mut dyn CallContext, ty: &BclType, index: usize, value: &Value) -> Result<Value, RuntimeError> {
+fn conv(
+    cx: &mut dyn CallContext,
+    ty: &BclType,
+    index: usize,
+    value: &Value,
+) -> Result<Value, RuntimeError> {
     match ty.args.get(index) {
         Some(target) if target.full_name() != "System.Object" => cx.convert(value, target),
         _ => Ok(value.clone()),
@@ -195,7 +229,11 @@ fn cmp_values(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     cx.compare(a, b, true).unwrap_or(Ordering::Equal)
 }
 
-fn block_result(cx: &mut dyn CallContext, block: &ScriptBlockRef, args: Vec<Value>) -> Result<Value, RuntimeError> {
+fn block_result(
+    cx: &mut dyn CallContext,
+    block: &ScriptBlockRef,
+    args: Vec<Value>,
+) -> Result<Value, RuntimeError> {
     let input = args.first().cloned();
     let results = cx.invoke_script_block(block, None, input, args)?;
     Ok(match results.len() {
@@ -206,21 +244,33 @@ fn block_result(cx: &mut dyn CallContext, block: &ScriptBlockRef, args: Vec<Valu
 }
 
 /// Calls a delegate argument (a script block) as a predicate.
-pub(crate) fn call_bool(cx: &mut dyn CallContext, delegate: &Value, args: Vec<Value>) -> Result<bool, RuntimeError> {
+pub(crate) fn call_bool(
+    cx: &mut dyn CallContext,
+    delegate: &Value,
+    args: Vec<Value>,
+) -> Result<bool, RuntimeError> {
     match delegate {
         Value::ScriptBlock(block) => {
             let result = block_result(cx, block, args)?;
             Ok(cx.to_bool(&result))
         }
-        _ => Err(RuntimeError::argument("Argument must be a delegate or script block.")),
+        _ => Err(RuntimeError::argument(
+            "Argument must be a delegate or script block.",
+        )),
     }
 }
 
 /// Calls a delegate argument (a script block) and returns its result.
-pub(crate) fn call_value(cx: &mut dyn CallContext, delegate: &Value, args: Vec<Value>) -> Result<Value, RuntimeError> {
+pub(crate) fn call_value(
+    cx: &mut dyn CallContext,
+    delegate: &Value,
+    args: Vec<Value>,
+) -> Result<Value, RuntimeError> {
     match delegate {
         Value::ScriptBlock(block) => block_result(cx, block, args),
-        _ => Err(RuntimeError::argument("Argument must be a delegate or script block.")),
+        _ => Err(RuntimeError::argument(
+            "Argument must be a delegate or script block.",
+        )),
     }
 }
 
@@ -228,11 +278,7 @@ fn hash_of(value: &Value, case_sensitive: bool) -> HashKey {
     HashKey::from_value(value, case_sensitive)
 }
 
-fn new_coll(
-    ty: &BclType,
-    store: Store,
-    case_sensitive: bool,
-) -> ValueResult {
+fn new_coll(ty: &BclType, store: Store, case_sensitive: bool) -> ValueResult {
     let non_generic = !ty.entry.name.contains('`');
     let data = CollData {
         store: Mutex::new(store),
@@ -266,7 +312,10 @@ fn sorted_insert(
 fn key_not_found(cx: &mut dyn CallContext, key: &Value) -> RuntimeError {
     RuntimeError::new(
         "System.Collections.Generic.KeyNotFoundException",
-        format!("The given key '{}' was not present in the dictionary.", cx.to_text(key)),
+        format!(
+            "The given key '{}' was not present in the dictionary.",
+            cx.to_text(key)
+        ),
     )
 }
 
@@ -280,7 +329,10 @@ fn object_type() -> Result<TypeRef, RuntimeError> {
 
 fn kvp_value(non_generic: bool, key: Value, value: Value) -> ValueResult {
     if non_generic {
-        return make("System.Collections.DictionaryEntry", PairData { key, value });
+        return make(
+            "System.Collections.DictionaryEntry",
+            PairData { key, value },
+        );
     }
     let object = object_type()?;
     make_generic(
@@ -350,7 +402,11 @@ fn entries_of(coll: &CollData) -> Vec<(Value, Value)> {
 pub(crate) struct CollectionModule;
 
 impl CollectionModule {
-    fn items_for(cx: &mut dyn CallContext, ty: &BclType, source: &Value) -> Result<Vec<Value>, RuntimeError> {
+    fn items_for(
+        cx: &mut dyn CallContext,
+        ty: &BclType,
+        source: &Value,
+    ) -> Result<Vec<Value>, RuntimeError> {
         let raw = value_list(cx, source);
         let mut out = Vec::with_capacity(raw.len());
         for item in &raw {
@@ -530,7 +586,12 @@ impl Module for CollectionModule {
         }
     }
 
-    fn obj_index_get(&self, obj: &BclObject, index: &Value, cx: &mut dyn CallContext) -> MemberResult {
+    fn obj_index_get(
+        &self,
+        obj: &BclObject,
+        index: &Value,
+        cx: &mut dyn CallContext,
+    ) -> MemberResult {
         let Some(c) = obj.data::<CollData>() else {
             return Ok(None);
         };
@@ -539,7 +600,11 @@ impl Module for CollectionModule {
         match kind {
             Kind::Dict | Kind::Sorted => {
                 let key = conv(cx, ty, 0, index)?;
-                let found = with_map(c, |m| m.get(&hash_of(&key, c.case_sensitive)).map(|(_, v)| v.clone())).flatten();
+                let found = with_map(c, |m| {
+                    m.get(&hash_of(&key, c.case_sensitive))
+                        .map(|(_, v)| v.clone())
+                })
+                .flatten();
                 match found {
                     Some(v) => Ok(Some(v)),
                     None if c.non_generic => Ok(Some(Value::Null)),
@@ -549,7 +614,10 @@ impl Module for CollectionModule {
             Kind::Set => Ok(None),
             _ => {
                 let i = to_i64(cx, index)?;
-                let found = with_items(c, |items| usize::try_from(i).ok().and_then(|i| items.get(i).cloned())).flatten();
+                let found = with_items(c, |items| {
+                    usize::try_from(i).ok().and_then(|i| items.get(i).cloned())
+                })
+                .flatten();
                 match found {
                     Some(v) => Ok(Some(v)),
                     None => Err(range_error()),
@@ -618,8 +686,14 @@ impl Module for CollectionModule {
             &[
                 ("Count", "int Count {get;}"),
                 ("Item", "System.Object Item(int index) {get;set;}"),
-                ("Add", "void Add(System.Object item), void Add(System.Object key, System.Object value)"),
-                ("AddRange", "void AddRange(System.Collections.ICollection c)"),
+                (
+                    "Add",
+                    "void Add(System.Object item), void Add(System.Object key, System.Object value)",
+                ),
+                (
+                    "AddRange",
+                    "void AddRange(System.Collections.ICollection c)",
+                ),
                 ("Clear", "void Clear()"),
                 ("Contains", "bool Contains(System.Object item)"),
                 ("ContainsKey", "bool ContainsKey(System.Object key)"),
@@ -629,14 +703,26 @@ impl Module for CollectionModule {
                 ("Enqueue", "void Enqueue(System.Object item)"),
                 ("Exists", "bool Exists(System.Predicate match)"),
                 ("Find", "System.Object Find(System.Predicate match)"),
-                ("FindAll", "System.Collections.Generic.List[T] FindAll(System.Predicate match)"),
+                (
+                    "FindAll",
+                    "System.Collections.Generic.List[T] FindAll(System.Predicate match)",
+                ),
                 ("FindIndex", "int FindIndex(System.Predicate match)"),
                 ("ForEach", "void ForEach(System.Action action)"),
-                ("GetEnumerator", "System.Collections.IEnumerator GetEnumerator()"),
-                ("GetRange", "System.Collections.Generic.List[T] GetRange(int index, int count)"),
+                (
+                    "GetEnumerator",
+                    "System.Collections.IEnumerator GetEnumerator()",
+                ),
+                (
+                    "GetRange",
+                    "System.Collections.Generic.List[T] GetRange(int index, int count)",
+                ),
                 ("IndexOf", "int IndexOf(System.Object item)"),
                 ("Insert", "void Insert(int index, System.Object item)"),
-                ("InsertRange", "void InsertRange(int index, System.Collections.ICollection c)"),
+                (
+                    "InsertRange",
+                    "void InsertRange(int index, System.Collections.ICollection c)",
+                ),
                 ("LastIndexOf", "int LastIndexOf(System.Object item)"),
                 ("Peek", "System.Object Peek()"),
                 ("Pop", "System.Object Pop()"),
@@ -646,23 +732,59 @@ impl Module for CollectionModule {
                 ("RemoveAt", "void RemoveAt(int index)"),
                 ("RemoveRange", "void RemoveRange(int index, int count)"),
                 ("Reverse", "void Reverse()"),
-                ("Sort", "void Sort(), void Sort(System.Comparison comparison)"),
+                (
+                    "Sort",
+                    "void Sort(), void Sort(System.Comparison comparison)",
+                ),
                 ("ToArray", "System.Object[] ToArray()"),
                 ("TrimExcess", "void TrimExcess()"),
                 ("TrueForAll", "bool TrueForAll(System.Predicate match)"),
-                ("TryGetValue", "bool TryGetValue(System.Object key, [ref] System.Object value)"),
-                ("TryAdd", "bool TryAdd(System.Object key, System.Object value)"),
+                (
+                    "TryGetValue",
+                    "bool TryGetValue(System.Object key, [ref] System.Object value)",
+                ),
+                (
+                    "TryAdd",
+                    "bool TryAdd(System.Object key, System.Object value)",
+                ),
                 ("Keys", "System.Collections.ICollection Keys {get;}"),
                 ("Values", "System.Collections.ICollection Values {get;}"),
-                ("UnionWith", "void UnionWith(System.Collections.IEnumerable other)"),
-                ("IntersectWith", "void IntersectWith(System.Collections.IEnumerable other)"),
-                ("ExceptWith", "void ExceptWith(System.Collections.IEnumerable other)"),
-                ("IsSubsetOf", "bool IsSubsetOf(System.Collections.IEnumerable other)"),
-                ("IsSupersetOf", "bool IsSupersetOf(System.Collections.IEnumerable other)"),
-                ("SetEquals", "bool SetEquals(System.Collections.IEnumerable other)"),
-                ("Overlaps", "bool Overlaps(System.Collections.IEnumerable other)"),
-                ("AddFirst", "System.Collections.Generic.LinkedListNode[T] AddFirst(T value)"),
-                ("AddLast", "System.Collections.Generic.LinkedListNode[T] AddLast(T value)"),
+                (
+                    "UnionWith",
+                    "void UnionWith(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "IntersectWith",
+                    "void IntersectWith(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "ExceptWith",
+                    "void ExceptWith(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "IsSubsetOf",
+                    "bool IsSubsetOf(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "IsSupersetOf",
+                    "bool IsSupersetOf(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "SetEquals",
+                    "bool SetEquals(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "Overlaps",
+                    "bool Overlaps(System.Collections.IEnumerable other)",
+                ),
+                (
+                    "AddFirst",
+                    "System.Collections.Generic.LinkedListNode[T] AddFirst(T value)",
+                ),
+                (
+                    "AddLast",
+                    "System.Collections.Generic.LinkedListNode[T] AddLast(T value)",
+                ),
                 ("RemoveFirst", "void RemoveFirst()"),
                 ("RemoveLast", "void RemoveLast()"),
             ],
@@ -676,7 +798,10 @@ fn node_value(value: Value) -> ValueResult {
     make_generic(
         "System.Collections.Generic.LinkedListNode`1",
         &[object],
-        PairData { key: Value::Null, value },
+        PairData {
+            key: Value::Null,
+            value,
+        },
     )
 }
 
@@ -769,7 +894,11 @@ fn list_call(
                 items.len() - 1
             })
             .unwrap_or(0);
-            Ok(Some(if arraylist { Value::Int32(n as i32) } else { Value::AutomationNull }))
+            Ok(Some(if arraylist {
+                Value::Int32(n as i32)
+            } else {
+                Value::AutomationNull
+            }))
         }
         ("addrange", 1) => {
             let items = CollectionModule::items_for(cx, ty, &args[0])?;
@@ -788,7 +917,11 @@ fn list_call(
                 }
             })
             .unwrap_or(false);
-            if ok { Ok(Some(Value::AutomationNull)) } else { Err(range_error()) }
+            if ok {
+                Ok(Some(Value::AutomationNull))
+            } else {
+                Err(range_error())
+            }
         }
         ("insertrange", 2) => {
             let i = to_usize(cx, &args[0], "index")?;
@@ -802,16 +935,28 @@ fn list_call(
                 }
             })
             .unwrap_or(false);
-            if ok { Ok(Some(Value::AutomationNull)) } else { Err(range_error()) }
+            if ok {
+                Ok(Some(Value::AutomationNull))
+            } else {
+                Err(range_error())
+            }
         }
         ("remove", 1) => {
             let items = snapshot(c);
             match find_index(cx, &items, &args[0]) {
                 Some(i) => {
                     with_items(c, |v| v.remove(i));
-                    Ok(Some(if arraylist { Value::AutomationNull } else { Value::Bool(true) }))
+                    Ok(Some(if arraylist {
+                        Value::AutomationNull
+                    } else {
+                        Value::Bool(true)
+                    }))
                 }
-                None => Ok(Some(if arraylist { Value::AutomationNull } else { Value::Bool(false) })),
+                None => Ok(Some(if arraylist {
+                    Value::AutomationNull
+                } else {
+                    Value::Bool(false)
+                })),
             }
         }
         ("removeat", 1) => {
@@ -825,10 +970,17 @@ fn list_call(
                 }
             })
             .unwrap_or(false);
-            if ok { Ok(Some(Value::AutomationNull)) } else { Err(range_error()) }
+            if ok {
+                Ok(Some(Value::AutomationNull))
+            } else {
+                Err(range_error())
+            }
         }
         ("removerange", 2) => {
-            let (i, n) = (to_usize(cx, &args[0], "index")?, to_usize(cx, &args[1], "count")?);
+            let (i, n) = (
+                to_usize(cx, &args[0], "index")?,
+                to_usize(cx, &args[1], "count")?,
+            );
             let ok = with_items(c, |v| {
                 if i + n <= v.len() {
                     v.drain(i..i + n);
@@ -838,7 +990,11 @@ fn list_call(
                 }
             })
             .unwrap_or(false);
-            if ok { Ok(Some(Value::AutomationNull)) } else { Err(arg_range("count")) }
+            if ok {
+                Ok(Some(Value::AutomationNull))
+            } else {
+                Err(arg_range("count"))
+            }
         }
         ("removeall", 1) => {
             let items = snapshot(c);
@@ -860,11 +1016,17 @@ fn list_call(
         }
         ("contains", 1) => {
             let items = snapshot(c);
-            Ok(Some(Value::Bool(find_index(cx, &items, &args[0]).is_some())))
+            Ok(Some(Value::Bool(
+                find_index(cx, &items, &args[0]).is_some(),
+            )))
         }
         ("indexof", 1..=3) => {
             let items = snapshot(c);
-            let start = if args.len() >= 2 { to_usize(cx, &args[1], "index")? } else { 0 };
+            let start = if args.len() >= 2 {
+                to_usize(cx, &args[1], "index")?
+            } else {
+                0
+            };
             let found = items
                 .iter()
                 .enumerate()
@@ -891,7 +1053,10 @@ fn list_call(
         }
         ("toarray", 0) => Ok(Some(Value::array(snapshot(c)))),
         ("getrange", 2) => {
-            let (i, n) = (to_usize(cx, &args[0], "index")?, to_usize(cx, &args[1], "count")?);
+            let (i, n) = (
+                to_usize(cx, &args[0], "index")?,
+                to_usize(cx, &args[1], "count")?,
+            );
             let items = snapshot(c);
             if i + n > items.len() {
                 return Err(arg_range("count"));
@@ -902,7 +1067,11 @@ fn list_call(
             let Value::Array(target) = &args[0] else {
                 return Err(arg_null("array"));
             };
-            let start = if args.len() >= 2 { to_usize(cx, &args[1], "arrayIndex")? } else { 0 };
+            let start = if args.len() >= 2 {
+                to_usize(cx, &args[1], "arrayIndex")?
+            } else {
+                0
+            };
             let items = snapshot(c);
             let mut slots = target.items.write();
             if start + items.len() > slots.len() {
@@ -917,7 +1086,11 @@ fn list_call(
         }
         ("find" | "findlast", 1) => {
             let items = snapshot(c);
-            let ordered: Vec<Value> = if name == "findlast" { items.into_iter().rev().collect() } else { items };
+            let ordered: Vec<Value> = if name == "findlast" {
+                items.into_iter().rev().collect()
+            } else {
+                items
+            };
             for item in ordered {
                 if call_bool(cx, &args[0], vec![item.clone()])? {
                     return Ok(Some(item));
@@ -1000,7 +1173,11 @@ fn queue_call(
     args: &[Value],
     cx: &mut dyn CallContext,
 ) -> MemberResult {
-    let what = if kind == Kind::Queue { "Queue" } else { "Stack" };
+    let what = if kind == Kind::Queue {
+        "Queue"
+    } else {
+        "Stack"
+    };
     let _ = obj;
     match (name, args.len()) {
         ("enqueue", 1) | ("push", 1) => {
@@ -1023,7 +1200,11 @@ fn queue_call(
         }
         ("peek", 0) => {
             let item = with_items(c, |items| {
-                if kind == Kind::Queue { items.first().cloned() } else { items.last().cloned() }
+                if kind == Kind::Queue {
+                    items.first().cloned()
+                } else {
+                    items.last().cloned()
+                }
             })
             .flatten();
             item.map(Some).ok_or_else(|| empty_error(what))
@@ -1033,7 +1214,11 @@ fn queue_call(
                 ("trypeek", Kind::Queue) => items.first().cloned(),
                 ("trypeek", _) => items.last().cloned(),
                 (_, Kind::Queue) => {
-                    if items.is_empty() { None } else { Some(items.remove(0)) }
+                    if items.is_empty() {
+                        None
+                    } else {
+                        Some(items.remove(0))
+                    }
                 }
                 _ => items.pop(),
             })
@@ -1048,7 +1233,9 @@ fn queue_call(
         }
         ("contains", 1) => {
             let items = snapshot(c);
-            Ok(Some(Value::Bool(find_index(cx, &items, &args[0]).is_some())))
+            Ok(Some(Value::Bool(
+                find_index(cx, &items, &args[0]).is_some(),
+            )))
         }
         ("toarray", 0) => {
             let mut items = snapshot(c);
@@ -1075,7 +1262,9 @@ fn queue_call(
             }
             let mut slots = target.items.write();
             if start + items.len() > slots.len() {
-                return Err(RuntimeError::argument("Destination array is not long enough."));
+                return Err(RuntimeError::argument(
+                    "Destination array is not long enough.",
+                ));
             }
             for (i, item) in items.into_iter().enumerate() {
                 slots[start + i] = item;
@@ -1140,7 +1329,9 @@ fn linked_call(
         }
         ("contains", 1) => {
             let items = snapshot(c);
-            Ok(Some(Value::Bool(find_index(cx, &items, &args[0]).is_some())))
+            Ok(Some(Value::Bool(
+                find_index(cx, &items, &args[0]).is_some(),
+            )))
         }
         ("clear", 0) => {
             with_items(c, Vec::clear);
@@ -1169,10 +1360,11 @@ fn set_call(
 ) -> MemberResult {
     let _ = obj;
     let cs = c.case_sensitive;
-    let other_keys = |cx: &mut dyn CallContext, source: &Value| -> Result<Vec<(HashKey, Value)>, RuntimeError> {
-        let items = CollectionModule::items_for(cx, ty, source)?;
-        Ok(items.into_iter().map(|v| (hash_of(&v, cs), v)).collect())
-    };
+    let other_keys =
+        |cx: &mut dyn CallContext, source: &Value| -> Result<Vec<(HashKey, Value)>, RuntimeError> {
+            let items = CollectionModule::items_for(cx, ty, source)?;
+            Ok(items.into_iter().map(|v| (hash_of(&v, cs), v)).collect())
+        };
     match (name, args.len()) {
         ("add", 1) => {
             let v = conv(cx, ty, 0, &args[0])?;
@@ -1191,12 +1383,16 @@ fn set_call(
         ("remove", 1) => {
             let v = conv(cx, ty, 0, &args[0])?;
             let key = hash_of(&v, cs);
-            Ok(Some(Value::Bool(with_set(c, |set| set.shift_remove(&key).is_some()).unwrap_or(false))))
+            Ok(Some(Value::Bool(
+                with_set(c, |set| set.shift_remove(&key).is_some()).unwrap_or(false),
+            )))
         }
         ("contains", 1) => {
             let v = conv(cx, ty, 0, &args[0])?;
             let key = hash_of(&v, cs);
-            Ok(Some(Value::Bool(with_set(c, |set| set.contains_key(&key)).unwrap_or(false))))
+            Ok(Some(Value::Bool(
+                with_set(c, |set| set.contains_key(&key)).unwrap_or(false),
+            )))
         }
         ("clear", 0) => {
             with_set(c, IndexMap::clear);
@@ -1212,12 +1408,18 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("intersectwith", 1) => {
-            let keep: Vec<HashKey> = other_keys(cx, &args[0])?.into_iter().map(|(k, _)| k).collect();
+            let keep: Vec<HashKey> = other_keys(cx, &args[0])?
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect();
             with_set(c, |set| set.retain(|k, _| keep.contains(k)));
             Ok(Some(Value::AutomationNull))
         }
         ("exceptwith", 1) => {
-            let drop_keys: Vec<HashKey> = other_keys(cx, &args[0])?.into_iter().map(|(k, _)| k).collect();
+            let drop_keys: Vec<HashKey> = other_keys(cx, &args[0])?
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect();
             with_set(c, |set| set.retain(|k, _| !drop_keys.contains(k)));
             Ok(Some(Value::AutomationNull))
         }
@@ -1232,9 +1434,17 @@ fn set_call(
             });
             Ok(Some(Value::AutomationNull))
         }
-        ("issubsetof" | "issupersetof" | "setequals" | "overlaps" | "ispropersubsetof" | "ispropersupersetof", 1) => {
-            let other: Vec<HashKey> = other_keys(cx, &args[0])?.into_iter().map(|(k, _)| k).collect();
-            let mine: Vec<HashKey> = with_set(c, |set| set.keys().cloned().collect()).unwrap_or_default();
+        (
+            "issubsetof" | "issupersetof" | "setequals" | "overlaps" | "ispropersubsetof"
+            | "ispropersupersetof",
+            1,
+        ) => {
+            let other: Vec<HashKey> = other_keys(cx, &args[0])?
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect();
+            let mine: Vec<HashKey> =
+                with_set(c, |set| set.keys().cloned().collect()).unwrap_or_default();
             let sub = mine.iter().all(|k| other.contains(k));
             let sup = other.iter().all(|k| mine.contains(k));
             Ok(Some(Value::Bool(match name {
@@ -1247,8 +1457,10 @@ fn set_call(
             })))
         }
         ("removewhere", 1) => {
-            let items: Vec<(HashKey, Value)> =
-                with_set(c, |set| set.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+            let items: Vec<(HashKey, Value)> = with_set(c, |set| {
+                set.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+            })
+            .unwrap_or_default();
             let mut removed = 0;
             for (k, v) in items {
                 if call_bool(cx, &args[0], vec![v])? {
@@ -1259,18 +1471,26 @@ fn set_call(
             Ok(Some(Value::Int32(removed)))
         }
         ("getenumerator", 0) => {
-            let items: Vec<Value> = with_set(c, |set| set.values().cloned().collect()).unwrap_or_default();
+            let items: Vec<Value> =
+                with_set(c, |set| set.values().cloned().collect()).unwrap_or_default();
             Ok(Some(Value::array(items)))
         }
         ("copyto", 1 | 2) => {
             let Value::Array(target) = &args[0] else {
                 return Err(arg_null("array"));
             };
-            let start = if args.len() == 2 { to_usize(cx, &args[1], "arrayIndex")? } else { 0 };
-            let items: Vec<Value> = with_set(c, |set| set.values().cloned().collect()).unwrap_or_default();
+            let start = if args.len() == 2 {
+                to_usize(cx, &args[1], "arrayIndex")?
+            } else {
+                0
+            };
+            let items: Vec<Value> =
+                with_set(c, |set| set.values().cloned().collect()).unwrap_or_default();
             let mut slots = target.items.write();
             if start + items.len() > slots.len() {
-                return Err(RuntimeError::argument("Destination array is not long enough."));
+                return Err(RuntimeError::argument(
+                    "Destination array is not long enough.",
+                ));
             }
             for (i, item) in items.into_iter().enumerate() {
                 slots[start + i] = item;
@@ -1282,7 +1502,10 @@ fn set_call(
     }
 }
 
-fn with_map<R>(c: &CollData, f: impl FnOnce(&mut IndexMap<HashKey, (Value, Value)>) -> R) -> Option<R> {
+fn with_map<R>(
+    c: &CollData,
+    f: impl FnOnce(&mut IndexMap<HashKey, (Value, Value)>) -> R,
+) -> Option<R> {
     match &mut *c.store.lock() {
         Store::Map(map) => Some(f(map)),
         _ => None,
@@ -1300,7 +1523,11 @@ fn map_call(
 ) -> MemberResult {
     let _ = obj;
     let cs = c.case_sensitive;
-    let insert = |cx: &mut dyn CallContext, k: Value, v: Value, allow_replace: bool| -> Result<bool, RuntimeError> {
+    let insert = |cx: &mut dyn CallContext,
+                  k: Value,
+                  v: Value,
+                  allow_replace: bool|
+     -> Result<bool, RuntimeError> {
         if k.is_null() {
             return Err(arg_null("key"));
         }
@@ -1340,17 +1567,25 @@ fn map_call(
             let k = conv(cx, ty, 0, &args[0])?;
             let hk = hash_of(&k, cs);
             let removed = with_map(c, |m| m.shift_remove(&hk).is_some()).unwrap_or(false);
-            Ok(Some(if c.non_generic { Value::AutomationNull } else { Value::Bool(removed) }))
+            Ok(Some(if c.non_generic {
+                Value::AutomationNull
+            } else {
+                Value::Bool(removed)
+            }))
         }
         ("containskey" | "contains", 1) => {
             let k = conv(cx, ty, 0, &args[0])?;
             let hk = hash_of(&k, cs);
-            Ok(Some(Value::Bool(with_map(c, |m| m.contains_key(&hk)).unwrap_or(false))))
+            Ok(Some(Value::Bool(
+                with_map(c, |m| m.contains_key(&hk)).unwrap_or(false),
+            )))
         }
         ("containsvalue", 1) => {
             let values: Vec<Value> =
                 with_map(c, |m| m.values().map(|(_, v)| v.clone()).collect()).unwrap_or_default();
-            Ok(Some(Value::Bool(values.iter().any(|v| cx.equals(v, &args[0], true)))))
+            Ok(Some(Value::Bool(
+                values.iter().any(|v| cx.equals(v, &args[0], true)),
+            )))
         }
         ("trygetvalue", 2) => {
             let k = conv(cx, ty, 0, &args[0])?;
@@ -1379,7 +1614,9 @@ fn map_call(
             let entries = entries_of(c);
             let mut slots = target.items.write();
             if start + entries.len() > slots.len() {
-                return Err(RuntimeError::argument("Destination array is not long enough."));
+                return Err(RuntimeError::argument(
+                    "Destination array is not long enough.",
+                ));
             }
             for (i, (k, v)) in entries.into_iter().enumerate() {
                 slots[start + i] = kvp_value(c.non_generic, k, v)?;
@@ -1390,7 +1627,11 @@ fn map_call(
             let i = to_usize(cx, &args[0], "index")?;
             let entries = entries_of(c);
             match entries.get(i) {
-                Some((k, v)) => Ok(Some(if name == "getkey" { k.clone() } else { v.clone() })),
+                Some((k, v)) => Ok(Some(if name == "getkey" {
+                    k.clone()
+                } else {
+                    v.clone()
+                })),
                 None => Err(range_error()),
             }
         }
@@ -1398,13 +1639,19 @@ fn map_call(
             let k = conv(cx, ty, 0, &args[0])?;
             let hk = hash_of(&k, cs);
             Ok(Some(Value::Int32(
-                with_map(c, |m| m.get_index_of(&hk)).flatten().map_or(-1, |i| i as i32),
+                with_map(c, |m| m.get_index_of(&hk))
+                    .flatten()
+                    .map_or(-1, |i| i as i32),
             )))
         }
         ("removeat", 1) if kind == Kind::Sorted => {
             let i = to_usize(cx, &args[0], "index")?;
             let ok = with_map(c, |m| m.shift_remove_index(i).is_some()).unwrap_or(false);
-            if ok { Ok(Some(Value::AutomationNull)) } else { Err(range_error()) }
+            if ok {
+                Ok(Some(Value::AutomationNull))
+            } else {
+                Err(range_error())
+            }
         }
         ("clone", 0) => {
             let store = match &*c.store.lock() {
@@ -1493,7 +1740,13 @@ impl Module for HashtableModule {
         }
     }
 
-    fn prop(&self, _ty: &BclType, target: &Value, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
+    fn prop(
+        &self,
+        _ty: &BclType,
+        target: &Value,
+        name: &str,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         let Some(t) = self.table(target) else {
             return Ok(None);
         };
@@ -1538,7 +1791,9 @@ impl Module for HashtableModule {
             ("containskey" | "contains", 1) => Ok(Some(Value::Bool(t.contains_key(&args[0])))),
             ("containsvalue", 1) => {
                 let values: Vec<Value> = t.entries().into_iter().map(|(_, v)| v).collect();
-                Ok(Some(Value::Bool(values.iter().any(|v| cx.equals(v, &args[0], true)))))
+                Ok(Some(Value::Bool(
+                    values.iter().any(|v| cx.equals(v, &args[0], true)),
+                )))
             }
             ("clear", 0) => {
                 t.data.write().entries.clear();
@@ -1567,7 +1822,9 @@ impl Module for HashtableModule {
                 let entries = t.entries();
                 let mut slots = target_array.items.write();
                 if start + entries.len() > slots.len() {
-                    return Err(RuntimeError::argument("Destination array is not long enough."));
+                    return Err(RuntimeError::argument(
+                        "Destination array is not long enough.",
+                    ));
                 }
                 for (i, (k, v)) in entries.into_iter().enumerate() {
                     slots[start + i] = ht_pair(k, v)?;
@@ -1583,7 +1840,9 @@ impl Module for HashtableModule {
                 }
                 let hk = HashKey::from_value(&key, data.case_sensitive);
                 if data.entries.contains_key(&hk) {
-                    return Err(RuntimeError::argument("An item with the same key has already been added."));
+                    return Err(RuntimeError::argument(
+                        "An item with the same key has already been added.",
+                    ));
                 }
                 data.entries.shift_insert(i, hk, (key, args[2].clone()));
                 Ok(Some(Value::AutomationNull))
@@ -1591,7 +1850,11 @@ impl Module for HashtableModule {
             ("removeat", 1) if t.is_ordered() => {
                 let i = to_usize(cx, &args[0], "index")?;
                 let removed = t.data.write().entries.shift_remove_index(i).is_some();
-                if removed { Ok(Some(Value::AutomationNull)) } else { Err(range_error()) }
+                if removed {
+                    Ok(Some(Value::AutomationNull))
+                } else {
+                    Err(range_error())
+                }
             }
             _ => Ok(None),
         }
@@ -1619,7 +1882,10 @@ impl Module for HashtableModule {
                 ("ContainsKey", "bool ContainsKey(System.Object key)"),
                 ("ContainsValue", "bool ContainsValue(System.Object value)"),
                 ("CopyTo", "void CopyTo(array array, int arrayIndex)"),
-                ("GetEnumerator", "System.Collections.IDictionaryEnumerator GetEnumerator()"),
+                (
+                    "GetEnumerator",
+                    "System.Collections.IDictionaryEnumerator GetEnumerator()",
+                ),
                 ("Remove", "void Remove(System.Object key)"),
                 ("Equals", "bool Equals(System.Object obj)"),
                 ("GetHashCode", "int GetHashCode()"),
@@ -1671,7 +1937,12 @@ pub(crate) fn map_state(pairs: Vec<(Value, Value)>) -> CollData {
 pub(crate) struct DelegateModule;
 
 impl Module for DelegateModule {
-    fn convert_from(&self, _ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
+    fn convert_from(
+        &self,
+        _ty: &BclType,
+        value: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         match value {
             Value::ScriptBlock(_) => Ok(Some(value.clone())),
             _ => Ok(None),

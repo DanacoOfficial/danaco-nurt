@@ -15,11 +15,11 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
+use num_bigint::{BigInt, Sign};
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
 use nurt_ps_runtime::value::{Value, fold_case};
-use num_bigint::{BigInt, Sign};
 use rust_decimal::Decimal;
 
 use crate::base::{BclType, MemberResult, Module, defs};
@@ -137,7 +137,9 @@ pub(crate) fn num_of(value: &Value) -> Option<Num> {
             single: true,
         }),
         Value::Decimal(v) => Some(Num::Dec(*v)),
-        Value::SByte(_) | Value::Byte(_) => plain_i128(value).map(|n| Num::Int { value: n, bits: 8 }),
+        Value::SByte(_) | Value::Byte(_) => {
+            plain_i128(value).map(|n| Num::Int { value: n, bits: 8 })
+        }
         Value::Int16(_) | Value::UInt16(_) => {
             plain_i128(value).map(|n| Num::Int { value: n, bits: 16 })
         }
@@ -219,7 +221,10 @@ fn parse_kind(kind: NumKind, text: &str, style: &Style, c: &Culture) -> Result<V
         }
         NumKind::Decimal => {
             let parsed = parse_number(text, c, style).ok_or(Fail::Format)?;
-            parsed.to_decimal().map(Value::Decimal).ok_or(Fail::Overflow)
+            parsed
+                .to_decimal()
+                .map(Value::Decimal)
+                .ok_or(Fail::Overflow)
         }
         _ => {
             let parsed = parse_number(text, c, style).ok_or(Fail::Format)?;
@@ -231,7 +236,9 @@ fn parse_kind(kind: NumKind, text: &str, style: &Style, c: &Culture) -> Result<V
 
 fn fail_error(fail: Fail, kind: NumKind, text: &str) -> RuntimeError {
     match fail {
-        Fail::Format => format_error(&format!("The input string '{text}' was not in a correct format.")),
+        Fail::Format => format_error(&format!(
+            "The input string '{text}' was not in a correct format."
+        )),
         Fail::Overflow => overflow(&kind.full().trim_start_matches("System.").to_owned()),
     }
 }
@@ -365,8 +372,7 @@ impl Module for NumModule {
                     }
                     other => text_arg(cx, other),
                 };
-                let (style, culture) =
-                    parse_options(cx, &args[1..last], self.default_style())?;
+                let (style, culture) = parse_options(cx, &args[1..last], self.default_style())?;
                 match parse_kind(kind, &text, &style, culture) {
                     Ok(v) => {
                         set_ref(&args[last], v);
@@ -391,10 +397,18 @@ impl Module for NumModule {
             "abs" if args.len() == 1 => {
                 let value = cx.convert_to(&args[0], kind.full())?;
                 let out = match &value {
-                    Value::SByte(v) => Value::SByte(v.checked_abs().ok_or_else(|| overflow("SByte"))?),
-                    Value::Int16(v) => Value::Int16(v.checked_abs().ok_or_else(|| overflow("Int16"))?),
-                    Value::Int32(v) => Value::Int32(v.checked_abs().ok_or_else(|| overflow("Int32"))?),
-                    Value::Int64(v) => Value::Int64(v.checked_abs().ok_or_else(|| overflow("Int64"))?),
+                    Value::SByte(v) => {
+                        Value::SByte(v.checked_abs().ok_or_else(|| overflow("SByte"))?)
+                    }
+                    Value::Int16(v) => {
+                        Value::Int16(v.checked_abs().ok_or_else(|| overflow("Int16"))?)
+                    }
+                    Value::Int32(v) => {
+                        Value::Int32(v.checked_abs().ok_or_else(|| overflow("Int32"))?)
+                    }
+                    Value::Int64(v) => {
+                        Value::Int64(v.checked_abs().ok_or_else(|| overflow("Int64"))?)
+                    }
                     Value::Single(v) => Value::Single(v.abs()),
                     Value::Double(v) => Value::Double(v.abs()),
                     Value::Decimal(v) => Value::Decimal(v.abs()),
@@ -466,7 +480,9 @@ impl Module for NumModule {
         let mut fmt = String::new();
         let mut culture = current(cx);
         for (i, arg) in args.iter().enumerate() {
-            let is_text = matches!(arg, Value::String(_)) && (args.len() == 2 && i == 0 || args.len() == 1 && by_name(arg.as_str().unwrap_or("#")).is_none());
+            let is_text = matches!(arg, Value::String(_))
+                && (args.len() == 2 && i == 0
+                    || args.len() == 1 && by_name(arg.as_str().unwrap_or("#")).is_none());
             if is_text {
                 fmt = text_arg(cx, arg);
             } else {
@@ -676,7 +692,9 @@ impl Module for CharModule {
             "isnumber" => Some(char::is_numeric),
             "ispunctuation" => Some(|c| c.is_ascii_punctuation() && !"$+<=>^`|~".contains(c)),
             "issymbol" => Some(|c| "$+<=>^`|~".contains(c)),
-            "isseparator" => Some(|c| c == ' ' || c == '\u{a0}' || c == '\u{2028}' || c == '\u{2029}'),
+            "isseparator" => {
+                Some(|c| c == ' ' || c == '\u{a0}' || c == '\u{2028}' || c == '\u{2029}')
+            }
             "isascii" => Some(|c| c.is_ascii()),
             _ => None,
         };
@@ -722,7 +740,11 @@ impl Module for CharModule {
                             ch.to_lowercase().collect()
                         };
                         let units: Vec<u16> = mapped.encode_utf16().collect();
-                        Ok(Some(Value::Char(if units.len() == 1 { units[0] } else { *u })))
+                        Ok(Some(Value::Char(if units.len() == 1 {
+                            units[0]
+                        } else {
+                            *u
+                        })))
                     }
                     other => {
                         let n = to_i64(cx, other)?;
@@ -734,7 +756,11 @@ impl Module for CharModule {
                             ch.to_lowercase().collect()
                         };
                         let units: Vec<u16> = mapped.encode_utf16().collect();
-                        Ok(Some(Value::Char(if units.len() == 1 { units[0] } else { u })))
+                        Ok(Some(Value::Char(if units.len() == 1 {
+                            units[0]
+                        } else {
+                            u
+                        })))
                     }
                 }
             }
@@ -760,9 +786,7 @@ impl Module for CharModule {
             }
             ("getnumericvalue", 1 | 2) => {
                 let ch = char_of(cx, args)?;
-                let value = ch
-                    .and_then(|c| c.to_digit(10))
-                    .map_or(-1.0, f64::from);
+                let value = ch.and_then(|c| c.to_digit(10)).map_or(-1.0, f64::from);
                 Ok(Some(Value::Double(value)))
             }
             ("convertfromutf32", 1) => {
@@ -802,8 +826,14 @@ impl Module for CharModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("IsDigit", "bool IsDigit(char c), bool IsDigit(string s, int index)"),
-                ("IsLetter", "bool IsLetter(char c), bool IsLetter(string s, int index)"),
+                (
+                    "IsDigit",
+                    "bool IsDigit(char c), bool IsDigit(string s, int index)",
+                ),
+                (
+                    "IsLetter",
+                    "bool IsLetter(char c), bool IsLetter(string s, int index)",
+                ),
                 ("IsLetterOrDigit", "bool IsLetterOrDigit(char c)"),
                 ("IsUpper", "bool IsUpper(char c)"),
                 ("IsLower", "bool IsLower(char c)"),
@@ -852,7 +882,9 @@ fn big_of(cx: &mut dyn CallContext, value: &Value) -> Result<BigInt, RuntimeErro
             }
             let text = text_arg(cx, other);
             text.trim().parse::<BigInt>().map_err(|_| {
-                format_error(&format!("The input string '{text}' was not in a correct format."))
+                format_error(&format!(
+                    "The input string '{text}' was not in a correct format."
+                ))
             })
         }
     }
@@ -914,10 +946,25 @@ impl Module for BigModule {
             }
             ("abs", 1) => {
                 let b = big_of(cx, &args[0])?;
-                Ok(Some(big_value(if b.sign() == Sign::Minus { -b } else { b })))
+                Ok(Some(big_value(if b.sign() == Sign::Minus {
+                    -b
+                } else {
+                    b
+                })))
             }
             ("negate", 1) => Ok(Some(big_value(-big_of(cx, &args[0])?))),
-            ("add" | "subtract" | "multiply" | "divide" | "remainder" | "max" | "min" | "greatestcommondivisor" | "compare", 2) => {
+            (
+                "add"
+                | "subtract"
+                | "multiply"
+                | "divide"
+                | "remainder"
+                | "max"
+                | "min"
+                | "greatestcommondivisor"
+                | "compare",
+                2,
+            ) => {
                 let a = big_of(cx, &args[0])?;
                 let b = big_of(cx, &args[1])?;
                 let result = match name {
@@ -1011,7 +1058,11 @@ impl Module for BigModule {
                         let (sign, bytes) = b.to_bytes_be();
                         let mut text: String = bytes.iter().map(|v| format!("{v:02x}")).collect();
                         let trimmed = text.trim_start_matches('0').to_owned();
-                        text = if trimmed.is_empty() { "0".to_owned() } else { trimmed };
+                        text = if trimmed.is_empty() {
+                            "0".to_owned()
+                        } else {
+                            trimmed
+                        };
                         if sign == Sign::Minus {
                             text = format!("-{text}");
                         }
@@ -1031,16 +1082,28 @@ impl Module for BigModule {
         defs(
             &[
                 ("Parse", "bigint Parse(string value)"),
-                ("TryParse", "bool TryParse(string value, [ref] bigint result)"),
+                (
+                    "TryParse",
+                    "bool TryParse(string value, [ref] bigint result)",
+                ),
                 ("Pow", "bigint Pow(bigint value, int exponent)"),
                 ("Abs", "bigint Abs(bigint value)"),
                 ("Add", "bigint Add(bigint left, bigint right)"),
                 ("Subtract", "bigint Subtract(bigint left, bigint right)"),
                 ("Multiply", "bigint Multiply(bigint left, bigint right)"),
                 ("Divide", "bigint Divide(bigint dividend, bigint divisor)"),
-                ("Remainder", "bigint Remainder(bigint dividend, bigint divisor)"),
-                ("ModPow", "bigint ModPow(bigint value, bigint exponent, bigint modulus)"),
-                ("GreatestCommonDivisor", "bigint GreatestCommonDivisor(bigint left, bigint right)"),
+                (
+                    "Remainder",
+                    "bigint Remainder(bigint dividend, bigint divisor)",
+                ),
+                (
+                    "ModPow",
+                    "bigint ModPow(bigint value, bigint exponent, bigint modulus)",
+                ),
+                (
+                    "GreatestCommonDivisor",
+                    "bigint GreatestCommonDivisor(bigint left, bigint right)",
+                ),
                 ("Zero", "bigint Zero {get;}"),
                 ("One", "bigint One {get;}"),
                 ("MinusOne", "bigint MinusOne {get;}"),
@@ -1056,7 +1119,10 @@ impl Module for BigModule {
                 ("IsOne", "bool IsOne {get;}"),
                 ("IsEven", "bool IsEven {get;}"),
                 ("Sign", "int Sign {get;}"),
-                ("ToString", "string ToString(), string ToString(string format)"),
+                (
+                    "ToString",
+                    "string ToString(), string ToString(string format)",
+                ),
             ],
             false,
         )

@@ -23,7 +23,9 @@ use crate::datefmt::{
 use crate::enums::{REGEX_OPTIONS, enum_text};
 use crate::files::pattern_matches;
 use crate::numfmt::{Num, Style, format_num, group_digits, parse_number};
-use crate::path::{Rules, combine2, directory_name, extension, file_name, full_path, normalize, stem};
+use crate::path::{
+    Rules, combine2, directory_name, extension, file_name, full_path, normalize, stem,
+};
 use crate::psmisc::wildcard_match;
 use crate::regex::{escape_pattern, translate};
 use crate::string::{compare_strings, find_units, rfind_units};
@@ -126,7 +128,10 @@ fn number_parsing() {
     assert!(parse_number("", &EN_US, &integer).is_none());
     assert!(parse_number("1.5", &EN_US, &integer).is_none());
     let exp = Style::from_flags(167);
-    assert_eq!(parse_number("1e3", &EN_US, &exp).and_then(|p| p.to_f64()), Some(1000.0));
+    assert_eq!(
+        parse_number("1e3", &EN_US, &exp).and_then(|p| p.to_f64()),
+        Some(1000.0)
+    );
     assert_eq!(
         parse_number("12,5", &INVARIANT, &Style::from_flags(7 | 32)).is_none(),
         true
@@ -203,14 +208,35 @@ fn date_parsing() {
 #[test]
 fn time_spans() {
     let ts = PsTimeSpan::from_ticks(90 * 10_000_000);
-    assert_eq!(format_timespan(ts, "", &EN_US).unwrap_or_default(), "00:01:30");
-    assert_eq!(format_timespan(ts, "g", &EN_US).unwrap_or_default(), "0:01:30");
-    assert_eq!(format_timespan(ts, "hh\\:mm", &EN_US).unwrap_or_default(), "00:01");
+    assert_eq!(
+        format_timespan(ts, "", &EN_US).unwrap_or_default(),
+        "00:01:30"
+    );
+    assert_eq!(
+        format_timespan(ts, "g", &EN_US).unwrap_or_default(),
+        "0:01:30"
+    );
+    assert_eq!(
+        format_timespan(ts, "hh\\:mm", &EN_US).unwrap_or_default(),
+        "00:01"
+    );
     let negative = PsTimeSpan::from_ticks(-5 * 10_000_000);
-    assert_eq!(format_timespan(negative, "c", &EN_US).unwrap_or_default(), "-00:00:05");
-    assert_eq!(parse_timespan("1.02:03:04", &EN_US).map(|t| t.ticks).ok(), Some(((86_400 + 2 * 3600 + 3 * 60 + 4) as i64) * 10_000_000));
-    assert_eq!(parse_timespan("-00:00:05", &EN_US).map(|t| t.ticks).ok(), Some(-5 * 10_000_000));
-    assert_eq!(parse_timespan("00:00:01.5", &EN_US).map(|t| t.ticks).ok(), Some(15_000_000));
+    assert_eq!(
+        format_timespan(negative, "c", &EN_US).unwrap_or_default(),
+        "-00:00:05"
+    );
+    assert_eq!(
+        parse_timespan("1.02:03:04", &EN_US).map(|t| t.ticks).ok(),
+        Some(((86_400 + 2 * 3600 + 3 * 60 + 4) as i64) * 10_000_000)
+    );
+    assert_eq!(
+        parse_timespan("-00:00:05", &EN_US).map(|t| t.ticks).ok(),
+        Some(-5 * 10_000_000)
+    );
+    assert_eq!(
+        parse_timespan("00:00:01.5", &EN_US).map(|t| t.ticks).ok(),
+        Some(15_000_000)
+    );
     assert!(parse_timespan("25:00:00", &EN_US).is_err());
     assert!(parse_timespan("abc", &EN_US).is_err());
 }

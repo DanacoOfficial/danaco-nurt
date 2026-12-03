@@ -51,12 +51,7 @@ pub(crate) trait Module: Send + Sync {
     }
 
     /// Conversion of a value to the type before the general rules.
-    fn convert_from(
-        &self,
-        ty: &BclType,
-        value: &Value,
-        cx: &mut dyn CallContext,
-    ) -> MemberResult {
+    fn convert_from(&self, ty: &BclType, value: &Value, cx: &mut dyn CallContext) -> MemberResult {
         let _ = (ty, value, cx);
         Ok(None)
     }
@@ -411,9 +406,7 @@ impl PsType for BclType {
         name: &str,
         cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
-        self.entry
-            .module
-            .static_get(self, &name.to_lowercase(), cx)
+        self.entry.module.static_get(self, &name.to_lowercase(), cx)
     }
 
     fn set_static(
@@ -585,10 +578,7 @@ impl NetInstance for BclObject {
         name: &str,
         cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
-        self.ty
-            .entry
-            .module
-            .obj_get(self, &name.to_lowercase(), cx)
+        self.ty.entry.module.obj_get(self, &name.to_lowercase(), cx)
     }
 
     fn set_property(
