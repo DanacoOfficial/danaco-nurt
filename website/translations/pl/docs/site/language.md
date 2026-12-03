@@ -87,7 +87,30 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 
 ## Wyrażenia {#expressions}
 
-`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`.
+`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory, od wiążącego najsłabiej, to `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` oraz jednoargumentowy `-`. `~` dopasowuje wyrażenie regularne. `%` jest resztą z dzielenia ze znakiem lewego argumentu, a `**` potęgowaniem, które jest prawostronnie łączne (`2 ** 3 ** 2` oznacza `2 ** 9`) i działa na argument zanegowany tak, jak zapisano (`-2 ** 2` oznacza `(-2) ** 2`). Żaden z tych operatorów nie ma własnego węzła w drzewie składni: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`; drukarka zapisuje wywołanie.
+
+### Funkcje liczbowe {#numeric-functions}
+
+| Funkcja | Wynik |
+|---|---|
+| `mod(a, b)` | reszta z dzielenia `a / b`; `int` dla liczb całkowitych; dzielenie przez zero kończy się błędem `E_INVALID_VALUE` |
+| `pow(a, b)` | potęga; `int` dla liczb całkowitych i nieujemnego wykładnika, w pozostałych przypadkach `number`; wynik, który się nie mieści, kończy się błędem `E_INVALID_VALUE` z problemem `overflow` |
+| `quotient(a, b)` | część całkowita `a / b`, obcięta w stronę zera |
+| `bit_and(a, b)`, `bit_or(a, b)`, `bit_xor(a, b)`, `bit_not(a)` | operacje bitowe na liczbach całkowitych |
+| `shift_left(a, n)`, `shift_right(a, n)` | przesunięcie o `n` miejsc, od 0 do 63; przesunięcie w lewo, które gubi bit, jest przepełnieniem |
+| `choose(condition, then, otherwise)` | `then` dla `true`, `otherwise` dla `false` i `null`; obie wartości są obliczane przed wywołaniem |
+| `to_int(value)`, `to_int(text, base)` | liczba całkowita z tekstu cyfr, z liczby (obciętej w stronę zera) lub z `bool`; podstawa jest od 2 do 36 |
+| `to_number(value)` | liczba z tekstu lub z liczby całkowitej |
+
+Argument `null` daje `null`, z wyjątkiem `choose`.
+
+```nurt example
+let n = 17
+let remainder = @n % 5
+let power = 2 ** 10
+let kind = evaluate choose(@n % 2 == 0, "even", "odd")
+let flags = evaluate bit_and(255, 6)
+```
 
 ## Warunki {#conditions}
 

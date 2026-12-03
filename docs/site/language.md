@@ -87,7 +87,30 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 
 ## Expressions
 
-`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators are `== != < <= > >= ~ !~ in and or not + - * /`. `~` matches a regular expression. Functions include `ago(duration)`.
+`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators, from the loosest binding, are `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` and the unary `-`. `~` matches a regular expression. `%` is the remainder with the sign of the left operand and `**` is the power, which associates to the right (`2 ** 3 ** 2` is `2 ** 9`) and applies to a negated operand as written (`-2 ** 2` is `(-2) ** 2`). Neither operator has a node of its own in the syntax tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`, and the printer writes the call.
+
+### Numeric functions
+
+| Function | Result |
+|---|---|
+| `mod(a, b)` | the remainder of `a / b`; an `int` for integers; division by zero is `E_INVALID_VALUE` |
+| `pow(a, b)` | the power; an `int` for integers and a non-negative exponent, otherwise a `number`; a result that does not fit is `E_INVALID_VALUE` with the problem `overflow` |
+| `quotient(a, b)` | the integer part of `a / b`, truncated towards zero |
+| `bit_and(a, b)`, `bit_or(a, b)`, `bit_xor(a, b)`, `bit_not(a)` | bit operations on integers |
+| `shift_left(a, n)`, `shift_right(a, n)` | a shift by `n` places, from 0 to 63; a left shift that loses a bit is an overflow |
+| `choose(condition, then, otherwise)` | `then` for `true`, `otherwise` for `false` and `null`; both values are evaluated before the call |
+| `to_int(value)`, `to_int(text, base)` | an integer from a text of digits, from a number (truncated towards zero) or from a `bool`; the base is from 2 to 36 |
+| `to_number(value)` | a number from a text or an integer |
+
+A `null` argument gives `null`, except in `choose`.
+
+```nurt example
+let n = 17
+let remainder = @n % 5
+let power = 2 ** 10
+let kind = evaluate choose(@n % 2 == 0, "even", "odd")
+let flags = evaluate bit_and(255, 6)
+```
 
 ## Conditions
 
