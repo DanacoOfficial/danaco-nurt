@@ -63,11 +63,39 @@ The jobs of the shell have the same words in the session, and in a script they b
 
 `echo "x" > F` becomes `write "F" "x\n" mode: overwrite` and `>>` becomes `mode: append`. A here-document written to a file becomes `write` with a raw text.
 
-`$NAME` becomes `@NAME` when the program has a matching `let`. Inside a text the substitution is not translated: write `@name.path` as an argument instead.
+`$NAME` becomes `@NAME` when the program has a matching `let`.
 
 ```nurt
 let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
+```
+
+### Assignments, text and arithmetic
+
+`NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
+
+`$(( … ))` is an expression: `+ - * % **`, the comparisons, `&& || !`, `<< >> & | ^ ~` and `a ? b : c` are translated, and the integer division `/` is `quotient(a, b)` because `/` of Nurt gives a number. `i=$((i + 1))` is `let i = evaluate @i + 1`. Octal and hexadecimal literals, assignments inside the expression and `$1` are not translated.
+
+The parameter expansions are translated to the functions of the expression language:
+
+| Bash | Nurt |
+|---|---|
+| `${v#p}`, `${v##p}` | `strip_prefix(@v, "p")`, `strip_prefix(@v, glob("p"), true)` |
+| `${v%p}`, `${v%%p}` | `strip_suffix(@v, "p")`, `strip_suffix(@v, glob("p"), true)` |
+| `${v/a/b}`, `${v//a/b}` | `replace_first(@v, "a", "b")`, `replace_text(@v, "a", "b")` |
+| `${v:0:5}`, `${v: -3}` | `substring(@v, 0, 5)`, `substring(@v, -3)` |
+| `${#v}` | `len(@v)` |
+| `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
+| `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
+
+`${v:=x}` assigns while it reads and has no translation; write `let v = evaluate default(@v, "x")`. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
+
+```nurt example
+let base = "/home/user/app"
+let dir = "{@base}/build"
+let i = 0
+let i = @i + 1
+let name = evaluate strip_suffix("report.txt", ".txt")
 ```
 
 ## Pipes, lists and sequences

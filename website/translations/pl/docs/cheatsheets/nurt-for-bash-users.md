@@ -112,7 +112,9 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |
-| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: w tekście nie ma zmiennych; należy zapisać katalog |
+| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: zmienna BUILD nie jest zdefiniowana; należy ją wcześniej przypisać (`BUILD=/home/user/app/build`) albo zapisać katalog |
+| B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | poprawiane automatycznie: `NAME=value` w osobnym wierszu jest instrukcją `let` z nazwą małymi literami; `$DIR` staje się wtedy `@dir`, a w tekście `"{@dir}/src"` |
+| B25 | `i=$((i + 1))` | `let i = evaluate @i + 1` | poprawiane automatycznie, gdy `i` było wcześniej przypisane; `${v#p}`, `${v%p}`, `${v/a/b}`, `${v:0:5}`, `${#v}`, `${v^^}` i `${v:-x}` stają się funkcjami, zob. przewodnik bash-migration |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
