@@ -601,7 +601,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Operation => Some(&[
             "id", "time", "kind", "state", "files", "bytes", "summary", "items",
         ]),
-        RecordKind::Match => Some(&["path", "no", "column", "line", "count"]),
+        RecordKind::Match => Some(&["path", "no", "column", "text", "count"]),
         RecordKind::Response => {
             Some(&["url", "status", "bytes", "content_type", "elapsed", "body"])
         }
