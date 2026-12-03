@@ -32,6 +32,7 @@ pub mod bindings;
 pub mod dotenv;
 pub mod environment;
 pub mod errors;
+pub mod esm_scan;
 pub mod event_loop;
 pub mod loop_api;
 pub mod registry;
