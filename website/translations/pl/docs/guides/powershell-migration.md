@@ -42,6 +42,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
 
+`Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, nie ma tłumaczenia tekstowego; zapisz `processes pid: N |> renice low`. `[Environment]::Exit(N)` kończy proces konsoli, co nie jest poleceniem, i nie ma tłumaczenia; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
+
 ## Zadania i programy na terminalu {#jobs-and-programs-on-a-terminal}
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` i `Remove-Job` stają się `jobs`, `jobs id: "jN" wait: 1h` (z `-Timeout` podany czas), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` i `jobs id: "jN" |> remove`; numer z `-Id N` jest identyfikatorem `jN`. `Start-Job -FilePath P -ArgumentList A` staje się `run ["P", "A"] background: true`; blok skryptu (`Start-Job { … }`) nie ma tłumaczenia, zapisz sam program jako `run [...] background: true`. Program, który wymaga terminala (`vim`, `less`, `ssh`, `python`), jest `run`, który w sesji interaktywnej otrzymuje terminal użytkownika, a poza nią kończy się błędem `E_INTERACTIVE`; `terminal: true` i `answers:` uruchamiają go na przechwyconym terminalu. Klawisz `Ctrl-Z` sesji wstrzymuje w systemie Windows procesy programu tak, jak `SIGTSTP` w systemach Unix, a `fg` i `bg` sesji go kontynuują.
@@ -115,6 +117,18 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 ## Co jest odrzucane {#what-is-rejected}
 
 `Invoke-Expression` jest odrzucane: Nurt nie ma `eval`. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
+
+## Konfiguracja powłoki {#configuring-the-shell}
+
+Instrukcje profilu (`$PROFILE`), które konfigurują PowerShell, mają odpowiednie słowo powłoki `nurt`. W sesji albo w `init.nurt` są tłumaczone, gdy są zapisane w notacji PowerShell, a `source` pliku z rozszerzeniem `.ps1` tłumaczy profil instrukcja po instrukcji, zachowuje blok `function prompt { … }` w całości i podaje liczbę instrukcji, których nie udało się przetłumaczyć. Zob. [interactive-shell](interactive-shell.md).
+
+| PowerShell | Nurt |
+|---|---|
+| `Set-Alias ll Get-ChildItem`, `New-Alias -Name ll -Value Get-ChildItem`, `sal ll Get-ChildItem` | `alias ll = "Get-ChildItem"`; alias jest rozwijany w pierwszym słowie etapu, a wiersz jest następnie poprawiany jak każdy wiersz PowerShell |
+| `Set-PSReadLineOption -EditMode Vi`, `-EditMode Emacs`, `-EditMode Windows` | `edit_mode vi`, `edit_mode emacs`, `edit_mode emacs` |
+| `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; procedura z `-ScriptBlock` nie jest tłumaczona |
+| `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` i `` `n `` są tłumaczone, znak zachęty uruchamiający inne polecenia nie jest |
+| `pwsh -Command "LINE"` | `nurt -c "LINE"`; wiersz jest tłumaczony jak każdy wiersz PowerShell |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

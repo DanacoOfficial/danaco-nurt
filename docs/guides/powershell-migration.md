@@ -42,6 +42,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
 
+`Suspend-Process` and `Resume-Process` become `processes pid: N |> suspend` and `|> resume`. `Start-Process -Priority Idle` becomes `run [...] priority: low`: `Idle` and `BelowNormal` are `low`, `AboveNormal`, `High` and `RealTime` are `high`. The assignment `$p.PriorityClass = 'Idle'` of a process that already runs has no text translation; write `processes pid: N |> renice low`. `[Environment]::Exit(N)` ends the process of the console, which is not a command, and has no translation; `exec` replaces the process by a program. A signal has no meaning on Windows, and `signal` maps the names that have an equivalent: `int` to `CTRL_C_EVENT`, `quit` and `break` to `CTRL_BREAK_EVENT`, `term`, `hup` and `kill` to `TerminateProcess`, `stop` and `cont` to the suspension and the resumption of the threads; `signals` lists them, and any other signal fails with `E_OS_ONLY` and the fix `signals`. Limits of a process on Windows are the limits of a job object: `run` takes `max_processes`, `max_cpu` and `max_memory`, and `limits` reads them.
+
 ## Jobs and programs on a terminal
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` and `Remove-Job` become `jobs`, `jobs id: "jN" wait: 1h` (with `-Timeout`, the given time), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` and `jobs id: "jN" |> remove`; the number of `-Id N` is the identifier `jN`. `Start-Job -FilePath P -ArgumentList A` becomes `run ["P", "A"] background: true`; a script block (`Start-Job { … }`) has no translation, write the program itself with `run [...] background: true`. A program that needs a terminal (`vim`, `less`, `ssh`, `python`) is a `run`, which gets the terminal of the user in an interactive session and ends with `E_INTERACTIVE` outside one; `terminal: true` and `answers:` run it on a captured terminal. The key `Ctrl-Z` of the session suspends the processes of the program on Windows as `SIGTSTP` does on Unix, and `fg` and `bg` of the session continue it.
@@ -115,6 +117,18 @@ The native commands of the administration group replace the modules of the syste
 ## What is rejected
 
 `Invoke-Expression` is rejected: Nurt has no `eval`. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
+
+## Configuring the shell
+
+The statements of a profile (`$PROFILE`) that configure PowerShell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in PowerShell notation, and `source` of a file with the extension `.ps1` translates the profile statement by statement, keeps a `function prompt { … }` block whole and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
+
+| PowerShell | Nurt |
+|---|---|
+| `Set-Alias ll Get-ChildItem`, `New-Alias -Name ll -Value Get-ChildItem`, `sal ll Get-ChildItem` | `alias ll = "Get-ChildItem"`; the alias is expanded in the first word of a stage, and the line is then corrected as any PowerShell line |
+| `Set-PSReadLineOption -EditMode Vi`, `-EditMode Emacs`, `-EditMode Windows` | `edit_mode vi`, `edit_mode emacs`, `edit_mode emacs` |
+| `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; a handler with `-ScriptBlock` is not translated |
+| `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` and `` `n `` are translated, a prompt that runs other commands is not |
+| `pwsh -Command "LINE"` | `nurt -c "LINE"`; the line is translated as any PowerShell line |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

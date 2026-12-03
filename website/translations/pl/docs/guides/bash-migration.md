@@ -89,6 +89,33 @@ steps {
 
 Lista z jednym poleceniem zmieniającym pozostaje tym poleceniem. `cd D && make && make install` staje się blokiem `steps` z dwóch kroków `run` z `cwd: "D"`.
 
+## Procesy, sygnały i limity {#processes-signals-and-limits}
+
+Polecenia sterujące procesami są tłumaczone na polecenia Nurt, a nie na powłokę:
+
+| Bash | Nurt |
+|---|---|
+| `kill -9 4132`, `kill -KILL 4132` | `processes pid: 4132 \|> stop signal: kill` |
+| `kill -USR1 4132`, `kill -s USR1 4132`, `kill -n 10 4132` | `processes pid: 4132 \|> signal usr1` (numer jest odczytywany tak, jak robi to `kill`, według działającego systemu) |
+| `kill -l` | `signals` |
+| `killall -HUP nginx`, `pkill -USR1 nginx` | `processes name: "nginx" \|> stop signal: hangup`, `processes name: "nginx" \|> signal usr1` (`pkill` dopasowuje nazwę, a nie cały wiersz poleceń, i jest tłumaczeniem prawdopodobnym) |
+| `ulimit -n 4096`, `-u`, `-c 0`, `-t`, `-v`, `-s`, `-f` | `session max_open_files: 4096`, `max_processes:`, `core_dump: false`, `max_cpu:`, `max_memory:`, `max_stack:`, `max_file_size:` (kibibajty i sekundy są przeliczane); `ulimit -a` to `limits` |
+| `umask 022` | `session umask: "022"`; samo `umask` to `limits` |
+| `nice -n 10 CMD`, `nice -10 CMD` | `run [...] priority: 10` (tłumaczenie `CMD` z parametrem `priority`; `CMD` musi być programem) |
+| `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
+| `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
+| `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
+| `nohup CMD &` | `run [...] background: true`; nadzorca zadania jest odłączony od terminala i od sesji, więc sygnał rozłączenia nie dociera do programu |
+| `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; rekordy zawierają kody zakończenia |
+| `exec CMD ARGS` | `exec [...] cwd: "D"`: proces jest zastępowany po zakończeniu programu (zob. `exec`) |
+
+`ulimit` i `umask` wpisane osobno zmieniają powłokę, więc stają się stanem
+sesji; `limits` odczytuje to, co dziedziczą programy. Limit w kibibajtach jest
+przeliczany na rozmiar, a `unlimited` nie ma tłumaczenia. Flaga, która nie ma
+parametru, taka jak `ulimit -l`, kończy się błędem `E_UNCORRECTABLE` z listą
+parametrów.
+
 ## Warunki {#conditions}
 
 `if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `r.exit_code == 0` po `let r = run …`.
@@ -195,6 +222,25 @@ Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpow
 ## Skrypty {#scripts}
 
 Istniejący skrypt powłoki jest uruchamiany bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Polecenie `nurt migrate` tłumaczy skrypt na program Nurt z warunkami, pętlami, funkcjami i `params` oraz zgłasza to, czego nie udało się przetłumaczyć. Funkcja zdefiniowana w skrypcie jest `define`, a jej późniejsze wywołania są wywołaniami.
+
+## Konfiguracja powłoki {#configuring-the-shell}
+
+Instrukcje `~/.bashrc` i `~/.inputrc`, które konfigurują powłokę interaktywną, mają odpowiednie słowo powłoki `nurt`. W sesji albo w `init.nurt` są tłumaczone, gdy są zapisane w notacji bash, a `source ~/.bashrc` tłumaczy cały plik instrukcja po instrukcji, pomija polecenia złożone i podaje liczbę instrukcji, których nie udało się przetłumaczyć. Zob. [interactive-shell](interactive-shell.md).
+
+| Bash | Nurt |
+|---|---|
+| `alias ll='ls -l'`, `unalias ll`, `unalias -a` | `alias ll = "ls -l"`, `unalias ll`, `unalias -a` |
+| `source F`, `. F` | `source "F"`; początkowe `~` albo `$HOME/` oznacza katalog domowy |
+| `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, kolory `\e[…m` i `$(__git_ps1 " (%s)")` są tłumaczone, każde inne podstawienie jest pomijane |
+| `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` i `\ex` to `alt-x` |
+| `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+| `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
+| `!!`, `!$`, `!n`, `!prefix`, `^old^new` | Te same formy w sesji interaktywnej |
+| `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |
+| `compgen -W 'a b' -- x`, `compgen -f x` | `complete list words: "a b" prefix: "x"`, `complete list args: files prefix: "x"` |
+| `bash -c 'LINE'`, `sh -c 'LINE'` | `nurt -c 'LINE'`; wiersz jest tłumaczony jak powyżej |
+
+Funkcja uzupełniania (`complete -F`), klawisz przypisany do polecenia powłoki (`bind -x`) i znak zachęty uruchamiający polecenia nie są tłumaczone.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
