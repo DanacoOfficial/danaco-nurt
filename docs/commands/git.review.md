@@ -81,6 +81,8 @@ registers one, adds its rules to the built-in ones. The built-in rules of
 |---|---|---|
 | `private_key` | error | The first line of a private key block (`-----BEGIN ... PRIVATE KEY-----`). |
 | `aws_access_key_id` | error | An AWS access key identifier (`AKIA`, `ASIA` and the other prefixes, 20 characters). |
+| `aws_secret_access_key` | error | A name `aws_secret_access_key`, `AWS_SECRET_ACCESS_KEY` or `SecretAccessKey` assigned (`=`, `:` or `=>`, quoted or not) a value of exactly 40 characters of `A-Z a-z 0-9 / + =` with an entropy of at least 3.5 bits per character: the forms of `~/.aws/credentials`, `.env`, JSON and YAML. |
+| `aws_session_token` | error | A name `aws_session_token`, `AWS_SESSION_TOKEN` or `SessionToken` assigned a value of at least 80 characters of `A-Z a-z 0-9 / + =` with an entropy of at least 4.0 bits per character. |
 | `github_token` | error | A GitHub token (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`). |
 | `gitlab_token` | error | A GitLab personal access token (`glpat-`). |
 | `slack_token` | error | A Slack token (`xoxb-`, `xoxp-` and the other forms). |
