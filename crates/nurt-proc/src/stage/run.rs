@@ -22,6 +22,7 @@
 //! yields one `exec` record with the batches.
 
 mod coproc;
+mod line;
 mod params;
 mod pipe;
 mod record;
@@ -123,6 +124,8 @@ impl StageImpl for RunStage {
     }
 
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
+        let expanded = line::expand(args)?;
+        let args = expanded.as_ref().unwrap_or(args);
         let mut info = params::static_info(args, ctx)?;
         if pipe::programs(args)?.is_some() {
             pipe::static_programs(args, &mut info);
@@ -142,6 +145,8 @@ impl EffectStage for RunStage {
         input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
+        let expanded = line::expand(args)?;
+        let args = expanded.as_ref().unwrap_or(args);
         let mut settings = params::read(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
         if coproc::requested(args) {

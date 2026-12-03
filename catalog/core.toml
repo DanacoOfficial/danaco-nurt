@@ -1734,9 +1734,13 @@ reversibility_note = "Changes of files under watch are reversible when their pre
 name = "command"
 type = "list<text> | list<list<text>>"
 position = 1
-required = true
 per_record = true
-summary = "Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell."
+summary = "Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. Required unless line is given."
+
+[[command.param]]
+name = "line"
+type = "text"
+summary = "Programs, pipes and redirections written as one text and run without a shell: `git log | grep fix | wc -l`. Words are split at white space, '…' and \"…\" quote, | separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand ($ ` ; & ( ) * ? [ ] { } ~) is an error unless quoted with '…'."
 
 [[command.param]]
 name = "cwd"

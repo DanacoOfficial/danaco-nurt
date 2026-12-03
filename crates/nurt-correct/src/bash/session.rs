@@ -737,6 +737,7 @@ impl<'a> Session<'a> {
                 &[("reason", "empty pipeline")],
             )
         })?;
+        let result = result.map(fold_programs);
         match pipe.commands.last() {
             Some(Command::Simple(simple)) => match produce::output_target(simple) {
                 Some(output) => produce::write_from(self, &output, result),
@@ -2786,6 +2787,143 @@ fn read_lines(mut piece: Piece) -> Piece {
     piece
 }
 
+/// The words of the program that a `run` stage starts, when its command is a
+/// list of texts.
+fn program_words(stage: &Stage) -> Option<Vec<String>> {
+    let command = stage.args.first().filter(|arg| arg.name.is_none())?;
+    let Expr::List { items, .. } = &command.value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Expr::Text { v, .. } => Some(v.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The word as the line form of `run` writes it: bare when it holds only
+/// characters that need no quote, otherwise in `'…'` or `"…"`; `None` for a
+/// word that has no such form.
+fn line_word(word: &str) -> Option<String> {
+    let plain = !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_./:=+,@%^-".contains(c));
+    if plain {
+        return Some(word.to_owned());
+    }
+    if !word.contains('\'') {
+        return Some(format!("'{word}'"));
+    }
+    if !word.chars().any(|c| matches!(c, '"' | '\\' | '$' | '`')) {
+        return Some(format!("\"{word}\""));
+    }
+    None
+}
+
+/// A pipe of programs written as a chain, `run [A] |> run [B] input: stdin`,
+/// is one stage: `run line: "A | B"` when every word has a form in the line
+/// and that is the shorter text, otherwise `run [[A], [B]]`. Both bind to the
+/// same pipe; a chain whose programs have options of their own (`merge_stderr`,
+/// another `cwd`, an `env`) stays a chain, because the list form gives every
+/// program the options of the call.
+fn fold_programs(mut piece: Piece) -> Piece {
+    if piece.stages.len() < 2 || piece.stages.iter().any(|stage| stage.name != "run") {
+        return piece;
+    }
+    let mut programs = Vec::with_capacity(piece.stages.len());
+    for stage in &piece.stages {
+        match program_words(stage) {
+            Some(words) if !words.is_empty() => programs.push(words),
+            _ => return piece,
+        }
+    }
+    let first_cwd = piece.stages[0]
+        .args
+        .iter()
+        .find(|arg| arg.name.as_deref() == Some("cwd"))
+        .map(|arg| arg.value.clone());
+    let mut shared: Vec<Arg> = Vec::new();
+    for (position, stage) in piece.stages.iter().enumerate() {
+        for arg in stage.args.iter().skip(1) {
+            let Some(name) = arg.name.as_deref() else {
+                return piece;
+            };
+            match name {
+                "input" if position > 0 => {}
+                "cwd" if position > 0 => {
+                    if first_cwd.as_ref() != Some(&arg.value) {
+                        return piece;
+                    }
+                }
+                "cwd" | "timeout" | "stdin_file" | "stdin" if position == 0 => {
+                    shared.push(arg.clone());
+                }
+                "stdout" | "stderr" | "mode" | "tee" | "pipefail" | "show" | "head" | "tail" => {
+                    if shared
+                        .iter()
+                        .any(|known| known.name.as_deref() == Some(name))
+                    {
+                        return piece;
+                    }
+                    shared.push(arg.clone());
+                }
+                _ => return piece,
+            }
+        }
+    }
+    let lists = Expr::List {
+        items: programs
+            .iter()
+            .map(|words| Expr::List {
+                items: words.iter().map(|word| plain_text(word)).collect(),
+                span: None,
+            })
+            .collect(),
+        span: None,
+    };
+    let span = piece.stages[0].span;
+    let listed = Stage {
+        name: "run".to_owned(),
+        args: std::iter::once(positional(lists))
+            .chain(shared.iter().cloned())
+            .collect(),
+        span,
+    };
+    let line = programs
+        .iter()
+        .map(|words| {
+            words
+                .iter()
+                .map(|word| line_word(word))
+                .collect::<Option<Vec<_>>>()
+                .map(|words| words.join(" "))
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(|programs| programs.join(" | "));
+    let best = match line {
+        Some(text) => {
+            let written = Stage {
+                name: "run".to_owned(),
+                args: std::iter::once(named("line", plain_text(&text)))
+                    .chain(shared.iter().cloned())
+                    .collect(),
+                span,
+            };
+            if super::tree::print_stage(&written).len() < super::tree::print_stage(&listed).len() {
+                written
+            } else {
+                listed
+            }
+        }
+        None => listed,
+    };
+    piece.stages = vec![best];
+    piece
+}
+
 pub(crate) fn pipeline(stages: &[Stage]) -> Pipeline {
     let mut stages = stages.to_vec();
     let head = if stages.is_empty() {
@@ -2930,6 +3068,111 @@ mod tests {
         let names: Vec<Option<&str>> = stage.args.iter().map(|arg| arg.name.as_deref()).collect();
         assert_eq!(names, [Some("cwd"), Some("env"), None]);
         assert_eq!(stage.args[0].value, text("/a"));
+    }
+
+    fn program(words: &[&str], later: bool) -> Stage {
+        let mut args = vec![positional(Expr::List {
+            items: words.iter().map(|word| text(word)).collect(),
+            span: None,
+        })];
+        if later {
+            args.push(named(
+                "input",
+                Expr::Ident {
+                    v: "stdin".to_owned(),
+                    span: None,
+                },
+            ));
+        }
+        Stage {
+            name: "run".to_owned(),
+            args,
+            span: None,
+        }
+    }
+
+    fn chain(programs: &[&[&str]]) -> Piece {
+        Piece {
+            stages: programs
+                .iter()
+                .enumerate()
+                .map(|(index, words)| program(words, index > 0))
+                .collect(),
+            kind: EXEC_KIND.to_owned(),
+            why: None,
+        }
+    }
+
+    fn written(piece: &Piece) -> String {
+        super::super::tree::print_stage(&piece.stages[0])
+    }
+
+    #[test]
+    fn a_chain_of_plain_programs_is_one_line() {
+        let folded = fold_programs(chain(&[&["tar", "-cf", "-", "src"], &["gzip", "-9"]]));
+        assert_eq!(folded.stages.len(), 1);
+        assert_eq!(written(&folded), "run line: \"tar -cf - src | gzip -9\"");
+    }
+
+    #[test]
+    fn a_word_that_needs_a_quote_is_quoted_in_the_line() {
+        let folded = fold_programs(chain(&[&["grep", "a b"], &["wc", "-l"]]));
+        assert_eq!(written(&folded), "run line: \"grep 'a b' | wc -l\"");
+    }
+
+    #[test]
+    fn a_word_without_a_form_in_the_line_makes_the_list() {
+        let folded = fold_programs(chain(&[&["echo", "it's \"x\""], &["cat"]]));
+        assert_eq!(folded.stages.len(), 1);
+        assert!(
+            written(&folded).starts_with("run [["),
+            "{}",
+            written(&folded)
+        );
+    }
+
+    #[test]
+    fn a_chain_with_options_of_its_own_stays_a_chain() {
+        let mut piece = chain(&[&["a"], &["b"]]);
+        piece.stages[0].args.push(named(
+            "merge_stderr",
+            Expr::Bool {
+                v: true,
+                span: None,
+            },
+        ));
+        assert_eq!(fold_programs(piece).stages.len(), 2);
+        let mut elsewhere = chain(&[&["a"], &["b"]]);
+        elsewhere.stages[1].args.push(named("cwd", text("/other")));
+        assert_eq!(fold_programs(elsewhere).stages.len(), 2);
+    }
+
+    #[test]
+    fn the_options_of_the_whole_pipe_stay_on_the_folded_stage() {
+        let mut piece = chain(&[&["a", "x"], &["b", "y"]]);
+        piece.stages[0].args.push(named("cwd", text("/srv")));
+        piece.stages[1]
+            .args
+            .push(named("stdout", text("/srv/out.txt")));
+        let folded = fold_programs(piece);
+        assert_eq!(folded.stages.len(), 1);
+        let names: Vec<Option<&str>> = folded.stages[0]
+            .args
+            .iter()
+            .map(|arg| arg.name.as_deref())
+            .collect();
+        assert_eq!(names, [Some("line"), Some("cwd"), Some("stdout")]);
+    }
+
+    #[test]
+    fn a_stage_that_is_not_a_program_is_not_folded() {
+        let mut piece = chain(&[&["a"], &["b"]]);
+        piece.stages.push(Stage {
+            name: "count".to_owned(),
+            args: Vec::new(),
+            span: None,
+        });
+        assert_eq!(fold_programs(piece).stages.len(), 3);
     }
 
     #[test]
