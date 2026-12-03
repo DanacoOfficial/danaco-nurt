@@ -147,6 +147,7 @@ mod tests {
             max_cpu: None,
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         }
     }
 

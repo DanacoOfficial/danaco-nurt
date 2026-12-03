@@ -12,6 +12,7 @@
 //! Command stages.
 
 pub(crate) mod jobs;
+pub(crate) mod limits;
 pub(crate) mod run;
 pub(crate) mod session;
 
