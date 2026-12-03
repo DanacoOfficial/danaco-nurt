@@ -91,6 +91,8 @@ PENDING_ROWS = {
     "http.serve": "the command listens on a port of the host until it is stopped and its effects are the answers "
                   "to clients, which the suite cannot establish or restore; the unit tests of the command run "
                   "clients against the server",
+    "stdin": "the standard input of the suite belongs to the protocol of the runner, and the command refuses a "
+             "process whose input carries a protocol",
     "ws.connect": "the command needs a WebSocket server and the suite has the fixture of an HTTP server only; the "
                   "unit tests of the command run a WebSocket server",
 }

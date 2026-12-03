@@ -16,7 +16,7 @@
 # [[scenario]] end-to-end scenario with the tests that implement it; `gap`
 #              describes the part that no test covers yet.
 #
-# The static test `matrix_covers_all_67_commands` checks that every command
+# The static test `matrix_covers_all_68_commands` checks that every command
 # has a case on every system that runs it and an `os_only` case on every
 # other system, and that every named test exists.
 
@@ -205,6 +205,22 @@ systems = ["linux", "windows", "macos"]
 crate = "nurt-sys"
 test = "it_accounts_contains_current_user"
 requires = "account database of the running system"
+
+# stdin
+
+[[case]]
+command = "stdin"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "lines_have_a_number_and_lose_their_line_ending"
+
+[[case]]
+command = "stdin"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "the_read_stops_at_the_limit"
 
 # watch
 

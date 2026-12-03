@@ -295,6 +295,15 @@ odpowiedziach i zwraca rekord ze swoimi licznikami.
 
 Polecenie tylko odczytuje i kończy się po `count` rekordach albo po `duration`.
 
+## Standardowe wejście {#standard-input}
+
+| Bash | Nurt |
+|---|---|
+| `cat` albo `while read line` nad potokiem | `stdin \|> filter text ~ /error/i` |
+| `jq '.[] \| select(.status != "ok")'` na potoku | `stdin as: json \|> filter status != "ok"` |
+
+Polecenie odrzuca terminal, chyba że `terminal: true`, i odczytuje najwyżej `max_bytes`.
+
 ## Administracja kontami, montowaniami i jądrem {#administration-of-accounts-mounts-and-the-kernel}
 
 | Bash | Nurt |

@@ -22,7 +22,7 @@ mounted volumes, facts about the host, environment variables, accounts, files
 held open by processes and the system log. `sleep` belongs to the group
 because it waits on the clock of the program and reads nothing, and `watch`
 because it reports the changes of the file system as they happen and changes
-nothing.
+nothing; `stdin` reads the standard input of the process.
 
 Commands that act on the state reported here belong to other groups:
 
@@ -54,6 +54,7 @@ Every source command takes no input and produces records of one kind; `environme
 | `accounts` | source | none to `account` | read | [accounts](../commands/accounts.md) |
 | `sleep` | run | none to none | read | [sleep](../commands/sleep.md) |
 | `watch` | source | none to `map` | read | [watch](../commands/watch.md) |
+| `stdin` | source | none to `map` | read | [stdin](../commands/stdin.md) |
 | `logs` | source | none to `log_event` | read | [logs](../commands/logs.md) |
 | `signals` | source | none to any | read | [signals](../commands/signals.md) |
 | `limits` | source | none to any | read | [limits](../commands/limits.md) |

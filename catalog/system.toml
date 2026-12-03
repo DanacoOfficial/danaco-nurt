@@ -318,6 +318,42 @@ default = "100ms"
 summary = "Report repeated modifications of one path within this time once."
 
 [[command]]
+name = "stdin"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Read the standard input of the process as lines, text, JSON or bytes."
+waits = true
+
+[[command.param]]
+name = "as"
+type = "enum(lines|text|json|bytes)"
+default = "lines"
+values = ["lines", "text", "json", "bytes"]
+summary = "Form of the records: one record for each line, one record with the text, the items of a JSON document, or one record with the bytes."
+
+[[command.param]]
+name = "max_bytes"
+type = "size"
+default = "16mib"
+summary = "Largest input; a longer one ends the command with E_LIMIT."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "30s"
+summary = "Time in which the input must end."
+
+[[command.param]]
+name = "terminal"
+type = "bool"
+default = "false"
+summary = "Read from a terminal until its end of input; without it a terminal is refused."
+
+[[command]]
 name = "suspend"
 category = "run"
 reversibility = "irreversible"

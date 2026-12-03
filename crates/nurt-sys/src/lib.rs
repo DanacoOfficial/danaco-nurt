@@ -38,6 +38,7 @@ pub mod processes;
 pub mod registry;
 pub mod services;
 pub mod sleep;
+pub mod stdin;
 pub mod watch;
 
 use std::sync::Arc;
@@ -76,7 +77,7 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let system: [Arc<dyn StageImpl>; 11] = [
+    let system: [Arc<dyn StageImpl>; 12] = [
         Arc::new(processes::Processes::new()),
         Arc::new(ports::Ports::new()),
         Arc::new(disks::Disks::new()),
@@ -88,6 +89,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         Arc::new(accounts::AccountsStage::new()),
         Arc::new(sleep::Sleep::new()),
         Arc::new(watch::Watch::new()),
+        Arc::new(stdin::Stdin::new()),
     ];
     let packages = Arc::new(package::PackageEnv::system());
     system
