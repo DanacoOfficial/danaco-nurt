@@ -970,6 +970,25 @@ fn jobs_lists_the_background_programs_with_their_numbers() {
 }
 
 #[test]
+fn jobs_are_named_with_or_without_a_percent_sign_and_waited_for() {
+    let temp = tempfile::tempdir().unwrap();
+    let script = "bg find \"/srv\"\nbg find \"/srv\"\nwait %1\nfg %2\nwait\nkill %7\nexit\n";
+    let outcome = invoke(&source(&temp), &["repl"], script, Terminal::default());
+    assert_eq!(
+        outcome.out.matches("E_UNSUPPORTED").count(),
+        2,
+        "{}",
+        outcome.out
+    );
+    assert_eq!(
+        outcome.err.matches("nurt: no such job").count(),
+        1,
+        "{}",
+        outcome.err
+    );
+}
+
+#[test]
 fn session_help_with_a_topic_reports_the_error_of_the_front_end() {
     let temp = tempfile::tempdir().unwrap();
     let outcome = invoke(

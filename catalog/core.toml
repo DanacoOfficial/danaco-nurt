@@ -1764,6 +1764,16 @@ type = "text | path"
 summary = "Text or file given on standard input; the input is empty otherwise."
 
 [[command.param]]
+name = "terminal"
+type = "bool"
+summary = "Run the program on a pseudoterminal: the terminal of the user in an interactive session, otherwise a captured one. Absent: a known interactive program gets one in a session."
+
+[[command.param]]
+name = "answers"
+type = "list<map<any>>"
+summary = "Answers to the questions of a program on a captured terminal: a list of {prompt: /regex/, text: \"answer\"}; a question no answer matches ends the run with E_INTERACTIVE."
+
+[[command.param]]
 name = "timeout"
 type = "duration"
 default = "0s"
@@ -1875,10 +1885,46 @@ summary = "Limit of memory."
 
 [[command.param]]
 name = "priority"
-type = "enum(low|normal|high)"
+type = "enum(low|normal|high) | int"
 default = "normal"
 values = ["low", "normal", "high"]
-summary = "Scheduling priority."
+summary = "Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it; a negative niceness needs the privilege."
+
+[[command.param]]
+name = "io_priority"
+type = "enum(idle|low|normal|high)"
+values = ["idle", "low", "normal", "high"]
+summary = "Priority of the disk input and output of the program (ionice); Linux only."
+
+[[command.param]]
+name = "umask"
+type = "text | int"
+summary = "File mode creation mask of the program in octal digits, 022 or \"022\"; Unix only."
+
+[[command.param]]
+name = "max_open_files"
+type = "int"
+summary = "Limit of open files of the program (ulimit -n); Unix only."
+
+[[command.param]]
+name = "max_processes"
+type = "int"
+summary = "Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows."
+
+[[command.param]]
+name = "max_file_size"
+type = "size"
+summary = "Limit of the size of a file the program writes (ulimit -f); Unix only."
+
+[[command.param]]
+name = "max_stack"
+type = "size"
+summary = "Limit of the stack of the program (ulimit -s); Unix only."
+
+[[command.param]]
+name = "core_dump"
+type = "bool"
+summary = "false forbids core files (ulimit -c 0)."
 
 [[command.param]]
 name = "label"
@@ -2107,10 +2153,10 @@ summary = "Stop jobs, processes or services."
 
 [[command.param]]
 name = "signal"
-type = "enum(terminate|kill|interrupt|hangup)"
+type = "enum(terminate|kill|interrupt|hangup|term|int|hup|quit|usr1|usr2|cont|stop|tstp|winch|alrm|pipe|chld|abrt|ill|trap|bus|fpe|segv|ttin|ttou|urg|xcpu|xfsz|vtalrm|prof|io|pwr|sys|stkflt|emt|info|break) | int | text"
 default = "terminate"
-values = ["terminate", "kill", "interrupt", "hangup"]
-summary = "Signal sent first."
+values = ["terminate", "kill", "interrupt", "hangup", "term", "int", "hup", "quit", "usr1", "usr2", "cont", "stop", "tstp", "winch", "alrm", "pipe", "chld", "abrt", "ill", "trap", "bus", "fpe", "segv", "ttin", "ttou", "urg", "xcpu", "xfsz", "vtalrm", "prof", "io", "pwr", "sys", "stkflt", "emt", "info", "break"]
+summary = "Signal sent first: a name such as usr1 or SIGUSR1, or a number; a signal other than terminate, kill, interrupt and hangup is followed by kill after grace when the program goes on."
 
 [[command.param]]
 name = "grace"
@@ -2167,6 +2213,52 @@ summary = "Variables added to the environment of every run of the session; an em
 name = "venv"
 type = "path"
 summary = "Virtual environment to activate: sets VIRTUAL_ENV and puts its bin directory (Scripts on Windows) first in PATH."
+
+[[command.param]]
+name = "umask"
+type = "text | int"
+summary = "File mode creation mask of the programs of the session in octal digits, 022 or \"022\"; Unix only."
+
+[[command.param]]
+name = "max_open_files"
+type = "int"
+summary = "Limit of open files of the programs of the session (ulimit -n); Unix only."
+
+[[command.param]]
+name = "max_processes"
+type = "int"
+summary = "Limit of processes of the programs of the session (ulimit -u)."
+
+[[command.param]]
+name = "max_file_size"
+type = "size"
+summary = "Limit of the size of a file the programs of the session write (ulimit -f); Unix only."
+
+[[command.param]]
+name = "max_stack"
+type = "size"
+summary = "Limit of the stack of the programs of the session (ulimit -s); Unix only."
+
+[[command.param]]
+name = "max_cpu"
+type = "duration"
+summary = "Limit of processor time of the programs of the session (ulimit -t)."
+
+[[command.param]]
+name = "max_memory"
+type = "size"
+summary = "Limit of memory of the programs of the session (ulimit -v)."
+
+[[command.param]]
+name = "core_dump"
+type = "bool"
+summary = "false forbids core files of the programs of the session (ulimit -c 0)."
+
+[[command.param]]
+name = "priority"
+type = "enum(low|normal|high) | int"
+values = ["low", "normal", "high"]
+summary = "Scheduling priority of the programs of the session: low, normal, high, or a niceness from -20 to 19."
 
 [[command.param]]
 name = "reset"

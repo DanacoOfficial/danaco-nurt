@@ -360,6 +360,27 @@ fn after_the_text_of_a_page_next_reads_the_records_of_the_query() {
     assert_eq!(seen, (1..=120).rev().collect::<Vec<_>>());
 }
 
+#[test]
+fn a_result_of_up_to_a_page_and_a_half_is_given_whole_when_the_call_gave_no_limit() {
+    let events = Arc::new(Mutex::new((1..=70).rev().collect::<Vec<i64>>()));
+    let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
+    assert_eq!(whole.report.error, None);
+    assert_eq!(ids(&whole).len(), 70);
+    assert_eq!(whole.report.next_cursor, None);
+    assert_eq!(whole.report.continuation, None);
+
+    let longer = Arc::new(Mutex::new((1..=80).rev().collect::<Vec<i64>>()));
+    let cut = engine_of(&longer, WHOLE_TEXT).run(&Request::program("find /data"));
+    assert_eq!(ids(&cut).len(), 50);
+    assert!(cut.report.next_cursor.is_some());
+
+    let mut asked = Request::program("find /data");
+    asked.options.limit = Some(50);
+    let exact = engine_of(&events, WHOLE_TEXT).run(&asked);
+    assert_eq!(ids(&exact).len(), 50);
+    assert!(exact.report.next_cursor.is_some());
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
