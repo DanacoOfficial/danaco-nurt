@@ -115,6 +115,7 @@ Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przeki
 | `A 2> F`, `A 2>> F` | `run ["A"] stderr: "F"`, `run ["A"] stderr: "F" mode: append` |
 | `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
 | `A < F` | `run ["A"] stdin_file: "F"` |
+| `A 3> F`, `A 3>> F`, `A 3< F`, `A 3<> F` | `run ["A"] fds: {"3": ">F"}`, `{"3": ">>F"}`, `{"3": "<F"}`, `{"3": "<>F"}` |
 | `A \| tee F` | `run ["A"] tee: ["F"]` |
 | `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
 | `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |

@@ -86,6 +86,17 @@ their own version numbers, described in the specification.
   content is kept and `undo` restores it. `stdin_file:` is the input from a
   file and `input: stdin` writes the input records, one line each, to the
   standard input of the program instead of passing them as arguments.
+- `run` gives a program files as descriptors above 2, `3>file`, `3>>file`,
+  `3<file` and `3<>file` of a shell: `fds: {"3": ">status.log", "4":
+  "<key.bin"}`. The files are opened before the program starts (`E_SPAWN` when
+  one cannot be opened), a file that is written is a change of the run that
+  `undo` restores, and a descriptor that is not given is closed in the program.
+  On Linux and macOS the descriptors are copied with `dup2` between `fork` and
+  `exec`; on Windows they go through the handle list of `STARTUPINFOEX`
+  (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`) and the table of inherited descriptors
+  of the C runtime, which only programs built with that runtime read. Golden
+  files to refresh: `nurt-bind` (`bind_golden`), `nurt-tooldef`,
+  `nurt-docgen --test repository`.
 - `run` has the process substitution of a shell: `as_file: {a: ["sort",
   "x.txt"]}` runs the program first, writes its standard output to a
   temporary file and replaces `<a>` in the arguments with the path of the
