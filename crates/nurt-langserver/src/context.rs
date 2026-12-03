@@ -592,6 +592,8 @@ fn is_operator(kind: &TokenKind) -> bool {
             | TokenKind::Plus
             | TokenKind::Minus
             | TokenKind::Star
+            | TokenKind::StarStar
+            | TokenKind::Percent
             | TokenKind::Slash
             | TokenKind::And
             | TokenKind::Or

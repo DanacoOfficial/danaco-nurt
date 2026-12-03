@@ -36,7 +36,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/summary.py\", \"stock.csv\", \"region\"] save_to: \"out/by-region-5.txt\"",
+  "oracle_program": "run [\"python\", \"tools/summary.py\", \"stock.csv\", \"region\"] save_to: \"out/by-region-5.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\nNew-Item -ItemType Directory -Force out | Out-Null\n& $py tools/summary.py stock.csv region | Set-Content out/by-region-5.txt\n",
   "tags": [
     "redirect",

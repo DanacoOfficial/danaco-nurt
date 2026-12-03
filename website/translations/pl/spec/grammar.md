@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gramatyka {#grammar}
@@ -21,8 +21,12 @@ terminal, `NL` to koniec wiersza kończący instrukcję, a `IDENT` to `[a-z][a-z
 
 ```ebnf
 program     = { NL } , statement , { NL , { NL } , statement } , { NL } ;
-statement   = let | pipeline | when | each | repeat | while
-            | "break" | "continue" | steps | define | params ;
+statement   = chain | single ;
+single      = let | pipeline | when | each | repeat | while
+            | "break" | "continue" | steps | define | params
+            | try | on_exit | on_signal | return | exit | import | with ;
+chain       = operand , ( "&&" | "||" ) , operand , { ( "&&" | "||" ) , operand } ;
+operand     = pipeline | "break" | "continue" | return | exit ;
 let         = "let" , IDENT , "=" , pipeline ;
 pipeline    = head , { "|>" , stage } ;
 head        = stage | call | ref ;
@@ -57,10 +61,18 @@ while       = "while" , condition , { option } , block ;
 option      = IDENT , [ ":" , expression ] ;
 ```
 
-Opcje: `parallel` i `atomic` dla `each`; `until`, `every`, `limit` i `atomic` dla
-`repeat`, gdzie `until` jest wymagana; `limit` i `atomic` dla `while`. `limit`
-jest czasem trwania lub liczbą iteracji. Opcja zapisana bez wartości ma wartość
-`true`.
+Opcje: `parallel`, `atomic` i `step` dla `each`; `until`, `every`, `limit` i
+`atomic` dla `repeat`, gdzie `until` jest wymagana; `limit` i `atomic` dla
+`while`. `limit` jest czasem trwania lub liczbą iteracji. Opcja zapisana bez
+wartości ma wartość `true`.
+
+Źródłem `each` jest lista albo zakres z obiema zapisanymi granicami
+(`each 1..10 as n`). Zakres przebiega liczby całkowite od pierwszej do ostatniej
+granicy włącznie, w krokach opcji `step`, czyli dodatniej liczby całkowitej o
+wartości domyślnej 1; zakres, którego pierwsza granica jest większa od ostatniej,
+nie przebiega niczego. Limit pętli `loop.max_iterations` obowiązuje dla zakresu
+tak jak dla każdej pętli, a `step` dla źródła niebędącego zakresem jest
+odrzucane.
 
 ## 4. Kilka zmian w jednym wywołaniu {#4-several-changes-in-one-call}
 
@@ -79,10 +91,36 @@ ta postać jest istniejącym potokiem z jednego etapu. `verify` tego rodzaju w
 bloku wewnątrz innej konstrukcji oraz blok zawierający wyłącznie `verify` kończą
 się błędem `E_ARG`.
 
+## 4a. Łańcuchy, obsługa błędów, sprzątanie i bloki z kontekstem {#4a-chains-error-handling-cleanup-and-blocks-with-a-context}
+
+```ebnf
+try         = "try" , block , [ "on_error" , [ "as" , IDENT ] , block ] ,
+              [ "finally" , block ] ;
+on_exit     = "on_exit" , block ;
+on_signal   = "on_signal" , IDENT , block ;
+return      = "return" , [ expression ] ;
+exit        = "exit" , [ expression ] ;
+import      = "import" , TEXT , [ "names" , ":" , list ] ;
+with        = "with" , { option } , block ;
+```
+
+`&&` i `||` łączą potoki, wywołania, `break`, `continue`, `return` i `exit` w
+jednej instrukcji; mają ten sam priorytet i są łączne lewostronnie, koniec wiersza
+po łączniku kontynuuje instrukcję, a łącznik nigdy nie łączy konstrukcji z
+blokiem (konstrukcję zapisuje się w osobnym wierszu). `on_error` i `finally`
+mogą następować po klamrze zamykającej w tym samym wierszu lub po końcach
+wierszy, tak jak `otherwise`; `try` ma co najmniej jedno z nich. `return` i
+`exit` nie mają wartości, gdy po nich kończy się wiersz, blok, `&&` albo `||`.
+Słowa `try`, `on_exit`, `on_signal`, `return`, `exit`, `import` i `with` są
+zarezerwowane tylko na początku instrukcji. `with` przyjmuje opcje `cwd`, `env` i
+`trace` (co najmniej jedną); sygnały `on_signal` to `interrupt`, `terminate` i `hangup`. Znaczenie
+jest opisane w [`syntax-tree.md`](syntax-tree.md), sekcja 3.
+
 ## 5. Funkcje {#5-functions}
 
 ```ebnf
-define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" , block ;
+define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" ,
+              [ ":" , type ] , block ;
 param       = IDENT , ":" , type , [ "=" , expression ] ;
 type        = IDENT , [ "<" , type , ">" | "(" , IDENT , { "," , IDENT } , ")" ] ;
 call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
@@ -90,6 +128,24 @@ call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
 
 Wywołanie jest zapisywane z nawiasami okrągłymi i przecinkami we wszystkich
 trzech wariantach składni, dla nazwy zdefiniowanej wcześniej za pomocą `define`.
+Wywołanie jest operandem wyrażenia wszędzie tam, gdzie stoi wyrażenie: w
+warunku, w wartości `return` i w argumencie etapu (`evaluate fact(5) + 1`,
+`write "/srv/out.txt" label(3)`). Wywołanie w argumencie etapu jest wykonywane
+raz, przed rozpoczęciem etapu, a jego wartość jest wartością argumentu;
+argumenty wywołania są obliczane w tym samym czasie, więc nie czytają pól
+rekordów, które przetwarza etap.
+
+`define` może stać w ciele funkcji, na poziomie jej instrukcji. Funkcja, którą
+definiuje, jest domknięciem: jej ciało widzi nazwy funkcji otaczającej, jej
+parametry i nazwy jej `let`, z wartościami, które miały, gdy `define` się
+wykonało. Funkcje nie są wartościami. Funkcję wywołuje się po nazwie albo przez
+tekst z jej nazwą, funkcją wyrażeń `call(name, argument, …)`, która pozwala
+uczynić funkcję parametrem innej:
+`define apply(f: text, x: int): int { return call(@f, @x) }`. Pierwszym
+argumentem `call` jest nazwa; nazwa, której nie ma żadna funkcja, jest błędem
+`E_UNKNOWN_NAME`. Funkcja zdefiniowana w funkcji jest widoczna dla reszty
+programu po wykonaniu funkcji otaczającej i ma jeden zestaw wartości, z
+ostatniego uruchomienia funkcji otaczającej.
 
 ## 6. Parametry skryptu {#6-script-parameters}
 
@@ -113,7 +169,8 @@ and         = not , { "and" , not } ;
 not         = [ "not" ] , comparison ;
 comparison  = sum , [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" | "in" ) , sum ] ;
 sum         = product , { ( "+" | "-" ) , product } ;
-product     = unary , { ( "*" | "/" ) , unary } ;
+product     = power , { ( "*" | "/" | "%" ) , power } ;
+power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
 postfix     = operand , { "." , IDENT } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
@@ -122,6 +179,87 @@ operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , "
 Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daje
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci
 `((a …) |> b)` jest potokiem `a … |> b`.
+
+## 8. Wartości i przypisanie {#8-values-and-assignment}
+
+```ebnf
+let         = "let" , IDENT , "=" , ( pipeline | value_expression ) ;
+statement   = … | assignment ;
+assignment  = IDENT , ( "+=" | "-=" | "*=" | "/=" ) , expression ;
+value_expression = literal | "-" , postfix | "not" , comparison
+                 | "(" , expression , ")" | list | map
+                 | ref , binary_operator , expression ;
+```
+
+Prawa strona `let` jest wyrażeniem, gdy zaczyna się od literału, `-`, `not`, `(`,
+`[`, `{` lub `..` albo od odwołania, po którym następuje operator dwuargumentowy.
+Każda inna prawa strona jest potokiem, więc `let b = @a`, `let b = @a |> count`
+i `let n = f(1)` zachowują dotychczasowe znaczenie. Drzewo powierzchniowe nie ma
+węzła dla postaci wyrażenia: `let i = @i + 1` jest instrukcją `let` potoku
+`evaluate @i + 1`, a drukarka zapisuje tę długą postać.
+
+`name op= expression` jest instrukcją `let` o tej samej nazwie, której wartością
+jest `@name op expression`: `i += 1` oznacza `let i = evaluate @i + 1`. Operator
+i znak równości zapisuje się razem; instrukcja jest przypisaniem złożonym tylko
+wtedy, gdy po identyfikatorze na początku instrukcji następuje jeden z czterech
+operatorów i `=` bez odstępu między nimi.
+
+Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje
+nową wartość po bloku, więc licznik lub suma działają w `while`, `each` i
+`repeat`. Nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
+`%` i `**` wiążą tak, jak zapisano w sekcji 7: `%` razem z `*` i `/`, `**` silniej
+i prawostronnie łącznie, jednoargumentowy `-` silniej niż `**`. Nie mają węzła w
+drzewie: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`.
+`name %= expression` i `name **= expression` są przypisaniami takimi jak cztery z
+produkcji `assignment`.
+
+## 9. Wartości w tekście {#9-values-in-text}
+
+```ebnf
+text        = '"' , { character | place | "{{@" } , '"' ;
+place       = "{@" , IDENT , { "." , IDENT } , "}" ;
+```
+
+Miejsce wstawia wartość odwołania do tekstu w cudzysłowach. Parser czyta tekst
+`"a{@x}b"` jako wywołanie `format("a{}b", @x)`, więc drzewo nie ma węzła dla
+miejsca; pozostałe `{` i każde `}` tekstu są w szablonie podwojone. Miejsce
+otwiera wyłącznie `{@`: `{` z innym znakiem po nim jest sobą samym, a `{{@` to dwa
+znaki `{@`. `{@`, po którym nie następuje nazwa, opcjonalne pola i `}`, jest
+błędem `E_SYNTAX`. Tekst surowy nie zawiera miejsc. Drukarka zapisuje wywołanie
+`format` i zapisuje `{@` w tekście jako `{{@`.
+
+## 10. Wiersze programów {#10-program-lines}
+
+```ebnf
+program-line = [ "^" ] , NAME , { word } , { IDENT , ":" , expression } ;
+NAME         = ( letter | digit ) , { letter | digit | "." | "_" | "+" | "-" } ;
+```
+
+Etap, którego nazwa nie jest poleceniem, jest wierszem programu, gdy `NAME` jest
+programem systemu: plikiem znalezionym we wpisach `PATH` (w systemie Windows także
+z rozszerzeniami z `PATHEXT`), który można uruchomić. Wiersz jest wywołaniem
+`run ["NAME", word, …]`; argumenty nazwane po słowach są argumentami `run`. Słowa
+zachowują cytowanie powłok POSIX (`"…"`, `'…'` i znak ucieczki `\`) i nic poza
+tym się z nimi nie dzieje: słowo nigdy nie jest dzielone, rozwijane ani
+dopasowywane do nazw plików. Niecytowane `*`, `?` lub `[…]` to
+`E_UNCORRECTABLE`: słowo należy ująć w cudzysłów, aby przekazać je bez zmian, albo
+wybrać pliki poleceniem `find`. Nazwa, po której następuje `(`, jest wywołaniem,
+a nie wierszem programu.
+
+Przedrostek `^` wymusza program: `^find /a -name x` to
+`run ["find", "/a", "-name", "x"]` niezależnie od tego, czy Nurt ma polecenie o tej
+nazwie. Kolejność pierwszeństwa, od pierwszej reguły, która ma zastosowanie:
+
+1. przedrostek `^` (program);
+2. polecenie katalogu, jego warianty pisowni i synonimy (polecenie);
+3. słowo nawyku innej powłoki, który korektor tłumaczy (tłumaczenie);
+4. program znaleziony w `PATH` (wiersz programu);
+5. w pozostałych przypadkach korekta nazwy albo `E_UNKNOWN_COMMAND`.
+
+Słowa języka instrukcji (`let`, `when`, `each`, `repeat`, `while`, `steps`,
+`define`, `params`, `exists`, `as`, `and`, `or`, `not`, `in`) nigdy nie są nazwami
+programów.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

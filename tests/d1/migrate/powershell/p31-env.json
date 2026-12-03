@@ -37,5 +37,5 @@
       ]
     }
   ],
-  "fallback": "run [\"pwsh\", \"p31-env.ps1\"]"
+  "untranslated": "line 3"
 }

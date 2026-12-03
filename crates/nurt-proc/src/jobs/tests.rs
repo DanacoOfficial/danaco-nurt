@@ -636,6 +636,7 @@ fn request(dir: &Path, millis: u64, code: i32, lines: u32) -> RunRequest {
                 max_cpu: None,
                 max_memory: None,
                 priority: Priority::Normal,
+                rlimits: Default::default(),
             },
             terminal: TerminalUse::None,
             answers: Vec::new(),
@@ -1663,6 +1664,119 @@ mod jobs_suspend_resume {
         assert_eq!(error.code, ErrorCode::JobState);
         assert_eq!(error.fix, [format!("jobs \"{}\" |> suspend", job.id)]);
         stop_all(&ctx, &components);
+    }
+}
+
+mod jobs_signal_and_disown {
+    use super::*;
+
+    fn signal_args(name: &str) -> BoundArgs {
+        BoundArgs::new("signal").with("signal", word(name), false)
+    }
+
+    #[test]
+    fn the_signals_stop_and_cont_suspend_and_resume_a_job() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let job = background(&ctx, &components, gated(dir.path(), 0));
+        let (records, _, marked) = effect_on(
+            &components,
+            &ctx,
+            "signal",
+            &signal_args("stop"),
+            vec![job.clone()],
+        )
+        .unwrap();
+        let suspended = Effect::try_from(records[0].clone()).unwrap().job.unwrap();
+        assert_eq!(suspended.state, JobState::Suspended);
+        assert_eq!(marked, [Irreversible::ProcessStateChanged]);
+        let (records, _, _) = effect_on(
+            &components,
+            &ctx,
+            "signal",
+            &signal_args("cont"),
+            vec![job.clone()],
+        )
+        .unwrap();
+        let resumed = Effect::try_from(records[0].clone()).unwrap().job.unwrap();
+        assert_eq!(resumed.state, JobState::Running);
+        release(dir.path());
+        let file = wait_finished(dir.path(), &job.id);
+        assert_eq!(file.record.state, JobState::Exited);
+    }
+
+    #[test]
+    fn a_signal_the_process_does_not_take_fails_with_its_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let job = background(&ctx, &components, gated(dir.path(), 0));
+        let error = effect_on(
+            &components,
+            &ctx,
+            "signal",
+            &signal_args("usr1"),
+            vec![job.clone()],
+        )
+        .unwrap_err();
+        assert_eq!(error.code, ErrorCode::Unsupported);
+        assert_eq!(
+            job_file(dir.path(), &job.id).record.state,
+            JobState::Running
+        );
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+    }
+
+    #[test]
+    fn a_signal_of_a_finished_job_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let job = background(&ctx, &components, gated(dir.path(), 0));
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+        let error =
+            effect_on(&components, &ctx, "signal", &signal_args("usr1"), vec![job]).unwrap_err();
+        assert_eq!(error.code, ErrorCode::JobState);
+    }
+
+    #[test]
+    fn disown_detaches_a_running_job_and_a_finished_one_from_their_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let job = background(&ctx, &components, gated(dir.path(), 0));
+        let (records, _, marked) = effect_on(
+            &components,
+            &ctx,
+            "disown",
+            &BoundArgs::new("disown"),
+            vec![job.clone()],
+        )
+        .unwrap();
+        let detached = Effect::try_from(records[0].clone()).unwrap().job.unwrap();
+        assert_eq!(detached.session.as_deref(), Some("*"));
+        assert_eq!(marked, [Irreversible::ProcessStateChanged]);
+        assert_eq!(
+            job_file(dir.path(), &job.id).record.session.as_deref(),
+            Some("*")
+        );
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+        effect_on(
+            &components,
+            &ctx,
+            "disown",
+            &BoundArgs::new("disown"),
+            vec![job.clone()],
+        )
+        .unwrap();
+        assert_eq!(
+            job_file(dir.path(), &job.id).record.session.as_deref(),
+            Some("*")
+        );
     }
 }
 

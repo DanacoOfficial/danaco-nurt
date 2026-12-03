@@ -59,7 +59,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/service.py\", \"bench-service-5\", \"8104\"] background: true\njobs \"j1\" wait: 10s filter: \"ready\"\nrun [\"python3\", \"tools/client.py\"]\ncreate \"run/stop\" type: file\njobs \"j1\" wait: 10s",
+  "oracle_program": "run [\"python\", \"tools/service.py\", \"bench-service-5\", \"8104\"] background: true\njobs \"j1\" wait: 10s filter: \"ready\"\nrun [\"python\", \"tools/client.py\"]\ncreate \"run/stop\" type: file\njobs \"j1\" wait: 10s",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n$p = Start-Process $py -ArgumentList 'tools/service.py','bench-service-5','8104' -PassThru\nwhile (-not ((Test-Path logs/service.log) -and (Get-Content logs/service.log) -contains 'ready')) { Start-Sleep -Milliseconds 100 }\n& $py tools/client.py\nNew-Item -ItemType File run/stop | Out-Null\n$p.WaitForExit()\n",
   "tags": [
     "background",

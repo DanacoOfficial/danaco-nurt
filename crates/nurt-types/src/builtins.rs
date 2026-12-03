@@ -25,6 +25,11 @@ use crate::pattern::RegexCache;
 use crate::units::parse_instant;
 use crate::{idna, path};
 
+mod format;
+mod number;
+mod process;
+mod text;
+
 /// Names of the built-in functions, in the order of the language
 /// reference.
 pub const FUNCTIONS: &[&str] = &[
@@ -54,6 +59,42 @@ pub const FUNCTIONS: &[&str] = &[
     "hex",
     "uuid",
     "random",
+    "mod",
+    "pow",
+    "quotient",
+    "bit_and",
+    "bit_or",
+    "bit_xor",
+    "bit_not",
+    "shift_left",
+    "shift_right",
+    "choose",
+    "to_int",
+    "to_number",
+    "to_text",
+    "format",
+    "substring",
+    "strip_prefix",
+    "strip_suffix",
+    "replace_first",
+    "split",
+    "join",
+    "pad_left",
+    "pad_right",
+    "repeat_text",
+    "index_of",
+    "upper_first",
+    "lower_first",
+    "default",
+    "require",
+    "glob",
+    "regex_escape",
+    "regex_replace",
+    "pid",
+    "parent_pid",
+    "hostname",
+    "elapsed",
+    "env",
 ];
 
 /// Largest number of fraction digits accepted by `round`.
@@ -171,7 +212,11 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
         "hex" => hex(args),
         "uuid" => uuid(args, ctx.env),
         "random" => random(args, ctx.env),
-        _ => Err(unknown_function(name)),
+        _ => number::call(name, args)
+            .or_else(|| format::call(name, args))
+            .or_else(|| text::call(name, args, ctx))
+            .or_else(|| process::call(name, args, ctx))
+            .unwrap_or_else(|| Err(unknown_function(name))),
     }
 }
 
