@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 206
+total = 212
 
 [[file]]
 name = "core"
@@ -71,6 +71,12 @@ name = "directory"
 file = "directory.toml"
 summary = "Active Directory and LDAP directories: users, groups, computers and organizational units."
 commands = 7
+
+[[file]]
+name = "hyperv"
+file = "hyperv.toml"
+summary = "Hyper-V virtual machines, checkpoints, virtual hard disks and switches through WMI."
+commands = 6
 
 [[file]]
 name = "package"

@@ -429,6 +429,12 @@ coverage_cases! {
     directory_member_is_marked_irreversible => Table(&[("directory.member", None)]), Plain, procedure::round_trip;
     directory_password_is_marked_irreversible => Table(&[("directory.password", None)]), Plain, procedure::round_trip;
     directory_account_is_marked_irreversible => Table(&[("directory.account", None)]), Plain, procedure::round_trip;
+    vm_list_changes_nothing => Table(&[("vm.list", None)]), Plain, procedure::round_trip;
+    vm_power_is_marked_irreversible => Table(&[("vm.power", None)]), Plain, procedure::round_trip;
+    vm_checkpoint_is_marked_irreversible => Table(&[("vm.checkpoint", None)]), Plain, procedure::round_trip;
+    vm_create_is_marked_irreversible => Table(&[("vm.create", None)]), Plain, procedure::round_trip;
+    vm_modify_is_marked_irreversible => Table(&[("vm.modify", None)]), Plain, procedure::round_trip;
+    vm_remove_is_marked_irreversible => Table(&[("vm.remove", None)]), Plain, procedure::round_trip;
     save_to_new_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_new_file_is_undone_and_redone;
     save_to_existing_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_existing_file_is_undone_and_redone;
     save_to_of_changing_command_joins_its_entry => Common("save_to"), Plain, journal_rows::save_to_of_changing_command_joins_its_entry;

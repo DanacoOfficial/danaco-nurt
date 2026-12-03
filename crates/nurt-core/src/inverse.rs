@@ -31,6 +31,7 @@
 //! | `enable`, `disable` | start type before | the opposite command |
 //! | `restart` | none | irreversible |
 //! | `accounts.*`, `groups.*`, `mount`, `unmount`, `sysctl.set`, `modules.*`, `power.*`, `disks.*` | states before and after of the account, group, mount point, parameter or module | the inverse of `nurt_sys::admin::inverse` |
+//! | `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` | states before and after of the machine, the checkpoint or the disk | the program of `nurt_sys::hyperv::undo::derive`; `vm.remove`, a reset, the application and the removal of a checkpoint are irreversible |
 //! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
 
 use std::fs::OpenOptions;
@@ -44,6 +45,7 @@ use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStat
 use nurt_contracts::stage::{CancelToken, EventSink};
 use nurt_directory::undo as directory;
 use nurt_sys::admin::undo as admin;
+use nurt_sys::hyperv::undo as hyperv;
 use serde::{Deserialize, Serialize};
 
 use crate::elevated::entry_id;
@@ -244,6 +246,7 @@ pub fn derive_with(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
         "restart" => Derived::Irreversible("a restart has no inverse".to_owned()),
         kind if admin::handles(kind) => derive_admin(report),
         kind if directory::handles(kind) => derive_directory(report),
+        kind if hyperv::handles(kind) => derive_hyperv(report),
         _ => derive_administration(report),
     }
 }
@@ -289,6 +292,18 @@ fn derive_directory(report: &Report) -> Derived {
             Derived::Programs(programs)
         }
         Some(directory::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
+/// Inverse of a Hyper-V command, derived by `nurt-sys` from the recorded
+/// states of the machine, the checkpoint or the disk.
+fn derive_hyperv(report: &Report) -> Derived {
+    match hyperv::derive(&report.kind, &report.changes) {
+        Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(admin::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
         _ => Derived::None,
     }
 }
