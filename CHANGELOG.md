@@ -20,6 +20,35 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- `run` connects programs without a shell: `run ["a"] |> run ["b"] input:
+  stdin` (or `run [["a"], ["b"]]`) passes the standard output of each program
+  to the standard input of the next one while all of them run, through
+  channels of a few chunks, so a slow reader stops the writer, no file holds
+  the stream and its size has no limit. The result is one `exec` with `stages`
+  (command, exit code, status, time and bytes of every program) and
+  `pipe_status` (the statuses as `PIPESTATUS` reports them); `pipefail: true`
+  takes the exit code of the last program that failed. The new record object
+  `PipeStage` and the fields `stages` and `pipe_status` of `exec` change the
+  schema `nurt-value-1`.
+- `run` redirects output without a shell: `stdout:`, `stderr:` (also `stderr:
+  stdout`), `mode: create|overwrite|append` and `tee: [...]` write the output to
+  files while it flows on; the files are changes of the run, so their previous
+  content is kept and `undo` restores it. `stdin_file:` is the input from a
+  file and `input: stdin` writes the input records, one line each, to the
+  standard input of the program instead of passing them as arguments.
+- `run` has the process substitution of a shell: `as_file: {a: ["sort",
+  "x.txt"]}` runs the program first, writes its standard output to a
+  temporary file and replaces `<a>` in the arguments with the path of the
+  file; the files are removed when the run ends.
+- `lines`, `parse` and `split` may follow `run`; `lines` reads the file of the
+  standard output of the run (`exec.stdout_file`), so `run [...] |> lines |>
+  first 5` gives the output of a program as records. The catalog entry of `run`
+  takes the input kind `any`.
+- The guides for bash and PowerShell list the forms of pipes, `2>&1`, `>`,
+  `>>`, `2>`, `&>`, `<`, `tee` and `$(…)` that `run` replaces.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added

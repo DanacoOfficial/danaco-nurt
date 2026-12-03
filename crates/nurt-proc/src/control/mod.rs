@@ -62,7 +62,8 @@ fn start(
 ) -> Result<supervisor::Supervised> {
     let (tree, streams) = Tree::spawn(&request)?;
     let stdin = match request.stdin {
-        StdinSource::Bytes(bytes) => Some(bytes),
+        StdinSource::Bytes(bytes) => Some(supervisor::Input::Bytes(bytes)),
+        StdinSource::Feed(feed) => feed.take().map(supervisor::Input::Feed),
         StdinSource::Null | StdinSource::File(_) => None,
     };
     supervisor::Supervised::start(tree, streams, &request.limits, sink, cancel, stdin)

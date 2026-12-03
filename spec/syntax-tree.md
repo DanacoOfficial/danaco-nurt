@@ -306,7 +306,7 @@ names every required parameter with a value of its type.
 | `check` | `assert` before the effect; failure changes nothing | none |
 | `mutate` | the single change stage | change, journaled |
 | `run` | the single program-running stage | program effects, tracked |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
 | `verify` | `verify (…)`; failure rolls the effect back | rollback |
 
 A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase
@@ -314,6 +314,15 @@ A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase
 Any other stage after the effect is rejected with `E_ONE_EFFECT`. The pipeline
 of a `let` has no stage of phase `mutate` or `run`. A decoded bound tree that
 breaks these rules is rejected with `E_AST_SCHEMA`.
+
+A chain of programs is one effect. Before the phases are assigned the binder
+moves every `run` that gives `input: stdin` and stands directly after a `run`
+into the `pipe` parameter of that `run`, as a map of its parameters (the first
+positional argument is `command`; `input` is dropped): `run ["a"] |> run ["b"]
+cwd: "/x" input: stdin` is bound as `run ["a"] pipe: [{command: ["b"], cwd:
+"/x"}]`. The surface tree keeps the stages as written; only the bound tree
+holds the merged `run`. A `run` with `input: stdin` after any other command
+stays a stage of its own and receives the records on its standard input.
 
 ## 6. `ast_hash`
 

@@ -38,6 +38,25 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Group-Object` i `Measure-Object` stają się `group by:` i `summarize`. `X | Get-Member` staje się `X |> describe`.
 
+## Programy, wyjście i przekierowania {#programs-output-and-redirections}
+
+Programy zewnętrzne połączone znakiem `|`, ich strumień błędów i pliki wyjściowe nie wymagają powłoki:
+
+| PowerShell | Nurt |
+|---|---|
+| `a \| b` (programy) | `run ["a"] \|> run ["b"] input: stdin` albo `run [["a"], ["b"]]` |
+| `$LASTEXITCODE` etapów | pola `pipe_status` i `stages` wyniku |
+| `a 2>&1`, `a *>&1` | `run ["a"] merge_stderr: true` albo `stderr: stdout` |
+| `a > F`, `a >> F` | `run ["a"] stdout: "F"`, `run ["a"] stdout: "F" mode: append` |
+| `a 2> F` | `run ["a"] stderr: "F"` |
+| `a *> F` | `run ["a"] stdout: "F" stderr: stdout` |
+| `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, z `mode: append` |
+| `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
+| `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `$(a)` | `run ["a"] \|> lines` |
+
+Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
+
 ## Rejestr, usługi i procesy {#registry-services-and-processes}
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.

@@ -38,6 +38,25 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Group-Object` and `Measure-Object` become `group by:` and `summarize`. `X | Get-Member` becomes `X |> describe`.
 
+## Programs, output and redirections
+
+External programs connected with `|`, their error stream and their output files need no shell:
+
+| PowerShell | Nurt |
+|---|---|
+| `a \| b` (programs) | `run ["a"] \|> run ["b"] input: stdin`, or `run [["a"], ["b"]]` |
+| `$LASTEXITCODE` of the stages | the fields `pipe_status` and `stages` of the result |
+| `a 2>&1`, `a *>&1` | `run ["a"] merge_stderr: true` or `stderr: stdout` |
+| `a > F`, `a >> F` | `run ["a"] stdout: "F"`, `run ["a"] stdout: "F" mode: append` |
+| `a 2> F` | `run ["a"] stderr: "F"` |
+| `a *> F` | `run ["a"] stdout: "F" stderr: stdout` |
+| `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, with `mode: append` |
+| `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
+| `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `$(a)` | `run ["a"] \|> lines` |
+
+The files of a redirection are changes of the run: `undo` restores their previous content.
+
 ## Registry, services and processes
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.

@@ -1,0 +1,154 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-proc/examples/proc_fixture/pipe.rs
+// Responsibility:   Modes for the tests of byte pipes between programs and of redirections.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          0.1.6, 2026-12-03
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Modes for the tests of byte pipes between programs and of redirections.
+//!
+//! | Mode | Arguments | Behaviour |
+//! |---|---|---|
+//! | `emit-bytes` | count | writes that many bytes of lines of 63 letters, in chunks of 64 KiB, and exits |
+//! | `take-bytes` | count | reads that many bytes of standard input and exits without reading the rest |
+//! | `slow-count` | milliseconds | reads standard input in chunks, sleeps after each chunk and prints the number of bytes |
+//! | `echo-both` | text | prints the text to standard output and, after it, to standard error |
+//! | `fail-after-emit` | text, code | prints the text and exits with the code |
+//! | `print-file` | path | writes the content of the file to standard output |
+
+use std::io::{Read, Write};
+use std::process::ExitCode;
+use std::time::Duration;
+
+/// Exit code for missing or malformed arguments.
+const BAD_ARGUMENTS: u8 = 65;
+/// Exit code when the mode cannot read or write what it needs.
+const IO_FAILED: u8 = 74;
+/// Size of the chunks that are written and read.
+const CHUNK: usize = 64 * 1024;
+/// Letters in a line of the generated output, without the line break.
+const LINE: usize = 63;
+
+/// Runs `mode` when it belongs to this area.
+pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
+    let code = match mode {
+        "emit-bytes" => number(args).map_or(ExitCode::from(BAD_ARGUMENTS), emit_bytes),
+        "take-bytes" => number(args).map_or(ExitCode::from(BAD_ARGUMENTS), take_bytes),
+        "slow-count" => number(args).map_or(ExitCode::from(BAD_ARGUMENTS), slow_count),
+        "echo-both" => echo_both(args),
+        "fail-after-emit" => fail_after_emit(args),
+        "print-file" => print_file(args),
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn number(args: &[String]) -> Option<u64> {
+    args.first().and_then(|text| text.parse::<u64>().ok())
+}
+
+fn emit_bytes(count: u64) -> ExitCode {
+    let mut line = vec![b'a'; LINE];
+    line.push(b'\n');
+    let chunk: Vec<u8> = line.iter().copied().cycle().take(CHUNK).collect();
+    let mut stdout = std::io::stdout().lock();
+    let mut left = count;
+    while left > 0 {
+        let size = usize::try_from(left).map_or(CHUNK, |left| left.min(CHUNK));
+        if stdout.write_all(&chunk[..size]).is_err() {
+            return ExitCode::from(IO_FAILED);
+        }
+        left -= u64::try_from(size).unwrap_or(left);
+    }
+    match stdout.flush() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+fn take_bytes(count: u64) -> ExitCode {
+    let mut stdin = std::io::stdin().lock();
+    let mut buffer = vec![0u8; CHUNK];
+    let mut left = count;
+    while left > 0 {
+        let size = usize::try_from(left).map_or(CHUNK, |left| left.min(CHUNK));
+        match stdin.read(&mut buffer[..size]) {
+            Ok(0) | Err(_) => break,
+            Ok(read) => left -= u64::try_from(read).unwrap_or(left),
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn slow_count(millis: u64) -> ExitCode {
+    let mut stdin = std::io::stdin().lock();
+    let mut buffer = vec![0u8; CHUNK];
+    let mut total = 0u64;
+    loop {
+        match stdin.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => {
+                total += u64::try_from(read).unwrap_or(0);
+                std::thread::sleep(Duration::from_millis(millis));
+            }
+            Err(_) => return ExitCode::from(IO_FAILED),
+        }
+    }
+    let mut stdout = std::io::stdout().lock();
+    match writeln!(stdout, "{total}").and_then(|()| stdout.flush()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+fn echo_both(args: &[String]) -> ExitCode {
+    let Some(text) = args.first() else {
+        return ExitCode::from(BAD_ARGUMENTS);
+    };
+    let mut stdout = std::io::stdout().lock();
+    let mut stderr = std::io::stderr().lock();
+    let written = writeln!(stdout, "{text}")
+        .and_then(|()| stdout.flush())
+        .and_then(|()| writeln!(stderr, "{text}"))
+        .and_then(|()| stderr.flush());
+    match written {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+fn print_file(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        return ExitCode::from(BAD_ARGUMENTS);
+    };
+    let Ok(content) = std::fs::read(path) else {
+        return ExitCode::from(IO_FAILED);
+    };
+    let mut stdout = std::io::stdout().lock();
+    match stdout.write_all(&content).and_then(|()| stdout.flush()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+fn fail_after_emit(args: &[String]) -> ExitCode {
+    let (Some(text), Some(code)) = (
+        args.first(),
+        args.get(1).and_then(|code| code.parse::<u8>().ok()),
+    ) else {
+        return ExitCode::from(BAD_ARGUMENTS);
+    };
+    let mut stdout = std::io::stdout().lock();
+    match writeln!(stdout, "{text}").and_then(|()| stdout.flush()) {
+        Ok(()) => ExitCode::from(code),
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl
