@@ -265,6 +265,15 @@ their own version numbers, described in the specification.
   statements of `sql`, in the one-text line of a shell of `run` and in a
   regular expression is rejected with a fix (`params`, a list of arguments,
   `regex_escape`). New function `regex_escape`.
+- The printer writes `format("…{}…", @a)` with references only as the text
+  `"…{@a}…"`, so a translated program is as short as the shell word.
+- Translation of bash: `NAME=value` on its own line is `let name = evaluate
+  "value"` (a number for bare digits); `$VAR` in a word is a place for a value
+  (`"$BASE/app"` is `"{@base}/app"`); `$(( … ))` is an expression (the integer
+  division `/` is `quotient`); `${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`,
+  `${v/a/b}`, `${v//a/b}`, `${v:0:5}`, `${#v}`, `${v^^}`, `${v,,}`, `${v^}`,
+  `${v:-x}`, `${v:?m}` and `${v:+x}` are functions of the value. A line that
+  holds only assignments is read as bash.
 
 ## [0.1.5] - 2026-11-30
 

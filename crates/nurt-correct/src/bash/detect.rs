@@ -28,7 +28,8 @@ use super::table::BashTable;
 
 pub(crate) fn is_habit(table: &BashTable, tokens: &[PosixToken]) -> bool {
     let Some(first) = first_command_word(tokens) else {
-        return false;
+        // Only assignments: `DIR=/srv/app` or `i=$((i + 1))`.
+        return starts_with_assignment(tokens) && !has_nurt_notation(tokens);
     };
     if has_nurt_notation(tokens) {
         return false;
@@ -267,7 +268,9 @@ mod tests {
         assert!(habit("LC_ALL=C sort /a"));
         assert!(habit("LC_ALL=C make"));
         assert!(habit("CI=1 npm test"));
-        assert!(!habit("CI=1"));
+        assert!(habit("CI=1"));
+        assert!(habit("i=$((i + 1))"));
+        assert!(habit("DIR=\"$BASE/app\""));
     }
 
     #[test]
