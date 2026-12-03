@@ -22,10 +22,14 @@ mod common;
 use std::collections::BTreeMap;
 
 use nurt_contracts::envelope::Language;
+use nurt_help::first_line_in;
 use nurt_help::help::{self, HelpFormat, HelpQuery};
 use nurt_help::signature::usages;
 use nurt_help::summaries;
-use nurt_help::{ENGLISH_ONLY_NOTICE, first_line_in};
+
+/// Line that once opened an answer available only in English; no Polish answer
+/// may contain it any more.
+const ENGLISH_ONLY_NOTICE: &str = "Ten temat jest dostępny tylko po angielsku.";
 
 /// Commands whose Polish summary may equal the English one. No command needs
 /// the exception: every summary of the catalog is a sentence that is
@@ -297,14 +301,15 @@ fn a_group_is_described_in_polish() {
 }
 
 #[test]
-fn the_overview_and_the_topics_without_a_polish_text_are_unchanged() {
+fn the_overview_and_the_error_topics_have_no_english_only_notice() {
     let overview = text(&HelpQuery::new().with_language(Language::Pl));
     assert_eq!(
         overview.lines().next().unwrap(),
         first_line_in(Language::Pl)
     );
     let error = text(&HelpQuery::topic("E_ASSERT").with_language(Language::Pl));
-    assert!(error.starts_with(ENGLISH_ONLY_NOTICE));
+    assert!(!error.contains(ENGLISH_ONLY_NOTICE));
+    assert!(error.starts_with("E_ASSERT — "), "{error}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

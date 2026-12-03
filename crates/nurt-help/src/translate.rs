@@ -27,11 +27,8 @@
 //! of the code, which speaks of a `let`.
 //!
 //! The help topics are not translated by this module. A help answer is written
-//! in one language: the topics that exist in Polish (the overview, the syntax,
-//! the corrections and the parts of the syntax) are Polish throughout, and any
-//! other topic is English throughout, labels included, after one Polish line
-//! that says so; see [`crate::help::render`]. The Polish meanings above belong
-//! to reports.
+//! in one language, and every topic has a Polish text; see
+//! [`crate::help::render`]. The Polish meanings above belong to reports.
 
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::{Error, ErrorCode};
