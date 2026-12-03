@@ -90,6 +90,10 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa directory](/pl/docs/commands/directory.find/) ma 7 poleceń dla Active Directory i innych serwerów LDAP w systemach Linux, macOS i Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` i `directory.account`. Zastępują one cmdlety PowerShell `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` i `Search-ADAccount`. Połączenie to LDAP przez TLS z prostym wiązaniem, Kerberos (SSPI w systemie Windows) lub NTLM; hasło jest wysyłane tylko przez TLS. Utworzenie obiektu, zmianę jego atrybutów, nazwy lub kontenera oraz zmianę członków grupy lub stanu konta cofa `undo`; usunięcie i reset hasła są w podglądzie nazwane nieodwracalnymi.
 
+### Administracja Hyper-V
+
+[Grupa hyperv](/pl/docs/commands/vm.list/) ma 6 poleceń dla Hyper-V na hoście z systemem Windows: `vm.list`, `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` i `vm.remove`. Zastępują one cmdlety PowerShell `Get-VM`, `Start-VM`, `Stop-VM`, `Save-VM`, `Suspend-VM`, `Resume-VM`, `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `New-VM`, `New-VHD`, `Set-VMMemory`, `Set-VMProcessor`, `Rename-VM` i `Remove-VM` i działają przez dostawcę CIM `root\virtualization\v2`, więc moduł Hyper-V nie jest potrzebny. Zmiany zasilania, utworzone punkty kontrolne, nowe maszyny i dyski oraz zmiany nazwy, pamięci i procesorów cofa `undo`; reset, zastosowanie i usunięcie punktu kontrolnego oraz usunięcie maszyny są w podglądzie nazwane nieodwracalnymi.
+
 ### Harmonogramy
 
 [Grupa schedule](/pl/docs/groups/schedule/) ma siedem poleceń. Jedna składnia zastępuje cron, timery systemd, zadania launchd i Harmonogram zadań systemu Windows; akcją harmonogramu jest program języka, wykonywany przez usługę w tle `nurt-service`. Każde uruchomienie jest zwykłą operacją z wpisem w dzienniku.

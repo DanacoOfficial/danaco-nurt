@@ -142,6 +142,10 @@ pub const GROUPS: &[(&str, &str)] = &[
     ),
     ("git", "Repozytoria Git."),
     (
+        "hyperv",
+        "Maszyny wirtualne, punkty kontrolne, wirtualne dyski twarde i przełączniki Hyper-V przez WMI.",
+    ),
+    (
         "journal",
         "Zarządzanie dziennikiem, jego miejscem, limitami, stanem i przypiętymi wpisami oraz zmiany, znaczniki i podsumowanie sesji.",
     ),
