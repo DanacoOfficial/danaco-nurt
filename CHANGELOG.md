@@ -84,6 +84,12 @@ their own version numbers, described in the specification.
 - Integer arithmetic stays within ±(2^53 - 1), the range of an integer
   literal: a result outside it is `E_INVALID_VALUE` with the problem
   `overflow`, not an `int` that no literal can write.
+- The plan of `remove` and `move` checks that the directories it changes can
+  be written and fails with `E_PERMISSION` and the problem
+  `parent_not_writable`, as the plan of `write` does, so that a preview does
+  not announce a change the apply step refuses.
+- The summary line of a shortened `read` counts the lines of the file; it no
+  longer counts the header line of the result as one of them.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
