@@ -109,7 +109,6 @@ def paragraph(f, lines, x, y, dark=True, size=17, leading=28):
 
 
 def cover(f):
-    stacked = lockup.files(HERE.parent / "branding" / "x", "caps") if False else None
     text_d, width = lockup.words("custom", B.SILVER, B.WHITE)
     scale = 1.9
     mark_size = 230
