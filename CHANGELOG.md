@@ -70,6 +70,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Bash translation: `${v:=x}` becomes `let v = evaluate default(@v, "x")`
+  before the command that reads `@v`, `: ${v:=x}` and `: $((i += 1))` are
+  only the `let`, an assignment inside `$(( ))` (`=`, `+=`, `-=`, `*=`, `/=`,
+  `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `**=`, `++i`, `i++`, `--i`, `i--`)
+  binds the new value first, and `$SECONDS` is `to_int(elapsed() / 1s)` in
+  values, arithmetic and conditions; `$?` is `exit_code` in a condition.
 - `disks` takes an optional path (`disks "/home/user"`) and lists only the
   volume that contains it, the one with the longest mount point; the path must
   be absolute and must exist. `df -h PATH` is translated to it (`B35`).
