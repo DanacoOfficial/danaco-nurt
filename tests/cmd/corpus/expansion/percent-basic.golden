@@ -1,0 +1,10 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 0
+stdout = "value 1\r\ndir {CASE_DIR}\r\n"
+stderr = ""
+cwd = "{CASE_DIR}"
+
+[env]
+x = "1"
