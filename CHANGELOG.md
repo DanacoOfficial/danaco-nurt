@@ -22,6 +22,18 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
+  `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
+  place of a real program. `.deb` and `.rpm` hold links to `nurt` in
+  `/usr/lib/nurt/compat/bin` and run `nurt-compat register` after installation:
+  a name managed with `update-alternatives` or `alternatives` becomes an
+  alternative with priority 10, an absent name becomes a link, a real program
+  stays; the removal of the package removes the registration. The Homebrew
+  formula installs the links in `libexec/compat` and names the directory in its
+  caveats. Scoop, Chocolatey and `install.ps1` run `nurt-compat.ps1`, which makes
+  the names in the folder `compat` at the end of `PATH`
+  (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
+  `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
