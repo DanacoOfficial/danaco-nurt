@@ -704,11 +704,13 @@ def forms_rows(b: Coverage) -> None:
         call('remove ["a.txt", "b.txt"]', report=ok("remove")),
         call(f'undo {op(1)} paths: ["b.txt"]', report=UNDONE, after=changed(TEXT, a_dot_txt=REMOVED)),
     ])
-    b.steps("undo-on-conflict", "Undo with force restores the content despite a later change.", text, [
-        call(replace, report=ok("replace")),
-        call(later, report=ok("write")),
-        call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=text),
-    ])
+    b.steps("undo-on-conflict", "Undo with force undoes the operation and keeps a later change of other lines.",
+            text, [
+                call(replace, report=ok("replace")),
+                call(later, report=ok("write")),
+                call(f"undo {op(1)} on_conflict: force", report=UNDONE,
+                     after=changed(TEXT, a_dot_txt="alpha\nbeta\nlater\n")),
+            ])
     b.steps("undo-partial", "Undo of a partial entry restores the remaining items when partial asks for them.",
             text, [
                 call('remove ["a.txt", "b.txt"]', report=ok("remove")),
@@ -926,17 +928,24 @@ def conflict_semantics(c: Collection) -> None:
               call(later, report=ok("write")),
               call(f"undo {op(1)} on_conflict: report", report=failed("E_JOURNAL_CONFLICT"), after=UNCHANGED),
           ])
-    c.add("conflict-force", "Undo with force restores the content despite a later change.", text, feature=JOURNAL,
-          steps=[
+    merged = changed(TEXT, a_dot_txt="alpha\nbeta\nlater\n")
+    c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", text,
+          feature=JOURNAL, steps=[
               call(replace, report=ok("replace")),
               call(later, report=ok("write")),
-              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=text),
+              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=merged),
+          ])
+    c.add("conflict-restore", "Undo with restore restores the whole file despite a later change.", text,
+          feature=JOURNAL, steps=[
+              call(replace, report=ok("replace")),
+              call(later, report=ok("write")),
+              call(f"undo {op(1)} on_conflict: restore", report=UNDONE, after=text),
           ])
     c.add("conflict-force-redo", "Undo with force keeps the current content, so its redo restores it.", text,
           feature=JOURNAL, steps=[
               call(replace, report=ok("replace")),
               call(later, report=ok("write")),
-              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=text),
+              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=merged),
               call(f"redo {op(3)}", report=ok("redo"), after=conflicted),
           ])
     c.add("conflict-include-later", "Undo with include_later also undoes the later change.", text, feature=JOURNAL,

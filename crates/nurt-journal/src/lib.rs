@@ -32,6 +32,7 @@ pub(crate) mod history;
 pub(crate) mod integrity;
 pub mod layout;
 pub mod manifest;
+pub(crate) mod merge;
 pub(crate) mod overwrite;
 pub(crate) mod pin;
 pub(crate) mod recovery;

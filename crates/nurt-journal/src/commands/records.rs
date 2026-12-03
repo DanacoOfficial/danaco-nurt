@@ -307,6 +307,10 @@ pub(super) fn preview_record(kind: &str, preview: &UndoPreview) -> Record {
         Value::List(preview.skipped.iter().map(skipped).collect()),
     );
     after.insert("expired".to_owned(), op_list(&preview.expired));
+    after.insert(
+        "warnings".to_owned(),
+        Value::List(preview.warnings.iter().cloned().map(Value::Text).collect()),
+    );
     let summary = [
         ("operations", preview.sources.len()),
         ("items_restored", preview.items.len()),

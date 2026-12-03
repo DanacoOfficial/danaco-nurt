@@ -1639,6 +1639,11 @@ impl<'c> Planner<'c> {
         change.bom_after = Some(file.encoding.bom || encoding.bom);
         change.size_after = Some(Size::from_bytes(file.size.saturating_add(byte_len(&bytes))));
         change.added = Some(count_lines(&rendered));
+        if !file.text.is_empty() && !file.text.ends_with(['\n', '\r']) {
+            // The first line of the text joins the last line of the file, which
+            // changes; it is not a new line.
+            change.removed = Some(1);
+        }
         self.push(target, Work::Apply(Mutation::AppendBytes(bytes)), change);
         self.check(&file.path, &file.text, format!("{}{rendered}", file.text));
         Ok(())
@@ -2311,6 +2316,23 @@ mod tests {
         assert_eq!(change.bom_after, Some(true));
         assert_eq!(change.line_ending_after, Some(RecordLineEnding::Crlf));
         assert!(!run.notable.contains(&Notable::OverwroteExisting));
+    }
+
+    #[test]
+    fn append_to_a_last_line_without_line_ending_reports_that_line_as_changed() {
+        let (test, _) = with_file("/data/a.txt", b"a\nb");
+        let joined = run(&test, &with_text("/data/a.txt", "append", "c\n")).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"a\nbc\n");
+        let change = &joined.changes[0];
+        assert_eq!(change.added, Some(1));
+        assert_eq!(change.removed, Some(1));
+
+        let (test, _) = with_file("/data/a.txt", b"a\nb\n");
+        let appended = run(&test, &with_text("/data/a.txt", "append", "c\n")).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"a\nb\nc\n");
+        let change = &appended.changes[0];
+        assert_eq!(change.added, Some(1));
+        assert_eq!(change.removed, None);
     }
 
     #[test]
