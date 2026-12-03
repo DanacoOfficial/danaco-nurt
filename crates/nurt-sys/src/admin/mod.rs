@@ -60,7 +60,7 @@ mod tool;
 pub mod undo;
 
 mod accounts;
-mod args;
+pub(crate) mod args;
 mod disks;
 mod groups;
 mod inverse;
@@ -70,12 +70,12 @@ mod native;
 #[cfg(test)]
 mod native_tests;
 mod power;
-mod stage;
-mod sys;
+pub(crate) mod stage;
+pub(crate) mod sys;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod testsys;
+pub(crate) mod testsys;
 
 pub use inverse::{Inverse, inverse};
 pub use stage::AdminCommand;

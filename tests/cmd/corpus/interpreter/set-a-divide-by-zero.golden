@@ -1,0 +1,7 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 0
+stdout = ""
+stderr = "Divide by zero error.\r\n"
+cwd = "{CASE_DIR}"

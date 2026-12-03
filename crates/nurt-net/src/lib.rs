@@ -6,14 +6,16 @@
 // Responsibility:   Network operations for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network operations for Danaco Nurt.
 //!
 //! The crate performs HTTP requests and downloads with TLS from the system
-//! certificate store, DNS resolution and network diagnostics. Unsafe code is
-//! limited to operating system interfaces for ICMP and network interfaces.
+//! certificate store, DNS resolution and network diagnostics, serves HTTP and
+//! WebSocket (`http.serve`), connects to WebSocket servers (`ws.connect`) and
+//! exchanges bytes over TCP and UDP sockets. Unsafe code is limited to operating
+//! system interfaces for ICMP and network interfaces.
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
@@ -27,6 +29,9 @@ pub mod html;
 pub mod http;
 pub mod interfaces;
 pub mod ping;
+pub mod serve;
+pub mod ws_client;
+pub mod socket;
 
 use std::sync::Arc;
 
@@ -49,17 +54,21 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 ///
 /// let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
 /// nurt_net::register(&mut stages)?;
-/// assert_eq!(stages.len(), 5);
+/// assert_eq!(stages.len(), 7);
 /// assert_eq!(stages[0].descriptor().command, "http.request");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let stages: [Arc<dyn StageImpl>; 5] = [
+    let stages: [Arc<dyn StageImpl>; 7] = [
         Arc::new(http::request::HttpRequest),
         Arc::new(http::download::Download::new()),
         Arc::new(ping::Ping::new()),
         Arc::new(dns::Resolve::new()),
         Arc::new(interfaces::Interfaces::new()),
+        Arc::new(serve::HttpServe),
+        Arc::new(ws_client::WsConnect),
+        Arc::new(socket::NetTcp),
+        Arc::new(socket::NetUdp),
     ];
     stages
         .into_iter()
