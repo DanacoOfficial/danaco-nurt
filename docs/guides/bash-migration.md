@@ -214,7 +214,7 @@ parameters.
 
 ## Conditions
 
-`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`.
+`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`. The translation has two effects, the program run and the change in the branch, so it runs as one `steps` block or as a script (`nurt script`); a call that holds only the program run reads its code with `exit_code` in a condition.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi
@@ -228,7 +228,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `case` becomes the same chain: every pattern is `==` for a literal and `~` for a pattern with `*`, `?` or `[…]`, `a|b)` is `or`, `*)` is `otherwise`.
 
-`test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B` has no translation: the error lists `A` and `B` as separate programs. `[ … ] && CMD` is `when … { CMD }`.
+`test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B`, and a list that mixes `&&` and `||`, becomes a chain of the language, `A || B` or `A && B || C`, when every member translates to one line: `make || exit 2` is `run ["make"] cwd: "/srv/app" || exit 2`. A member that is a compound command has no translation: the error lists the members as separate programs. `[ … ] && CMD` is `when … { CMD }`.
 
 ## Loops
 
@@ -297,9 +297,25 @@ remove @dir
 
 A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is run with `run ["iptables", …] cwd: "/"`, and with `privilege: elevated` when written with `sudo`. A form with an option that has no counterpart is an error that names the option. `sudo` before any of these commands adds `privilege: elevated`, as for every command.
 
+## Exit, return, source and trap
+
+`exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound. `trap 'CMD' EXIT` is `on_exit { CMD }`, and `trap 'CMD' INT`, `TERM` and `HUP` are `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` and `on_signal hangup { CMD }`; a trap on `ERR` is rejected, because the form of the language is `try { … } on_error { … }` around the commands. A group `{ …; }` with several changing commands is a `steps` block. `set -e`, `set -u` and `set -o pipefail` are the behaviour of the language: a program stops at the first error, an unknown name is an error before any effect, and a pipeline fails when one of its stages fails. `set -x` … `set +x` is the block `with trace: true { … }`, and `set -x` at the start of a script is the option `--trace`; the trace is the report member `trace`, one line for every statement, branch and iteration.
+
+```text
+trap 'rm -f /srv/app/.lock' EXIT
+make || exit 2
+```
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+run ["make"] cwd: "/srv/app" || exit 2
+```
+
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )` and groups `{ …; }`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
+Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 
