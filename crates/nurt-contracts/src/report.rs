@@ -1610,6 +1610,15 @@ pub struct Report {
     /// Number of parts of the construct when [`Report::parts`] is shortened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts_total: Option<u64>,
+    /// Exit code of the process `nurt` that the program asked for with
+    /// `exit N`; absent when the program did not end with `exit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<u8>,
+    /// Lines of the trace of the execution, in the order of the execution;
+    /// present only when the call gave `trace` or the program holds a block
+    /// `with trace: true`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trace: Vec<String>,
 }
 
 /// One part of a control construct in a report.
@@ -1721,6 +1730,8 @@ impl Report {
             timing: None,
             parts: Vec::new(),
             parts_total: None,
+            exit: None,
+            trace: Vec::new(),
         }
     }
 

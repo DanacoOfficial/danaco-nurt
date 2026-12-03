@@ -279,7 +279,9 @@ głębsze niż 16 poziomów), każdy z przesunięciem bajtowym problemu.
 
 Rodzaj `effect` jest raportem skutków etapu zmieniającego lub uruchamiającego,
 widzianym jako rekord; etapy po skutku (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `verify`) go przetwarzają.
+`last`, `skip`, `count`, `sort`, `group`, `verify`) go przetwarzają. Rodzaj `exec` jest
+też wejściem `lines`, które czyta plik standardowego wyjścia zakończonego uruchomienia,
+więc `lines`, `parse` i `split` mogą występować po `run`.
 
 ## 5. Formy poleceń polimorficznych {#5-forms-of-polymorphic-commands}
 

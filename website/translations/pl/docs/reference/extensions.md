@@ -43,10 +43,119 @@ nazwy zaczynają się od `.`, są obszarami tymczasowymi i nie są wymieniane;
 każda instalacja używa własnego katalogu tymczasowego, więc instalacje jednego
 rozszerzenia nie nadpisują nawzajem swoich kopii.
 
+## Pakiety {#packages}
+
+`nurt ext` instaluje rozszerzenie nie tylko z katalogu. Źródłem `ext install` jest:
+
+| Źródło | Postać | Integralność |
+|---|---|---|
+| Katalog | `./pack` | Brak: konto ufa katalogowi. |
+| Plik archiwum | `./pack-1.2.0.tar.gz`, `.tgz` lub `.tar` | Skrót SHA-256 pliku, gdy podano `--sha256`. |
+| Adres | `https://host/path/pack-1.2.0.tar.gz` | `--sha256` jest wymagane. |
+| Repozytorium Git | `git+https://host/repo.git#REV` | Commit jest zapisany w pliku blokady; `REV` to gałąź, znacznik lub commit, domyślnie `HEAD`. |
+| Rejestr | `NAME` lub `NAME@REQUIREMENT` | Skrót SHA-256 wpisu indeksu oraz podpis wpisu, gdy istnieją zaufane klucze. |
+
+Archiwum zawiera pliki rozszerzenia w swoim korzeniu albo w jednym katalogu.
+Rozpakowanie przyjmuje wyłącznie zwykłe pliki i katalogi; wpis ze ścieżką
+bezwzględną lub składnikiem `..`, dowiązanie albo plik specjalny jest odrzucany
+z `E_UNSUPPORTED`, a archiwum powyżej 256 MiB, 512 MiB po rozpakowaniu lub 10 000
+wpisów jest odrzucane z `E_LIMIT`. Rozpakowany katalog jest instalowany tak jak
+katalog: manifest jest sprawdzany, kopia powstaje w katalogu tymczasowym i jest
+wprowadzana przez zmianę nazwy.
+
+### Rejestr {#registry}
+
+Rejestr jest katalogiem plików statycznych udostępnianych przez HTTPS. Adres
+rejestru to `--registry URL` albo zmienna środowiskowa `NURT_EXT_REGISTRY`. Plik
+`URL/NAME/index.toml` wymienia wersje rozszerzenia `NAME`:
+
+```toml
+format = "nurt-ext-index/1"
+name = "acme"
+
+[[version]]
+number = "1.2.3"
+url = "acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signature = "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n"
+```
+
+`url` jest adresem albo ścieżką względną do katalogu pliku indeksu; `signature`
+jest opcjonalne. `REQUIREMENT` jest wymaganiem Semantic Versioning 2.0.0 (`1.2`,
+`^1.2.3`, `>=1.2, <2`, `*`); bez wymagania wybierana jest najwyższa wersja.
+Wersja z identyfikatorem wydania wstępnego jest wybierana tylko wtedy, gdy
+wymaganie wymienia wydanie wstępne. Wersja w manifeście pobranego archiwum musi
+być równa `number`.
+
+### Podpisy i zaufane klucze {#signatures-and-trusted-keys}
+
+Podpisem jest podpis SSH z przestrzenią nazw `nurt-ext` nad bajtami archiwum, w
+postaci opakowanej, którą zapisuje `ssh-keygen -Y sign -n nurt-ext FILE`. Plik
+`trusted-keys` w katalogu rozszerzeń wymienia klucze publiczne, które mogą
+podpisywać rozszerzenia, po jednym kluczu publicznym OpenSSH w wierszu; wiersze
+puste lub zaczynające się od `#` są pomijane. `ext trust KEY` dodaje klucz podany
+jako tekst albo jako plik, a `ext trust --list` pokazuje klucze z ich odciskami.
+
+Gdy plik wymienia co najmniej jeden klucz, wpis rejestru bez podpisu, podpis
+innego klucza albo podpis, który się nie weryfikuje, jest odrzucany z
+`E_PERMISSION`. `--signature FILE` sprawdza to samo dla pliku archiwum lub adresu.
+Bez zaufanych kluczy podpis nie jest sprawdzany, a wynik instalacji zawiera
+`unsigned`.
+
+### Plik blokady {#lock-file}
+
+`ext install SOURCE` zapisuje zainstalowany pakiet w pliku `.nurt.ext.lock`
+bieżącego katalogu, a `ext remove` usuwa wpis; `--no-lock` pozostawia plik bez
+zmian. Plik jest w formacie TOML:
+
+```toml
+format = "nurt-ext-lock/1"
+
+[[package]]
+name = "acme"
+version = "1.2.3"
+source = "registry+https://example.org/ext"
+requirement = "^1.2"
+url = "https://example.org/ext/acme/acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signer = "SHA256:3ZkQpYF9n0u1f9Qm6mT4F5oS0w2s2O9z0b1o3Ew9XzI"
+```
+
+`source` jest źródłem w podanej postaci, z adresem rejestru po `registry+`;
+`requirement` jest zachowane dla pakietów z rejestru; `url` jest rozwiązanym
+adresem archiwum; `sha256` jest skrótem archiwum; `rev` jest commitem źródła Git;
+`signer` jest odciskiem klucza, którego podpis został zweryfikowany. Nieznane
+klucze są odrzucane.
+
+`ext install` bez źródła instaluje dokładnie pakiety z pliku blokady: każde
+archiwum jest pobierane z `url` lub `source` i odrzucane z `E_PERMISSION`, jeśli
+jego skrót nie jest równy `sha256` (źródło Git, jeśli jego commit nie jest równy
+`rev`). Pakiet, którego zainstalowana wersja jest równa zablokowanej, nie jest
+pobierany ponownie. `ext update [NAME]` ponownie rozwiązuje pakiety z rejestru z
+pliku blokady w granicach ich `requirement`, instaluje nowsze wersje i zapisuje
+plik blokady od nowa. Pakiet zainstalowany z katalogu jest zapisany jako `path:` i
+instalowany ponownie tylko wtedy, gdy ten katalog nadal istnieje.
+
+### Polecenia {#commands}
+
+```text
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
+```
+
+Instalacja pakietu z adresu, repozytorium Git lub rejestru uruchamia programy i
+czyta sieć, więc nie należy do operacji, które dziennik może cofnąć:
+zainstalowany katalog usuwa się poleceniem `ext remove`. Samo pobranie jest
+poleceniem `http.download` i trafia do dziennika.
+
 ### Zaufanie {#trust}
 
-Instalacja nie weryfikuje podpisu ani sumy kontrolnej źródła: konto, które
-instaluje rozszerzenie, ufa jego katalogowi źródłowemu. Rozszerzenie
+Instalacja katalogu nie weryfikuje podpisu ani sumy kontrolnej źródła: konto,
+które instaluje rozszerzenie, ufa jego katalogowi źródłowemu. Źródła pakietu są
+weryfikowane jak wyżej. Rozszerzenie
 WebAssembly działa w piaskownicy i sięga do plików wyłącznie przez wywołania
 hosta opisane poniżej, w granicach `permissions.read` i `permissions.write`;
 uprawnienia są sprawdzane, gdy rozszerzenie prosi o ścieżkę, i ponownie, gdy
@@ -268,6 +377,83 @@ void nurt_ext_free(uint8_t *response, size_t response_len);
 Kod natywny działa z uprawnieniami procesu, więc host nie może ograniczyć
 ścieżek, do których sięga. Rozszerzenia natywne są ładowane wyłącznie przy
 `ext.native = true` i nie mogą deklarować poleceń z `writes = true`.
+
+## Wywołania funkcji natywnych {#native-function-calls}
+
+Rozszerzenie natywne może wiązać polecenia z funkcjami biblioteki bez funkcji
+punktu wejścia opisanego wyżej. Manifest wskazuje bibliotekę, symbol i sygnaturę C
+każdego polecenia. Forma wymaga kompilacji z funkcją `native` i `ext.native = true`;
+jej powody i ograniczenia opisuje [Bezpieczeństwo](../site/security.md).
+
+```toml
+[ext]
+name = "mathlib"
+version = "1.0.0"
+api = "nurt:ext@1.0"
+kind = "native"
+system_library = "libm.so.6"
+description = "Functions of the C mathematical library"
+
+[[stage]]
+name = "hypot"
+summary = "Length of the hypotenuse of a right triangle."
+source = true
+
+[[stage.param]]
+name = "x"
+type = "number"
+required = true
+position = 1
+
+[[stage.param]]
+name = "y"
+type = "number"
+required = true
+position = 2
+
+[stage.call]
+symbol = "hypot"
+args = ["f64", "f64"]
+returns = "f64"
+```
+
+| Klucz | Typ | Znaczenie |
+|---|---|---|
+| `ext.library` | tekst | Plik biblioteki wewnątrz katalogu rozszerzenia. |
+| `ext.system_library` | tekst | Nazwa pliku, którą rozwiązuje ładowarka systemu, taka jak `libm.so.6`, `libm.dylib` lub `ucrtbase.dll`: litery, cyfry i `.`, `_`, `-`, `+`, bez ścieżki. Podaje się dokładnie jedno z `library` i `system_library`. |
+| `stage.call.symbol` | tekst | Nazwa funkcji: identyfikator C o długości najwyżej 128 znaków. |
+| `stage.call.args` | tablica tekstów | Typ C każdego parametru, w kolejności wpisów `[[stage.param]]`. |
+| `stage.call.returns` | tekst | Typ C wyniku, domyślnie `void`. |
+
+Typy `args`: `i32`, `i64`, `u32`, `u64` (parametr jest liczbą całkowitą z zakresu
+typu), `bool`, `f64` (liczba), `text` (tekst przekazywany jako `const char *`
+zakończony NUL; tekst zawierający NUL jest odrzucany) oraz `buffer` (tekst
+przekazywany jako dwa argumenty: wskaźnik do jego bajtów i ich liczba jako
+`size_t`). Typy `returns`: `void`, `i32`, `i64`, `u32`, `u64`, `bool`, `f64` oraz
+`text`, czyli `const char *` należący do biblioteki i ważny do następnego
+wywołania, który jest kopiowany i nigdy nie jest zwalniany.
+
+Sygnatura należy do jednej z dwóch klas. Wszystkie parametry są liczbami
+całkowitymi, `bool`, `text` lub `buffer`, w sumie najwyżej 6 słów maszynowych
+(`buffer` to dwa), a wynik jest dowolnego typu; albo wszystkie parametry są `f64`,
+najwyżej 4, a wynik jest `f64`. Każda inna sygnatura jest odrzucana przy
+odczycie manifestu z `E_CATALOG`. Polecenie z `stage.call` jest źródłem
+(`source = true`), nie ma rodzajów wejścia i nie może deklarować `writes` ani
+`network`; rozszerzenie z jednym takim poleceniem ma wyłącznie takie polecenia.
+
+Polecenie zwraca jeden rekord rodzaju `map` z elementem `value`: wynikiem albo
+`null` dla `void`. Wywołanie jest skutkiem zewnętrznym, którego nie można cofnąć:
+polecenie należy do kategorii `change` ze skutkiem `external` i odwracalnością
+`irreversible`, plan programu nie wywołuje funkcji, a raport wymienia wywołanie
+wśród skutków nieodwracalnych ze rodzajem `external_effect`. Wywołanie działa w
+procesie silnika i w wątku, który wykonuje program; funkcja, która nie ma
+zadeklarowanej sygnatury, albo funkcja, która ulega awarii, kończy proces.
+
+Błędy: `E_CATALOG` dla odrzuconej sygnatury, `E_UNSUPPORTED`, gdy kompilacja nie
+ma rozszerzeń natywnych albo `ext.native` jest wyłączone, `E_TYPE` dla argumentu,
+który nie jest zadeklarowanego typu, `E_INVALID_VALUE` dla liczby całkowitej poza
+zakresem jej typu albo tekstu z NUL, `E_NOT_FOUND`, gdy nie można znaleźć
+biblioteki lub symbolu.
 
 ## Błędy {#errors}
 

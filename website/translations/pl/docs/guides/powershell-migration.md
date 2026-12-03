@@ -40,13 +40,46 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Group-Object` i `Measure-Object` stają się `group by:` i `summarize`. `X | Get-Member` staje się `X |> describe`.
 
+## Gniazda {#sockets}
+
+`System.Net.Sockets.TcpClient` i `UdpClient` zapisuje się za pomocą `net.tcp` i `net.udp`:
+
+| PowerShell | Nurt |
+|---|---|
+| `$c = [Net.Sockets.TcpClient]::new("H", P)` z zapisem i odczytem jego strumienia | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `Test-NetConnection H -Port P` | `net.tcp "H" P receive: none \|> select peer` |
+| `[Net.Sockets.UdpClient]::new().Send($bytes, $n, "H", P)` | `net.udp "H" P send: "X" receive: none` |
+
+## Programy, wyjście i przekierowania {#programs-output-and-redirections}
+
+Programy zewnętrzne połączone znakiem `|`, ich strumień błędów i pliki wyjściowe nie wymagają powłoki:
+
+| PowerShell | Nurt |
+|---|---|
+| `a \| b` (programy) | `run ["a"] \|> run ["b"] input: stdin` albo `run [["a"], ["b"]]` |
+| `$LASTEXITCODE` etapów | pola `pipe_status` i `stages` wyniku |
+| `a 2>&1`, `a *>&1` | `run ["a"] merge_stderr: true` albo `stderr: stdout` |
+| `a > F`, `a >> F` | `run ["a"] stdout: "F"`, `run ["a"] stdout: "F" mode: append` |
+| `a 2> F` | `run ["a"] stderr: "F"` |
+| `a *> F` | `run ["a"] stdout: "F" stderr: stdout` |
+| `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, z `mode: append` |
+| `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
+| `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `Start-Process a -RedirectStandardError F -RedirectStandardInput G` | `run ["a"] stderr: "F" stdin_file: "G"` |
+| `New-Object Net.Sockets.TcpClient("h", 80)` | `net.tcp "h" 80 receive: none`; `UdpClient` to `net.udp` |
+| `$(a)` | `run ["a"] \|> lines` |
+
+Tłumacz zapisuje te formy dla programu (`& a`, `a.exe`). Po rekordach `Tee-Object` i przekierowania pozostałych strumieni (`3>` do `6>`) nie mają formy i są odrzucane. TcpClient nie jest zachowywany jako obiekt: tłumaczenie to jedna wymiana, a tekst do wysłania podaje się przez `send:`.
+
+Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
+
 ## Rejestr, usługi i procesy {#registry-services-and-processes}
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
 
 `Wait-Process -Name N` nie ma własnego polecenia; błąd podaje pętlę, która robi to samo: `while (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }` (dla `-Id` jest to `processes pid: N`). `ForEach-Object -Parallel { … } -ThrottleLimit N` to `each (REKORDY) as item { … } parallel: N`; blok należy napisać ręcznie, a błąd podaje tę postać.
 
-`Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, nie ma tłumaczenia tekstowego; zapisz `processes pid: N |> renice low`. `[Environment]::Exit(N)` kończy proces konsoli, co nie jest poleceniem, i nie ma tłumaczenia; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
+`Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, staje się `@p |> renice low`, gdzie `p` jest wynikiem, na który przetłumaczono `$p = Get-Process ...`; nazwy klas odwzorowuje się jak w `Start-Process`. `Get-Process -Name N | Stop-Process` staje się `processes name: "N" |> stop`, a `-Force` dodaje `signal: kill`. `[Environment]::Exit(N)` staje się `exit N`, co kończy program kodem N po wykonaniu porządków `on_exit`; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
 
 ## Zadania i programy na terminalu {#jobs-and-programs-on-a-terminal}
 
@@ -66,7 +99,7 @@ Zadanie harmonogramu jest harmonogramem Nurt (polecenia `schedule`). `Start-Sche
 
 ## Warunki, pętle, funkcje i parametry {#conditions-loops-functions-and-parameters}
 
-Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt ręcznie, ponieważ są częścią języka, a nie poprawki jednego wiersza. Każda konstrukcja jest jednym wpisem dziennika i działa w trybie wszystko albo nic, czego nie dają `try`/`catch` ani `$ErrorActionPreference = "Stop"`.
+Skrypt jest tłumaczony instrukcja po instrukcji. Cmdlety instrukcji tłumaczą poprawki, a instrukcje sterujące wokół nich (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, wczytanie kropką i `Import-Module`) reguły tej sekcji, więc `nurt migrate` nie potrzebuje dla nich `run ["pwsh", …]`. Warunek jest tłumaczony z jego tekstu: zmienne, liczby z `KB`, `MB` i `GB`, napisy, `Test-Path`, `$LASTEXITCODE`, `$?` oraz operatory `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; składowa (`$x.Length`), metoda i polecenie inne niż `Test-Path` w warunku nie mają tłumaczenia, a błąd wskazuje daną część. `for` jest tłumaczone dla liczb całkowitych (`for ($i = 1; $i -le 10; $i += 2)`). W `catch` zmienne `$_` i `$_.Exception.Message` są zmienną `e` i `e.message`. Każda konstrukcja jest jednym wpisem dziennika i działa w trybie wszystko albo nic, czego nie dają `try`/`catch` ani `$ErrorActionPreference = "Stop"`.
 
 | PowerShell | Nurt |
 |---|---|
@@ -77,6 +110,16 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` wewnątrz pętli |
 | `A; B; C` ze zmianami, które muszą się powieść albo zawieść razem | `steps { A  B  C }` |
+| `try { A } catch { B } finally { C }`, `$_.Exception.Message` | `try { A } on_error as e { B } finally { C }`; `e.message`, `e.code` |
+| `trap { … }`, `finally` usuwające plik blokady | `on_exit { … }`, `on_signal interrupt { … }` na początku programu |
+| `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
+| `return $x` w funkcji | `return @x`; funkcja deklaruje typ wyniku przez `define F(…): int { … }` |
+| `exit 3` | `exit 3` |
+| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"`; biblioteka jest plikiem z rozszerzeniem `.nurt`, który zapisuje `nurt migrate` |
+| `Invoke-Expression 'Remove-Item C:\a -Recurse'` | tłumaczenie tego tekstu: `remove "C:/a"`; tekst zbudowany w czasie działania jest odrzucany, a tekst języka uruchamia `eval` |
+| `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
+| `Push-Location D; …; Pop-Location`, `$env:CI = "1"` dla bloku | `with cwd: "D" env: {"CI": "1"} { … }` |
+| `Set-PSDebug -Trace 1` … `Set-PSDebug -Off` | `with trace: true { … }`; dla całego programu opcja `--trace` |
 
 ## Zmienne i wyrażenia {#variables-and-expressions}
 
@@ -136,6 +179,26 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 
 `nurt run cleanup.nurt dir: "D:/logs" days: 7 dry` przekazuje wartości, tak jak robi to `.\cleanup.ps1 -Dir D:\logs -Days 7 -Dry`. `-WhatIf` skryptu jest parametrem `preview` każdego etapu.
 
+## Serwer HTTP i WebSocket {#http-server-and-websocket}
+
+| PowerShell | Nurt |
+|---|---|
+| `[System.Net.HttpListener]` z prefiksem i pętlą odpowiadającą | `http.serve 8080 handler: (…)` |
+| `python -m http.server 8080` | `http.serve 8080 root: "C:/Users/user/www"` |
+| `ClientWebSocket`, który łączy się, wysyła i raz odbiera | `ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1` |
+
+Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
+odpowiedziach i zwraca rekord ze swoimi licznikami.
+
+## Zdarzenia plików {#file-events}
+
+| PowerShell | Nurt |
+|---|---|
+| `New-Object System.IO.FileSystemWatcher` z `Register-ObjectEvent` | `watch "C:/Users/user/incoming" events: [create]` |
+| `Wait-Event` na pierwszą zmianę | `watch "C:/Users/user/incoming" count: 1 duration: 10m` |
+
+Polecenie tylko odczytuje i kończy się po `count` rekordach albo po `duration`.
+
 ## Administracja {#administration}
 
 Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lista, systemy i operacja odwrotna każdego polecenia znajdują się w [administracji](administration.md).
@@ -151,9 +214,23 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 | `New-Partition`, `Format-Volume` | `disks.partition`, `disks.format` |
 | `Invoke-CimMethod` | `windows.cim` z `invoke: <method>` |
 
+## Zadania w tle i oczekiwanie {#background-jobs-and-waiting}
+
+| PowerShell | Nurt |
+|---|---|
+| `Start-Job { CMD }` | `run ["CMD"] background: true`, co zwraca zadanie z identyfikatorem |
+| `Wait-Job` | `jobs until: all_finished wait: 10m` |
+| `Wait-Job -Job $a, $b` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `Wait-Job -Any` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `Receive-Job` | `jobs "j1" view: output` lub `jobs "j1" view: result` |
+| `Stop-Job` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `ForEach-Object -Parallel { … } -ThrottleLimit 4` | `find … \|> run ["CMD"] batch: 1 parallel: 4` |
+
+Zobacz [parallel-tasks](parallel-tasks.md).
+
 ## Co jest odrzucane {#what-is-rejected}
 
-`Invoke-Expression` jest odrzucane: Nurt nie ma `eval`. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
+`Invoke-Expression` z tekstem zbudowanym w czasie działania jest odrzucane: tekst jest tekstem PowerShell, a polecenie `eval` uruchamia tekst języka. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
 
 Odrzucenia dotyczą wiersza wpisanego jako program Nurt. Cały skrypt korzystający z tych cmdletów działa bez zmian w interpreterze PowerShell w Nurt, opisanym w sekcji [Uruchamianie istniejących skryptów bez PowerShell](#running-existing-scripts-without-powershell).
 
