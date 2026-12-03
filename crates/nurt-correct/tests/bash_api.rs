@@ -504,8 +504,8 @@ fn entries_reach_commands_through_xargs_tee_and_at() {
         ("find /srv -name '*.tmp' | xargs mv", "E_UNCORRECTABLE"),
         ("cat /srv/a.txt | xargs rm -f", "E_UNCORRECTABLE"),
         ("find /srv -name '*.tmp' | xargs", "E_UNCORRECTABLE"),
-        ("find /srv -name '*.go' | xargs wc -l", "E_UNCORRECTABLE"),
-        ("find /srv -name '*.go' | xargs gofmt -l", "E_UNCORRECTABLE"),
+        ("find /srv -name '*.go' | xargs wc -l", "E_AMBIGUOUS"),
+        ("find /srv -name '*.go' | xargs gofmt -l", "E_AMBIGUOUS"),
         (
             "cd /srv && find /srv -name '*.go' | xargs gofmt -l",
             "E_AMBIGUOUS",
