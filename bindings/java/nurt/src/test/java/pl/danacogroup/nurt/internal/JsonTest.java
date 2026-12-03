@@ -67,7 +67,7 @@ class JsonTest {
     @ParameterizedTest
     @ValueSource(strings = {
         "", " ", "{", "[1,]", "{\"a\":1,}", "{a:1}", "01", "1.", ".5", "1e", "+1", "--1",
-        "\"abc", "\"\\x\"", "\"\\u12\"", "\"\\u12G4\"", "tru", "nul", "[1 2]", "{\"a\" 1}",
+        "\"abc", "\"\\x\"", "\"\\u12\"", "\"\\u12G4\"", "\"\\u\uff10\uff10\uff10\uff10\"", "\"\\u0\u0660\u0660\u0660\"", "tru", "nul", "[1 2]", "{\"a\" 1}",
         "1 2", "\"a\u0001\"", "'a'", "NaN", "Infinity", "[", "]"
     })
     void rejectsInvalidText(String text) {

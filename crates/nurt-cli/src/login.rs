@@ -257,13 +257,32 @@ fn run_line(
     if is_session_line(line) {
         return run_session_line(line, &context, persistence.as_ref(), &saved, io);
     }
+    // A line of `-c` ends with the process, so `exec` may replace it.
+    nurt_core::allow_replacement();
     let code = run_other_line(line, options, simple, &context, &saved, io);
     if let Some(store) = &persistence
         && saved != Saved::default()
     {
         store.save(&saved)?;
     }
-    code
+    let succeeded = matches!(code, Ok(status) if status == exit::SUCCESS);
+    match nurt_core::take_replacement() {
+        Some(replacement) if succeeded => {
+            io.out.flush()?;
+            drop(persistence);
+            drop(context);
+            commands::replace_process(replacement)
+        }
+        Some(replacement) => {
+            writeln!(
+                io.err,
+                "nurt: `exec` of {} is skipped because the line failed",
+                replacement.program().display()
+            )?;
+            code
+        }
+        None => code,
+    }
 }
 
 /// Runs a word of the shell on the state of the session and keeps the result.

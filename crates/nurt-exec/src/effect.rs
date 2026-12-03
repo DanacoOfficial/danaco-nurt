@@ -135,6 +135,19 @@ impl ProgramSource<'_> {
             BoundStatement::While(construct) => self.mask_block(&mut construct.body),
             BoundStatement::Steps(construct) => self.mask_block(&mut construct.body),
             BoundStatement::Define(construct) => self.mask_block(&mut construct.body),
+            BoundStatement::Chain(construct) => self.mask_block(&mut construct.items),
+            BoundStatement::With(construct) => self.mask_block(&mut construct.body),
+            BoundStatement::OnExit(construct) => self.mask_block(&mut construct.body),
+            BoundStatement::OnSignal(construct) => self.mask_block(&mut construct.body),
+            BoundStatement::Try(construct) => {
+                self.mask_block(&mut construct.body);
+                if let Some(handler) = &mut construct.on_error {
+                    self.mask_block(&mut handler.body);
+                }
+                if let Some(body) = &mut construct.finally {
+                    self.mask_block(body);
+                }
+            }
             _ => {}
         }
     }

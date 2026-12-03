@@ -16,7 +16,8 @@
 //! the variables set. The apply step hands the replacement to the process that
 //! hosts the engine (the module `replace` of this crate); the replacement happens after the
 //! program ended, its journal entry was committed and its report was written.
-//! Statements written after `exec` still run before that.
+//! The stage also ends the program, as `exit 0` does, so no statement written
+//! after `exec` runs; the cleanups of `on_exit` still do.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -75,7 +76,7 @@ impl EffectStage for ExecStage {
         if !replacement_allowed() {
             return Err(Error::new(
                 ErrorCode::Unsupported,
-                "`exec` replaces the process of the command line; this process serves other programs and cannot be replaced",
+                "`exec` replaces the console process by a program; this process answers other requests (`serve`, `mcp` or the C interface) or runs the line of a login shell that is not given with `-c` and cannot be replaced; use `run`, which starts the program and returns its result",
             )
             .with_problem("process_not_replaceable")
             .with_fix("run"));
@@ -115,7 +116,7 @@ impl EffectStage for ExecStage {
         _args: &'a BoundArgs,
         mut plan: EffectPlan,
         tx: &mut dyn MutationTx,
-        _ctx: &'a ExecCtx,
+        ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
         let replacement = plan.take_state::<Replacement>().ok_or_else(|| {
             Error::new(
@@ -125,6 +126,7 @@ impl EffectStage for ExecStage {
         })?;
         let program = replacement.program().to_path_buf();
         submit(replacement)?;
+        ctx.end_program();
         let entry = marker(&program);
         tx.mark_irreversible(entry.clone());
         let effect = Effect {

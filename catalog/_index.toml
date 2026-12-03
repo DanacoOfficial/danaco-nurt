@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 195
+total = 222
 
 [[file]]
 name = "core"
@@ -28,7 +28,7 @@ commands = 3
 name = "text"
 file = "text.toml"
 summary = "Differences, patches, hashes, encodings, expressions and record operations."
-commands = 11
+commands = 13
 
 [[file]]
 name = "code"
@@ -58,13 +58,37 @@ commands = 5
 name = "system"
 file = "system.toml"
 summary = "Processes, ports, disks, host, environment, system logs, signals, priorities, limits and suspension of processes."
-commands = 17
+commands = 19
 
 [[file]]
 name = "administration"
 file = "administration.toml"
 summary = "System services, accounts, groups, mounts, kernel parameters, power, disks, the registry provider, CIM, the firewall, routes, DNS and the clock."
 commands = 34
+
+[[file]]
+name = "directory"
+file = "directory.toml"
+summary = "Active Directory and LDAP directories: users, groups, computers and organizational units."
+commands = 7
+
+[[file]]
+name = "hyperv"
+file = "hyperv.toml"
+summary = "Hyper-V virtual machines, checkpoints, virtual hard disks and switches through WMI."
+commands = 6
+
+[[file]]
+name = "iis"
+file = "iis.toml"
+summary = "Internet Information Services: sites, application pools, bindings, applications, virtual directories and their state."
+commands = 6
+
+[[file]]
+name = "remote"
+file = "remote.toml"
+summary = "Programs run on another host through ssh or WinRM."
+commands = 2
 
 [[file]]
 name = "package"
@@ -75,8 +99,8 @@ commands = 5
 [[file]]
 name = "network"
 file = "network.toml"
-summary = "HTTP requests and server, WebSocket, downloads, name resolution, ping and network interfaces."
-commands = 7
+summary = "HTTP requests and server, WebSocket, downloads, name resolution, ping, network interfaces and sockets."
+commands = 9
 
 [[file]]
 name = "schedule"

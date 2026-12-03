@@ -1,0 +1,71 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/windows/hyperv-check.nurt
+# Responsibility:   Scenario of the check of the Hyper-V commands on a Windows host with the Hyper-V role.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+#
+# Run in an elevated session of a Windows 11 or Windows Server host with the
+# Hyper-V role:
+#
+#   nurt check tools/windows/hyperv-check.nurt
+#   nurt script tools/windows/hyperv-check.nurt --preview
+#   nurt script tools/windows/hyperv-check.nurt
+#
+# The script defines the machine `nurt-check-vm`, changes it, undoes each
+# change and destroys it. It ends at the first error. The last statement is
+# irreversible and removes only the machine that the script defined.
+
+create "C:/ProgramData/nurt-check" type: directory
+
+# Definition and its undo: the machine appears and disappears.
+vm.create machine "nurt-check-vm" memory: 512mib processors: 1 generation: 2
+vm.list "nurt-check-vm"
+undo
+vm.list "nurt-check-vm"
+redo
+
+# Memory, processors and name; undo writes the previous values.
+vm.modify "nurt-check-vm" memory: 768mib processors: 2
+vm.list "nurt-check-vm" kind: memory
+vm.list "nurt-check-vm" kind: processor
+undo
+vm.modify "nurt-check-vm" new_name: "nurt-check-vm-renamed"
+vm.list "nurt-check-vm-renamed"
+undo
+
+# A checkpoint is taken, listed and removed again by undo.
+vm.checkpoint "nurt-check-vm" checkpoint: "nurt-check-s1"
+vm.list "nurt-check-vm" kind: checkpoint
+undo
+
+# A disk is created and removed again by undo.
+vm.create disk path: "C:/ProgramData/nurt-check/nurt-check.vhdx" size: 64mib
+undo
+
+# Power: start, pause, resume and stop; each is undone by the opposite change.
+vm.power "nurt-check-vm" action: start
+vm.list "nurt-check-vm"
+vm.power "nurt-check-vm" action: pause
+vm.power "nurt-check-vm" action: resume
+vm.power "nurt-check-vm" action: stop force: true
+vm.list "nurt-check-vm"
+
+# Irreversible actions are named in the preview before anything runs.
+vm.checkpoint "nurt-check-vm" checkpoint: "nurt-check-s2"
+vm.checkpoint "nurt-check-vm" "nurt-check-s2" action: apply preview
+vm.checkpoint "nurt-check-vm" "nurt-check-s2" action: remove preview
+vm.remove "nurt-check-vm" preview
+
+# Clean-up: the checkpoint and the machine of the script.
+vm.checkpoint "nurt-check-vm" "nurt-check-s2" action: remove
+vm.remove "nurt-check-vm"
+remove "C:/ProgramData/nurt-check"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

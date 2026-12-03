@@ -1027,7 +1027,7 @@ mod tests {
         let table = BashTable::embedded().unwrap();
         for rule in table.rules() {
             let number: u8 = rule.strip_prefix('B').unwrap().parse().unwrap();
-            assert!((1..=44).contains(&number), "{rule}");
+            assert!((1..=63).contains(&number), "{rule}");
         }
     }
 
