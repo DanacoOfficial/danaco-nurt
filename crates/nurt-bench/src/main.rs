@@ -13,6 +13,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -26,6 +27,9 @@ use nurt_bench::protocol::Protocol;
 use nurt_bench::rpc::{CommandLauncher, ServeLauncher};
 use nurt_bench::runner::{RunReport, RunSettings, RunStatus, Runner};
 use nurt_bench::stats::Bootstrap;
+use nurt_bench::suite::compare::{self as suite_compare, FactsFile, GateStatus};
+use nurt_bench::suite::definition as suite_definition;
+use nurt_bench::suite::measure::{self as suite_measure, Status, SuiteSettings};
 use nurt_bench::task::{self, HostOs, TaskFile};
 use nurt_bench::{BenchError, Condition, Result, variants};
 
@@ -56,6 +60,58 @@ enum Command {
     Variants(VariantsArgs),
     /// Generate and validate the pair data set.
     Pairs(PairsArgs),
+    /// Time command lines with several programs and compare the results.
+    #[command(subcommand)]
+    Suite(SuiteCommand),
+}
+
+#[derive(Subcommand)]
+enum SuiteCommand {
+    /// Run suites for the subjects and write one result file per subject.
+    Run(SuiteRunArgs),
+    /// Compare result files with the gates and write the report.
+    Compare(SuiteCompareArgs),
+}
+
+#[derive(clap::Args)]
+struct SuiteRunArgs {
+    /// Suite file `nurt-bench-suite/1`; repeatable.
+    #[arg(long = "suite", required = true)]
+    suites: Vec<PathBuf>,
+    /// Subjects file `nurt-bench-subjects/1`.
+    #[arg(long)]
+    subjects: PathBuf,
+    /// Run only the subject with this name; repeatable.
+    #[arg(long = "subject")]
+    only_subjects: Vec<String>,
+    /// Run only the scenario with this identifier; repeatable.
+    #[arg(long = "scenario")]
+    only_scenarios: Vec<String>,
+    /// Shared work directory, the value of `{work}`.
+    #[arg(long, default_value = "suite-work")]
+    work: PathBuf,
+    /// Directory of the suite definitions, the value of `{suites}`.
+    #[arg(long, default_value = "bench/suites")]
+    definitions: PathBuf,
+    /// Output directory of the result files.
+    #[arg(long, default_value = "suite-results")]
+    out: PathBuf,
+    /// Number of timed runs that replaces the number of every scenario.
+    #[arg(long)]
+    repeats: Option<u32>,
+}
+
+#[derive(clap::Args)]
+struct SuiteCompareArgs {
+    /// Directory of the result files.
+    results: PathBuf,
+    /// Gates file `nurt-bench-gates/1`.
+    #[arg(long, default_value = "bench/suites/gates.toml")]
+    gates: PathBuf,
+    /// Facts file `nurt-bench-facts/1`; by default `facts.toml` in the
+    /// results directory, when it exists.
+    #[arg(long)]
+    facts: Option<PathBuf>,
 }
 
 #[derive(clap::Args)]
@@ -307,12 +363,77 @@ fn pairs(args: &PairsArgs) -> Result<bool> {
     Ok(true)
 }
 
+fn run_suite_command(args: &SuiteRunArgs) -> Result<bool> {
+    let subjects = suite_definition::load_subjects(&args.subjects)?;
+    let settings = SuiteSettings {
+        suites: args.definitions.clone(),
+        work: args.work.clone(),
+        out: args.out.clone(),
+        subjects: args.only_subjects.clone(),
+        scenarios: args.only_scenarios.clone(),
+        repeats: args.repeats,
+    };
+    let mut clean = true;
+    for path in &args.suites {
+        let suite = suite_definition::load_suite(path)?;
+        for result in suite_measure::run_suite(&suite, &subjects, &settings)? {
+            for scenario in &result.scenarios {
+                say(&format!(
+                    "{} {} {}: {}",
+                    result.suite,
+                    result.subject,
+                    scenario.id,
+                    suite_measure::describe(scenario)
+                ));
+                if scenario.status == Status::Failed {
+                    clean = false;
+                }
+            }
+        }
+    }
+    Ok(clean)
+}
+
+fn compare_suites_command(args: &SuiteCompareArgs) -> Result<bool> {
+    let results = suite_compare::load_results(&args.results)?;
+    let reference = results
+        .first()
+        .map(|result| result.reference.clone())
+        .ok_or_else(|| {
+            BenchError::Argument("the results directory holds no result file".to_owned())
+        })?;
+    let gates = suite_compare::load_gates(&args.gates)?;
+    let facts_path = args.facts.clone().or_else(|| {
+        let default = args.results.join("facts.toml");
+        default.is_file().then_some(default)
+    });
+    let facts = match facts_path {
+        Some(path) => suite_compare::load_facts(&path)?,
+        None => FactsFile::default(),
+    };
+    let outcomes = suite_compare::evaluate(&gates, &results, &facts, &reference);
+    let report = suite_compare::render_report(&results, &outcomes, &facts, &reference);
+    let markdown = args.results.join("comparison.md");
+    fs::write(&markdown, &report).map_err(|error| BenchError::io(&markdown, error))?;
+    let json = args.results.join("comparison.json");
+    let text = serde_json::to_string_pretty(&outcomes)
+        .map_err(|error| BenchError::format(&json, "comparison", error.to_string()))?;
+    fs::write(&json, text + "\n").map_err(|error| BenchError::io(&json, error))?;
+    say(&report);
+    let gates_hold = outcomes
+        .iter()
+        .all(|outcome| outcome.status != GateStatus::Fail);
+    Ok(gates_hold && suite_compare::output_differences(&results, &reference).is_empty())
+}
+
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Run(args) => run(args),
         Command::Analyze(args) => analyze(&args),
         Command::Variants(args) => variants(&args),
         Command::Pairs(args) => pairs(&args),
+        Command::Suite(SuiteCommand::Run(args)) => run_suite_command(&args),
+        Command::Suite(SuiteCommand::Compare(args)) => compare_suites_command(&args),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
