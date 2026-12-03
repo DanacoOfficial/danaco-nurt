@@ -47,6 +47,8 @@ pub struct Outcome {
     pub finished: Instant,
     /// Duration of the execution on the monotonic clock.
     pub elapsed: Duration,
+    /// Exit code of the process that an `exit` statement asked for.
+    pub exit: Option<u8>,
 }
 
 impl Outcome {
@@ -59,6 +61,7 @@ impl Outcome {
             started,
             finished: started,
             elapsed: Duration::ZERO,
+            exit: None,
         }
     }
 

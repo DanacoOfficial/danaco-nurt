@@ -1982,10 +1982,11 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
+        let source = self.resolve_imports(text, variant, prepared)?;
         match self
             .inner
             .frontend
-            .compile(text, variant, &request_config(prepared))
+            .compile(&source, variant, &request_config(prepared))
         {
             Ok(compiled) => Ok(compiled),
             Err(mut error) => {
@@ -1996,6 +1997,54 @@ impl Engine {
                 Err(error)
             }
         }
+    }
+
+    /// The text of a program with every `import` statement replaced by the
+    /// functions of its file; the text itself when it imports nothing or does
+    /// not parse, so that the syntax error is reported by the compilation.
+    fn resolve_imports<'t>(
+        &self,
+        text: &'t str,
+        variant: Option<SyntaxVariant>,
+        prepared: &Prepared,
+    ) -> Result<Cow<'t, str>, Error> {
+        if !text.contains("import") {
+            return Ok(Cow::Borrowed(text));
+        }
+        let config = request_config(prepared);
+        let Ok(document) = self.inner.frontend.parse(text, variant, &config) else {
+            return Ok(Cow::Borrowed(text));
+        };
+        let imports = document
+            .program
+            .statements
+            .iter()
+            .any(|statement| matches!(statement, nurt_contracts::ast::Statement::Import(_)));
+        if !imports {
+            return Ok(Cow::Borrowed(text));
+        }
+        let fs = self
+            .inner
+            .fs
+            .as_deref()
+            .ok_or_else(|| unavailable("file system"))?;
+        let importer = crate::imports::Importer {
+            frontend: self.inner.frontend.as_ref(),
+            fs,
+            home: &self.inner.host.info().home,
+            config: &config,
+            variant,
+        };
+        let expanded = importer.expand(
+            document,
+            config.scope.base.as_deref(),
+            &mut crate::imports::Loading::default(),
+        )?;
+        let printed = self
+            .inner
+            .frontend
+            .print(&expanded, variant.unwrap_or(config.syntax.variant))?;
+        Ok(Cow::Owned(printed))
     }
 
     pub(crate) fn bind(
@@ -2358,6 +2407,11 @@ fn collect_pipelines<'b>(
             BoundStatement::Repeat(_) => "repeat",
             BoundStatement::While(_) => "while",
             BoundStatement::Steps(_) => "steps",
+            BoundStatement::Chain(_) => "chain",
+            BoundStatement::Try(_) => "try",
+            BoundStatement::With(_) => "with",
+            BoundStatement::OnExit(_) => "on_exit",
+            BoundStatement::OnSignal(_) => "on_signal",
             _ => continue,
         };
         if construct.is_none() {
@@ -2387,6 +2441,18 @@ fn statements_change(statements: &[BoundStatement]) -> bool {
         BoundStatement::While(construct) => statements_change(&construct.body),
         BoundStatement::Steps(construct) => statements_change(&construct.body),
         BoundStatement::Define(construct) => statements_change(&construct.body),
+        BoundStatement::Chain(construct) => statements_change(&construct.items),
+        BoundStatement::With(construct) => statements_change(&construct.body),
+        BoundStatement::OnExit(construct) => statements_change(&construct.body),
+        BoundStatement::OnSignal(construct) => statements_change(&construct.body),
+        BoundStatement::Try(construct) => {
+            statements_change(&construct.body)
+                || construct
+                    .on_error
+                    .as_ref()
+                    .is_some_and(|handler| statements_change(&handler.body))
+                || construct.finally.as_deref().is_some_and(statements_change)
+        }
         _ => false,
     })
 }
@@ -2466,6 +2532,19 @@ pub(crate) fn nested_pipelines<'b>(
             BoundStatement::While(construct) => nested_pipelines(&construct.body, found),
             BoundStatement::Steps(construct) => nested_pipelines(&construct.body, found),
             BoundStatement::Define(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::Chain(construct) => nested_pipelines(&construct.items, found),
+            BoundStatement::With(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::OnExit(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::OnSignal(construct) => nested_pipelines(&construct.body, found),
+            BoundStatement::Try(construct) => {
+                nested_pipelines(&construct.body, found);
+                if let Some(handler) = &construct.on_error {
+                    nested_pipelines(&handler.body, found);
+                }
+                if let Some(body) = &construct.finally {
+                    nested_pipelines(body, found);
+                }
+            }
             _ => {}
         }
     }
@@ -2649,6 +2728,7 @@ fn report_of(
         status,
         error,
         operations,
+        exit,
         ..
     } = outcome;
     let mut pipelines = Vec::new();
@@ -2698,6 +2778,9 @@ fn report_of(
     }
     if let Some(error) = error {
         builder = builder.error(error);
+    }
+    if let Some(code) = exit {
+        builder = builder.exit(code);
     }
     if let Some(timing) = timing {
         builder = builder.timing(timing);
