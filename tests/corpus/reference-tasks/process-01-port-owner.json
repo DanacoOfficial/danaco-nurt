@@ -1,0 +1,14 @@
+{
+  "id": "process-01-port-owner",
+  "category": "processes",
+  "description": "Find the process that listens on port 8080 and show its command line.",
+  "expected": "The process that owns the port with its name and command.",
+  "bash": [
+    "ss -ltnp | grep ':8080 '",
+    "ps -o pid,args -p $(ss -ltnp | grep ':8080 ' | sed -E 's/.*pid=([0-9]+).*/\\1/')"
+  ],
+  "nurt": [
+    "ports state: listen |> filter port == 8080"
+  ],
+  "source": "handwritten"
+}

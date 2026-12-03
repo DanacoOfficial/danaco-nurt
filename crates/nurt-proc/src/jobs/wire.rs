@@ -31,9 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage,
-    RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome,
-    TrackSpec,
+    Answer, DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput,
+    ResourceUsage, RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource,
+    TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -87,6 +87,51 @@ struct ProcessLimitsDef {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(remote = "TerminalUse", rename_all = "snake_case")]
+enum TerminalUseDef {
+    None,
+    Capture,
+    Attach,
+}
+
+/// Wire form of the answers to the questions of a program on a terminal.
+mod answers_wire {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::iface::Answer;
+
+    #[derive(Serialize, Deserialize)]
+    struct Item {
+        prompt: String,
+        text: String,
+    }
+
+    pub(super) fn serialize<S: Serializer>(answers: &[Answer], out: S) -> Result<S::Ok, S::Error> {
+        let items: Vec<Item> = answers
+            .iter()
+            .map(|answer| Item {
+                prompt: answer.prompt.clone(),
+                text: answer.text.clone(),
+            })
+            .collect();
+        items.serialize(out)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        input: D,
+    ) -> Result<Vec<Answer>, D::Error> {
+        let items = Vec::<Item>::deserialize(input)?;
+        Ok(items
+            .into_iter()
+            .map(|item| Answer {
+                prompt: item.prompt,
+                text: item.text,
+            })
+            .collect())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(remote = "SpawnRequest")]
 struct SpawnRequestDef {
     program: PathBuf,
@@ -101,6 +146,10 @@ struct SpawnRequestDef {
     merge_stderr: bool,
     #[serde(with = "ProcessLimitsDef")]
     limits: ProcessLimits,
+    #[serde(with = "TerminalUseDef", default)]
+    terminal: TerminalUse,
+    #[serde(with = "answers_wire", default)]
+    answers: Vec<Answer>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -238,6 +287,8 @@ struct ProcessEndDef {
     usage: ResourceUsage,
     suspended_total: Duration,
     stdin_closed_early: bool,
+    #[serde(default)]
+    prompt: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]

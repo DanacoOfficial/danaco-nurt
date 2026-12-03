@@ -28,7 +28,8 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, CheckCtx, ExecCtx, ExternalProg
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
+    Answer, DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode,
+    TrackSpec,
 };
 use crate::jobs::START_CONFIRMATION;
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
@@ -59,6 +60,10 @@ pub(super) struct Settings {
     pub(super) retry: Policy,
     /// Shell that runs the text of `command`.
     pub(super) shell: Shell,
+    /// The parameter `terminal`; `None` when the call did not give it.
+    pub(super) terminal: Option<bool>,
+    /// Answers to the questions of a program on a captured terminal.
+    pub(super) answers: Vec<Answer>,
 }
 
 impl Settings {
@@ -133,8 +138,91 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         bail: flag(args, ctx, "bail")?.unwrap_or(false),
         retry: retry_policy(args, ctx)?,
         shell: shell(args, ctx)?,
+        terminal: terminal(args, ctx)?,
+        answers: answers(args, ctx)?,
         cwd,
     })
+}
+
+/// The parameter `terminal`: `None` when it is absent, so that the console
+/// decides.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value that is not a boolean.
+fn terminal(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<bool>> {
+    match given(args, ctx, "terminal")? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(flag)) => Ok(Some(flag)),
+        Some(other) => Err(type_error("terminal", "bool", &other)),
+    }
+}
+
+/// The parameter `answers`: a list of maps with a `prompt` (an expression or
+/// a text taken as an expression) and a `text`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for an item that is not a map or has a field of
+/// another type, `E_MISSING_PARAM` for an item without `prompt` or `text`,
+/// and `E_INVALID_VALUE` for an unknown field or an invalid expression.
+fn answers(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Answer>> {
+    let items = match given(args, ctx, "answers")? {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::List(items)) => items,
+        Some(other) => return Err(type_error("answers", "list of maps", &other)),
+    };
+    let answers = items.iter().map(answer).collect::<Result<Vec<_>>>()?;
+    crate::terminal::compile_answers(&answers)?;
+    Ok(answers)
+}
+
+/// One item of `answers`.
+fn answer(item: &Value) -> Result<Answer> {
+    let Value::Map(fields) = item else {
+        return Err(type_error("answers", "map with `prompt` and `text`", item));
+    };
+    let mut prompt = None;
+    let mut text = None;
+    for (name, value) in fields {
+        match (name.as_str(), value) {
+            ("prompt", Value::Regex(regex)) => {
+                let flags = regex.flags.to_string();
+                prompt = Some(if flags.is_empty() {
+                    regex.pattern.clone()
+                } else {
+                    format!("(?{flags}){}", regex.pattern)
+                });
+            }
+            ("prompt", Value::Text(source)) => prompt = Some(source.clone()),
+            ("text", Value::Text(answer)) => text = Some(answer.clone()),
+            ("prompt" | "text", other) => {
+                return Err(type_error(
+                    "answers",
+                    if name == "prompt" {
+                        "regex or text"
+                    } else {
+                        "text"
+                    },
+                    other,
+                ));
+            }
+            (other, _) => {
+                return Err(Error::new(
+                    ErrorCode::InvalidValue,
+                    format!("an answer has the fields `prompt` and `text`, not `{other}`"),
+                )
+                .with_found(other.to_owned()));
+            }
+        }
+    }
+    match (prompt, text) {
+        (Some(prompt), Some(text)) => Ok(Answer { prompt, text }),
+        _ => Err(Error::new(
+            ErrorCode::MissingParam,
+            "an answer needs a `prompt` and a `text`: `{prompt: /Password:/, text: \"secret\"}`",
+        )),
+    }
 }
 
 /// Policy of the parameters `retry`, `retry_on`, `retry_codes` and

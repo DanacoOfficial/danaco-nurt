@@ -6,14 +6,14 @@
 // Responsibility:   `power.restart`, `power.shutdown` and `power.cancel`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `power.restart`, `power.shutdown` and `power.cancel`.
 //!
 //! | System | Immediate | Scheduled | Cancel |
 //! |---|---|---|---|
-//! | Linux | `shutdown -r now`, `shutdown -P now` | `shutdown -r +N`, `shutdown -P +N` | `shutdown -c` |
+//! | Linux | `Reboot` and `PowerOff` of logind, then `shutdown -r now`, `shutdown -P now` | `ScheduleShutdown` of logind, then `shutdown -r +N`, `shutdown -P +N` | `CancelScheduledShutdown` of logind, then `shutdown -c` |
 //! | macOS | `shutdown -r now`, `shutdown -h now` | `shutdown -r +N`, `shutdown -h +N` | `pkill -x shutdown` |
 //! | Windows | `shutdown /r /t 0`, `shutdown /s /t 0` | `shutdown /r /t S`, `shutdown /s /t S` | `shutdown /a` |
 //!
@@ -26,6 +26,7 @@ use nurt_contracts::stage::BoundArgs;
 use nurt_contracts::value::Value;
 use serde::{Deserialize, Serialize};
 
+use super::native::{NativeOp, PowerRequest};
 use super::sys::{Call, Sys};
 use super::{Plan, StateChange, args};
 
@@ -155,7 +156,11 @@ fn change(sys: &dyn Sys, args: &BoundArgs, action: &str) -> Result<Plan> {
             if let Some(message) = &message {
                 call.args.push(message.clone());
             }
-            call
+            call.with_native(NativeOp::Power(PowerRequest {
+                reboot,
+                minutes,
+                message: message.clone(),
+            }))
         }
     };
     let after = PowerState {
@@ -203,7 +208,7 @@ fn cancel(sys: &dyn Sys) -> Result<Plan> {
     let call = match os {
         Os::Windows => Call::new("shutdown", ["/a"]),
         Os::Macos => Call::new("pkill", ["-x", "shutdown"]),
-        _ => Call::new("shutdown", ["-c"]),
+        _ => Call::new("shutdown", ["-c"]).with_native(NativeOp::PowerCancel),
     };
     Ok(Plan {
         calls: vec![call],
