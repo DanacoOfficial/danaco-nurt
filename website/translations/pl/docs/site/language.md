@@ -131,6 +131,7 @@ Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, za
 | `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | wielkość liter całego tekstu albo pierwszej litery (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
 | `default(value, fallback)` | wartość zastępcza dla `null`, pustego tekstu i pustej listy (`${v:-x}`) |
 | `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
+| `regex_replace(text, pattern, replacement)` | zamiana każdego dopasowania wyrażenia regularnego; `$1` i `${name}` w zamienniku są grupami dopasowania; wzorzec podany jako tekst nie ma flag |
 | `regex_escape(text)` | tekst ze znakami składni wzorca zapisanymi jako one same, dla wartości wewnątrz wyrażenia regularnego |
 | `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
 | `format(template, argument…)` | szablon z wypełnionymi miejscami |

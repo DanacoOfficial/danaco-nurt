@@ -241,6 +241,15 @@ their own version numbers, described in the specification.
   `${v/a/b}`, `${v//a/b}`, `${v:0:5}`, `${#v}`, `${v^^}`, `${v,,}`, `${v^}`,
   `${v:-x}`, `${v:?m}` and `${v:+x}` are functions of the value. A line that
   holds only assignments is read as bash.
+- The function `regex_replace(text, pattern, replacement)`.
+- Translation of PowerShell: an expression on the right side of `$name =` is
+  read by the precedence of PowerShell: `+ - * / %`, `-eq -ne -lt -le -gt -ge
+  -and -or -band -bor -bxor -shl -shr -match -notmatch -contains -in`, `-f`
+  (`'{0}/{1}' -f $a, $b` is `"{@a}/{@b}"`), `-replace`, `-split`, `-join`,
+  `1..10`, `"text $var"`, the methods `Length`, `Substring`, `Replace`,
+  `ToUpper`, `ToLower`, `Trim`, `StartsWith`, `EndsWith`, `Contains`,
+  `IndexOf`, `PadLeft`, `PadRight`, `Split` and `ToString`, and
+  `[math]::Pow`, `Abs`, `Min`, `Max` and `Round`.
 
 ## [0.1.5] - 2026-11-30
 
