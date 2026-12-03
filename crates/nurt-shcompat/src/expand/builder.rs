@@ -51,6 +51,20 @@ impl Field {
             .collect()
     }
 
+    /// Returns the field as a regular expression: quoted text matches itself.
+    pub(super) fn regex(&self) -> String {
+        self.pieces
+            .iter()
+            .map(|piece| {
+                if piece.quoted {
+                    regex::escape(&piece.text)
+                } else {
+                    piece.text.clone()
+                }
+            })
+            .collect()
+    }
+
     /// Returns whether an unquoted part of the field contains a wildcard.
     pub(super) fn has_wildcard(&self, extglob: bool) -> bool {
         self.pieces

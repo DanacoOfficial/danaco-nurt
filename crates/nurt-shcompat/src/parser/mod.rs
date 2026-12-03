@@ -25,7 +25,7 @@ mod word;
 
 use std::collections::HashMap;
 
-use crate::ast::{AndOr, AndOrOp, HereDoc, ListItem, Pipeline, Program};
+use crate::ast::{AndOr, AndOrOp, HereDoc, ListItem, Pipeline, Program, Word};
 use crate::dialect::Dialect;
 use crate::error::ParseError;
 
@@ -71,6 +71,16 @@ pub struct Parser {
 /// ```
 pub fn parse(source: &str, dialect: Dialect) -> Result<Program, ParseError> {
     Parser::new(source, dialect).parse_program()
+}
+
+/// Parses `text` as the inside of double quotes, which is the form of the
+/// prompt strings and of the text that an `eval`-free expansion needs.
+///
+/// # Errors
+///
+/// Returns the syntax error of an expansion in the text.
+pub fn parse_quoted_text(text: &str, dialect: Dialect) -> Result<Word, ParseError> {
+    Parser::new(text, dialect).sub_word(text)
 }
 
 impl Parser {

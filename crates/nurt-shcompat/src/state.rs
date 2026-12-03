@@ -199,13 +199,25 @@ pub(crate) struct State {
 impl State {
     /// Creates the state of a shell with the environment of the process.
     pub(crate) fn new(dialect: Dialect, arg0: &str) -> Self {
+        let environment = std::env::vars_os()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.to_string_lossy().into_owned(),
+                )
+            })
+            .collect();
+        Self::with_environment(dialect, arg0, environment)
+    }
+
+    /// Creates the state of a shell with the given environment.
+    pub(crate) fn with_environment(
+        dialect: Dialect,
+        arg0: &str,
+        environment: Vec<(String, String)>,
+    ) -> Self {
         let mut vars = Variables::new();
-        vars.import_environment(std::env::vars_os().map(|(name, value)| {
-            (
-                name.to_string_lossy().into_owned(),
-                value.to_string_lossy().into_owned(),
-            )
-        }));
+        vars.import_environment(environment);
         let pid = std::process::id();
         let mut state = Self {
             dialect,
