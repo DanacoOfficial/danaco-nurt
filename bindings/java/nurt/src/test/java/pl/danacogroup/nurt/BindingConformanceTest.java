@@ -80,30 +80,42 @@ class BindingConformanceTest {
             Assumptions.assumeTrue(backends.contains("process"), "case for another backend");
         }
         Path base = Files.createTempDirectory("nurt-binding-");
-        createFiles(base, testCase.get("fs"));
-        NurtClientOptions options = new NurtClientOptions()
-                .backend(BackendKind.PROCESS)
-                .command(List.of(executable, "fake-serve"))
-                .environment(Map.of(
-                        "NURT_CONFORMANCE_CASES", suite.toString(),
-                        "NURT_CONFORMANCE_CASE", Json.string(testCase, "id")))
-                .requestTimeout(WAIT);
-        List<Object> views = new ArrayList<>();
-        Map<Integer, Execution> executions = new LinkedHashMap<>();
-        NurtClient client = NurtClient.create(options);
         try {
-            int number = 0;
-            for (Object item : (List<?>) testCase.get("steps")) {
-                number++;
-                Map<String, Object> step = Json.object(item);
-                Map<String, Object> args = Json.object(substitute(step.getOrDefault("args", Map.of()), views, base));
-                Map<String, Object> expect = Json.object(step.get("expect"));
-                Object view = perform(client, executions, number, step, args, expect);
-                views.add(view);
+            createFiles(base, testCase.get("fs"));
+            NurtClientOptions options = new NurtClientOptions()
+                    .backend(BackendKind.PROCESS)
+                    .command(List.of(executable, "fake-serve"))
+                    .environment(Map.of(
+                            "NURT_CONFORMANCE_CASES", suite.toString(),
+                            "NURT_CONFORMANCE_CASE", Json.string(testCase, "id")))
+                    .requestTimeout(WAIT);
+            List<Object> views = new ArrayList<>();
+            Map<Integer, Execution> executions = new LinkedHashMap<>();
+            NurtClient client = NurtClient.create(options);
+            try {
+                int number = 0;
+                for (Object item : (List<?>) testCase.get("steps")) {
+                    number++;
+                    Map<String, Object> step = Json.object(item);
+                    Map<String, Object> args = Json.object(substitute(step.getOrDefault("args", Map.of()), views, base));
+                    Map<String, Object> expect = Json.object(step.get("expect"));
+                    Object view = perform(client, executions, number, step, args, expect);
+                    views.add(view);
+                }
+            } finally {
+                executions.values().forEach(Execution::close);
+                client.close();
             }
         } finally {
-            executions.values().forEach(Execution::close);
-            client.close();
+            deleteTree(base);
+        }
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        try (Stream<Path> paths = Files.walk(root)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
         }
     }
 

@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Język {#language}
 
@@ -26,6 +26,40 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` zapisuje wynik pod nazwą, a `@name` go używa. W tekście nie ma zmiennych ani podstawiania `$` w wartościach.
+
+Wiersz, który zaczyna się od nazwy programu systemu (pliku w `PATH`, w systemie Windows z rozszerzeniami z `PATHEXT`), a nie od nazwy polecenia, uruchamia ten program bez powłoki: `make test -j4` to `run ["make", "test", "-j4"]`. Słowa zachowują cytowanie powłoki i nigdy nie są dzielone, rozwijane ani dopasowywane do nazw plików, a argumenty `run` następują po nich (`make test cwd: "/srv/app" timeout: 10m`). Polecenie Nurt ma pierwszeństwo przed programem o tej samej nazwie; przedrostek `^` uruchamia program: `^sort -u` to `run ["sort", "-u"]`. Kolejność pierwszeństwa opisuje [gramatyka](../../spec/grammar.md). Raport pokazuje korektę `B60` i uruchomiony program, więc wiersz kosztuje jedno wywołanie, tak samo jak polecenie.
+
+Powiązanie `let`, które przechowuje jeden rekord z jedną wartością (`let i = evaluate 0`), w wyrażeniu jest tą wartością: `@i + 1`, `(@i) < 3`, `@i == 0` i `-@i` używają liczby, natomiast `@i |> …`, `each @i as r` i `@i.0.value` używają rekordów. Powiązanie `let`, które przechowuje wiele rekordów, jest listą, a nie liczbą: `@files < 3` kończy się błędem `E_TYPE`. Nazwa zdefiniowana przez `let` wewnątrz bloku znika po bloku, z wyjątkiem nazwy, która była już zdefiniowana na zewnątrz: takie `let` zastępuje nazwę zewnętrzną, dzięki czemu licznik działa w pętli.
+
+```nurt example
+let i = evaluate 0
+while @i < 3 {
+    let i = evaluate @i + 1
+}
+@i
+```
+
+## Zmienne i liczniki {#variables-and-counters}
+
+`let name = expression` zapisuje wartość: `let i = 0`, `let limit = 10mb`, `let names = ["a", "b"]`, `let next = @i + 1`. Prawa strona jest wyrażeniem, gdy zaczyna się od literału, `-`, `not`, `(`, `[`, `{` albo od odwołania, po którym następuje operator; każda inna prawa strona jest potokiem (`let n = @files |> count`). Zapisaną wartością jest wynik `evaluate expression`, a program jest drukowany w tej długiej postaci.
+
+`name += expression` oraz postacie `-=`, `*=` i `/=` zmieniają nazwę, która jest już powiązana: `i += 1` oznacza `let i = @i + 1`. Operator i znak równości zapisuje się razem. Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje nową wartość po bloku, więc licznik, suma lub flaga działają w `while`, `each` i `repeat`; nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
+```nurt example
+let total = 0b
+each (find "/home/user/app" glob: "**/*.log") as f {
+    total += f.size
+}
+@total
+```
+
+```nurt example
+let i = 0
+while @i < 3 {
+    i += 1
+}
+@i
+```
 
 ## Wartości {#values}
 
@@ -55,7 +89,91 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 
 ## Wyrażenia {#expressions}
 
-`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`.
+`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory, od wiążącego najsłabiej, to `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` oraz jednoargumentowy `-`. `~` dopasowuje wyrażenie regularne. `%` jest resztą z dzielenia ze znakiem lewego argumentu, a `**` potęgowaniem, które jest prawostronnie łączne (`2 ** 3 ** 2` oznacza `2 ** 9`) i działa na argument zanegowany tak, jak zapisano (`-2 ** 2` oznacza `(-2) ** 2`). Żaden z tych operatorów nie ma własnego węzła w drzewie składni: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`; drukarka zapisuje wywołanie.
+
+### Funkcje liczbowe {#numeric-functions}
+
+| Funkcja | Wynik |
+|---|---|
+| `mod(a, b)` | reszta z dzielenia `a / b`; `int` dla liczb całkowitych; dzielenie przez zero kończy się błędem `E_INVALID_VALUE` |
+| `pow(a, b)` | potęga; `int` dla liczb całkowitych i nieujemnego wykładnika, w pozostałych przypadkach `number`; wynik, który się nie mieści, kończy się błędem `E_INVALID_VALUE` z problemem `overflow` |
+| `quotient(a, b)` | część całkowita `a / b`, obcięta w stronę zera |
+| `bit_and(a, b)`, `bit_or(a, b)`, `bit_xor(a, b)`, `bit_not(a)` | operacje bitowe na liczbach całkowitych |
+| `shift_left(a, n)`, `shift_right(a, n)` | przesunięcie o `n` miejsc, od 0 do 63; przesunięcie w lewo, które gubi bit, jest przepełnieniem |
+| `choose(condition, then, otherwise)` | `then` dla `true`, `otherwise` dla `false` i `null`; obie wartości są obliczane przed wywołaniem |
+| `to_int(value)`, `to_int(text, base)` | liczba całkowita z tekstu cyfr, z liczby (obciętej w stronę zera) lub z `bool`; podstawa jest od 2 do 36 |
+| `to_number(value)` | liczba z tekstu lub z liczby całkowitej |
+
+Argument `null` daje `null`, z wyjątkiem `choose`.
+
+```nurt example
+let n = 17
+let remainder = @n % 5
+let power = 2 ** 10
+let kind = evaluate choose(@n % 2 == 0, "even", "odd")
+let flags = evaluate bit_and(255, 6)
+```
+
+### Funkcje tekstowe {#text-functions}
+
+Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, zachowuje typ swojego argumentu, więc `path` pozostaje `path`. Argument `null` daje `null`, z wyjątkiem `default` i `require`. Powiązanie `let`, które przechowuje jeden rekord z jedną wartością, jest w argumencie tą wartością.
+
+| Funkcja | Wynik |
+|---|---|
+| `substring(text, start)`, `substring(text, start, length)` | wycinek; ujemne `start` liczy od końca, ujemne `length` kończy wycinek tyle znaków przed końcem (`${v:0:5}` oznacza `substring(@v, 0, 5)`) |
+| `strip_prefix(text, pattern)`, `strip_suffix(text, pattern)` | tekst bez najkrótszego przedrostka lub przyrostka, który pasuje do wzorca; trzeci argument `true` usuwa najdłuższy. Wzorcem jest tekst, `glob("*/")` albo wyrażenie regularne, które musi pasować do całej usuwanej części (`${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`) |
+| `glob(text)` | wzorzec glob dla `strip_prefix` i `strip_suffix` |
+| `replace_text(text, from, to)`, `replace_first(text, from, to)` | zamiana wszystkich wystąpień albo pierwszego (`${v//a/b}`, `${v/a/b}`) |
+| `split(text)`, `split(text, separator)`, `split(text, separator, limit)` | lista tekstów; bez separatora tekst jest dzielony na białych znakach, pusty separator daje znaki, separatorem może być także wyrażenie regularne |
+| `join(list)`, `join(list, separator)` | elementy zapisane jako tekst i połączone |
+| `pad_left(text, width)`, `pad_left(text, width, fill)`, `pad_right(…)` | tekst dopełniony do `width` znaków wypełnieniem z jednego znaku; liczba jest wcześniej zapisywana jako tekst |
+| `repeat_text(text, count)` | powtórzony tekst, do 1 MiB |
+| `index_of(text, needle)`, `index_of(list, item)` | pozycja pierwszego wystąpienia albo `-1` |
+| `len(text)` | liczba znaków (`${#v}`) |
+| `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | wielkość liter całego tekstu albo pierwszej litery (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
+| `default(value, fallback)` | wartość zastępcza dla `null`, pustego tekstu i pustej listy (`${v:-x}`) |
+| `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
+| `regex_replace(text, pattern, replacement)` | zamiana każdego dopasowania wyrażenia regularnego; `$1` i `${name}` w zamienniku są grupami dopasowania; wzorzec podany jako tekst nie ma flag |
+| `regex_escape(text)` | tekst ze znakami składni wzorca zapisanymi jako one same, dla wartości wewnątrz wyrażenia regularnego |
+| `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `format(template, argument…)` | szablon z wypełnionymi miejscami |
+
+Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
+
+### Fakty o działającym programie {#facts-of-the-running-program}
+
+| Funkcja | Wynik |
+|---|---|
+| `pid()` | identyfikator procesu silnika (`$$`, `$PID`) |
+| `parent_pid()` | identyfikator jego rodzica (`$PPID`); znany tylko w Linuksie, gdzie indziej `E_UNSUPPORTED`, a polecenie `processes` go podaje |
+| `hostname()` | nazwa hosta (`$HOSTNAME`, `$env:COMPUTERNAME`) |
+| `elapsed()` | `duration` od uruchomienia programu; wywołanie w argumencie jest obliczane dla każdego rekordu |
+| `env(name)` | wartość zmiennej środowiska procesu silnika albo `null`; `default(env("X"), "y")` to `${X:-y}`. Zmienna ustawiona przez `session env:` trafia do programów `run` i nie jest czytana przez `env` |
+| `random(0..32767)` | `$RANDOM` powłoki bash |
+
+Funkcje kończą się błędem `E_UNSUPPORTED` w obliczeniu bez działającego programu, na przykład przy sprawdzaniu tekstu poza silnikiem.
+
+### Wartości w tekście {#values-in-text}
+
+Tekst w cudzysłowach może zawierać miejsca na wartości: `"{@dir}/file"` i `"{@f.name}.bak"`. Miejscem jest `{@name}` albo `{@name.field}`; tekst jest wywołaniem `format("{}/file", @dir)`, które zapisuje drukarka. Wartość jest wstawiana jako jeden kawałek tekstu. Nie jest dzielona na słowa, nie jest czytana jako wzorzec i nie jest rozwijana, więc wartość ze spacjami, `*` lub `$` pozostaje taka, jaka jest.
+
+- Miejsce otwiera wyłącznie `{@`. Znak `{`, po którym nie następuje `@`, jest sobą samym, a `{{@` oznacza znaki `{@`. Miejsce, które nie jest odwołaniem i znakiem `}` (`"{@}"`, `"{@A}"`, `"{@a"`), kończy się błędem `E_SYNTAX`.
+- Tekst surowy (`r#"…"#`) nie zawiera miejsc.
+- Wartość musi być jedna: lista z jednym rekordem z jednym polem jest tym polem, każda inna lista kończy się błędem `E_TYPE`. `null` jest pustym tekstem.
+- Miejsca są odrzucane tam, gdzie tekst jest czytany jako kod, ponieważ wartość mogłaby zmienić kod: instrukcje `sql` (użyj `params: [@id]`), jeden tekst wiersza powłoki w `run` (użyj `run ["program", @argument]`) oraz wyrażenie regularne (zapisz `format("^{}$", regex_escape(@name))`; `regex_escape(text)` zapisuje każdy znak składni wzorca jako on sam).
+
+```nurt example
+let dir = "/home/user/app"
+let log = evaluate "{@dir}/build.log"
+find "{@dir}/src" glob: "*.rs" |> count
+```
+
+```nurt example
+let name = "report.final.txt"
+let stem = evaluate strip_suffix(@name, glob(".*"), true)
+let parts = evaluate split("a,b,c", ",")
+let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
+```
 
 ## Warunki {#conditions}
 
@@ -73,7 +191,7 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 
 ## Pętle {#loops}
 
-`each <records> as name { … }` uruchamia blok raz dla każdego rekordu, po kolei; `name` jest rekordem, a `name.path` polem. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` uruchamia blok, a następnie sprawdza warunek; `while <bool> limit: <duration or number> { … }` sprawdza warunek przed każdym przebiegiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut): `repeat` kończy się wtedy `E_LIMIT`, `while` kończy się normalnie, a raport mówi, że zakończył ją limit. Z `limit` pętla ignoruje skonfigurowane wartości domyślne: liczba iteracji nie jest wtedy ograniczona czasem, a czas trwania nie jest ograniczony liczbą iteracji. `preview` planuje jedną iterację `repeat` lub `while`, ponieważ liczba iteracji jest znana dopiero po uruchomieniu; `each` planuje każdą iterację. `and` i `or` obliczają oba operandy, więc potok w prawym operandzie również się uruchamia, gdy rozstrzyga lewy. `break` i `continue` działają wewnątrz pętli, zwykle po `when`. `each` przyjmuje `parallel: N`; każda pętla przyjmuje `atomic: false`, które zachowuje iteracje ukończone przed niepowodzeniem i wskazuje tę, która się nie powiodła. Źródłem `each` może być zakres z obiema granicami: `each 1..10 as n { … }` przebiega liczby całkowite od 1 do 10, a `step: 2` co drugą z nich; zakres, którego pierwsza granica jest większa od ostatniej, nie przebiega niczego, a zakres dłuższy niż `loop.max_iterations` kończy się `E_LIMIT`.
+`each <records> as name { … }` uruchamia blok raz dla każdego rekordu, po kolei; `name` jest rekordem, a `name.path` polem. Lista wartości daje te wartości, a zakres z obiema granicami daje swoje liczby całkowite: `each 1..10 as n { … }` uruchamia blok dziesięć razy, a `n` jest liczbą całkowitą (`for n in {1..10}`); `step: 2` przebiega co drugą z nich, a zakres, którego pierwsza granica jest większa od ostatniej, nie przebiega niczego. Zakres zapisany w `each`, dłuższy niż `loop.max_iterations`, kończy się `E_LIMIT`; zakres zapisany w wartości, mający więcej niż 100 000 elementów, oraz zakres bez jednej z granic kończy się błędem `E_INVALID_VALUE`. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` uruchamia blok, a następnie sprawdza warunek; `while <bool> limit: <duration or number> { … }` sprawdza warunek przed każdym przebiegiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut): `repeat` kończy się wtedy `E_LIMIT`, `while` kończy się normalnie, a raport mówi, że zakończył ją limit. Z `limit` pętla ignoruje skonfigurowane wartości domyślne: liczba iteracji nie jest wtedy ograniczona czasem, a czas trwania nie jest ograniczony liczbą iteracji. `preview` planuje jedną iterację `repeat` lub `while`, ponieważ liczba iteracji jest znana dopiero po uruchomieniu; `each` planuje każdą iterację. `and` i `or` obliczają oba operandy, więc potok w prawym operandzie również się uruchamia, gdy rozstrzyga lewy. `break` i `continue` działają wewnątrz pętli, zwykle po `when`. `each` przyjmuje `parallel: N`; każda pętla przyjmuje `atomic: false`, które zachowuje iteracje ukończone przed niepowodzeniem i wskazuje tę, która się nie powiodła.
 
 ```nurt example
 each (find "/srv/app" glob: "**/*.log") as f {
@@ -223,7 +341,11 @@ Parametr typu `bool` zapisany bez wartości ma wartość `true`: `remove "/tmp/x
 
 Nurt akceptuje nawyki z innych powłok i formy z drobnymi błędami. Korekta zmienia formę programu i nigdy jego znaczenie. Korekty dotykające celu zmiany są zgłaszane z uszeregowanymi kandydatami zamiast być stosowane. Nawyki bash i PowerShell oraz postać każdego z nich w Nurt wymieniają ściągawki dla [bash](../cheatsheets/nurt-for-bash-users.md) i [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+Nawyk z innej powłoki z flagą, która nie ma odpowiednika w Nurt, nie jest błędem, gdy system ma ten program: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport oznacza korektę `B61` i założenie `fallback: run` (program zewnętrzny, nieprzetłumaczony). Błąd pozostaje dla programu, którego nie zainstalowano.
+
 Słowo bez cudzysłowu w miejscu, gdzie powinien stać tekst, jest odczytywane jako ten tekst w programie, który tylko czyta: `help run` jest wykonywane jako `help "run"`, a raport nazywa korektę. Program, który coś zmienia, nie jest wykonywany; odpowiedzią jest `E_AMBIGUOUS` ze skorygowanym programem. Klucz `correction.auto_accept` ustawiony na `case_only` wykonuje bez `accept` program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń; wartością domyślną jest `none`.
+
+Liczba zapisana bez jednostki tam, gdzie powinien stać `size` lub `duration`, jest błędem `E_TYPE` z programem zastępczym w `fix`: `sleep 5` daje `sleep 5s` (sekundy), a `size: 3000` daje `size: 3kb` (bajty). Wartość będąca całym wierszem (`5`, `"text"`, `10mb`, `true`) nie jest poleceniem; `fix` dopisuje przed nią `evaluate`.
 
 ## Błędy {#errors}
 
