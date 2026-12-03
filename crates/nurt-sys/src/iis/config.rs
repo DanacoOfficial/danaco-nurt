@@ -154,7 +154,9 @@ fn parse(text: &str) -> Result<Doc> {
 
 fn host_of(doc: &Doc) -> Result<usize> {
     doc.path(&[ROOT, HOST]).ok_or_else(|| {
-        invalid("the file has no section `system.applicationHost`; it is not applicationHost.config")
+        invalid(
+            "the file has no section `system.applicationHost`; it is not applicationHost.config",
+        )
     })
 }
 
@@ -173,9 +175,9 @@ pub(crate) fn check_name(what: &str, name: &str) -> Result<()> {
     let bad = name.trim().is_empty()
         || name != name.trim()
         || name.chars().count() > 128
-        || name
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '/' | '\\' | '?' | '*' | ':' | '<' | '>' | '|' | '"'));
+        || name.chars().any(|c| {
+            c.is_control() || matches!(c, '/' | '\\' | '?' | '*' | ':' | '<' | '>' | '|' | '"')
+        });
     if bad {
         return Err(invalid(format!("`{name}` is not a valid name of {what}")).with_found(name));
     }
@@ -371,7 +373,12 @@ fn quote(value: &str) -> String {
     encode(value)
 }
 
-fn application_lines(path: &str, pool: Option<&str>, vdir_path: &str, physical: &str) -> Vec<String> {
+fn application_lines(
+    path: &str,
+    pool: Option<&str>,
+    vdir_path: &str,
+    physical: &str,
+) -> Vec<String> {
     let pool = pool.map_or_else(String::new, |pool| {
         format!(" applicationPool=\"{}\"", quote(pool))
     });
@@ -395,7 +402,10 @@ fn binding_line(binding: &Binding) -> String {
 }
 
 fn indented(lines: Vec<String>) -> Vec<String> {
-    lines.into_iter().map(|line| format!("    {line}")).collect()
+    lines
+        .into_iter()
+        .map(|line| format!("    {line}"))
+        .collect()
 }
 
 fn taken(sites: &[Site], binding: &Binding) -> Option<String> {
@@ -432,7 +442,14 @@ pub(crate) fn add_site(text: &str, new: &NewSite) -> Result<(String, u64)> {
             }
             id
         }
-        None => existing.iter().filter_map(|site| site.id).max().unwrap_or(0) + 1,
+        None => {
+            existing
+                .iter()
+                .filter_map(|site| site.id)
+                .max()
+                .unwrap_or(0)
+                + 1
+        }
     };
     if let Some(owner) = taken(&existing, &new.binding) {
         return Err(Error::new(
@@ -585,7 +602,10 @@ pub(crate) fn add_binding(text: &str, site: &str, binding: &Binding) -> Result<S
     if let Some(owner) = taken(&sites_of(&doc)?, binding) {
         return Err(Error::new(
             ErrorCode::Exists,
-            format!("the binding `{}` belongs to the site `{owner}`", binding.text()),
+            format!(
+                "the binding `{}` belongs to the site `{owner}`",
+                binding.text()
+            ),
         )
         .with_found(binding.text()));
     }
@@ -616,7 +636,10 @@ pub(crate) fn remove_binding(text: &str, site: &str, binding: &Binding) -> Resul
         .flat_map(|bindings| doc.children(bindings, "binding"))
         .find(|candidate| {
             let held = Binding {
-                protocol: doc.attr(*candidate, "protocol").unwrap_or_default().to_owned(),
+                protocol: doc
+                    .attr(*candidate, "protocol")
+                    .unwrap_or_default()
+                    .to_owned(),
                 information: doc
                     .attr(*candidate, "bindingInformation")
                     .unwrap_or_default()
@@ -650,13 +673,15 @@ pub(crate) fn add_application(
         require_pool(&doc, pool)?;
     }
     let lines = application_lines(path, pool, "/", physical_path);
-    Ok(if let Some(last) = doc.children(element, "application").last() {
-        doc.insert_after(*last, &lines)
-    } else if let Some(bindings) = doc.child(element, "bindings") {
-        doc.insert_before(bindings, &lines)
-    } else {
-        doc.append_child(element, &lines)
-    })
+    Ok(
+        if let Some(last) = doc.children(element, "application").last() {
+            doc.insert_after(*last, &lines)
+        } else if let Some(bindings) = doc.child(element, "bindings") {
+            doc.insert_before(bindings, &lines)
+        } else {
+            doc.append_child(element, &lines)
+        },
+    )
 }
 
 /// Removes an application from a site.
@@ -694,10 +719,13 @@ pub(crate) fn add_vdir(
     let doc = parse(text)?;
     let (_, element) = find_site(&doc, site)?;
     let app = find_application(&doc, element, application)?;
-    let duplicate = doc.children(app, "virtualDirectory").into_iter().any(|vdir| {
-        doc.attr(vdir, "path")
-            .is_some_and(|found| found.eq_ignore_ascii_case(path))
-    });
+    let duplicate = doc
+        .children(app, "virtualDirectory")
+        .into_iter()
+        .any(|vdir| {
+            doc.attr(vdir, "path")
+                .is_some_and(|found| found.eq_ignore_ascii_case(path))
+        });
     if duplicate {
         return Err(exists("the virtual directory", path));
     }
@@ -706,11 +734,13 @@ pub(crate) fn add_vdir(
         quote(path),
         quote(physical_path)
     );
-    Ok(if let Some(last) = doc.children(app, "virtualDirectory").last() {
-        doc.insert_after(*last, &[line])
-    } else {
-        doc.append_child(app, &[line])
-    })
+    Ok(
+        if let Some(last) = doc.children(app, "virtualDirectory").last() {
+            doc.insert_after(*last, &[line])
+        } else {
+            doc.append_child(app, &[line])
+        },
+    )
 }
 
 /// Removes a virtual directory from an application.
@@ -789,9 +819,18 @@ mod tests {
         let found = sites(SAMPLE).unwrap();
         assert_eq!(found.len(), 1);
         let site = &found[0];
-        assert_eq!((site.name.as_str(), site.id, site.auto_start), ("Default Web Site", Some(1), true));
-        assert_eq!(site.bindings[0].parts(), ("*".to_owned(), "80".to_owned(), String::new()));
-        assert_eq!(site.applications[0].vdirs[0].physical_path, "%SystemDrive%\\inetpub\\wwwroot");
+        assert_eq!(
+            (site.name.as_str(), site.id, site.auto_start),
+            ("Default Web Site", Some(1), true)
+        );
+        assert_eq!(
+            site.bindings[0].parts(),
+            ("*".to_owned(), "80".to_owned(), String::new())
+        );
+        assert_eq!(
+            site.applications[0].vdirs[0].physical_path,
+            "%SystemDrive%\\inetpub\\wwwroot"
+        );
         let found = pools(SAMPLE).unwrap();
         assert_eq!(found.len(), 2);
         assert_eq!(found[1].pipeline.as_deref(), Some("Classic"));
@@ -830,13 +869,22 @@ mod tests {
     fn a_site_is_refused_for_a_name_an_id_a_binding_or_a_pool_that_does_not_fit() {
         let mut same_name = new_site("default web site");
         same_name.binding = Binding::new("http", "*", 81, "");
-        assert_eq!(add_site(SAMPLE, &same_name).unwrap_err().code(), ErrorCode::Exists);
+        assert_eq!(
+            add_site(SAMPLE, &same_name).unwrap_err().code(),
+            ErrorCode::Exists
+        );
         let mut same_id = new_site("B");
         same_id.id = Some(1);
-        assert_eq!(add_site(SAMPLE, &same_id).unwrap_err().code(), ErrorCode::Exists);
+        assert_eq!(
+            add_site(SAMPLE, &same_id).unwrap_err().code(),
+            ErrorCode::Exists
+        );
         let mut same_binding = new_site("C");
         same_binding.binding = Binding::new("HTTP", "*", 80, "");
-        assert_eq!(add_site(SAMPLE, &same_binding).unwrap_err().code(), ErrorCode::Exists);
+        assert_eq!(
+            add_site(SAMPLE, &same_binding).unwrap_err().code(),
+            ErrorCode::Exists
+        );
         let mut no_pool = new_site("D");
         no_pool.pool = Some("Missing".to_owned());
         let error = add_site(SAMPLE, &no_pool).unwrap_err();
@@ -848,7 +896,10 @@ mod tests {
         let text = remove_site(SAMPLE, "Default Web Site").unwrap();
         assert!(sites(&text).unwrap().is_empty());
         assert!(text.contains("<siteDefaults>"));
-        assert_eq!(remove_site(SAMPLE, "Nope").unwrap_err().code(), ErrorCode::NotFound);
+        assert_eq!(
+            remove_site(SAMPLE, "Nope").unwrap_err().code(),
+            ErrorCode::NotFound
+        );
     }
 
     #[test]
@@ -857,13 +908,19 @@ mod tests {
         assert!(text.contains(
             "            <add name=\"Legacy\" managedRuntimeVersion=\"v2.0\" managedPipelineMode=\"Classic\" />\n            <add name=\"Shop\" managedRuntimeVersion=\"v4.0\" managedPipelineMode=\"Classic\" />\n            <applicationPoolDefaults"
         ));
-        assert_eq!(add_pool(&text, "shop", "", false).unwrap_err().code(), ErrorCode::Exists);
+        assert_eq!(
+            add_pool(&text, "shop", "", false).unwrap_err().code(),
+            ErrorCode::Exists
+        );
         let removed = remove_pool(&text, "Shop").unwrap();
         assert_eq!(pools(&removed).unwrap().len(), 2);
         let error = remove_pool(SAMPLE, "DefaultAppPool").unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         let (with_site, _) = add_site(SAMPLE, &new_site("Shop")).unwrap();
-        assert_eq!(remove_pool(&with_site, "Legacy").unwrap_err().code(), ErrorCode::InvalidValue);
+        assert_eq!(
+            remove_pool(&with_site, "Legacy").unwrap_err().code(),
+            ErrorCode::InvalidValue
+        );
     }
 
     #[test]
@@ -872,7 +929,9 @@ mod tests {
         let text = add_binding(SAMPLE, "Default Web Site", &binding).unwrap();
         assert_eq!(sites(&text).unwrap()[0].bindings.len(), 2);
         assert_eq!(
-            add_binding(&text, "Default Web Site", &binding).unwrap_err().code(),
+            add_binding(&text, "Default Web Site", &binding)
+                .unwrap_err()
+                .code(),
             ErrorCode::Exists
         );
         let back = remove_binding(&text, "Default Web Site", &binding).unwrap();
@@ -883,22 +942,34 @@ mod tests {
 
     #[test]
     fn adds_and_removes_an_application_and_a_directory() {
-        let text = add_application(SAMPLE, "Default Web Site", "/api", "D:\\api", Some("Legacy")).unwrap();
+        let text = add_application(
+            SAMPLE,
+            "Default Web Site",
+            "/api",
+            "D:\\api",
+            Some("Legacy"),
+        )
+        .unwrap();
         let found = &sites(&text).unwrap()[0];
         assert_eq!(found.applications.len(), 2);
         assert_eq!(found.applications[1].pool.as_deref(), Some("Legacy"));
-        let with_dir = add_vdir(&text, "Default Web Site", "/api", "/static", "D:\\static").unwrap();
+        let with_dir =
+            add_vdir(&text, "Default Web Site", "/api", "/static", "D:\\static").unwrap();
         assert_eq!(sites(&with_dir).unwrap()[0].applications[1].vdirs.len(), 2);
         let without_dir = remove_vdir(&with_dir, "Default Web Site", "/api", "/static").unwrap();
         assert_eq!(without_dir, text);
         let without_app = remove_application(&without_dir, "Default Web Site", "/api").unwrap();
         assert_eq!(without_app, SAMPLE);
         assert_eq!(
-            remove_application(SAMPLE, "Default Web Site", "/").unwrap_err().code(),
+            remove_application(SAMPLE, "Default Web Site", "/")
+                .unwrap_err()
+                .code(),
             ErrorCode::InvalidValue
         );
         assert_eq!(
-            remove_vdir(SAMPLE, "Default Web Site", "/", "/").unwrap_err().code(),
+            remove_vdir(SAMPLE, "Default Web Site", "/", "/")
+                .unwrap_err()
+                .code(),
             ErrorCode::InvalidValue
         );
     }

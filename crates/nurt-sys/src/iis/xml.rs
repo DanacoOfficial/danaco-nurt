@@ -71,7 +71,10 @@ fn line_of(text: &str, at: usize) -> usize {
 fn malformed(text: &str, at: usize, what: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
-        format!("the configuration is not well-formed XML: {what} at line {}", line_of(text, at)),
+        format!(
+            "the configuration is not well-formed XML: {what} at line {}",
+            line_of(text, at)
+        ),
     )
 }
 
@@ -99,7 +102,11 @@ pub(crate) fn decode(value: &str) -> String {
             other => other
                 .strip_prefix("#x")
                 .and_then(|hex| u32::from_str_radix(hex, 16).ok())
-                .or_else(|| other.strip_prefix('#').and_then(|dec| dec.parse::<u32>().ok()))
+                .or_else(|| {
+                    other
+                        .strip_prefix('#')
+                        .and_then(|dec| dec.parse::<u32>().ok())
+                })
                 .and_then(char::from_u32),
         };
         match decoded {
@@ -146,7 +153,11 @@ fn scan_start_tag(text: &str, start: usize) -> Result<StartTag> {
     let bytes = text.as_bytes();
     let mut at = start + 1;
     let name_start = at;
-    while at < bytes.len() && !bytes[at].is_ascii_whitespace() && bytes[at] != b'>' && bytes[at] != b'/' {
+    while at < bytes.len()
+        && !bytes[at].is_ascii_whitespace()
+        && bytes[at] != b'>'
+        && bytes[at] != b'/'
+    {
         at += 1;
     }
     if at == name_start {
@@ -315,7 +326,9 @@ impl Doc {
 
     /// The root element.
     pub(crate) fn root(&self) -> Option<usize> {
-        self.elements.iter().position(|element| element.parent.is_none())
+        self.elements
+            .iter()
+            .position(|element| element.parent.is_none())
     }
 
     /// The first child of `index` with `name`.
@@ -361,7 +374,11 @@ impl Doc {
     }
 
     fn eol(&self) -> &'static str {
-        if self.text.contains("\r\n") { "\r\n" } else { "\n" }
+        if self.text.contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        }
     }
 
     fn line_start(&self, at: usize) -> usize {
@@ -452,7 +469,10 @@ impl Doc {
         let indent = self.indent_of(index);
         let eol = self.eol();
         let joined = self.joined(lines, &indent);
-        let first = joined.strip_prefix(indent.as_str()).unwrap_or(&joined).to_owned();
+        let first = joined
+            .strip_prefix(indent.as_str())
+            .unwrap_or(&joined)
+            .to_owned();
         let block = format!("{first}{eol}{indent}");
         self.splice(element.start, element.start, &block)
     }
@@ -517,7 +537,10 @@ mod tests {
         assert_eq!(doc.attr(site, "name"), Some("A & B"));
         assert_eq!(doc.attr(site, "id"), Some("1"));
         assert_eq!(doc.children(sites, "site").len(), 1);
-        assert!(doc.element(doc.child(site, "bindings").unwrap()).self_closing);
+        assert!(
+            doc.element(doc.child(site, "bindings").unwrap())
+                .self_closing
+        );
         let element = doc.element(site);
         assert_eq!(&SAMPLE[element.start..element.start + 5], "<site");
         assert!(SAMPLE[element.close_start..element.end].starts_with("</site>"));
@@ -558,7 +581,10 @@ mod tests {
         let bindings = doc.child(site, "bindings").unwrap();
         let out = doc.append_child(
             bindings,
-            &["<binding p=\"1\" />".to_owned(), "<binding p=\"2\" />".to_owned()],
+            &[
+                "<binding p=\"1\" />".to_owned(),
+                "<binding p=\"2\" />".to_owned(),
+            ],
         );
         assert!(out.contains(
             "<bindings>\n                <binding p=\"1\" />\n                <binding p=\"2\" />\n            </bindings>"
