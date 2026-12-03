@@ -16,7 +16,7 @@
 //! | `spawn-tree` | depth, milliseconds | prints `pid <id>`, starts the same mode with depth minus one, sleeps |
 //! | `detach` | milliseconds, `keep` or `close` | starts `silent-sleep` with the output kept open or closed, prints `pid <id>` of it, ends |
 //! | `ignore-term` | milliseconds | blocks the termination signal, prints `ready`, sleeps |
-//! | `burn-cpu` | milliseconds | uses the processor without output |
+//! | `burn-cpu` | milliseconds | uses that much processor time (not wall time) without output |
 //! | `alloc` | mebibytes, milliseconds | allocates and touches the memory, prints `allocated`, sleeps |
 //! | `silent-sleep` | milliseconds | sleeps without output |
 //! | `print-every` | milliseconds, count | prints `line <n>` at the interval |
@@ -142,14 +142,84 @@ fn ignore_term(args: &[String]) -> Option<ExitCode> {
     Some(sleep(millis))
 }
 
+/// Burns processor time, not wall time: a loaded host gives this process only
+/// a part of every wall second, and the tests that read the processor time of
+/// the run need the requested amount of it. The wall clock bounds the loop
+/// only where the processor time of the process cannot be read.
 fn burn_cpu(args: &[String]) -> Option<ExitCode> {
     let duration = Duration::from_millis(number(args, 0)?);
     let start = Instant::now();
     let mut counter: u64 = 0;
-    while start.elapsed() < duration {
-        counter = std::hint::black_box(counter.wrapping_add(1));
+    while !burned(start, duration) {
+        for _ in 0..BURN_BATCH {
+            counter = std::hint::black_box(counter.wrapping_add(1));
+        }
     }
     Some(ExitCode::SUCCESS)
+}
+
+/// Iterations between two reads of the clock in `burn-cpu`.
+const BURN_BATCH: u32 = 10_000;
+
+/// Whether `duration` of processor time has been used; wall time since
+/// `start` when the processor time is unavailable.
+fn burned(start: Instant, duration: Duration) -> bool {
+    process_cpu_time().map_or_else(|| start.elapsed() >= duration, |used| used >= duration)
+}
+
+/// Processor time used by this process so far.
+#[cfg(unix)]
+#[allow(unsafe_code)] // `clock_gettime` has no safe wrapper here
+fn process_cpu_time() -> Option<Duration> {
+    let mut spec = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `spec` is a valid, writable `timespec`; `clock_gettime` only
+    // writes into it.
+    let status = unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &raw mut spec) };
+    if status != 0 {
+        return None;
+    }
+    Some(Duration::new(
+        u64::try_from(spec.tv_sec).ok()?,
+        u32::try_from(spec.tv_nsec).ok()?,
+    ))
+}
+
+/// Processor time used by this process so far.
+#[cfg(windows)]
+#[allow(unsafe_code)] // Win32 process calls have no safe wrapper
+fn process_cpu_time() -> Option<Duration> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let zero = || FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
+    let (mut created, mut exited, mut kernel, mut user) = (zero(), zero(), zero(), zero());
+    // SAFETY: the pseudo handle of the current process is always valid and the
+    // four pointers refer to writable `FILETIME` values of this frame.
+    let read = unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &raw mut created,
+            &raw mut exited,
+            &raw mut kernel,
+            &raw mut user,
+        )
+    };
+    if read == 0 {
+        return None;
+    }
+    let ticks =
+        |time: &FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    // A tick is 100 nanoseconds.
+    Some(Duration::from_nanos(
+        ticks(&kernel)
+            .saturating_add(ticks(&user))
+            .saturating_mul(100),
+    ))
 }
 
 fn alloc(args: &[String]) -> Option<ExitCode> {
