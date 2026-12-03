@@ -43,6 +43,18 @@ their own version numbers, described in the specification.
   `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
   that a text of 40000 characters, longer than any part of 500 characters,
   reaches the client in one content block with `max_chars` unchanged.
+### Fixed
+
+- The process tests of `nurt-cli` that keep a private journal directory
+  (`.nurt-journal-test-*`) now remove it from every ancestor of their
+  temporary directories and from `$HOME` when the test ends for any reason,
+  including a failed assertion; before, the directory created above the
+  working directory of a volume stayed behind.
+- A cancellation request written while its job ends no longer stays behind
+  in the control directory of the job: the job removes the requests nobody
+  took when it records its end (a stop is answered with the final record, a
+  suspension or resumption is refused), and `cancel` withdraws a request that
+  it wrote after the job had ended.
 
 ## [0.1.5] - 2026-11-30
 
