@@ -80,6 +80,7 @@ nurt-git-ops = { path = "crates/nurt-git-ops", version = "0.1.5" }
 nurt-git-transport = { path = "crates/nurt-git-transport", version = "0.1.5" }
 nurt-git-difftest = { path = "crates/nurt-git-difftest", version = "0.1.5" }
 nurt-proc = { path = "crates/nurt-proc", version = "0.1.5" }
+nurt-cmd = { path = "crates/nurt-cmd", version = "0.1.5" }
 nurt-verify = { path = "crates/nurt-verify", version = "0.1.5" }
 nurt-sys = { path = "crates/nurt-sys", version = "0.1.5" }
 nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.5" }
@@ -94,6 +95,8 @@ nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.5" }
 nurt-bench = { path = "crates/nurt-bench", version = "0.1.5" }
 nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.5" }
 nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.5" }
+nurt-interp-host = { path = "crates/nurt-interp-host", version = "0.1.5" }
+nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.5" }
 nurt = { path = "crates/nurt", version = "0.1.5" }
 
 # Text, search and encodings.

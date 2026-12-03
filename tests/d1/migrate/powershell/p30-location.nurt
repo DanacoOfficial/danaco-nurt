@@ -1,7 +1,7 @@
 # Source: p30-location.ps1 (powershell)
 # Statements run in order; the first error stops the script.
 # Statements: 5; translated: 0; with assumptions: 0; impossible: 5; errors: 0.
-# Untranslated statements run unchanged with: run ["pwsh", "p30-location.ps1"]
+# Untranslated statements: lines 2, 3, 4, 5, 6; each is described below with its problem.
 
 # P30: location commands.
 # untranslated: E_UNCORRECTABLE: Get-Location

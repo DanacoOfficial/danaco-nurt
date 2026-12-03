@@ -38,7 +38,7 @@ mod wire;
 mod tests;
 
 pub(crate) use record::{duration_value, end_notes, exec_record, external_effect};
-pub(crate) use state::{Action, check_action, is_live};
+pub(crate) use state::{Action, DISOWNED_SESSION, check_action, is_live};
 pub(crate) use store::{JobStore, Until, Waited};
 
 /// How runs that continue in the background are supervised, registered by
