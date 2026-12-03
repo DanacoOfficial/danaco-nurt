@@ -42,6 +42,7 @@ mod literal;
 mod params;
 mod path;
 mod phase;
+mod pipe;
 mod programs;
 mod signature;
 

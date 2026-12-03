@@ -20,7 +20,7 @@ summary = "PowerShell cmdlet names and aliases that start a PowerShell habit, an
 words = [
   "Get-ChildItem", "gci", "ls", "dir",
   "Get-Content", "gc", "cat", "type",
-  "Set-Content", "Add-Content", "ac", "Out-File", "Tee-Object",
+  "Set-Content", "Add-Content", "ac", "Out-File", "Tee-Object", "New-Object",
   "Select-String", "sls",
   "Copy-Item", "cpi", "cp",
   "Move-Item", "mi", "mv",
