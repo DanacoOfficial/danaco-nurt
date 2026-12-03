@@ -115,6 +115,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: the variable BUILD is not defined; assign it before (`BUILD=/home/user/app/build`) or write the directory |
 | B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | corrected automatically: `NAME=value` on its own line is a `let` with the lower-case name; `$DIR` is then `@dir`, in text `"{@dir}/src"` |
 | B25 | `i=$((i + 1))` | `let i = evaluate @i + 1` | corrected automatically when `i` was assigned before; `${v#p}`, `${v%p}`, `${v/a/b}`, `${v:0:5}`, `${#v}`, `${v^^}` and `${v:-x}` become functions, see the guide bash-migration |
+| B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | corrected automatically: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` and, in a script, `$#` are `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` and `len(@args)` |
 | B31 | `export CI=1` | `session env: {"CI": "1"}` | corrected automatically: without a program after it, `export` sets the variable for the later runs of the session; `unset NAME` gives `null`; before a program the variable stays in the run (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
 
