@@ -297,3 +297,7 @@ def optical_gap(left_path, right_path, right_dx, y0, y1, cap=None, steps=48):
         total += g
         n += 1
     return total / n if n else float("nan")
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -113,6 +113,10 @@ oczekiwanie:
 * `any_finished`: kończy się jedno z zadań. Jest to wartość domyślna, gdy podano
   `wait`;
 * `all_finished`: kończy się każde z zadań;
+* `any_failed`: jedno z zadań kończy się w stanie innym niż `exited` albo kończą
+  się wszystkie. Zadanie, które kończy się z `exit_code` 0, ma stan `exited`;
+  każde inne zakończenie (`failed`, `stopped`, `timed_out`, `stalled`, `limit`,
+  `lost`) jest niepowodzeniem;
 * `output`: wiersz wyjścia jednego z zadań pasuje do wyrażenia regularnego
   `match`, którego `until: output` wymaga. Wiersze zapisane przed wywołaniem są
   liczone. Rekord każdego zadania z dopasowaniem zawiera w `stdout` pierwsze 3
@@ -128,6 +132,29 @@ także zadania, które nadal działają. Wywołanie bez zadań, na które można
 wraca od razu z notatką. `until` i `match` z `id` są odrzucane
 (`E_INVALID_VALUE`); `match` bez `until: output` jest odrzucane z
 `E_INVALID_VALUE`, a `until: output` bez `match` z `E_MISSING_PARAM`.
+
+### Kilka zadań wskazanych identyfikatorami
+
+`id` przyjmuje także listę identyfikatorów. Wywołanie zwraca wtedy jeden rekord
+`job` dla każdego wskazanego zadania, w kolejności listy bez `id` (najpierw
+zadania uruchomione i zawieszone, potem zakończone, każda grupa według
+identyfikatorów), a pozostałe parametry listy dotyczą wyłącznie tych zadań:
+`state` je zawęża, a `wait` i `until` czekają na nie łącznie. Jest to zebranie
+wyników zadań uruchomionych w tle w jednym kroku, odpowiednik `Promise.all`,
+`wait` z kilkoma identyfikatorami procesów w bash i `Wait-Job` z kilkoma
+zadaniami w PowerShell. Każdy identyfikator musi wskazywać zadanie sesji;
+nieznany identyfikator kończy całe wywołanie błędem `E_UNKNOWN_JOB`, zanim
+cokolwiek zostanie oczekiwane. Lista jest odrzucana z `view: output` i
+`view: result` (`E_INVALID_VALUE`), które odczytują jedno zadanie.
+
+Z listą `wait` bez `until` kończy się, gdy skończy się jedno z zadań, tak jak bez
+`id`. `until: all_finished` czeka na każde zadanie, `until: any_failed` kończy
+oczekiwanie przy pierwszym niepowodzeniu, aby wywołujący mógł zatrzymać
+pozostałe zadania, a `until: any_finished` zwraca pierwsze zadanie, które się
+zakończy, czyli odpowiednik `Promise.race`. Gdy limit czasu kończy oczekiwanie
+jako pierwszy, wynik nie jest błędem: nagłówek zawiera `timed_out_wait: true`, a
+rekordy wymieniają zadania, które nadal działają i które kolejna instrukcja
+programu może zatrzymać poleceniem `stop`.
 
 Rekordy zadań, które uruchomiła inna sesja, wyświetlane z `all_sessions: true`, nie
 podają nazw swoich plików wyjściowych: wynik podaje tylko pliki zadań sesji, która
@@ -167,14 +194,14 @@ poleceń (zob. `test.run`, `analyze.check` i `project.check`).
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `id` | `text` | brak | Identyfikator zadania, taki jak j7. |
+| `id` | `text \| list<text>` | brak | Identyfikator zadania, taki jak j7, albo lista identyfikatorów wybierająca te zadania; z listą wywołanie zwraca jeden rekord na zadanie i czeka na nie łącznie. |
 | `state` | `enum(any\|running\|suspended\|exited\|failed\|stopped\|timed_out\|stalled\|limit\|lost)` | `any` | Stan zadań do wyświetlenia. |
 | `head` | `int` | brak | Liczba zwracanych pierwszych wierszy wyjścia. |
 | `tail` | `int` | brak | Liczba zwracanych ostatnich wierszy wyjścia. |
 | `stream` | `enum(both\|stdout\|stderr)` | `both` | Strumień wyjścia do odczytu. |
 | `since` | `text` | brak | Kursor wcześniejszego odczytu; zwracane jest tylko nowsze wyjście. |
 | `wait` | `duration` | `0s` | Czas oczekiwania na zakończenie zadania; bez id na zadania z until, do run.max_wait. |
-| `until` | `enum(any_finished\|all_finished\|output)` | any_finished, gdy podano wait; tylko bez id | Warunek kończący oczekiwanie na uruchomione zadania: zakończyło się jedno, zakończyły się wszystkie albo pasuje wiersz wyjścia. |
+| `until` | `enum(any_finished\|all_finished\|any_failed\|output)` | any_finished, gdy podano wait; tylko bez id albo z listą identyfikatorów | Warunek kończący oczekiwanie na uruchomione zadania: zakończyło się jedno, zakończyły się wszystkie, jedno zakończyło się bez powodzenia (albo zakończyły się wszystkie) albo pasuje wiersz wyjścia. |
 | `match` | `regex` | brak | Wzorzec wiersza wyjścia, na który czeka until: output. |
 | `view` | `enum(status\|output\|result)` | `status` | Stan, wyjście lub wynik końcowy zadania. |
 | `filter` | `regex` | brak | Zwraca tylko pasujące wiersze wyjścia. |
@@ -240,6 +267,18 @@ Poczekaj, aż zakończy się każde uruchomione zadanie.
 
 ```nurt example
 jobs until: all_finished wait: 30m
+```
+
+Zbierz wyniki trzech zadań w tle w jednym kroku.
+
+```nurt example
+jobs ["j1", "j2", "j3"] until: all_finished wait: 5m
+```
+
+Zakończ oczekiwanie przy pierwszym niepowodzeniu spośród dwóch zadań.
+
+```nurt example
+jobs ["j1", "j2"] until: any_failed wait: 5m
 ```
 
 Poczekaj, aż serwer w tle zgłosi gotowość.
