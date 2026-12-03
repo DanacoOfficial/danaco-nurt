@@ -435,6 +435,12 @@ coverage_cases! {
     vm_create_is_marked_irreversible => Table(&[("vm.create", None)]), Plain, procedure::round_trip;
     vm_modify_is_marked_irreversible => Table(&[("vm.modify", None)]), Plain, procedure::round_trip;
     vm_remove_is_marked_irreversible => Table(&[("vm.remove", None)]), Plain, procedure::round_trip;
+    iis_list_changes_nothing => Table(&[("iis.list", None)]), Plain, procedure::round_trip;
+    iis_site_is_undone_through_the_journal => Table(&[("iis.site", None)]), Plain, procedure::round_trip;
+    iis_pool_is_undone_through_the_journal => Table(&[("iis.pool", None)]), Plain, procedure::round_trip;
+    iis_binding_is_undone_through_the_journal => Table(&[("iis.binding", None)]), Plain, procedure::round_trip;
+    iis_app_is_undone_through_the_journal => Table(&[("iis.app", None)]), Plain, procedure::round_trip;
+    iis_state_is_marked_irreversible => Table(&[("iis.state", None)]), Plain, procedure::round_trip;
     save_to_new_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_new_file_is_undone_and_redone;
     save_to_existing_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_existing_file_is_undone_and_redone;
     save_to_of_changing_command_joins_its_entry => Common("save_to"), Plain, journal_rows::save_to_of_changing_command_joins_its_entry;
