@@ -214,7 +214,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "library"
 area = "process"
 summary = "Interpreter of the POSIX sh and bash languages."
-deps = []
+deps = ["nurt-interp-host"]
 
 [crate.nurt-git-transport]
 layer = "library"

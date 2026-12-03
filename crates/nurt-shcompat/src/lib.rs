@@ -21,8 +21,10 @@
 //! [`Request`] to run text, the [`Outcome`] of a run and the [`ParseError`]),
 //! the parser, which turns text into the syntax tree of the [`ast`] module, and
 //! the functions [`execute`] and [`execute_in_process`], which run a request.
-//! The interpreter needs a Unix system; on other systems only the parser is
-//! available.
+//! The function [`run`] is the entry point of the executable when it runs as
+//! `sh` or `bash`, and [`compat_label`] gives the note `compat: sh` or
+//! `compat: bash` for a report. The interpreter needs a Unix system; on other
+//! systems only the parser is available.
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
@@ -43,6 +45,7 @@ mod expand;
 mod flow;
 #[cfg(unix)]
 mod glob;
+mod host;
 mod parser;
 #[cfg(unix)]
 mod pattern;
@@ -60,6 +63,7 @@ pub use api::{execute, execute_in_process};
 pub use cli::{CommandLine, parse_command_line};
 pub use dialect::Dialect;
 pub use error::ParseError;
+pub use host::{compat_label, run};
 pub use parser::{Parser, parse, parse_quoted_text};
 pub use request::{Outcome, Request, ShellOptions, Source};
 
