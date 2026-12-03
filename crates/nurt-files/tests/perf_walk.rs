@@ -53,16 +53,7 @@ fn fd_count(fd: &Path, root: &Path) -> u64 {
     let threads = THREADS.to_string();
     let output = run_expect(
         fd,
-        &[
-            "--no-config",
-            "-j",
-            threads.as_str(),
-            "-H",
-            "-I",
-            "-t",
-            "f",
-            "--print0",
-        ],
+        &["-j", threads.as_str(), "-H", "-I", "-t", "f", "--print0"],
         root,
         &[0],
     );
