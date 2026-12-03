@@ -20,6 +20,17 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- The tests of the engine no longer depend on the place of the target directory
+  of the build: a test that writes in a temporary directory declares it as its
+  project, so that the zone rule for the home directory outside the project does
+  not turn the effect into `E_APPROVAL_REQUIRED` when the target directory lies
+  under the home directory, as on the CI runners. The test of the stop of the
+  space service and the test of the protected targets of `erase` use the journal
+  directory name and the home directory of the host system. The helper of the
+  tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
