@@ -379,7 +379,13 @@ expressions of type `bool` and of a list; the options of a loop are members
 has a canonical `type` and a bound `default`. A function call is a pipeline
 head `{"t": "call", "name", "args"}` whose `args` list every parameter by name,
 with `default: true` on the values that come from the declaration. A reading
-pipeline inside an expression is a `sub` value and `exists` is a `call`.
+pipeline inside an expression is a `sub` value and `exists` is a `call`. A
+pipeline in parentheses where a parameter takes a `text` or a `path` is the
+`call` `output_of` with the `sub` value as its only argument: the executor
+runs the pipeline before the stage is bound and replaces the call by the
+output of a `run` without its trailing line breaks, or by the only field of the
+only record of a reading pipeline. `output_of` is not a function of the
+language and cannot be written in a program.
 Binding checks, before any effect: conditions are not statically another type
 than `bool`; options have their names and types; `break` and `continue` stand
 inside a loop; `params` is the first statement; functions are defined before

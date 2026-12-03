@@ -174,6 +174,23 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `retry_codes` | `list<int>` | none | Kody zakończenia powtarzane z retry_on: codes. |
 | `retry_delay` | `duration` | `2s` | Przerwa przed pierwszą powtórzoną próbą; podwajana przy każdej kolejnej, najwyżej 30s. |
 
+## Wyjście programu jako wartość {#output-of-a-program-as-a-value}
+
+Potok w nawiasach, zapisany tam, gdzie argument przyjmuje tekst lub ścieżkę, jest wartością tego argumentu, tak jak `$(…)` w powłoce:
+
+```
+run ["git", "tag", "release", (run ["git", "rev-parse", "HEAD"])]
+run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]
+lines (run ["git", "rev-parse", "--show-toplevel"])
+```
+
+* Wartością wewnętrznego `run` jest jego standardowe wyjście jako jeden tekst, bez znaków końca wiersza na końcu. Tekst jest jednym słowem polecenia zewnętrznego: nigdy nie jest dzielony na spacjach ani odczytywany jako wzorzec, co odróżnia go od `$(…)` bez cudzysłowów w powłoce.
+* Program wewnętrzny, który kończy się kodem innym niż 0, kończy podstawienie błędem `E_STAGE_FAILED`, a etap zewnętrzny nie startuje. Bash kontynuuje z pustym słowem; Nurt zatrzymuje się, bo wartość pobrana z nieudanego programu nie jest wartością, którą program miał dać.
+* Wyjście jest czytane z pliku, który zawiera całe standardowe wyjście wewnętrznego `run`, do 16 MiB; większe wyjście kończy się błędem `E_LIMIT`.
+* Potokiem wewnętrznym może być `run` albo potok odczytu (`find`, `git.branch`, `lines` …); jego wartością jest jedyne pole jedynego rekordu. Potok zmieniający pliki jest odrzucany przy wiązaniu programu: `E_TYPE`.
+* Potoki wewnętrzne działają przed powiązaniem etapu zewnętrznego, w kolejności zapisu. W podglądzie wewnętrzny `run` nie jest uruchamiany, a jego wartością jest pusty tekst.
+* Forma jest dostępna dla parametrów typu `text` i `path`, dla elementu listy takich parametrów (`command`) oraz dla argumentu `format`. W warunku `when`, `while` i `verify` wartościami są tylko potoki odczytu.
+
 ## Deskryptory powyżej 2 {#descriptors-above-2}
 
 `fds` przekazuje programowi pliki jako deskryptory powyżej 2, tak jak w powłoce `3>file`, `3>>file`, `3<file` i `3<>file`:

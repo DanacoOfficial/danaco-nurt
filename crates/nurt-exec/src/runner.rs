@@ -117,7 +117,7 @@ impl SubpipelineRunner {
         let stage_ctx = ctx.for_stage(frame.clone());
         let args = self
             .binding
-            .bind(stage, ctx.clock())
+            .bind_stage(stage, ctx)
             .map_err(|error| at_step(error, step))?;
         let max = ctx.limits().max_records;
         let selection = resolve(&self.registry, &stage.name, input, None, max)
