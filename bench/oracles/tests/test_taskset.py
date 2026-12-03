@@ -119,6 +119,54 @@ class PublishedSetTests(unittest.TestCase):
                 self.assertNotIn("\n", program)
                 self.assertNotIn("(?!", program)
 
+    def test_cron_file_programs_write_the_file_they_are_checked_against(self) -> None:
+        tasks = [
+            task
+            for task in self.tasks
+            if any(path.startswith("etc/cron.d/") for path in task["expect"].get("files", {}))
+        ]
+        self.assertTrue(tasks)
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertNotIn("schedule.create", task["oracle_program"])
+
+    def test_scheduled_task_programs_do_not_use_the_schedules_of_the_service(self) -> None:
+        tasks = [
+            task
+            for task in self.tasks
+            if any(probe["kind"] == "scheduled_task" for probe in task.get("probes", []))
+        ]
+        self.assertTrue(tasks)
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertNotIn("schedule.", task["oracle_program"])
+
+    def test_windows_programs_start_python_by_its_windows_name(self) -> None:
+        for task in self.tasks:
+            if task["platform"] == "windows":
+                with self.subTest(task=task["id"]):
+                    self.assertNotIn('"python3"', task["oracle_program"])
+
+    def test_interactive_programs_receive_the_input_the_tool_asks_for(self) -> None:
+        tasks = [task for task in self.tasks if task.get("provocation") == "interactive-hang"]
+        self.assertTrue(tasks)
+        for task in tasks:
+            program = task["oracle_program"]
+            script = re.search(r"tools/\w+\.py", program)
+            with self.subTest(task=task["id"]):
+                self.assertIsNotNone(script)
+                source = next(
+                    entry["content_utf8"]
+                    for entry in task["fs_before"]["entries"]
+                    if entry["path"] == script.group(0)
+                )
+                if "sys.argv[1]" in source:
+                    self.assertRegex(program, r'"tools/\w+\.py", "[a-z]+"\]')
+                for answer in re.findall(r"\(answer: ([a-z0-9]+)\)", task["nl"]):
+                    self.assertIn(answer, program)
+                if "MIGRATE" in task["nl"]:
+                    self.assertIn("MIGRATE", program)
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])

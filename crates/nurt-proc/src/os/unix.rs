@@ -18,10 +18,11 @@
 //! ended, so the group identifier cannot be reused while signals are sent
 //! to it.
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, PipeReader};
-use std::os::fd::RawFd;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -32,7 +33,8 @@ use nurt_contracts::record::{LimitHit, Signal};
 
 use super::{Exit, Finished, Streams, ceil_seconds, io_error, spawn_error, unsupported_signal};
 use crate::iface::{
-    IoPriority, Priority, ProcessLimits, ResourceUsage, SpawnRequest, StdinSource, TerminalUse,
+    DescriptorAccess, ExtraDescriptor, IoPriority, Priority, ProcessLimits, ResourceUsage,
+    SpawnRequest, StdinSource, TerminalUse,
 };
 use crate::signals::SignalSpec;
 use crate::terminal::unix::{Pty, UserTerminal};
@@ -435,6 +437,110 @@ fn mark_descriptors_close_on_exec() {
     }
 }
 
+/// A file of a descriptor above 2, held by this process until the program
+/// started.
+struct Placed {
+    /// Number of the descriptor in the program.
+    target: c_int,
+    /// Descriptor of the open file in this process: the number `target`, when
+    /// this process could take it, otherwise a number above every `target`.
+    source: OwnedFd,
+}
+
+/// Opens the files of `list` and holds each at its own number, or above all
+/// numbers of the list.
+///
+/// A source that is above every target cannot be overwritten by a copy to
+/// another target, whatever the order of the copies.
+fn place_descriptors(list: &[ExtraDescriptor], program: &Path) -> Result<Vec<Placed>> {
+    let highest = list.iter().map(|descriptor| descriptor.number).max();
+    let above = highest
+        .and_then(|number| c_int::try_from(number).ok())
+        .map_or(FIRST_EXTRA_DESCRIPTOR, |number| number.saturating_add(1));
+    let mut placed = Vec::with_capacity(list.len());
+    for descriptor in list {
+        let failed = |error: &io::Error| {
+            spawn_error(
+                program,
+                &io::Error::new(
+                    error.kind(),
+                    format!(
+                        "descriptor {} cannot be opened on {}: {error}",
+                        descriptor.number,
+                        descriptor.path.display()
+                    ),
+                ),
+            )
+        };
+        let target = c_int::try_from(descriptor.number).map_err(|_| {
+            failed(&io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the number is too large",
+            ))
+        })?;
+        let file = open_descriptor_file(descriptor).map_err(|error| failed(&error))?;
+        let mut source =
+            duplicate_from(file.as_raw_fd(), target).map_err(|error| failed(&error))?;
+        if source.as_raw_fd() != target {
+            source = duplicate_from(file.as_raw_fd(), above).map_err(|error| failed(&error))?;
+        }
+        placed.push(Placed { target, source });
+    }
+    Ok(placed)
+}
+
+fn open_descriptor_file(descriptor: &ExtraDescriptor) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    match descriptor.access {
+        DescriptorAccess::Read => options.read(true),
+        DescriptorAccess::Write => options.write(true).create(true).truncate(true),
+        DescriptorAccess::Append => options.append(true).create(true),
+        DescriptorAccess::ReadWrite => options.read(true).write(true).create(true),
+    };
+    options.open(&descriptor.path)
+}
+
+/// Copy of `descriptor` at the lowest free number that is not below
+/// `minimum`, close-on-exec.
+fn duplicate_from(descriptor: RawFd, minimum: c_int) -> io::Result<OwnedFd> {
+    // SAFETY: `fcntl` with `F_DUPFD_CLOEXEC` only creates a new descriptor for
+    // the open file of `descriptor`.
+    let copy = unsafe { libc::fcntl(descriptor, libc::F_DUPFD_CLOEXEC, minimum) };
+    if copy < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `copy` is a new descriptor that nothing else owns.
+    Ok(unsafe { OwnedFd::from_raw_fd(copy) })
+}
+
+/// Gives the program its descriptors above 2. Runs in the child after
+/// `fork`; only async-signal-safe calls and no allocation.
+fn install_descriptors(moves: &[(c_int, RawFd)]) -> io::Result<()> {
+    for &(target, source) in moves {
+        let done = if source == target {
+            // The file is already at its number; only the close-on-exec flag
+            // is removed, so that it survives `exec`.
+            // SAFETY: `fcntl` on an open descriptor of this process.
+            unsafe {
+                let flags = libc::fcntl(target, libc::F_GETFD);
+                if flags < 0 {
+                    flags
+                } else {
+                    libc::fcntl(target, libc::F_SETFD, flags & !libc::FD_CLOEXEC)
+                }
+            }
+        } else {
+            // SAFETY: `dup2` copies one open descriptor to a number; the copy
+            // has no close-on-exec flag.
+            unsafe { libc::dup2(source, target) }
+        };
+        if done < 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
 /// Started program in its own session and process group.
 pub(crate) struct Tree {
     pid: libc::pid_t,
@@ -469,7 +575,8 @@ impl Tree {
             .current_dir(&request.cwd)
             .env_clear()
             .envs(request.env.iter().map(|(name, value)| (name, value)));
-        let piped_stdin = !on_terminal && matches!(request.stdin, StdinSource::Bytes(_));
+        let piped_stdin =
+            !on_terminal && matches!(request.stdin, StdinSource::Bytes(_) | StdinSource::Feed(_));
         let wiring = if on_terminal {
             let pty = open_pty(request).map_err(|error| spawn_error(&request.program, &error))?;
             let (input, output, errors) = pty
@@ -491,9 +598,27 @@ impl Tree {
         unsafe {
             command.pre_exec(move || setup.apply());
         }
+        // The files of the descriptors above 2 are opened here, so that a file
+        // that cannot be opened is an error of the start and not of the child.
+        // Their numbers are taken in this process before the start, so that the
+        // pipes of the start itself cannot take them.
+        let placed = place_descriptors(&request.descriptors, &request.program)?;
+        let moves: Vec<(c_int, RawFd)> = placed
+            .iter()
+            .map(|descriptor| (descriptor.target, descriptor.source.as_raw_fd()))
+            .collect();
+        if !moves.is_empty() {
+            // SAFETY: `install_descriptors` makes only async-signal-safe calls
+            // and does not allocate. It runs after `ChildSetup::apply`, which
+            // marks every descriptor above 2 close-on-exec.
+            unsafe {
+                command.pre_exec(move || install_descriptors(&moves));
+            }
+        }
         let mut child = command
             .spawn()
             .map_err(|error| spawn_error(&request.program, &error))?;
+        drop(placed);
         // The command holds the write ends of the output pipes and the slave
         // side of the terminal; the program must be their only holder for the
         // end of output to be seen.
@@ -837,7 +962,7 @@ pub(crate) fn priority_error(error: &io::Error) -> nurt_contracts::error::Error 
 fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
     match source {
         StdinSource::Null => Ok(Stdio::null()),
-        StdinSource::Bytes(_) => Ok(Stdio::piped()),
+        StdinSource::Bytes(_) | StdinSource::Feed(_) => Ok(Stdio::piped()),
         StdinSource::File(path) => File::open(path).map(Stdio::from).map_err(|error| {
             spawn_error(
                 program,

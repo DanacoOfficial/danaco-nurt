@@ -1,0 +1,64 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/windows/iis-check.nurt
+# Responsibility:   Scenario of the check of the IIS commands on a Windows host with the role Web-Server.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+#
+# Run in an elevated session of a Windows 11 or Windows Server host with the
+# role Web-Server and its management tools:
+#
+#   nurt check tools/windows/iis-check.nurt
+#   nurt script tools/windows/iis-check.nurt --preview
+#   nurt script tools/windows/iis-check.nurt
+#
+# The script creates the pool `nurt-check-pool` and the site `nurt-check`,
+# changes them, undoes each change and removes what it created. It ends at
+# the first error. A recycle is irreversible and touches only the pool of the
+# script.
+
+create "C:/ProgramData/nurt-check/site" type: directory
+create "C:/ProgramData/nurt-check/static" type: directory
+
+# A pool: created, listed, removed again by undo, created again.
+iis.pool create "nurt-check-pool" runtime: "v4.0"
+iis.list "nurt-check-pool" kind: pool
+undo
+iis.list "nurt-check-pool" kind: pool
+redo
+
+# A site on a port that no site uses; its file edit goes through the journal.
+iis.site create "nurt-check" path: "C:/ProgramData/nurt-check/site" port: 18080 host: "nurt-check.local" pool: "nurt-check-pool"
+iis.list "nurt-check" state: true
+iis.binding add "nurt-check" port: 18081 host: "nurt-check.local"
+iis.list kind: binding site: "nurt-check"
+undo
+iis.app add "nurt-check" "/api" physical_path: "C:/ProgramData/nurt-check/site" pool: "nurt-check-pool"
+iis.app add "nurt-check" "/static" kind: vdir physical_path: "C:/ProgramData/nurt-check/static"
+iis.list kind: application site: "nurt-check"
+iis.list kind: vdir site: "nurt-check"
+undo
+undo
+
+# State: stop, start, recycle. Each of the first two is undone by the opposite.
+iis.state stop "nurt-check"
+iis.list "nurt-check" state: true
+undo
+iis.state recycle "nurt-check-pool" kind: pool
+
+# Irreversible actions are named in the preview before anything runs.
+iis.state recycle "nurt-check-pool" kind: pool preview: true
+iis.site remove "nurt-check" preview: true
+
+# Clean-up: the site, the pool and the directories of the script.
+iis.site remove "nurt-check"
+iis.pool remove "nurt-check-pool"
+remove "C:/ProgramData/nurt-check"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
