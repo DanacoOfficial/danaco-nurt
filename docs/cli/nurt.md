@@ -173,6 +173,38 @@ Example:
 nurt script clean.nurt --preview
 ```
 
+## `test`
+
+Runs the tests of Nurt scripts and reports them: the counterpart of `node --test`, Pester and bats. Every function `define test_NAME() { … }` without parameters in a file is a test. A file without such a function is one test that passes when the program ends without an error.
+
+Syntax:
+
+```
+nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json | --format F] [--verbosity V] [PATH...]
+```
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `PATH` | file or directory | `.` | A file is taken as it is. A directory is searched at any depth for files named `*.test.nurt`, in the order of their names; directories that start with `.` and the directories `node_modules` and `target` are skipped. |
+| `--filter` | text | none | Run only the tests whose name `FILE::test_NAME` contains the text. |
+| `--timeout` | duration | `120s` | Time limit of one test, as the call option `timeout`. |
+| `--bail` | flag | off | Stop after the first failed test. |
+| `--list` | flag | off | List the names of the tests and run none. |
+| `--json`, `--format` | | `text` | `json` writes one document with the counts and every test. |
+| `--verbosity` | `quiet`, `normal`, `detailed` | `normal` | `detailed` lists the tests that passed too. |
+
+A test runs as the program of its file followed by the call of the function, the way `nurt run` runs a file, so a body that changes more than one thing is a `steps` block. Each test has a sandbox: a fresh directory is the call option `base`, so a relative path of the test leads into it; the session of the test is undone with `undo session: true` and the directory is removed when the test ends, whether it passed or not. The assertions are the stages `assert` and `verify`: a test fails with the error of the first one that does not hold, and the report gives its code and message.
+
+Result: the text lists each failed test with its error and ends with the line `tests: P passed, F failed (N total, T ms)`; the format `json` has `passed`, `failed`, `total`, `elapsed_ms` and `tests`, a list of `name`, `status` (`passed` or `failed`), `elapsed_ms` and, for a failed test, `error`.
+
+Exit codes: 0 when every test passed, 1 when a test failed or no test was found, 2 for an invalid option.
+
+Example:
+
+```
+nurt test tests --filter rotate
+```
+
 ## `repl`
 
 Starts an interactive session.

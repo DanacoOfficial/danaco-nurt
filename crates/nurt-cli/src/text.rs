@@ -63,7 +63,7 @@ pub fn usage() -> String {
          Usage: nurt [OPTIONS] <PROGRAM>\n\
          \x20      nurt <COMMAND> [ARGS]\n\n\
          Commands:\n\
-         \x20 exec, script, repl, check, fmt, ast, schema, catalog, help,\n\
+         \x20 exec, script, test, repl, check, fmt, ast, schema, catalog, help,\n\
          \x20 history, undo, redo, serve, mcp, lsp, migrate, service, journal,\n\
          \x20 ext, doctor, version\n\n\
          Program file:\n\
@@ -116,6 +116,19 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
             "[--verbosity V]",
             "[--privilege P]",
             "[--as-user NAME]",
+        ],
+    ),
+    (
+        "test",
+        "Run the tests of Nurt scripts and report them.",
+        &[
+            "[--filter TEXT]",
+            "[--timeout T]",
+            "[--bail]",
+            "[--list]",
+            "[--json | --format F]",
+            "[--verbosity V]",
+            "[PATH...]",
         ],
     ),
     ("repl", "Start an interactive session.", &[]),

@@ -22,9 +22,9 @@ use crate::app::CliError;
 
 /// Names of the subcommands, in the order of the documentation.
 pub const SUBCOMMANDS: &[&str] = &[
-    "exec", "script", "repl", "check", "fmt", "ast", "schema", "catalog", "help", "history",
-    "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "doctor",
-    "version",
+    "exec", "script", "test", "repl", "check", "fmt", "ast", "schema", "catalog", "help",
+    "history", "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext",
+    "doctor", "version",
 ];
 
 /// Options of a program: `exec` and the shortcut `nurt <program>`.
@@ -52,6 +52,10 @@ pub const SCRIPT_FLAGS: &[&str] = &[
     "--privilege",
     "--as-user",
 ];
+
+/// Options of `test` that the common parser handles; `--filter`, `--timeout`,
+/// `--bail` and `--list` are split off by [`crate::script_tests::split_options`].
+pub const TEST_FLAGS: &[&str] = &["--json", "--format", "--verbosity"];
 
 /// Name of the form of `run` that runs a program file.
 pub const RUN_FILE: &str = "run";
