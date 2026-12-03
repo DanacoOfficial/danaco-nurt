@@ -65,6 +65,7 @@ declare_bindings! {
     async_wrap,
     blob,
     builtins,
+    cjs_lexer,
     config,
     constants,
     contextify,
