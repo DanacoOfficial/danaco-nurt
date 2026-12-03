@@ -8,6 +8,7 @@
 # B13: ls of a directory and of a glob.
 # translated: B13, L21
 list "/srv/app"
+|> select [mode, owner, group, size, modified, name]
 # translated: B13, L21
 find "/srv/app/src" glob: "*.go" depth: 1 hidden: false
 # translated: B13, L21

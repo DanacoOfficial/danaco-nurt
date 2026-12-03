@@ -22,7 +22,7 @@ use nurt_contracts::error::{Candidate, Error, ErrorCode};
 
 use crate::record::Correction;
 
-use super::compound::{self, Block, CaseArm, Entry, Node, Simple};
+use super::compound::{self, Block, CaseArm, Entry, LoopInput, Node, Simple};
 use super::lex::{Word, WordPart, lex};
 use super::params::{ParamKind, ScriptParam, rewrite_positionals};
 use super::session::{self, Session};
@@ -91,8 +91,9 @@ struct Constructs<'t> {
     rules: Vec<Correction>,
     assumptions: Vec<Assumption>,
     params: Vec<ScriptParam>,
-    /// Loop variables bound to records of paths.
-    records: Vec<String>,
+    /// Loop variables bound to records, with the field that holds the value
+    /// of the variable in bash: `path` for entries, `text` for lines.
+    records: Vec<(String, &'static str)>,
     counter: usize,
     probable: bool,
     effects: bool,
@@ -207,6 +208,37 @@ fn indent(lines: Vec<String>) -> Vec<String> {
 
 fn word_text(word: &Word) -> Option<String> {
     word.literal()
+}
+
+/// The variable of a condition that is only `read NAME` (with `-r` and a
+/// leading `IFS=` allowed).
+fn read_variable(condition: &Block) -> Option<String> {
+    let [entry] = condition.entries.as_slice() else {
+        return None;
+    };
+    if !entry.rest.is_empty() || entry.background {
+        return None;
+    }
+    let Node::Simple(simple) = &entry.first else {
+        return None;
+    };
+    if simple.negated || simple.double_bracket {
+        return None;
+    }
+    let mut words: Vec<String> = simple.words.iter().map(|w| w.raw.clone()).collect();
+    if words.first().is_some_and(|w| w.starts_with("IFS=")) {
+        words.remove(0);
+    }
+    match words.as_slice() {
+        [read, name] | [read, _, name] if read == "read" => {
+            let flags_ok = words.len() == 2 || words[1] == "-r";
+            let valid = name.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
+                && !name.is_empty()
+                && !name.starts_with(|c: char| c.is_ascii_digit());
+            (flags_ok && valid).then(|| name.clone())
+        }
+        _ => None,
+    }
 }
 
 fn first_word(simple: &Simple) -> String {
@@ -432,8 +464,9 @@ impl Constructs<'_> {
                 until,
                 condition,
                 body,
+                input,
                 span,
-            } => self.while_command(session, *until, condition, body, *span),
+            } => self.while_command(session, *until, condition, body, input.as_ref(), *span),
             Node::Case {
                 subject,
                 arms,
@@ -532,7 +565,7 @@ impl Constructs<'_> {
     /// path is expected.
     fn path_fields(&self, text: &str) -> String {
         let mut out = text.to_owned();
-        for name in &self.records {
+        for (name, field) in &self.records {
             let needle = format!("@{name}");
             let mut result = String::new();
             let mut rest = out.as_str();
@@ -544,7 +577,8 @@ impl Constructs<'_> {
                     .is_some_and(|c| c == '.' || c == '_' || c.is_ascii_alphanumeric());
                 result.push_str(&rest[..index + needle.len()]);
                 if !continues {
-                    result.push_str(".path");
+                    result.push('.');
+                    result.push_str(field);
                 }
                 rest = after;
             }
@@ -1057,7 +1091,7 @@ impl Constructs<'_> {
         let record = source.starts_with('(');
         self.names.push(variable.clone());
         if record {
-            self.records.push(variable.clone());
+            self.records.push((variable.clone(), "path"));
         }
         let inner = self.block(session, body);
         self.names.pop();
@@ -1154,10 +1188,14 @@ impl Constructs<'_> {
         until: bool,
         condition: &Block,
         body: &Block,
+        input: Option<&LoopInput>,
         span: Span,
     ) -> Result<Unit, Error> {
         if let Some(unit) = self.getopts(session, condition, body, span)? {
             return Ok(unit);
+        }
+        if !until && let Some(name) = read_variable(condition) {
+            return self.read_loop(session, &name, body, input, span);
         }
         let cond = self.condition(session, condition, false)?;
         let mut inner = self.block(session, body)?;
@@ -1181,6 +1219,85 @@ impl Constructs<'_> {
             lines,
             changes: inner.changes,
         })
+    }
+
+    /// `while read NAME; do … done < file` and `cmd | while read NAME; do …
+    /// done` become `each (lines "file") as name { … }`.
+    fn read_loop(
+        &mut self,
+        session: &Session<'_>,
+        name: &str,
+        body: &Block,
+        input: Option<&LoopInput>,
+        span: Span,
+    ) -> Result<Unit, Error> {
+        let (source, field) = match input {
+            None => {
+                return Err(self.fail(
+                    session,
+                    span,
+                    "`while read` has no input; write `each (lines \"FILE\") as line { … }` for `done < FILE`",
+                ));
+            }
+            Some(LoopInput::File(word)) => {
+                let printed = self.translated(session, &format!("cat {}", word.raw), span)?;
+                match printed.strip_prefix("read ") {
+                    Some(rest) if !rest.contains(' ') => (format!("(lines {rest})"), "text"),
+                    _ => {
+                        return Err(self.fail(
+                            session,
+                            span,
+                            "the input of `while read` is not one file; write `each (lines \"FILE\") as line { … }`",
+                        ));
+                    }
+                }
+            }
+            Some(LoopInput::Command(command)) => {
+                let printed = self.translated(session, &session.source(*command), span)?;
+                if let Some(rest) = printed.strip_prefix("read ")
+                    && !rest.contains(' ')
+                {
+                    (format!("(lines {rest})"), "text")
+                } else if (printed.starts_with("find ") || printed.starts_with("list "))
+                    && !printed.contains(" |> ")
+                {
+                    (format!("({printed})"), "path")
+                } else {
+                    return Err(self.fail(
+                        session,
+                        span,
+                        "the output of the command is not read line by line; write `each (lines \"FILE\") as line { … }` for a file",
+                    ));
+                }
+            }
+        };
+        let variable = name.to_ascii_lowercase();
+        self.names.push(variable.clone());
+        self.records.push((variable.clone(), field));
+        let inner = self.block(session, body);
+        self.names.pop();
+        self.records.pop();
+        let inner = inner?;
+        let mut lines = vec![format!("each {source} as {variable} {{")];
+        lines.extend(indent(inner.lines));
+        lines.push("}".to_owned());
+        Ok(Unit {
+            lines,
+            changes: inner.changes,
+        })
+    }
+
+    /// The Nurt program of one command, printed on one line.
+    fn translated(&self, session: &Session<'_>, text: &str, span: Span) -> Result<String, Error> {
+        let names = self.names.clone();
+        let context = self.child_context(&names);
+        match session::translate_plain(text, &context, self.table) {
+            Some(Ok(translation)) => {
+                Ok(print_program(translation.tree.program.statements).replace("\n|>", " |>"))
+            }
+            Some(Err(error)) => Err(error),
+            None => Err(self.fail(session, span, "the command has no translation")),
+        }
     }
 
     /// `while getopts … do case … esac done` declares script parameters.
