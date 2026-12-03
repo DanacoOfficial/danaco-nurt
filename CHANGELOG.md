@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
+  `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
+  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
+  newline have no translation and run as the program (`B61`).
 - `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
   sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
   `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
@@ -33,7 +37,7 @@ their own version numbers, described in the specification.
   because `write` passes nothing on.
 - The fallback to the program (`B61`) also covers a form with a missing or an
   extra operand (`du -h`, `date +%F`) and a `find` predicate that Nurt has no
-  counterpart of (`find . -type f -empty -delete`): the program runs as
+  counterpart of (`find . -type f -perm 600`): the program runs as
   written, without a shell, when the system has it.
 - A line that starts with the name of a program of the system runs the program
   without a shell and without `run`: `make test -j4` is
@@ -52,9 +56,9 @@ their own version numbers, described in the specification.
   external program, not translated`. The error stays when the program is not
   in `PATH`, when the command is a stage after `|`, and for an unquoted
   pattern.
-- The bash table knows 81 more programs. 73 of them run as written, without a
+- The bash table knows 81 more programs. 72 of them run as written, without a
   shell and without a working directory of their own (`B62`): `tee`,
-  `tr`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
+  `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
   `npx`, `pnpm`, `yarn`, `node`, `python`, `pip`, `cargo`, `go`, `dotnet`,
   `java`, `mvn`, `gradle`, `docker`, `kubectl`, `gh`, the text, system and
   network utilities of the list in `docs/guides/bash-migration.md`; `nurt

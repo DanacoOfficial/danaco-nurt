@@ -127,6 +127,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | corrected automatically: head, tail and grep after a program are the parameters head, tail and filter of run |
 | B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | corrected automatically: sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters |
 | B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | corrected automatically: -empty is translated for files only |
+| B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | corrected automatically: tr after a command that gives lines is a stage: -d, -s and single characters are replace |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |
