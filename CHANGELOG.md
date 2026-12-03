@@ -26,6 +26,18 @@ their own version numbers, described in the specification.
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
   its size before the first change and after the last one.
+- A here-document written to a file (`cat > FILE <<'EOF' … EOF`, `<<EOF`,
+  `<<-EOF`, `cat >> FILE`) is translated to `write` as the bash-migration guide
+  states; its lines no longer reach the parser as separate statements, which
+  answered `E_SYNTAX`. An unquoted delimiter whose text expands `$` is refused
+  with the advice to quote the delimiter.
+- `find … | xargs CMD` and `xargs -0 CMD` are translated to a named result and
+  a `run` with `...@name.path` without a working directory, because the paths
+  are given in full; a form without a translation names that form, and the
+  messages no longer advise `cd … &&`, which the language does not have.
+- `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
+  `accept: c1` and the command-line form run it; before, the block had no
+  reference and `accept` answered `E_EXPIRED_CANDIDATE`.
 - The tests of the engine no longer depend on the place of the target directory
   of the build: a test that writes in a temporary directory declares it as its
   project, so that the zone rule for the home directory outside the project does
