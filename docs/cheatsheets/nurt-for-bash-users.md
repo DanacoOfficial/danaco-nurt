@@ -112,7 +112,9 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
-| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: there are no variables in text; write the directory |
+| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: the variable BUILD is not defined; assign it before (`BUILD=/home/user/app/build`) or write the directory |
+| B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | corrected automatically: `NAME=value` on its own line is a `let` with the lower-case name; `$DIR` is then `@dir`, in text `"{@dir}/src"` |
+| B25 | `i=$((i + 1))` | `let i = evaluate @i + 1` | corrected automatically when `i` was assigned before; `${v#p}`, `${v%p}`, `${v/a/b}`, `${v:0:5}`, `${#v}`, `${v^^}` and `${v:-x}` become functions, see the guide bash-migration |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
