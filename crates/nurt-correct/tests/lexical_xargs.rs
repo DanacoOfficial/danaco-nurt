@@ -65,7 +65,7 @@ fn xargs_form_without_translation_names_the_nurt_form() {
 
 #[test]
 fn missing_directory_names_cwd_and_not_cd() {
-    let error = corrected("npm test").unwrap_err();
+    let error = corrected("CI=1 npm test").unwrap_err();
     assert!(!error.message.contains("cd "), "{}", error.message);
     assert!(error.message.contains("cwd"), "{}", error.message);
 }
