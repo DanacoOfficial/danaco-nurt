@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z basha {#bash-migration}
@@ -37,6 +37,12 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 `mv A B` staje się `move "A" to: "B"`, `cp -r A B` staje się `copy "A" to: "B"`, `mkdir -p D` staje się `create "D" type: directory`, `touch F` staje się `create "F" type: file on_exists: touch`, `cat F` staje się `read "F"`, a `ls D` staje się `list "D"`. Rekurencja i tworzenie brakujących katalogów nadrzędnych są wartością domyślną, więc `-r` i `-p` nie potrzebują odpowiednika.
 
 Flaga długa lub krótka staje się parametrem nazwanym polecenia o tym samym znaczeniu: `grep -i` staje się `case_sensitive: false`, `grep -v` staje się `invert: true`, `grep -l` staje się `output: files`. Flaga bez odpowiednika jest błędem, który wymienia parametry polecenia.
+
+## Programy systemu {#programs-of-the-system}
+
+Program, dla którego Nurt nie ma polecenia, nie wymaga ani `run`, ani listy. Wiersz, który zaczyna się od nazwy programu znalezionego w `PATH` (w systemie Windows z rozszerzeniami z `PATHEXT`), uruchamia ten program bez powłoki, w tym samym wywołaniu: `make test -j4` to `run ["make", "test", "-j4"]`, `cargo build --release` to `run ["cargo", "build", "--release"]`, a `node build.js cwd: "/srv/app"` to `run ["node", "build.js"] cwd: "/srv/app"`. Słowa zachowują cytowanie powłoki i nigdy nie są dzielone, rozwijane ani dopasowywane do nazw plików; niecytowany wzorzec jest błędem, a słowo w cudzysłowie jest przekazywane bez zmian. Korekta to `B60`.
+
+Kolejność pierwszeństwa to przedrostek `^`, polecenie Nurt, nawyk, który tłumaczy tabela, program w `PATH`. Dlatego `find /a -name x` jest tłumaczone na polecenie `find`, a `^find /a -name x` to `run ["find", "/a", "-name", "x"]`. Program, którego nie ma w `PATH`, nie jest uruchamiany: wiersz otrzymuje zwykłą korektę nazwy.
 
 ## Podwyższanie uprawnień {#privilege-elevation}
 

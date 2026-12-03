@@ -22,6 +22,16 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- A line that starts with the name of a program of the system runs the program
+  without a shell and without `run`: `make test -j4` is
+  `run ["make", "test", "-j4"]`. The name is looked up in `PATH` (on Windows
+  with the extensions of `PATHEXT`) when it is not the name of a command, a
+  spelling variant or synonym of one, or a habit of another shell that the
+  tables translate. The words keep the quoting of the shell and are never
+  split, expanded or matched against file names; `cwd:` and the other
+  arguments of `run` may follow them. The prefix `^` forces the program when
+  Nurt has a command of that name (`^sort -u`). The report names the
+  correction `B60`. The precedence is in `spec/grammar.md`, section 8.
 - A number written without a unit where a `size` or a `duration` belongs is
   `E_TYPE` with the program in `fix`: `sleep 5` gives `sleep 5s` and
   `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
