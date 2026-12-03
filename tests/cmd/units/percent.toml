@@ -1,0 +1,563 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/units/percent.toml
+# Responsibility:   Cases of percent expansion: variables, substrings %x:~n,m%, substitutions %x:a=b% and arguments.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Table of cases for the percent expansion of lines, read by
+# crates/nurt-cmd/tests/expansion.rs. Every case is a [[case]] table:
+#
+#   id          unique name of the case
+#   input       the line before expansion
+#   env         variables, a table of name = value
+#   args        arguments of the batch frame; args[0] is %0, args[1] is %1, ...
+#   mode        "batch" (default, a line of a batch file) or "interactive"
+#   extensions  false disables command extensions (default true)
+#   expected    the line after expansion
+#
+# Strings are TOML literal strings. The expected values follow cmd.exe of
+# Windows 11.
+
+# Plain variables.
+
+[[case]]
+id = "var-01"
+input = '%s%'
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "var-02"
+input = '%S%'
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "var-03"
+input = 'x%s%y'
+env = { s = 'abcdef' }
+expected = 'xabcdefy'
+
+[[case]]
+id = "var-04"
+input = '[%undefined%]'
+expected = '[]'
+
+[[case]]
+id = "var-05"
+input = 'a%undefined%b'
+expected = 'ab'
+
+[[case]]
+id = "var-06"
+input = 'a%undefined%b'
+mode = "interactive"
+expected = 'a%undefined%b'
+
+[[case]]
+id = "var-07"
+input = '%s%'
+mode = "interactive"
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "var-08"
+input = '100%%'
+expected = '100%'
+
+[[case]]
+id = "var-09"
+input = '100%%'
+mode = "interactive"
+expected = '100%%'
+
+[[case]]
+id = "var-10"
+input = '50%'
+expected = '50'
+
+[[case]]
+id = "var-11"
+input = '50%'
+mode = "interactive"
+expected = '50%'
+
+[[case]]
+id = "var-12"
+input = '%s%%s%'
+env = { s = 'abcdef' }
+expected = 'abcdefabcdef'
+
+[[case]]
+id = "var-13"
+input = '%%s%%'
+env = { s = 'abcdef' }
+expected = '%s%'
+
+[[case]]
+id = "var-14"
+input = '%a%b%a%'
+env = { a = '1' }
+expected = '1b1'
+
+[[case]]
+id = "var-15"
+input = '%x%%y%'
+env = { x = '1' }
+expected = '1'
+
+[[case]]
+id = "var-16"
+input = '%pct%'
+env = { pct = '%s%', s = 'abcdef' }
+expected = '%s%'
+
+[[case]]
+id = "var-17"
+input = 'echo 50% of %s%'
+env = { s = 'abcdef' }
+expected = 'echo 50s'
+
+[[case]]
+id = "var-18"
+input = 'echo 50% of %s%'
+mode = "interactive"
+env = { s = 'abcdef' }
+expected = 'echo 50% of abcdef'
+
+[[case]]
+id = "var-19"
+input = '%path%'
+env = { Path = 'C:\bin' }
+expected = 'C:\bin'
+
+[[case]]
+id = "var-20"
+input = 'a=%v%;b=%v%'
+env = { v = 'x y' }
+expected = 'a=x y;b=x y'
+
+# Arguments %0 to %9 and %*.
+
+[[case]]
+id = "arg-01"
+input = '%1-%2'
+args = ['x.bat', 'one', 'two']
+expected = 'one-two'
+
+[[case]]
+id = "arg-02"
+input = '%0'
+args = ['x.bat']
+expected = 'x.bat'
+
+[[case]]
+id = "arg-03"
+input = '%*'
+args = ['x.bat', 'one', 'two']
+expected = 'one two'
+
+[[case]]
+id = "arg-04"
+input = '[%3]'
+args = ['x.bat', 'one', 'two']
+expected = '[]'
+
+[[case]]
+id = "arg-05"
+input = '%10'
+args = ['x.bat', 'one']
+expected = 'one0'
+
+[[case]]
+id = "arg-06"
+input = '%1 %*'
+mode = "interactive"
+args = ['x.bat', 'one']
+expected = '%1 %*'
+
+[[case]]
+id = "arg-07"
+input = '"%1"'
+args = ['x.bat', 'a b']
+expected = '"a b"'
+
+[[case]]
+id = "arg-08"
+input = '[%*]'
+args = ['x.bat']
+expected = '[]'
+
+# Substrings %x:~n,m%.
+
+[[case]]
+id = "sub-01"
+input = '%s:~0,1%'
+env = { s = 'abcdef' }
+expected = 'a'
+
+[[case]]
+id = "sub-02"
+input = '%s:~1,2%'
+env = { s = 'abcdef' }
+expected = 'bc'
+
+[[case]]
+id = "sub-03"
+input = '%s:~2%'
+env = { s = 'abcdef' }
+expected = 'cdef'
+
+[[case]]
+id = "sub-04"
+input = '%s:~-1%'
+env = { s = 'abcdef' }
+expected = 'f'
+
+[[case]]
+id = "sub-05"
+input = '%s:~-3%'
+env = { s = 'abcdef' }
+expected = 'def'
+
+[[case]]
+id = "sub-06"
+input = '%s:~-3,2%'
+env = { s = 'abcdef' }
+expected = 'de'
+
+[[case]]
+id = "sub-07"
+input = '%s:~1,-1%'
+env = { s = 'abcdef' }
+expected = 'bcde'
+
+[[case]]
+id = "sub-08"
+input = '%s:~0,-2%'
+env = { s = 'abcdef' }
+expected = 'abcd'
+
+[[case]]
+id = "sub-09"
+input = '%s:~-4,-1%'
+env = { s = 'abcdef' }
+expected = 'cde'
+
+[[case]]
+id = "sub-10"
+input = '[%s:~10%]'
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "sub-11"
+input = '%s:~-10%'
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "sub-12"
+input = '%s:~-10,2%'
+env = { s = 'abcdef' }
+expected = 'ab'
+
+[[case]]
+id = "sub-13"
+input = '%s:~0,100%'
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "sub-14"
+input = '[%s:~3,0%]'
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "sub-15"
+input = '[%s:~6%]'
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "sub-16"
+input = '%s:~5%'
+env = { s = 'abcdef' }
+expected = 'f'
+
+[[case]]
+id = "sub-17"
+input = '[%s:~0,-6%]'
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "sub-18"
+input = '[%s:~0,-7%]'
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "sub-19"
+input = '[%s:~2,-5%]'
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "sub-20"
+input = '[%s:~1,3%]'
+env = { s = 'abcdef' }
+expected = '[bcd]'
+
+[[case]]
+id = "sub-21"
+input = '%s:~1,1%%s:~0,1%'
+env = { s = 'abcdef' }
+expected = 'ba'
+
+[[case]]
+id = "sub-22"
+input = '[%t:~1,1%]'
+env = { t = 'a b c' }
+expected = '[ ]'
+
+[[case]]
+id = "sub-23"
+input = '[%u:~0,3%]'
+expected = '[]'
+
+[[case]]
+id = "sub-24"
+input = '%u:~0,3%'
+mode = "interactive"
+expected = '%u:~0,3%'
+
+[[case]]
+id = "sub-25"
+input = '%s:~0,1%'
+mode = "interactive"
+env = { s = 'abcdef' }
+expected = 'a'
+
+[[case]]
+id = "sub-26"
+input = '%s:~1%%s:~-1%'
+env = { s = 'abcdef' }
+expected = 'bcdeff'
+
+[[case]]
+id = "sub-27"
+input = '%p:~-5%'
+env = { p = 'C:\Program Files\x' }
+expected = 'les\x'
+
+[[case]]
+id = "sub-28"
+input = '%d:~0,4%-%d:~5,2%-%d:~8,2%'
+env = { d = '2026-12-03' }
+expected = '2026-12-03'
+
+[[case]]
+id = "sub-29"
+input = '%d:~8,2%.%d:~5,2%.%d:~0,4%'
+env = { d = '2026-12-03' }
+expected = '03.12.2026'
+
+[[case]]
+id = "sub-30"
+input = '[%s:~1,2%]'
+extensions = false
+env = { s = 'abcdef' }
+expected = '[]'
+
+# Substitutions %x:a=b% and %x:*a=b%.
+
+[[case]]
+id = "rep-01"
+input = '%s:cd=XY%'
+env = { s = 'abcdef' }
+expected = 'abXYef'
+
+[[case]]
+id = "rep-02"
+input = '%s:c=%'
+env = { s = 'abcdef' }
+expected = 'abdef'
+
+[[case]]
+id = "rep-03"
+input = '%s:z=y%'
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "rep-04"
+input = '%w:o=0%'
+env = { w = 'foo boo' }
+expected = 'f00 b00'
+
+[[case]]
+id = "rep-05"
+input = '%w:O=0%'
+env = { w = 'foo boo' }
+expected = 'f00 b00'
+
+[[case]]
+id = "rep-06"
+input = '%w:*o=X%'
+env = { w = 'foo boo' }
+expected = 'Xo boo'
+
+[[case]]
+id = "rep-07"
+input = '%w:*b=X%'
+env = { w = 'foo boo' }
+expected = 'Xoo'
+
+[[case]]
+id = "rep-08"
+input = '%w:*z=X%'
+env = { w = 'foo boo' }
+expected = 'foo boo'
+
+[[case]]
+id = "rep-09"
+input = '%w: =_%'
+env = { w = 'foo boo' }
+expected = 'foo_boo'
+
+[[case]]
+id = "rep-10"
+input = '%w:oo=%'
+env = { w = 'foo boo' }
+expected = 'f b'
+
+[[case]]
+id = "rep-11"
+input = '%p:\=/%'
+env = { p = 'C:\a\b' }
+expected = 'C:/a/b'
+
+[[case]]
+id = "rep-12"
+input = '%p:*\=%'
+env = { p = 'C:\a\b' }
+expected = 'a\b'
+
+[[case]]
+id = "rep-13"
+input = '%p:C:=D:%'
+env = { p = 'C:\a\b' }
+expected = 'D:\a\b'
+
+[[case]]
+id = "rep-14"
+input = '%w:o=%%w:b=B%'
+env = { w = 'foo boo' }
+expected = 'f bfoo Boo'
+
+[[case]]
+id = "rep-15"
+input = '[%q:a=b%]'
+expected = '[]'
+
+[[case]]
+id = "rep-16"
+input = '%q:a=b%'
+mode = "interactive"
+expected = '%q:a=b%'
+
+[[case]]
+id = "rep-17"
+input = '%w:o=a=b%'
+env = { w = 'foo boo' }
+expected = 'fa=ba=b ba=ba=b'
+
+[[case]]
+id = "rep-18"
+input = '%s:a=aaa%'
+env = { s = 'abcdef' }
+expected = 'aaabcdef'
+
+[[case]]
+id = "rep-19"
+input = '%w:*o=%'
+env = { w = 'foo boo' }
+expected = 'o boo'
+
+[[case]]
+id = "rep-20"
+input = '%n:1=one%'
+env = { n = '1+1=2' }
+expected = 'one+one=2'
+
+[[case]]
+id = "rep-21"
+input = '%v:*=Y%'
+env = { v = 'foo boo' }
+expected = 'foo boo'
+
+[[case]]
+id = "rep-22"
+input = '%s:a=b%'
+mode = "interactive"
+env = { s = 'abcdef' }
+expected = 'bbcdef'
+
+[[case]]
+id = "rep-23"
+input = '[%s:a=b%]'
+extensions = false
+env = { s = 'abcdef' }
+expected = '[]'
+
+[[case]]
+id = "rep-24"
+input = 'set "p=%p:\=\\%"'
+env = { p = 'C:\a' }
+expected = 'set "p=C:\\a"'
+
+[[case]]
+id = "rep-25"
+input = '%t:  = %'
+env = { t = 'a  b   c' }
+expected = 'a b  c'
+
+# Behaviour without command extensions and across the lines of a block.
+
+[[case]]
+id = "ext-01"
+input = '%s%'
+extensions = false
+env = { s = 'abcdef' }
+expected = 'abcdef'
+
+[[case]]
+id = "ext-02"
+input = '%~dp0 x'
+extensions = false
+args = ['C:\bat\run.bat']
+expected = '~dp0 x'
+
+[[case]]
+id = "block-01"
+input = "if 1==1 (\necho %a%\n)"
+env = { a = '1' }
+expected = "if 1==1 (\necho 1\n)"
+
+[[case]]
+id = "block-02"
+input = "echo %a\n%b%"
+env = { b = 'B' }
+expected = "echo a\nB"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

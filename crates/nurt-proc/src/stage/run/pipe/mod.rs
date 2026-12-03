@@ -315,6 +315,7 @@ pub(super) fn plan(
             &settings,
             &env,
             &classifier,
+            false,
             index,
             command,
             Vec::new(),

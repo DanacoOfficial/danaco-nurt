@@ -61,6 +61,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 | `output.language` | `NURT_LANGUAGE` | `"en"` | język `help`, `describe`, komunikatów błędów i uwag w wyniku (`en` lub `pl`); kody i programy nigdy nie są tłumaczone |
 | `output.color` | `NURT_COLOR` | `"auto"` | kolory dla człowieka |
 | `session.id` | `NURT_SESSION` | brak | identyfikator sesji w dzienniku |
+| `session.prompt` | brak | brak | format lewego znaku zachęty sesji interaktywnej, na przykład `"{dir}{git: (\|)} {sigil} "` |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

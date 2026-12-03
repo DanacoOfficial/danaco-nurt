@@ -107,7 +107,13 @@ unless = ["--version", "--help", "--batch", "-batch", "-es", "-Es"]
 
 [[rule]]
 class = "interactive"
-pattern = "less|more|most|fzf|dialog|whiptail"
+name = "pager"
+pattern = "less|more|most|pg|man"
+unless = ["--version", "--help", "-V", "-h"]
+
+[[rule]]
+class = "interactive"
+pattern = "fzf|dialog|whiptail"
 
 [[rule]]
 class = "interactive"
@@ -204,6 +210,7 @@ unless = ["-d", "-ls", "-list", "-V", "ls|list-sessions|kill-session|kill-server
 
 [[rule]]
 class = "interactive"
+name = "container terminal"
 pattern = "docker|podman|nerdctl|kubectl|oc run|exec|attach -t|--tty"
 
 [[rule]]
