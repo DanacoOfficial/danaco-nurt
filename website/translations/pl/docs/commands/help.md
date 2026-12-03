@@ -68,8 +68,8 @@ polsku: przegląd, `syntax`, `corrections`, tematy częściowe `pipelines`, `let
 `paths`, `records` i `lists`, polecenie (`help "replace"`), grupa
 (`help group: "git"`) oraz lista poleceń (`help "commands"`). W tych
 odpowiedziach po polsku są jednozdaniowe opisy poleceń, ich postaci i grup,
-etykiety (`parametry`, `wejście`, `wyjście`, `skutek`, `przykłady`,
-`błędy`, `powiązane`), opis skutku oraz znaczenia błędów polecenia; opisy
+etykiety części odpowiedzi (parametry, wejście, wyjście, skutek, przykłady,
+błędy, powiązane), opis skutku oraz znaczenia błędów polecenia; opisy
 poleceń i znaczenia błędów pochodzą z polskich tłumaczeń stron poleceń. Nazwy
 poleceń, parametrów i wartości, pola rekordów, kody błędów oraz programy
 przykładów pozostają angielskie. Każdy inny temat (przewodnik, kod błędu albo
