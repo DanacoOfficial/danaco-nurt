@@ -94,6 +94,15 @@ their own version numbers, described in the specification.
   `INT`, `TERM` and `HUP`, lists joined by `&&` and `||` that no condition
   expresses, and groups `{ …; }`. The migration guides and the language page
   describe the forms, with their Polish translations.
+- The bash translation of subshells `( … )` (a `steps` block), the arithmetic
+  `for ((i=A; i<=B; i+=S))` with written-out bounds (`each A..B as i step: S`),
+  `select` (`repeat until: false` with `ask … choices:`), `read -p` (`ask`),
+  `while read l; do … done < FILE` (`each (lines "FILE")`) and `eval "text"` of a
+  text written in the script. `nurt migrate` submits these statements, and the
+  classes, workflows, data sections and labels of PowerShell stay the only
+  constructs reported as impossible; the loops, conditions, functions, `try`,
+  `trap`, `return`, `exit`, dot sourcing and `Invoke-Expression` of PowerShell go
+  to the translation. The cheat sheets of bash carry the rules B50a to B50d.
 - The trace of the execution, the equivalent of `set -x` and
   `Set-PSDebug -Trace 1`: the call option `trace` (command line `--trace` of
   `exec`, `run` and `script`) and the block `with trace: true { … }` write one

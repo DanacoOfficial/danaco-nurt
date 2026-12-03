@@ -111,7 +111,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `for x in PATTERN; do … done` becomes `each (find … ) as x { … }`: the variable is a record and `$x` becomes `@x.path`. `for x in $(CMD)` is `each (CMD) as x` when `CMD` reads records. `for x in a b c` is `each ["a", "b", "c"] as x`. `for x in "$@"` is `each @args as x` with the script parameter `args`. `while [ … ]; do … done` becomes `while … { … }`, and `until [ … ]; do …; sleep N; done` becomes `repeat until: … every: Ns { … }` (the body runs once before the first test, which the translation reports as an assumption). `break` and `continue` stay as they are.
 
-Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
+The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each A..B as i step: S { … }` (`i<B` ends at `B - 1`). `select v in a b; do … done` becomes `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, which a `break` in the body ends. `while read l; do … done < FILE` becomes `each (lines "FILE") as l { … }`. Not translated: an arithmetic `for` whose bounds are not whole numbers written out, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
 ## Functions and script parameters
 
@@ -190,7 +190,7 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`.
+A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`.
 
 ## Scripts
 
