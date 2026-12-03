@@ -20,6 +20,13 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `each` that only reads returns the records of all its iterations, not
+  only those of the last one.
+- The header of a loop that changes files counts every path once, with
+  its size before the first change and after the last one.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
