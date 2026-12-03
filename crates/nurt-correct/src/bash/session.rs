@@ -183,6 +183,11 @@ pub(crate) struct RunOptions {
     pub(crate) background: bool,
     pub(crate) merge_stderr: bool,
     pub(crate) quiet: bool,
+    /// File of `2> F` and `2>> F` with the mode it is opened in.
+    pub(crate) stderr_file: Option<(Bound, &'static str)>,
+    /// Files of `3> F`, `3>> F`, `3< F` and `3<> F`: the number, the operator
+    /// of `fds` and the file.
+    pub(crate) descriptors: Vec<(u32, &'static str, String)>,
     pub(crate) span: Option<Span>,
 }
 
@@ -193,6 +198,8 @@ impl RunOptions {
             && !self.background
             && !self.merge_stderr
             && !self.quiet
+            && self.stderr_file.is_none()
+            && self.descriptors.is_empty()
     }
 }
 
@@ -206,6 +213,14 @@ pub(crate) struct Session<'a> {
     /// A `set` of the strict mode was the whole statement of a script line.
     strict_only: Cell<bool>,
     depth: Cell<usize>,
+    /// Connections opened with `exec 3<>/dev/tcp/HOST/PORT` and the text
+    /// written to them since.
+    sockets: RefCell<Vec<Socket>>,
+    /// Programs started with `coproc` and their commands.
+    coprocs: RefCell<Vec<(String, Expr)>>,
+    /// The group of `coproc NAME { cmd; }` is open: the next statement must
+    /// be its closing `}`.
+    group_open: Cell<bool>,
     /// The text is a Nurt line that starts with a program of the system, not
     /// a shell command: a program without a directory runs where the call
     /// runs, because Nurt has no current directory to be wrong about.
@@ -218,6 +233,16 @@ pub(crate) struct Session<'a> {
     /// command of the table with a flag that has no equivalent then runs as
     /// the program, where the program exists.
     programs: Option<&'a dyn ProgramFinder>,
+}
+
+/// A connection opened as a descriptor of the shell.
+#[derive(Debug, Clone)]
+struct Socket {
+    number: u32,
+    udp: bool,
+    host: String,
+    port: u16,
+    sent: String,
 }
 
 pub(crate) fn translate(
@@ -495,6 +520,9 @@ impl<'a> Session<'a> {
             followed: Cell::new(false),
             strict_only: Cell::new(false),
             depth: Cell::new(0),
+            sockets: RefCell::new(Vec::new()),
+            coprocs: RefCell::new(Vec::new()),
+            group_open: Cell::new(false),
             bare_programs: Cell::new(false),
             forced_program: Cell::new(None),
             programs: None,
@@ -582,6 +610,24 @@ impl<'a> Session<'a> {
         while index < steps.len() {
             let step = steps[index];
             let last = index + 1 == steps.len();
+            if self.group_open.get() {
+                let closes = single_simple(step.pipe).is_some_and(|simple| {
+                    simple.words.len() == 1
+                        && simple.redirects.is_empty()
+                        && self.word(simple, 0).as_deref() == Some("}")
+                });
+                if !closes {
+                    return Err(self.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_syntax",
+                        step.pipe.span,
+                        &[("reason", "a coprocess group of several commands")],
+                    ));
+                }
+                self.group_open.set(false);
+                index += 1;
+                continue;
+            }
             if let Some(simple) = single_simple(step.pipe) {
                 if let Some(found) = produce::assignment_of(simple) {
                     produce::assignment(self, simple, found)?;
@@ -593,7 +639,24 @@ impl<'a> Session<'a> {
                     index += 1;
                     continue;
                 }
+                if let Some(done) = self.stream_statement(simple)? {
+                    if let Some(variants) = done {
+                        results.push((variants, simple.span));
+                    }
+                    index += 1;
+                    continue;
+                }
                 match self.word(simple, 0).as_deref() {
+                    Some(":") if simple.assignments.is_empty() && simple.redirects.is_empty() => {
+                        // `: ${V:=x}` and `: $((i += 1))` are written for what
+                        // the words set; the words bind their named values and
+                        // the statement itself has no effect.
+                        for word in &simple.words[1..] {
+                            self.operand(word)?;
+                        }
+                        index += 1;
+                        continue;
+                    }
                     Some("cd") => {
                         self.change_directory(simple, last)?;
                         index += 1;
@@ -649,6 +712,14 @@ impl<'a> Session<'a> {
             };
             results.push((self.pipe(step.pipe, &options)?, step.pipe.span));
             index += 1;
+        }
+        // A connection that was opened and never read from sends what was
+        // written to it and does not wait for an answer.
+        let span = steps.last().map(|step| step.pipe.span);
+        for socket in self.sockets.borrow().iter() {
+            if let Some(span) = span {
+                results.push((self.socket_exchange(span, socket, false), span));
+            }
         }
         Ok(results)
     }
@@ -891,7 +962,7 @@ impl<'a> Session<'a> {
                 }
                 (Some(previous), _) => {
                     let kind = previous.primary().kind.clone();
-                    let stage = self.simple(simple, Some(&kind), &own)?;
+                    let stage = self.after_output(simple, &kind, &own)?;
                     self.record(
                         "B24",
                         CorrectionClass::Certain,
@@ -911,12 +982,35 @@ impl<'a> Session<'a> {
                 &[("reason", "empty pipeline")],
             )
         })?;
+        let result = result.map(fold_programs);
         match pipe.commands.last() {
             Some(Command::Simple(simple)) => match produce::output_target(simple) {
                 Some(output) => produce::write_from(self, &output, result),
                 None => Ok(result),
             },
             _ => Ok(result),
+        }
+    }
+
+    /// Translates a command that reads what the previous command of a pipe
+    /// produced. The standard output of a program reaches a program on its
+    /// standard input (`input: stdin`) and a command of Nurt as lines
+    /// (`lines`); lines and content reach a program as lines of its standard
+    /// input as well, while entries and matches stay arguments.
+    fn after_output(
+        &self,
+        simple: &Simple,
+        kind: &str,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        match kind {
+            EXEC_KIND => Ok(self
+                .simple(simple, Some(LINE_KIND), options)?
+                .map(read_lines)),
+            LINE_KIND | CONTENT_KIND => {
+                Ok(self.simple(simple, Some(kind), options)?.map(read_stdin))
+            }
+            _ => self.simple(simple, Some(kind), options),
         }
     }
 
@@ -1009,6 +1103,12 @@ impl<'a> Session<'a> {
             let translated = self.run_program_with(simple, words, None, options)?;
             return self.apply_run_options(translated, options, simple.span);
         }
+        if words
+            .iter()
+            .any(|word| word.value.process_substitution().is_some())
+        {
+            return self.process_substitutions(simple, words, input, options);
+        }
         let name = first
             .value
             .literal()
@@ -1023,7 +1123,21 @@ impl<'a> Session<'a> {
                 return self.job_control(&name, first.span, words);
             }
             "time" | "nohup" if words.len() > 1 => {
-                let inner = self.nested_words(simple, &words[1..], input, options)?;
+                let detach = name == "nohup" && !options.background;
+                let inner = if detach {
+                    // `nohup` keeps the program running after the terminal
+                    // closes: the program runs as a job of a supervisor
+                    // process that outlives the console. A command that is
+                    // not a program has no such form and is translated as
+                    // without the prefix.
+                    let mut detached = options.clone();
+                    detached.background = true;
+                    detached.span.get_or_insert(first.span);
+                    self.nested_words(simple, &words[1..], input, &detached)
+                        .or_else(|_| self.nested_words(simple, &words[1..], input, options))?
+                } else {
+                    self.nested_words(simple, &words[1..], input, options)?
+                };
                 if name == "time" {
                     self.record(
                         "B30",
@@ -1116,6 +1230,510 @@ impl<'a> Session<'a> {
             None => self.run_program_with(simple, words, None, options)?,
         };
         self.apply_run_options(translated, options, simple.span)
+    }
+
+    /// A statement that opens, writes to, reads from or closes a connection
+    /// or a coprocess kept as a descriptor of the shell. `Ok(None)` when the
+    /// statement is not one of them; `Ok(Some(None))` when it translates to
+    /// nothing because it only opens or closes.
+    ///
+    /// * `exec 3<>/dev/tcp/HOST/PORT` opens (`/dev/udp/` for a datagram),
+    ///   `exec 3>&-` closes.
+    /// * `echo TEXT >&3` and `printf TEXT >&3` collect the text to send.
+    /// * `cat <&3` is the exchange: `net.tcp "HOST" PORT send: "TEXT" |> select
+    ///   data`.
+    /// * `coproc cmd args` starts the program as `run [...] coproc: "COPROC"`;
+    ///   `echo TEXT >&"${COPROC[1]}"` sends a line to it.
+    fn stream_statement(&self, simple: &Simple) -> Result<Option<Option<Variants>>, Error> {
+        let first = self.word(simple, 0);
+        if first.as_deref() == Some("coproc") {
+            return self
+                .coproc_start(simple)
+                .map(|variants| Some(Some(variants)));
+        }
+        if first.as_deref() == Some("exec") && simple.words.len() == 1 {
+            let closed = self.exec_descriptors(simple)?;
+            return match closed.as_slice() {
+                [] => Ok(Some(None)),
+                [socket] => Ok(Some(Some(self.socket_exchange(simple.span, socket, false)))),
+                _ => Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    simple.span,
+                    &[("reason", "several connections closed by one exec")],
+                )),
+            };
+        }
+        if self.sockets.borrow().is_empty() && self.coprocs.borrow().is_empty() {
+            return Ok(None);
+        }
+        let [redirection] = simple.redirects.as_slice() else {
+            return Ok(None);
+        };
+        let target = redirection
+            .target
+            .as_ref()
+            .and_then(|target| descriptor_target(&target.value));
+        let Some(target) = target else {
+            return Ok(None);
+        };
+        match (first.as_deref(), redirection.redirect.fd, redirection.redirect.op) {
+            (Some("echo" | "printf"), None | Some(1), RedirectOp::DupOut) => {
+                let text = self.written_text(simple)?;
+                if let Descriptor::Number(number) = target
+                    && let Some(socket) = self
+                        .sockets
+                        .borrow_mut()
+                        .iter_mut()
+                        .find(|socket| socket.number == number)
+                {
+                    socket.sent.push_str(&text);
+                    return Ok(Some(None));
+                }
+                if let Descriptor::Coproc(name, 1) = &target
+                    && let Some(command) = self.coproc_command(name)
+                {
+                    let line = text.strip_suffix('\n').unwrap_or(&text).to_owned();
+                    return Ok(Some(Some(self.coproc_call(
+                        simple,
+                        name,
+                        command,
+                        vec![named("send", plain_text(&line))],
+                    ))));
+                }
+                Ok(None)
+            }
+            (Some("cat"), None | Some(0), RedirectOp::DupIn) if simple.words.len() == 1 => {
+                match target {
+                    Descriptor::Number(number) => {
+                        let found = self
+                            .sockets
+                            .borrow()
+                            .iter()
+                            .position(|socket| socket.number == number);
+                        let Some(position) = found else {
+                            return Ok(None);
+                        };
+                        let socket = self.sockets.borrow_mut().remove(position);
+                        Ok(Some(Some(self.socket_exchange(simple.span, &socket, true))))
+                    }
+                    Descriptor::Coproc(name, 0) if self.coproc_command(&name).is_some() => {
+                        Err(self.error(
+                            ErrorCode::Uncorrectable,
+                            "unsupported_syntax",
+                            simple.span,
+                            &[(
+                                "reason",
+                                "reading a coprocess to its end; read a number of lines with `receive: N` or up to a line with `until: /pattern/` on the run of the coprocess",
+                            )],
+                        ))
+                    }
+                    Descriptor::Coproc(..) => Ok(None),
+                }
+            }
+            (Some("read"), None | Some(0), RedirectOp::DupIn) => {
+                if let Descriptor::Coproc(name, 0) = &target
+                    && let Some(command) = self.coproc_command(name)
+                {
+                    let call = self.coproc_call(
+                        simple,
+                        name,
+                        command,
+                        vec![named(
+                            "receive",
+                            Expr::Int {
+                                v: 1,
+                                span: None,
+                            },
+                        )],
+                    );
+                    return Err(self.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_syntax",
+                        simple.span,
+                        &[(
+                            "reason",
+                            "read of a variable from a connection or a coprocess; the line is the field `lines` of the result of the call",
+                        )],
+                    )
+                    .with_fix(piece_text(call.primary())));
+                }
+                Ok(None)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// `exec 3<>/dev/tcp/HOST/PORT`, `exec 3<>/dev/udp/HOST/PORT` and
+    /// `exec 3>&-`; returns the connections that the statement closed.
+    fn exec_descriptors(&self, simple: &Simple) -> Result<Vec<Socket>, Error> {
+        let unsupported = |redirection: &syntax::Redirection| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_redirection",
+                redirection.span,
+                &[("operator", redirection.redirect.op.as_str())],
+            )
+        };
+        if simple.redirects.is_empty() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                simple.span,
+                &[("reason", "exec without a redirection")],
+            ));
+        }
+        let mut closed = Vec::new();
+        for redirection in &simple.redirects {
+            let Some(number) = redirection.redirect.fd.filter(|number| *number >= 3) else {
+                return Err(unsupported(redirection));
+            };
+            let target = redirection
+                .target
+                .as_ref()
+                .and_then(|target| target.value.literal())
+                .ok_or_else(|| unsupported(redirection))?;
+            match redirection.redirect.op {
+                RedirectOp::DupOut | RedirectOp::DupIn if target == "-" => {
+                    let mut sockets = self.sockets.borrow_mut();
+                    if let Some(position) =
+                        sockets.iter().position(|socket| socket.number == number)
+                    {
+                        closed.push(sockets.remove(position));
+                    }
+                }
+                RedirectOp::ReadWrite => {
+                    let socket =
+                        socket_of(number, &target).ok_or_else(|| unsupported(redirection))?;
+                    let mut sockets = self.sockets.borrow_mut();
+                    sockets.retain(|known| known.number != number);
+                    sockets.push(socket);
+                }
+                _ => return Err(unsupported(redirection)),
+            }
+        }
+        Ok(closed)
+    }
+
+    /// The text that `echo` or `printf` writes: the words joined by spaces and
+    /// a line break, or the formatted text; `-n` and `-e` are understood.
+    fn written_text(&self, simple: &Simple) -> Result<String, Error> {
+        let unsupported = |reason: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                simple.span,
+                &[("reason", reason)],
+            )
+        };
+        let mut texts = Vec::new();
+        for word in &simple.words[1..] {
+            texts.push(
+                word.value
+                    .literal()
+                    .ok_or_else(|| unsupported("a value in the text written to a descriptor"))?,
+            );
+        }
+        if self.word(simple, 0).as_deref() == Some("printf") {
+            let Some((format, rest)) = texts.split_first() else {
+                return Err(unsupported("printf without a format"));
+            };
+            if format.contains('%') || !rest.is_empty() {
+                return Err(unsupported("printf with conversions"));
+            }
+            return Ok(unescape_text(format));
+        }
+        let mut newline = true;
+        let mut escapes = false;
+        let mut start = 0;
+        for text in &texts {
+            let flags = text.strip_prefix('-').filter(|flags| {
+                !flags.is_empty() && flags.chars().all(|flag| matches!(flag, 'n' | 'e' | 'E'))
+            });
+            let Some(flags) = flags else { break };
+            newline &= !flags.contains('n');
+            escapes |= flags.contains('e');
+            start += 1;
+        }
+        let joined = texts[start..].join(" ");
+        let mut text = if escapes {
+            unescape_text(&joined)
+        } else {
+            joined
+        };
+        if newline {
+            text.push('\n');
+        }
+        Ok(text)
+    }
+
+    /// `net.tcp "HOST" PORT send: "TEXT" |> select data`, the exchange of the
+    /// text written to a descriptor and the answer read from it; without an
+    /// answer, `net.tcp "HOST" PORT send: "TEXT" receive: none`.
+    fn socket_exchange(&self, span: Span, socket: &Socket, answer: bool) -> Variants {
+        let mut args = vec![
+            positional(plain_text(&socket.host)),
+            positional(Expr::Int {
+                v: i64::from(socket.port),
+                span: None,
+            }),
+        ];
+        if !socket.sent.is_empty() {
+            args.push(named("send", plain_text(&socket.sent)));
+        }
+        if !answer {
+            args.push(named(
+                "receive",
+                Expr::Ident {
+                    v: "none".to_owned(),
+                    span: None,
+                },
+            ));
+        }
+        let connect = Stage {
+            name: if socket.udp { "net.udp" } else { "net.tcp" }.to_owned(),
+            args,
+            span: Some(span),
+        };
+        self.record(
+            "B33",
+            CorrectionClass::Certain,
+            span,
+            super::tree::print_stage(&connect),
+            "habit",
+        );
+        if !answer {
+            return Variants::one(vec![connect], "map");
+        }
+        let select = Stage {
+            name: "select".to_owned(),
+            args: vec![positional(Expr::Ident {
+                v: "data".to_owned(),
+                span: None,
+            })],
+            span: Some(span),
+        };
+        Variants::one(vec![connect, select], "map")
+    }
+
+    /// `coproc cmd args`: starts the program under the name `COPROC`.
+    fn coproc_start(&self, simple: &Simple) -> Result<Variants, Error> {
+        let unsupported = |reason: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                simple.span,
+                &[("reason", reason)],
+            )
+        };
+        let words = &simple.words[1..];
+        if words.is_empty() {
+            return Err(unsupported("coproc without a command"));
+        }
+        // `coproc NAME { cmd args; }` names the program; `coproc cmd args` is
+        // named COPROC.
+        let (name, words) = match words {
+            [name, open, rest @ ..] if open.value.raw == "{" => {
+                let name = name
+                    .value
+                    .literal()
+                    .filter(|name| {
+                        name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                            && !name.is_empty()
+                    })
+                    .ok_or_else(|| unsupported("a coprocess with a name that is not a word"))?;
+                if rest.is_empty() {
+                    return Err(unsupported("a coprocess group without a command"));
+                }
+                self.group_open.set(true);
+                (name, rest)
+            }
+            _ => ("COPROC".to_owned(), words),
+        };
+        if words.iter().any(|word| word.value.raw == "{") {
+            return Err(unsupported("a group inside a coprocess"));
+        }
+        let started = self.run_program_with(simple, words, None, &RunOptions::default())?;
+        let command = started
+            .primary()
+            .stages
+            .first()
+            .and_then(|stage| stage.args.first())
+            .map(|arg| arg.value.clone())
+            .ok_or_else(|| unsupported("coproc"))?;
+        self.coprocs
+            .borrow_mut()
+            .retain(|(known, _)| *known != name);
+        self.coprocs
+            .borrow_mut()
+            .push((name.clone(), command.clone()));
+        Ok(self.coproc_call(simple, &name, command, Vec::new()))
+    }
+
+    fn coproc_command(&self, name: &str) -> Option<Expr> {
+        self.coprocs
+            .borrow()
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, command)| command.clone())
+    }
+
+    /// `run [...] coproc: "NAME" ...` with the working directory of the run.
+    fn coproc_call(&self, simple: &Simple, name: &str, command: Expr, extra: Vec<Arg>) -> Variants {
+        let mut args = vec![positional(command)];
+        if let Some(directory) = self.cwd.borrow().clone() {
+            args.push(named("cwd", plain_text(&directory)));
+        }
+        args.push(named("coproc", plain_text(name)));
+        args.extend(extra);
+        let stage = Stage {
+            name: "run".to_owned(),
+            args,
+            span: Some(simple.span),
+        };
+        Variants::one(vec![stage], "map")
+    }
+
+    /// Translates a command whose words hold process substitutions:
+    /// `P <(A) >(B)` is `run ["P", "<p1>", "<p2>"] as_file: {p1: ["A"]} as_sink:
+    /// {p2: ["B"]}`. The program runs as a program of `run`, whatever the table
+    /// says about it, because the files stand where it takes its arguments.
+    fn process_substitutions(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        let unsupported = |reason: &str, span: Span| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                span,
+                &[("reason", reason)],
+            )
+        };
+        if input.is_some() {
+            return Err(unsupported(
+                "a process substitution after a pipe",
+                simple.span,
+            ));
+        }
+        if let Some(first) = words.first()
+            && first.value.process_substitution().is_some()
+        {
+            return Err(unsupported(
+                "a process substitution as the program",
+                first.span,
+            ));
+        }
+        let mut main = Vec::with_capacity(words.len());
+        let mut files = Vec::new();
+        let mut sinks = Vec::new();
+        for word in words {
+            let Some((output, body)) = word.value.process_substitution() else {
+                main.push(word.clone());
+                continue;
+            };
+            let command = self.substituted_command(body, word.span)?;
+            let name = format!("p{}", files.len() + sinks.len() + 1);
+            main.push(engine::located(&format!("<{name}>"), word.span));
+            let entry = MapEntry {
+                k: name,
+                v: command,
+                span: None,
+            };
+            if output {
+                sinks.push(entry);
+            } else {
+                files.push(entry);
+            }
+        }
+        let translated = self.run_program_with(simple, &main, None, options)?;
+        let translated = translated.map(|mut piece| {
+            if let Some(first) = piece.stages.first_mut()
+                && first.name == "run"
+            {
+                let mut extra = Vec::new();
+                if !files.is_empty() {
+                    extra.push(named(
+                        "as_file",
+                        Expr::Map {
+                            entries: files.clone(),
+                            span: None,
+                        },
+                    ));
+                }
+                if !sinks.is_empty() {
+                    extra.push(named(
+                        "as_sink",
+                        Expr::Map {
+                            entries: sinks.clone(),
+                            span: None,
+                        },
+                    ));
+                }
+                append_args(first, extra);
+            }
+            piece
+        });
+        self.apply_run_options(translated, options, simple.span)
+    }
+
+    /// The command of a process substitution as the list of a `run`; the body
+    /// is one simple command.
+    fn substituted_command(&self, body: &str, span: Span) -> Result<Expr, Error> {
+        let unsupported = |reason: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                span,
+                &[("reason", reason)],
+            )
+        };
+        let tokens = lex(body).map_err(|_| unsupported("a process substitution"))?;
+        let script = syntax::parse(&tokens).map_err(|_| unsupported("a process substitution"))?;
+        let [item] = script.items.as_slice() else {
+            return Err(unsupported("a process substitution of several commands"));
+        };
+        let [Command::Simple(inner)] = item.first.commands.as_slice() else {
+            return Err(unsupported(
+                "a process substitution that is not one command",
+            ));
+        };
+        if !item.rest.is_empty()
+            || item.first.negated
+            || inner.words.is_empty()
+            || !inner.redirects.is_empty()
+            || !inner.assignments.is_empty()
+            || item.first.commands.len() != 1
+        {
+            return Err(unsupported(
+                "a process substitution with a pipe, a list or a redirection; run it as a program of its own",
+            ));
+        }
+        let words: Vec<Located<Word>> = inner
+            .words
+            .iter()
+            .map(|word| Located {
+                value: word.value.clone(),
+                span,
+            })
+            .collect();
+        let simple = Simple {
+            assignments: Vec::new(),
+            words: words.clone(),
+            redirects: Vec::new(),
+            span,
+        };
+        let variants = self.run_program_with(&simple, &words, None, &RunOptions::default())?;
+        variants
+            .primary()
+            .stages
+            .first()
+            .and_then(|stage| stage.args.first())
+            .map(|arg| arg.value.clone())
+            .ok_or_else(|| unsupported("a process substitution"))
     }
 
     /// A command of the table that cannot be translated with the flags it was
@@ -1881,7 +2499,9 @@ impl<'a> Session<'a> {
             && options.env.is_empty()
             && !options.background
             && !options.merge_stderr
-            && !options.quiet;
+            && !options.quiet
+            && options.stderr_file.is_none()
+            && options.descriptors.is_empty();
         let accepts_timeout = last_stage.is_some_and(|stage| {
             self.table
                 .params
@@ -1974,6 +2594,39 @@ impl<'a> Session<'a> {
                 "merge_stderr",
                 Expr::Bool {
                     v: true,
+                    span: None,
+                },
+            ));
+        }
+        if let Some((target, mode)) = &options.stderr_file
+            && let Ok(path) = self.convert(target, Conversion::Path)
+        {
+            args.push(named("stderr", path));
+            args.push(named(
+                "mode",
+                Expr::Ident {
+                    v: (*mode).to_owned(),
+                    span: None,
+                },
+            ));
+        }
+        if !options.descriptors.is_empty() {
+            let entries = options
+                .descriptors
+                .iter()
+                .map(|(number, operator, path)| MapEntry {
+                    k: number.to_string(),
+                    v: Expr::Text {
+                        v: format!("{operator}{path}"),
+                        span: None,
+                    },
+                    span: None,
+                })
+                .collect();
+            args.push(named(
+                "fds",
+                Expr::Map {
+                    entries,
                     span: None,
                 },
             ));
@@ -2942,6 +3595,267 @@ pub(crate) fn join_path(directory: &str, relative: &str) -> String {
     }
 }
 
+/// The descriptor that a redirection of `>&` or `<&` names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Descriptor {
+    /// A number, `3`.
+    Number(u32),
+    /// An end of a coprocess, `"${COPROC[1]}"`: the name and `0` (reads
+    /// its output) or `1` (writes its input).
+    Coproc(String, u32),
+}
+
+fn descriptor_target(word: &Word) -> Option<Descriptor> {
+    if let Some(text) = word.literal() {
+        return text.parse::<u32>().ok().map(Descriptor::Number);
+    }
+    let parts: Vec<&WordPart> = word
+        .parts
+        .iter()
+        .filter(|part| !matches!(part, WordPart::Literal { text, .. } if text.is_empty()))
+        .collect();
+    let [WordPart::Variable { name, .. }] = parts.as_slice() else {
+        return None;
+    };
+    let (base, index) = name.strip_suffix(']')?.split_once('[')?;
+    let index = index.parse::<u32>().ok().filter(|index| *index <= 1)?;
+    Some(Descriptor::Coproc(base.to_owned(), index))
+}
+
+/// The connection that `/dev/tcp/HOST/PORT` or `/dev/udp/HOST/PORT` names.
+fn socket_of(number: u32, target: &str) -> Option<Socket> {
+    let (udp, rest) = if let Some(rest) = target.strip_prefix("/dev/tcp/") {
+        (false, rest)
+    } else {
+        (true, target.strip_prefix("/dev/udp/")?)
+    };
+    let (host, port) = rest.split_once('/')?;
+    if host.is_empty() {
+        return None;
+    }
+    Some(Socket {
+        number,
+        udp,
+        host: host.to_owned(),
+        port: port.parse().ok()?,
+        sent: String::new(),
+    })
+}
+
+/// The escapes `\n`, `\r`, `\t` and `\\` of `echo -e` and `printf`.
+fn unescape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some('t') => out.push('\t'),
+            Some('\\') => out.push('\\'),
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+fn plain_text(text: &str) -> Expr {
+    Expr::Text {
+        v: text.to_owned(),
+        span: None,
+    }
+}
+
+/// Kind of the piece of a program that was started with `run`.
+const EXEC_KIND: &str = "exec";
+/// Kind of the pieces that produce lines of text.
+const LINE_KIND: &str = "line";
+/// Kind of the pieces that produce the text of a file.
+const CONTENT_KIND: &str = "content";
+
+/// The `run` at the start of a piece reads the standard input from the
+/// records or the program before it.
+fn read_stdin(mut piece: Piece) -> Piece {
+    if let Some(stage) = piece.stages.first_mut().filter(|stage| stage.name == "run") {
+        append_args(
+            stage,
+            vec![named(
+                "input",
+                Expr::Ident {
+                    v: "stdin".to_owned(),
+                    span: None,
+                },
+            )],
+        );
+    }
+    piece
+}
+
+/// A piece after a program: a program reads the standard input, a command
+/// of Nurt reads the lines of the output.
+fn read_lines(mut piece: Piece) -> Piece {
+    if piece
+        .stages
+        .first()
+        .is_some_and(|stage| stage.name == "run")
+    {
+        return read_stdin(piece);
+    }
+    piece.stages.insert(
+        0,
+        Stage {
+            name: "lines".to_owned(),
+            args: Vec::new(),
+            span: None,
+        },
+    );
+    piece
+}
+
+/// The words of the program that a `run` stage starts, when its command is a
+/// list of texts.
+fn program_words(stage: &Stage) -> Option<Vec<String>> {
+    let command = stage.args.first().filter(|arg| arg.name.is_none())?;
+    let Expr::List { items, .. } = &command.value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Expr::Text { v, .. } => Some(v.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The word as the line form of `run` writes it: bare when it holds only
+/// characters that need no quote, otherwise in `'…'` or `"…"`; `None` for a
+/// word that has no such form.
+fn line_word(word: &str) -> Option<String> {
+    let plain = !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_./:=+,@%^-".contains(c));
+    if plain {
+        return Some(word.to_owned());
+    }
+    if !word.contains('\'') {
+        return Some(format!("'{word}'"));
+    }
+    if !word.chars().any(|c| matches!(c, '"' | '\\' | '$' | '`')) {
+        return Some(format!("\"{word}\""));
+    }
+    None
+}
+
+/// A pipe of programs written as a chain, `run [A] |> run [B] input: stdin`,
+/// is one stage: `run line: "A | B"` when every word has a form in the line
+/// and that is the shorter text, otherwise `run [[A], [B]]`. Both bind to the
+/// same pipe; a chain whose programs have options of their own (`merge_stderr`,
+/// another `cwd`, an `env`) stays a chain, because the list form gives every
+/// program the options of the call.
+fn fold_programs(mut piece: Piece) -> Piece {
+    if piece.stages.len() < 2 || piece.stages.iter().any(|stage| stage.name != "run") {
+        return piece;
+    }
+    let mut programs = Vec::with_capacity(piece.stages.len());
+    for stage in &piece.stages {
+        match program_words(stage) {
+            Some(words) if !words.is_empty() => programs.push(words),
+            _ => return piece,
+        }
+    }
+    let first_cwd = piece.stages[0]
+        .args
+        .iter()
+        .find(|arg| arg.name.as_deref() == Some("cwd"))
+        .map(|arg| arg.value.clone());
+    let mut shared: Vec<Arg> = Vec::new();
+    for (position, stage) in piece.stages.iter().enumerate() {
+        for arg in stage.args.iter().skip(1) {
+            let Some(name) = arg.name.as_deref() else {
+                return piece;
+            };
+            match name {
+                "input" if position > 0 => {}
+                "cwd" if position > 0 => {
+                    if first_cwd.as_ref() != Some(&arg.value) {
+                        return piece;
+                    }
+                }
+                "cwd" | "timeout" | "stdin_file" | "stdin" if position == 0 => {
+                    shared.push(arg.clone());
+                }
+                "stdout" | "stderr" | "mode" | "tee" | "pipefail" | "show" | "head" | "tail" => {
+                    if shared
+                        .iter()
+                        .any(|known| known.name.as_deref() == Some(name))
+                    {
+                        return piece;
+                    }
+                    shared.push(arg.clone());
+                }
+                _ => return piece,
+            }
+        }
+    }
+    let lists = Expr::List {
+        items: programs
+            .iter()
+            .map(|words| Expr::List {
+                items: words.iter().map(|word| plain_text(word)).collect(),
+                span: None,
+            })
+            .collect(),
+        span: None,
+    };
+    let span = piece.stages[0].span;
+    let listed = Stage {
+        name: "run".to_owned(),
+        args: std::iter::once(positional(lists))
+            .chain(shared.iter().cloned())
+            .collect(),
+        span,
+    };
+    let line = programs
+        .iter()
+        .map(|words| {
+            words
+                .iter()
+                .map(|word| line_word(word))
+                .collect::<Option<Vec<_>>>()
+                .map(|words| words.join(" "))
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(|programs| programs.join(" | "));
+    let best = match line {
+        Some(text) => {
+            let written = Stage {
+                name: "run".to_owned(),
+                args: std::iter::once(named("line", plain_text(&text)))
+                    .chain(shared.iter().cloned())
+                    .collect(),
+                span,
+            };
+            if super::tree::print_stage(&written).len() < super::tree::print_stage(&listed).len() {
+                written
+            } else {
+                listed
+            }
+        }
+        None => listed,
+    };
+    piece.stages = vec![best];
+    piece
+}
+
 pub(crate) fn pipeline(stages: &[Stage]) -> Pipeline {
     let mut stages = stages.to_vec();
     let head = if stages.is_empty() {
@@ -3061,6 +3975,48 @@ mod tests {
         }
     }
 
+    fn piece(name: &str) -> Piece {
+        Piece {
+            stages: vec![Stage {
+                name: name.to_owned(),
+                args: vec![positional(text("x"))],
+                span: None,
+            }],
+            kind: EXEC_KIND.to_owned(),
+            why: None,
+        }
+    }
+
+    #[test]
+    fn a_program_after_a_program_reads_standard_input() {
+        let read = read_lines(piece("run"));
+        assert_eq!(read.stages.len(), 1);
+        assert!(
+            read.stages[0]
+                .args
+                .iter()
+                .any(|arg| arg.name.as_deref() == Some("input"))
+        );
+    }
+
+    #[test]
+    fn a_command_of_nurt_after_a_program_reads_its_lines() {
+        let read = read_lines(piece("filter"));
+        let names: Vec<&str> = read
+            .stages
+            .iter()
+            .map(|stage| stage.name.as_str())
+            .collect();
+        assert_eq!(names, ["lines", "filter"]);
+    }
+
+    #[test]
+    fn a_command_of_nurt_after_lines_is_left_as_it_is() {
+        let read = read_stdin(piece("filter"));
+        assert_eq!(read.stages.len(), 1);
+        assert_eq!(read.stages[0].args.len(), 1);
+    }
+
     #[test]
     fn named_arguments_are_not_duplicated() {
         let mut stage = Stage {
@@ -3079,6 +4035,111 @@ mod tests {
         let names: Vec<Option<&str>> = stage.args.iter().map(|arg| arg.name.as_deref()).collect();
         assert_eq!(names, [Some("cwd"), Some("env"), None]);
         assert_eq!(stage.args[0].value, text("/a"));
+    }
+
+    fn program(words: &[&str], later: bool) -> Stage {
+        let mut args = vec![positional(Expr::List {
+            items: words.iter().map(|word| text(word)).collect(),
+            span: None,
+        })];
+        if later {
+            args.push(named(
+                "input",
+                Expr::Ident {
+                    v: "stdin".to_owned(),
+                    span: None,
+                },
+            ));
+        }
+        Stage {
+            name: "run".to_owned(),
+            args,
+            span: None,
+        }
+    }
+
+    fn chain(programs: &[&[&str]]) -> Piece {
+        Piece {
+            stages: programs
+                .iter()
+                .enumerate()
+                .map(|(index, words)| program(words, index > 0))
+                .collect(),
+            kind: EXEC_KIND.to_owned(),
+            why: None,
+        }
+    }
+
+    fn written(piece: &Piece) -> String {
+        super::super::tree::print_stage(&piece.stages[0])
+    }
+
+    #[test]
+    fn a_chain_of_plain_programs_is_one_line() {
+        let folded = fold_programs(chain(&[&["tar", "-cf", "-", "src"], &["gzip", "-9"]]));
+        assert_eq!(folded.stages.len(), 1);
+        assert_eq!(written(&folded), "run line: \"tar -cf - src | gzip -9\"");
+    }
+
+    #[test]
+    fn a_word_that_needs_a_quote_is_quoted_in_the_line() {
+        let folded = fold_programs(chain(&[&["grep", "a b"], &["wc", "-l"]]));
+        assert_eq!(written(&folded), "run line: \"grep 'a b' | wc -l\"");
+    }
+
+    #[test]
+    fn a_word_without_a_form_in_the_line_makes_the_list() {
+        let folded = fold_programs(chain(&[&["echo", "it's \"x\""], &["cat"]]));
+        assert_eq!(folded.stages.len(), 1);
+        assert!(
+            written(&folded).starts_with("run [["),
+            "{}",
+            written(&folded)
+        );
+    }
+
+    #[test]
+    fn a_chain_with_options_of_its_own_stays_a_chain() {
+        let mut piece = chain(&[&["a"], &["b"]]);
+        piece.stages[0].args.push(named(
+            "merge_stderr",
+            Expr::Bool {
+                v: true,
+                span: None,
+            },
+        ));
+        assert_eq!(fold_programs(piece).stages.len(), 2);
+        let mut elsewhere = chain(&[&["a"], &["b"]]);
+        elsewhere.stages[1].args.push(named("cwd", text("/other")));
+        assert_eq!(fold_programs(elsewhere).stages.len(), 2);
+    }
+
+    #[test]
+    fn the_options_of_the_whole_pipe_stay_on_the_folded_stage() {
+        let mut piece = chain(&[&["a", "x"], &["b", "y"]]);
+        piece.stages[0].args.push(named("cwd", text("/srv")));
+        piece.stages[1]
+            .args
+            .push(named("stdout", text("/srv/out.txt")));
+        let folded = fold_programs(piece);
+        assert_eq!(folded.stages.len(), 1);
+        let names: Vec<Option<&str>> = folded.stages[0]
+            .args
+            .iter()
+            .map(|arg| arg.name.as_deref())
+            .collect();
+        assert_eq!(names, [Some("line"), Some("cwd"), Some("stdout")]);
+    }
+
+    #[test]
+    fn a_stage_that_is_not_a_program_is_not_folded() {
+        let mut piece = chain(&[&["a"], &["b"]]);
+        piece.stages.push(Stage {
+            name: "count".to_owned(),
+            args: Vec::new(),
+            span: None,
+        });
+        assert_eq!(fold_programs(piece).stages.len(), 3);
     }
 
     #[test]
