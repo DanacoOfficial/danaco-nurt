@@ -13,7 +13,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false'
+program = 'list "/home/user/app"'
 
 [[case]]
 id = "correction/powershell/p01-gci"
@@ -25,7 +25,7 @@ method = "correct"
 program = "gci /home/user/app"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false'
+program = 'list "/home/user/app"'
 
 [[case]]
 id = "correction/powershell/p01-lower-case-cmdlet"
@@ -37,7 +37,7 @@ method = "correct"
 program = "get-childitem -path /home/user/app"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false'
+program = 'list "/home/user/app"'
 
 [[case]]
 id = "correction/powershell/p02-recurse-filter-file"
@@ -49,7 +49,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*.go" type: file hidden: false'
+program = 'find "/home/user/app" glob: "**/*.go" type: file'
 
 [[case]]
 id = "correction/powershell/p02-recurse-directory"
@@ -61,7 +61,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -Directory -Filter "test*"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/test*" type: directory hidden: false'
+program = 'find "/home/user/app" glob: "**/test*" type: directory'
 
 [[case]]
 id = "correction/powershell/p02-depth"
@@ -73,7 +73,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*.json" -Depth 2'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*.json" type: file depth: 2 hidden: false'
+program = 'find "/home/user/app" glob: "**/*.json" type: file depth: 2'
 
 [[case]]
 id = "correction/powershell/p02-force"
@@ -97,7 +97,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*.md" -Name'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*.md" type: file hidden: false |> select name'
+program = 'find "/home/user/app" glob: "**/*.md" type: file |> select name'
 
 [[case]]
 id = "correction/powershell/p03-get-content"
@@ -519,7 +519,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*.log" | Where-Object { $_.Length -gt 1MB }'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*.log" type: file hidden: false |> filter size > 1mb'
+program = 'find "/home/user/app" glob: "**/*.log" type: file |> filter size > 1mb'
 
 [[case]]
 id = "correction/powershell/p15-where-name-and"
@@ -531,7 +531,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*.log" | Where-Object { $_.Length -gt 1KB -and $_.Name -ne "keep.log" }'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*.log" type: file hidden: false |> filter size > 1kb and name != "keep.log"'
+program = 'find "/home/user/app" glob: "**/*.log" type: file |> filter size > 1kb and name != "keep.log"'
 
 [[case]]
 id = "correction/powershell/p15-question-mark"
@@ -543,7 +543,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*" | ? { $_.Name -eq "main.go" }'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*" type: file hidden: false |> filter name == "main.go"'
+program = 'find "/home/user/app" glob: "**/*" type: file |> filter name == "main.go"'
 
 [[case]]
 id = "correction/powershell/p15-script-block"
@@ -567,7 +567,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Select-Object -First 5"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> first 5'
+program = 'list "/home/user/app" |> first 5'
 
 [[case]]
 id = "correction/powershell/p16-select-last"
@@ -579,7 +579,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Select-Object -Last 3"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> last 3'
+program = 'list "/home/user/app" |> last 3'
 
 [[case]]
 id = "correction/powershell/p16-select-skip"
@@ -591,7 +591,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Select-Object -Skip 2"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> skip 2'
+program = 'list "/home/user/app" |> skip 2'
 
 [[case]]
 id = "correction/powershell/p16-select-property"
@@ -603,7 +603,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Select-Object -Property Name,Length"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> select name size'
+program = 'list "/home/user/app" |> select name size'
 
 [[case]]
 id = "correction/powershell/p16-select-unique"
@@ -615,7 +615,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Select-Object -Unique"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> distinct'
+program = 'list "/home/user/app" |> distinct'
 
 [[case]]
 id = "correction/powershell/p17-sort-descending"
@@ -627,7 +627,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Sort-Object -Property Length -Descending"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> sort size order: desc'
+program = 'list "/home/user/app" |> sort size order: desc'
 
 [[case]]
 id = "correction/powershell/p17-sort-positional"
@@ -639,7 +639,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Sort-Object Name"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> sort name'
+program = 'list "/home/user/app" |> sort name'
 
 [[case]]
 id = "correction/powershell/p17-pipeline-of-four"
@@ -651,7 +651,7 @@ method = "correct"
 program = 'Get-ChildItem -Path /home/user/app -Recurse -File -Filter "*.go" | Where-Object { $_.Length -gt 1MB } | Sort-Object Length -Descending | Select-Object -First 5'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "**/*.go" type: file hidden: false |> filter size > 1mb |> sort size order: desc |> first 5'
+program = 'find "/home/user/app" glob: "**/*.go" type: file |> filter size > 1mb |> sort size order: desc |> first 5'
 
 [[case]]
 id = "correction/powershell/p18-group-object"
@@ -663,7 +663,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Group-Object -Property Extension"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> group by: extension'
+program = 'list "/home/user/app" |> group by: extension'
 
 [[case]]
 id = "correction/powershell/p18-measure-count"
@@ -675,7 +675,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Measure-Object"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> count'
+program = 'list "/home/user/app" |> count'
 
 [[case]]
 id = "correction/powershell/p18-measure-sum"
@@ -687,7 +687,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Measure-Object -Property Length -Sum"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> summarize size'
+program = 'list "/home/user/app" |> summarize size'
 
 [[case]]
 id = "correction/powershell/p19-foreach-property"
@@ -699,7 +699,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | ForEach-Object { $_.Name }"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> select name'
+program = 'list "/home/user/app" |> select name'
 
 [[case]]
 id = "correction/powershell/p19-foreach-loop"
@@ -987,7 +987,7 @@ method = "correct"
 program = "Get-ChildItem -Path /home/user/app | Get-Member"
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false |> describe'
+program = 'list "/home/user/app" |> describe'
 
 [[case]]
 id = "correction/powershell/p29-expand-archive"
@@ -1074,7 +1074,7 @@ $files | Measure-Object"""
 
 [case.expect]
 program = """
-let files = find "/home/user/app" glob: "**/*.md" type: file hidden: false
+let files = find "/home/user/app" glob: "**/*.md" type: file
 @files |> count"""
 
 [[case]]

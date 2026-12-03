@@ -1,0 +1,200 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           catalog/remote.toml
+# Responsibility:   Configuration or catalog data of catalog/remote.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-catalog/1"
+group = "remote"
+summary = "Programs run on another host through ssh or WinRM, with the records of the remote engine as the result."
+
+[[command]]
+name = "remote.run"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "Run a program of the language on another host and return its records."
+reversibility_note = "The remote engine journals its own changes: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing."
+external = { kind = "system_program", programs = ["ssh"], note = "Through ssh the program runs `nurt serve` on the remote host; WinRM over HTTPS needs no program." }
+
+[[command.param]]
+name = "host"
+type = "text"
+position = 1
+required = true
+summary = "Name or address of the host."
+
+[[command.param]]
+name = "program"
+type = "text"
+position = 2
+required = true
+summary = "Program of the language that the remote engine runs, as text."
+
+[[command.param]]
+name = "dry"
+type = "bool"
+default = "false"
+summary = "Let the remote engine preview the program instead of running it."
+
+[[command.param]]
+name = "via"
+type = "enum(ssh|winrm)"
+default = "ssh"
+values = ["ssh", "winrm"]
+summary = "Transport: the ssh program of the system, or WinRM over HTTPS."
+
+[[command.param]]
+name = "user"
+type = "text"
+summary = "Account on the host; NURT_REMOTE_USER when omitted; for ssh the account of the login when both are omitted."
+
+[[command.param]]
+name = "password"
+type = "text"
+secret = true
+summary = "Password for WinRM; masked in the journal and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key."
+
+[[command.param]]
+name = "domain"
+type = "text"
+summary = "Domain of the account for WinRM; empty for a local account."
+
+[[command.param]]
+name = "auth"
+type = "enum(ntlm|basic)"
+default = "ntlm"
+values = ["ntlm", "basic"]
+summary = "Authentication of WinRM: NTLM, or Basic when the service allows it."
+
+[[command.param]]
+name = "port"
+type = "int"
+summary = "Port; 22 for ssh and 5986 for WinRM when omitted."
+
+[[command.param]]
+name = "identity"
+type = "text"
+summary = "File of the private key for ssh; the keys of the agent and of the user when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the certificate of the WinRM service."
+
+[[command.param]]
+name = "accept_new_host"
+type = "bool"
+default = "false"
+summary = "Take the key of an unknown ssh host into known_hosts at the first connection."
+
+[[command.param]]
+name = "nurt"
+type = "text"
+default = "\"nurt\""
+summary = "Program of the engine on the remote host."
+
+[[command.param]]
+name = "wait"
+type = "duration"
+default = "2m"
+waits = true
+summary = "Time to wait for the remote program."
+
+[[command]]
+name = "remote.exec"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "Run a command line on another host and return its output and exit code."
+reversibility_note = "Irreversible: Nurt does not know what the command changes on the remote host."
+external = { kind = "system_program", programs = ["ssh"], note = "Through ssh the command line is run by the shell of the remote login; through WinRM by cmd.exe." }
+
+[[command.param]]
+name = "host"
+type = "text"
+position = 1
+required = true
+summary = "Name or address of the host."
+
+[[command.param]]
+name = "command"
+type = "text"
+position = 2
+required = true
+summary = "Command line for the shell of the remote host."
+
+[[command.param]]
+name = "via"
+type = "enum(ssh|winrm)"
+default = "ssh"
+values = ["ssh", "winrm"]
+summary = "Transport: the ssh program of the system, or WinRM over HTTPS."
+
+[[command.param]]
+name = "user"
+type = "text"
+summary = "Account on the host; NURT_REMOTE_USER when omitted; for ssh the account of the login when both are omitted."
+
+[[command.param]]
+name = "password"
+type = "text"
+secret = true
+summary = "Password for WinRM; masked in the journal and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key."
+
+[[command.param]]
+name = "domain"
+type = "text"
+summary = "Domain of the account for WinRM; empty for a local account."
+
+[[command.param]]
+name = "auth"
+type = "enum(ntlm|basic)"
+default = "ntlm"
+values = ["ntlm", "basic"]
+summary = "Authentication of WinRM: NTLM, or Basic when the service allows it."
+
+[[command.param]]
+name = "port"
+type = "int"
+summary = "Port; 22 for ssh and 5986 for WinRM when omitted."
+
+[[command.param]]
+name = "identity"
+type = "text"
+summary = "File of the private key for ssh; the keys of the agent and of the user when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the certificate of the WinRM service."
+
+[[command.param]]
+name = "accept_new_host"
+type = "bool"
+default = "false"
+summary = "Take the key of an unknown ssh host into known_hosts at the first connection."
+
+[[command.param]]
+name = "wait"
+type = "duration"
+default = "2m"
+waits = true
+summary = "Time to wait for the command."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
