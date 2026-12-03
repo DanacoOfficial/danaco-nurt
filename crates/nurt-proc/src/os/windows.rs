@@ -23,7 +23,7 @@
 //! process is being suspended, which a thread-by-thread snapshot cannot do.
 
 use std::ffi::{OsStr, c_void};
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -42,13 +42,14 @@ use windows_sys::Win32::Foundation::{
     SetHandleInformation, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::System::Console::{
-    CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList, HPCON,
+    CTRL_BREAK_EVENT, CTRL_C_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList, HPCON,
+    SetConsoleCtrlHandler,
 };
 use windows_sys::Win32::System::IO::{
     CreateIoCompletionPort, GetQueuedCompletionStatus, OVERLAPPED,
 };
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
     JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_JOB_MEMORY,
     JOB_OBJECT_LIMIT_JOB_TIME, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     JOBOBJECT_ASSOCIATE_COMPLETION_PORT, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
@@ -62,11 +63,12 @@ use windows_sys::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, CREATE_NEW_PROCESS_GROUP,
     CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
     DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess,
-    GetProcessTimes, IDLE_PRIORITY_CLASS, INFINITE, InitializeProcThreadAttributeList,
-    NORMAL_PRIORITY_CLASS, OpenProcess, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-    PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_SYNCHRONIZE,
-    PROCESS_TERMINATE, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess,
+    GetProcessTimes, HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, INFINITE,
+    InitializeProcThreadAttributeList, NORMAL_PRIORITY_CLASS, OpenProcess,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_CREATION_FLAGS,
+    PROCESS_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
+    PROCESS_SUSPEND_RESUME, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, ResumeThread,
+    STARTF_USESTDHANDLES, STARTUPINFOEXW, SetPriorityClass, TerminateProcess,
     UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
@@ -74,7 +76,11 @@ use super::{
     Exit, Finished, Streams, ended_by_supervisor, io_error, process_denied, process_gone,
     process_replaced, same_start, spawn_error, unsupported_signal,
 };
-use crate::iface::{Priority, ResourceUsage, SpawnRequest, StdinSource, TerminalUse};
+use crate::iface::{
+    DescriptorAccess, ExtraDescriptor, IoPriority, Priority, ProcessLimits, ResourceUsage,
+    SpawnRequest, StdinSource, TerminalUse,
+};
+use crate::signals::{Delivery, SignalSpec};
 use crate::terminal::windows::{Console, PseudoConsole};
 use crate::terminal::{self, TerminalSize};
 
@@ -101,10 +107,21 @@ const ERROR_INVALID_PARAMETER_CODE: i32 = 87;
 const ERROR_ACCESS_DENIED_CODE: i32 = 5;
 /// Initial capacity of the process list of a job; doubled while too small.
 const PROCESS_LIST_CAPACITY: usize = 64;
+/// Flag of a descriptor of the C run time: the descriptor is open.
+const CRT_OPEN: u8 = 0x01;
+/// Flag of a descriptor of the C run time: every write goes to the end.
+const CRT_APPEND: u8 = 0x20;
+/// Highest number of a descriptor given to a program; the C run time table
+/// of the start information holds a byte and a handle for every number.
+const MAX_DESCRIPTOR: u32 = 255;
 /// Niceness from which [`Priority::Nice`] maps to the idle class.
-const IDLE_NICENESS: u8 = 15;
+const IDLE_NICENESS: i8 = 15;
 /// Niceness from which [`Priority::Nice`] maps to the below normal class.
-const BELOW_NORMAL_NICENESS: u8 = 1;
+const BELOW_NORMAL_NICENESS: i8 = 1;
+/// Niceness up to which [`Priority::Nice`] maps to the high class.
+const HIGH_NICENESS: i8 = -15;
+/// Niceness up to which [`Priority::Nice`] maps to the above normal class.
+const ABOVE_NORMAL_NICENESS: i8 = -1;
 
 /// Program in a job object.
 pub(crate) struct Tree {
@@ -138,6 +155,7 @@ impl Tree {
             return Self::spawn_on_console(request, job, port);
         }
         let input = ChildInput::open(&request.stdin).map_err(fail)?;
+        let extra = open_extra(&request.descriptors).map_err(fail)?;
         let (stdout_read, stdout_write) = pipe().map_err(fail)?;
         let (stderr_read, stderr_write) = if request.merge_stderr {
             (None, None)
@@ -160,9 +178,12 @@ impl Tree {
             &environment,
             &cwd,
             handles,
+            &extra,
             priority_class(request.limits.priority),
         )
         .map_err(fail)?;
+        // The program holds its own copies of the files now.
+        drop(extra);
         let process = enter_job(&job, info).map_err(fail)?;
         // The program must be the only writer of its output pipes for the
         // end of output to be seen.
@@ -297,6 +318,55 @@ impl Tree {
         }
     }
 
+    /// Sends the signal `spec` in the form Windows has for it: the console
+    /// events `CTRL_C_EVENT` and `CTRL_BREAK_EVENT` to the process group of the
+    /// main process, the end of the job, or the suspension or continuation of
+    /// every process of the job. The number 0 only checks that the tree runs.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED` for a signal without an equivalent and for a
+    /// console event when the tree has a console of its own, and with `E_IO`
+    /// when the system refuses the request.
+    pub(crate) fn send_spec(&self, spec: SignalSpec) -> Result<()> {
+        if spec.is_probe() {
+            return Ok(());
+        }
+        let delivery = spec.delivery().ok_or_else(|| spec.no_equivalent())?;
+        match delivery {
+            Delivery::Terminate => self.kill(),
+            Delivery::Suspend => self.suspend(),
+            Delivery::Resume => self.resume(),
+            Delivery::CtrlC | Delivery::CtrlBreak => {
+                if !self.shares_console() {
+                    return Err(Error::new(
+                        ErrorCode::Unsupported,
+                        format!(
+                            "the signal {} is a console event and the program has a console of its own",
+                            spec.name()
+                        ),
+                    )
+                    .with_fix("jobs |> stop"));
+                }
+                let event = if delivery == Delivery::CtrlC {
+                    CTRL_C_EVENT
+                } else {
+                    CTRL_BREAK_EVENT
+                };
+                // SAFETY: plain call; the group identifier is the identifier
+                // of the main process, created with `CREATE_NEW_PROCESS_GROUP`.
+                if unsafe { GenerateConsoleCtrlEvent(event, self.pid) } != 0 {
+                    Ok(())
+                } else {
+                    Err(io_error(
+                        "send the console event",
+                        &io::Error::last_os_error(),
+                    ))
+                }
+            }
+        }
+    }
+
     /// Ends every process of the job.
     ///
     /// The tree records that the supervisor ended it only when the main
@@ -344,6 +414,32 @@ impl Tree {
             // SAFETY: `NtResumeProcess` receives an open handle with
             // `PROCESS_SUSPEND_RESUME` access.
             with_process(&self.job, pid, |handle| unsafe { NtResumeProcess(handle) })?;
+        }
+        Ok(())
+    }
+
+    /// Changes the priority class of every process of the job; `Priority`
+    /// maps to the nearest class. The input and output priority has no
+    /// equivalent of a process on Windows.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_OS_ONLY` for an input and output priority and with `E_IO`
+    /// when the system refuses the class.
+    pub(crate) fn set_priority(
+        &self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        if io_priority.is_some() {
+            return Err(io_priority_unavailable());
+        }
+        let Some(priority) = priority else {
+            return Ok(());
+        };
+        let class = priority_class(priority);
+        for pid in self.process_ids()? {
+            set_class_in_job(&self.job, pid, class)?;
         }
         Ok(())
     }
@@ -745,7 +841,7 @@ impl ChildInput {
                 child: inheritable(File::open(path)?.into())?,
                 writer: None,
             }),
-            StdinSource::Bytes(_) => {
+            StdinSource::Bytes(_) | StdinSource::Feed(_) => {
                 let (read, write) = pipe_raw()?;
                 Ok(Self {
                     child: inheritable(read)?,
@@ -817,20 +913,92 @@ fn new_job(info: &JOBOBJECT_EXTENDED_LIMIT_INFORMATION) -> io::Result<OwnedHandl
     Ok(job)
 }
 
-fn create_job(request: &SpawnRequest) -> io::Result<OwnedHandle> {
+/// Limits of the job object of a program: the memory, the processor time and
+/// the number of processes of `limits`; the job ends its processes when its
+/// last handle closes.
+fn job_limits(limits: &ProcessLimits) -> JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
     let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     info.BasicLimitInformation.LimitFlags =
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
-    if let Some(bytes) = request.limits.max_memory {
+    if let Some(bytes) = limits.max_memory {
         info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_MEMORY;
         info.JobMemoryLimit = usize::try_from(bytes).unwrap_or(usize::MAX);
     }
-    if let Some(cpu) = request.limits.max_cpu {
+    if let Some(cpu) = limits.max_cpu {
         info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_TIME;
         let units = cpu.as_nanos() / u128::from(TIME_UNIT_NANOS);
         info.BasicLimitInformation.PerJobUserTimeLimit = i64::try_from(units).unwrap_or(i64::MAX);
     }
-    new_job(&info)
+    if let Some(count) = limits.rlimits.max_processes {
+        info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+        info.BasicLimitInformation.ActiveProcessLimit = u32::try_from(count).unwrap_or(u32::MAX);
+    }
+    info
+}
+
+fn create_job(request: &SpawnRequest) -> io::Result<OwnedHandle> {
+    new_job(&job_limits(&request.limits))
+}
+
+/// Runs the program of `exec` with the console of this process and waits for
+/// it. A program with a limit of memory, processor time or processes starts
+/// suspended, joins a job object with those limits as `run` does, and is
+/// resumed; the job ends the program if this process ends first. This process
+/// ignores Ctrl-C while it waits, so that only the program receives it.
+///
+/// # Errors
+///
+/// `E_SPAWN` when the program cannot be started or cannot join the job.
+pub(crate) fn run_replacement(
+    mut command: std::process::Command,
+    program: &std::path::Path,
+    limits: &ProcessLimits,
+) -> Result<i32> {
+    use std::os::windows::process::CommandExt;
+
+    let class = priority_class(limits.priority);
+    let limited = limits.max_memory.is_some()
+        || limits.max_cpu.is_some()
+        || limits.rlimits.max_processes.is_some();
+    // SAFETY: a null routine with `TRUE` makes this process ignore Ctrl-C.
+    unsafe { SetConsoleCtrlHandler(None, 1) };
+    if !limited {
+        let status = command
+            .creation_flags(class)
+            .status()
+            .map_err(|error| spawn_error(program, &error))?;
+        return Ok(status.code().unwrap_or(1));
+    }
+    let mut child = command
+        .creation_flags(class | CREATE_SUSPENDED)
+        .spawn()
+        .map_err(|error| spawn_error(program, &error))?;
+    let handle: HANDLE = child.as_raw_handle();
+    let fail = |error: io::Error| {
+        // SAFETY: the process handle stays open while `child` lives.
+        unsafe { TerminateProcess(handle, TERMINATED_EXIT_CODE) };
+        Error::new(
+            ErrorCode::Spawn,
+            format!(
+                "cannot place `{}` in a job object: {error}",
+                program.display()
+            ),
+        )
+    };
+    let job = new_job(&job_limits(limits)).map_err(fail)?;
+    // SAFETY: both handles are open; the program has not run yet.
+    if unsafe { AssignProcessToJobObject(raw(&job), handle) } == 0 {
+        return Err(fail(io::Error::last_os_error()));
+    }
+    // SAFETY: the process handle has full access; resuming the process
+    // releases the main thread created suspended.
+    let status = unsafe { NtResumeProcess(handle) };
+    if status < 0 {
+        return Err(fail(io::Error::other(format!("status {status:#x}"))));
+    }
+    let status = child.wait().map_err(|error| spawn_error(program, &error))?;
+    drop(job);
+    Ok(status.code().unwrap_or(1))
 }
 
 fn associate_port(job: &OwnedHandle) -> io::Result<OwnedHandle> {
@@ -932,12 +1100,15 @@ fn create_suspended(
     environment: &[u16],
     cwd: &[u16],
     handles: StdHandles,
+    extra: &[ExtraHandle],
     priority: PROCESS_CREATION_FLAGS,
 ) -> io::Result<PROCESS_INFORMATION> {
     let mut inherited = vec![handles.input, handles.output];
     if handles.error != handles.output {
         inherited.push(handles.error);
     }
+    inherited.extend(extra.iter().map(|file| raw(&file.handle)));
+    let mut table = runtime_table(extra)?;
     let mut attributes = AttributeList::with_handles(&inherited)?;
     // SAFETY: `STARTUPINFOEXW` is a plain structure; zero is its empty value.
     let mut startup: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
@@ -946,6 +1117,11 @@ fn create_suspended(
     startup.StartupInfo.hStdInput = handles.input;
     startup.StartupInfo.hStdOutput = handles.output;
     startup.StartupInfo.hStdError = handles.error;
+    if !table.is_empty() {
+        startup.StartupInfo.cbReserved2 = u16::try_from(table.len())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "too many descriptors"))?;
+        startup.StartupInfo.lpReserved2 = table.as_mut_ptr();
+    }
     startup.lpAttributeList = attributes.as_ptr();
     let flags = CREATE_SUSPENDED
         | CREATE_NEW_PROCESS_GROUP
@@ -980,6 +1156,89 @@ fn create_suspended(
         Some(error) => Err(error),
         None => Ok(info),
     }
+}
+
+/// A file the program receives as a descriptor of the C run time.
+struct ExtraHandle {
+    number: u32,
+    handle: OwnedHandle,
+    flags: u8,
+}
+
+/// Opens the files of the descriptors above 2 and marks their handles
+/// inheritable.
+fn open_extra(list: &[ExtraDescriptor]) -> io::Result<Vec<ExtraHandle>> {
+    list.iter()
+        .map(|descriptor| {
+            if descriptor.number < 3 || descriptor.number > MAX_DESCRIPTOR {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!(
+                        "the descriptor {} is not from 3 to {MAX_DESCRIPTOR}",
+                        descriptor.number
+                    ),
+                ));
+            }
+            let mut options = OpenOptions::new();
+            let flags = match descriptor.access {
+                DescriptorAccess::Read => {
+                    options.read(true);
+                    CRT_OPEN
+                }
+                DescriptorAccess::Write => {
+                    options.write(true).create(true).truncate(true);
+                    CRT_OPEN
+                }
+                DescriptorAccess::Append => {
+                    options.append(true).create(true);
+                    CRT_OPEN | CRT_APPEND
+                }
+                DescriptorAccess::ReadWrite => {
+                    options.read(true).write(true).create(true);
+                    CRT_OPEN
+                }
+            };
+            let file = options.open(&descriptor.path)?;
+            Ok(ExtraHandle {
+                number: descriptor.number,
+                handle: inheritable(file.into())?,
+                flags,
+            })
+        })
+        .collect()
+}
+
+/// The table of inherited descriptors of the C run time, which the start
+/// information carries in its reserved member: a count, a flag byte for every
+/// descriptor and a handle for every descriptor, without padding. The
+/// standard descriptors and the unused numbers are marked closed, so that the
+/// run time takes the standard handles of the start information for the
+/// first three. Empty when no descriptor above 2 is given.
+///
+/// Only programs built with the C run time of Microsoft read the table; other
+/// programs ignore it and do not see the descriptors.
+fn runtime_table(extra: &[ExtraHandle]) -> io::Result<Vec<u8>> {
+    let Some(highest) = extra.iter().map(|file| file.number).max() else {
+        return Ok(Vec::new());
+    };
+    let count = usize::try_from(highest)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "descriptor too large"))?
+        + 1;
+    let mut flags = vec![0u8; count];
+    let mut handles = vec![INVALID_HANDLE_VALUE as isize; count];
+    for file in extra {
+        let index = usize::try_from(file.number)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "descriptor too large"))?;
+        flags[index] = file.flags;
+        handles[index] = raw(&file.handle) as isize;
+    }
+    let mut table = Vec::with_capacity(4 + count + count * std::mem::size_of::<isize>());
+    table.extend_from_slice(&i32::try_from(count).unwrap_or(i32::MAX).to_le_bytes());
+    table.extend_from_slice(&flags);
+    for handle in handles {
+        table.extend_from_slice(&handle.to_ne_bytes());
+    }
+    Ok(table)
 }
 
 /// Thread attribute list with the handles the program inherits.
@@ -1146,13 +1405,59 @@ fn create_on_console(
     }
 }
 
-fn priority_class(priority: Priority) -> PROCESS_CREATION_FLAGS {
+/// Error of an input and output priority, which Windows does not have for a
+/// process.
+pub(crate) fn io_priority_unavailable() -> Error {
+    Error::new(
+        ErrorCode::OsOnly,
+        "the input and output priority is available on Linux only",
+    )
+    .with_problem(
+        "Windows lowers the input and output priority together with the priority class idle",
+    )
+}
+
+/// Sets the priority class of process `pid` when it belongs to `job`.
+fn set_class_in_job(job: &OwnedHandle, pid: u32, class: PROCESS_CREATION_FLAGS) -> Result<()> {
+    // SAFETY: plain call; a null result is checked below.
+    let handle = unsafe {
+        OpenProcess(
+            PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        )
+    };
+    if handle.is_null() {
+        // The process ended after the listing.
+        return Ok(());
+    }
+    // SAFETY: `OpenProcess` returned an open handle owned by the caller.
+    let process = unsafe { OwnedHandle::from_raw_handle(handle) };
+    let mut member = 0;
+    // SAFETY: both handles are open and `member` is writable.
+    if unsafe { IsProcessInJob(raw(&process), raw(job), &raw mut member) } == 0 || member == 0 {
+        return Ok(());
+    }
+    // SAFETY: the handle is open with `PROCESS_SET_INFORMATION` access.
+    if unsafe { SetPriorityClass(raw(&process), class) } == 0 {
+        return Err(io_error(
+            "change the priority class",
+            &io::Error::last_os_error(),
+        ));
+    }
+    Ok(())
+}
+
+/// Priority class of `priority`.
+pub(crate) fn priority_class(priority: Priority) -> PROCESS_CREATION_FLAGS {
     match priority {
         Priority::Low => BELOW_NORMAL_PRIORITY_CLASS,
         Priority::Normal => NORMAL_PRIORITY_CLASS,
         Priority::High => ABOVE_NORMAL_PRIORITY_CLASS,
         Priority::Nice(value) if value >= IDLE_NICENESS => IDLE_PRIORITY_CLASS,
         Priority::Nice(value) if value >= BELOW_NORMAL_NICENESS => BELOW_NORMAL_PRIORITY_CLASS,
+        Priority::Nice(value) if value <= HIGH_NICENESS => HIGH_PRIORITY_CLASS,
+        Priority::Nice(value) if value <= ABOVE_NORMAL_NICENESS => ABOVE_NORMAL_PRIORITY_CLASS,
         Priority::Nice(_) => NORMAL_PRIORITY_CLASS,
     }
 }

@@ -12,7 +12,9 @@
 
 """Render the package manifest templates of a release.
 
-Every file with the suffix ".in" below the source directory is a template.
+Every file with the suffix ".in" below the source directory is a template,
+except the files below the directories of BUILD_TEMPLATE_DIRECTORIES, which
+are templates of a build and are filled by their own build script.
 The rendered file is written to the output directory under the same relative
 path without the suffix. Placeholders are also expanded in relative paths.
 
@@ -50,6 +52,10 @@ import sys
 from pathlib import Path
 
 TEMPLATE_SUFFIX = ".in"
+# Directories of the source whose templates are inputs of a build and not
+# package manifests: windows-installer holds setup.rc.in, which the build script
+# of the wizard fills (@VERSION_COMMA@ is its own placeholder).
+BUILD_TEMPLATE_DIRECTORIES = frozenset({"windows-installer"})
 PRODUCT = "nurt"
 ARCHIVE_SUFFIXES = (".tar.gz", ".zip")
 # A placeholder target name that starts with this prefix names the library
@@ -179,7 +185,11 @@ def render_tree(source, output, digests, version, epoch, description):
     """Render all templates below source into output; return written paths."""
     values = release_values(version, epoch, description)
     templates = sorted(
-        path for path in source.rglob("*") if path.is_file() and path.name.endswith(TEMPLATE_SUFFIX)
+        path
+        for path in source.rglob("*")
+        if path.is_file()
+        and path.name.endswith(TEMPLATE_SUFFIX)
+        and path.relative_to(source).parts[0] not in BUILD_TEMPLATE_DIRECTORIES
     )
     if not templates:
         raise RenderError(f"no templates below {source}")

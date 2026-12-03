@@ -22,7 +22,7 @@ keywords: [crates, workspace, layers, vendored, jaq-json, pdf-extract]
 
 The tables below list every directory of `crates/`. The description of each crate is the `description` field of its `Cargo.toml`, without the product name where the field repeats it; every crate of the workspace has one, and it states the role of the crate in the system. The grouping is the build layer assigned to the crate in `tables/crate-graph.toml`. A crate depends only on crates of the same or a lower layer, and the test `workspace_graph.rs` of `nurt-contracts` fails when a manifest breaks that rule, declares a dependency the table does not allow or has no entry in the table. The functional view of the same crates is on the [overview](/architecture/overview/) page.
 
-Every crate inherits the edition 2024, the minimum Rust version 1.98, the license Apache-2.0 and the lint table of the workspace manifest. The lints deny `unsafe_code`, so only the crates that call operating system interfaces by definition, `nurt-ffi`, `nurt-fs` and `nurt-sys`, contain `unsafe` blocks, each with a `// SAFETY:` comment. The lints also flag a `pub` item that `lib.rs` does not reach, and library crates document every public item.
+Every crate inherits the edition 2024, the minimum Rust version 1.98, the license Apache-2.0 and the lint table of the workspace manifest. The lints deny `unsafe_code`, so only the crates that call operating system interfaces by definition, `nurt-ffi`, `nurt-fs`, `nurt-sys` and `nurt-interp-host`, contain `unsafe` blocks, each with a `// SAFETY:` comment. The lints also flag a `pub` item that `lib.rs` does not reach, and library crates document every public item.
 
 The workspace crates take the version 0.1.2 and `publish = false` from the workspace manifest. The two vendored crates keep the versions of their upstream sources, 2.0.3 for `jaq-json` and 0.12.1 for `nurt-pdf-extract`.
 
@@ -40,6 +40,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 | `nurt-fs` | Platform-independent file system layer. |
 | `nurt-syntax` | Lexer, parsers, canonical printer and JSON/CBOR codecs of programs. |
 | `nurt-testkit` | Test support: virtual file system, test doubles and golden file runner. |
+| `nurt-interp-host` | Selection of the compatibility interpreter (sh, bash, cmd, pwsh, node, npm, npx) by the program name and the variable `NURT_PERSONALITY`, and the invocation record they share. |
 
 ## Library layer
 
@@ -55,6 +56,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 | `nurt-doc` | Layout-preserving structured document formats, SQLite and queries. |
 | `nurt-code` | Source code analysis with tree-sitter. |
 | `nurt-proc` | Program execution, background jobs, limits and change detection. |
+| `nurt-shcompat` | Interpreter of the POSIX sh and bash languages. |
 | `nurt-git-transport` | Transports, credentials and signatures for the Git operations. |
 | `nurt-syslog` | Readers of system log files: systemd journal files and the macOS unified log. |
 | `jaq-json` | JSON values for jaq, with a limit on the length of a repeated string. **Vendored**, see below. |

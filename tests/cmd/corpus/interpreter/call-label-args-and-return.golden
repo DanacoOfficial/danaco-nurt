@@ -1,0 +1,7 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 3
+stdout = "[one] [\"two three\"] []\r\nback 3\r\n"
+stderr = ""
+cwd = "{CASE_DIR}"

@@ -1,7 +1,7 @@
 # Source: bash-mixed.sh (bash)
 # Statements run in order; the first error stops the script.
 # Statements: 18; translated: 4; with assumptions: 3; impossible: 9; errors: 2.
-# Untranslated statements run unchanged with: run ["bash", "bash-mixed.sh"]
+# Untranslated statements: lines 6, 14, 16, 20, 21, 22, 27, 28, 29, 30, 31; each is described below with its problem.
 # Relative paths require the invocation parameter base: "/srv/app"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
@@ -55,4 +55,4 @@ write "/srv/app/out/VERSION" "1.4.2\n" mode: overwrite
 # untranslated: E_ONE_EFFECT: if [ -f /srv/app/out/VERSION ]; then echo ok; fi
 #   problem: the statement contains two operations
 # untranslated: E_SYNTAX: rm "/srv/app/out/unterminated
-#   problem: the script has a syntax error at 31:30; correct the script or run it unchanged
+#   problem: the script has a syntax error at 31:30; correct the script and migrate it again

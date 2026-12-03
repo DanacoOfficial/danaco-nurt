@@ -35,11 +35,11 @@ fn catalog_dir() -> std::path::PathBuf {
 }
 
 #[test]
-fn embedded_catalog_has_186commands_in_15_groups() {
+fn embedded_catalog_has_187_commands_in_15_groups() {
     let registry = Registry::load_embedded().unwrap();
-    assert_eq!(registry.len(), 187);
-    assert_eq!(registry.index().total, 187);
-    assert_eq!(registry.groups().count(), 15);
+    assert_eq!(registry.len(), 224);
+    assert_eq!(registry.index().total, 224);
+    assert_eq!(registry.groups().count(), 19);
     assert!(!registry.is_empty());
 }
 
@@ -207,7 +207,7 @@ fn require_command_and_group_report_unknown_names() {
 fn debug_output_counts_commands() {
     let registry = Registry::load_embedded().unwrap();
     let text = format!("{registry:?}");
-    assert!(text.contains("commands: 187"), "{text}");
+    assert!(text.contains("commands: 224"), "{text}");
 }
 
 #[test]
