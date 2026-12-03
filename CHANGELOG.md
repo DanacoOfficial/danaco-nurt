@@ -28,6 +28,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
+  `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
+  was written into a file. `Wait-Process -Name N` ends with the fix `while
+  (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }`;
+  `Get-Content -Wait`, `ForEach-Object -Parallel` (the form `each … parallel:
+  N`) and `Set-Acl` end with errors that name the Nurt form of each system.
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
   `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
   `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
