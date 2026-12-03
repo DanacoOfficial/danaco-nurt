@@ -64,6 +64,18 @@ pub(crate) fn redirected(
                 options.stderr_file = Some((session.operand(&target)?, mode));
             }
             Redirect::Input(target) => stdin = Some(target),
+            Redirect::Descriptor(number, operator, target) => {
+                let path = session.convert(&session.operand(&target)?, Conversion::Path)?;
+                let Expr::Text { v, .. } = path else {
+                    return Err(session.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_redirection",
+                        redirection.span,
+                        &[("operator", operator)],
+                    ));
+                };
+                options.descriptors.push((number, operator, v));
+            }
             Redirect::HereDoc(doc) => here_doc = Some(doc),
             Redirect::Unsupported => {
                 let op = redirection.redirect.op.as_str();
@@ -127,6 +139,9 @@ enum Redirect {
     /// `2> F` and `2>> F` with the mode of the file.
     ErrorFile(Located<Word>, &'static str),
     Input(Located<Word>),
+    /// `3> F`, `3>> F`, `3< F` and `3<> F`: the number, the operator of
+    /// `fds` and the file.
+    Descriptor(u32, &'static str, Located<Word>),
     HereDoc(HereDoc),
     Unsupported,
 }
@@ -161,6 +176,26 @@ fn classify(redirection: &Redirection) -> Redirect {
             .here_doc
             .clone()
             .map_or(Redirect::Unsupported, Redirect::HereDoc),
+        (Some(number), RedirectOp::Out | RedirectOp::Append | RedirectOp::Clobber)
+            if number >= 3 && null =>
+        {
+            Redirect::Ignore
+        }
+        (Some(number), op) if number >= 3 => {
+            let operator = match op {
+                RedirectOp::Out | RedirectOp::Clobber => ">",
+                RedirectOp::Append => ">>",
+                RedirectOp::In => "<",
+                RedirectOp::ReadWrite => "<>",
+                _ => return Redirect::Unsupported,
+            };
+            redirection
+                .target
+                .clone()
+                .map_or(Redirect::Unsupported, |target| {
+                    Redirect::Descriptor(number, operator, target)
+                })
+        }
         _ => Redirect::Unsupported,
     }
 }

@@ -134,6 +134,9 @@ pub(crate) struct RunOptions {
     pub(crate) quiet: bool,
     /// File of `2> F` and `2>> F` with the mode it is opened in.
     pub(crate) stderr_file: Option<(Bound, &'static str)>,
+    /// Files of `3> F`, `3>> F`, `3< F` and `3<> F`: the number, the operator
+    /// of `fds` and the file.
+    pub(crate) descriptors: Vec<(u32, &'static str, String)>,
     pub(crate) span: Option<Span>,
 }
 
@@ -145,6 +148,7 @@ impl RunOptions {
             && !self.merge_stderr
             && !self.quiet
             && self.stderr_file.is_none()
+            && self.descriptors.is_empty()
     }
 }
 
@@ -158,6 +162,21 @@ pub(crate) struct Session<'a> {
     /// A `set` of the strict mode was the whole statement of a script line.
     strict_only: Cell<bool>,
     depth: Cell<usize>,
+    /// Connections opened with `exec 3<>/dev/tcp/HOST/PORT` and the text
+    /// written to them since.
+    sockets: RefCell<Vec<Socket>>,
+    /// Programs started with `coproc` and their commands.
+    coprocs: RefCell<Vec<(String, Expr)>>,
+}
+
+/// A connection opened as a descriptor of the shell.
+#[derive(Debug, Clone)]
+struct Socket {
+    number: u32,
+    udp: bool,
+    host: String,
+    port: u16,
+    sent: String,
 }
 
 pub(crate) fn translate(
@@ -382,6 +401,8 @@ impl<'a> Session<'a> {
             followed: Cell::new(false),
             strict_only: Cell::new(false),
             depth: Cell::new(0),
+            sockets: RefCell::new(Vec::new()),
+            coprocs: RefCell::new(Vec::new()),
         }
     }
 
@@ -452,6 +473,13 @@ impl<'a> Session<'a> {
                     index += 1;
                     continue;
                 }
+                if let Some(done) = self.stream_statement(simple)? {
+                    if let Some(variants) = done {
+                        results.push((variants, simple.span));
+                    }
+                    index += 1;
+                    continue;
+                }
                 match self.word(simple, 0).as_deref() {
                     Some("cd") => {
                         self.change_directory(simple, last)?;
@@ -495,6 +523,14 @@ impl<'a> Session<'a> {
             };
             results.push((self.pipe(step.pipe, &options)?, step.pipe.span));
             index += 1;
+        }
+        // A connection that was opened and never read from sends what was
+        // written to it and does not wait for an answer.
+        let span = steps.last().map(|step| step.pipe.span);
+        for socket in self.sockets.borrow().iter() {
+            if let Some(span) = span {
+                results.push((self.socket_exchange(span, socket, false), span));
+            }
         }
         Ok(results)
     }
@@ -759,6 +795,12 @@ impl<'a> Session<'a> {
                 &[("reason", "brace expansion")],
             ));
         }
+        if words
+            .iter()
+            .any(|word| word.value.process_substitution().is_some())
+        {
+            return self.process_substitutions(simple, words, input, options);
+        }
         let name = first
             .value
             .literal()
@@ -838,6 +880,493 @@ impl<'a> Session<'a> {
             None => self.run_program_with(simple, words, None, options)?,
         };
         self.apply_run_options(translated, options, simple.span)
+    }
+
+    /// A statement that opens, writes to, reads from or closes a connection
+    /// or a coprocess kept as a descriptor of the shell. `Ok(None)` when the
+    /// statement is not one of them; `Ok(Some(None))` when it translates to
+    /// nothing because it only opens or closes.
+    ///
+    /// * `exec 3<>/dev/tcp/HOST/PORT` opens (`/dev/udp/` for a datagram),
+    ///   `exec 3>&-` closes.
+    /// * `echo TEXT >&3` and `printf TEXT >&3` collect the text to send.
+    /// * `cat <&3` is the exchange: `net.tcp "HOST" PORT send: "TEXT" |> select
+    ///   data`.
+    /// * `coproc cmd args` starts the program as `run [...] coproc: "COPROC"`;
+    ///   `echo TEXT >&"${COPROC[1]}"` sends a line to it.
+    fn stream_statement(&self, simple: &Simple) -> Result<Option<Option<Variants>>, Error> {
+        let first = self.word(simple, 0);
+        if first.as_deref() == Some("coproc") {
+            return self
+                .coproc_start(simple)
+                .map(|variants| Some(Some(variants)));
+        }
+        if first.as_deref() == Some("exec") && simple.words.len() == 1 {
+            let closed = self.exec_descriptors(simple)?;
+            return match closed.as_slice() {
+                [] => Ok(Some(None)),
+                [socket] => Ok(Some(Some(self.socket_exchange(simple.span, socket, false)))),
+                _ => Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    simple.span,
+                    &[("reason", "several connections closed by one exec")],
+                )),
+            };
+        }
+        if self.sockets.borrow().is_empty() && self.coprocs.borrow().is_empty() {
+            return Ok(None);
+        }
+        let [redirection] = simple.redirects.as_slice() else {
+            return Ok(None);
+        };
+        let target = redirection
+            .target
+            .as_ref()
+            .and_then(|target| descriptor_target(&target.value));
+        let Some(target) = target else {
+            return Ok(None);
+        };
+        match (first.as_deref(), redirection.redirect.fd, redirection.redirect.op) {
+            (Some("echo" | "printf"), None | Some(1), RedirectOp::DupOut) => {
+                let text = self.written_text(simple)?;
+                if let Descriptor::Number(number) = target
+                    && let Some(socket) = self
+                        .sockets
+                        .borrow_mut()
+                        .iter_mut()
+                        .find(|socket| socket.number == number)
+                {
+                    socket.sent.push_str(&text);
+                    return Ok(Some(None));
+                }
+                if let Descriptor::Coproc(name, 1) = &target
+                    && let Some(command) = self.coproc_command(name)
+                {
+                    let line = text.strip_suffix('\n').unwrap_or(&text).to_owned();
+                    return Ok(Some(Some(self.coproc_call(
+                        simple,
+                        name,
+                        command,
+                        vec![named("send", plain_text(&line))],
+                    ))));
+                }
+                Ok(None)
+            }
+            (Some("cat"), None | Some(0), RedirectOp::DupIn) if simple.words.len() == 1 => {
+                match target {
+                    Descriptor::Number(number) => {
+                        let found = self
+                            .sockets
+                            .borrow()
+                            .iter()
+                            .position(|socket| socket.number == number);
+                        let Some(position) = found else {
+                            return Ok(None);
+                        };
+                        let socket = self.sockets.borrow_mut().remove(position);
+                        Ok(Some(Some(self.socket_exchange(simple.span, &socket, true))))
+                    }
+                    Descriptor::Coproc(name, 0) if self.coproc_command(&name).is_some() => {
+                        Err(self.error(
+                            ErrorCode::Uncorrectable,
+                            "unsupported_syntax",
+                            simple.span,
+                            &[(
+                                "reason",
+                                "reading a coprocess to its end; read a number of lines with `receive: N` or up to a line with `until: /pattern/` on the run of the coprocess",
+                            )],
+                        ))
+                    }
+                    Descriptor::Coproc(..) => Ok(None),
+                }
+            }
+            (Some("read"), None | Some(0), RedirectOp::DupIn) => {
+                if let Descriptor::Coproc(name, 0) = &target
+                    && let Some(command) = self.coproc_command(name)
+                {
+                    let call = self.coproc_call(
+                        simple,
+                        name,
+                        command,
+                        vec![named(
+                            "receive",
+                            Expr::Int {
+                                v: 1,
+                                span: None,
+                            },
+                        )],
+                    );
+                    return Err(self.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_syntax",
+                        simple.span,
+                        &[(
+                            "reason",
+                            "read of a variable from a connection or a coprocess; the line is the field `lines` of the result of the call",
+                        )],
+                    )
+                    .with_fix(piece_text(call.primary())));
+                }
+                Ok(None)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// `exec 3<>/dev/tcp/HOST/PORT`, `exec 3<>/dev/udp/HOST/PORT` and
+    /// `exec 3>&-`; returns the connections that the statement closed.
+    fn exec_descriptors(&self, simple: &Simple) -> Result<Vec<Socket>, Error> {
+        let unsupported = |redirection: &syntax::Redirection| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_redirection",
+                redirection.span,
+                &[("operator", redirection.redirect.op.as_str())],
+            )
+        };
+        if simple.redirects.is_empty() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                simple.span,
+                &[("reason", "exec without a redirection")],
+            ));
+        }
+        let mut closed = Vec::new();
+        for redirection in &simple.redirects {
+            let Some(number) = redirection.redirect.fd.filter(|number| *number >= 3) else {
+                return Err(unsupported(redirection));
+            };
+            let target = redirection
+                .target
+                .as_ref()
+                .and_then(|target| target.value.literal())
+                .ok_or_else(|| unsupported(redirection))?;
+            match redirection.redirect.op {
+                RedirectOp::DupOut | RedirectOp::DupIn if target == "-" => {
+                    let mut sockets = self.sockets.borrow_mut();
+                    if let Some(position) =
+                        sockets.iter().position(|socket| socket.number == number)
+                    {
+                        closed.push(sockets.remove(position));
+                    }
+                }
+                RedirectOp::ReadWrite => {
+                    let socket =
+                        socket_of(number, &target).ok_or_else(|| unsupported(redirection))?;
+                    let mut sockets = self.sockets.borrow_mut();
+                    sockets.retain(|known| known.number != number);
+                    sockets.push(socket);
+                }
+                _ => return Err(unsupported(redirection)),
+            }
+        }
+        Ok(closed)
+    }
+
+    /// The text that `echo` or `printf` writes: the words joined by spaces and
+    /// a line break, or the formatted text; `-n` and `-e` are understood.
+    fn written_text(&self, simple: &Simple) -> Result<String, Error> {
+        let unsupported = |reason: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                simple.span,
+                &[("reason", reason)],
+            )
+        };
+        let mut texts = Vec::new();
+        for word in &simple.words[1..] {
+            texts.push(
+                word.value
+                    .literal()
+                    .ok_or_else(|| unsupported("a value in the text written to a descriptor"))?,
+            );
+        }
+        if self.word(simple, 0).as_deref() == Some("printf") {
+            let Some((format, rest)) = texts.split_first() else {
+                return Err(unsupported("printf without a format"));
+            };
+            if format.contains('%') || !rest.is_empty() {
+                return Err(unsupported("printf with conversions"));
+            }
+            return Ok(unescape_text(format));
+        }
+        let mut newline = true;
+        let mut escapes = false;
+        let mut start = 0;
+        for text in &texts {
+            let flags = text.strip_prefix('-').filter(|flags| {
+                !flags.is_empty() && flags.chars().all(|flag| matches!(flag, 'n' | 'e' | 'E'))
+            });
+            let Some(flags) = flags else { break };
+            newline &= !flags.contains('n');
+            escapes |= flags.contains('e');
+            start += 1;
+        }
+        let joined = texts[start..].join(" ");
+        let mut text = if escapes {
+            unescape_text(&joined)
+        } else {
+            joined
+        };
+        if newline {
+            text.push('\n');
+        }
+        Ok(text)
+    }
+
+    /// `net.tcp "HOST" PORT send: "TEXT" |> select data`, the exchange of the
+    /// text written to a descriptor and the answer read from it; without an
+    /// answer, `net.tcp "HOST" PORT send: "TEXT" receive: none`.
+    fn socket_exchange(&self, span: Span, socket: &Socket, answer: bool) -> Variants {
+        let mut args = vec![
+            positional(plain_text(&socket.host)),
+            positional(Expr::Int {
+                v: i64::from(socket.port),
+                span: None,
+            }),
+        ];
+        if !socket.sent.is_empty() {
+            args.push(named("send", plain_text(&socket.sent)));
+        }
+        if !answer {
+            args.push(named(
+                "receive",
+                Expr::Ident {
+                    v: "none".to_owned(),
+                    span: None,
+                },
+            ));
+        }
+        let connect = Stage {
+            name: if socket.udp { "net.udp" } else { "net.tcp" }.to_owned(),
+            args,
+            span: Some(span),
+        };
+        self.record(
+            "B33",
+            CorrectionClass::Certain,
+            span,
+            super::tree::print_stage(&connect),
+            "habit",
+        );
+        if !answer {
+            return Variants::one(vec![connect], "map");
+        }
+        let select = Stage {
+            name: "select".to_owned(),
+            args: vec![positional(Expr::Ident {
+                v: "data".to_owned(),
+                span: None,
+            })],
+            span: Some(span),
+        };
+        Variants::one(vec![connect, select], "map")
+    }
+
+    /// `coproc cmd args`: starts the program under the name `COPROC`.
+    fn coproc_start(&self, simple: &Simple) -> Result<Variants, Error> {
+        let unsupported = |reason: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                simple.span,
+                &[("reason", reason)],
+            )
+        };
+        let words = &simple.words[1..];
+        if words.is_empty() {
+            return Err(unsupported("coproc without a command"));
+        }
+        if words.iter().any(|word| word.value.raw == "{") || words[0].value.raw.starts_with('{') {
+            return Err(unsupported(
+                "a named coprocess with a group; write `coproc cmd args`, which is named COPROC",
+            ));
+        }
+        let started = self.run_program_with(simple, words, None, &RunOptions::default())?;
+        let command = started
+            .primary()
+            .stages
+            .first()
+            .and_then(|stage| stage.args.first())
+            .map(|arg| arg.value.clone())
+            .ok_or_else(|| unsupported("coproc"))?;
+        let name = "COPROC".to_owned();
+        self.coprocs
+            .borrow_mut()
+            .retain(|(known, _)| *known != name);
+        self.coprocs
+            .borrow_mut()
+            .push((name.clone(), command.clone()));
+        Ok(self.coproc_call(simple, &name, command, Vec::new()))
+    }
+
+    fn coproc_command(&self, name: &str) -> Option<Expr> {
+        self.coprocs
+            .borrow()
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, command)| command.clone())
+    }
+
+    /// `run [...] coproc: "NAME" ...` with the working directory of the run.
+    fn coproc_call(&self, simple: &Simple, name: &str, command: Expr, extra: Vec<Arg>) -> Variants {
+        let mut args = vec![positional(command)];
+        if let Some(directory) = self.cwd.borrow().clone() {
+            args.push(named("cwd", plain_text(&directory)));
+        }
+        args.push(named("coproc", plain_text(name)));
+        args.extend(extra);
+        let stage = Stage {
+            name: "run".to_owned(),
+            args,
+            span: Some(simple.span),
+        };
+        Variants::one(vec![stage], "map")
+    }
+
+    /// Translates a command whose words hold process substitutions:
+    /// `P <(A) >(B)` is `run ["P", "<p1>", "<p2>"] as_file: {p1: ["A"]} as_sink:
+    /// {p2: ["B"]}`. The program runs as a program of `run`, whatever the table
+    /// says about it, because the files stand where it takes its arguments.
+    fn process_substitutions(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        let unsupported = |reason: &str, span: Span| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                span,
+                &[("reason", reason)],
+            )
+        };
+        if input.is_some() {
+            return Err(unsupported(
+                "a process substitution after a pipe",
+                simple.span,
+            ));
+        }
+        if let Some(first) = words.first()
+            && first.value.process_substitution().is_some()
+        {
+            return Err(unsupported(
+                "a process substitution as the program",
+                first.span,
+            ));
+        }
+        let mut main = Vec::with_capacity(words.len());
+        let mut files = Vec::new();
+        let mut sinks = Vec::new();
+        for word in words {
+            let Some((output, body)) = word.value.process_substitution() else {
+                main.push(word.clone());
+                continue;
+            };
+            let command = self.substituted_command(body, word.span)?;
+            let name = format!("p{}", files.len() + sinks.len() + 1);
+            main.push(engine::located(&format!("<{name}>"), word.span));
+            let entry = MapEntry {
+                k: name,
+                v: command,
+                span: None,
+            };
+            if output {
+                sinks.push(entry);
+            } else {
+                files.push(entry);
+            }
+        }
+        let translated = self.run_program_with(simple, &main, None, options)?;
+        let translated = translated.map(|mut piece| {
+            if let Some(first) = piece.stages.first_mut()
+                && first.name == "run"
+            {
+                let mut extra = Vec::new();
+                if !files.is_empty() {
+                    extra.push(named(
+                        "as_file",
+                        Expr::Map {
+                            entries: files.clone(),
+                            span: None,
+                        },
+                    ));
+                }
+                if !sinks.is_empty() {
+                    extra.push(named(
+                        "as_sink",
+                        Expr::Map {
+                            entries: sinks.clone(),
+                            span: None,
+                        },
+                    ));
+                }
+                append_args(first, extra);
+            }
+            piece
+        });
+        self.apply_run_options(translated, options, simple.span)
+    }
+
+    /// The command of a process substitution as the list of a `run`; the body
+    /// is one simple command.
+    fn substituted_command(&self, body: &str, span: Span) -> Result<Expr, Error> {
+        let unsupported = |reason: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_syntax",
+                span,
+                &[("reason", reason)],
+            )
+        };
+        let tokens = lex(body).map_err(|_| unsupported("a process substitution"))?;
+        let script = syntax::parse(&tokens).map_err(|_| unsupported("a process substitution"))?;
+        let [item] = script.items.as_slice() else {
+            return Err(unsupported("a process substitution of several commands"));
+        };
+        let [Command::Simple(inner)] = item.first.commands.as_slice() else {
+            return Err(unsupported(
+                "a process substitution that is not one command",
+            ));
+        };
+        if !item.rest.is_empty()
+            || item.first.negated
+            || inner.words.is_empty()
+            || !inner.redirects.is_empty()
+            || !inner.assignments.is_empty()
+            || item.first.commands.len() != 1
+        {
+            return Err(unsupported(
+                "a process substitution with a pipe, a list or a redirection; run it as a program of its own",
+            ));
+        }
+        let words: Vec<Located<Word>> = inner
+            .words
+            .iter()
+            .map(|word| Located {
+                value: word.value.clone(),
+                span,
+            })
+            .collect();
+        let simple = Simple {
+            assignments: Vec::new(),
+            words: words.clone(),
+            redirects: Vec::new(),
+            span,
+        };
+        let variants = self.run_program_with(&simple, &words, None, &RunOptions::default())?;
+        variants
+            .primary()
+            .stages
+            .first()
+            .and_then(|stage| stage.args.first())
+            .map(|arg| arg.value.clone())
+            .ok_or_else(|| unsupported("a process substitution"))
     }
 
     fn env_prefix(
@@ -997,7 +1526,8 @@ impl<'a> Session<'a> {
             && !options.background
             && !options.merge_stderr
             && !options.quiet
-            && options.stderr_file.is_none();
+            && options.stderr_file.is_none()
+            && options.descriptors.is_empty();
         let accepts_timeout = last_stage.is_some_and(|stage| {
             self.table
                 .params
@@ -1101,6 +1631,27 @@ impl<'a> Session<'a> {
                 "mode",
                 Expr::Ident {
                     v: (*mode).to_owned(),
+                    span: None,
+                },
+            ));
+        }
+        if !options.descriptors.is_empty() {
+            let entries = options
+                .descriptors
+                .iter()
+                .map(|(number, operator, path)| MapEntry {
+                    k: number.to_string(),
+                    v: Expr::Text {
+                        v: format!("{operator}{path}"),
+                        span: None,
+                    },
+                    span: None,
+                })
+                .collect();
+            args.push(named(
+                "fds",
+                Expr::Map {
+                    entries,
                     span: None,
                 },
             ));
@@ -2069,6 +2620,84 @@ pub(crate) fn join_path(directory: &str, relative: &str) -> String {
         format!("{directory}{rest}")
     } else {
         format!("{directory}/{rest}")
+    }
+}
+
+/// The descriptor that a redirection of `>&` or `<&` names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Descriptor {
+    /// A number, `3`.
+    Number(u32),
+    /// An end of a coprocess, `"${COPROC[1]}"`: the name and `0` (reads
+    /// its output) or `1` (writes its input).
+    Coproc(String, u32),
+}
+
+fn descriptor_target(word: &Word) -> Option<Descriptor> {
+    if let Some(text) = word.literal() {
+        return text.parse::<u32>().ok().map(Descriptor::Number);
+    }
+    let parts: Vec<&WordPart> = word
+        .parts
+        .iter()
+        .filter(|part| !matches!(part, WordPart::Literal { text, .. } if text.is_empty()))
+        .collect();
+    let [WordPart::Variable { name, .. }] = parts.as_slice() else {
+        return None;
+    };
+    let (base, index) = name.strip_suffix(']')?.split_once('[')?;
+    let index = index.parse::<u32>().ok().filter(|index| *index <= 1)?;
+    Some(Descriptor::Coproc(base.to_owned(), index))
+}
+
+/// The connection that `/dev/tcp/HOST/PORT` or `/dev/udp/HOST/PORT` names.
+fn socket_of(number: u32, target: &str) -> Option<Socket> {
+    let (udp, rest) = if let Some(rest) = target.strip_prefix("/dev/tcp/") {
+        (false, rest)
+    } else {
+        (true, target.strip_prefix("/dev/udp/")?)
+    };
+    let (host, port) = rest.split_once('/')?;
+    if host.is_empty() {
+        return None;
+    }
+    Some(Socket {
+        number,
+        udp,
+        host: host.to_owned(),
+        port: port.parse().ok()?,
+        sent: String::new(),
+    })
+}
+
+/// The escapes `\n`, `\r`, `\t` and `\\` of `echo -e` and `printf`.
+fn unescape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some('t') => out.push('\t'),
+            Some('\\') => out.push('\\'),
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+fn plain_text(text: &str) -> Expr {
+    Expr::Text {
+        v: text.to_owned(),
+        span: None,
     }
 }
 

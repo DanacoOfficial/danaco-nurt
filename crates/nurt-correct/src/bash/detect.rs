@@ -132,7 +132,7 @@ fn has_shell_feature(tokens: &[PosixToken]) -> bool {
 }
 
 fn word_feature(word: &Word, after_command: bool) -> bool {
-    if word.has_expansion() || is_single_quoted(word) {
+    if word.process_substitution().is_some() || word.has_expansion() || is_single_quoted(word) {
         return true;
     }
     if !after_command {
