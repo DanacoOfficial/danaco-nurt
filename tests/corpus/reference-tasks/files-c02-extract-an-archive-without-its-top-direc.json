@@ -1,0 +1,13 @@
+{
+  "id": "files-c02-extract-an-archive-without-its-top-direc",
+  "category": "files",
+  "description": "Extract an archive without its top directory. Extract a source archive and drop the first path component of every entry.",
+  "expected": "/home/user/src",
+  "bash": [
+    "tar -xzf /home/user/dl/src.tar.gz -C /home/user/src --strip-components=1"
+  ],
+  "nurt": [
+    "archive.extract \"/home/user/dl/src.tar.gz\" into: \"/home/user/src\" strip_components: 1"
+  ],
+  "source": "docs/cookbook/archives-and-network.md: Extract an archive without its top directory"
+}
