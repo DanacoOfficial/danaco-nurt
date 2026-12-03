@@ -28,6 +28,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
+  `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
+  was written into a file. `Wait-Process -Name N` ends with the fix `while
+  (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }`;
+  `Get-Content -Wait`, `ForEach-Object -Parallel` (the form `each … parallel:
+  N`) and `Set-Acl` end with errors that name the Nurt form of each system.
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
   `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
   `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
@@ -243,6 +249,15 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The note `deprecated_shell` (severity `warning`) of the report marks a
+  `run` that uses a shell: the parameter `shell`, or the calls
+  `run ["bash", "-c", …]`, `["sh", "-c", …]`, `["zsh", "-c", …]`,
+  `["pwsh", "-Command", …]` and `["cmd", "/C", …]`. The run works as before.
+  The `detail` of the note is `deprecated: shell; use: <program>` with the
+  program of Nurt that the correction gives for the line, or
+  `deprecated: shell` when the line has no translation, so that the caller
+  learns the native form in the same call. The code of the note is in the
+  report schema, the generated schemas and the Python binding.
 - The commands `signal` and `signals`: `signal` sends any signal of the system,
   by name (`usr1`, `SIGUSR1`) or by number, to a job (its whole process group)
   or to a process record, with `group: true` to the process group of a
@@ -1006,7 +1021,7 @@ their own version numbers, described in the specification.
   different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
   share one state directory, are not affected. The report of the affected
   operation names the loss, so a caller sees it. Fixed in 0.1.5; see
-  [Unreleased].
+  [0.1.5].
 
 ## [0.1.2] - 2026-11-28
 

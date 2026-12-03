@@ -82,6 +82,8 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 |---|---|---|---|
 | P25 | `Invoke-WebRequest https://example.com/a.zip -OutFile C:\Users\user\a.zip` | `http.download "https://example.com/a.zip" "C:/Users/user/a.zip"` | poprawiane automatycznie |
 | P38 | `Test-Connection example.com` | `network.ping "example.com"` | poprawiane automatycznie |
+| P09b | `New-Item -ItemType SymbolicLink -Path C:\Users\user\current -Value C:/Users/user/app/v2` | `create "C:/Users/user/current" type: link target: "C:/Users/user/app/v2"` | poprawiane automatycznie: -Value dowiązania jest jego celem |
+| P22b | `Wait-Process -Name nginx` | `while (processes name: "nginx" \|> count) > 0 limit: 1h { sleep 1s }` | błąd z poprawką: żadne polecenie nie czeka na proces; poprawką jest pętla sprawdzająca listę procesów |
 | P38b | `Resolve-DnsName example.com` | `network.resolve "example.com"` | poprawiane automatycznie |
 
 ## Archiwa {#archives}

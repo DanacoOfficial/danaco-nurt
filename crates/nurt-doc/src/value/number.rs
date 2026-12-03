@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::value::number
-// Responsibility:   Bases of integer literals with a prefix.
+// Responsibility:   Reading and writing of number lexemes in the syntax of each document format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
