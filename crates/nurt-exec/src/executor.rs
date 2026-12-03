@@ -21,11 +21,11 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
-    BoundArgs, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted, ExecStep, Extensions,
-    StageFrame, StageImpl, StageInput,
+    BoundArgs, CancelReason, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted,
+    ExecStep, Extensions, StageFrame, StageImpl, StageInput,
 };
 use nurt_contracts::value::{Instant, Record, RecordKind, Value};
-use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
+use nurt_plan::{ConstructPlan, OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde_json::json;
 
@@ -183,6 +183,7 @@ use verify_block::with_difference;
 #[derive(Clone, Copy)]
 struct FunctionDef<'e> {
     params: &'e [BoundParam],
+    returns: Option<&'e str>,
     body: &'e [PlanStatement],
 }
 
@@ -218,6 +219,8 @@ struct RunState {
     /// Handle of the last entry committed by an iteration of a loop that is
     /// not atomic.
     handle: Option<nurt_contracts::journal::OpHandle>,
+    /// Value given by the `return` that ended the running function.
+    returned: Option<Value>,
 }
 
 struct Execution<'e> {
@@ -236,6 +239,11 @@ struct Execution<'e> {
     approvals: Arc<ApprovalTotals>,
     /// What the parts of the running construct have produced.
     state: Mutex<RunState>,
+    /// Exit code requested by an `exit` statement.
+    exit: Mutex<Option<i64>>,
+    /// Cleanups registered by `on_exit` and `on_signal`, in registration
+    /// order.
+    cleanups: Mutex<Vec<&'e ConstructPlan>>,
 }
 
 impl<'e> Execution<'e> {
@@ -293,6 +301,49 @@ impl<'e> Execution<'e> {
         functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
         approvals: Arc<ApprovalTotals>,
     ) -> Result<Self> {
+        Self::build_with_cancel(
+            plan,
+            env,
+            binding,
+            preview,
+            shared,
+            functions,
+            approvals,
+            env.cancel.clone(),
+        )
+    }
+
+    /// An execution that runs the cleanups of a program: the names of this
+    /// one, a cancellation token that is not cancelled and its own time
+    /// limit, so that a cleanup runs after the program was cancelled or timed
+    /// out.
+    fn for_cleanup(&self) -> Result<Self> {
+        Self::build_with_cancel(
+            self.plan,
+            self.env,
+            Arc::new(self.binding.forked()),
+            self.preview,
+            Arc::new(Mutex::new(None)),
+            Arc::clone(&self.functions),
+            Arc::clone(&self.approvals),
+            CancelToken::new(),
+        )
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the parts of one execution are given once"
+    )]
+    fn build_with_cancel(
+        plan: &'e Plan,
+        env: &'e ExecEnv,
+        binding: Arc<ExprBinding>,
+        preview: bool,
+        shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
+        functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
+        approvals: Arc<ApprovalTotals>,
+        cancel: CancelToken,
+    ) -> Result<Self> {
         let timeout = env.resolved_timeout()?;
         let limits = env.limits();
         let preserve_budget = Duration::from_millis(env.config.run.preimage_budget.as_millis());
@@ -309,7 +360,7 @@ impl<'e> Execution<'e> {
             .config(Arc::clone(&env.config))
             .options(Arc::clone(&env.options))
             .events(Arc::clone(&env.events))
-            .cancel(env.cancel.clone())
+            .cancel(cancel)
             .limits(limits)
             .evaluator(binding.clone())
             .pipelines(Arc::new(runner))
@@ -335,10 +386,21 @@ impl<'e> Execution<'e> {
             functions,
             approvals,
             state: Mutex::new(RunState::default()),
+            exit: Mutex::new(None),
+            cleanups: Mutex::new(Vec::new()),
         })
     }
 
+    /// Runs the statements of the program, then the cleanups registered by
+    /// `on_exit` and `on_signal`, and records the exit code of an `exit`.
     fn execute(&self, outcome: &mut Outcome) {
+        self.execute_statements(outcome);
+        self.run_cleanups(outcome);
+        let requested = *self.exit.lock().unwrap_or_else(PoisonError::into_inner);
+        outcome.exit = requested.and_then(|code| u8::try_from(code).ok());
+    }
+
+    fn execute_statements(&self, outcome: &mut Outcome) {
         for statement in &self.plan.statements {
             if let Err(error) = self.ctx.checkpoint() {
                 outcome.fail(at_step(error, ExecStep::Read));
@@ -378,7 +440,7 @@ impl<'e> Execution<'e> {
                 }
                 PlanStatement::Construct(construct) => {
                     self.construct(construct, outcome);
-                    if outcome.error.is_some() {
+                    if outcome.error.is_some() || self.exit_requested() {
                         return;
                     }
                 }
