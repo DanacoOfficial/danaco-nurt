@@ -58,7 +58,7 @@ commands = 5
 name = "system"
 file = "system.toml"
 summary = "Processes, ports, disks, host, environment, system logs, signals, priorities, limits and suspension of processes."
-commands = 17
+commands = 19
 
 [[file]]
 name = "administration"
