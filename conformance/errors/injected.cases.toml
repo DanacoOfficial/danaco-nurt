@@ -38,7 +38,7 @@ params = { stage = "bind", code = "E_UNSUPPORTED" }
 expect = {}
 
 [[case.step]]
-program = 'run ["true"] memory: 64mb'
+program = 'run ["true"] max_memory: 64mb'
 expect = { report = { status = "failed", error = { code = "E_UNSUPPORTED" } } }
 fs_after = "unchanged"
 
@@ -259,7 +259,7 @@ params = { stage = "apply", code = "E_PRIVILEGE" }
 expect = {}
 
 [[case.step]]
-program = 'restart "example"'
+program = 'services name: "example" |> restart'
 expect = { report = { status = "failed", error = { code = "E_PRIVILEGE" } } }
 fs_after = "unchanged"
 
@@ -445,7 +445,7 @@ params = { stage = "apply", code = "E_JOB_STATE" }
 expect = {}
 
 [[case.step]]
-program = 'retry 1'
+program = 'jobs "j1" |> retry'
 expect = { report = { status = "failed", error = { code = "E_JOB_STATE" } } }
 fs_after = "unchanged"
 
@@ -495,7 +495,7 @@ params = { stage = "apply", code = "E_HASH_MISMATCH" }
 expect = {}
 
 [[case.step]]
-program = 'http.download "https://example.com/a.tar.gz" to: "a.tar.gz" sha256: "00"'
+program = 'http.download "https://example.com/a.tar.gz" "a.tar.gz" hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"'
 expect = { report = { status = "failed", error = { code = "E_HASH_MISMATCH" } } }
 fs_after = "unchanged"
 
@@ -512,7 +512,7 @@ params = { stage = "apply", code = "E_SERVICE" }
 expect = {}
 
 [[case.step]]
-program = 'restart "example"'
+program = 'services name: "example" |> restart'
 expect = { report = { status = "failed", error = { code = "E_SERVICE" } } }
 fs_after = "unchanged"
 
@@ -563,7 +563,7 @@ params = { stage = "read", code = "E_GIT_REVISION" }
 expect = {}
 
 [[case.step]]
-program = 'git.show "no-such-revision"'
+program = 'git.show "." "no-such-revision"'
 expect = { report = { status = "failed", error = { code = "E_GIT_REVISION" } } }
 fs_after = "unchanged"
 
@@ -580,7 +580,7 @@ params = { stage = "apply", code = "E_GIT_REF" }
 expect = {}
 
 [[case.step]]
-program = 'git.branch "bad..name"'
+program = 'git.branch "." action: create name: "bad..name"'
 expect = { report = { status = "failed", error = { code = "E_GIT_REF" } } }
 fs_after = "unchanged"
 
@@ -597,7 +597,7 @@ params = { stage = "plan", code = "E_GIT_DIRTY" }
 expect = {}
 
 [[case.step]]
-program = 'git.switch "main"'
+program = 'git.switch "." branch: "main"'
 expect = { report = { status = "failed", error = { code = "E_GIT_DIRTY" } } }
 fs_after = "unchanged"
 
@@ -614,7 +614,7 @@ params = { stage = "apply", code = "E_GIT_CONFLICT" }
 expect = {}
 
 [[case.step]]
-program = 'git.merge "feature"'
+program = 'git.merge "." branch: "feature"'
 expect = { report = { error = { code = "E_GIT_CONFLICT" } } }
 
 [[case]]
@@ -630,7 +630,7 @@ params = { stage = "plan", code = "E_GIT_IN_PROGRESS" }
 expect = {}
 
 [[case.step]]
-program = 'git.merge "feature"'
+program = 'git.merge "." branch: "feature"'
 expect = { report = { status = "failed", error = { code = "E_GIT_IN_PROGRESS" } } }
 fs_after = "unchanged"
 
@@ -647,7 +647,7 @@ params = { stage = "plan", code = "E_GIT_LOCKED" }
 expect = {}
 
 [[case.step]]
-program = 'git.stage "a.txt"'
+program = 'git.stage "." action: add paths: ["a.txt"]'
 expect = { report = { status = "failed", error = { code = "E_GIT_LOCKED" } } }
 fs_after = "unchanged"
 
@@ -664,7 +664,7 @@ params = { stage = "plan", code = "E_GIT_NON_FAST_FORWARD" }
 expect = {}
 
 [[case.step]]
-program = 'git.pull "origin"'
+program = 'git.pull "." remote: "origin"'
 expect = { report = { status = "failed", error = { code = "E_GIT_NON_FAST_FORWARD" } } }
 fs_after = "unchanged"
 
@@ -681,7 +681,7 @@ params = { stage = "plan", code = "E_GIT_NOTHING_TO_COMMIT" }
 expect = {}
 
 [[case.step]]
-program = 'git.commit "message"'
+program = 'git.commit "." message: "message"'
 expect = { report = { status = "failed", error = { code = "E_GIT_NOTHING_TO_COMMIT" } } }
 fs_after = "unchanged"
 
@@ -698,7 +698,7 @@ params = { stage = "apply", code = "E_GIT_HOOK" }
 expect = {}
 
 [[case.step]]
-program = 'git.commit "message"'
+program = 'git.commit "." message: "message"'
 expect = { report = { status = "failed", error = { code = "E_GIT_HOOK" } } }
 
 [[case]]
@@ -714,7 +714,7 @@ params = { stage = "apply", code = "E_GIT_SIGN" }
 expect = {}
 
 [[case.step]]
-program = 'git.commit "message" sign: true'
+program = 'git.commit "." message: "message" sign: true'
 expect = { report = { status = "failed", error = { code = "E_GIT_SIGN" } } }
 
 [[case]]
@@ -730,7 +730,7 @@ params = { stage = "apply", code = "E_GIT_AUTH" }
 expect = {}
 
 [[case.step]]
-program = 'git.fetch "origin"'
+program = 'git.fetch "." remote: "origin"'
 expect = { report = { status = "failed", error = { code = "E_GIT_AUTH" } } }
 
 [[case]]
@@ -746,7 +746,7 @@ params = { stage = "apply", code = "E_GIT_HOST_KEY" }
 expect = {}
 
 [[case.step]]
-program = 'git.fetch "origin"'
+program = 'git.fetch "." remote: "origin"'
 expect = { report = { status = "failed", error = { code = "E_GIT_HOST_KEY" } } }
 
 [[case]]
@@ -762,7 +762,7 @@ params = { stage = "apply", code = "E_GIT_PUSH_REJECTED" }
 expect = {}
 
 [[case.step]]
-program = 'git.push "origin"'
+program = 'git.push "." remote: "origin" branch: "main"'
 expect = { report = { status = "failed", error = { code = "E_GIT_PUSH_REJECTED" } } }
 
 [[case]]
@@ -778,7 +778,7 @@ params = { stage = "apply", code = "E_GIT_PROTOCOL" }
 expect = {}
 
 [[case.step]]
-program = 'git.fetch "origin"'
+program = 'git.fetch "." remote: "origin"'
 expect = { report = { status = "failed", error = { code = "E_GIT_PROTOCOL" } } }
 
 [[case]]

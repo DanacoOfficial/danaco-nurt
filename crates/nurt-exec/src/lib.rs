@@ -47,6 +47,7 @@ mod env;
 mod eval;
 mod events;
 mod executor;
+mod facts;
 mod flow;
 mod grouped;
 mod guard;
@@ -56,6 +57,7 @@ mod preflight;
 mod runner;
 mod space;
 pub mod stages;
+mod substitute;
 mod zones;
 
 pub use approval::{APPROVAL_ENV, ApprovalPolicy};
@@ -63,7 +65,9 @@ pub use env::ExecEnv;
 pub use eval::{ExprBinding, is_per_record};
 pub use events::SequencedEvents;
 pub use executor::Executor;
-pub use outcome::{ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming};
+pub use outcome::{
+    ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming, TraceEntry,
+};
 pub use parallel::{BATCH_PER_THREAD, ordered_filter_map};
 pub use runner::SubpipelineRunner;
 pub use zones::ProjectRoots;

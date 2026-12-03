@@ -5139,6 +5139,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nurt-cmd"
+version = "0.1.5"
+dependencies = [
+ "codepage",
+ "encoding_rs",
+ "jiff 1.0.2",
+ "oem_cp",
+ "serde",
+ "tempfile",
+ "toml",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "nurt-code"
 version = "0.1.5"
 dependencies = [
@@ -5727,6 +5741,7 @@ dependencies = [
  "ciborium",
  "encoding_rs",
  "flate2",
+ "getrandom 0.4.3",
  "hex",
  "hickory-resolver",
  "indexmap",
@@ -5737,12 +5752,14 @@ dependencies = [
  "nurt-types",
  "percent-encoding",
  "proptest",
+ "rcgen",
  "regex",
  "rustix",
  "rustls",
  "rustls-native-certs",
  "serde",
  "serde_json",
+ "sha1",
  "sha2 0.11.1",
  "tempfile",
  "thiserror",
@@ -5915,6 +5932,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nurt-shcompat"
+version = "0.1.5"
+dependencies = [
+ "nix 0.32.0",
+ "tempfile",
+]
+
+[[package]]
 name = "nurt-space"
 version = "0.1.5"
 dependencies = [
@@ -5962,6 +5987,7 @@ dependencies = [
  "liblzma",
  "lz4_flex",
  "nix 0.32.0",
+ "notify",
  "nurt-contracts",
  "nurt-programs",
  "nurt-syslog",

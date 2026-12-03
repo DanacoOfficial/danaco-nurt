@@ -2128,7 +2128,7 @@ impl Progress {
 /// A time as whole seconds, minutes and hours: `12s`, `1m 05s`, `2h 03m`.
 #[must_use]
 pub fn compact_duration(millis: i64) -> String {
-    let seconds = (millis.max(0) + 500) / 1000;
+    let seconds = millis.max(0).saturating_add(500) / 1000;
     if seconds < 60 {
         format!("{seconds}s")
     } else if seconds < 3600 {
@@ -2149,6 +2149,40 @@ object_struct! {
         exit_code: i64,
         /// Time taken.
         elapsed: Duration,
+    }
+}
+
+object_struct! {
+    /// One stage of a pipeline of programs started by `pipe`.
+    PipeStage {
+        /// Stage number, from 1.
+        no: u64,
+        /// Program and arguments of the stage.
+        command: Vec<String>,
+        /// Program after resolution in the search path.
+        program: Path,
+        /// Process identifier.
+        pid: u64,
+        /// Exit code, `-1` when the stage ended by a signal or a limit.
+        exit_code: i64,
+        /// Status as a shell reports it in `PIPESTATUS`: the exit code, or
+        /// 128 plus the number of the signal that ended the stage.
+        status: i64,
+        /// Time taken.
+        elapsed: Duration,
+        /// Signal that ended the stage.
+        signal: Option<Signal>,
+        /// Who ended the stage.
+        killed_by: Option<KilledBy>,
+        /// Bytes the stage wrote to standard output.
+        stdout_bytes: u64,
+        /// Bytes the stage wrote to standard error.
+        stderr_bytes: u64,
+        /// The stage stopped reading its input before the previous stage
+        /// ended, so that the previous stage was cut off from its output.
+        input_closed_early: Option<bool>,
+        /// Files the redirections of the stage wrote.
+        redirected: Option<Vec<Path>>,
     }
 }
 
@@ -3055,6 +3089,11 @@ record_struct! {
         retried: Option<Vec<String>>,
         /// Job this run repeats, for a run started by `retry`.
         retry_of: Option<String>,
+        /// Stages of a pipeline started by `pipe`, in order.
+        stages: Option<Vec<PipeStage>>,
+        /// Status of every stage of a pipeline as a shell reports it in
+        /// `PIPESTATUS`, in stage order.
+        pipe_status: Option<Vec<i64>>,
     }
 }
 
@@ -5159,6 +5198,16 @@ mod tests {
             field: "x".to_owned(),
         });
         assert_eq!(missing.code(), ErrorCode::Type);
+    }
+
+    #[test]
+    fn compact_duration_rounds_and_does_not_overflow() {
+        assert_eq!(compact_duration(-5), "0s");
+        assert_eq!(compact_duration(499), "0s");
+        assert_eq!(compact_duration(500), "1s");
+        assert_eq!(compact_duration(65_000), "1m 05s");
+        assert_eq!(compact_duration(7_380_000), "2h 03m");
+        assert_eq!(compact_duration(i64::MAX), compact_duration(i64::MAX - 1));
     }
 
     #[test]
