@@ -287,7 +287,7 @@ pub struct BoundExit {
     pub span: Option<Span>,
 }
 
-/// Bound block with a directory and an environment.
+/// Bound block with a directory, an environment and a trace.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 // The enclosing tagged union adds the member `t`, so the struct schema stays open.
@@ -299,6 +299,10 @@ pub struct BoundWith {
     /// Variables added to every program run in the block, a map of text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env: Option<BoundExpr>,
+    /// Whether the trace of the execution is on (`true`) or off (`false`)
+    /// inside the block; absent when the block does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace: Option<bool>,
     /// Statements of the block.
     pub body: Vec<BoundStatement>,
     /// Source range.

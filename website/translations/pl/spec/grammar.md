@@ -112,8 +112,8 @@ mogą następować po klamrze zamykającej w tym samym wierszu lub po końcach
 wierszy, tak jak `otherwise`; `try` ma co najmniej jedno z nich. `return` i
 `exit` nie mają wartości, gdy po nich kończy się wiersz, blok, `&&` albo `||`.
 Słowa `try`, `on_exit`, `on_signal`, `return`, `exit`, `import` i `with` są
-zarezerwowane tylko na początku instrukcji. `with` przyjmuje opcje `cwd` i
-`env`; sygnały `on_signal` to `interrupt`, `terminate` i `hangup`. Znaczenie
+zarezerwowane tylko na początku instrukcji. `with` przyjmuje opcje `cwd`, `env` i
+`trace` (co najmniej jedną); sygnały `on_signal` to `interrupt`, `terminate` i `hangup`. Znaczenie
 jest opisane w [`syntax-tree.md`](syntax-tree.md), sekcja 3.
 
 ## 5. Funkcje {#5-functions}

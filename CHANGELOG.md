@@ -282,6 +282,12 @@ their own version numbers, described in the specification.
   `INT`, `TERM` and `HUP`, lists joined by `&&` and `||` that no condition
   expresses, and groups `{ …; }`. The migration guides and the language page
   describe the forms, with their Polish translations.
+- The trace of the execution, the equivalent of `set -x` and
+  `Set-PSDebug -Trace 1`: the call option `trace` (command line `--trace` of
+  `exec`, `run` and `script`) and the block `with trace: true { … }` write one
+  line per statement, branch of a `when`, iteration and `let` into the new
+  report member `trace`. The report member `exit` is documented in
+  `spec/report.md`.
 
 ### Changed
 

@@ -85,6 +85,7 @@ The corrections translate single cmdlets. The constructs of a script are written
 | `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"` |
 | `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
 | `Push-Location D; …; Pop-Location`, `$env:CI = "1"` for a block | `with cwd: "D" env: {"CI": "1"} { … }` |
+| `Set-PSDebug -Trace 1` … `Set-PSDebug -Off` | `with trace: true { … }`; for the whole program the option `--trace` |
 
 ## Variables and expressions
 

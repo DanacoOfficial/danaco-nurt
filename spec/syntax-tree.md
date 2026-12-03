@@ -161,7 +161,7 @@ version 1.1 is read unchanged.
 | `return` | `value?: expr` | `return @n * 2` |
 | `exit` | `code?: expr` (integer 0 to 255, default 0) | `exit 3` |
 | `import` | `path`, `names?: [text]` | `import "/srv/lib/deploy.nurt" names: ["rotate"]` |
-| `with` | `options: [{name, value}]` (`cwd`, `env`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }` |
+| `with` | `options: [{name, value}]` (`cwd`, `env`, `trace`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }`, `with trace: true { … }` |
 | `chain` | `items: [statement]` (at least two), `ops: ["and" \| "or"]` (one fewer than `items`) | `run ["make"] && run ["make", "test"] \|\| exit 1` |
 | `define` | adds `returns?: text` | `define fact(n: int): int { … }` |
 
@@ -213,12 +213,14 @@ Rules of the constructs:
    the file before binding. A relative path is relative to the directory of the
    importing file. A cycle, a file that holds another statement and a file
    that the account does not own or that others can write are refused.
-8. `with` has the options `cwd` and `env`; the block is a scope: when the
+8. `with` has the options `cwd`, `env` and `trace`; the block is a scope: when the
    program is bound, `cwd` is added to every stage of the block that takes a
    parameter `cwd` and does not give it, and `env` to every stage that takes
    `env`, merged with the map the stage gives, whose entries win; neither is
    visible after the block. Relative paths of other parameters are resolved
-   against the call parameter `base`, not against `cwd`.
+   against the call parameter `base`, not against `cwd`. `trace` is `true` or
+   `false` written out: inside the block the trace of the execution is on or
+   off (`spec/report.md`, section 2.3), whatever the call option says.
 
 Rules of the version 1.1 constructs:
 
@@ -364,7 +366,7 @@ The statements `when`, `each`, `repeat`, `while`, `break`, `continue`,
 `with` and `chain` have the same names and blocks as in the surface tree
 (`import` does not exist in the bound tree: the engine has replaced it), with
 these differences: the members `cwd` and `env` of `with` are bound
-expressions, and `returns` of `define` is a canonical type; the handler of
+expressions, `trace` of `with` is a boolean that is omitted when absent, and `returns` of `define` is a canonical type; the handler of
 `try` has the same members as in the surface tree; a condition and a source are bound
 expressions of type `bool` and of a list; the options of a loop are members
 (`parallel`, `atomic` (omitted when `true`), `step`, `every_ms`, `limit`); a limit is
@@ -380,8 +382,9 @@ their first call (a function may call itself), the body of a function sees only
 its parameters, and a call names every required parameter with a value of its
 type; `return` stands inside a function and `exit` outside of one; the signal
 of `on_signal` is `interrupt`, `terminate` or `hangup`; the value of `exit` is
-an integer expression; `with` sets `cwd`, `env` or both, `cwd` of type `path`
-and `env` a map of text; the source of an `each` is a list or a range with both
+an integer expression; `with` sets `cwd`, `env`, `trace` or several of them,
+`cwd` of type `path`, `env` a map of text and `trace` a written `true` or
+`false`; the source of an `each` is a list or a range with both
 bounds, and the option `step` is a positive integer allowed for a range only;
 the value a function with `returns` gives is checked against that type when
 the function ends, and a function that ends without a `return` of that type

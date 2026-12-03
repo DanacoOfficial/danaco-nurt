@@ -164,7 +164,7 @@ jest odczytywany bez zmian.
 | `return` | `value?: expr` | `return @n * 2` |
 | `exit` | `code?: expr` (liczba całkowita od 0 do 255, domyślnie 0) | `exit 3` |
 | `import` | `path`, `names?: [text]` | `import "/srv/lib/deploy.nurt" names: ["rotate"]` |
-| `with` | `options: [{name, value}]` (`cwd`, `env`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }` |
+| `with` | `options: [{name, value}]` (`cwd`, `env`, `trace`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }`, `with trace: true { … }` |
 | `chain` | `items: [statement]` (co najmniej dwie), `ops: ["and" \| "or"]` (o jeden mniej niż `items`) | `run ["make"] && run ["make", "test"] \|\| exit 1` |
 | `define` | dodaje `returns?: text` | `define fact(n: int): int { … }` |
 
@@ -216,12 +216,14 @@ Reguły konstrukcji:
    powiązaniem. Ścieżka względna jest liczona od katalogu pliku importującego.
    Cykl, plik zawierający inną instrukcję oraz plik, którego konto nie jest
    właścicielem lub który inni mogą zapisywać, są odrzucane.
-8. `with` ma opcje `cwd` i `env`; blok jest zasięgiem: przy wiązaniu programu
+8. `with` ma opcje `cwd`, `env` i `trace`; blok jest zasięgiem: przy wiązaniu programu
    `cwd` jest dodawane do każdego etapu bloku, który przyjmuje parametr `cwd` i
    go nie podaje, a `env` do każdego etapu, który przyjmuje `env`, połączone z
    mapą podaną przez etap, której wpisy wygrywają; żadne z nich nie jest widoczne
    po bloku. Ścieżki względne innych parametrów są liczone od parametru wywołania
-   `base`, a nie od `cwd`.
+   `base`, a nie od `cwd`. `trace` jest zapisanym wprost `true` albo `false`:
+   wewnątrz bloku ślad wykonania jest włączony albo wyłączony
+   (`spec/report.md`, sekcja 2.3), niezależnie od opcji wywołania.
 
 Reguły konstrukcji wersji 1.1:
 
@@ -368,7 +370,7 @@ Instrukcje `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`,
 `define`, `params`, `try`, `on_exit`, `on_signal`, `return`, `exit`, `with` i
 `chain` mają te same nazwy i bloki co w drzewie powierzchniowym (`import` nie
 istnieje w drzewie powiązanym: silnik go zastąpił), z następującymi różnicami:
-składniki `cwd` i `env` instrukcji `with` są powiązanymi wyrażeniami, a `returns`
+składniki `cwd` i `env` instrukcji `with` są powiązanymi wyrażeniami, `trace` instrukcji `with` jest wartością logiczną pomijaną, gdy jej brak, a `returns`
 instrukcji `define` jest typem kanonicznym; procedura obsługi `try` ma te same
 składniki co w drzewie powierzchniowym; warunek i źródło są powiązanymi wyrażeniami typu `bool`
 i listy; opcje pętli są składnikami (`parallel`, `atomic` (pomijane, gdy `true`),
@@ -384,8 +386,9 @@ instrukcją; funkcje są definiowane przed swoim pierwszym wywołaniem (funkcja 
 samą siebie), ciało funkcji widzi tylko jej parametry, a wywołanie nazywa każdy
 wymagany parametr z wartością jego typu; `return` stoi wewnątrz funkcji, a
 `exit` poza nią; sygnał `on_signal` to `interrupt`, `terminate` albo `hangup`;
-wartość `exit` jest wyrażeniem całkowitoliczbowym; `with` ustawia `cwd`, `env`
-albo oba, `cwd` typu `path`, a `env` mapa tekstów; źródłem `each` jest lista albo
+wartość `exit` jest wyrażeniem całkowitoliczbowym; `with` ustawia `cwd`, `env`,
+`trace` albo kilka z nich, `cwd` typu `path`, `env` mapa tekstów, a `trace`
+zapisane wprost `true` albo `false`; źródłem `each` jest lista albo
 zakres z obiema granicami, a opcja `step` jest dodatnią liczbą całkowitą
 dozwoloną wyłącznie dla zakresu; wartość zwracana przez funkcję z `returns` jest sprawdzana względem tego
 typu, gdy funkcja się kończy, a funkcja, która kończy się bez `return` tego
