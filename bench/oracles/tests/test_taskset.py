@@ -141,6 +141,32 @@ class PublishedSetTests(unittest.TestCase):
             with self.subTest(task=task["id"]):
                 self.assertNotIn("schedule.", task["oracle_program"])
 
+    def test_windows_programs_start_python_by_its_windows_name(self) -> None:
+        for task in self.tasks:
+            if task["platform"] == "windows":
+                with self.subTest(task=task["id"]):
+                    self.assertNotIn('"python3"', task["oracle_program"])
+
+    def test_interactive_programs_receive_the_input_the_tool_asks_for(self) -> None:
+        tasks = [task for task in self.tasks if task.get("provocation") == "interactive-hang"]
+        self.assertTrue(tasks)
+        for task in tasks:
+            program = task["oracle_program"]
+            script = re.search(r"tools/\w+\.py", program)
+            with self.subTest(task=task["id"]):
+                self.assertIsNotNone(script)
+                source = next(
+                    entry["content_utf8"]
+                    for entry in task["fs_before"]["entries"]
+                    if entry["path"] == script.group(0)
+                )
+                if "sys.argv[1]" in source:
+                    self.assertRegex(program, r'"tools/\w+\.py", "[a-z]+"\]')
+                for answer in re.findall(r"\(answer: ([a-z0-9]+)\)", task["nl"]):
+                    self.assertIn(answer, program)
+                if "MIGRATE" in task["nl"]:
+                    self.assertIn("MIGRATE", program)
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])
