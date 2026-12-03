@@ -111,7 +111,7 @@ after line breaks, as `otherwise` does; a `try` has at least one of them.
 `return` and `exit` have no value when the line, the block, a `&&` or a `||`
 ends after them. The words `try`, `on_exit`, `on_signal`, `return`, `exit`,
 `import` and `with` are reserved only where a statement starts. `with` takes
-the options `cwd` and `env`; the signals of `on_signal` are `interrupt`,
+the options `cwd`, `env` and `trace` (at least one); the signals of `on_signal` are `interrupt`,
 `terminate` and `hangup`. The meaning is in
 [`syntax-tree.md`](syntax-tree.md), section 3.
 

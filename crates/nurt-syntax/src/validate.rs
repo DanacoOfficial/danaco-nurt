@@ -760,8 +760,8 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
         BoundStatement::With(construct) => {
             place.object(construct.span.as_ref())?;
             place.ensure(
-                construct.cwd.is_some() || construct.env.is_some(),
-                "a `with` sets `cwd`, `env` or both",
+                construct.cwd.is_some() || construct.env.is_some() || construct.trace.is_some(),
+                "a `with` sets `cwd`, `env`, `trace` or several of them",
             )?;
             if let Some(cwd) = &construct.cwd {
                 bound_expr(&place.member("cwd"), cwd, false)?;

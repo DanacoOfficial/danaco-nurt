@@ -62,7 +62,7 @@ use nurt_contracts::stage::{
     CancelReason, CancelToken, EventSink, ExecCtx, ExecStep, Extensions, Limits, StageImpl,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
-use nurt_exec::{ExecEnv, Executor, OperationOutcome, Outcome, ResultData};
+use nurt_exec::{ExecEnv, Executor, OperationOutcome, Outcome, ResultData, TraceEntry};
 use nurt_lspclient::provider::LspProvider;
 use nurt_plan::{CheckSummary, Plan, PlanOptions};
 use nurt_report::assemble::{ReportBuilder, ReportContext, TargetChange};
@@ -1346,6 +1346,7 @@ impl Engine {
             let report = failure(&reports, &kind, Some(&compiled), error);
             return self.finish(report, &prepared, None, started);
         }
+        let trace_source = program_text.clone();
         let program = ProgramRef::of(&compiled.bound.program, program_text);
         let sink = Arc::new(ContinuationSink::new());
         let report = cancel
@@ -1361,6 +1362,7 @@ impl Engine {
                     cancel,
                     events,
                     started,
+                    text: trace_source.as_deref(),
                 };
                 self.run_program(run)
             })
@@ -1418,6 +1420,7 @@ impl Engine {
             cancel: &cancel,
             events: None,
             started: self.inner.clock.monotonic(),
+            text: None,
         })?;
         if let Some(error) = report.error {
             return Err(error);
@@ -1468,6 +1471,7 @@ impl Engine {
             cancel,
             events,
             started,
+            text,
         } = run;
         let clock = &self.inner.clock;
         let planning = clock.monotonic();
@@ -1500,7 +1504,7 @@ impl Engine {
                 Some(millis(planned.saturating_sub(planning)) + timing.plan_ms.unwrap_or(0));
             timing
         });
-        let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing)?;
+        let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing, text)?;
         report
             .notable
             .extend(crate::shell_notice::notices(&compiled.bound));
@@ -2303,6 +2307,7 @@ fn effective_options(
         script: Some(options.script()),
         privilege: Some(options.privilege.unwrap_or(config.privilege.default)),
         as_user: options.as_user.clone(),
+        trace: Some(options.trace()),
     }
 }
 
@@ -2561,6 +2566,8 @@ struct Run<'a> {
     cancel: &'a CancelToken,
     events: Option<Arc<dyn EventSink>>,
     started: Duration,
+    /// The text the positions of the program refer to, for the trace.
+    text: Option<&'a str>,
 }
 
 fn millis(duration: Duration) -> u64 {
@@ -2723,12 +2730,14 @@ fn report_of(
     compiled: &Compiled,
     outcome: Outcome,
     timing: Option<Timing>,
+    text: Option<&str>,
 ) -> Result<(Report, Vec<Report>), Error> {
     let Outcome {
         status,
         error,
         operations,
         exit,
+        trace,
         ..
     } = outcome;
     let mut pipelines = Vec::new();
@@ -2782,6 +2791,9 @@ fn report_of(
     if let Some(code) = exit {
         builder = builder.exit(code);
     }
+    if !trace.is_empty() {
+        builder = builder.trace(trace_lines(&trace, text));
+    }
     if let Some(timing) = timing {
         builder = builder.timing(timing);
     }
@@ -2792,6 +2804,28 @@ fn report_of(
         )
     })?;
     Ok((report, pipelines))
+}
+
+/// The lines of the trace of an execution: `+` once more for every enclosing
+/// block, the line of the statement and, for the start of a statement, its
+/// first line as written, for a decision the note of the executor.
+fn trace_lines(entries: &[TraceEntry], text: Option<&str>) -> Vec<String> {
+    let source: Vec<&str> = text.map(|text| text.lines().collect()).unwrap_or_default();
+    entries
+        .iter()
+        .map(|entry| {
+            let marks = "+".repeat(entry.depth as usize + 1);
+            let shown = match &entry.note {
+                Some(note) => note.clone(),
+                None => source
+                    .get((entry.line as usize).saturating_sub(1))
+                    .map_or_else(String::new, |line| line.trim().to_owned()),
+            };
+            format!("{marks} L{}  {shown}", entry.line)
+                .trim_end()
+                .to_owned()
+        })
+        .collect()
 }
 
 /// Adds to the report of a script with several pipelines what belongs to the

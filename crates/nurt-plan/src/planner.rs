@@ -651,6 +651,7 @@ impl<'a> Planner<'a> {
             ),
             BoundStatement::With(construct) => (
                 ConstructShape::With {
+                    trace: construct.trace,
                     body: self.block(&construct.body, state)?,
                 },
                 construct.span,

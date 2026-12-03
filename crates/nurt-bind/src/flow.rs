@@ -867,6 +867,7 @@ impl Binder<'_> {
     fn with_block(&mut self, index: usize, construct: &With) -> Result<BoundStatement, BindError> {
         let mut cwd: Option<&Expr> = None;
         let mut env: Option<&Expr> = None;
+        let mut trace: Option<bool> = None;
         let mut seen: Vec<&str> = Vec::new();
         for option in &construct.options {
             let Some(name) = option.name.as_deref() else {
@@ -887,8 +888,12 @@ impl Binder<'_> {
             match name {
                 "cwd" => cwd = Some(&option.value),
                 "env" => env = Some(&option.value),
+                "trace" => match &option.value {
+                    Expr::Bool { v, .. } => trace = Some(*v),
+                    _ => return Err(option_error("trace", "`true` or `false`", option)),
+                },
                 _ => {
-                    let known = ["cwd".to_owned(), "env".to_owned()];
+                    let known = ["cwd".to_owned(), "env".to_owned(), "trace".to_owned()];
                     return Err(BindError::new(
                         ErrorCode::UnknownParam,
                         format!("`with` has no option `{name}`"),
@@ -899,13 +904,17 @@ impl Binder<'_> {
                 }
             }
         }
-        if cwd.is_none() && env.is_none() {
+        if cwd.is_none() && env.is_none() && trace.is_none() {
             return Err(BindError::new(
                 ErrorCode::MissingParam,
-                "`with` needs `cwd:`, `env:` or both",
+                "`with` needs `cwd:`, `env:`, `trace:` or several of them",
             )
             .at(construct.span)
-            .expected(&["cwd: <path>".to_owned(), "env: <map>".to_owned()]));
+            .expected(&[
+                "cwd: <path>".to_owned(),
+                "env: <map>".to_owned(),
+                "trace: <bool>".to_owned(),
+            ]));
         }
         let bound_cwd = match cwd {
             Some(expr) => Some(self.with_value(expr, "path", "cwd")?),
@@ -923,6 +932,7 @@ impl Binder<'_> {
         Ok(BoundStatement::With(BoundWith {
             cwd: bound_cwd,
             env: bound_env,
+            trace,
             body: bound,
             span: construct.span,
         }))
