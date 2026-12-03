@@ -60,9 +60,9 @@ Dla niektórych programów Nurt ma polecenie, a tabela tłumaczy ich zwykłe fla
 | `cut -d, -f1,3 F` | `lines "F"`, potem `split "," names: ["f1", "f2", "f3"]` i `select cells.f1 cells.f3`; po etapie, który daje wiersze (`cat F \| cut …`), bez `lines` |
 | `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` daje `decompress`; `xz` i `bzip2` usuwają źródło, jeśli nie podano `-k` |
 
-`tr` po poleceniu, które daje wiersze (`cat F | tr …`), jest etapem (`B63`): `tr -d SET` to `replace /[SET]/ ""`, `tr -s C` dla jednego znaku to `replace /C+/ "C"`, a `tr A B` dla pojedynczych znaków albo dwóch list tej samej długości bez wspólnych znaków to jedno `replace` na parę. Zakres na pierwszej liście jest klasą znaków wzorca (`a-c_` to `[a-c_]`, `[:digit:]` to `[0-9]`); zakres na drugiej liście (`tr a-z A-Z`), `-c`, zbiór z nowym wierszem i `tr` na początku potoku nie mają tłumaczenia.
+`tr` po poleceniu, które daje wiersze (`cat F | tr …`), jest etapem (`B63`): `tr -d SET` to `replace /[SET]/ ""`, `tr -s C` dla jednego znaku to `replace /C+/ "C"`, a `tr A B` dla pojedynczych znaków albo dwóch list tej samej długości bez wspólnych znaków to jedno `replace` na parę. Zakres na pierwszej liście jest klasą znaków wzorca (`a-c_` to `[a-c_]`, `[:digit:]` to `[0-9]`). Zmiana wielkości liter to `select text: upper(text)` dla `tr a-z A-Z` i `tr '[:lower:]' '[:upper:]'` oraz `select text: lower(text)` w drugą stronę; `upper` i `lower` zmieniają także litery spoza `a-z`, których `tr` nie rusza, a raport o tym informuje. Inny zakres na drugiej liście, `-c`, zbiór z nowym wierszem i `tr` na początku potoku nie mają tłumaczenia.
 
-`date` bez formatu to `evaluate now()`. Format (`date +%F`), `df -h PATH`, `du -h` bez katalogu i `du -h DIR` bez `-s` nie mają postaci w Nurt, ponieważ język nie ma funkcji formatującej chwilę, `disks` nie przyjmuje ścieżki, a Nurt nie ma katalogu bieżącego; wiersz jest uruchamiany jako program, gdy system go ma (`B61`). `wc -l`, `sort -u` i `uniq -c` są tłumaczone (`count`, `sort` z `distinct` oraz `group by: text`).
+`date` bez formatu to `evaluate now()`. `df -h PATH` to `disks "PATH"`, czyli wolumin zawierający ścieżkę. Format (`date +%F`) oraz `du -h` bez katalogu nie mają postaci w Nurt, ponieważ język nie ma funkcji formatującej chwilę, a Nurt nie ma katalogu bieżącego; wiersz jest uruchamiany jako program, gdy system go ma (`B61`). `du -h DIR` bez `-s` to `list "DIR" depth: 1 type: directory view: sizes`, czyli podkatalogi pierwszego poziomu z łącznym rozmiarem każdego; `du -sh DIR` to `find "DIR" |> summarize size`. `wc -l`, `sort -u` i `uniq -c` są tłumaczone (`count`, `sort` z `distinct` oraz `group by: text`).
 
 `cut` tłumaczy ogranicznik jednego znaku (tabulator bez `-d`) oraz listę liczb, przecinków i zamkniętych zakresów (`-f1`, `-f1,3`, `-f2-4`). Postacie ze znakami lub bajtami (`-c`, `-b`), zakres otwarty (`-f2-`), `-s` i dłuższy ogranicznik nie mają tłumaczenia i są uruchamiane jako program, gdy system go ma. Postać z większą liczbą operandów lub inną flagą, niż ma tłumaczenie (`dig +short A HOST`, `ping -W 2 HOST`), jest uruchamiana jako program, gdy system go ma (`B61`).
 
@@ -100,6 +100,31 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Bajty między programami i przekierowania {#bytes-between-programs-and-redirections}
+
+Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przekierowania ich wyjścia zapisuje się za pomocą `run` i nie wymagają one powłoki:
+
+| Bash | Nurt |
+|---|---|
+| `A \| B \| C` | `run ["A"] \|> run ["B"] input: stdin \|> run ["C"] input: stdin` albo `run [["A"], ["B"], ["C"]]` |
+| `set -o pipefail; A \| B` | to samo z `pipefail: true` |
+| `${PIPESTATUS[@]}` | pole `pipe_status` wyniku oraz `stages` z kodem zakończenia każdego programu |
+| `A 2>&1 \| B` | `run ["A"] merge_stderr: true \|> run ["B"] input: stdin` |
+| `A 2>&1` | `run ["A"] merge_stderr: true` albo `stderr: stdout` |
+| `A > F`, `A >> F` | `run ["A"] stdout: "F"`, `run ["A"] stdout: "F" mode: append` |
+| `A 2> F`, `A 2>> F` | `run ["A"] stderr: "F"`, `run ["A"] stderr: "F" mode: append` |
+| `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
+| `A < F` | `run ["A"] stdin_file: "F"` |
+| `A 3> F`, `A 3>> F`, `A 3< F`, `A 3<> F` | `run ["A"] fds: {"3": ">F"}`, `{"3": ">>F"}`, `{"3": "<F"}`, `{"3": "<>F"}` |
+| `A \| tee F` | `run ["A"] tee: ["F"]` |
+| `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
+| `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
+| `$(A)` dla wierszy wyjścia | `run ["A"] \|> lines` |
+| `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+| `P >(A)` | `run ["P", "<a>"] as_sink: {a: ["A"]}`; odbiorca startuje po zakończeniu `P` |
+| `coproc C { A; }`, `echo x >&${C[1]}; read y <&${C[0]}` | `run ["A"] coproc: "C" send: "x" receive: 1`; `close: true` kończy program |
+
+Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
 ### Przypisania, tekst i arytmetyka {#assignments-text-and-arithmetic}
 
 `NAME=value` w osobnym wierszu staje się `let name = evaluate "value"`; nazwą jest zmienna zapisana małymi literami. Wartość złożona z samych cyfr jest liczbą (`i=0` staje się `let i = evaluate 0`), każda inna wartość jest tekstem. Inna zmienna wewnątrz wartości lub słowa jest miejscem na swoją wartość, zapisanym jako `"{@name}"`: `DIR="$BASE/app"` staje się `let dir = evaluate "{@base}/app"`. Wartość jest jednym kawałkiem tekstu, więc nie ma dzielenia na słowa ani rozwijania wzorców, tak jak w słowie powłoki z cudzysłowami. Zmienna, której nie definiuje żadne wcześniejsze `let` ani przypisanie, zachowuje swój błąd. `FOO=1 program` w jednym wierszu jest parametrem `env:` polecenia `run`.
@@ -120,9 +145,9 @@ Rozwinięcia parametrów są tłumaczone na funkcje języka wyrażeń:
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
-Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` nie ma tłumaczenia.
+Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` to `to_int(elapsed() / 1s)`, czyli pełne sekundy działania, w wartości, w arytmetyce i w warunku.
 
-`${v:=x}` przypisuje podczas odczytu i nie ma tłumaczenia; należy zapisać `let v = evaluate default(@v, "x")`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
+`${v:=x}` przypisuje podczas odczytu: staje się instrukcją `let v = evaluate default(@v, "x")` przed poleceniem, a rozwinięcie czyta `@v`; `: ${v:=x}` to tylko ta instrukcja. Przypisanie wewnątrz arytmetyki działa tak samo: `$((i += 2))` staje się `let i = evaluate @i + 2` i czyta `@i`, `$((++i))` i `$((i++))` zmieniają wartość o krok i czytają ją po kroku lub przed nim, a odczytywane są operatory `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` i `**=`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
 
 ```nurt example
 let base = "/home/user/app"
@@ -131,6 +156,15 @@ let i = 0
 let i = @i + 1
 let name = evaluate strip_suffix("report.txt", ".txt")
 ```
+
+Tłumaczenie zapisuje formy z tej tabeli oraz dwie dalsze:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/80; printf 'GET /\r\n' >&3; cat <&3` | `net.tcp "H" 80 send: "GET /\r\n" \|> select data` |
+| `exec 3<>/dev/tcp/H/80; echo ping >&3; exec 3>&-` | `net.tcp "H" 80 send: "ping\n" receive: none` |
+
+Połączenie, które otwarto i z którego nigdy nie czytano, wysyła zapisany do niego tekst i nie czeka na odpowiedź; `/dev/udp/` to `net.udp`. Podstawienie procesu z potokiem lub listą w środku, grupa koprocesu z kilkoma poleceniami i czytanie koprocesu do końca są odrzucane z podaniem powodu, bo każde z nich wymaga osobnego programu albo liczby wierszy (`receive: N`, `until: /pattern/`).
 
 ## Potoki, listy i sekwencje {#pipes-lists-and-sequences}
 
@@ -204,7 +238,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 Rozwijanie nawiasów klamrowych odbywa się tak jak w powłoce, przed uruchomieniem programu: `rm -f /srv/{a,b}.tmp` to `remove "/srv/a.tmp" "/srv/b.tmp"`, a `{1..3}`, `{01..10}`, `{1..10..2}` i `{a..e}` dają swoje elementy. Kilka grup daje wszystkie kombinacje, od lewej, jak w bash. Grupa w cudzysłowie, grupa bez przecinka i `..` (`{}`, `{a}`) oraz słowo o więcej niż 1000 rozwiniętych elementów nie są rozwijane. W `for` pętla `for i in {1..10}` to `each 1..10 as i { … }`, a każda inna lista jest listą swoich słów.
 
-Nie są tłumaczone: arytmetyczne `for ((…))`, `select`, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
+Arytmetyczne `for ((i=A; i<=B; i+=S))` z granicami będącymi liczbami całkowitymi staje się `each A..B as i step: S { … }` (`i<B` kończy się na `B - 1`). `select v in a b; do … done` staje się `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, które kończy `break` w treści. `while read l; do … done < FILE` staje się `each (lines "FILE") as l { … }`. Nie są tłumaczone: arytmetyczne `for`, którego granice nie są zapisanymi liczbami całkowitymi, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
 
 ## Funkcje i parametry skryptu {#functions-and-script-parameters}
 
@@ -283,7 +317,7 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## Co jest odrzucane {#what-is-rejected}
 
-Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpowłoki `( … )`, arytmetyczne `for ((…))`, `select`, wejście interaktywne (`read`) oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
+Podpowłoka `( … )` jest blokiem `steps { … }` (pojedyncze polecenie pozostaje bez zmian). `read -p "Q: " v` to `let v = ask "Q: "`, a `$v` staje się `@v.value`. `eval "tekst"` z tekstem zapisanym w skrypcie jest tłumaczeniem tego tekstu; `eval "$cmd"` nie ma tłumaczenia, ponieważ program budowany w czasie działania to polecenie `eval` języka. Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `read -s`, `read -t`, `read` kilku nazw, `eval` tekstu budowanego w czasie działania oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Skrypt, który potrzebuje którejś z nich, działa bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
 
 ## Skrypty {#scripts}
 

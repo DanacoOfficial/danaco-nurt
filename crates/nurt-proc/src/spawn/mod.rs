@@ -116,6 +116,7 @@ impl Launch {
             limits,
             terminal,
             answers,
+            descriptors: Vec::new(),
         }
     }
 

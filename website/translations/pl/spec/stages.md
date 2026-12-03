@@ -143,10 +143,22 @@ uruchamiane.
 ## 7. Etapy po skutku {#7-stages-after-the-effect}
 
 Etapy dozwolone po skutku (`assert`, `filter`, `select`, `first`, `last`, `skip`,
-`count`, `sort`, `group`) są etapami odczytu wykonywanymi w kroku 5a na rekordach
-skutku. Nigdy nie zmieniają świata. Nieudany `assert` w kroku 5a zgłasza
-`E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie jest
-wycofywany. Wycofuje tylko `verify` (krok 6).
+`count`, `sort`, `group`, `lines`, `parse`, `split`) są etapami odczytu wykonywanymi
+w kroku 5a na rekordach skutku. Nigdy nie zmieniają świata. Nieudany `assert` w
+kroku 5a zgłasza `E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie
+jest wycofywany. Wycofuje tylko `verify` (krok 6). `lines` przyjmuje rekord `exec`
+zakończonego uruchomienia i czyta plik jego standardowego wyjścia (`stdout_file`, a
+przy połączonych strumieniach `output_file`).
+
+Potok programów jest jednym etapem skutku. Jego krok planu rozwiązuje każdy program i
+przekierowania; jego krok wykonania uruchamia wszystkie programy, zanim zaczeka na
+pierwszy. Standardowe wyjście każdego programu trafia na standardowe wejście
+następnego przez ograniczony kanał, więc wolny odbiorca zatrzymuje nadawcę, a pamięć
+konsoli nie zależy od rozmiaru strumienia; żaden plik nie przechowuje strumienia.
+Pliki `stdout`, `stderr` i `tee` są celami wykrywania zmian uruchomienia: ich
+poprzednia zawartość jest zachowywana przed startem pierwszego programu, a wpis
+dziennika ją przywraca. Rekordem skutku jest jeden `exec`, który wymienia każdy program
+w `stages`, a ich statusy w `pipe_status`.
 
 `verify`, które kończy blok `steps` albo skrypt, jest krokiem 6 całego bloku.
 Wykonawca zatwierdza jedyny wpis bloku, uruchamia sprawdzenie na jego skutku i,
