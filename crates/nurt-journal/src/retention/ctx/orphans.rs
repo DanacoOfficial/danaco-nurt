@@ -21,7 +21,7 @@
 //! A file is removed only when
 //!
 //! 1. it is older than [`GRACE`], so that the lock file of a transaction that
-//!    has just started is never examined;
+//!    has started a moment before is never examined;
 //! 2. a non-blocking attempt to take its lock succeeds, so that a file in use
 //!    is never removed;
 //! 3. no entry carries its number once the lock is held.
