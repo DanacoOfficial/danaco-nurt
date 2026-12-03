@@ -412,13 +412,22 @@ typu, kończy się błędem `E_TYPE`.
 | `check` | `assert` przed skutkiem; niepowodzenie niczego nie zmienia | brak |
 | `mutate` | jedyny etap zmiany | zmiana, zapisana w dzienniku |
 | `run` | jedyny etap uruchamiający program | skutki programu, śledzone |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
 | `verify` | `verify (…)`; niepowodzenie wycofuje skutek | wycofanie |
 
 Potok ma co najwyżej jeden etap fazy `mutate` lub `run`. Etapy fazy `after`
 stoją wyłącznie po nim, a `verify`, gdy jest obecny, jest ostatnim etapem. Każdy
 inny etap po skutku jest odrzucany z błędem `E_ONE_EFFECT`. Zdekodowane drzewo
 powiązane, które łamie te reguły, jest odrzucane z błędem `E_AST_SCHEMA`.
+
+Łańcuch programów jest jednym skutkiem. Zanim zostaną przypisane fazy, powiązywacz przenosi
+każde `run` z `input: stdin`, stojące bezpośrednio po `run`, do parametru `pipe` tego `run`,
+jako mapę jego parametrów (pierwszy argument pozycyjny to `command`; `input` jest
+pomijane): `run ["a"] |> run ["b"] cwd: "/x" input: stdin` jest wiązane jako
+`run ["a"] pipe: [{command: ["b"], cwd: "/x"}]`. Drzewo powierzchniowe zachowuje etapy
+w postaci zapisanej; tylko drzewo powiązane zawiera połączone `run`. `run` z
+`input: stdin` po jakimkolwiek innym poleceniu pozostaje osobnym etapem i otrzymuje
+rekordy na standardowe wejście.
 
 ## 6. `ast_hash` {#6-asthash}
 

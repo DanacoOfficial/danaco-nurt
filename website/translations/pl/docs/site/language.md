@@ -140,6 +140,20 @@ Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, za
 
 Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
 
+### Listy, czas i adresy URL {#lists-time-and-urls}
+
+Polecenia `sort` i `summarize` działają na rekordach; te funkcje działają na liście, którą trzyma wyrażenie. Argument `null` daje `null`.
+
+| Funkcja | Wynik |
+|---|---|
+| `sum(list)` | suma liczb całkowitych (`int`) lub liczb (`number`); `0` dla pustej listy; przepełnienie to `E_INVALID_VALUE` |
+| `sort(list)`, `sort(list, "desc")` | elementy w porządku rosnącym lub malejącym; elementy z różnych rodzin typów to `E_TYPE` |
+| `reverse(list)` | elementy w odwrotnej kolejności |
+| `at(list, index)` | element na pozycji liczonej od 0, od końca dla liczby ujemnej, `null` poza listą |
+| `format_time(instant, layout)`, `format_time(instant, layout, zone)` | chwila zapisana układem `strftime`, na przykład `%Y-%m-%d %H:%M`; strefa to nazwa IANA, na przykład `"Europe/Warsaw"`, bez niej UTC |
+| `time_parts(instant)`, `time_parts(instant, zone)` | mapa z polami `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 to poniedziałek), `day_of_year` i `unix` |
+| `url_encode(text)` | tekst jako część adresu URL: każdy bajt poza literą, cyfrą, `-`, `_`, `.` i `~` to `%` i dwie cyfry szesnastkowe |
+
 ### Fakty o działającym programie {#facts-of-the-running-program}
 
 | Funkcja | Wynik |
@@ -201,6 +215,16 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 each (find "/srv/app" glob: "**/*.log") as f {
     lines f.path |> filter text ~ /ERROR/ |> write "/srv/reports/" + f.name + ".err" mode: overwrite
 }
+```
+
+## Programy wymieniające bajty {#programs-that-exchange-bytes}
+
+`run`, które następuje po `run` i podaje `input: stdin`, jest następnym programem potoku: bajty standardowego wyjścia pierwszego płyną na standardowe wejście drugiego, gdy oba działają, bez pliku i bez powłoki, a wynik wymienia kod zakończenia każdego programu w `pipe_status`. `run [["a"], ["b"]]` jest tym samym potokiem zapisanym jako lista. `stdout:`, `stderr:`, `mode:` i `tee:` kierują wyjście do plików, które dziennik potrafi przywrócić. Po `run` etap `lines` odczytuje wyjście programu jako rekordy.
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: stdout mode: append
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
 ```
 
 ## Kilka zmian w jednym wywołaniu {#several-changes-in-one-call}

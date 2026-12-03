@@ -77,11 +77,11 @@ fn return_belongs_to_a_function() {
 fn source_and_dot_become_import() {
     assert_eq!(
         translated("source /srv/lib/deploy.sh"),
-        "import \"/srv/lib/deploy.sh\""
+        "import \"/srv/lib/deploy.nurt\""
     );
     assert_eq!(
         translated(". /srv/lib/deploy.sh"),
-        "import \"/srv/lib/deploy.sh\""
+        "import \"/srv/lib/deploy.nurt\""
     );
 }
 
@@ -117,6 +117,74 @@ fn a_list_of_commands_that_no_condition_expresses_becomes_a_chain() {
 fn a_command_that_makes_an_exit_code_ends_the_program_after_a_failure() {
     let text = translated("mkdir /srv/b || exit 2");
     assert!(text.ends_with(" || exit 2"), "{text}");
+}
+
+#[test]
+fn a_subshell_is_a_block() {
+    let text = translated("( mkdir /srv/a; mkdir /srv/b )");
+    assert!(text.starts_with("steps {"), "{text}");
+    assert_eq!(
+        translated("( mkdir -p /srv/a )"),
+        "create \"/srv/a\" type: directory"
+    );
+}
+
+#[test]
+fn an_arithmetic_for_visits_whole_numbers() {
+    assert_eq!(
+        translated("for ((i=1; i<=10; i+=2)); do mkdir -p /srv/a; done"),
+        "each 1..10 as i step: 2 {\n    create \"/srv/a\" type: directory\n}"
+    );
+    assert_eq!(
+        translated("for ((i = 0; i < 3; i++)); do mkdir -p /srv/a; done"),
+        "each 0..2 as i {\n    create \"/srv/a\" type: directory\n}"
+    );
+    let error = error_of("for ((i=0; i<$n; i++)); do mkdir -p /srv/a; done");
+    assert_eq!(error.code(), ErrorCode::Uncorrectable);
+}
+
+#[test]
+fn select_is_a_menu_that_repeats_until_break() {
+    assert_eq!(
+        translated("select c in red green; do mkdir -p /srv/a; break; done"),
+        "repeat until: false {\n    let c = ask \"#? \" choices: [\"red\", \"green\"]\n    create \"/srv/a\" type: directory\n    break\n}"
+    );
+}
+
+#[test]
+fn read_asks_the_user_and_the_answer_is_the_field_value() {
+    assert_eq!(
+        translated("read -p \"Name: \" name"),
+        "let name = ask \"Name: \""
+    );
+    assert_eq!(translated("read -r name"), "let name = ask \"\"");
+    let text = translated("read -p \"Go? \" ans\nif [ \"$ans\" = y ]; then mkdir -p /srv/a; fi");
+    assert!(text.starts_with("let ans = ask \"Go? \"\n"), "{text}");
+    assert!(text.contains("@ans.value"), "{text}");
+    for input in ["read -s secret", "read a b", "read -t 5 x"] {
+        let error = error_of(input);
+        assert_eq!(error.code(), ErrorCode::Uncorrectable, "{input}");
+    }
+}
+
+#[test]
+fn while_read_visits_the_lines_of_a_file() {
+    assert_eq!(
+        translated("while read line; do mkdir -p /srv/a; done < /srv/list.txt"),
+        "each (lines \"/srv/list.txt\") as line {\n    create \"/srv/a\" type: directory\n}"
+    );
+    let error = error_of("while read line; do mkdir -p /srv/a; done");
+    assert_eq!(error.code(), ErrorCode::Uncorrectable);
+}
+
+#[test]
+fn eval_of_a_written_out_text_is_the_translation_of_the_text() {
+    assert_eq!(
+        translated("eval \"mkdir -p /srv/a\""),
+        "create \"/srv/a\" type: directory"
+    );
+    let error = error_of("eval \"$command\"");
+    assert_eq!(error.code(), ErrorCode::Uncorrectable);
 }
 
 #[test]
