@@ -49,5 +49,5 @@
       "output": "info \"/srv/notes.txt\"\n|> select size"
     }
   ],
-  "fallback": "run [\"bash\", \"b12-wc.sh\"]"
+  "untranslated": "line 6"
 }
