@@ -131,7 +131,11 @@ const NETWORK_PROGRAMS: &[&str] = &[
     "systemsetup",
     "tzutil",
     "date",
-    "powershell",
+    "reg",
+    "netsh",
+    "sc",
+    "cmd",
+    "ipconfig",
 ];
 
 /// Commands that change the firewall, the routes, the DNS and the clock.
@@ -182,7 +186,6 @@ const ADMIN_PROGRAMS: &[&str] = &[
     "dscl",
     "userdel",
     "chpasswd",
-    "powershell",
     "groupadd",
     "dseditgroup",
     "groupdel",
@@ -199,6 +202,8 @@ const ADMIN_PROGRAMS: &[&str] = &[
     "lsblk",
     "diskutil",
     "mkfs",
+    "diskpart",
+    "format",
 ];
 
 /// Sites permitted to start programs.
@@ -1155,7 +1160,7 @@ fn static_admin_calls_name_approved_programs() {
         }
     }
     for program in NETWORK_PROGRAMS {
-        if !named.contains(*program) && *program != "powershell" {
+        if !named.contains(*program) {
             findings.push(format!("approved program `{program}` is not used"));
         }
     }

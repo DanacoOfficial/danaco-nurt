@@ -25,7 +25,7 @@ disks.format <device> fs: <enum(ext4|xfs|btrfs|vfat|ntfs|exfat)> [name: value]..
 
 ## Description
 
-`disks.format` creates a file system with `mkfs.<type>` on Linux, `diskutil eraseVolume` on macOS and `Format-Volume` on Windows. The change is irreversible. The preview and the report list the device, its partitions, file systems, mount points and the size of the data that is lost; a device with a mounted partition is refused with `E_IN_USE`. `fs` is `ext4`, `xfs`, `btrfs`, `vfat`, `ntfs` or `exfat` (macOS accepts `vfat` and `exfat`).
+`disks.format` creates a file system with `mkfs.<type>` on Linux, `diskutil eraseVolume` on macOS and `format` on Windows. The change is irreversible. The preview and the report list the device, its partitions, file systems, mount points and the size of the data that is lost; a device with a mounted partition is refused with `E_IN_USE`. `fs` is `ext4`, `xfs`, `btrfs`, `vfat`, `ntfs` or `exfat` (macOS accepts `vfat` and `exfat`).
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -54,7 +54,7 @@ A format is irreversible: the preview is the only safeguard.
 | Reversibility | `irreversible` |
 | Implementation | `system_program` |
 | Reversibility conditions | Irreversible; the preview lists the device, its partitions, file systems, mount points and the size of the data that is lost. |
-| External use | `system_program`: `mkfs`, `lsblk`, `diskutil`, `powershell`; File systems are created with mkfs on Linux, diskutil on macOS and Format-Volume on Windows. |
+| External use | `system_program`: `mkfs`, `lsblk`, `diskutil`, `format`; File systems are created with mkfs on Linux, diskutil on macOS and format on Windows. |
 
 ## Examples
 

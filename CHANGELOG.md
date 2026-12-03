@@ -33,6 +33,11 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The Windows administration no longer starts PowerShell. Firewall rules,
+  routes and name servers use `reg` and `netsh`, the clock uses the registry,
+  `sc`, `net` and the native `SetSystemTime`, account reads and password changes
+  use the native `NetUser*` functions, and disks use `diskpart` and `format`.
+  `disks.resize` on Windows ends with `E_UNSUPPORTED`.
 - The program `shell-replacement` of the crate `nurt-bench` has no default
   corpus and no default command directory. Further command directories come
   from the option `--commands DIR` (repeatable) and from the environment
