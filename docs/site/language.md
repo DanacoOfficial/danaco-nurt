@@ -173,6 +173,18 @@ with cwd: "/srv/app" env: {"CI": "1"} {
 }
 ```
 
+## Trace of the execution
+
+`nurt --trace <program>` (call option `trace: true`) and the block `with trace: true { … }` write the trace of the execution into the report member `trace`, the equivalent of `set -x` of a shell and of `Set-PSDebug -Trace 1`. A line is `+`, one more `+` for every enclosing block, `L` and the line of the statement in the program, and the statement as written; the decision of a `when` (`when: branch 2`, `when: otherwise`) and every iteration of a loop (`iteration 3`) have a line of their own, and a `let` writes the value it gave. A block `with trace: false { … }` switches the trace off inside the block. The trace shows what ran; an error stays in the member `error`.
+
+```nurt
+each 1..2 as n {
+    write "/srv/app/out.txt" "x" mode: overwrite
+}
+```
+
+With `--trace` the result of this program ends with the lines `+ L1  each 1..2 as n {`, `+ L1  iteration 1`, `++ L2  write "/srv/app/out.txt" "x" mode: overwrite`, `+ L1  iteration 2` and the line of the second write.
+
 ## Importing functions
 
 `import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and journaled holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.

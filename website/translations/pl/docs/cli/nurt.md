@@ -34,7 +34,7 @@ Powłoka usuwa własne cudzysłowy, zanim uruchomi program, więc tekst języka 
 | `--version` | flaga | | Wypisz wersję wraz z danymi kompilacji, prawami autorskimi i licencją. |
 | `-h`, `--help` | flaga | | Wypisz sposób użycia. Jako pierwszy argument po nazwie podpolecenia wypisuje sposób użycia tego podpolecenia i kończy działanie z kodem wyjścia 0, bez jego uruchamiania. |
 
-Opcje programu (`--variant`, `--preview`, `--approve`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
+Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
 
 ## Wyjście i kolor {#output-and-colour}
 
@@ -61,7 +61,7 @@ Uruchamia program podany jako argumenty.
 Składnia:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -70,6 +70,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--lim
 | `--variant` | `a`, `b`, `c` | skonfigurowany wariant | Notacja tekstu programu. |
 | `--preview` | flaga | wyłączone | Oblicz skutek bez jego zastosowania. |
 | `--approve` | flaga | wyłączone | Zatwierdź zmianę, która w całym programie osiąga `scope.approve_targets` lub `scope.approve_bytes`; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega i potwierdza się samo błędem `E_CONFIRM`. |
+| `--trace` | flaga | wyłączone | Zapisz w wyniku ślad wykonania: wiersz dla każdej instrukcji, gałęzi i iteracji, z numerem wiersza programu (`spec/report.md`, sekcja 2.3). Ustawia opcję wywołania `trace: true`; odpowiednik `set -x` i `Set-PSDebug -Trace 1`. |
 | `--json` | flaga | wyłączone | To samo co `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format wyniku. |
 | `--limit` | liczba całkowita od 1 do 5000 | 50 | Rekordy na stronę. |
@@ -93,7 +94,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Uruchamia plik programu z wartościami jego parametrów. Plik jest jednym programem: dozwolonych jest kilka instrukcji, `when`, pętle, `steps` i funkcje; kilka potoków, które zmieniają, zapisuje się za pomocą `steps`. Pierwszy wiersz zaczynający się od `#!` jest ignorowany.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -127,7 +128,7 @@ Uruchamia plik skryptu. Każdy potok pliku jest osobną operacją. Pierwszy wier
 Składnia:
 
 ```
-nurt script <file | -> [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 Plik `-` jest standardowym wejściem. Opcje są takie same jak w `exec`.
