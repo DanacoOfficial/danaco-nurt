@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Quality
 lead: The rules for code, commits and files in the repository, and the checks that apply them.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
 ---
@@ -75,8 +75,8 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
+The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
 
-Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
+Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
 
 See [supply chain and releases](/quality/supply-chain/) for dependency and signing rules, and [contributing](/project/contributing/) for the process.

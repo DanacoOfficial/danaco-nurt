@@ -5,7 +5,7 @@ section: project
 order: 3
 eyebrow: Project
 lead: One version number for the program and a separate one for each format that other programs depend on.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [project/status, project/releases, architecture/c-interface, product/effect-reports]
 keywords: [semantic versioning, compatibility, deprecation, abi, catalog]
 ---
@@ -16,7 +16,7 @@ keywords: [semantic versioning, compatibility, deprecation, abi, catalog]
 
 ## One program, several versions
 
-The program `nurt` is versioned with [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). The language, the syntax tree, the command catalog, the report format and the C interface carry version numbers of their own, so that a host program depends on a format without depending on the version of the program. The current program version is 0.1.2; the [current state](/project/status/) page lists the version of every format.
+The program `nurt` is versioned with [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). The language, the syntax tree, the command catalog, the report format and the C interface carry version numbers of their own, so that a host program depends on a format without depending on the version of the program. The current program version is 0.1.5; the [current state](/project/status/) page lists the version of every format.
 
 ## What carries which version
 
@@ -57,7 +57,7 @@ For the catalog the specification is explicit: removing or renaming a command or
 | Deprecation of a language element | marked in `help`; removed no earlier than 24 months later, in a major version | [Versioning and support](/docs/guide/versioning/) |
 | Previous major version of the syntax tree | accepted for at least 24 months | [Versioning and support](/docs/guide/versioning/) and [syntax trees](/docs/specification/syntax-tree/) |
 | Long-term support | one release a year is a long-term support release; it receives fixes of defects and vulnerabilities for 36 months and no new features | [Versioning and support](/docs/guide/versioning/) |
-| Security fixes | applied to the `main` branch and published in a new release | [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/SECURITY.md) |
+| Security fixes | applied to the `main` branch and published in a new release | [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/SECURITY.md) |
 
 ## Names that use a version
 

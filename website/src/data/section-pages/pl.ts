@@ -302,18 +302,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.2',
-      version: '0.1.2',
-      date: '28 listopada 2026',
-      text: 'Kreator instalacji dla Windows, wyszukiwanie i zamiana wyrażeniem regularnym w czasie proporcjonalnym do liczby dopasowań, kontrola statyczna przyjmująca każdy poprawny literał oraz dziennik działający na woluminie danych macOS.',
+      title: 'Wersja 0.1.5',
+      version: '0.1.5',
+      date: '30 listopada 2026',
+      text: 'Trwałe usuwanie z potwierdzeniem, sesje, których zmiany można wymienić, podsumować i cofnąć w całości, receptury, kontrola całego projektu w jednym wywołaniu, verify obejmujące kilka kroków, zatwierdzanie dużych i ryzykownych zmian oraz pierwszy wiersz z werdyktem w każdym wyniku.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-11-30', title: 'Wersja 0.1.5', text: 'erase, session, recipe, project.check, verify obejmujące kilka kroków, zatwierdzanie ryzykownych zmian i werdykt w pierwszym wierszu.' },
+        { label: '2026-11-29', title: 'Wersja 0.1.3', text: 'Odpowiedzi w częściach czytanych dalej poleceniem next, katalog bazowy sesji interaktywnej i krótsze wyniki read.' },
         { label: '2026-11-28', title: 'Wersja 0.1.2', text: 'Kreator instalacji dla Windows, szybsze wyszukiwanie i zamiana, dziennik na woluminie danych macOS.' },
-        { label: '2026-11-27', title: 'Wersja 0.1.1', text: 'Konstrukcje sterujące, polecenia administracyjne, podniesienie uprawnień, polecenie next i szybszy dziennik przy wielu małych plikach.' },
-        { label: '2026-11-22', title: 'Wersja 0.1.0', text: 'Pierwsze wydanie: silnik, język, katalog poleceń, dziennik, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Z czego składa się projekt' },
@@ -322,7 +322,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Trzy systemy operacyjne, po jednym pliku wykonywalnym',
       lead: 'nurt w Linuksie i macOS, nurt.exe w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.2'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.5'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

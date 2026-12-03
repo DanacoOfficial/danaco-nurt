@@ -1,11 +1,11 @@
 ---
 title: Releases
-description: The releases of Danaco Nurt, 0.1.2 of 28 November 2026, 0.1.1 of 27 November 2026 and 0.1.0 of 22 November 2026, with what each brought and the way to verify a download.
+description: The releases of Danaco Nurt from 0.1.0 of 22 November 2026 to 0.1.5 of 30 November 2026, with what each brought and the way to verify a download.
 section: project
 order: 1
 eyebrow: Project
-lead: Three releases between 22 and 28 November 2026, each with its additions, changes and fixes.
-updated: 2026-11-28
+lead: Five releases between 22 and 30 November 2026, each with its additions, changes and fixes. Release 0.1.4 was not made.
+updated: 2026-12-03
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [releases, changelog, archives, checksums, signature]
 ---
@@ -19,17 +19,29 @@ keywords: [releases, changelog, archives, checksums, signature]
 <Timeline
   items={[
     {
+      label: '2026-11-30',
+      title: 'Version 0.1.5',
+      text: 'Permanent removal with erase, sessions with a base directory, marks, a summary and undo of a whole session, recipes, project.check, a verify over several steps, approval of large changes and of changes outside the project, a check of free space, and a first line with the verdict in every result.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
+      current: true,
+    },
+    {
+      label: '2026-11-29',
+      title: 'Version 0.1.3',
+      text: 'Responses given in parts that next reads further, a base directory of the interactive session, the signature of a command in the errors about its call, and shorter results of read, lines and info.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
+    },
+    {
       label: '2026-11-28',
       title: 'Version 0.1.2',
       text: 'A setup wizard for Windows, search and replace with a regular expression in time proportional to the matches, a static check that accepts every valid literal, a journal that is active on the data volume of macOS, and a library archive for musl about four times smaller. The release has archives for Linux and Windows; macOS is built from source.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CHANGELOG.md',
-      current: true,
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
     },
     {
       label: '2026-11-27',
       title: 'Version 0.1.1',
       text: 'Control constructs, administration commands, privilege elevation, the command next, a short response of run, a faster journal for many small files, updated dependencies and static linking of liblzma on Linux.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md',
     },
     {
       label: '2026-11-22',
@@ -40,7 +52,51 @@ keywords: [releases, changelog, archives, checksums, signature]
   ]}
 />
 
-The [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CHANGELOG.md) follows Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0.
+The [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/CHANGELOG.md) follows Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0.
+
+## Version 0.1.5
+
+Release 0.1.5 is dated 2026-11-30. Release 0.1.4 was not made; the version after 0.1.3 is 0.1.5.
+
+**Added.**
+
+- [`erase`](/docs/commands/erase/) removes files and directory trees permanently, without keeping them in the journal, to free disk space quickly. A call without `confirm` removes nothing and fails with `E_CONFIRM`, which carries the counters, the largest entries and a confirmation token; a call with the token removes the targets when they are unchanged. `erase` refuses the root of a file system, mount points, the home directory, system paths and the journal. `remove` does not change.
+- [`session`](/docs/commands/session/) keeps the base directory, the environment variables and an activated virtual environment between calls. [`session.mark`](/docs/commands/session.mark/) names a point of the session, [`session.changes`](/docs/commands/session.changes/) lists the net change of every file the session changed, and [`session.summary`](/docs/commands/session.summary/) writes it as Markdown or JSON. [`undo`](/docs/commands/undo/) takes `session: true` and `since: <operation or mark>` and reverts a whole session or a task as one journal entry that `redo` restores. The operations of a running session stay undoable whatever their age and count.
+- [`recipe`](/docs/commands/recipe/) keeps a program under a name and runs it again with the limits, approvals, journal and report of a program written by the caller.
+- [`project.check`](/docs/commands/project.check/) formats, builds, lints and tests a project in one call and returns one verdict: the two lines of a pass, or the failed step with its first diagnostics.
+- [`verify`](/docs/commands/verify/) as the last statement of a `steps` block or of a script checks all the steps before it as one transaction. Without `check` it runs the build, the linter and the tests of every project that holds a changed file; a failed check rolls every change back with `E_ROLLED_BACK`.
+- [`code.read`](/docs/commands/code.read/) returns the definition of a symbol with its line range, and [`code.edit`](/docs/commands/code.edit/) replaces, inserts or removes a definition by its name. [`git.resolve`](/docs/commands/git.resolve/) settles the conflicts of a stopped merge or rebase for a whole file or hunk by hunk.
+- Approval of large and risky changes: the call option `approve` approves a change that reaches `scope.approve_targets` or `scope.approve_bytes`, and the rule of the zones of risk (`scope.zones`) requires approval for a write, removal or move outside the project and the temporary directory and for an external or irreversible effect, such as `git.push`. A change that needs approval ends with `E_APPROVAL_REQUIRED` and a `fix` that repeats it.
+- Free space: a change that does not fit the free space of its volume is refused before the first write with `E_NO_SPACE`, and the note `low_space` reports a write that leaves less than `space.warn_below` (default `1gib`).
+- Every refusal carries a ready program in `fix` or the accepted values in `expected`. The preview of `journal.purge` returns the plan of what it frees and which operations can no longer be undone. `find` leaves the contents of `.git`, `.hg` and `.svn` out by default.
+- The MCP server can send `job.started` and `job.finished` of a job that outlives its call (`mcp.notify_jobs`), and `jobs` of a finished job returns the verdict, the diagnostics and the end of the output.
+
+**Changed.**
+
+- The first line of every text result is the verdict, `OK`, `ERROR` or `DECISION`, followed by the command, the effect in short, the codes of the warnings and the next step. The JSON form gains the field `verdict`.
+- The parameter `mode` of [`write`](/docs/commands/write/) is optional and defaults to `auto`: an existing file is replaced with the warning `overwrote_existing` and the operation to undo in the first line.
+- `erase` is a command and is no longer corrected to `remove`.
+- The start of the engine no longer calibrates the cost model of the journal volumes on every call.
+
+**Fixed.** `analyze.format` can be undone; `find` no longer returns the directory it searches; a conflict of `git.merge` or `git.rebase` leaves the repository in the stopped state, so `continue` and `abort` work; `run` no longer collapses lines that differ only in numbers; an operation no longer runs without its journal entry when two state directories that share the journal of a volume take the same operation number at the same moment.
+
+**Security.** The setup wizard for Windows passes the SHA-256 sum of the job file to the elevated worker, which checks it before it changes anything. Releases up to 0.1.3 do not check the file.
+
+**Platforms.** The release has archives for Linux (glibc and musl) and Windows (MSVC), each on x86_64 and aarch64, and the setup wizard for Windows. No macOS archive is published yet.
+
+## Version 0.1.3
+
+**Added.**
+
+- The key `output.first_chars` gives the text of a response in parts; [`next`](/docs/commands/next/) reads the further parts (`next`, `next 200`, `next all`).
+- The interactive session has a base directory, the directory from which the program was started. The prompt shows it, every program typed in the session runs with it as the call parameter `base`, and the session word `cd` changes it. The language still has no current directory.
+- An error about the form of the call of a command carries the signature of the command, written as the line `usage` after the line `help`.
+
+**Changed.** The text of `read`, `lines` and of a document key shows what was read first, without a table and without repeating the path; a path that all rows of a table share is written once above the table; a record with more than eight fields is written as one line per field.
+
+**Fixed.** A Windows path in quotes is accepted for a parameter that takes a list of paths, and a path that starts with `..\` is read as a Windows path. `nurt-bench run --condition nurt` starts a run with `nurt serve`.
+
+**Platforms.** The release has archives for Linux and Windows; no macOS archive is published.
 
 ## Version 0.1.2
 
@@ -111,7 +167,7 @@ The first release, dated 2026-11-22. Added:
 
 ## Archives
 
-The packaging definitions in [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/release-0.1.2/packaging) name a program archive `nurt-<version>-<target>` and a library archive `nurt-lib-<version>-<target>`. The archives of release 0.1.2 are `.tar.gz` for Linux and `.zip` for Windows.
+The packaging definitions in [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.5/packaging) name a program archive `nurt-<version>-<target>` and a library archive `nurt-lib-<version>-<target>`. The archives of release 0.1.5 are `.tar.gz` for Linux and `.zip` for Windows.
 
 | Target | Form |
 |---|---|
@@ -132,7 +188,7 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-The tag of each release is signed with the same key (`git tag -v`), and `nurt.exe` carries an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/SECURITY.md) and on [supply chain](/quality/supply-chain/).
+The tag of each release is signed with the same key (`git tag -v`), and `nurt.exe` carries an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/SECURITY.md) and on [supply chain](/quality/supply-chain/).
 
 ## Where releases are published
 

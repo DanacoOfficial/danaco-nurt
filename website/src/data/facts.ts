@@ -78,14 +78,14 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/commands/',
   },
   coreCommands: {
-    value: '34',
+    value: '37',
     kind: 'stated',
     label: { en: 'core commands', pl: 'poleceń rdzenia' },
     source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
     href: '/docs/guide/',
   },
   optionalGroups: {
-    value: '14',
+    value: '18',
     kind: 'stated',
     label: { en: 'optional command groups', pl: 'opcjonalnych grup poleceń' },
     source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },

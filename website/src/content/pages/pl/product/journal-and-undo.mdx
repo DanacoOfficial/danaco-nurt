@@ -5,7 +5,7 @@ section: product
 order: 3
 eyebrow: Produkt
 lead: Każda zmiana plików jest zapisywana razem ze stanem, który ją poprzedzał, aby można ją było przejrzeć, cofnąć i zastosować ponownie.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
 keywords: [dziennik, cofanie, ponawianie, historia, odtwarzanie po awarii, retencja]
 ---
@@ -34,6 +34,9 @@ Poprzednia zawartość jest zachowywana przez przeniesienie usuniętego wpisu do
 | `history` | wypisuje operacje, od najnowszej; filtruje według `state`, `path`, `since`, `before` i `deleted` |
 | `undo` | odwraca jedną operację, każdą operację od danego punktu, zmiany jednego pliku albo wybrane elementy operacji |
 | `redo` | stosuje cofniętą operację ponownie |
+| `session.mark` | nazywa punkt sesji; `undo since:` przyjmuje tę nazwę |
+| `session.changes` | wymienia wypadkową zmianę każdego pliku, który sesja zmieniła |
+| `session.summary` | zapisuje, co sesja zmieniła, dla każdego pliku i symbolu, jako Markdown albo JSON |
 
 Operacja ma stan `available`, `partial`, `expired` albo `undone`, a `history` podaje, który z nich.
 
@@ -43,9 +46,12 @@ undo 18 on_conflict: include_later
 undo file: "/home/user/app/config.toml" since: 12
 undo to: 30
 redo
+session.mark "refactor-config"
+undo since: "refactor-config"
+undo session: true preview: true
 ```
 
-Strony poleceń [`history`](/pl/docs/commands/history/), [`undo`](/pl/docs/commands/undo/) i [`redo`](/pl/docs/commands/redo/) opisują każdy parametr. `undo` bez argumentów odwraca najnowszą dostępną operację sesji, która sama nie jest cofnięciem.
+Strony poleceń [`history`](/pl/docs/commands/history/), [`undo`](/pl/docs/commands/undo/) i [`redo`](/pl/docs/commands/redo/) opisują każdy parametr. `undo` bez argumentów odwraca najnowszą dostępną operację sesji, która sama nie jest cofnięciem. Od wersji 0.1.5 `undo session: true` cofa całą sesję, a `undo since: "<znacznik>"` zadanie rozpoczęte od znacznika, jako jeden wpis dziennika, który przywraca `redo`; operacje innych sesji nigdy nie są cofane.
 
 Zanim cokolwiek zostanie zapisane, `undo` porównuje każdy element ze stanem, który dziennik zapisał po operacji. Jeśli plik zmienił się od tego czasu, nic nie jest zmieniane, chyba że `on_conflict` stanowi inaczej: `report` (domyślnie) kończy się błędem `E_JOURNAL_CONFLICT` i wypisuje różnice, `abort` kończy się błędem, `force` cofa mimo to, `include_later` cofa także późniejsze operacje na tych samych elementach, a `partial` przywraca elementy, które są jeszcze przechowywane.
 
@@ -70,7 +76,9 @@ Raport oznacza jako nieodwracalne między innymi:
 | Program uruchomiony przez `run`, który pasuje do tabeli programów ze skutkami poza komputerem, na przykład `git push` | [`run`](/pl/docs/commands/run/) |
 | `load_extension` oraz pragmy `temp_store_directory` i `data_store_directory` polecenia `sql` | podgląd [`sql`](/pl/docs/commands/sql/) |
 
-Brak miejsca lub nieaktywny dziennik nigdy nie powoduje niepowodzenia operacji użytkownika: operacja jest wykonywana, a cel dostaje oznaczenie z przyczyną, na przykład `no_space_for_copy`, `journal_inactive` lub `too_large_for_journal`. Usunięcie nigdy nie kasuje danych po tym, jak dziennik nie zdołał ich zachować.
+Brak miejsca na kopię w dzienniku lub nieaktywny dziennik nigdy nie powoduje niepowodzenia operacji użytkownika: operacja jest wykonywana, a cel dostaje oznaczenie z przyczyną, na przykład `no_space_for_copy`, `journal_inactive` lub `too_large_for_journal`. Usunięcie nigdy nie kasuje danych po tym, jak dziennik nie zdołał ich zachować. Od wersji 0.1.5 zmiana, której własny wynik nie mieści się w wolnym miejscu woluminu, jest odrzucana przed pierwszym zapisem z błędem `E_NO_SPACE`.
+
+[`erase`](/pl/docs/commands/erase/) usuwa bez dziennika, aby szybko zwolnić miejsce na dysku: najpierw zwraca token potwierdzenia, a jego `undo` odmawia.
 
 Wpis wykonany z `privilege: elevated` jest cofany tym samym backendem: `undo N privilege: elevated`. W macOS dziennik jest aktywny dla ścieżek woluminu danych od wydania 0.1.2.
 
@@ -86,7 +94,7 @@ W każdej chwili awarii poprzednia zawartość każdego celu istnieje w co najmn
 
 Katalog dziennika woluminu jest wspólny dla każdego konta, które na nim pracuje, a `history`, `undo` i `redo` pokazują wpisy konta wywołującego. Zakres wybrany przez `to` obejmuje operacje bieżącej sesji, a `all_sessions` rozszerza go na pozostałe.
 
-Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywane na woluminie przekroczą limit. Domyślnie zachowywanych jest ostatnich 30 operacji oraz operacje z ostatnich 30 minut.
+Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywane na woluminie przekroczą limit. Domyślnie zachowywanych jest ostatnich 30 operacji oraz operacje z ostatnich 30 minut. Od wersji 0.1.5 limity liczby kroków i wieku dotyczą sesji zakończonych: sesja kończy się po czasie `journal.session_idle` bez operacji (domyślnie 4 godziny), a do tego czasu wszystkie jej operacje pozostają odwracalne bez względu na ich liczbę i wiek. Budżet rozmiaru dotyczy każdej operacji.
 
 | Polecenie | Funkcja |
 |---|---|

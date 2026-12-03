@@ -5,7 +5,7 @@ section: product
 order: 7
 eyebrow: Product
 lead: One tool named nurt, three ways to host it, and a structured report of every call that a program can read.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/effect-reports, product/journal-and-undo, architecture/protocols, product/integrations, ai/overview]
 keywords: [agents, MCP, JSON-RPC, tool definition, policy, journal]
 ---
@@ -56,7 +56,7 @@ The server in `crates/nurt-mcp` offers three tools and read-only resources.
 | `nurt_help` | built-in help as text |
 | resources | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` |
 
-The server negotiates four protocol versions, from `2024-11-05` to `2025-11-25`. Progress goes out as `notifications/progress`, and `notifications/cancelled` stops the running program. The HTTP transport listens on `127.0.0.1` by default and accepts an optional bearer token ([crate README](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/crates/nurt-mcp/README.md)).
+The server negotiates four protocol versions, from `2024-11-05` to `2025-11-25`. Progress goes out as `notifications/progress`, and `notifications/cancelled` stops the running program. The HTTP transport listens on `127.0.0.1` by default and accepts an optional bearer token ([crate README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/crates/nurt-mcp/README.md)).
 
 ## The JSON-RPC server
 
@@ -81,6 +81,8 @@ response = nurt.run(program)
 
 The example is from [policy](/docs/integrators/policy/). A host that asks the user before a change runs `preview: true`, shows the result, and then runs the same program without it.
 
+Since 0.1.5 the console also holds back a risky change by itself. A change that reaches `scope.approve_targets` or `scope.approve_bytes`, summed over the whole program, and, under the rule of the zones of risk (`scope.zones`, on by default), a write, removal or move outside the project and the temporary directory or an external or irreversible effect such as `git.push`, ends with `E_APPROVAL_REQUIRED` and the plan. The verdict of the result is `DECISION`, and the `fix` repeats the same program with the call option `approve: true`. [`erase`](/docs/commands/erase/) keeps its own confirmation with a token (`E_CONFIRM`).
+
 ## Remote use and events
 
 A host that runs programs on another machine applies its policy with `check` locally and sends the syntax tree to `nurt serve` there; the remote instance runs the tree it receives. With `capabilities.events` set in `initialize`, a run sends `nurt/event` notifications such as `exec.started`, `progress`, `job.output` and `exec.finished`. Connection and authentication belong to the host ([remote and events](/docs/integrators/remote-and-events/)).
@@ -91,7 +93,7 @@ Requests, responses, reports and syntax trees carry `nurt: "MAJOR.MINOR"`; a min
 
 ## The report and the journal
 
-The result of every run is the report `nurt-report/1`: a status (`ok`, `planned`, `partial`, `failed`), the targets, the changes, the irreversible effects, and an error with a stable code and a correction ([effect reports](/product/effect-reports/)). Each change to files is recorded in the journal with the previous content, and the number `op` in the report names the entry that `undo` reverts. Effects outside the file system, such as `git.push`, are reported as irreversible ([journal and undo](/product/journal-and-undo/)).
+Since 0.1.5 the first line of every text result is the verdict, `OK`, `ERROR` or `DECISION`, followed by the command, the effect in short, the codes of the warnings and the next step; the JSON form carries it in the field `verdict`. The result of every run is the report `nurt-report/1`: a status (`ok`, `planned`, `partial`, `failed`), the targets, the changes, the irreversible effects, and an error with a stable code and a correction ([effect reports](/product/effect-reports/)). Each change to files is recorded in the journal with the previous content, and the number `op` in the report names the entry that `undo` reverts. Effects outside the file system, such as `git.push`, are reported as irreversible ([journal and undo](/product/journal-and-undo/)).
 
 ## Several agents on one tree
 
