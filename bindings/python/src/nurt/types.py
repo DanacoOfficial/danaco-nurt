@@ -68,6 +68,20 @@ class Correction(_CorrectionRequired, _CorrectionOptional):
     """Object ``/$defs/correction`` of ``nurt-report/1``."""
 
 
+_DefaultedRequired = TypedDict(
+    "_DefaultedRequired",
+    {
+        "command": str,
+        "param": str,
+        "value": str,
+    },
+)
+
+
+class Defaulted(_DefaultedRequired):
+    """Object ``/$defs/defaulted`` of ``nurt-report/1``."""
+
+
 _TargetsRequired = TypedDict(
     "_TargetsRequired",
     {
@@ -779,6 +793,7 @@ _ReportOptional = TypedDict(
         "ast_hash": str,
         "result_file": str,
         "corrections": List[Correction],
+        "defaulted": List[Defaulted],
         "targets": Targets,
         "summary": Summary,
         "changes": List[Change],
