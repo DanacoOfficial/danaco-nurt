@@ -145,6 +145,69 @@ values = ["process", "user", "machine"]
 summary = "Variables of this process, or persistent user or machine variables on Windows."
 
 [[command]]
+name = "environment.set"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Set a persistent environment variable of the account or of the machine."
+reversibility_note = "`undo` restores the previous content of the file or the previous registry value."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name of the variable; on Linux and macOS letters, digits and `_`, not starting with a digit."
+
+[[command.param]]
+name = "value"
+type = "text"
+position = 2
+required = true
+summary = "Value of the variable."
+
+[[command.param]]
+name = "scope"
+type = "enum(user|machine)"
+default = "user"
+values = ["user", "machine"]
+summary = "The account (a registry value of Windows, a profile file of Linux and macOS) or the machine (a registry value of Windows, /etc/environment of Linux)."
+
+[[command.param]]
+name = "expand"
+type = "bool"
+default = "false"
+summary = "Windows: store the value with references to other variables, as REG_EXPAND_SZ."
+
+[[command]]
+name = "environment.unset"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Remove a persistent environment variable of the account or of the machine."
+reversibility_note = "`undo` restores the previous content of the file or the previous registry value."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name of the variable."
+
+[[command.param]]
+name = "scope"
+type = "enum(user|machine)"
+default = "user"
+values = ["user", "machine"]
+summary = "The account or the machine; see environment.set."
+
+[[command]]
 name = "open_files"
 category = "source"
 reversibility = "read"
