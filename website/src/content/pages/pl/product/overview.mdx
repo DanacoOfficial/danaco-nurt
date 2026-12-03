@@ -5,7 +5,7 @@ section: product
 order: 1
 eyebrow: Produkt
 lead: Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, stworzone dla ludzi i agentów AI.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/journal-and-undo, product/language, product/ai-agents]
 keywords: [powłoka, język, dziennik, cofanie, agenci]
 ---
@@ -67,7 +67,7 @@ Program wiersza poleceń obejmuje cały język. `nurt check` sprawdza program i 
 
 ## Wydanie i wersje
 
-Bieżące wydanie to <Badge tone="accent">0.1.2</Badge> z 28 listopada 2026. Dodaje kreator instalacji dla Windows i ma archiwa dla Linuksa i Windows; dla macOS program buduje się ze źródeł. Usuwa kwadratowy koszt wyszukiwania i zamiany wyrażeniem regularnym w jednym wierszu: 20 000 trafień w wierszu o długości 60 000 bajtów jest zamienianych w około 0,1 s zamiast w 2,5 s. W macOS dziennik jest aktywny dla ścieżek woluminu danych, `max_memory` mierzy pamięć rezydentną, a program, którego grupa procesów się zakończyła, można wstrzymać, wznowić i zatrzymać. [Notatki o wydaniu](/pl/project/releases/) opisują zawartość każdego wydania.
+Bieżące wydanie to <Badge tone="accent">0.1.5</Badge> z 30 listopada 2026. Dodaje trwałe usuwanie [`erase`](/pl/docs/commands/erase/) z potwierdzeniem, polecenie [`session`](/pl/docs/commands/session/), którego zmiany można wymienić, podsumować i cofnąć w całości, [`recipe`](/pl/docs/commands/recipe/), [`project.check`](/pl/docs/commands/project.check/) oraz [`verify`](/pl/docs/commands/verify/) obejmujące kilka kroków. Duża zmiana albo zmiana poza projektem czeka na zatwierdzenie, zmiana, która nie mieści się w wolnym miejscu, jest odrzucana przed pierwszym zapisem, a każdy wynik zaczyna się werdyktem `OK`, `ERROR` albo `DECISION`. Wydanie ma archiwa dla Linuksa i Windows oraz kreator instalacji dla Windows; dla macOS program buduje się ze źródeł. [Notatki o wydaniu](/pl/project/releases/) opisują zawartość każdego wydania.
 
 Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmiana między wersjami 0.x jest zapisana w dzienniku zmian. Reguły zgodności zawiera strona o [wersjonowaniu](/pl/project/versioning/).
 

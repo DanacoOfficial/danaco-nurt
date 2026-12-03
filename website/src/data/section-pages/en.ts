@@ -302,18 +302,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.2',
-      version: '0.1.2',
-      date: '28 November 2026',
-      text: 'A setup wizard for Windows, search and replace with a regular expression in time proportional to the matches, a static check that accepts every valid literal and a journal that is active on the data volume of macOS.',
+      title: 'Version 0.1.5',
+      version: '0.1.5',
+      date: '30 November 2026',
+      text: 'Permanent removal with a confirmation, sessions whose changes can be listed, summarised and undone as a whole, recipes, the check of a whole project in one call, a verify over several steps, approval of large and risky changes and a first line with the verdict in every result.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-11-30', title: 'Version 0.1.5', text: 'erase, session, recipe, project.check, a verify over several steps, approval of risky changes and the verdict in the first line.' },
+        { label: '2026-11-29', title: 'Version 0.1.3', text: 'Responses in parts read further with next, the base directory of the interactive session and shorter results of read.' },
         { label: '2026-11-28', title: 'Version 0.1.2', text: 'The setup wizard for Windows, faster search and replace, the journal on the data volume of macOS.' },
-        { label: '2026-11-27', title: 'Version 0.1.1', text: 'Control constructs, administration commands, privilege elevation, the command next and a faster journal for many small files.' },
-        { label: '2026-11-22', title: 'Version 0.1.0', text: 'The first release: the engine, the language, the command catalog, the journal, the command line program, the Model Context Protocol server, the language server and the C interface.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'What the project consists of' },
@@ -322,7 +322,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Three operating systems, one executable each',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable has no run-time dependencies beyond the system itself.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.2'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.5'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

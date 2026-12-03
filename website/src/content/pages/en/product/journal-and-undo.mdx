@@ -5,7 +5,7 @@ section: product
 order: 3
 eyebrow: Product
 lead: Every change to files is recorded with the state that preceded it, so that it can be reviewed, undone and applied again.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
 keywords: [journal, undo, redo, history, crash recovery, retention]
 ---
@@ -34,6 +34,9 @@ The previous content is kept by moving a removed entry into the journal, exchang
 | `history` | lists operations, latest first; filters by `state`, `path`, `since`, `before` and `deleted` |
 | `undo` | reverses one operation, every operation since a point, the changes of one file, or selected items of an operation |
 | `redo` | applies an undone operation again |
+| `session.mark` | names a point of the session; `undo since:` accepts the name |
+| `session.changes` | lists the net change of every file that the session changed |
+| `session.summary` | writes what the session changed, per file and per symbol, as Markdown or JSON |
 
 An operation is `available`, `partial`, `expired` or `undone`, and `history` states which of these it is.
 
@@ -43,9 +46,12 @@ undo 18 on_conflict: include_later
 undo file: "/home/user/app/config.toml" since: 12
 undo to: 30
 redo
+session.mark "refactor-config"
+undo since: "refactor-config"
+undo session: true preview: true
 ```
 
-The pages of [`history`](/docs/commands/history/), [`undo`](/docs/commands/undo/) and [`redo`](/docs/commands/redo/) describe every parameter. `undo` without arguments reverses the latest available operation of the session that is not itself an undo.
+The pages of [`history`](/docs/commands/history/), [`undo`](/docs/commands/undo/) and [`redo`](/docs/commands/redo/) describe every parameter. `undo` without arguments reverses the latest available operation of the session that is not itself an undo. Since 0.1.5, `undo session: true` reverts a whole session and `undo since: "<mark>"` a task that started at a mark, as one journal entry that `redo` restores; the operations of other sessions are never reverted.
 
 Before anything is written, `undo` compares every item with the state the journal recorded after the operation. If a file changed since, nothing is changed unless `on_conflict` says otherwise: `report` (default) fails with `E_JOURNAL_CONFLICT` and lists the differences, `abort` fails, `force` undoes anyway, `include_later` also undoes the later operations on the same items, and `partial` restores the items that are still kept.
 
@@ -70,7 +76,9 @@ The report marks as irreversible, among others:
 | A program run by `run` that matches the table of programs with effects outside the computer, such as `git push` | [`run`](/docs/commands/run/) |
 | `load_extension` and the pragmas `temp_store_directory` and `data_store_directory` of `sql` | the preview of [`sql`](/docs/commands/sql/) |
 
-A lack of space or an inactive journal never makes a user operation fail: the operation proceeds and the target is marked with a reason such as `no_space_for_copy`, `journal_inactive` or `too_large_for_journal`. A removal never deletes data after the journal failed to keep it.
+A lack of space for the journal copy or an inactive journal never makes a user operation fail: the operation proceeds and the target is marked with a reason such as `no_space_for_copy`, `journal_inactive` or `too_large_for_journal`. A removal never deletes data after the journal failed to keep it. Since 0.1.5 a change whose own result does not fit the free space of its volume is refused before the first write with `E_NO_SPACE`.
+
+[`erase`](/docs/commands/erase/) removes without the journal, to free disk space quickly: it first returns a confirmation token, and its `undo` refuses.
 
 An entry made with `privilege: elevated` is undone through the same backend: `undo N privilege: elevated`. On macOS the journal is active for the paths of the data volume since release 0.1.2.
 
@@ -86,7 +94,7 @@ At every instant of a crash the previous content of every target exists in at le
 
 The journal directory of a volume is shared by every account that works on it, and `history`, `undo` and `redo` show the entries of the calling account. A range selected with `to` covers the operations of the current session, and `all_sessions` extends it to the others.
 
-An entry expires when the number of later operations, its age or the bytes held on the volume exceed a limit. The defaults keep the last 30 operations and the operations of the last 30 minutes.
+An entry expires when the number of later operations, its age or the bytes held on the volume exceed a limit. The defaults keep the last 30 operations and the operations of the last 30 minutes. Since 0.1.5 the limits of steps and of age apply to sessions that have ended: a session ends after `journal.session_idle` without an operation (4 hours by default), and until then all its operations stay undoable, whatever their number and age. The size budget applies to every operation.
 
 | Command | Function |
 |---|---|

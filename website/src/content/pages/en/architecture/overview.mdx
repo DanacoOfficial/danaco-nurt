@@ -5,7 +5,7 @@ section: architecture
 order: 1
 eyebrow: Architecture
 lead: The engine is a Rust library. The command line program, the Model Context Protocol server, the language server and the C interface are entry points to that one engine.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [architecture/engine, architecture/crates, architecture/c-interface]
 keywords: [architecture, crates, layers, repository, engine]
 ---
@@ -16,7 +16,7 @@ keywords: [architecture, crates, layers, repository, engine]
 
 ## The shape of the system
 
-Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.2, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces opts out (`nurt-fs` does so at the head of its `lib.rs`), and every `unsafe` block carries a `// SAFETY:` comment; `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
+Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.5, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces opts out (`nurt-fs` does so at the head of its `lib.rs`), and every `unsafe` block carries a `// SAFETY:` comment; `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
 
 <Stats>
   <Fact id="crates" />

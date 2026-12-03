@@ -1,6 +1,6 @@
 {
   "name": "danaco-nurt-website",
-  "version": "0.1.2",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "The website of Danaco Nurt, a command shell and language where every change can be undone.",
