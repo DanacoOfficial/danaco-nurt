@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-ps-cmdlets
-// Responsibility:   Utility, provider and management cmdlets of the PowerShell 7 interpreter, executed through the Nurt engine.
+// Responsibility:   Utility, provider, management and administration cmdlets of the PowerShell 7 interpreter, executed through the Nurt engine.
 // Dependencies:     nurt_ps_runtime, nurt_core, nurt_contracts, serde_json, regex, fancy_regex, jiff
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Utility, provider and management cmdlets of the PowerShell 7 interpreter
-//! of Danaco Nurt.
+//! Utility, provider, management and administration cmdlets of the
+//! PowerShell 7 interpreter of Danaco Nurt.
 //!
 //! The utility cmdlets (`Select-Object`, `Sort-Object`, `ConvertTo-Json`,
 //! `Get-Date`, `Invoke-RestMethod`, …) work on the objects of the pipeline
@@ -25,11 +25,18 @@
 //! engine records every change in the operation journal, so `nurt undo`
 //! reverts the changes of a script, and `-WhatIf` becomes a preview.
 //!
-//! [`register`] adds every cmdlet of the crate to a
+//! [`admin`] holds the cmdlets of the administration modules
+//! (`ScheduledTasks`, `NetSecurity`, `Storage`, `NetTCPIP`, `NetAdapter`,
+//! `DnsClient`, `Microsoft.PowerShell.LocalAccounts`,
+//! `Microsoft.PowerShell.Archive`, `CimCmdlets`, `PackageManagement`); each
+//! turns its parameters into a program of the native Nurt commands.
+//!
+//! [`register`] and [`register_admin`] add the cmdlets of the crate to a
 //! [`nurt_ps_runtime::CommandRegistry`].
 
 #![forbid(unsafe_code)]
 
+pub mod admin;
 pub mod clixml;
 pub mod gateway;
 pub mod management;
@@ -50,11 +57,20 @@ use nurt_ps_runtime::{CommandRegistry, Platform};
 
 pub use crate::gateway::{EngineGateway, open_gateway, open_system_gateway};
 
-/// Registers every cmdlet of the crate and its built-in aliases for
-/// `platform`.
+/// Registers every utility, provider and management cmdlet of the crate and
+/// its built-in aliases for `platform`.
 pub fn register(registry: &mut CommandRegistry, platform: Platform) {
     utility::register(registry, platform);
     management::register(registry, platform);
+}
+
+/// Registers the cmdlets of the administration modules for `platform`.
+///
+/// A cmdlet that does not exist on `platform` is not registered, as
+/// [`CommandRegistry::register`] decides from the platforms of its
+/// declaration.
+pub fn register_admin(registry: &mut CommandRegistry, platform: Platform) {
+    admin::register(registry, platform);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

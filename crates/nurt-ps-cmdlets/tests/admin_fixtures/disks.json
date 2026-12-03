@@ -1,0 +1,20 @@
+[
+  {
+    "mount": "C:/",
+    "label": "System",
+    "fs": "ntfs",
+    "type": "fixed",
+    "total": 107374182400,
+    "free": 53687091200,
+    "used": 53687091200
+  },
+  {
+    "mount": "D:/",
+    "label": "Data",
+    "fs": "exfat",
+    "type": "removable",
+    "total": 32212254720,
+    "free": 1073741824,
+    "used": 31138512896
+  }
+]
