@@ -33,6 +33,10 @@ their own version numbers, described in the specification.
 - The documentation of `environment` now says which environment the command
   lists under `nurt serve`: that of the server process, not of the client. The
   `nurt-rpc/1` protocol carries no client variables.
+- A `.git` directory (any name of `run.track_ignore`) created by a program run
+  with `run`, for example by `git init`, is recorded in the journal and `undo`
+  removes it. Changes below such a name that existed before the run are still
+  not recorded; the `ignored` note now says that `undo` does not revert them.
 
 ## [0.1.5] - 2026-11-30
 
