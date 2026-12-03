@@ -168,15 +168,10 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
     text.lines()
         .filter_map(|line| {
             let words: Vec<&str> = line.split_whitespace().collect();
-            if words.len() < 4
-                || !(words[0] == "default" || words[0].chars().next()?.is_ascii_digit())
-            {
+            if words.len() < 4 || !(words[0] == "default" || is_route_destination(words[0])) {
                 return None;
             }
-            let gateway = words[1]
-                .parse::<std::net::IpAddr>()
-                .ok()
-                .map(|ip| ip.to_string());
+            let gateway = netstat_gateway(words[1]);
             Some(Route {
                 destination: words[0].to_owned(),
                 gateway,
@@ -185,6 +180,32 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
             })
         })
         .collect()
+}
+
+/// Whether the first column of a `netstat -rn` line is a destination address:
+/// an IPv4 address starts with a digit, an IPv6 address holds a colon and
+/// starts with a hexadecimal digit or a colon, which no heading does.
+fn is_route_destination(word: &str) -> bool {
+    match word.chars().next() {
+        Some(first) if first.is_ascii_digit() => true,
+        Some(first) => (first.is_ascii_hexdigit() || first == ':') && word.contains(':'),
+        None => false,
+    }
+}
+
+/// Gateway of a `netstat -rn` line: an address, written in canonical form and
+/// followed by its zone (`fe80::1%en0`) when it has one; `None` for a link
+/// (`link#4`) or a hardware address.
+fn netstat_gateway(word: &str) -> Option<String> {
+    let (address, zone) = match word.split_once('%') {
+        Some((address, zone)) => (address, Some(zone)),
+        None => (word, None),
+    };
+    let ip = address.parse::<std::net::IpAddr>().ok()?;
+    Some(match zone {
+        Some(zone) => format!("{ip}%{zone}"),
+        None => ip.to_string(),
+    })
 }
 
 /// Routes in the JSON of `Get-NetRoute` through `ConvertTo-Json`.
@@ -665,6 +686,17 @@ mod tests {
         let routes = parse_windows(windows).unwrap();
         assert_eq!(routes[0].destination, "default");
         assert_eq!(routes[0].metric, Some(25));
+    }
+
+    #[test]
+    fn netstat_lists_ipv6_routes_with_their_zones() {
+        let netstat = "Internet6:\nDestination                             Gateway                         Flags               Netif Expire\ndefault                                 fe80::1%en0                     UGcg                  en0\n2001:db8::/32                           fe80::1%en0                     UGSc                  en0\nfe80::%lo0/64                           link#1                          UcI                   lo0\n";
+        let routes = parse_netstat(netstat);
+        assert_eq!(routes.len(), 3);
+        assert_eq!(routes[0].gateway.as_deref(), Some("fe80::1%en0"));
+        assert_eq!(routes[1].destination, "2001:db8::/32");
+        assert_eq!(routes[2].destination, "fe80::%lo0/64");
+        assert_eq!(routes[2].gateway, None);
     }
 
     #[test]
