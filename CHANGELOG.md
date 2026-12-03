@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `help` with `language: pl` answers guides, error codes and searches in
+  Polish (the Polish guide translations, new Polish meanings and fixes of all
+  error codes, Polish summaries in search results) instead of an English text
+  after the notice that the topic is available in English only; the notice is
+  removed and a JSON answer names its language in every document.
 - A link to a protected path (`/`, a system directory or a home directory) and
   a path through such a link are refused by `remove`, `erase`, `move`,
   `rename` and `copy` like the protected path itself: the check also compares

@@ -20,7 +20,11 @@ use nurt_contracts::envelope::Language;
 use nurt_contracts::error::ErrorCode;
 use nurt_help::help::{self, HelpFormat, HelpQuery, TopicKind};
 use nurt_help::tokens::{EstimateCounter, TokenCounter};
-use nurt_help::{ENGLISH_ONLY_NOTICE, TAGLINE, first_line, first_line_in};
+use nurt_help::{TAGLINE, first_line, first_line_in};
+
+/// Line that once opened an answer available only in English; no Polish answer
+/// may contain it any more.
+const ENGLISH_ONLY_NOTICE: &str = "Ten temat jest dostępny tylko po angielsku.";
 
 fn text(query: &HelpQuery) -> String {
     help::render(query, &common::catalog()).unwrap().body
@@ -219,36 +223,6 @@ fn json_documents_exist_for_every_kind_of_topic() {
     }
 }
 
-/// Labels and headings of the Polish help; none of them may appear in an
-/// answer that is English throughout.
-const POLISH_LABELS: [&str; 7] = [
-    "parametry:",
-    "wejście:",
-    "wyjście:",
-    "skutek:",
-    "przykłady:",
-    "naprawa:",
-    "polecenia:",
-];
-
-/// Asserts that the answer starts with the Polish notice and is English
-/// throughout after it: no Polish label and no Polish letter is left.
-fn assert_english_after_the_notice(body: &str, what: &str) {
-    let mut lines = body.lines();
-    assert_eq!(lines.next(), Some(ENGLISH_ONLY_NOTICE), "{what}");
-    let rest: Vec<&str> = lines.collect();
-    assert!(!rest.is_empty(), "{what}");
-    let rest = rest.join("\n");
-    assert!(!rest.contains(ENGLISH_ONLY_NOTICE), "{what}");
-    for label in POLISH_LABELS {
-        assert!(!rest.contains(label), "{what}: {label}");
-    }
-    assert!(
-        !rest.contains(['ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż']),
-        "{what}: {rest}"
-    );
-}
-
 #[test]
 fn polish_overview_is_polish_throughout() {
     let query = HelpQuery::new().with_language(Language::Pl);
@@ -266,45 +240,87 @@ fn polish_overview_is_polish_throughout() {
 }
 
 #[test]
-fn polish_error_topic_is_english_throughout_after_a_polish_notice() {
+fn polish_error_topic_is_polish_throughout() {
     let query = HelpQuery::topic("E_ASSERT").with_language(Language::Pl);
     let body = text(&query);
-    assert!(body.starts_with(&format!(
-        "{ENGLISH_ONLY_NOTICE}\nE_ASSERT — an assertion does not hold"
-    )));
-    assert!(body.contains("\nstage: 3 check"));
-    assert!(body.contains("\nfix: "));
-    assert!(!body.contains("\nnaprawa: "));
-    assert_english_after_the_notice(&body, "E_ASSERT");
+    assert!(
+        body.starts_with("E_ASSERT — asercja nie zachodzi"),
+        "{body}"
+    );
+    assert!(body.contains("\netap: 3 check"), "{body}");
+    assert!(body.contains("\nnaprawa: "), "{body}");
+    assert!(!body.contains(ENGLISH_ONLY_NOTICE));
+    assert!(!body.contains("\nfix: "));
+}
+
+/// Asserts that a Polish answer has no notice and differs from the English
+/// one.
+fn assert_polish(query: &HelpQuery, catalog: &nurt_help::catalog::Catalog) {
+    let polish = help::render(&query.clone().with_language(Language::Pl), catalog)
+        .unwrap()
+        .body;
+    let english = help::render(query, catalog).unwrap().body;
+    assert!(!polish.contains("tylko po angielsku"), "{query:?}");
+    assert_ne!(polish, english, "{query:?}");
 }
 
 #[test]
-fn polish_answers_without_a_polish_text_are_english_throughout() {
+fn every_guide_is_answered_in_polish() {
     let catalog = common::catalog();
-    let english_only = [
-        HelpQuery::topic("bash-migration"),
-        HelpQuery::topic("E_STALE"),
-        HelpQuery {
-            skill: Some("bash-migration".to_owned()),
+    let names: Vec<String> = catalog.docs().guides().map(|g| g.name.clone()).collect();
+    assert!(names.len() >= 16);
+    for name in names {
+        let polish_guide = catalog.docs().polish_guide(&name);
+        assert!(polish_guide.is_some(), "{name} has no Polish translation");
+        assert_polish(
+            &HelpQuery {
+                skill: Some(name.clone()),
+                ..HelpQuery::new()
+            },
+            &catalog,
+        );
+        assert_polish(&HelpQuery::topic(name.as_str()), &catalog);
+    }
+    let body = text(&HelpQuery::topic("bash-migration").with_language(Language::Pl));
+    assert!(
+        body.starts_with("bash-migration — Nawyki z basha"),
+        "{body}"
+    );
+}
+
+#[test]
+fn every_error_code_is_answered_in_polish_with_a_note() {
+    let catalog = common::catalog();
+    for code in ErrorCode::ALL {
+        let note = nurt_help::errors::error_note_in(*code, Language::Pl).unwrap();
+        assert!(!note.meaning.trim().is_empty(), "{code}");
+        assert!(!note.fix.trim().is_empty(), "{code}");
+        let english = nurt_help::errors::error_note_in(*code, Language::En).unwrap();
+        assert_ne!(note.meaning, english.meaning, "{code}");
+        assert_ne!(note.fix, english.fix, "{code}");
+        assert_polish(&HelpQuery::topic(code.as_str()), &catalog);
+    }
+}
+
+#[test]
+fn searches_are_answered_in_polish() {
+    let catalog = common::catalog();
+    for words in ["script", "delete a tag", "undo", "git", "encoding"] {
+        let query = HelpQuery {
+            search: Some(words.to_owned()),
             ..HelpQuery::new()
-        },
-        HelpQuery {
-            search: Some("delete a tag".to_owned()),
-            ..HelpQuery::new()
-        },
-    ];
-    for query in english_only {
+        };
         let polish = help::render(&query.clone().with_language(Language::Pl), &catalog)
             .unwrap()
             .body;
-        let english = help::render(&query, &catalog).unwrap().body;
-        assert_english_after_the_notice(&polish, &format!("{query:?}"));
-        assert_eq!(
-            polish.strip_prefix(&format!("{ENGLISH_ONLY_NOTICE}\n")),
-            Some(english.as_str()),
-            "{query:?}"
-        );
+        assert!(!polish.contains("tylko po angielsku"), "{words}");
+        assert!(polish.starts_with("szukanie:"), "{words}: {polish}");
     }
+    let query = HelpQuery {
+        search: Some("script".to_owned()),
+        ..HelpQuery::new()
+    };
+    assert_polish(&query, &catalog);
 }
 
 #[test]
@@ -331,22 +347,37 @@ fn polish_topics_with_a_polish_text_are_polish_throughout() {
 }
 
 #[test]
-fn english_only_json_answer_names_its_language_and_notice() {
+fn polish_json_answers_name_the_language_and_have_no_notice() {
+    let catalog = common::catalog();
+    let queries = [
+        HelpQuery::topic("E_STALE"),
+        HelpQuery::topic("bash-migration"),
+        HelpQuery {
+            search: Some("script".to_owned()),
+            ..HelpQuery::new()
+        },
+    ];
+    for query in queries {
+        let query = query
+            .with_format(HelpFormat::Json)
+            .with_language(Language::Pl);
+        let body = help::render(&query, &catalog).unwrap().body;
+        let document: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(document["language"], "pl", "{query:?}");
+        assert!(document.get("notice").is_none(), "{query:?}");
+    }
     let query = HelpQuery::topic("E_STALE")
         .with_format(HelpFormat::Json)
         .with_language(Language::Pl);
-    let body = help::render(&query, &common::catalog()).unwrap().body;
+    let body = help::render(&query, &catalog).unwrap().body;
     let document: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(document["language"], "en");
-    assert_eq!(document["notice"], ENGLISH_ONLY_NOTICE);
     assert_eq!(document["code"], "E_STALE");
-    let overview = HelpQuery::new()
-        .with_format(HelpFormat::Json)
-        .with_language(Language::Pl);
-    let body = help::render(&overview, &common::catalog()).unwrap().body;
-    let document: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(document["language"], "pl");
-    assert!(document.get("notice").is_none());
+    assert!(
+        document["meaning"]
+            .as_str()
+            .unwrap()
+            .contains("plik zmienił się po odczycie")
+    );
 }
 
 #[test]
