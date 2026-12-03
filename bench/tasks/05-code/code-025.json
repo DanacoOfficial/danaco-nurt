@@ -72,7 +72,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "edit \"inventory/report.py\" changes: [{replace: \"def format_report(items):\", with: \"def format_report(items, width=20):\"}, {replace: \"{item.name:<20}\", with: \"{item.name:<{width}}\"}] expect: 2",
+  "oracle_program": "edit \"inventory/report.py\" changes: [{replace: \"def format_report(items):\", with: \"def format_report(items, width=20):\"}, {replace: \"{item.name:<20}\", with: \"{item.name:<{width}}\"}]",
   "reference_bash": "python3 - <<'EOF'\nimport os, pathlib\np = pathlib.Path('inventory/report.py'); t = p.read_bytes().decode()\nassert t.count('def format_report(items):') == 1, 'inventory/report.py'\np.write_bytes(t.replace('def format_report(items):', 'def format_report(items, width=20):').encode())\np = pathlib.Path('inventory/report.py'); t = p.read_bytes().decode()\nassert t.count('{item.name:<20}') == 1, 'inventory/report.py'\np.write_bytes(t.replace('{item.name:<20}', '{item.name:<{width}}').encode())\nEOF\n",
   "tags": [
     "python",

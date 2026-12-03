@@ -1193,7 +1193,15 @@
           ]
         }
       },
-      "fs_after": "unchanged"
+      "fs_after": {
+        "entries": [
+          {
+            "path": "c.json",
+            "type": "file",
+            "content_utf8": "{\"a\": 1, \"b\": {\"c\": 2}}\n"
+          }
+        ]
+      }
     },
     {
       "id": "parity/files/edit/set-without-create",

@@ -32,6 +32,7 @@ pub const EXEC_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -45,6 +46,7 @@ pub const EXEC_FLAGS: &[&str] = &[
 pub const SCRIPT_FLAGS: &[&str] = &[
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -61,6 +63,7 @@ pub const RUN_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -190,6 +193,8 @@ pub struct Flags {
     pub preview: bool,
     /// Value of the option `--approve`.
     pub approve: bool,
+    /// Value of the option `--trace`.
+    pub trace: bool,
     /// Value of the options `--format` and `--json`.
     pub format: Option<OutputFormat>,
     /// Value of the option `--limit`.
@@ -260,13 +265,14 @@ fn apply(
     rest: &mut std::slice::Iter<'_, String>,
 ) -> Result<(), CliError> {
     match name {
-        "--preview" | "--approve" | "--json" => {
+        "--preview" | "--approve" | "--trace" | "--json" => {
             if inline.is_some() {
                 return Err(CliError::Usage(format!("option `{name}` takes no value")));
             }
             match name {
                 "--preview" => flags.preview = true,
                 "--approve" => flags.approve = true,
+                "--trace" => flags.trace = true,
                 _ => flags.format = Some(OutputFormat::Json),
             }
             return Ok(());
@@ -414,6 +420,15 @@ mod tests {
         assert!(parse_flags(&words("--preview=yes"), EXEC_FLAGS, false).is_err());
         assert!(parse_flags(&words("--approve=yes"), EXEC_FLAGS, false).is_err());
         assert!(parse_flags(&words("-e x"), EXEC_FLAGS, false).is_err());
+    }
+
+    #[test]
+    fn trace_is_an_option_without_a_value() {
+        let (flags, rest) = parse_flags(&words("--trace find"), EXEC_FLAGS, false).unwrap();
+        assert!(flags.trace);
+        assert_eq!(rest, words("find"));
+        assert!(parse_flags(&words("--trace=yes"), EXEC_FLAGS, false).is_err());
+        assert!(parse_flags(&words("--trace"), FMT_FLAGS, false).is_err());
     }
 
     #[test]

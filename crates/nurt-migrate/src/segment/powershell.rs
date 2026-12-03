@@ -29,11 +29,20 @@ const DIRECTORY_COMMANDS: &[&str] = &[
 /// Parameters of the location commands that name the target, in lower case.
 const DIRECTORY_PARAMETERS: &[&str] = &["-path", "-literalpath"];
 
-/// Commands and aliases that evaluate text as code, in lower case.
-const EVAL_COMMANDS: &[&str] = &["invoke-expression", "iex"];
-
-/// Invocation operator that runs a script in the current scope.
-const DOT_SOURCE: &str = ".";
+/// Statements of the control of the program. They are submitted as one
+/// statement to the translation, which reads their structure.
+const CONTROL_NODES: &[&str] = &[
+    "foreach_statement",
+    "for_statement",
+    "while_statement",
+    "do_statement",
+    "if_statement",
+    "switch_statement",
+    "function_statement",
+    "try_statement",
+    "trap_statement",
+    "flow_control_statement",
+];
 
 pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     let mut cursor = root.walk();
@@ -106,11 +115,17 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
         return builder.invalid(node);
     }
     let source = builder.source();
-    if let Some(reason) = find_construct(node, &|node| construct(source, node), &descend) {
+    if let Some(reason) = find_construct(node, &construct, &descend) {
         return Analysis::Construct(reason);
     }
     if let Some(invalid) = builder.syntax_error(node, &|error| multiplier_suffix(source, error)) {
         return invalid;
+    }
+    if is_control(node) {
+        return Analysis::Statement(Statement {
+            parts: vec![builder.part(node)],
+            joins: Vec::new(),
+        });
     }
     if node.kind() != "pipeline" {
         return builder.invalid(node);
@@ -142,37 +157,32 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     Analysis::Statement(statement)
 }
 
-fn construct(source: &str, node: Node<'_>) -> Option<Reason> {
+/// Returns `true` for a statement of the control of the program, also when the
+/// grammar wraps it in a pipeline of a single element.
+fn is_control(node: Node<'_>) -> bool {
+    if CONTROL_NODES.contains(&node.kind()) {
+        return true;
+    }
+    if node.kind() != "pipeline" || node.named_child_count() != 1 {
+        return false;
+    }
+    node.named_child(0).is_some_and(is_control)
+}
+
+/// The statements that have no translation: a class, an enumeration, a
+/// data section, a workflow and a label. The loops, the conditions, the
+/// functions, `try` and `trap`, `return` and `exit`, dot sourcing and
+/// `Invoke-Expression` are translated.
+fn construct(node: Node<'_>) -> Option<Reason> {
     match node.kind() {
-        "foreach_statement" | "for_statement" | "while_statement" | "do_statement" => {
-            Some(Reason::Loop)
-        }
-        "if_statement" | "switch_statement" => Some(Reason::Condition),
-        "function_statement" | "class_statement" | "enum_statement" => Some(Reason::Function),
-        "try_statement"
-        | "trap_statement"
-        | "data_statement"
+        "class_statement" | "enum_statement" => Some(Reason::Function),
+        "data_statement"
         | "parallel_statement"
         | "sequence_statement"
         | "inlinescript_statement" => Some(Reason::Block),
-        "flow_control_statement" | "label" => Some(Reason::Control),
-        "command" => command_construct(source, node),
+        "label" => Some(Reason::Control),
         _ => None,
     }
-}
-
-fn command_construct(source: &str, node: Node<'_>) -> Option<Reason> {
-    let mut cursor = node.walk();
-    let operator = node
-        .children(&mut cursor)
-        .find(|child| child.kind() == "command_invokation_operator");
-    if operator.is_some_and(|operator| node_text(source, operator) == DOT_SOURCE) {
-        return Some(Reason::Source);
-    }
-    let name = command_name(source, node)?;
-    EVAL_COMMANDS
-        .contains(&name.as_str())
-        .then_some(Reason::Eval)
 }
 
 /// Returns `true` for an error node that is the multiplier of a numeric

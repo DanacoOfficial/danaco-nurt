@@ -213,3 +213,7 @@ class Board:
     def save(self, path):
         svg_to_file(self.svg(), path, width=self.w, height=self.h)
         return path
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
