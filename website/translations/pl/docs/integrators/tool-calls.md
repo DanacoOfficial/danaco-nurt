@@ -75,6 +75,10 @@ Wynik dłuższy niż `limit` rekordów kończy się `report.next_cursor`. Nastę
 
 Odczyt strony nigdy nie uruchamia ponownie programu zmieniającego. Host zbierający wszystkie strony wywołuje `page` (`nurt serve`) lub powtarza wywołanie, aż `next_cursor` przestanie występować. `max_chars` ogranicza długość pojedynczych pól tekstowych; `save_to` zapisuje pełny wynik do pliku zamiast do odpowiedzi.
 
+## Rozmiar odpowiedzi {#size-of-a-response}
+
+Host otrzymuje tekst odpowiedzi w całości, w jednym wywołaniu. Silnik tnie tekst tylko wtedy, gdy jest danymi masowymi (zawartość plików, wykazy, trafienia), jest dłuższy niż `output.first_chars` znaków i połowa tej wartości (domyślnie 150000), a wywołanie nie podało ani `max_chars`, ani `save_to`; cięty tekst kończy się wierszem `[N of M chars; next part: next, the rest: next all]`, a raport zawiera `continuation`. Host wysyła program `next` tylko wtedy, gdy `continuation` występuje, a `remaining` nie jest równe `0`; odpowiedź bez niego jest kompletna, a host, który wywoła `next` po niej, otrzyma `E_CONTINUATION_EXPIRED`. Wywołanie bez `limit` otrzymuje w całości do 75 rekordów lub zmian, zamiast strony po 50 i drugiego wywołania po resztę; wywołanie z `limit` otrzymuje dokładnie tyle. Serwery `nurt serve` i `nurt mcp` przekazują wyrenderowany tekst bez dzielenia, więc host, który otrzymuje części po około 500 znaków, korzysta z silnika starszego niż 0.1.5 (domyślnie `output.first_chars` wynosiło tam 500) i ustawia `output.first_chars = 100000` w sekcji `[output]` pliku konfiguracji albo aktualizuje silnik.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

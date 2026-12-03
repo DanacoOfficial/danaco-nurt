@@ -1,0 +1,13 @@
+{
+  "id": "git-02-diff-since-tag",
+  "category": "git",
+  "description": "Show which files changed between the tag v1.0.0 and the current revision, with the number of changed lines.",
+  "expected": "A statistic of the changed files.",
+  "bash": [
+    "cd /home/user/app && git diff --stat v1.0.0 HEAD"
+  ],
+  "nurt": [
+    "git.diff \"/home/user/app\" from: \"v1.0.0\" to: \"HEAD\" stat: true"
+  ],
+  "source": "handwritten"
+}

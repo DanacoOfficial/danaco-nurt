@@ -26,6 +26,7 @@
 //! | [`oracle`] | evaluation of a run by the oracle of the task set |
 //! | [`metrics`], [`stats`], [`analyze`] | measures of a run, statistical tests and result tables |
 //! | [`variants`], [`dataset`] | syntax variants of reference programs and the pair data set |
+//! | [`replacement`] | measures M1 to M3 of the replacement of bash and PowerShell by Nurt (`shell-replacement`) |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -41,6 +42,7 @@ pub mod oracle;
 pub mod probe;
 pub mod process;
 pub mod protocol;
+pub mod replacement;
 pub mod rpc;
 pub mod runlog;
 pub mod runner;

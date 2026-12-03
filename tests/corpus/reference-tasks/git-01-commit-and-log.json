@@ -1,0 +1,14 @@
+{
+  "id": "git-01-commit-and-log",
+  "category": "git",
+  "description": "Commit the changed file `a.go` with a message and show the three latest commits.",
+  "expected": "A commit is created; the log lists three commits, the new one first.",
+  "bash": [
+    "cd /home/user/app && git add a.go && git commit -m \"fix: parser\" && git log --oneline -3"
+  ],
+  "nurt": [
+    "git.commit \"/home/user/app\" message: \"fix: parser\" paths: [\"/home/user/app/a.go\"]",
+    "git.log \"/home/user/app\" count: 3"
+  ],
+  "source": "handwritten"
+}

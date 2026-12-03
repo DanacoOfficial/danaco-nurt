@@ -1,0 +1,13 @@
+{
+  "id": "build-c01-run-a-program-in-a-directory",
+  "category": "build",
+  "description": "Run a program in a directory. Run a build in a project directory.",
+  "expected": "exit_code",
+  "bash": [
+    "cd /home/user/app && make build"
+  ],
+  "nurt": [
+    "run [\"make\", \"build\"] cwd: \"/home/user/app\""
+  ],
+  "source": "docs/cookbook/running-programs.md: Run a program in a directory"
+}

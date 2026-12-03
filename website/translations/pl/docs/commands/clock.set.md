@@ -18,7 +18,7 @@ clock.set <time>
 
 ## Opis {#description}
 
-`clock.set` ustawia datę i godzinę zegara na moment w czasie UTC: `date -u -s` w systemie Linux, `date -u` w systemie macOS i `Set-Date` w systemie Windows. Ustawienie czasu jest nieodwracalne: poprzedni odczyt zostaje utracony, więc `undo` nie może go przywrócić, a raport wymienia zmianę jako nieodwracalną. System z włączonym czasem sieciowym ponownie koryguje zegar; należy go najpierw wyłączyć za pomocą `clock.ntp`.
+`clock.set` ustawia datę i godzinę zegara na moment w czasie UTC: `clock_settime(2)` w systemie Linux (`date -u -s`, gdy wywołanie jest niedostępne, z notą `native_fallback`), `date -u` w systemie macOS i `Set-Date` w systemie Windows. Ustawienie czasu jest nieodwracalne: poprzedni odczyt zostaje utracony, więc `undo` nie może go przywrócić, a raport wymienia zmianę jako nieodwracalną. System z włączonym czasem sieciowym ponownie koryguje zegar; należy go najpierw wyłączyć za pomocą `clock.ntp`.
 
 Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock:time`.
 
@@ -43,7 +43,7 @@ Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Poprzedniego odczytu zegara nie można przywrócić. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; Zegar jest odczytywany i ustawiany za pomocą timedatectl, systemsetup, tzutil, date oraz, w systemie Windows, PowerShell dla usługi czasu. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; W systemie Linux strefę czasową i czas sieciowy obsługuje usługa systemd-timedated na magistrali systemowej, a zegar wywołanie clock_settime(2), z programami timedatectl i date jako ścieżką zapasową; w pozostałych systemach zegar jest odczytywany i ustawiany za pomocą systemsetup, tzutil oraz, w systemie Windows, PowerShell dla usługi czasu. |
 
 ## Przykłady {#examples}
 

@@ -1,0 +1,13 @@
+{
+  "id": "process-02-top-memory",
+  "category": "processes",
+  "description": "List the five processes that use the most memory.",
+  "expected": "Five processes, the largest first.",
+  "bash": [
+    "ps aux --sort=-%mem | head -6"
+  ],
+  "nurt": [
+    "processes |> sort memory order: desc |> first 5"
+  ],
+  "source": "handwritten"
+}
