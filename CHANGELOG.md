@@ -138,6 +138,14 @@ their own version numbers, described in the specification.
   the names in the folder `compat` at the end of `PATH`
   (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
   `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
+- The test `packaging/tests/test_windows_resources.py` finds every Windows
+  resource template of the repository (`*.rc.in`, `*.rc` and any file with a
+  `VERSIONINFO` statement) and requires `FileDescription` and `ProductName` to
+  be "Danaco Nurt" and `CompanyName` to be "Danaco Holding Group Sp. z o.o.".
+  The file description of the setup wizard and of `nurt.exe` was "Danaco Nurt
+  setup" and "Danaco Nurt command shell" in 0.1.5; the test fails when such a
+  value returns. The release workflow and `tools/release/full-check.sh` run it
+  with the other packaging tests.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
