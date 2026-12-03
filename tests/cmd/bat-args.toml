@@ -1,0 +1,45 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/bat-args.toml
+# Responsibility:   Cases of the arguments that a batch file receives (tests/cmd/README.md section 6).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+table = "bat_args"
+target = 40
+source = "hand-written"
+windows_build = ""
+
+[[case]]
+id = "ba-001"
+command_line = "cmd.exe /e:ON /v:OFF /d /c \"t.bat\" a b"
+expected_args = ["a", "b"]
+expected_star = "a b"
+
+[[case]]
+id = "ba-002"
+command_line = "cmd.exe /e:ON /v:OFF /d /c \"\"t.bat\" \"a b\"\""
+expected_args = ["\"a b\""]
+expected_star = "\"a b\""
+
+[[case]]
+id = "ba-003"
+command_line = "cmd.exe /e:ON /v:OFF /d /c \"t.bat\" a,b"
+expected_args = ["a", "b"]
+expected_star = "a,b"
+
+[[case]]
+id = "ba-004"
+command_line = "cmd.exe /e:ON /v:OFF /d /c \"t.bat\" a;b"
+expected_args = ["a", "b"]
+expected_star = "a;b"
+
+[[case]]
+id = "ba-005"
+command_line = "cmd.exe /e:ON /v:OFF /d /c \"t.bat\" a=b"
+expected_args = ["a", "b"]
+expected_star = "a=b"

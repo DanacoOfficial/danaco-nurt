@@ -25,5 +25,5 @@
       ]
     }
   ],
-  "fallback": "run [\"pwsh\", \"p33-whatif.ps1\"]"
+  "untranslated": "line 2"
 }
