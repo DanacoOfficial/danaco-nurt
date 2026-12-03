@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Documents powershell-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z PowerShell {#powershell-migration}
@@ -179,6 +179,26 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 
 `nurt run cleanup.nurt dir: "D:/logs" days: 7 dry` przekazuje wartości, tak jak robi to `.\cleanup.ps1 -Dir D:\logs -Days 7 -Dry`. `-WhatIf` skryptu jest parametrem `preview` każdego etapu.
 
+## Serwer HTTP i WebSocket {#http-server-and-websocket}
+
+| PowerShell | Nurt |
+|---|---|
+| `[System.Net.HttpListener]` z prefiksem i pętlą odpowiadającą | `http.serve 8080 handler: (…)` |
+| `python -m http.server 8080` | `http.serve 8080 root: "C:/Users/user/www"` |
+| `ClientWebSocket`, który łączy się, wysyła i raz odbiera | `ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1` |
+
+Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
+odpowiedziach i zwraca rekord ze swoimi licznikami.
+
+## Zdarzenia plików {#file-events}
+
+| PowerShell | Nurt |
+|---|---|
+| `New-Object System.IO.FileSystemWatcher` z `Register-ObjectEvent` | `watch "C:/Users/user/incoming" events: [create]` |
+| `Wait-Event` na pierwszą zmianę | `watch "C:/Users/user/incoming" count: 1 duration: 10m` |
+
+Polecenie tylko odczytuje i kończy się po `count` rekordach albo po `duration`.
+
 ## Administracja {#administration}
 
 Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lista, systemy i operacja odwrotna każdego polecenia znajdują się w [administracji](administration.md).
@@ -194,9 +214,25 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 | `New-Partition`, `Format-Volume` | `disks.partition`, `disks.format` |
 | `Invoke-CimMethod` | `windows.cim` z `invoke: <method>` |
 
+## Zadania w tle i oczekiwanie {#background-jobs-and-waiting}
+
+| PowerShell | Nurt |
+|---|---|
+| `Start-Job { CMD }` | `run ["CMD"] background: true`, co zwraca zadanie z identyfikatorem |
+| `Wait-Job` | `jobs until: all_finished wait: 10m` |
+| `Wait-Job -Job $a, $b` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `Wait-Job -Any` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `Receive-Job` | `jobs "j1" view: output` lub `jobs "j1" view: result` |
+| `Stop-Job` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `ForEach-Object -Parallel { … } -ThrottleLimit 4` | `find … \|> run ["CMD"] batch: 1 parallel: 4` |
+
+Zobacz [parallel-tasks](parallel-tasks.md).
+
 ## Co jest odrzucane {#what-is-rejected}
 
 `Invoke-Expression` z tekstem zbudowanym w czasie działania jest odrzucane: tekst jest tekstem PowerShell, a polecenie `eval` uruchamia tekst języka. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
+
+Odrzucenia dotyczą wiersza wpisanego jako program Nurt. Cały skrypt korzystający z tych cmdletów działa bez zmian w interpreterze PowerShell w Nurt, opisanym w sekcji [Uruchamianie istniejących skryptów bez PowerShell](#running-existing-scripts-without-powershell).
 
 ## Konfiguracja powłoki {#configuring-the-shell}
 
@@ -209,6 +245,57 @@ Instrukcje profilu (`$PROFILE`), które konfigurują PowerShell, mają odpowiedn
 | `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; procedura z `-ScriptBlock` nie jest tłumaczona |
 | `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` i `` `n `` są tłumaczone, znak zachęty uruchamiający inne polecenia nie jest |
 | `pwsh -Command "LINE"` | `nurt -c "LINE"`; wiersz jest tłumaczony jak każdy wiersz PowerShell |
+
+## Uruchamianie istniejących skryptów bez PowerShell {#running-existing-scripts-without-powershell}
+
+Nurt zawiera interpreter języka PowerShell 7.5. Wykonuje skrypty `.ps1`, moduły i wiersze poleceń `pwsh` bez PowerShell i bez .NET, w systemach Linux, macOS i Windows (x86_64 i aarch64). Po zainstalowaniu Nurt można odinstalować PowerShell. Interpreter uruchamia się, gdy plik wykonywalny jest wywołany pod nazwą `pwsh`, `powershell` lub `pwsh-preview`, gdy jest wywołany jako `nurt pwsh` albo gdy zmienna `NURT_PERSONALITY` ma wartość `pwsh`. Instalacja tworzy nazwę `pwsh` obok `nurt` i w systemie Windows kojarzy pliki `.ps1`. Nazwa `powershell` działa jak PowerShell 7.5, a nie jak Windows PowerShell 5.1. Wiersz podany do `nurt -c` jest nadal tłumaczony na program Nurt; wiersz podany do `pwsh -Command` jest wykonywany przez interpreter.
+
+| Wywołanie | Skutek |
+|---|---|
+| `pwsh -File script.ps1 -Name x -Count 3` | wykonuje skrypt; argumenty są wiązane z jego blokiem `param()` |
+| `pwsh -Command "Get-ChildItem /tmp \| Measure-Object"`, `pwsh -c …` | wykonuje tekst; `-Command -` czyta tekst ze standardowego wejścia |
+| `pwsh -EncodedCommand <Base64 tekstu UTF-16LE>` | dekoduje i wykonuje tekst |
+| `pwsh script.ps1 args`, `#!/usr/bin/env pwsh` | pierwszy argument niebędący opcją jest skryptem |
+| `pwsh` | sesja interaktywna; profil `~/.config/powershell/Microsoft.PowerShell_profile.ps1` (Windows: `Documents\PowerShell\Microsoft.PowerShell_profile.ps1`) jest wczytywany, chyba że podano `-NoProfile` |
+| `pwsh -NoProfile -NonInteractive -NoLogo -NoExit -WorkingDirectory D` | jak w PowerShell |
+| `pwsh -ExecutionPolicy Bypass` | przyjmowane i pomijane; `Get-ExecutionPolicy` zwraca `Bypass` |
+| `pwsh -OutputFormat XML`, `-InputFormat XML` | obiekty są zapisywane i odczytywane w formacie CLIXML |
+| `pwsh -Version` | wypisuje `PowerShell 7.5.0` |
+
+Kod wyjścia wynosi 0 po powodzeniu, 1 po błędzie kończącym albo gdy ostatnia instrukcja `-Command` ustawia `$?` na `$false`, N po `exit N` oraz 64 przy błędnym wierszu poleceń.
+
+### Zakres interpretera {#what-the-interpreter-covers}
+
+| Obszar | Zakres |
+|---|---|
+| język | zmienne i zakresy, wszystkie operatory (w tym `-f`, `-replace`, `-split`, `-like`, `-match`, `?:`, `??`, `?.`, `&&`, `\|\|`), `if`, `switch` z `-Regex -Wildcard -File`, pętle z etykietami, `try`/`catch`/`finally`, `trap`, funkcje z `param()`, atrybuty walidacji, `[CmdletBinding()]`, parametry wspólne, `begin`/`process`/`end`/`clean`, splatting, klasy i enumy, `using namespace` i `using module` |
+| potok | strumieniowe przekazywanie obiektów z wiązaniem według wartości i według nazwy właściwości, sześć strumieni wyjścia i przekierowania (`2>&1`, `*>`, `3>`), `$ErrorActionPreference` i `-ErrorAction` |
+| cmdlety | `Microsoft.PowerShell.Utility`, `Management`, `Security` (podzbiór), `Archive`, `LocalAccounts`, `ThreadJob`, dostawcy `FileSystem`, `Env:`, `Variable:`, `Function:`, `Alias:`, `HKLM:`/`HKCU:` w systemie Windows |
+| administracja | `ScheduledTasks`, `NetSecurity`, `Storage`, `NetTCPIP`, `NetAdapter`, `DnsClient`, `CimCmdlets`, `Get-WinEvent`, `ActiveDirectory`, `Hyper-V`, `IISAdministration`, `WebAdministration`; każdy cmdlet wywołuje natywne polecenie Nurt realizujące to samo zadanie |
+| typy .NET | emulacja często używanych typów z przestrzeni `System`, `System.IO`, `System.Text`, `System.Collections`, `System.Net`, `System.Security.Cryptography`, `System.Xml`, `System.Diagnostics` i `System.Threading`, na przykład `[System.IO.File]::ReadAllText()`, `[Math]::Round()`, `[DateTime]::UtcNow`, `[Convert]::ToBase64String()` |
+| COM w systemie Windows | `WScript.Shell`, `Scripting.FileSystemObject` i `Shell.Application` przez `New-Object -ComObject` i `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))` |
+| moduły | `Import-Module`, manifesty `.psd1`, skrypty `.psm1`, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` z PowerShell Gallery |
+| zadania | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
+| zdalne wykonanie | `Invoke-Command -ComputerName`, `New-PSSession` i `Enter-PSSession` przez natywne polecenia zdalne Nurt po SSH |
+
+Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana wprowadzona przez skrypt trafia do dziennika operacji, dlatego `nurt undo` przywraca na przykład plik usunięty przez `pwsh -Command "Remove-Item /tmp/x.txt"`, a `-WhatIf` oblicza skutek przez `preview` bez wprowadzania zmian.
+
+### Ograniczenia {#limits}
+
+| Sytuacja | Wynik |
+|---|---|
+| typ lub składowa .NET spoza emulacji, na przykład `[System.Windows.Forms.Form]::new()` | błąd kończący `E_DOTNET_UNAVAILABLE` z nazwą typu |
+| moduł binarny (`.dll`) | `E_BINARY_MODULE` z nazwą pliku |
+| `Add-Type -TypeDefinition` z kodem C#, `Add-Type -AssemblyName` biblioteki graficznej | `E_ADD_TYPE_UNSUPPORTED` |
+| protokół zdalny przez WSMan, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
+| klasa COM inna niż trzy wymienione wyżej | `E_COM_UNSUPPORTED` z identyfikatorem ProgID |
+| cmdlet lub składowa dostępne tylko w systemie Windows, użyte w systemie Linux lub macOS | `E_PLATFORM` |
+| cmdlet administracyjny, którego natywnego polecenia brakuje w danej kompilacji | `E_NOT_IMPLEMENTED` z nazwą polecenia Nurt |
+| przepływy pracy Windows PowerShell 5.1 i `Configuration` | odrzucane, jak w PowerShell 7 |
+
+### Przeniesienie skryptu do programu Nurt {#moving-a-script-to-a-nurt-program}
+
+Interpreter sprawia, że migracja jest opcjonalna. `nurt migrate script.ps1` nadal tłumaczy skrypt na program Nurt, co daje krótsze wyjście Nurt i transakcje `steps`, jak opisują wcześniejsze sekcje.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

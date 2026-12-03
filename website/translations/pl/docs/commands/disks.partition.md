@@ -18,7 +18,7 @@ disks.partition <device> action: <enum(create|delete|resize)> [name: value]...
 
 ## Opis {#description}
 
-`disks.partition` tworzy, usuwa lub zmienia rozmiar partycji za pomocą `parted` w systemie Linux, `diskutil` w systemie macOS i poleceń cmdlet magazynu w systemie Windows. Zmiana jest nieodwracalna. Podgląd i raport wymieniają urządzenie, jego partycje wraz z systemami plików, etykietami i punktami montowania oraz rozmiar danych, które zmiana zniszczy; zamontowana partycja jest odrzucana z kodem `E_IN_USE`. `device` to dysk (`/dev/sdb` albo numer dysku w systemie Windows); `number` wybiera partycję do usunięcia lub zmiany rozmiaru; nowa partycja zaczyna się w `start` (domyślnie 1 MiB) i zajmuje `size` albo resztę dysku.
+`disks.partition` tworzy, usuwa lub zmienia rozmiar partycji za pomocą `parted` w systemie Linux, `diskutil` w systemie macOS i `diskpart` w systemie Windows (tworzenie i usuwanie; zmiana rozmiaru partycji w systemie Windows kończy się błędem `E_UNSUPPORTED`). Zmiana jest nieodwracalna. Podgląd i raport wymieniają urządzenie, jego partycje wraz z systemami plików, etykietami i punktami montowania oraz rozmiar danych, które zmiana zniszczy; zamontowana partycja jest odrzucana z kodem `E_IN_USE`. `device` to dysk (`/dev/sdb` albo numer dysku w systemie Windows); `number` wybiera partycję do usunięcia lub zmiany rozmiaru; nowa partycja zaczyna się w `start` (domyślnie 1 MiB) i zajmuje `size` albo resztę dysku.
 
 Uprawnienia: polecenie przyjmuje `privilege`; zapisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z powodu braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
@@ -50,7 +50,7 @@ Zmiana partycji jest nieodwracalna: jedynym zabezpieczeniem jest podgląd.
 | Odwracalność | `irreversible` |
 | Implementacja | `system_program` |
 | Warunki odwracalności | Nieodwracalne; podgląd wymienia urządzenie, jego partycje, systemy plików, punkty montowania oraz rozmiar danych, które zostaną utracone. |
-| External use | `system_program`: `parted`, `lsblk`, `diskutil`, `powershell`; Partycje są zmieniane za pomocą parted w systemie Linux, diskutil w systemie macOS i poleceń cmdlet magazynu w systemie Windows. |
+| External use | `system_program`: `parted`, `lsblk`, `diskutil`, `diskpart`; Partycje są zmieniane za pomocą parted w systemie Linux, diskutil w systemie macOS i diskpart w systemie Windows, który tworzy i usuwa partycje; zmiana rozmiaru partycji w systemie Windows nie jest obsługiwana. |
 
 ## Przykłady {#examples}
 

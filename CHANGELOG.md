@@ -22,6 +22,18 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The crate `nurt-ps-bcl` emulates the network, cryptography, XML and process
+  types that PowerShell scripts use: `System.Net.WebClient`,
+  `System.Net.Http.HttpClient` with its messages and content, `Dns`,
+  `IPAddress`, `WebUtility`, `HttpUtility`, `ServicePointManager`, `TcpClient`
+  and `Ping`; `System.Security.Cryptography` hashes, HMAC,
+  `RandomNumberGenerator`, `Rfc2898DeriveBytes`, `Aes` (ECB and CBC), `AesGcm`
+  and `X509Certificate2`; `System.Xml.XmlDocument` with XPath 1.0 and the `[xml]`
+  cast; and `System.Diagnostics.Process`, `ProcessStartInfo` and `Stopwatch`.
+  Requests, name resolution, ping and processes run as the commands
+  `http.request`, `http.download`, `network.resolve`, `network.ping`, `run` and
+  `jobs` through the system gateway, so zones and consent apply as to the
+  cmdlets. `crates/nurt-ps-bcl/COVERAGE.md` lists the members.
 - Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
   QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
   thread pool, `process.nextTick`, the bindings `timers`, `process_methods` and
@@ -45,6 +57,28 @@ their own version numbers, described in the specification.
   `worker_threads`, message ports and histograms report
   `ERR_METHOD_NOT_IMPLEMENTED`.
 
+- The `fs`, `fs_dir` and `fs_event_wrap` bindings of the Node layer
+  (`nurt-node-bindings`): the interface of `internalBinding('fs')` of Node v26
+  (descriptors, `stat` arrays, `readdir`, `mkdir`, `rename`, `copyFile`,
+  `symlink`, `cp`, `FSReqCallback`, `FileHandle`, `kUsePromises`,
+  `StatWatcher`), `opendir` and `fs.watch` through `notify`. Changes of files
+  go through `nurt-fs`; with `NURT_NODE_JOURNAL=on` each call is one journal
+  entry that `nurt undo` reverts. The default is off.
+
+- The crate `nurt-ps` is the entry point of the `pwsh` and `powershell.exe`
+  personality: `nurt_ps::run(Invocation) -> i32`. It reads the options
+  `-Command`, `-File`, `-EncodedCommand`, `-NoProfile`, `-NoLogo`,
+  `-NonInteractive`, `-NoExit`, `-ExecutionPolicy` (accepted and ignored),
+  `-WorkingDirectory`, `-InputFormat`, `-OutputFormat`, `-Version` and `-?`,
+  assembles the session of the PowerShell 7 interpreter from its crates, reads
+  the profile of an interactive session, runs an interactive loop on
+  `reedline`, and writes and reads CLIXML for `-OutputFormat xml` and
+  `-InputFormat xml`. Exit codes: 0 success, 1 terminating error or failed
+  last statement of `-Command`, N for `exit N`, 64 an error of the command
+  line.
+- `Copy-Item -ToSession` and `-FromSession`, and the paths of the drive `IIS:`
+  in `Get-Item`, `Get-ChildItem` and `Set-ItemProperty`, reach the
+  administration cmdlets of `nurt-ps-cmdlets`.
 - The bash corpus `tests/d1/correction/bash/mistakes.jsonl` has cases of the
   translations of `sed` as a stage over lines (`B16`, `B17`) and of
   `find -type f -empty` (`B14`): `bash-b14-06`, `bash-b16-05`, `bash-b16-06`,
@@ -56,6 +90,11 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The Windows administration no longer starts PowerShell. Firewall rules,
+  routes and name servers use `reg` and `netsh`, the clock uses the registry,
+  `sc`, `net` and the native `SetSystemTime`, account reads and password changes
+  use the native `NetUser*` functions, and disks use `diskpart` and `format`.
+  `disks.resize` on Windows ends with `E_UNSUPPORTED`.
 - The program `shell-replacement` of the crate `nurt-bench` has no default
   corpus and no default command directory. Further command directories come
   from the option `--commands DIR` (repeatable) and from the environment
@@ -93,6 +132,30 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
+  QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
+  thread pool, `process.nextTick`, the bindings `timers`, `process_methods` and
+  `uv`, the errors of libuv and the `ERR_*` errors of Node) and the crate
+  `nurt-nodehost` (the entry point of the `node` personality with the options
+  of the command line, `process`, `console`, timers, the exit codes of Node and
+  the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
+  the execution, the version, the exit codes and the loop.
+
+- The crate `nurt-node-resolve`: `package.json` reading with a cache, the CommonJS `require.resolve` and the ES module `ESM_RESOLVE` algorithms of Node.js (`exports`, `imports`, conditions, self-reference, built-in modules, `file:` URLs on POSIX and Windows paths) with the error codes and messages of Node.js.
+- An interpreter of the PowerShell 7.5 language runs `.ps1` scripts, modules
+  and `pwsh -Command`, `-File` and `-EncodedCommand` calls without PowerShell
+  and without .NET on Linux, macOS and Windows; the executable selects it
+  under the names `pwsh`, `powershell` and `pwsh-preview` and as `nurt pwsh`.
+  File, process and service cmdlets run through the engine, so `nurt undo`
+  reverts the changes of a script and `-WhatIf` is a preview. The interpreter
+  emulates the frequently used .NET types, the COM classes `WScript.Shell`,
+  `Scripting.FileSystemObject` and `Shell.Application` on Windows, modules
+  with manifests and a subset of Pester; the administration modules
+  (`ScheduledTasks`, `NetSecurity`, `Storage`, `ActiveDirectory`, `Hyper-V`,
+  IIS and others) call the native Nurt commands. Unsupported .NET types,
+  binary modules, `Add-Type` with source code and the WSMan remoting protocol
+  end with `E_DOTNET_UNAVAILABLE`, `E_BINARY_MODULE`,
+  `E_ADD_TYPE_UNSUPPORTED` and `E_PSRP_UNSUPPORTED`.
 - The commands `net.tcp` and `net.udp` exchange bytes over a TCP connection or
   a UDP datagram without a shell: as a client they connect (address), write
   `send` and read the answer, with `listen: true` they wait for one connection
@@ -405,6 +468,127 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- The crate `nurt-node-typescript`: TypeScript type stripping with the
+  behavior of Node.js 26 for the Node host. `strip_types` replaces the type
+  syntax of `.ts`, `.mts` and `.cts` sources with spaces, so every remaining
+  token keeps its line and column and no source map is needed. It uses
+  `swc_ts_fast_strip` 59.0.1, the library of the `amaro` module of Node.js
+  26.14.0, in the same strip-only mode. `enum`, `namespace` with code,
+  parameter properties, import aliases, `export =`, angle-bracket assertions
+  and the keyword `module` end with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and the
+  message of Node.js; a parse error ends with `ERR_INVALID_TYPESCRIPT_SYNTAX`.
+  The crate also holds the flags `--no-strip-types`,
+  `--no-experimental-strip-types`, `--experimental-strip-types` and
+  `--experimental-strip-private-modules`, the module kind of `.ts`, `.mts` and
+  `.cts` files, and the rule that refuses TypeScript below `node_modules`
+  (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`) unless the package is private
+  and the flag is given. The page `docs/site/node-typescript.md` describes the
+  use.
+- A native extension can bind its commands to functions of a library. The
+  table `[stage.call]` of the manifest names the symbol and the C signature
+  (`args`, `returns`: `i32`, `i64`, `u32`, `u64`, `bool`, `f64`, `text` and, for
+  an argument, `buffer`), and the key `ext.system_library` names a library
+  that the loader of the system resolves, such as `libm.so.6`. A signature is a
+  call of arguments that take one machine word each (at most 6), or of at most
+  4 `f64` arguments with an `f64` result; every other signature is refused
+  with `E_CATALOG`. The command is an external effect that cannot be undone:
+  its plan does not call the function, and the report lists the call among the
+  irreversible effects. The form needs the new Cargo feature `native` of
+  `nurt-cli` and `nurt-core` and `ext.native = true`; the engine then registers
+  the installed native extensions. The page Security gives the reasons why the
+  language has no command that calls an arbitrary function of a library, and
+  the nearest safe forms.
+- `nurt ext` is a package manager for extensions, at the level of `npm
+  install`. `ext install SOURCE` takes a directory, an archive (`.tar.gz`,
+  `.tgz`, `.tar`), an `https` address with `--sha256`, a Git repository
+  (`git+https://host/repo.git#REV`) or a registry entry (`NAME`,
+  `NAME@REQUIREMENT`, with `--registry URL` or `NURT_EXT_REGISTRY`). The
+  digest of every package is checked; the SSH signature (namespace
+  `nurt-ext`) of an archive is checked against the keys of the file
+  `trusted-keys` of the extension directory, which `ext trust KEY` extends
+  and `ext trust --list` shows. The installed package is recorded in the lock
+  file `.nurt.ext.lock` (`format = "nurt-ext-lock/1"`), `ext install` without
+  a source installs the packages of the lock file exactly, `ext update [NAME]`
+  installs the newer versions that the requirements allow, and `ext remove`
+  deletes the entry. An archive is unpacked as regular files and directories
+  only, within limits of size and number of entries. The registry is a
+  directory of static files `NAME/index.toml` (`format =
+  "nurt-ext-index/1"`). The specification is in
+  `docs/reference/extensions.md`; the package logic is in the module
+  `nurt_ext::package`.
+- `nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json |
+  --format F] [--verbosity V] [PATH…]` runs the tests of Nurt scripts, the
+  counterpart of `node --test`, Pester and bats. A function `define
+  test_NAME()` without parameters is a test, and a file without one is a test
+  of its own; a directory is searched for `*.test.nurt`. Each test runs as the
+  program of its file followed by the call of the function, in a sandbox: a
+  fresh directory is its `base`, its journal session is undone with `undo
+  session: true` and the directory is removed when it ends. The assertions are
+  the stages `assert` and `verify`; the report lists the failed tests with the
+  code and message of their error and ends with the counts, the format `json`
+  lists every test, and the exit code is 0 when all tests passed and 1
+  otherwise. The guide `script-tests` describes the form.
+- `jobs` takes a list of identifiers in `id`: `jobs ["j1", "j2"] until:
+  all_finished wait: 10m` returns one record per named job in one step and
+  waits for them together, the collection of the results of tasks started in
+  the background (`Promise.all`, `wait PID…`, `Wait-Job`). An unknown
+  identifier fails the call with `E_UNKNOWN_JOB` before anything is waited
+  for, and a list is refused with `view: output` and `view: result`.
+- `jobs … until: any_failed` ends the wait at the first job that does not end
+  with `exited`, or when every job has ended, so a caller can stop the
+  remaining jobs at the first failure. The guide `parallel-tasks` states the
+  equivalents of `Promise.all`, `Promise.race`, `xargs -P`, `wait`,
+  `ForEach-Object -Parallel` and `Stop-Job`, with the limits of concurrency
+  and of time and the cancellation of each form.
+- `http.serve` serves HTTP/1.1, HTTPS and WebSocket from a program, the server
+  that Node.js builds with `http.createServer` and the `ws` package. It serves
+  the static files of `root` (types by extension, `ETag` and `304`, no `..`,
+  links out of the root or hidden files), hands every other request to the
+  pipeline `handler` as a `map` record and turns the records it returns into
+  the response (`status`, `body`, `json`, `file`, `headers`, `content_type`,
+  `location`), so `filter` on `path` and `method` is the route table. The
+  pipeline `websocket` answers the events `open`, `text`, `binary` and `close`
+  of the endpoint `ws_path`, and `on_listen` runs once with the bound address,
+  which gives the port picked by `port: 0`. `cert` and `key` switch the server
+  to TLS 1.2 and 1.3 from PEM files. Every size, wait and number is limited
+  (`max_body`, `max_response`, `max_message`, `max_connections`, `rate_limit`,
+  `request_timeout`, `handler_timeout`); a request over a limit is answered
+  with 400, 408, 413, 429, 431, 503 or 504 and never reaches a pipeline, and
+  the message of a failed pipeline is logged and not sent to the client. The
+  server stops on cancellation, after `duration` or after `max_requests`
+  responses and returns one record with its counters. It is a server stage:
+  the pipelines of one call run one at a time on the thread of the command,
+  and `spec/stages.md` states the event model and the limits (section 13).
+- `ws.connect` is a WebSocket client (`ws://`, `wss://`): it sends the messages
+  of `send`, waits for `receive` messages and returns each as a record, with
+  `headers`, `protocol`, `ca`, `max_message` and a `timeout` for the whole
+  exchange. Both commands are irreversible effects of the kind `network`; the
+  guides `bash-migration` and `powershell-migration` state the equivalents of
+  `python3 -m http.server`, `websocat`, `HttpListener` and `ClientWebSocket`.
+- `watch` reports the changes of files and directories as they happen, the
+  counterpart of `fs.watch`, `chokidar`, `inotifywait`, `fswatch` and
+  `System.IO.FileSystemWatcher`. It returns one record for each `create`,
+  `modify`, `remove` or `rename` (`event`, `path`, `type`, `at`, and `from` for a
+  rename), as a lazy stream that a stage after it sees at once; `events`,
+  `glob`, `recursive` and `debounce` select and merge the changes, and `count`
+  and `duration` end the command, which otherwise runs until the execution is
+  cancelled. The command only reads and opens no journal operation; its static
+  check reports the paths and the wait.
+- `stdin` reads the standard input of the process as records, the counterpart of
+  `process.stdin` and `fs.readFileSync(0)` of Node.js, `cat` and `read` of a
+  shell and `$input` of PowerShell, so that a program of the language can be a
+  filter. The form `as` gives one record for each line (`lines`, the default),
+  one record with the text, the items of a JSON document or the bytes; the read
+  is bounded by `max_bytes` and `timeout`. A terminal is refused with
+  `E_INTERACTIVE` unless `terminal: true`, and in `nurt serve`, `nurt mcp` and
+  `nurt lsp`, where the standard input carries the protocol, the command ends
+  with `E_UNSUPPORTED`.
+- The guide `nodejs-to-nurt` is the cheat sheet from Node.js to Nurt: for what a
+  script does with files, JSON, programs, concurrency and time, HTTP,
+  WebSocket, events and the standard input, packages, tests and native code,
+  it gives the form of Nurt that does the same, and it lists what has no
+  counterpart (`async` and `await`, `EventEmitter`, the modules of npm in a
+  program, classes).
 - The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
   the interpreter of the POSIX sh and bash languages, with which Nurt runs as
   `/bin/sh` and `/bin/bash`. This change holds the types of the interface
@@ -619,6 +803,75 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The group `directory` with seven commands for Active Directory and other
+  LDAP servers, on Linux, macOS and Windows (decision D4 of the release 0.1.6):
+  `directory.find` (users, groups, computers and organizational units by
+  name, wildcard, distinguished name, GUID or SID, with a filter, the state of
+  accounts, the members of a group with nested groups, chosen attributes and
+  typed values), `directory.create`, `directory.modify` (attributes, name and
+  container), `directory.remove` (with the objects below it), `directory.member`
+  (add and remove members, any size of group), `directory.password` and
+  `directory.account` (enable, disable, unlock). They replace the `Get-AD*`,
+  `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`,
+  `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`,
+  `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of
+  PowerShell, so that PowerShell is not needed for the administration of a
+  domain. The connection is LDAP over TLS with Rustls, paged searches and a
+  simple bind; Kerberos uses SSPI on Windows and GSSAPI with the feature
+  `gssapi`, NTLM uses the feature `ntlm`. A password is sent only over TLS and
+  is masked in the journal and the report. Creating an object, changing it,
+  changing the members of a group and enabling or disabling an account are
+  undone by `undo`; a removal, a password reset and the lifting of a lockout
+  are named irreversible in the preview. The server, the name that binds and
+  the password come from the parameters or from `NURT_DIRECTORY_SERVER`,
+  `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. The catalog has 206
+  commands in 15 optional groups.
+- The group `hyperv` with six commands for Hyper-V on Windows (decision D4 of
+  the release 0.1.6): `vm.list` (machines, switches, checkpoints, memory,
+  processors, disks and network adapters), `vm.power` (start, stop, save,
+  pause, resume, reset, with the wait for the new state), `vm.checkpoint`
+  (create, apply, remove), `vm.create` (a machine or a virtual hard disk),
+  `vm.modify` (name, memory, processors) and `vm.remove`. They replace the
+  `Get-VM`, `Start-VM`, `Stop-VM`, `Save-VM`, `Suspend-VM`, `Resume-VM`,
+  `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `New-VM`,
+  `New-VHD`, `Set-VMMemory`, `Set-VMProcessor`, `Rename-VM` and `Remove-VM`
+  cmdlets of PowerShell and work through the CIM provider
+  `root\virtualization\v2`, so that the Hyper-V module is not needed. The
+  layer of `windows.cim` waits for the jobs that a method starts and passes
+  arrays of texts. Power changes, a checkpoint that was taken, a machine or a
+  disk that was created and a change of name, memory or processors are undone
+  by `undo`; a reset, the application and the removal of a checkpoint and the
+  removal of a machine are named irreversible in the preview. The commands end
+  with `E_OS_ONLY` on other systems. The catalog has 212 commands in 16
+  optional groups.
+- The group `iis` with six commands for Internet Information Services (decision
+  D4 of the release 0.1.6): `iis.list` (sites, application pools, bindings,
+  applications and virtual directories, with the running state when asked),
+  `iis.site`, `iis.pool`, `iis.binding`, `iis.app` (applications and virtual
+  directories) and `iis.state` (start, stop, recycle). They replace the
+  `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`,
+  `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`,
+  `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`,
+  `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and
+  `Restart-WebAppPool` cmdlets of PowerShell. The commands edit
+  `applicationHost.config` at the place of the change and keep the rest of the
+  text, through the journal, so that `undo` restores the file; the parameter
+  `config` names another file and makes them run on every system. The state is
+  read and changed through `appcmd.exe`, and a recycle is named irreversible.
+  The catalog has 218 commands in 17
+  optional groups.
+- The group `remote` with two commands that run work on another host without
+  PowerShell remoting (decision D4 of the release 0.1.6): `remote.run` runs a
+  program of the language on the host and returns its records, and
+  `remote.exec` runs a command line of the host and returns its streams and
+  exit code. The transport is the `ssh` program of the system (with
+  `BatchMode`, a key and a check of the key of the host) or WinRM
+  (WS-Management over HTTPS, with NTLM version 2 or Basic authentication,
+  written in the crate `nurt-remote` without a library of NTLM). The program
+  of `remote.run` travels as data to `nurt serve` of the host, so no shell
+  quotes it; `dry` makes the remote engine only preview the program. A call is
+  named irreversible, because the remote engine journals its own changes, and
+  a password is masked in the journal and the report. The catalog has 220 commands in 18 optional groups.
 - The executable `nurt` is the host of the compatibility interpreters `sh`,
   `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. It selects the interpreter by
   the file name of argv[0] (stem without the extension, lower case; `sh`, `dash`

@@ -265,6 +265,95 @@ required = true
 summary = "Time to wait."
 
 [[command]]
+name = "watch"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Report the changes of files and directories as they happen."
+waits = true
+
+[[command.param]]
+name = "path"
+type = "list<path>"
+position = 1
+required = true
+summary = "Files and directories to watch."
+
+[[command.param]]
+name = "events"
+type = "list<enum(create|modify|remove|rename)>"
+default = "[create, modify, remove, rename]"
+values = ["create", "modify", "remove", "rename"]
+summary = "Kinds of change to report."
+
+[[command.param]]
+name = "recursive"
+type = "bool"
+default = "true"
+summary = "Watch the directories below a directory as well."
+
+[[command.param]]
+name = "glob"
+type = "glob"
+summary = "Report only the paths whose full path or name matches the pattern."
+
+[[command.param]]
+name = "count"
+type = "int"
+default = "0"
+summary = "End after this number of records; 0 sets no limit."
+
+[[command.param]]
+name = "duration"
+type = "duration"
+summary = "End after this time; without it the command runs until the execution is cancelled."
+
+[[command.param]]
+name = "debounce"
+type = "duration"
+default = "100ms"
+summary = "Report repeated modifications of one path within this time once."
+
+[[command]]
+name = "stdin"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Read the standard input of the process as lines, text, JSON or bytes."
+waits = true
+
+[[command.param]]
+name = "as"
+type = "enum(lines|text|json|bytes)"
+default = "lines"
+values = ["lines", "text", "json", "bytes"]
+summary = "Form of the records: one record for each line, one record with the text, the items of a JSON document, or one record with the bytes."
+
+[[command.param]]
+name = "max_bytes"
+type = "size"
+default = "16mib"
+summary = "Largest input; a longer one ends the command with E_LIMIT."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "30s"
+summary = "Time in which the input must end."
+
+[[command.param]]
+name = "terminal"
+type = "bool"
+default = "false"
+summary = "Read from a terminal until its end of input; without it a terminal is refused."
+
+[[command]]
 name = "suspend"
 category = "run"
 reversibility = "irreversible"
