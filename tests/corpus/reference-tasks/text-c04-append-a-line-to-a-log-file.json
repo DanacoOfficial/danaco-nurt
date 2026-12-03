@@ -1,0 +1,13 @@
+{
+  "id": "text-c04-append-a-line-to-a-log-file",
+  "category": "text",
+  "description": "Append a line to a log file. Append a line to the end of a file and keep its content.",
+  "expected": "/home/user/app/notes.txt",
+  "bash": [
+    "printf '\\ndone\\n' >> /home/user/app/notes.txt"
+  ],
+  "nurt": [
+    "write \"/home/user/app/notes.txt\" \"done\\n\" mode: append ensure_newline: true"
+  ],
+  "source": "docs/cookbook/edit-single-file.md: Append a line to a log file"
+}

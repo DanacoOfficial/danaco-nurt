@@ -1,0 +1,13 @@
+{
+  "id": "git-c04-stage-the-changes-of-a-path",
+  "category": "git",
+  "description": "Stage the changes of a path. Stage the changes of a directory.",
+  "expected": "src",
+  "bash": [
+    "git add src"
+  ],
+  "nurt": [
+    "git.stage \"/home/user/app\" action: add paths: [\"/home/user/app/src\"]"
+  ],
+  "source": "docs/cookbook/git.md: Stage the changes of a path"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "git-c01-show-the-status-of-a-repository",
+  "category": "git",
+  "description": "Show the status of a repository. Show the changed and untracked files of a repository.",
+  "expected": "/home/user/app",
+  "bash": [
+    "git status --short"
+  ],
+  "nurt": [
+    "git.status \"/home/user/app\""
+  ],
+  "source": "docs/cookbook/git.md: Show the status of a repository"
+}
