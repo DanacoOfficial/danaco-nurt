@@ -118,3 +118,7 @@ def rotate_about(p, centre, degrees):
     ca, sa = math.cos(a), math.sin(a)
     x, y = p[0] - centre[0], p[1] - centre[1]
     return (centre[0] + x * ca - y * sa, centre[1] + x * sa + y * ca)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

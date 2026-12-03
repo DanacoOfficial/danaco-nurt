@@ -37,5 +37,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p19-foreach-object.ps1\"]"
+  "untranslated": "line 3"
 }

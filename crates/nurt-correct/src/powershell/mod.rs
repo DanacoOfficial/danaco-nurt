@@ -45,6 +45,7 @@
 mod control;
 mod convert;
 mod detect;
+mod expression;
 pub mod lex;
 mod rules;
 mod script_block;
