@@ -23,7 +23,8 @@ pub use self::dns::{
     DNS_PREFIX, DnsBackendKind, DnsSet, DnsState, parse_dns_text, parse_resolvconf,
 };
 pub use self::route::{
-    ROUTE_PREFIX, Route, RouteChange, parse_ip_json, parse_netstat, parse_windows,
+    ROUTE_PREFIX, Route, RouteChange, parse_ip_json, parse_netsh_interfaces, parse_netsh_routes,
+    parse_netstat,
 };
 
 /// Every stage of the network commands, in catalog order.
