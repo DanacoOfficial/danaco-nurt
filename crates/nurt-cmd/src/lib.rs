@@ -4,7 +4,7 @@
 //
 // Module:           nurt-cmd
 // Responsibility:   Interpreter of batch files and cmd command lines for Danaco Nurt.
-// Dependencies:     encoding, env, expand, limits, os, reader
+// Dependencies:     encoding, env, expand, limits, os, parse, reader
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -17,6 +17,7 @@
 //! |---|---|---|
 //! | 0 | logical lines, continuation with `^`, blocks, labels | [`reader`] |
 //! | 1 | percent expansion: `%%`, `%1`, `%*`, `%~dp0`, `%x%`, `%x:a=b%`, `%x:~n,m%` | [`expand`] |
+//! | 2 | escapes, operators, blocks, `if`, `for` and redirections into a tree | [`parse`] |
 //!
 //! The environment of the interpreter and its dynamic variables are in
 //! [`env`], the limits of `cmd.exe` in [`limits`] and the decoding of the
@@ -30,6 +31,7 @@ pub mod encoding;
 pub mod env;
 pub mod expand;
 pub mod limits;
+pub mod parse;
 pub mod reader;
 
 mod os;
