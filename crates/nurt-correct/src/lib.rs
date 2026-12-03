@@ -27,6 +27,7 @@ pub mod normalize;
 pub mod policy;
 pub mod powershell;
 pub mod record;
+pub mod shellrc;
 pub mod tables;
 pub mod types;
 pub mod values;

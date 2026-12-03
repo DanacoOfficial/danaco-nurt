@@ -25,7 +25,7 @@ power.shutdown [name: value]...
 
 ## Description
 
-`power.shutdown` shuts down the system with `shutdown`. Without `at` and `delay` the action runs at once and is irreversible; the report says so before the change. With `at` (an instant, converted to a delay with the clock of the engine) or `delay` (rounded up to whole minutes on Linux and macOS) the action is scheduled and `power.cancel` undoes it. A second schedule while one exists is `E_IN_USE` on Linux. `message` is shown to the logged-in users.
+`power.shutdown` shuts down the system through `PowerOff` and `ScheduleShutdown` of systemd-logind on the system bus on Linux (`shutdown -P` when the bus does not answer, with the note `native_fallback`) and with `shutdown` elsewhere. Without `at` and `delay` the action runs at once and is irreversible; the report says so before the change. With `at` (an instant, converted to a delay with the clock of the engine) or `delay` (rounded up to whole minutes on Linux and macOS) the action is scheduled and `power.cancel` undoes it. A second schedule while one exists is `E_IN_USE` on Linux. `message` is shown to the logged-in users.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -54,7 +54,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
 | Reversibility conditions | A scheduled shutdown is undone by power.cancel; one without at or delay runs at once and is irreversible. |
-| External use | `system_program`: `shutdown`; The system is shut down with the program shutdown. |
+| External use | `system_program`: `shutdown`; On Linux the system is shut down through systemd-logind on the system bus, with the program shutdown as the fallback; macOS and Windows use shutdown. |
 
 ## Examples
 

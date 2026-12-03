@@ -1,0 +1,13 @@
+{
+  "id": "build-02-format-lint-test",
+  "category": "build",
+  "description": "Check the formatting, run the linter with warnings as errors and run the tests; stop at the first failure.",
+  "expected": "Each step runs in order; the first failing step ends the sequence and its output is shown.",
+  "bash": [
+    "cd /home/user/app && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test"
+  ],
+  "nurt": [
+    "steps {\n    run [\"cargo\", \"fmt\", \"--check\"] cwd: \"/home/user/app\"\n    run [\"cargo\", \"clippy\", \"--all-targets\", \"--\", \"-D\", \"warnings\"] cwd: \"/home/user/app\"\n    run [\"cargo\", \"test\"] cwd: \"/home/user/app\"\n}"
+  ],
+  "source": "handwritten"
+}
