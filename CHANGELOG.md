@@ -41,6 +41,9 @@ their own version numbers, described in the specification.
   `kill` ends one, and `wait` waits for the jobs of the session. A job can be
   named `%1`. On Windows the session suspends the processes of the job object on
   Ctrl-Z.
+- Translation of `fg`, `bg`, `wait` and `kill` with `%N` of bash into the
+  commands of the jobs of Nurt, and of `Get-Job`, `Wait-Job`, `Receive-Job`,
+  `Stop-Job`, `Remove-Job` and `Start-Job -FilePath` of PowerShell.
 - On Linux the administration commands use system calls, netlink and D-Bus
   instead of starting programs: `sysctl.set` reads and writes the files below
   `/proc/sys`; `mount` and `unmount` use `fsopen(2)`, `fsconfig(2)`,
