@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents registry:. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # registry:
@@ -64,8 +64,8 @@ last write to the key and `size` 0. A symbolic link key is an `entry` with
 ## Writing
 
 `write "registry:/…" "<value>" mode: <mode> value_type: <type>` sets a value
-and creates missing keys. `mode` is required, as for files, and is `create`
-(the value must not exist) or `overwrite`. The value is the text parameter of
+and creates missing keys. `mode` is `create` (the default: the value must not
+exist) or `overwrite`, as for files. The value is the text parameter of
 `write`; without `value_type` it is written as `string`. Numbers are written
 as text and converted to the type.
 

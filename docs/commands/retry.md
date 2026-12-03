@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents retry. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # retry
@@ -28,8 +28,18 @@ job |> retry [name: value]...
 Runs the command of every input job again under the rules of `run`: the same
 program and arguments, working directory, environment, standard input,
 limits, change detection and output selection. The new job records the
-repeated job in `retry_of`. A job of `test.*` or `analyze.*` is repeated as
-such, so that its final record is produced again.
+repeated job in `retry_of`, and so does the `exec` record of a program that
+ended within `wait`, so the result names the job it repeats also after a
+success. The new job belongs to the session that calls `retry`, not to the
+session of the repeated job: `jobs` of the calling session lists it and
+`jobs "<id>" |> retry` works on a job read with `all_sessions: true`. A job of
+`test.*` or `analyze.*` is repeated as such, so that its final record is
+produced again.
+
+`retry` repeats one job on request. A run repeats itself after a transient
+failure with the parameters `retry`, `retry_on`, `retry_codes` and
+`retry_delay` of `run`; the repetitions of that automatic retry are described
+there.
 
 The environment of a job is kept outside the job record, in a file of the
 state directory readable only by the account of the engine. Neither job
@@ -101,9 +111,9 @@ jobs state: failed |> retry wait: 0s
 | `E_PROGRAM_NOT_FOUND` | The program cannot be started again. | Check the program and the working directory. |
 | `E_SPAWN` | The program cannot be started again. | Check the program and the working directory. |
 | `E_IO` | The stored environment and standard input of the job are missing or unreadable. | Start the command again with `run`. |
-| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; `details.exec` holds the record. | Raise the limit or repeat with `wait: 0s`. |
-| `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`; `details.exec` holds the record. | Start the command again with a higher limit. |
-| `E_CANCELLED` | The call was cancelled while the program ran; `details.exec` holds the record. | Repeat the call. |
+| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output. | Raise the limit or repeat with `wait: 0s`. |
+| `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output. | Start the command again with a higher limit. |
+| `E_CANCELLED` | The call was cancelled while the program ran; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output. | Repeat the call. |
 
 ## Related
 

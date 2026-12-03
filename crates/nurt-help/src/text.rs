@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -18,11 +18,32 @@ use nurt_contracts::envelope::Language;
 /// Canonical sentence that describes the product.
 pub const TAGLINE: &str = "Command shell and language where every change can be undone";
 
+/// Polish rendering of the canonical sentence that describes the product.
+pub const TAGLINE_PL: &str = "Powłoka poleceń i język, w którym każdą zmianę można cofnąć";
+
+/// Line that opens an answer that is available only in English, in Polish: it
+/// tells the reader that the answer below is in English.
+pub const ENGLISH_ONLY_NOTICE: &str = "Ten temat jest dostępny tylko po angielsku.";
+
 /// First line of the `help` output: the product name, the package version
 /// and the canonical sentence.
 #[must_use]
 pub fn first_line() -> String {
-    let mut chars = TAGLINE.chars();
+    product_line(TAGLINE)
+}
+
+/// First line of the overview in a language: [`first_line`] in English, and
+/// the same line with [`TAGLINE_PL`] in Polish.
+#[must_use]
+pub fn first_line_in(language: Language) -> String {
+    match language {
+        Language::Pl => product_line(TAGLINE_PL),
+        _ => first_line(),
+    }
+}
+
+fn product_line(tagline: &str) -> String {
+    let mut chars = tagline.chars();
     let lowered: String = chars
         .next()
         .map(|first| first.to_lowercase().chain(chars).collect())
@@ -114,10 +135,11 @@ const PROGRAM: Block = Block {
             en: "Arguments: positional first, then `name: value`. Enum values are bare words (order: desc).",
             pl: "Argumenty: najpierw pozycyjne, potem `name: value`. Wartości wyliczeniowe to gołe słowa (order: desc).",
         },
-        Line::same(
-            1,
-            "Expressions (filter, assert, select): record fields, == != < <= > >= ~ (regex) !~ in and or not + - * /, functions lower upper len trim contains(a,b) starts_with(a,b) ends_with(a,b) ago(d) now().",
-        ),
+        Line {
+            priority: 1,
+            en: "Expressions (filter, assert, select): record fields, == != < <= > >= ~ (regex) !~ in and or not + - * /, functions lower upper len trim contains(a,b) starts_with(a,b) ends_with(a,b) ago(d) now().",
+            pl: "Wyrażenia (filter, assert, select): pola rekordu, == != < <= > >= ~ (regex) !~ in and or not + - * /, funkcje lower upper len trim contains(a,b) starts_with(a,b) ends_with(a,b) ago(d) now().",
+        },
     ],
 };
 
@@ -231,10 +253,11 @@ const RECORDS: Block = Block {
     header_en: None,
     header_pl: None,
     programs: false,
-    lines: &[Line::same(
-        2,
-        "RECORDS (fields): entry(path name stem extension parent type size modified created mode owner link_target encoding line_ending binary hash etag) · content(path text lines etag encoding line_ending) · line(path no text) · match(path no column text line groups) · exec(command cwd exit_code signal timed_out stdout stderr changes) · job(id state exit_code elapsed stdout stderr) · operation(id time kind summary state files irreversible)",
-    )],
+    lines: &[Line {
+        priority: 2,
+        en: "RECORDS (fields): entry(path name stem extension parent type size modified created mode owner link_target encoding line_ending binary hash etag) · content(path text lines etag encoding line_ending) · line(path no text) · match(path no column text line groups) · exec(command cwd exit_code signal timed_out stdout stderr changes) · job(id state exit_code elapsed stdout stderr) · operation(id time kind summary state files irreversible)",
+        pl: "REKORDY (pola): entry(path name stem extension parent type size modified created mode owner link_target encoding line_ending binary hash etag) · content(path text lines etag encoding line_ending) · line(path no text) · match(path no column text line groups) · exec(command cwd exit_code signal timed_out stdout stderr changes) · job(id state exit_code elapsed stdout stderr) · operation(id time kind summary state files irreversible)",
+    }],
 };
 
 const CALLS: Block = Block {
@@ -399,7 +422,7 @@ const CORRECTIONS_EN: &[&str] = &[
     "classes: C certain (notation only) · S structural (a syntax mark added or removed) · F fuzzy name (edit distance) · P probable (touches the bounds of a literal).",
     "read-only programs: C, S, F and P are applied and reported.",
     "programs with a changing stage or run: C always; S when the structure is unambiguous; F when the name is not that of a changing stage, a misspelt name of a changing stage gives E_AMBIGUOUS with candidates; P is never applied and gives E_AMBIGUOUS with candidates.",
-    "rules: L01-L24 spelling, case, naming style, synonyms, quotes, brackets, separators, paths; T01-T09 sizes, durations, booleans, numbers, ranges; V01-V04 enumeration values, fields, functions, names; the tables B and P translate bash and PowerShell habits.",
+    "rules: L01-L25 spelling, case, naming style, synonyms, quotes, brackets, separators, paths; T01-T09 sizes, durations, booleans, numbers, ranges; V01-V04 enumeration values, fields, functions, names; the tables B and P translate bash and PowerShell habits.",
     "result: corrected lists each correction with its rule and class, ran shows the program that was executed.",
     "E_AMBIGUOUS lists up to 3 ready programs; send one of them, or send accept with its reference; a reference expires (E_EXPIRED_CANDIDATE).",
     "never corrected: the bytes of literals, numbers, the set of targets, the kind of effect, mode parameters and base.",
@@ -411,7 +434,7 @@ const CORRECTIONS_PL: &[&str] = &[
     "klasy: C pewna (sama notacja) · S strukturalna (dodany lub usunięty znak składni) · F nazwa rozmyta (odległość edycyjna) · P prawdopodobna (dotyka granic literału).",
     "programy odczytu: klasy C, S, F i P są stosowane i raportowane.",
     "programy z etapem zmieniającym lub run: C zawsze; S gdy struktura jest jednoznaczna; F gdy nazwa nie należy do etapu zmieniającego, błędnie napisana nazwa etapu zmieniającego daje E_AMBIGUOUS z kandydatami; P nigdy nie jest stosowana i daje E_AMBIGUOUS z kandydatami.",
-    "reguły: L01-L24 pisownia, wielkość liter, styl nazw, synonimy, cudzysłowy, nawiasy, separatory, ścieżki; T01-T09 rozmiary, czasy trwania, wartości logiczne, liczby, zakresy; V01-V04 wartości wyliczeniowe, pola, funkcje, nazwy; nawyki basha i PowerShella przekładają tabele B i P.",
+    "reguły: L01-L25 pisownia, wielkość liter, styl nazw, synonimy, cudzysłowy, nawiasy, separatory, ścieżki; T01-T09 rozmiary, czasy trwania, wartości logiczne, liczby, zakresy; V01-V04 wartości wyliczeniowe, pola, funkcje, nazwy; nawyki basha i PowerShella przekładają tabele B i P.",
     "wynik: corrected wymienia każdą korektę z regułą i klasą, ran pokazuje wykonany program.",
     "E_AMBIGUOUS wymienia do 3 gotowych programów; wyślij jeden z nich albo wyślij accept z jego odnośnikiem; odnośnik wygasa (E_EXPIRED_CANDIDATE).",
     "nigdy nie są korygowane: bajty literałów, liczby, zbiór celów, rodzaj skutku, parametry trybu i base.",

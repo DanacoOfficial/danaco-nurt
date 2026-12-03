@@ -307,3 +307,70 @@ user-path crates/nurt-tooldef/tests/equivalence.rs
 promotional-word */terminal-banner*
 emoji branding/terminal/*
 emoji crates/nurt-contracts/src/product.rs
+
+# The website has a Polish edition: its Polish pages, the Polish interface
+# strings, the Polish labels of the quoted numbers and the terminology list of
+# the page contract contain Polish text by design.
+polish-text website/AUTHORING.md
+polish-text website/config/seo.ts
+polish-text website/src/content/pages/pl/*
+polish-text website/src/data/facts.ts
+polish-text website/src/data/home-page/pl.ts
+polish-text website/src/data/section-pages/pl.ts
+polish-text website/src/lib/markdown/hast-term-links.ts
+polish-text website/src/i18n/ui/pl.ts
+
+# The Polish documentation of the website translates the documentation of the
+# repository file by file, so it is Polish text and repeats the examples and
+# the product description for which the English originals are listed above.
+polish-text website/translations/pl/*
+private-address website/translations/pl/docs/commands/network.ping.md
+user-path website/translations/pl/docs/commands/package.list.md
+user-path website/translations/pl/docs/guides/windows.md
+tool-mention website/translations/pl/docs/cli/nurt.md
+tool-mention website/translations/pl/docs/site/command-line.md
+tool-mention website/translations/pl/docs/integrators/README.md
+
+# The lock file of the website names third-party packages.
+promotional-word website/package-lock.json
+
+# The Polish edition of the website translates the product description, which
+# names the users of the product; the permitted English phrase has another word
+# order in Polish. The integrations page names the software development kits
+# for which integrations/examples holds examples.
+tool-mention website/config/seo.ts
+tool-mention website/src/content/pages/en/product/integrations.mdx
+tool-mention website/src/content/pages/pl/*
+tool-mention website/src/data/home-page/pl.ts
+tool-mention website/src/data/section-pages/pl.ts
+tool-mention website/src/i18n/ui/pl.ts
+
+# The drawing of the start banner on the website is the drawing of the program.
+emoji website/src/components/brand/banner-data.ts
+
+# The section of the website for model labs and agent engines, the training
+# packages and their builder name the models, the roles of a conversation and
+# the tool definitions of the models; the training data repeats the documentation, which
+# contains the example addresses and paths of the command pages.
+tool-mention website/README.md
+tool-mention website/scripts/*
+tool-mention website/src/components/pages/HomePage.astro
+tool-mention website/src/content/pages/*
+tool-mention website/src/data/home-page/*
+tool-mention website/src/i18n/ui/*
+tool-mention website/training/*
+private-address website/training/*
+user-path website/training/*
+polish-text website/config/downloads.json
+polish-text website/scripts/check-content.mjs
+polish-text website/training/*
+
+# The identity guidelines, edition 0.1.1, draw the start banner in half
+# blocks and quote the inventory of the design pack, which contains the words
+# of the check.
+emoji branding/guidelines/book_production.py
+promotional-word branding/guidelines/book_production.py
+
+# The convention of branches names the ruleset of this repository, whose name
+# is Polish.
+polish-text docs/conventions/branches-and-releases.md

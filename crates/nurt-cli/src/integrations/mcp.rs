@@ -6,7 +6,7 @@
 // Responsibility:   The `mcp` subcommand: the tool interface of the Model Context Protocol.
 // Dependencies:     nurt_core, nurt_mcp
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `mcp` subcommand: the tool interface of the Model Context Protocol.
@@ -100,7 +100,7 @@ pub fn start(args: &[String], source: &dyn EngineSource) -> Result<ExitCode, Cli
     if !super::is_connected("mcp") {
         return Err(super::unavailable(arguments.transport.form()));
     }
-    let engine = Arc::new(source.open()?);
+    let engine = Arc::new(source.open_resident()?);
     connect(&engine, &arguments)
 }
 

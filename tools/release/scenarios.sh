@@ -7,7 +7,7 @@
 # Responsibility:   Functional scenarios of the release check.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -96,8 +96,12 @@ sh_run() {
   printf '%s\nrc=%s\n' "$OUT" "$RC" >> "$LOG"
 }
 
-# Number of the operation of a result ("op 12  write  ok").
-op_number() { printf '%s\n' "$OUT" | sed -n 's/^op \([0-9][0-9]*\) .*/\1/p' | head -1; }
+# Number of the operation of a result ("OK write · 1 file · undo 12").
+op_number() { printf '%s\n' "$OUT" | sed -n 's/^[A-Z][A-Z]* .* · undo \([0-9][0-9]*\)\( · .*\)\{0,1\}$/\1/p' | head -1; }
+
+# The effect in the first line of a result: what stands between the command and
+# the parts `undo` and `next` ("OK remove · 2 files · undo 5" gives "2 files").
+effect_of() { printf '%s\n' "$OUT" | head -1 | sed 's/^[A-Z][A-Z]* [^ ]* · //; s/ · \(undo\|next\)[: ].*$//; s/ · \(undo\|next\)$//'; }
 
 now() { date +%s.%N; }
 seconds_since() { awk -v a="$1" -v b="$(now)" 'BEGIN { printf "%.1f", b - a }'; }
@@ -323,8 +327,12 @@ scn_T17() {
   plain_lines="$(printf '%s\n' "$OUT" | wc -l)"
   n "read \"$PWD/o.txt\""
   nl_lines="$(printf '%s\n' "$OUT" | wc -l)"
-  [ "$plain_lines" -eq "$nl_lines" ] || fail "multi-line content of read spreads over several lines of the table"
-  ok "tree with intermediate directories; names with a line feed and multi-line content keep the view"
+  [ "$((plain_lines - nl_lines))" -eq 2 ] || fail "read of three lines is not two lines longer than read of one line"
+  n "read \"$PWD/m.txt\""
+  for line in '1  l1' '2  l2' '3  l3'; do
+    printf '%s\n' "$OUT" | grep -qx "$line" || fail "read does not give the line \"$line\" with its number"
+  done
+  ok "tree with intermediate directories; a name with a line feed keeps the view; read numbers every line"
 }
 
 scn_T18() {
@@ -343,10 +351,10 @@ scn_T19() {
   n --preview "remove \"$PWD/tree\""
   [ "$RC" -eq 0 ] || fail "preview ended with $RC"
   [ -d "$PWD/tree/inner" ] || fail "preview changed the tree"
-  preview="$(printf '%s\n' "$OUT" | grep '^targets' | head -1)"
+  preview="$(effect_of)"
   n "remove \"$PWD/tree\""
   [ "$RC" -eq 0 ] || fail "remove ended with $RC"
-  executed="$(printf '%s\n' "$OUT" | grep '^targets' | head -1)"
+  executed="$(effect_of)"
   [ "$preview" = "$executed" ] || fail "preview says \"$preview\", execution says \"$executed\""
   n undo
   [ "$RC" -eq 0 ] || fail "undo ended with $RC"
@@ -360,14 +368,14 @@ scn_T20() {
   command -v sudo > /dev/null 2>&1 || skip "needs sudo"
   sudo -n true > /dev/null 2>&1 || skip "needs sudo without a password"
   sudo -n rm -f "$target"
-  n "write \"$target\" text: \"a=1\\n\" mode: overwrite privilege: elevated"
+  n --approve "write \"$target\" text: \"a=1\\n\" mode: overwrite privilege: elevated"
   [ "$RC" -eq 0 ] || fail "elevated write ended with $RC"
   [ -f "$target" ] || fail "elevated write did not create the file"
   [ "$(stat -c %U "$target")" = "root" ] || fail "the file is not owned by root"
   case "$OUT" in *elevated*sudo* | *sudo*elevated*) ;; *) fail "the report does not state the elevation and the backend" ;; esac
   number="$(op_number)"
   [ -n "$number" ] || fail "the report has no operation number"
-  n "undo $number"
+  n --approve "undo $number"
   [ "$RC" -eq 0 ] || fail "undo of the elevated entry ended with $RC"
   [ ! -e "$target" ] || { sudo -n rm -f "$target"; fail "undo did not remove the file"; }
   ok "elevated write through sudo, entry $number undone through the backend"
@@ -377,10 +385,10 @@ scn_T21() {
   local target number
   case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) ;; *) skip "needs Windows" ;; esac
   target="C:/Program Files/nurt-scenario-T21.txt"
-  n "write \"$target\" text: \"a\" mode: overwrite privilege: elevated"
+  n --approve "write \"$target\" text: \"a\" mode: overwrite privilege: elevated"
   [ "$RC" -eq 0 ] || fail "elevated write into Program Files ended with $RC"
   number="$(op_number)"
-  n "undo $number"
+  n --approve "undo $number"
   [ "$RC" -eq 0 ] || fail "undo of the elevated entry ended with $RC"
   [ ! -e "$target" ] || fail "undo did not remove the file"
   ok "elevated write into Program Files with the self backend, entry $number undone"

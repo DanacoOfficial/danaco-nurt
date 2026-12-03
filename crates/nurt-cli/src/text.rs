@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the program: version lines, banner and help introduction.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the program: version lines, banner and help introduction.
@@ -71,6 +71,7 @@ pub fn usage() -> String {
          Options of a program:\n\
          \x20 --variant a|b|c       notation variant of the program\n\
          \x20 --preview             compute the effect without applying it\n\
+         \x20 --approve             apply a change that needs approval (E_APPROVAL_REQUIRED)\n\
          \x20 --json                same as --format json\n\
          \x20 --format F            text, json, markdown or compact\n\
          \x20 --limit N             records per page\n\
@@ -93,6 +94,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
         &[
             "[--variant a|b|c]",
             "[--preview]",
+            "[--approve]",
             "[--json | --format F]",
             "[--limit N]",
             "[--cursor C]",
@@ -108,6 +110,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
         &[
             "<file | ->",
             "[--preview]",
+            "[--approve]",
             "[--json | --format F]",
             "[--limit N]",
             "[--verbosity V]",
@@ -295,6 +298,7 @@ mod tests {
         for option in [
             "--variant",
             "--preview",
+            "--approve",
             "--json",
             "--format",
             "--limit",

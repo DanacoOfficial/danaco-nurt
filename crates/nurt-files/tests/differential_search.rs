@@ -208,12 +208,12 @@ fn render(spec: &Spec, path: &str, searcher: &Searcher, data: &mut impl Read) ->
                 }
                 _ => {
                     for (offset, line) in text.split('\n').enumerate() {
-                        lines.insert(hit.line() + offset as u64, (MATCH_SEP, line.to_owned()));
+                        lines.insert(hit.line() + offset as u64, (MATCH_SEP, compared(line)));
                     }
                     for context in hit.before().iter().chain(hit.after()) {
                         lines
                             .entry(context.line())
-                            .or_insert((CONTEXT_SEP, context.text().into_owned()));
+                            .or_insert((CONTEXT_SEP, compared(&context.text())));
                     }
                 }
             }
@@ -242,6 +242,16 @@ fn render(spec: &Spec, path: &str, searcher: &Searcher, data: &mut impl Read) ->
             .map(|(line, (sep, text))| format!("{path}{sep}{line}{sep}{text}"))
             .collect(),
     }
+}
+
+/// Text of a line in the compared form.
+///
+/// The last line of a file without a line break keeps a final `\r` in Nurt
+/// and in rg, but rg ends that line with `\n` and the lines of its output are
+/// read with [`str::lines`], which drops a `\r` before `\n`; the comparison
+/// therefore leaves a final `\r` out on both sides.
+fn compared(line: &str) -> String {
+    line.strip_suffix('\r').unwrap_or(line).to_owned()
 }
 
 fn nurt_search(root: &Path, spec: &Spec, skip_binary: bool) -> (Vec<String>, usize) {
@@ -384,8 +394,17 @@ fn long_lines_are_returned_whole_when_the_limit_is_off() {
             .any(|entry| entry.kind == support_corpus::Kind::LongLine),
         "the manifest has no long line file"
     );
-    let spec =
-        Spec::new("long lines", regexes(&["^x{100}"]), Mode::Counts).rg(&["-c", "-e", "^x{100}"]);
+    // The long lines lie in `.log` files, which a `.gitignore` of the corpus
+    // may exclude, so neither side applies the ignore files.
+    let spec = Spec {
+        gitignore: false,
+        ..Spec::new("long lines", regexes(&["^x{100}"]), Mode::Counts).rg(&[
+            "-c",
+            "-e",
+            "^x{100}",
+            "--no-ignore",
+        ])
+    };
     let (nurt, _) = nurt_search(dir.path(), &spec, false);
     let reference = rg_search(&rg, dir.path(), &spec, false);
     assert!(!reference.is_empty());

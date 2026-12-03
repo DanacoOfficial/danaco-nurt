@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `search`: patterns, options, outputs, inputs, encodings and the use of the code service.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of `search`: patterns, options, outputs, inputs, encodings and
@@ -142,6 +142,26 @@ fn literal_hits_report_file_offsets_and_columns() {
     assert_eq!(found[0].line, "  \u{17c}\u{f3}\u{142}w abc");
     assert_eq!(found[0].regex_engine, None);
     assert_eq!(found[0].pattern, None);
+}
+
+#[test]
+fn a_match_record_holds_the_whole_line_and_the_matched_text() {
+    let test = tree(&[("/t/a.txt", b"let x = 1; // NOTE: fix the loop\n")]);
+    let whole = found(&test.ctx(), text("NOTE"), "/t", vec![]);
+    assert_eq!(whole.len(), 1);
+    assert_eq!(whole[0].line, "let x = 1; // NOTE: fix the loop");
+    assert_eq!(whole[0].text, "NOTE");
+    assert_eq!((whole[0].no, whole[0].column), (1, 15));
+    assert_eq!((whole[0].start, whole[0].end), (14, 18));
+
+    let only = found(
+        &test.ctx(),
+        text("NOTE"),
+        "/t",
+        vec![("only_matching", Value::Bool(true))],
+    );
+    assert_eq!(only[0].line, "NOTE");
+    assert_eq!(only[0].text, "NOTE");
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Binding of one stage to its command signature.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of one stage to its command signature.
@@ -25,7 +25,7 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::envelope::Privilege;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::kinds::Category;
+use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamSpec, ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
 
@@ -35,6 +35,9 @@ use crate::error::{BindError, join_spans};
 use crate::fields::{flow_field_types, flow_fields};
 use crate::literal::default_expr;
 use crate::phase::{effect_of, waits_of};
+
+/// Name of the record kind of the jobs of a session.
+const JOB_RECORD: &str = "job";
 
 /// Command that heads an expanded source form.
 const EXPANSION_HEAD: &str = "info";
@@ -48,6 +51,10 @@ const BASE_PARAMETER: &str = "base";
 /// Parameter whose value `auto` is resolved from the kind of the pattern.
 const MODE_PARAMETER: &str = "mode";
 
+/// Option of the call that sets the number of records per page; it is not a
+/// parameter of a command that does not declare it.
+const CALL_LIMIT: &str = "limit";
+
 /// Parameter that holds the pattern of a search or a replacement.
 const PATTERN_PARAMETER: &str = "pattern";
 
@@ -59,6 +66,22 @@ const LITERAL_MODE: &str = "literal";
 
 /// Mode of a regular expression pattern.
 const REGEX_MODE: &str = "regex";
+
+/// Options of the call (parameters of the request) that a program cannot
+/// carry as parameters of a command.
+const CALL_OPTIONS: [&str; 11] = [
+    "limit",
+    "max_chars",
+    "save_to",
+    "cursor",
+    "format",
+    "verbosity",
+    "diff",
+    "diff_context",
+    "language",
+    "base",
+    "accept",
+];
 
 /// Largest length of a chain of parameters whose default is another
 /// parameter.
@@ -144,6 +167,58 @@ impl<'a> Binder<'a> {
         Ok(bound)
     }
 
+    /// The pipeline that reads the job named by the one positional argument
+    /// of a stage that takes jobs as input and was written as a source:
+    /// `stop "j1"` becomes `jobs "j1" |> stop`. The source is the one command
+    /// of the catalog that reads `job` records; `None` for any other stage.
+    fn job_source_fix(&self, spec: &StageSpec, flow: &Flow, stage: &Stage) -> Option<String> {
+        let reads_jobs = |kinds: &[IoSpec]| {
+            kinds
+                .iter()
+                .any(|kind| matches!(kind, IoSpec::Record(name) if name == JOB_RECORD))
+        };
+        if !matches!(flow, Flow::Start | Flow::Open) || !reads_jobs(&spec.input) {
+            return None;
+        }
+        let (positional, named): (Vec<&Arg>, Vec<&Arg>) =
+            stage.args.iter().partition(|arg| arg.name.is_none());
+        let [identifier] = positional.as_slice() else {
+            return None;
+        };
+        let is_job = matches!(
+            &identifier.value,
+            Expr::Text { v, .. } if v.strip_prefix('j').is_some_and(|digits| {
+                !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit())
+            })
+        );
+        if !is_job {
+            return None;
+        }
+        let mut sources = self.catalog.commands().iter().filter(|command| {
+            command.category == Category::Source
+                && command.input == [IoSpec::None]
+                && reads_jobs(&command.output)
+        });
+        let source = sources.next()?;
+        if sources.next().is_some() {
+            return None;
+        }
+        let pipeline = nurt_contracts::ast::Pipeline {
+            head: nurt_contracts::ast::Head::Stage(Stage {
+                name: source.name.clone(),
+                args: vec![(*identifier).clone()],
+                span: None,
+            }),
+            stages: vec![Stage {
+                name: spec.name.clone(),
+                args: named.into_iter().cloned().collect(),
+                span: None,
+            }],
+            span: None,
+        };
+        crate::binder::print_pipeline(pipeline).map(|text| text.replace("\n|> ", " |> "))
+    }
+
     fn bind_signature(
         &mut self,
         stage: &Stage,
@@ -153,7 +228,13 @@ impl<'a> Binder<'a> {
         self.check_os(spec, stage)?;
         let (previewless, preview) = split_preview(stage, spec);
         let stage = previewless.as_ref().unwrap_or(stage);
-        let (input, form) = select(spec, flow).ok_or_else(|| input_error(spec, flow, stage))?;
+        let (input, form) = select(spec, flow).ok_or_else(|| {
+            let error = input_error(spec, flow, stage);
+            match self.job_source_fix(spec, flow, stage) {
+                Some(program) => error.fix(program),
+                None => error,
+            }
+        })?;
         let accepted = Accepted::new(spec, form);
         let collects_names = named_expression_param(spec).is_some();
         let corrected = self.correct_params(stage, spec, &accepted.names, collects_names);
@@ -285,7 +366,12 @@ impl<'a> Binder<'a> {
             match arg.name.as_deref() {
                 None => positional.push((index, arg)),
                 Some(name) => {
-                    assign_named(stage, spec, accepted, (index, arg), name, &mut written)?
+                    assign_named(stage, spec, accepted, (index, arg), name, &mut written).map_err(
+                        |error| {
+                            let error = self.with_call_option_fix(error, name);
+                            self.call_option_error(error, spec, name, arg)
+                        },
+                    )?;
                 }
             }
         }
@@ -504,12 +590,25 @@ impl<'a> Binder<'a> {
         }
     }
 
+    /// Adds the program without the call option that was written as a
+    /// parameter of a command that has no such parameter.
+    fn with_call_option_fix(&self, error: BindError, name: &str) -> BindError {
+        if name != CALL_LIMIT || error.code() != ErrorCode::UnknownParam {
+            return error;
+        }
+        match self.program_without(name) {
+            Some(program) => error.fix(program),
+            None => error,
+        }
+    }
+
     fn missing_param(&self, stage: &Stage, spec: &StageSpec, param: &ParamSpec) -> BindError {
         let hint = if param.default_from.as_deref() == Some(BASE_PARAMETER) {
             format!("write `{}:` or give the call parameter base", param.name)
         } else {
             format!("write `{}:`", param.name)
         };
+        let values = param.ty.enum_values();
         let mut error = BindError::new(
             ErrorCode::MissingParam,
             format!(
@@ -518,14 +617,62 @@ impl<'a> Binder<'a> {
             ),
         )
         .at(stage.span)
-        .expected(std::slice::from_ref(&param.name))
         .help(spec.name.clone());
-        for value in param.ty.enum_values().into_iter().take(EXPECTED_LIMIT) {
-            if let Some(program) = self.program_with(&param.name, value) {
-                error = error.fix(program);
-            }
+        let Some(safest) = safest_value(spec, &values) else {
+            return error.expected(std::slice::from_ref(&param.name));
+        };
+        let others: Vec<String> = values
+            .iter()
+            .filter(|value| **value != safest)
+            .take(EXPECTED_LIMIT)
+            .map(|value| (*value).to_owned())
+            .collect();
+        error = error.expected(&others);
+        if let Some(program) = self.program_with(&param.name, safest) {
+            error = error.fix(program);
         }
         error
+    }
+
+    /// Turns the refusal of a parameter that is an option of the call (a
+    /// parameter of the request such as `limit` or `save_to`) into an error
+    /// that says so, with the program without the argument as `fix` and the
+    /// name of the option in `details.call_option`. Any other error is
+    /// returned unchanged.
+    fn call_option_error(
+        &self,
+        error: BindError,
+        spec: &StageSpec,
+        name: &str,
+        arg: &Arg,
+    ) -> BindError {
+        if error.code() != ErrorCode::UnknownParam
+            || !CALL_OPTIONS.contains(&name)
+            || spec.param(name).is_some()
+        {
+            return error;
+        }
+        if name == CALL_LIMIT {
+            // The message and the program of `limit` come from
+            // `with_call_option_fix`; the name of the option is added here.
+            return error.detail("call_option", serde_json::Value::from(name));
+        }
+        let mut refused = BindError::new(
+            ErrorCode::UnknownParam,
+            format!(
+                "`{name}` is an option of the call, not a parameter of `{}`; give it to the call and remove it from the program",
+                spec.name
+            ),
+        )
+        .at(arg.span)
+        .found(name.to_owned())
+        .expected(&expected_names(&error))
+        .detail("call_option", serde_json::Value::from(name))
+        .help(spec.name.clone());
+        if let Some(program) = self.program_without_arg(arg.span) {
+            refused = refused.fix(program);
+        }
+        refused
     }
 }
 
@@ -924,6 +1071,73 @@ fn missing_group(stage: &Stage, spec: &StageSpec, group: &str, members: &[&str])
     .help(spec.name.clone())
 }
 
+/// Words that mark an enumeration value as one that destroys or replaces
+/// data; such a value is never the one a `fix` proposes while another exists.
+const DESTRUCTIVE_WORDS: [&str; 14] = [
+    "delete",
+    "remove",
+    "overwrite",
+    "replace",
+    "force",
+    "hard",
+    "yes",
+    "purge",
+    "reset",
+    "wipe",
+    "kill",
+    "destroy",
+    "drop",
+    "erase",
+];
+
+/// The value of an enumeration that a `fix` proposes: the one that changes
+/// nothing, or else the one that is least destructive.
+///
+/// The order is the risk that the catalog declares for the value (an entry of
+/// `effects` for the value, or the effect and reversibility of the command),
+/// then whether the value names a destructive operation, then the order of
+/// the values in the catalog.
+fn safest_value<'v>(spec: &StageSpec, values: &[&'v str]) -> Option<&'v str> {
+    values.iter().copied().min_by_key(|value| {
+        let destructive = DESTRUCTIVE_WORDS.iter().any(|word| value.contains(word));
+        (value_risk(spec, value), destructive)
+    })
+}
+
+/// Risk of an action of a command, from 0 for one that only reads to 3 for
+/// one that cannot be undone.
+fn value_risk(spec: &StageSpec, value: &str) -> u8 {
+    let (effect, reversibility) = spec
+        .effects
+        .iter()
+        .find(|action| action.action == value)
+        .map_or((spec.effect, spec.reversibility), |action| {
+            (action.effect, action.reversibility)
+        });
+    match (effect, reversibility) {
+        (EffectKind::Read, _) | (_, Reversibility::Read) => 0,
+        (_, Reversibility::Reversible) => 1,
+        (_, Reversibility::ReversibleIfPreserved) => 2,
+        _ => 3,
+    }
+}
+
+/// Names listed in `expected` of an error, when it lists names.
+fn expected_names(error: &BindError) -> Vec<String> {
+    error
+        .error()
+        .expected
+        .as_ref()
+        .and_then(serde_json::Value::as_array)
+        .map(|names| {
+            names
+                .iter()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn given_twice(spec: &StageSpec, name: &str, arg: &Arg) -> BindError {
     BindError::new(
         ErrorCode::Arity,
@@ -958,14 +1172,23 @@ fn not_accepted(
 }
 
 fn unknown_param(spec: &StageSpec, accepted: &Accepted<'_>, name: &str, arg: &Arg) -> BindError {
-    BindError::new(
-        ErrorCode::UnknownParam,
-        format!("`{}` has no parameter `{name}`", spec.name),
-    )
-    .at(arg.span)
-    .found(name.to_owned())
-    .expected(&accepted.nearest(name))
-    .help(spec.name.clone())
+    let message = if name == CALL_LIMIT {
+        let count = match &arg.value {
+            Expr::Int { v, .. } => v.to_string(),
+            _ => "N".to_owned(),
+        };
+        format!(
+            "`{}` has no parameter `limit`; `limit` is an option of the call that sets the number of records per page, so give it beside the program and not inside it, or keep the first records in the program with `|> first {count}`",
+            spec.name
+        )
+    } else {
+        format!("`{}` has no parameter `{name}`", spec.name)
+    };
+    BindError::new(ErrorCode::UnknownParam, message)
+        .at(arg.span)
+        .found(name.to_owned())
+        .expected(&accepted.nearest(name))
+        .help(spec.name.clone())
 }
 
 fn too_many(

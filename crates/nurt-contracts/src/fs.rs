@@ -6,7 +6,7 @@
 // Responsibility:   File system interface.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system interface.
@@ -1598,6 +1598,26 @@ pub trait FsWrite: Fs {
     /// Fails with [`FsErrorKind::InUse`] when the lock is not obtained in
     /// time.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>>;
+
+    /// As [`FsWrite::lock_exclusive`], for a caller that takes a busy lock as
+    /// an answer and does not report it: the error of a lock that is not
+    /// obtained in time carries no list of the processes that hold the file.
+    /// Finding them reads the descriptors of every process of the machine, a
+    /// cost that grows with the number of processes and that such a caller
+    /// would discard. The default implementation is
+    /// [`FsWrite::lock_exclusive`].
+    ///
+    /// # Errors
+    ///
+    /// Fails with [`FsErrorKind::InUse`] when the lock is not obtained in
+    /// time.
+    fn lock_exclusive_without_holders(
+        &self,
+        path: &AbsPath,
+        timeout: Duration,
+    ) -> FsResult<Box<dyn FileLock>> {
+        self.lock_exclusive(path, timeout)
+    }
 
     /// Sets hidden, system and not-content-indexed attributes on Windows and
     /// equivalent markers elsewhere; used for the journal directory.

@@ -6,7 +6,7 @@
 // Responsibility:   Retention limits and expiry.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention limits and expiry.
@@ -25,6 +25,7 @@ pub(crate) mod expiry;
 pub(crate) mod limits;
 pub(crate) mod port;
 pub(crate) mod resolve;
+pub(crate) mod review;
 #[cfg(test)]
 mod testing;
 pub(crate) mod tomb;

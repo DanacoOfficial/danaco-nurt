@@ -6,7 +6,7 @@
 // Responsibility:   Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
@@ -1302,6 +1302,8 @@ pub struct Config {
     pub session: SessionConfig,
     /// Privilege elevation.
     pub privilege: PrivilegeConfig,
+    /// Model Context Protocol server.
+    pub mcp: McpConfig,
 }
 
 /// Section `[syntax]`.
@@ -1346,6 +1348,11 @@ pub struct CorrectionConfig {
     /// Key `correction.candidates_ttl`: lifetime of candidates that can be
     /// accepted after an ambiguous program. Default `10m`.
     pub candidates_ttl: DurationSetting,
+    /// Key `correction.auto_accept`: which ambiguous programs run without
+    /// `accept`. `none` accepts nothing; `case_only` runs a program whose
+    /// only candidate differs from the written program by the letter case of
+    /// command names, and reports the correction. Default `none`.
+    pub auto_accept: AutoAccept,
 }
 
 impl Default for CorrectionConfig {
@@ -1356,12 +1363,25 @@ impl Default for CorrectionConfig {
             max_effect: 4,
             require_first_char: true,
             candidates_ttl: DurationSetting::from_secs(10 * 60),
+            auto_accept: AutoAccept::None,
         }
     }
 }
 
+/// Ambiguous programs that run without `accept`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoAccept {
+    /// No ambiguous program runs without `accept`.
+    #[default]
+    None,
+    /// The only candidate differs from the program by the letter case of
+    /// command names.
+    CaseOnly,
+}
+
 /// Section `[scope]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct ScopeConfig {
@@ -1377,6 +1397,41 @@ pub struct ScopeConfig {
     /// system or user file, the `NURT_CONFIG` file or the variable; never in a
     /// project file or at run time. Default empty.
     pub trusted_projects: Vec<String>,
+    /// Key `scope.approve_targets`: number of targets from which a change
+    /// is not applied without an explicit approval; the program then returns
+    /// its plan and nothing changes. `0` turns the check off. Not a key of a
+    /// project file. Default `5000`.
+    pub approve_targets: u32,
+    /// Key `scope.approve_bytes`: size of a change (the larger of the sizes
+    /// before and after, summed over the targets) from which it is not
+    /// applied without an explicit approval. `0` turns the check off. Not a
+    /// key of a project file. Default `10gib`.
+    pub approve_bytes: SizeSetting,
+    /// Key `scope.zones`: the rule of the zones of risk. With `true` a
+    /// program needs an approval, whatever its size, when it writes, removes
+    /// or moves a path outside the free zone (the project directory, the
+    /// entries of `scope.free_dirs` and the temporary directory), has an
+    /// external or irreversible effect according to the catalog, or runs with
+    /// elevated rights; `false` leaves only the thresholds. Not a key of a
+    /// project file. Default `true`.
+    pub zones: bool,
+    /// Key `scope.free_dirs`: directories added to the free zone, absolute
+    /// paths. Not a key of a project file. Default empty.
+    pub free_dirs: Vec<String>,
+}
+
+impl Default for ScopeConfig {
+    fn default() -> Self {
+        Self {
+            base: None,
+            project_roots: Vec::new(),
+            trusted_projects: Vec::new(),
+            approve_targets: 5000,
+            approve_bytes: SizeSetting::from_gib(10),
+            zones: true,
+            free_dirs: Vec::new(),
+        }
+    }
 }
 
 /// Section `[journal]`.
@@ -1422,6 +1477,12 @@ pub struct JournalConfig {
     /// Key `journal.pin_max_age`: default duration of `journal.pin`. Default
     /// `24h`.
     pub pin_max_age: DurationSetting,
+    /// Key `journal.session_idle`: time without an operation of a session after
+    /// which the session counts as ended. The entries of a session that has not
+    /// ended are kept whatever their number and age (`max_ops`, `max_age`);
+    /// the entries of an ended session expire by the limits. The size budget and
+    /// the need for free space apply to every entry. Default `4h`.
+    pub session_idle: DurationSetting,
     /// Key `journal.overwrite`, variable `NURT_JOURNAL_OVERWRITE`: keeping
     /// overwritten files (`exchange` or `clone_or_copy`). Default `exchange`.
     pub overwrite: OverwriteStrategy,
@@ -1456,6 +1517,7 @@ impl Default for JournalConfig {
             age_clock: AgeClock::Wall,
             floor: JournalFloor::default(),
             pin_max_age: DurationSetting::from_secs(24 * 3600),
+            session_idle: DurationSetting::from_secs(4 * 3600),
             overwrite: OverwriteStrategy::Exchange,
             count_undo_as_op: true,
             history_keep: 1000,
@@ -1535,6 +1597,11 @@ pub struct SpaceConfig {
     /// Key `space.margin`: margin above the reserve. Default none: the
     /// smaller of 1 % and 1 GiB.
     pub margin: Option<SizeOrPercent>,
+    /// Key `space.warn_below`: free space of the volume of a target below
+    /// which a write is reported with the note `low_space`, measured after the
+    /// write (size or percentage of capacity). `0` turns the note off.
+    /// Default `1gib`.
+    pub warn_below: SizeOrPercent,
     /// Key `space.poll_ms`, variable `NURT_SPACE_POLL_MS`: period of free
     /// space measurement in milliseconds. Default `250`.
     pub poll_ms: u32,
@@ -1556,6 +1623,10 @@ pub struct SpaceConfig {
     /// Key `space.quota_aware`: take quotas of the account into account.
     /// Default `true`.
     pub quota_aware: bool,
+    /// Key `space.volume_probe_ms`: time limit for asking the recorded
+    /// volumes at start, in milliseconds. A volume that does not answer in
+    /// time is skipped for the session. Default `1500`.
+    pub volume_probe_ms: u32,
 }
 
 impl Default for SpaceConfig {
@@ -1566,6 +1637,7 @@ impl Default for SpaceConfig {
             reserve_max: SizeSetting::from_gib(50),
             soft: None,
             margin: None,
+            warn_below: SizeOrPercent::Size(SizeSetting::from_gib(1)),
             poll_ms: 250,
             poll_fast_ms: 50,
             heartbeat_ms: 500,
@@ -1573,6 +1645,7 @@ impl Default for SpaceConfig {
             sync_budget_ms: 1500,
             settle_ms: 1000,
             quota_aware: true,
+            volume_probe_ms: 1500,
         }
     }
 }
@@ -1583,7 +1656,7 @@ impl Default for SpaceConfig {
 #[non_exhaustive]
 pub struct RunConfig {
     /// Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a
-    /// program. Default `120s`.
+    /// program; `0s` is no limit. Default `0s`.
     pub timeout: DurationSetting,
     /// Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the
     /// foreground before a program continues in the background. Default `3s`.
@@ -1639,6 +1712,10 @@ pub struct RunConfig {
     /// Key `run.waits_threshold`: waiting time above which a program is listed
     /// among the waits of a checked program. Default `3s`.
     pub waits_threshold: DurationSetting,
+    /// Key `run.max_wait`: longest time one call of `jobs` waits for jobs
+    /// (`wait` with `until`). A longer `wait` is shortened to it. Default
+    /// `10m`.
+    pub max_wait: DurationSetting,
 }
 
 impl Default for RunConfig {
@@ -1657,7 +1734,7 @@ impl Default for RunConfig {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
         Self {
-            timeout: DurationSetting::from_secs(120),
+            timeout: DurationSetting::from_secs(0),
             wait: DurationSetting::from_secs(3),
             idle_timeout: DurationSetting::from_secs(60),
             kill_grace: DurationSetting::from_secs(5),
@@ -1682,6 +1759,7 @@ impl Default for RunConfig {
             spool_max: ByteLimit::Bytes(SizeSetting::from_gib(1)),
             supervisor: Supervisor::Auto,
             waits_threshold: DurationSetting::from_secs(3),
+            max_wait: DurationSetting::from_secs(600),
         }
     }
 }
@@ -1709,7 +1787,7 @@ pub struct OutputConfig {
     /// Key `output.first_chars`: characters of a part of the text of a
     /// response; a text longer than a part and half of it is cut at the part,
     /// ends with a summary line and is continued by `next`; `0` is no limit.
-    /// Default `500`.
+    /// Default `100000`.
     pub first_chars: u32,
     /// Key `output.spool_ttl`: lifetime of files with complete program output.
     /// Default `1h`.
@@ -1728,7 +1806,7 @@ impl Default for OutputConfig {
             head: 20,
             tail: 40,
             max_bytes: 4096,
-            first_chars: 500,
+            first_chars: 100_000,
             spool_ttl: DurationSetting::from_secs(3600),
             results_dir: None,
         }
@@ -2360,6 +2438,19 @@ impl Default for SessionConfig {
             ttl: DurationSetting::from_secs(24 * 3600),
         }
     }
+}
+
+/// Section `[mcp]`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct McpConfig {
+    /// Key `mcp.notify_jobs`: when `true`, the MCP server sends the events
+    /// `job.started` and `job.finished` of the jobs of a session to that
+    /// session as `notifications/message` (logger `nurt.job`, level
+    /// `notice`), also after the call that started the job has ended.
+    /// Default `false`.
+    pub notify_jobs: bool,
 }
 
 /// Level of the configuration, in increasing precedence.

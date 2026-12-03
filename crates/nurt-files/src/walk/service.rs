@@ -6,7 +6,7 @@
 // Responsibility:   Items passed from the walking thread to the iterator before the walking thread waits for the consumer.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::fmt;
@@ -104,6 +104,7 @@ impl FileList {
             global_ignore_file: self.global_ignore_file.clone(),
             exclude: spec.exclude.clone(),
             exclude_presets: spec.exclude_presets.clone(),
+            skip_vcs_contents: defaults.skip_vcs_contents,
             globs: spec.globs.clone(),
             case_sensitive: spec.case_sensitive,
             metadata: false,

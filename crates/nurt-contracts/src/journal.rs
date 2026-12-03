@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal: the only path for changing user data.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal: the only path for changing user data.
@@ -154,6 +154,21 @@ impl OpKind {
         Self::command("undo")
     }
 
+    /// Name of the command whose entries keep nothing by request.
+    pub const ERASE: &'static str = "erase";
+
+    /// Kind of an `erase` entry.
+    pub fn erase() -> Self {
+        Self::command(Self::ERASE)
+    }
+
+    /// Whether the operation was asked not to keep the previous content: the
+    /// journal then records the operation without the content of its targets
+    /// and marks every target irreversible.
+    pub fn is_erase(&self) -> bool {
+        self.command == Self::ERASE
+    }
+
     /// Kind of a redo entry.
     pub fn redo() -> Self {
         Self::command("redo")
@@ -245,7 +260,11 @@ pub enum PreserveMode {
     /// The old content was kept by a byte copy.
     Copy,
     /// The previous content was not kept; accompanied by an irreversible
-    /// marker.
+    /// marker whose `detail` is the complete alert. For a failure of the
+    /// journal the content is first offered to every site of the cascade of
+    /// preservation paths ([`RescueSite`]); the mode is `None` only when none
+    /// of them accepted it, or when the reason is a decision (configuration,
+    /// class of the volume, size limit) and not a failure.
     None,
     /// The target did not exist; undo removes it (into the undo entry).
     Created,
@@ -356,10 +375,19 @@ pub enum TargetAction {
 /// A mismatch yields `E_STALE` and rolls the transaction back. The check is
 /// made by the journal atomically with the change, without a window between
 /// check and switch.
+///
+/// A stage that did not read the target declares [`Expect::Unchecked`]. That
+/// is a deliberate overwrite and not a safe default: the executor replaces it
+/// with the state observed when the effect was planned, unless the
+/// [`ConflictPolicy`] of the call is [`ConflictPolicy::Force`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Expect {
-    /// No check (the stage did not read the target).
+    /// No check: whatever the target holds at the time of the change is
+    /// overwritten (the stage did not read the target). Under
+    /// [`ConflictPolicy::Detect`] the executor still compares the target with
+    /// the state seen at planning; only [`ConflictPolicy::Force`] leaves it
+    /// unchecked.
     #[default]
     Unchecked,
     /// The target must not exist.
@@ -368,6 +396,96 @@ pub enum Expect {
     Etag(Etag),
     /// The content must have this hash.
     Hash(ContentHash),
+}
+
+/// What the executor does with a target that was declared with
+/// [`Expect::Unchecked`] and was seen at planning.
+///
+/// The policy is read from the extensions of the execution context
+/// (`ExecCtx::extensions`) and, when none is set there, from the environment
+/// variable [`CONFLICT_POLICY_ENV`]. Without either, [`ConflictPolicy::Detect`]
+/// applies.
+///
+/// ```
+/// use nurt_contracts::journal::ConflictPolicy;
+///
+/// assert_eq!(ConflictPolicy::default(), ConflictPolicy::Detect);
+/// assert_eq!(ConflictPolicy::parse("force"), Some(ConflictPolicy::Force));
+/// assert_eq!(ConflictPolicy::parse(" Detect "), Some(ConflictPolicy::Detect));
+/// assert_eq!(ConflictPolicy::parse("maybe"), None);
+/// assert!(ConflictPolicy::Force.is_force());
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConflictPolicy {
+    /// Refuse to overwrite a target that differs from the state seen at
+    /// planning: the change fails with `E_STALE` and nothing is written.
+    #[default]
+    Detect,
+    /// Overwrite the target whatever it holds at the time of the change.
+    Force,
+}
+
+/// Name of the environment variable that selects the [`ConflictPolicy`] when
+/// the execution context does not carry one: `force` or `detect`.
+pub const CONFLICT_POLICY_ENV: &str = "NURT_CONFLICT";
+
+impl ConflictPolicy {
+    /// Policy named by `text` (`detect` or `force`, ignoring case and
+    /// surrounding white space); `None` for any other text.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "detect" => Some(Self::Detect),
+            "force" => Some(Self::Force),
+            _ => None,
+        }
+    }
+
+    /// Whether targets are overwritten without a comparison.
+    #[must_use]
+    pub fn is_force(self) -> bool {
+        self == Self::Force
+    }
+}
+
+/// `E_STALE` for targets that changed after the state recorded for them,
+/// naming every such target and how to overwrite deliberately.
+///
+/// `paths` are the targets in the text form of the report; the error lists
+/// all of them in the detail `paths` and sets the problem `conflict`.
+///
+/// ```
+/// use nurt_contracts::error::ErrorCode;
+/// use nurt_contracts::journal::conflict_error;
+///
+/// let error = conflict_error(&["/srv/a.txt".to_owned()]);
+/// assert_eq!(error.code(), ErrorCode::Stale);
+/// assert!(error.to_string().contains("NURT_CONFLICT=force"));
+/// ```
+#[must_use]
+pub fn conflict_error(paths: &[String]) -> Error {
+    Error::new(
+        ErrorCode::Stale,
+        format!(
+            "{} changed after the operation was planned, so it was not overwritten: {}; \
+             read the content again and repeat the command, or overwrite deliberately \
+             with the conflict policy `force` ({CONFLICT_POLICY_ENV}=force)",
+            if paths.len() == 1 {
+                "1 target".to_owned()
+            } else {
+                format!("{} targets", paths.len())
+            },
+            paths.join(", ")
+        ),
+    )
+    .with_problem("conflict")
+    .with_found(paths.join(", "))
+    .with_detail("paths", serde_json::json!(paths))
+    .with_detail(
+        "override",
+        serde_json::json!(format!("{CONFLICT_POLICY_ENV}=force")),
+    )
 }
 
 /// Declaration of one target.
@@ -478,6 +596,112 @@ pub enum JournalNotable {
         /// Item.
         path: TargetPath,
     },
+    /// The previous content could not be kept by the journal of the volume of
+    /// the target and was kept at another place of the cascade of preservation
+    /// paths (see [`RescueSite`]).
+    PreviousContentRelocated {
+        /// Target whose previous content was relocated.
+        path: TargetPath,
+        /// Site that holds the content.
+        site: RescueSite,
+        /// Where the content is held: the path of the file, `memory:<id>` for
+        /// content held in the memory of the process, absent when the content
+        /// is carried in `content_hex`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        location: Option<String>,
+        /// Logical size of the content in bytes.
+        size: u64,
+        /// The content itself as lower-case hex, present for the site
+        /// [`RescueSite::ResultInline`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content_hex: Option<String>,
+    },
+}
+
+/// Site of the cascade of preservation paths that holds previous content the
+/// journal of the volume of the target could not keep.
+///
+/// Before an operation changes a target the journal tries the paths in the
+/// order of declaration, after the journal of the volume of the target
+/// (clone, copy, move, content in the manifest) has failed. Only when none of
+/// them succeeds the operation is carried out without preservation, with an
+/// irreversible marker and an explicit alert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum RescueSite {
+    /// Another place on the volume of the target.
+    SameVolume,
+    /// The state directory of the account.
+    StateDir,
+    /// Another volume that is available to the account.
+    OtherVolume,
+    /// The result of the operation, as content carried in the notable effect.
+    ResultInline,
+    /// A file next to the result of the operation.
+    ResultFile,
+    /// The memory of the process.
+    Memory,
+}
+
+impl RescueSite {
+    /// Every site, in the order of the cascade.
+    pub const ALL: &'static [Self] = &[
+        Self::SameVolume,
+        Self::StateDir,
+        Self::OtherVolume,
+        Self::ResultInline,
+        Self::ResultFile,
+        Self::Memory,
+    ];
+
+    /// Stable serialized name.
+    ///
+    /// ```
+    /// use nurt_contracts::journal::{JournalNotable, RescueSite, TargetPath};
+    /// use nurt_contracts::fs::AbsPath;
+    ///
+    /// for site in RescueSite::ALL {
+    ///     assert_eq!(serde_json::to_value(site).unwrap(), site.as_str());
+    /// }
+    /// assert!(RescueSite::OtherVolume.is_durable_file());
+    /// assert!(!RescueSite::ResultInline.is_durable_file());
+    /// assert!(!RescueSite::Memory.is_durable_file());
+    ///
+    /// let note = JournalNotable::PreviousContentRelocated {
+    ///     path: TargetPath::Fs(AbsPath::for_test("/a")),
+    ///     site: RescueSite::ResultInline,
+    ///     location: None,
+    ///     size: 3,
+    ///     content_hex: Some("6f6c64".to_owned()),
+    /// };
+    /// let value = serde_json::to_value(&note).unwrap();
+    /// assert_eq!(value["kind"], "previous_content_relocated");
+    /// assert_eq!(value["site"], "result_inline");
+    /// assert!(value.get("location").is_none());
+    /// assert_eq!(serde_json::from_value::<JournalNotable>(value).unwrap(), note);
+    /// ```
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SameVolume => "same_volume",
+            Self::StateDir => "state_dir",
+            Self::OtherVolume => "other_volume",
+            Self::ResultInline => "result_inline",
+            Self::ResultFile => "result_file",
+            Self::Memory => "memory",
+        }
+    }
+
+    /// Whether the content is held in a file that the manifest of the entry
+    /// can name, so that `undo` brings it back.
+    #[must_use]
+    pub fn is_durable_file(self) -> bool {
+        matches!(
+            self,
+            Self::SameVolume | Self::StateDir | Self::OtherVolume | Self::ResultFile
+        )
+    }
 }
 
 /// Result of preserving one target.
@@ -722,8 +946,13 @@ pub struct OpHandle {
 ///
 /// A transaction is driven by one thread at a time; `Sync` is required so
 /// that it can be referenced from the execution context. Methods fail only
-/// because of the targets or cancellation; journal failures degrade to
-/// [`PreserveMode::None`] with an irreversible marker. After a method fails
+/// because of the targets or cancellation. A journal failure never refuses
+/// or interrupts the operation: the previous content is kept at the first
+/// site of the cascade of preservation paths ([`RescueSite`]) that accepts
+/// it, and only when none does the target degrades to [`PreserveMode::None`]
+/// with an irreversible marker whose `detail` states, in full, that the
+/// operation cannot be undone, why, and which sites were tried. After a
+/// method fails
 /// the transaction is rolled back and every further call fails with
 /// `E_ROLLED_BACK`.
 ///
@@ -1266,6 +1495,200 @@ pub struct UndoOutcome {
     pub irreversible: Vec<IrreversibleEntry>,
 }
 
+/// Net change of a file in the operations of a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionChangeKind {
+    /// The file did not exist before the first operation and exists now.
+    Create,
+    /// The file existed before the first operation and its content or
+    /// attributes differ now.
+    Modify,
+    /// The file existed before the first operation and does not exist now.
+    Delete,
+    /// The file was moved from [`SessionChange::from`].
+    Rename,
+}
+
+/// Parameters of `session.changes`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionChangesQuery {
+    /// Session whose operations are summarized.
+    pub session: SessionId,
+    /// Only operations with a number greater than this one.
+    pub after: Option<OpId>,
+    /// Only this file, or the files below this directory.
+    pub path: Option<AbsPath>,
+    /// Read the content before the first operation and the current content,
+    /// which the line counts and the difference need.
+    pub with_content: bool,
+}
+
+/// Net change of one file in the operations of a session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionChange {
+    /// File as it is now; for a rename the destination.
+    pub path: AbsPath,
+    /// Net change.
+    pub kind: SessionChangeKind,
+    /// Source of a rename.
+    pub from: Option<AbsPath>,
+    /// Operations of the session that touched the file, oldest first.
+    pub ops: Vec<OpId>,
+    /// The file is a directory; no content is read for it.
+    pub directory: bool,
+    /// Size before the first operation.
+    pub size_before: Option<u64>,
+    /// Size now.
+    pub size_after: Option<u64>,
+    /// Hash of the content before the first operation.
+    pub hash_before: Option<ContentHash>,
+    /// Hash of the content now.
+    pub hash_after: Option<ContentHash>,
+    /// The journal kept the content before the first operation; false when
+    /// the first operation could not keep it, so no line count or difference
+    /// is possible.
+    pub kept: bool,
+    /// The current content differs from the one the last operation of the
+    /// session left: the file was changed outside the journal.
+    pub external: bool,
+    /// Content before the first operation; set only with
+    /// [`SessionChangesQuery::with_content`], when the file existed, the
+    /// journal kept the content and it is not larger than the limit of the
+    /// store.
+    pub content_before: Option<Vec<u8>>,
+    /// Current content; set under the same conditions.
+    pub content_after: Option<Vec<u8>>,
+}
+
+/// Net changes of the files of a session.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionChanges {
+    /// Operations of the session taken into account, oldest first.
+    pub operations: Vec<OpId>,
+    /// Operations of the session in the range that expired; their changes
+    /// are missing from `files`.
+    pub expired: Vec<OpId>,
+    /// Files changed, ordered by path.
+    pub files: Vec<SessionChange>,
+}
+
+/// Kind of a stated reason of an operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionReasonKind {
+    /// The parameter `label` of the operation (`run`).
+    Label,
+    /// The parameter `description` of the operation (`run`).
+    Description,
+    /// The message of a commit that the operation recorded (`git.commit`).
+    CommitMessage,
+}
+
+/// A reason that the program of an operation states: a label, a description
+/// or a commit message. The journal reports only what the recorded program
+/// says; it never infers a reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionReason {
+    /// Operation whose program states the reason.
+    pub op: OpId,
+    /// Kind.
+    pub kind: SessionReasonKind,
+    /// Text as given in the program.
+    pub text: String,
+}
+
+/// Why an item of an undo cannot be restored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Unrestorable {
+    /// The preserved content was released to free disk space.
+    ReleasedForSpace,
+    /// The journal did not keep the previous state of the item.
+    NotKept,
+}
+
+/// Item that an undo would not restore.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UnrestorableItem {
+    /// Operation of the item.
+    pub op: OpId,
+    /// Address.
+    pub path: TargetPath,
+    /// Reason.
+    pub reason: Unrestorable,
+    /// Reason the journal recorded for an item that was not kept.
+    pub irreversible: Option<Irreversible>,
+}
+
+/// File that an undo would return to an earlier state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PreviewItem {
+    /// Address.
+    pub path: TargetPath,
+    /// Operations whose changes of the item the undo reverses, newest first.
+    pub ops: Vec<OpId>,
+    /// Action of the newest of those operations on the item.
+    pub action: TargetAction,
+    /// State recorded after the newest of those operations.
+    pub now: Option<AfterState>,
+    /// State the item returns to: the one recorded before the oldest of them.
+    pub restored: BeforeState,
+}
+
+/// Effects of an undo, computed without changing anything.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct UndoPreview {
+    /// Scope of the undo.
+    pub scope: UndoScope,
+    /// Entries the undo would undo, newest first.
+    pub sources: Vec<OpId>,
+    /// Items that would be restored, ordered by address.
+    pub items: Vec<PreviewItem>,
+    /// Items that would stay as they are, and why.
+    pub unrestorable: Vec<UnrestorableItem>,
+    /// Differences between the current state and the journal; a call of the
+    /// undo with `on_conflict: report` would fail with them.
+    pub conflicts: Vec<Conflict>,
+    /// Entries of other sessions that the undo leaves alone.
+    pub skipped: Vec<SkippedEntry>,
+    /// Entries of the selection that expired; a call of the undo would fail.
+    pub expired: Vec<OpId>,
+}
+
+/// Point of a session set by `session.mark`: the operations after it form a
+/// task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionMark {
+    /// Name of the mark, unique in the session.
+    pub name: String,
+    /// Newest operation number when the mark was set; the operations with a
+    /// greater number follow the mark.
+    pub op: OpId,
+    /// Time the mark was set.
+    pub time: WallTime,
+}
+
+/// Parameters of `session.mark`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MarkRequest {
+    /// Session that owns the mark.
+    pub session: SessionId,
+    /// Name of the mark.
+    pub name: String,
+    /// Remove the mark instead of setting it.
+    pub remove: bool,
+}
+
+/// Result of `session.mark`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MarkOutcome {
+    /// The mark that is set now; `None` after a removal.
+    pub mark: Option<SessionMark>,
+    /// The mark of the same name that was replaced or removed.
+    pub previous: Option<SessionMark>,
+}
+
 /// Filter of `history`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct HistoryQuery {
@@ -1284,6 +1707,9 @@ pub struct HistoryQuery {
     /// Entries containing deletions only.
     #[serde(default)]
     pub deleted_only: bool,
+    /// Operations of this session; `None` lists every session.
+    #[serde(default)]
+    pub session: Option<SessionId>,
 }
 
 /// One item of `history details: true`.
@@ -1366,6 +1792,38 @@ pub struct PurgeOutcome {
     pub released: Vec<OpId>,
     /// Logical bytes released.
     pub bytes: u64,
+}
+
+/// One entry that `journal.purge` would release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PurgeCandidate {
+    /// Operation number.
+    pub op: OpId,
+    /// Session of the call that made the operation; `None` when the entry
+    /// does not record one.
+    pub session: Option<SessionId>,
+    /// Account that made the operation; `None` for an entry written before
+    /// the account was recorded.
+    pub account: Option<String>,
+    /// The entry belongs to the account that runs the purge: it was made by
+    /// that account or before accounts were recorded.
+    pub own: bool,
+    /// Commit time.
+    pub time: WallTime,
+    /// Number of items of the entry.
+    pub files: u64,
+    /// Logical bytes the release frees.
+    pub bytes: u64,
+    /// The entry is pinned; a purge releases pinned entries as well.
+    pub pinned: bool,
+}
+
+/// What `journal.purge` would release, in ascending order of operation
+/// number, without releasing anything.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PurgePlan {
+    /// The entries of the selection.
+    pub candidates: Vec<PurgeCandidate>,
 }
 
 /// Why the journal holds no data on a volume.
@@ -1667,6 +2125,21 @@ pub trait JournalStore: Send + Sync {
     /// Fails with `E_IO` when the journal index cannot be read.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>>;
 
+    /// Number of the newest entry of the journal, `None` for an empty
+    /// journal. A store answers from the numbers of its entries, without
+    /// reading them; the default reads one entry of the history.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when the journal index cannot be read.
+    fn newest_op(&self) -> Result<Option<OpId>> {
+        let query = HistoryQuery {
+            limit: Some(1),
+            ..HistoryQuery::default()
+        };
+        Ok(self.history(&query)?.first().map(|entry| OpId(entry.id)))
+    }
+
     /// Details of one entry.
     ///
     /// # Errors
@@ -1710,6 +2183,15 @@ pub trait JournalStore: Send + Sync {
     /// Fails with `E_IO` when a journal directory cannot be changed.
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome>;
 
+    /// Lists what [`JournalStore::purge`] would release for the same request,
+    /// without releasing anything; the bytes are those the release returns.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_NOT_FOUND` when no journal volume contains the requested
+    /// path and with `E_IO` when a journal directory cannot be read.
+    fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan>;
+
     /// Retention state per volume; the only place where it is reported.
     ///
     /// # Errors
@@ -1742,6 +2224,91 @@ pub trait JournalStore: Send + Sync {
     ///
     /// Fails with `E_IO` when a journal directory cannot be changed.
     fn sweep(&self) -> Result<SweepReport>;
+
+    /// Net changes of the files of a session, computed from its entries.
+    ///
+    /// The first state of a file in the range is the state recorded before
+    /// the oldest entry that touched it; the last state is the current one.
+    /// Nothing is changed and no number is consumed.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`: a store that
+    /// keeps no content cannot summarize it.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when an entry or a file cannot be read.
+    fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
+        let _ = query;
+        Err(unsupported("session reports"))
+    }
+
+    /// Reasons that the programs of the operations of a session state, oldest
+    /// operation first: the `label` and `description` of `run` and the message
+    /// of `git.commit`. Only operations with a number greater than `after` are
+    /// read.
+    ///
+    /// The default implementation reports no reasons.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when an entry cannot be read.
+    fn session_reasons(
+        &self,
+        session: &SessionId,
+        after: Option<OpId>,
+    ) -> Result<Vec<SessionReason>> {
+        let _ = (session, after);
+        Ok(Vec::new())
+    }
+
+    /// Effects of an undo, without changing anything: the files that return
+    /// to an earlier state, the items that cannot be restored and the
+    /// differences that a call with `on_conflict: report` would fail with.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_JOURNAL_NOOP` when nothing is selected and with
+    /// `E_JOURNAL_CORRUPT` for a corrupt entry of the selection.
+    fn undo_preview(&self, request: &UndoRequest) -> Result<UndoPreview> {
+        let _ = request;
+        Err(unsupported("undo previews"))
+    }
+
+    /// Sets, moves or removes a mark of a session.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_NOT_FOUND` when a mark to remove does not exist, with
+    /// `E_INVALID_VALUE` for a name that is empty, too long or has control
+    /// characters, and with `E_IO` when the marks cannot be written.
+    fn mark_session(&self, request: &MarkRequest) -> Result<MarkOutcome> {
+        let _ = request;
+        Err(unsupported("session marks"))
+    }
+
+    /// Marks of a session, ordered by name.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when the marks cannot be read.
+    fn session_marks(&self, session: &SessionId) -> Result<Vec<SessionMark>> {
+        let _ = session;
+        Err(unsupported("session marks"))
+    }
+}
+
+/// Error of a journal store that does not offer an optional service.
+fn unsupported(service: &str) -> Error {
+    Error::new(
+        ErrorCode::StageFailed,
+        format!("this journal store does not provide {service}"),
+    )
 }
 
 /// State of a volume with respect to the space thresholds.

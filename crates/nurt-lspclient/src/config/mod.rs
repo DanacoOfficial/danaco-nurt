@@ -6,7 +6,7 @@
 // Responsibility:   Settings of the language server client and selection of servers.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Settings of the language server client and selection of servers.
@@ -45,17 +45,9 @@ use crate::server::LspError;
 /// Shortest diagnostics quiet period.
 pub const DIAGNOSTICS_QUIET_MIN: Duration = Duration::from_millis(50);
 
-/// Files that mark the root of a project, nearest first.
-pub const ROOT_MARKERS: &[&str] = &[
-    "pyproject.toml",
-    "setup.py",
-    "package.json",
-    "tsconfig.json",
-    "go.mod",
-    "Cargo.toml",
-    "compile_commands.json",
-    ".git",
-];
+/// Files that mark the root of a project, nearest first; the markers of
+/// [`nurt_code::root`].
+pub const ROOT_MARKERS: &[&str] = nurt_code::root::MARKERS;
 
 /// Library of a project-local TypeScript installation.
 const TSSERVER_LIBRARY: &str = "node_modules/typescript/lib/tsserver.js";

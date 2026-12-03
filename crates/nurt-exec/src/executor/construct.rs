@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -79,7 +79,22 @@ impl<'e> Execution<'e> {
             ConstructShape::Params { .. } => return,
             _ => {}
         }
-        let operation = self.entry(
+        let verify = match &plan.shape {
+            ConstructShape::Steps {
+                verify: Some(verify),
+                ..
+            } => Some(verify),
+            _ => None,
+        };
+        if let Some(verify) = verify
+            && let Err(error) = self.verify_gate(plan, verify)
+        {
+            let mut operation = OperationOutcome::new(plan.index);
+            operation.fail(error);
+            outcome.push(operation);
+            return;
+        }
+        let mut operation = self.entry(
             plan.name(),
             &plan.program,
             plan.changes(),
@@ -87,6 +102,17 @@ impl<'e> Execution<'e> {
             announce_construct(plan),
             || self.run_construct(plan).map(drop),
         );
+        if let Some(verify) = verify
+            && operation.error.is_none()
+        {
+            if self.preview {
+                if let Err(error) = self.verify_planned(plan, verify, &mut operation) {
+                    operation.fail(error);
+                }
+            } else {
+                self.verify_committed(plan, verify, &mut operation);
+            }
+        }
         outcome.push(operation);
     }
 
@@ -376,7 +402,7 @@ impl<'e> Execution<'e> {
         }
     }
 
-    fn take_state(&self) -> RunState {
+    pub(super) fn take_state(&self) -> RunState {
         std::mem::take(&mut *self.state.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
@@ -384,7 +410,7 @@ impl<'e> Execution<'e> {
         *self.state.lock().unwrap_or_else(PoisonError::into_inner) = state;
     }
 
-    fn with_state<T>(&self, change: impl FnOnce(&mut RunState) -> T) -> T {
+    pub(super) fn with_state<T>(&self, change: impl FnOnce(&mut RunState) -> T) -> T {
         change(&mut self.state.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
@@ -440,11 +466,14 @@ impl<'e> Execution<'e> {
                 atomic,
                 body,
             } => self.run_while(cond, *limit, *atomic, body),
-            ConstructShape::Steps { body } => {
+            ConstructShape::Steps { body, verify } => {
                 self.enter_path("steps");
                 let control = self.run_block(body);
                 self.leave_path();
-                control
+                match control {
+                    Err(error) if verify.is_some() => Err(self.with_failed_step(error)),
+                    other => other,
+                }
             }
             ConstructShape::Define { .. } => {
                 self.register(plan);

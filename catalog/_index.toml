@@ -6,17 +6,17 @@
 # Responsibility:   Configuration or catalog data of catalog/_index.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 177
+total = 187
 
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, the journal and help."
-commands = 34
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
+commands = 37
 
 [[file]]
 name = "documents"
@@ -34,7 +34,7 @@ commands = 11
 name = "code"
 file = "code.toml"
 summary = "Source code symbols, definitions, references, diagnostics, renaming and repository profile."
-commands = 13
+commands = 15
 
 [[file]]
 name = "notebook"
@@ -46,7 +46,7 @@ commands = 10
 name = "git"
 file = "git.toml"
 summary = "Git repositories."
-commands = 22
+commands = 23
 
 [[file]]
 name = "archive"
@@ -87,8 +87,8 @@ commands = 7
 [[file]]
 name = "journal"
 file = "journal.toml"
-summary = "Management of the journal, its space, limits, state and pinned entries."
-commands = 5
+summary = "Management of the journal, its space, limits, state, pinned entries, and the changes, marks and summary of a session."
+commands = 8
 
 [[file]]
 name = "program"
@@ -100,7 +100,7 @@ commands = 4
 name = "verify"
 file = "verify.toml"
 summary = "Tests and code analysis through typed wrappers of test frameworks and analyzers."
-commands = 8
+commands = 9
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

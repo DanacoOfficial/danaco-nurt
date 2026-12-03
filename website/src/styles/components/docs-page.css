@@ -1,0 +1,157 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/*
+ * Module:           website.src.styles.components.docs-page
+ * Responsibility:   The documentation page grid: the sidebar, the article and the table of contents, collapsing to one column on narrow screens.
+ * Dependencies:     website.src.styles.tokens
+ */
+
+.docs-page {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--space-7) var(--space-9);
+}
+
+.docs-page__sidebar {
+  min-width: 0;
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.docs-page__main {
+  min-width: 0;
+}
+
+.docs-page__title {
+  margin: var(--space-4) 0 var(--space-5);
+  font-size: var(--text-3xl);
+  overflow-wrap: anywhere;
+}
+
+.docs-page__source {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-7);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+.docs-page__source a {
+  color: var(--text-muted);
+}
+
+.docs-page__toc {
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .docs-page {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .docs-page__sidebar {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-5));
+    align-self: start;
+    max-height: calc(100vh - var(--header-height) - var(--space-7));
+    overflow-y: auto;
+    padding: 0 var(--space-3) 0 0;
+    border-bottom: 0;
+  }
+
+  .docs-page__toc {
+    display: none;
+  }
+}
+
+/* The table of contents joins the navigation and the text only where the window holds three columns without narrowing the text. */
+@media (min-width: 108rem) {
+  .docs-page {
+    grid-template-columns: 16rem minmax(0, 1fr) 14rem;
+  }
+
+  .docs-page__toc {
+    display: block;
+  }
+}
+
+/* The text of a documentation page fills its column, so a wide window leaves no empty band between the text and the table of contents. */
+.docs-page__main .prose {
+  max-width: min(100%, 64rem);
+}
+
+/* The source line and the pager end where the text ends, so the column has one right edge. */
+.docs-page:not(.docs-page--index) .docs-page__main > .docs-page__source,
+.docs-page:not(.docs-page--index) .docs-page__main > .pager {
+  max-width: min(100%, 64rem);
+}
+
+/* Beyond 2240 px the text keeps its measure and stands in the middle; the navigation and the table of contents share the rest, so no single empty band opens beside the text. */
+@media (min-width: 140rem) {
+  .docs-page:not(.docs-page--index) {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 64rem) minmax(14rem, 1fr);
+  }
+}
+/* A page without headings is an index of other pages: it has no table of contents, and its lists take the whole column. */
+@media (min-width: 108rem) {
+  .docs-page.docs-page--index {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+}
+
+.docs-page--index .docs-page__main .prose {
+  max-width: none;
+}
+
+.docs-page--index .docs-page__main .prose > .lead {
+  max-width: 64rem;
+}
+
+/* On a narrow screen the navigation of the documentation opens from a button, so the text of the page starts on the first screen. */
+.docs-page__menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-2);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.docs-page__menu-button svg {
+  flex: none;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.docs-page__menu-button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 63.99rem) {
+  .docs-page {
+    gap: var(--space-5);
+  }
+
+  .docs-page__sidebar:not([data-open]) {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .docs-page__menu-button {
+    display: none;
+  }
+}

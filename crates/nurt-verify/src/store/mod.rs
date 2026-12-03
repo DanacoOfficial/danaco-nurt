@@ -6,7 +6,7 @@
 // Responsibility:   History of test runs and analyses in the state directory.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History of test runs and analyses in the state directory.
@@ -50,6 +50,7 @@ fn prefix(kind: EntryKind) -> &'static str {
     match kind {
         EntryKind::TestRun => "run-",
         EntryKind::Analysis => "an-",
+        EntryKind::Check => "ck-",
     }
 }
 
@@ -57,6 +58,7 @@ fn subdirectory(kind: EntryKind) -> &'static str {
     match kind {
         EntryKind::TestRun => "runs",
         EntryKind::Analysis => "analyses",
+        EntryKind::Check => "checks",
     }
 }
 
@@ -182,8 +184,10 @@ impl DirStore {
         for number in numbers.iter().copied().take(excess) {
             let id = format!("{}{number}", prefix(kind));
             let _ = fs::remove_file(self.file(kind, &id));
-            if kind == EntryKind::TestRun {
-                self.remove_reports(&id);
+            match kind {
+                EntryKind::TestRun => self.remove_reports(&id),
+                EntryKind::Check => self.remove_outputs(kind, &id),
+                EntryKind::Analysis => {}
             }
         }
         if let Some(oldest) = numbers.get(excess).copied() {
@@ -192,6 +196,20 @@ impl DirStore {
                     let id = format!("{}{number}", prefix(kind));
                     let _ = fs::remove_file(self.reservation(kind, &id));
                 }
+            }
+        }
+    }
+
+    /// Removes the files with the complete output of the steps of a check,
+    /// which are kept next to the entry under the name `<id>-<step>.txt`.
+    fn remove_outputs(&self, kind: EntryKind, id: &str) {
+        let Ok(entries) = fs::read_dir(self.directory(kind)) else {
+            return;
+        };
+        let own = format!("{id}-");
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with(&own) {
+                let _ = fs::remove_file(entry.path());
             }
         }
     }

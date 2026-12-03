@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents http.download. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.download
@@ -97,7 +97,8 @@ http.download "https://example.org/dist/tool-1.4.2.tar.gz" "/home/user/tool-1.4.
 ```
 
 ```text expected
-effect  http.download  ok  /home/user/tool-1.4.2.tar.gz  create
+OK http.download · 1 file · created 1 · undo 12
+  /home/user/tool-1.4.2.tar.gz  create  0 → 8.4mib  6c1d9e2a
 ```
 
 Download an image again from the first byte, with a longer time limit:

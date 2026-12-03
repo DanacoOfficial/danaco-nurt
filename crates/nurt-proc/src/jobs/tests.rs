@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the job table, the run cycle, the supervisor and the job commands, with test doubles of process control, output capture and change detection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the job table, the run cycle, the supervisor and the job
@@ -461,6 +461,7 @@ impl FileStore {
                 .map(|line| nurt_contracts::record::Progress {
                     percent: None,
                     line: line.clone(),
+                    ..nurt_contracts::record::Progress::default()
                 })
         });
         RenderedOutput {
@@ -810,6 +811,7 @@ mod records;
 mod start;
 mod tools;
 mod transactions;
+mod waiting;
 
 mod jobs_table {
     use super::*;
@@ -1040,6 +1042,14 @@ mod jobs_states {
             .run(&ctx, request(dir.path(), 0, 0, 0), Some(Duration::ZERO))
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::Unsupported);
+        let error = host
+            .run(
+                &ctx,
+                request(dir.path(), 0, 0, 0),
+                Some(crate::jobs::START_CONFIRMATION),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::Unsupported);
         let outcome = host
             .run(
                 &ctx,
@@ -1100,7 +1110,25 @@ mod jobs_jobs_views {
     }
 
     #[test]
-    fn status_shows_the_last_five_lines() {
+    fn the_status_of_a_running_job_shows_the_last_five_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let job = background(&ctx, &components, gated(dir.path(), 8));
+        let args = BoundArgs::new("jobs").with("id", text(&job.id), false);
+        let (jobs, _) = read_jobs(&components, &ctx, &args).unwrap();
+        assert_eq!(jobs[0].state, JobState::Running);
+        assert_eq!(
+            jobs[0].stdout.as_deref(),
+            Some("line 4\nline 5\nline 6\nline 7\nline 8\n")
+        );
+        assert_eq!(jobs[0].stdout_lines, Some(8));
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
+    }
+
+    #[test]
+    fn the_status_of_a_finished_job_shows_the_output_the_run_showed() {
         let dir = tempfile::tempdir().unwrap();
         let (ctx, _) = context(dir.path());
         let components = components();
@@ -1108,11 +1136,16 @@ mod jobs_jobs_views {
         wait_finished(dir.path(), &job.id);
         let args = BoundArgs::new("jobs").with("id", text(&job.id), false);
         let (jobs, _) = read_jobs(&components, &ctx, &args).unwrap();
-        assert_eq!(
-            jobs[0].stdout.as_deref(),
-            Some("line 4\nline 5\nline 6\nline 7\nline 8\n")
-        );
+        let expected: String = (1..=8).map(|line| format!("line {line}\n")).collect();
+        assert_eq!(jobs[0].state, JobState::Exited);
+        assert_eq!(jobs[0].exit_code, Some(0));
+        assert_eq!(jobs[0].stdout.as_deref(), Some(expected.as_str()));
         assert_eq!(jobs[0].stdout_lines, Some(8));
+        let last_two = args
+            .clone()
+            .with("tail", ArgValue::Value(Value::Int(2)), false);
+        let (jobs, _) = read_jobs(&components, &ctx, &last_two).unwrap();
+        assert_eq!(jobs[0].stdout.as_deref(), Some("line 7\nline 8\n"));
     }
 
     #[test]
@@ -1172,6 +1205,7 @@ mod jobs_jobs_views {
 }
 
 mod jobs_wait {
+    use super::super::START_CONFIRMATION;
     use super::*;
 
     #[test]
@@ -1226,6 +1260,54 @@ mod jobs_wait {
             job_file(dir.path(), &job.id).result.unwrap().0.job,
             Some(job.id.clone())
         );
+    }
+
+    #[test]
+    fn a_run_that_fails_at_its_start_is_finished_when_the_call_returns() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let outcome = run(
+            &ctx,
+            &components,
+            request(dir.path(), 0, 4, 0),
+            Some(START_CONFIRMATION),
+        )
+        .unwrap();
+        let RunWait::Finished(result) = outcome else {
+            panic!("a run that ended at its start was reported as running");
+        };
+        assert_eq!(result.end.exit_code, Some(4));
+        let (failed, _) = read_jobs(
+            &components,
+            &ctx,
+            &BoundArgs::new("jobs").with("state", word("failed"), false),
+        )
+        .unwrap();
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].exit_code, Some(4));
+    }
+
+    #[test]
+    fn a_run_that_goes_on_moves_to_the_background_after_the_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let begun = Instant::now();
+        let outcome = run(
+            &ctx,
+            &components,
+            gated(dir.path(), 1),
+            Some(START_CONFIRMATION),
+        )
+        .unwrap();
+        let RunWait::Background(job) = outcome else {
+            panic!("a run that goes on was reported as ended");
+        };
+        assert!(begun.elapsed() >= START_CONFIRMATION);
+        assert_eq!(job.state, JobState::Running);
+        release(dir.path());
+        wait_finished(dir.path(), &job.id);
     }
 
     #[test]

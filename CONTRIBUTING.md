@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Contributing to Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Contributing to Danaco Nurt
@@ -94,7 +94,7 @@ Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcomm
 - `scope` is the name of the affected crate without the `nurt-` prefix (for
   example `contracts`, `journal`, `git-ops`) or one of the repository areas
   `workspace`, `deps`, `ci`, `spec`, `catalog`, `tables`, `docs`, `tools`,
-  `release`, `repo`.
+  `release`, `repo`, `website`.
 - `summary` is written in the imperative mood, starts with a lowercase letter,
   does not end with a period and is at most 72 characters long.
 - A breaking change is marked with `!` after the scope and described in a
@@ -197,6 +197,11 @@ cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
 ## Pull requests
 
 - Keep a pull request focused on one change; split unrelated changes.
+- The base of a pull request is the open branch `release-X.Y.Z` of the next
+  release. `main` equals the current release and receives a change only
+  through the merge of a release, as
+  [docs/conventions/branches-and-releases.md](docs/conventions/branches-and-releases.md)
+  describes.
 - The description states the motivation, the change and the tests; the pull
   request template lists the required items.
 - Add or update tests and documentation together with the code. User-visible

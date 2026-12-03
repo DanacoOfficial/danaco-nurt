@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents move. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # move
@@ -41,7 +41,11 @@ record in the stage form.
 Every entry is moved as a whole: a directory with its content, a link as a
 link. Within one volume the entry is renamed. Between volumes the journal
 copies the entry and removes the source after the copy is complete; the
-result reports `cross_device`. A move that changes only the letter case of
+result reports `cross_device`. A move between volumes declares the size of
+the content in its plan (for a directory, the sizes of the files below it),
+so that a destination volume that cannot hold it refuses the move with
+`E_NO_SPACE` before anything changes; a move that replaces an entry declares
+no size. A move that changes only the letter case of
 the name on a volume that does not distinguish case renames the entry
 itself.
 
@@ -58,6 +62,7 @@ reports `nothing_matched`.
 | Notable code | Meaning |
 |---|---|
 | `to_is_dir` | `to` named an existing directory, which received the entry |
+| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the journal keeps |
 | `cross_device` | the entry moved to another volume as a copy and a removal |
 | `case_collision` | the destination differs from an existing name only in letter case on a volume that does not distinguish case |
 | `nothing_matched` | the input had no entries |

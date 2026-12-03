@@ -6,7 +6,7 @@
 // Responsibility:   Entity tags: text form, observed state of targets and `E_STALE`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entity tags: text form, observed state of targets and `E_STALE`.
@@ -24,7 +24,9 @@
 //! changed in between.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileId, FileMeta, Follow, Fs, FsErrorKind};
+use nurt_contracts::fs::{
+    AbsPath, ContentHash, Etag, FileId, FileKind, FileMeta, Follow, Fs, FsErrorKind,
+};
 use nurt_contracts::journal::Expect;
 use serde_json::Value as Json;
 
@@ -182,6 +184,10 @@ pub fn observe(fs: &dyn Fs, path: &AbsPath) -> Result<Observed> {
 
 /// Checks the tag expected by `if_match` against the observed state.
 ///
+/// The content hash is compared when both the expected tag and the
+/// observation hold one; use [`check_if_match_hashed`] for an observation made
+/// by [`observe`], which holds the metadata only.
+///
 /// # Errors
 ///
 /// Fails with `E_STALE` ([`stale_error`]) when a tag is expected and the
@@ -199,6 +205,35 @@ pub fn check_if_match(path: &AbsPath, observed: &Observed, expected: Option<&Eta
     } else {
         Err(stale_error(path, expected, actual.as_ref()))
     }
+}
+
+/// Checks the tag expected by `if_match` against an observation made by
+/// [`observe`], including the content hash.
+///
+/// When the expected tag holds a content hash and the target is a regular
+/// file, the content of the target is hashed and compared, so a tag whose
+/// hash differs is stale even when size, modification time and file identity
+/// agree.
+///
+/// # Errors
+///
+/// Fails as [`check_if_match`] and with the error of the file system when the
+/// content cannot be hashed, for example `E_PERMISSION`.
+pub fn check_if_match_hashed(
+    fs: &dyn Fs,
+    path: &AbsPath,
+    observed: &Observed,
+    expected: Option<&Etag>,
+) -> Result<()> {
+    let hashed;
+    let observed = match (observed, expected.and_then(|tag| tag.hash)) {
+        (Observed::Present(meta, None), Some(_)) if meta.kind == FileKind::File => {
+            hashed = Observed::Present(meta.clone(), Some(fs.content_hash(path)?));
+            &hashed
+        }
+        _ => observed,
+    };
+    check_if_match(path, observed, expected)
 }
 
 /// `E_STALE` for a target that does not have the expected tag; `actual` is
@@ -328,6 +363,32 @@ mod tests {
         assert_eq!(missing.code(), ErrorCode::Stale);
         assert_eq!(missing.actual, Some(Json::Null));
         assert!(missing.message.contains("no longer exists"));
+    }
+
+    #[test]
+    fn hashed_check_rejects_a_tag_with_the_same_stat_and_another_hash() {
+        let (test, path) = with_file("/data/a.txt", b"abc");
+        let observed = observe(test.fs().as_ref(), &path).unwrap();
+        let stat_only = observed.etag().unwrap();
+        let real = test.fs().content_hash(&path).unwrap();
+        let forged = Etag {
+            hash: Some(ContentHash([0xab; 32])),
+            ..stat_only.clone()
+        };
+        assert_ne!(forged.hash, Some(real));
+
+        check_if_match(&path, &observed, Some(&forged)).unwrap();
+        let stale =
+            check_if_match_hashed(test.fs().as_ref(), &path, &observed, Some(&forged)).unwrap_err();
+        assert_eq!(stale.code(), ErrorCode::Stale);
+
+        let genuine = Etag {
+            hash: Some(real),
+            ..stat_only.clone()
+        };
+        check_if_match_hashed(test.fs().as_ref(), &path, &observed, Some(&genuine)).unwrap();
+        check_if_match_hashed(test.fs().as_ref(), &path, &observed, Some(&stat_only)).unwrap();
+        check_if_match_hashed(test.fs().as_ref(), &path, &observed, None).unwrap();
     }
 }
 

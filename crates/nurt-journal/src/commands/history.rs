@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `history` command: journal entries as `operation` records, latest first.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `history` command: journal entries as `operation` records,
@@ -14,7 +14,7 @@
 
 use nurt_contracts::error::Result;
 use nurt_contracts::journal::{
-    HistoryQuery, ItemDetail, JournalStore, OpId, OpState, OperationRecord, TargetAction,
+    HistoryQuery, ItemDetail, JournalStore, OpId, OpState, OperationRecord, SessionId, TargetAction,
 };
 use nurt_contracts::record::OperationItem;
 use nurt_contracts::stage::{
@@ -52,6 +52,8 @@ pub(super) struct HistoryArgs {
     path: Option<String>,
     deleted: bool,
     details: bool,
+    session: Option<String>,
+    all_sessions: bool,
 }
 
 /// Reads the arguments of `history`.
@@ -70,6 +72,17 @@ pub(super) fn parse(args: &BoundArgs) -> Result<HistoryArgs> {
                 ))
             })?,
     };
+    let session = if params.has("agent") {
+        params.text("agent")?
+    } else {
+        None
+    };
+    let all_sessions = params.has("all_sessions") && params.flag("all_sessions")?;
+    if session.is_some() && all_sessions {
+        return Err(params.invalid(
+            "`agent` selects one session and `all_sessions` selects every session; give only one of them",
+        ));
+    }
     Ok(HistoryArgs {
         id,
         limit,
@@ -79,7 +92,25 @@ pub(super) fn parse(args: &BoundArgs) -> Result<HistoryArgs> {
         path: params.path("path")?,
         deleted: params.flag("deleted")?,
         details: params.flag("details")?,
+        session,
+        all_sessions,
     })
+}
+
+/// Session whose operations are listed.
+///
+/// An explicit `agent` always selects its session. Otherwise the operations of
+/// the current session are listed, unless `all_sessions` asks for every
+/// session, `id` names one operation, or the request carries no session; those
+/// cases list without a session filter.
+fn session_filter(parsed: &HistoryArgs, current: Option<SessionId>) -> Option<SessionId> {
+    if let Some(agent) = &parsed.session {
+        return Some(SessionId(agent.clone()));
+    }
+    if parsed.all_sessions || parsed.id.is_some() {
+        return None;
+    }
+    current
 }
 
 /// Items of an operation for `details: true`; an expired operation keeps none.
@@ -146,6 +177,7 @@ impl ReadStage for History {
             since: parsed.since,
             path: super::resolve_opt(ctx, parsed.path.as_deref())?,
             deleted_only: parsed.deleted,
+            session: session_filter(&parsed, super::session(ctx)),
         };
         let operations = store.history(&query)?;
         if parsed.details
@@ -178,7 +210,7 @@ mod tests {
     use nurt_contracts::record::Operation;
     use nurt_contracts::value::Value;
 
-    use super::super::testing::{Env, call, read};
+    use super::super::testing::{Env, SESSION, call, read};
     use super::*;
 
     #[test]
@@ -359,6 +391,99 @@ mod tests {
         assert_eq!(error.code, ErrorCode::InvalidValue);
         let available = call(NAME, &[("state", Value::Enum("available".to_owned()))]);
         assert_eq!(parse(&available).unwrap().state, Some(OpState::Available));
+        assert!(!parsed.all_sessions && parsed.session.is_none());
+    }
+
+    /// Two operations of the session `s1` around one of `other` and one
+    /// without a session.
+    fn mixed_sessions(env: &Env) {
+        let a = env.seed("a.txt", b"a");
+        env.write_in(Some(SESSION), &a, b"1");
+        env.write_in(Some("other"), &a, b"2");
+        env.write_in(None, &a, b"3");
+        env.write_in(Some(SESSION), &a, b"4");
+    }
+
+    fn listed_ids(ctx: &ExecCtx, given: &[(&str, Value)]) -> Vec<i64> {
+        read(&History, &call(NAME, given), ctx)
+            .unwrap()
+            .iter()
+            .map(|record| match record.get("id") {
+                Some(Value::Int(id)) => *id,
+                other => panic!("unexpected id {other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn lists_the_current_session_by_default() {
+        let env = Env::new();
+        mixed_sessions(&env);
+        let ctx = env.ctx(NAME);
+        assert_eq!(listed_ids(&ctx, &[]), [4, 1]);
+        let listed = read(&History, &call(NAME, &[]), &ctx).unwrap();
+        assert!(
+            listed
+                .iter()
+                .all(|record| record.get("session") == Some(&Value::Text("s1".to_owned())))
+        );
+    }
+
+    #[test]
+    fn all_sessions_lists_every_operation_latest_first() {
+        let env = Env::new();
+        mixed_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let all = [("all_sessions", Value::Bool(true))];
+        assert_eq!(listed_ids(&ctx, &all), [4, 3, 2, 1]);
+        let off = [("all_sessions", Value::Bool(false))];
+        assert_eq!(listed_ids(&ctx, &off), [4, 1]);
+    }
+
+    #[test]
+    fn agent_selects_its_session_whatever_the_current_one() {
+        let env = Env::new();
+        mixed_sessions(&env);
+        let ctx = env.ctx(NAME);
+        let other = [("agent", Value::Text("other".to_owned()))];
+        assert_eq!(listed_ids(&ctx, &other), [2]);
+        let own = [("agent", Value::Text("s1".to_owned()))];
+        assert_eq!(listed_ids(&ctx, &own), [4, 1]);
+        let missing = [("agent", Value::Text("nobody".to_owned()))];
+        assert!(listed_ids(&ctx, &missing).is_empty());
+    }
+
+    #[test]
+    fn agent_and_all_sessions_exclude_each_other() {
+        let args = call(
+            NAME,
+            &[
+                ("agent", Value::Text("other".to_owned())),
+                ("all_sessions", Value::Bool(true)),
+            ],
+        );
+        assert_eq!(parse(&args).unwrap_err().code, ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn an_explicit_id_is_not_narrowed_to_the_current_session() {
+        let env = Env::new();
+        mixed_sessions(&env);
+        let ctx = env.ctx(NAME);
+        assert_eq!(listed_ids(&ctx, &[("id", Value::Int(2))]), [2]);
+        let narrowed = [
+            ("id", Value::Int(2)),
+            ("agent", Value::Text("s1".to_owned())),
+        ];
+        assert!(listed_ids(&ctx, &narrowed).is_empty());
+    }
+
+    #[test]
+    fn without_a_session_every_operation_is_listed() {
+        let env = Env::new();
+        mixed_sessions(&env);
+        let ctx = env.ctx_with(NAME, |options| options.session = None);
+        assert_eq!(listed_ids(&ctx, &[]), [4, 3, 2, 1]);
     }
 }
 

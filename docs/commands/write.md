@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents write. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-write [<path>] [<text>] mode: <enum(create|overwrite|append|prepend)> (path: <path> | files: <list<map<any>>>) [name: value]...
+write [<path>] [<text>] (path: <path> | files: <list<map<any>>>) [name: value]...
 ```
 
 ## Description
@@ -31,23 +31,43 @@ content named by `from`, the bytes of `data`, or the input records. `size`
 truncates or extends the file without content; `data` with `offset` writes
 bytes in place.
 
-`mode` has no default. `create` fails with `E_EXISTS` when the file exists;
-`overwrite` replaces the content; `append` adds the text at the end;
-`prepend` adds it at the start. Every mode creates a missing file.
+`mode` is `auto` when it is not given: a missing file is created and an
+existing one is replaced, and the result carries the warning
+`overwrote_existing` with the size of the content that was replaced; the
+previous content is kept in the journal as with `overwrite`. `create` fails
+with `E_EXISTS` when the file exists; `overwrite` replaces the content;
+`append` adds the text at the end; `prepend` adds it at the start. Every mode
+creates a missing file.
 
 A new file is UTF-8 without a byte order mark, with the line endings of the
 configuration key `text.new_file_line_ending` (`lf` by default). An existing
 file keeps its encoding, its byte order mark and its line endings, unless
 `encoding`, `bom` or `line_ending` give other values; text is appended in the
-encoding and line endings of the file. A character the encoding cannot
-represent fails with `E_ENCODING` at its line and column before anything is
-written, with a `convert` call as the fix.
+encoding and line endings of the file. Text that holds a carriage return (`\r`,
+as in `"a\r\nb"`) is written exactly as given, with the line endings it has:
+neither the configuration nor the line endings of the file change it. `line_ending`
+converts every line ending of the text in any case. A character the encoding
+cannot represent fails with `E_ENCODING` at its line and column before anything
+is written, with a `convert` call as the fix.
 
 A link in the last component of `path` is followed: the file it names is
 written and the link stays a link. A directory is never written. Missing
 parent directories are created unless `parents` is `false`; each one is a
 target of its own. Content identical to the file is not written and is
 reported as `unchanged`.
+
+Before the first change, every target is checked once and all problems are
+reported together: a path with a name longer than 255 bytes (on Windows
+longer than 255 UTF-16 code units, or a path longer than 32767 code units, or
+a character Windows does not allow in a name), a target that exists or is
+missing, a directory where a file is expected, a parent directory that is
+missing or not writable, a read-only file, a file in use by another process
+(Windows) and a file that changed. The error carries the code of the most
+serious problem and lists every problem in its detail `problems`; nothing is
+changed. `mode: overwrite` does not overwrite a file that another process
+changed after the plan: the call fails with `E_STALE` and names the files.
+The environment variable `NURT_CONFLICT` set to `force` overwrites such
+files; `if_match` still compares with the etag it names.
 
 Input records are written in `format`; `auto` follows the extension of the
 file (`.json`, `.yaml`, `.yml`, `.toml`, `.csv`, `.tsv`), otherwise `text`.
@@ -57,7 +77,8 @@ line per record, the `text` field when the record has one, otherwise the
 record as compact JSON. `yaml` and `toml` need the documents group.
 
 A `registry:/` path writes a registry value on Windows, of the type
-`value_type` (`string` by default); `mode` is `create` or `overwrite`.
+`value_type` (`string` by default); `mode` is `auto` (the default, which acts
+as `overwrite`), `create` or `overwrite`.
 
 Text written to a file of a known format is checked after the write: a
 document format of the documents group, otherwise a language of the code
@@ -79,9 +100,9 @@ With `privilege: auto` the stage runs with the account and is repeated once with
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `mode` | `enum(create\|overwrite\|append\|prepend)` | required | Write mode; there is no default. |
 | `path` | `path` | one of `target` | File to write. |
 | `text` | `text` | none | Text to write. |
+| `mode` | `enum(auto\|create\|overwrite\|append\|prepend)` | `auto` | Write mode; auto creates a missing file and replaces an existing one with a warning, create fails when the file exists. |
 | `from` | `pipeline \| stream<any> \| path` | none | Pipeline, named result or file whose content is written. |
 | `encoding` | `text` | `"auto"` | Text encoding; auto keeps the encoding of an existing file. |
 | `line_ending` | `enum(lf\|crlf\|cr\|keep)` | `keep` | Line endings of the written text. |
@@ -141,6 +162,17 @@ Replace a file that uses CRLF line endings; the new text keeps them:
 write "/home/user/app/config.ini" "[main]\nport = 8080\n" mode: overwrite
 ```
 
+Write text that contains quotation marks without escaping them, as raw text
+(`r#"…"#`), and let the default mode `auto` apply:
+
+```nurt example
+write "/home/user/app/settings.json" r#"{"debug": false}"#
+```
+
+```text expected
++ /home/user/app/settings.json
+```
+
 Write two files in one transaction; the missing directory `docs` is created:
 
 ```nurt example
@@ -151,11 +183,11 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_MISSING_PARAM` | `mode`, or both `path` and `files`, are missing | give `mode: create`, `overwrite`, `append` or `prepend` |
-| `E_EXISTS` | `mode: create` and the file exists | use `mode: overwrite` or `mode: append` |
+| `E_MISSING_PARAM` | both `path` and `files` are missing | give the file to write |
+| `E_EXISTS` | `mode: create` and the file exists | add `mode: overwrite` or `mode: append`, or leave `mode` out |
 | `E_PARAM_CONFLICT` | two sources of content, `path` with `files`, or `offset` without `data` | give one source of content |
 | `E_ENCODING` | a character the encoding of the file cannot represent | `convert` the file to UTF-8 first, or give `encoding` |
-| `E_STALE` | the file changed after its etag was read, or after the plan | read the file again and use the new etag |
+| `E_STALE` | the file changed after its etag was read, or after the plan, also when it is overwritten with `mode: overwrite` | read the file again and use the new etag, or overwrite deliberately with `NURT_CONFLICT=force` |
 | `E_NOT_FOUND` | a parent directory is missing and `parents` is `false`, or a link names a missing entry | set `parents: true` or create the target |
 | `E_INVALID_VALUE` | the path is a directory, `file_mode` is not octal, or `value_type` is given for a file | correct the value |
 | `E_ROLLED_BACK` | the written text adds a syntax error and `validate` is `reject` | correct the text or pass `validate: warn` |

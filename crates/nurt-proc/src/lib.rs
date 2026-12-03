@@ -6,7 +6,7 @@
 // Responsibility:   Program execution for Danaco Nurt.
 // Dependencies:     api, classify, control, jobs, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Program execution for Danaco Nurt.
@@ -24,6 +24,7 @@
 
 pub mod api;
 pub mod elevation;
+pub mod session_state;
 
 mod classify;
 mod continuation;
@@ -38,8 +39,8 @@ mod stage;
 mod track;
 
 pub use api::{
-    JobFinisher, JobFinishers, ToolKind, ToolOutcome, ToolResult, ToolRun, process_host, run_tool,
-    stages,
+    JobFinisher, JobFinishers, ToolKind, ToolOutcome, ToolProgress, ToolProgressReport, ToolResult,
+    ToolRun, process_host, run_tool, stages,
 };
 pub use classify::{
     ArgvClasses, EffectClassifier, EffectMatch, Interactive, OpaqueScript, classify_argv,

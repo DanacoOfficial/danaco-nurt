@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/request.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -112,6 +112,10 @@ const (
 type Options struct {
 	// Preview computes targets and effect without changing anything.
 	Preview bool `json:"preview,omitempty"`
+	// Approve approves a change that reaches the thresholds of a large change
+	// (scope.approve_targets, scope.approve_bytes); without it such a change
+	// is planned and not applied (E_APPROVAL_REQUIRED).
+	Approve bool `json:"approve,omitempty"`
 	// Base is the absolute directory against which relative paths are
 	// resolved.
 	Base string `json:"base,omitempty"`
@@ -131,6 +135,10 @@ type Options struct {
 	// MaxChars is the largest number of characters of a single text field;
 	// 0 keeps the default.
 	MaxChars int `json:"max_chars,omitempty"`
+	// BudgetChars is the largest number of characters of the rendered text of
+	// the response; a longer text is cut at the end of a line. 0 keeps the
+	// default, no limit.
+	BudgetChars int `json:"budget_chars,omitempty"`
 	// SaveTo is the absolute path of a file that receives the full result.
 	SaveTo string `json:"save_to,omitempty"`
 	// Timeout is the time limit of the whole program, with millisecond

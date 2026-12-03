@@ -6,7 +6,7 @@
 // Responsibility:   Bound syntax tree `nurt-bound/1`.
 // Dependencies:     flow, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bound syntax tree `nurt-bound/1`.
@@ -581,6 +581,23 @@ mod tagged {
             .into_iter()
             .map(|StageNode::Stage(stage)| stage)
             .collect())
+    }
+
+    pub(super) fn serialize_optional_stage<S: Serializer>(
+        stage: &Option<BoundStage>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match stage {
+            Some(stage) => StageRef::Stage(stage).serialize(serializer),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub(super) fn deserialize_optional_stage<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<BoundStage>, D::Error> {
+        let node = Option::<StageNode>::deserialize(deserializer)?;
+        Ok(node.map(|StageNode::Stage(stage)| stage))
     }
 }
 

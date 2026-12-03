@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.3, 2026-11-29
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [workspace]
@@ -15,7 +15,7 @@ members = ["crates/*"]
 exclude = ["packaging/windows-installer"]
 
 [workspace.package]
-version = "0.1.3"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.98"
 license = "Apache-2.0"
@@ -48,51 +48,51 @@ private_intra_doc_links = "warn"
 
 [workspace.dependencies]
 # Workspace crates.
-nurt-contracts = { path = "crates/nurt-contracts", version = "0.1.3" }
-nurt-types = { path = "crates/nurt-types", version = "0.1.3" }
-nurt-catalog = { path = "crates/nurt-catalog", version = "0.1.3" }
-nurt-syntax = { path = "crates/nurt-syntax", version = "0.1.3" }
-nurt-correct = { path = "crates/nurt-correct", version = "0.1.3" }
-nurt-bind = { path = "crates/nurt-bind", version = "0.1.3" }
-nurt-help = { path = "crates/nurt-help", version = "0.1.3" }
-nurt-langserver = { path = "crates/nurt-langserver", version = "0.1.3" }
-nurt-migrate = { path = "crates/nurt-migrate", version = "0.1.3" }
-nurt-fs = { path = "crates/nurt-fs", version = "0.1.3" }
-nurt-journal = { path = "crates/nurt-journal", version = "0.1.3" }
-nurt-space = { path = "crates/nurt-space", version = "0.1.3" }
-nurt-plan = { path = "crates/nurt-plan", version = "0.1.3" }
-nurt-exec = { path = "crates/nurt-exec", version = "0.1.3" }
-nurt-report = { path = "crates/nurt-report", version = "0.1.3" }
-nurt-core = { path = "crates/nurt-core", version = "0.1.3" }
-nurt-ffi = { path = "crates/nurt-ffi", version = "0.1.3" }
-nurt-cli = { path = "crates/nurt-cli", version = "0.1.3" }
-nurt-ext = { path = "crates/nurt-ext", version = "0.1.3" }
-nurt-testkit = { path = "crates/nurt-testkit", version = "0.1.3" }
-nurt-files = { path = "crates/nurt-files", version = "0.1.3" }
-nurt-text = { path = "crates/nurt-text", version = "0.1.3" }
-nurt-archive = { path = "crates/nurt-archive", version = "0.1.3" }
-nurt-notebook = { path = "crates/nurt-notebook", version = "0.1.3" }
-nurt-doc = { path = "crates/nurt-doc", version = "0.1.3" }
-nurt-code = { path = "crates/nurt-code", version = "0.1.3" }
-nurt-lspclient = { path = "crates/nurt-lspclient", version = "0.1.3" }
-nurt-git = { path = "crates/nurt-git", version = "0.1.3" }
-nurt-git-ops = { path = "crates/nurt-git-ops", version = "0.1.3" }
-nurt-git-transport = { path = "crates/nurt-git-transport", version = "0.1.3" }
-nurt-git-difftest = { path = "crates/nurt-git-difftest", version = "0.1.3" }
-nurt-proc = { path = "crates/nurt-proc", version = "0.1.3" }
-nurt-verify = { path = "crates/nurt-verify", version = "0.1.3" }
-nurt-sys = { path = "crates/nurt-sys", version = "0.1.3" }
-nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.3" }
-nurt-net = { path = "crates/nurt-net", version = "0.1.3" }
-nurt-sched = { path = "crates/nurt-sched", version = "0.1.3" }
-nurt-programs = { path = "crates/nurt-programs", version = "0.1.3" }
-nurt-service = { path = "crates/nurt-service", version = "0.1.3" }
-nurt-mcp = { path = "crates/nurt-mcp", version = "0.1.3" }
-nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.3" }
-nurt-bench = { path = "crates/nurt-bench", version = "0.1.3" }
-nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.3" }
-nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.3" }
-nurt = { path = "crates/nurt", version = "0.1.3" }
+nurt-contracts = { path = "crates/nurt-contracts", version = "0.1.5" }
+nurt-types = { path = "crates/nurt-types", version = "0.1.5" }
+nurt-catalog = { path = "crates/nurt-catalog", version = "0.1.5" }
+nurt-syntax = { path = "crates/nurt-syntax", version = "0.1.5" }
+nurt-correct = { path = "crates/nurt-correct", version = "0.1.5" }
+nurt-bind = { path = "crates/nurt-bind", version = "0.1.5" }
+nurt-help = { path = "crates/nurt-help", version = "0.1.5" }
+nurt-langserver = { path = "crates/nurt-langserver", version = "0.1.5" }
+nurt-migrate = { path = "crates/nurt-migrate", version = "0.1.5" }
+nurt-fs = { path = "crates/nurt-fs", version = "0.1.5" }
+nurt-journal = { path = "crates/nurt-journal", version = "0.1.5" }
+nurt-space = { path = "crates/nurt-space", version = "0.1.5" }
+nurt-plan = { path = "crates/nurt-plan", version = "0.1.5" }
+nurt-exec = { path = "crates/nurt-exec", version = "0.1.5" }
+nurt-report = { path = "crates/nurt-report", version = "0.1.5" }
+nurt-core = { path = "crates/nurt-core", version = "0.1.5" }
+nurt-ffi = { path = "crates/nurt-ffi", version = "0.1.5" }
+nurt-cli = { path = "crates/nurt-cli", version = "0.1.5" }
+nurt-ext = { path = "crates/nurt-ext", version = "0.1.5" }
+nurt-testkit = { path = "crates/nurt-testkit", version = "0.1.5" }
+nurt-files = { path = "crates/nurt-files", version = "0.1.5" }
+nurt-text = { path = "crates/nurt-text", version = "0.1.5" }
+nurt-archive = { path = "crates/nurt-archive", version = "0.1.5" }
+nurt-notebook = { path = "crates/nurt-notebook", version = "0.1.5" }
+nurt-doc = { path = "crates/nurt-doc", version = "0.1.5" }
+nurt-code = { path = "crates/nurt-code", version = "0.1.5" }
+nurt-lspclient = { path = "crates/nurt-lspclient", version = "0.1.5" }
+nurt-git = { path = "crates/nurt-git", version = "0.1.5" }
+nurt-git-ops = { path = "crates/nurt-git-ops", version = "0.1.5" }
+nurt-git-transport = { path = "crates/nurt-git-transport", version = "0.1.5" }
+nurt-git-difftest = { path = "crates/nurt-git-difftest", version = "0.1.5" }
+nurt-proc = { path = "crates/nurt-proc", version = "0.1.5" }
+nurt-verify = { path = "crates/nurt-verify", version = "0.1.5" }
+nurt-sys = { path = "crates/nurt-sys", version = "0.1.5" }
+nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.5" }
+nurt-net = { path = "crates/nurt-net", version = "0.1.5" }
+nurt-sched = { path = "crates/nurt-sched", version = "0.1.5" }
+nurt-programs = { path = "crates/nurt-programs", version = "0.1.5" }
+nurt-service = { path = "crates/nurt-service", version = "0.1.5" }
+nurt-mcp = { path = "crates/nurt-mcp", version = "0.1.5" }
+nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.5" }
+nurt-bench = { path = "crates/nurt-bench", version = "0.1.5" }
+nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.5" }
+nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.5" }
+nurt = { path = "crates/nurt", version = "0.1.5" }
 
 # Text, search and encodings.
 regex = "1.13.2"

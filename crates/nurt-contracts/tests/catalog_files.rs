@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog files in `catalog/`: every file parses, is consistent, agrees with the index and validates against the published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog files in `catalog/`: every file parses, is consistent,
@@ -21,17 +21,17 @@ use std::path::{Path, PathBuf};
 
 use nurt_contracts::kinds::{Category, EffectKind, Implementation, Reversibility};
 use nurt_contracts::spec::{
-    CATALOG_FORMAT, CORE_GROUP, CatalogFile, CatalogIndex, DefaultKind, IoSpec, ParamSpec,
-    ParamType, ScalarType, check_catalog,
+    CATALOG_FORMAT, CORE_GROUP, CatalogFile, CatalogIndex, DefaultKind, DefaultValue, IoSpec,
+    ParamSpec, ParamType, ScalarType, check_catalog,
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 177;
+const EXPECTED_TOTAL: u32 = 187;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 34] = [
+const CORE_COMMANDS: [&str; 37] = [
     "list",
     "find",
     "info",
@@ -54,6 +54,7 @@ const CORE_COMMANDS: [&str; 34] = [
     "copy",
     "move",
     "remove",
+    "erase",
     "rename",
     "create",
     "attributes",
@@ -61,6 +62,8 @@ const CORE_COMMANDS: [&str; 34] = [
     "jobs",
     "stop",
     "retry",
+    "session",
+    "recipe",
     "history",
     "next",
     "undo",
@@ -349,9 +352,11 @@ fn call_parameters_are_not_core_parameters() {
         ("history", "limit"),
         ("run", "timeout"),
         ("retry", "timeout"),
+        ("session", "base"),
         ("write", "format"),
         ("search", "language"),
         ("select", "fields"),
+        ("undo", "session"),
     ];
     for command in &core.commands {
         for param in &command.params {
@@ -372,7 +377,18 @@ fn core_signatures_keep_the_safety_rules() {
     let core = load_core();
     let write = core.command("write").unwrap();
     let mode = write.param("mode").unwrap();
-    assert!(mode.required && mode.default.is_none());
+    // A write without `mode` creates a missing file and replaces an existing
+    // one with a warning; `mode: create` stays the mode that fails when the
+    // file exists.
+    assert!(!mode.required);
+    assert_eq!(
+        mode.default.as_ref().map(DefaultValue::as_str),
+        Some("auto")
+    );
+    assert_eq!(
+        mode.values,
+        ["auto", "create", "overwrite", "append", "prepend"]
+    );
     let create = core.command("create").unwrap();
     let kind = create.param("type").unwrap();
     assert!(kind.required && kind.default.is_none());
@@ -430,7 +446,7 @@ fn derived_defaults_and_source_expansions_are_data() {
     let core = load_core();
     let run = core.command("run").unwrap();
     let cwd = run.param("cwd").unwrap();
-    assert!(cwd.required);
+    assert!(!cwd.required);
     assert_eq!(cwd.default_from.as_deref(), Some("base"));
     assert_eq!(
         run.param("watch").unwrap().default_from.as_deref(),
@@ -452,6 +468,7 @@ fn derived_defaults_and_source_expansions_are_data() {
             ("copy", "from"),
             ("move", "from"),
             ("remove", "path"),
+            ("erase", "path"),
             ("rename", "path"),
             ("attributes", "path"),
         ]
@@ -492,10 +509,10 @@ fn core_categories_match_the_catalog_legend() {
             .filter(|command| command.category == category)
             .count()
     };
-    assert_eq!(count(Category::Source), 8);
+    assert_eq!(count(Category::Source), 9);
     assert_eq!(count(Category::Transform), 7);
     assert_eq!(count(Category::Check), 2);
-    assert_eq!(count(Category::Change), 10);
+    assert_eq!(count(Category::Change), 12);
     assert_eq!(count(Category::Run), 3);
     assert_eq!(count(Category::Journal), 3);
     assert_eq!(count(Category::Help), 1);

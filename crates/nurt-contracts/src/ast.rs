@@ -6,7 +6,7 @@
 // Responsibility:   Surface syntax tree `nurt-ast/1`.
 // Dependencies:     flow, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Surface syntax tree `nurt-ast/1`.
@@ -59,7 +59,10 @@ use serde::{Deserialize, Serialize};
 
 mod flow;
 
-pub use flow::{Branch, Define, Each, FLOW_KINDS, Jump, Param, Params, Repeat, Steps, When, While};
+pub use flow::{
+    Branch, Define, Each, FLOW_KINDS, Jump, Param, Params, Repeat, Steps, When, While,
+    is_block_verify, verified_script_head,
+};
 
 /// Name of the surface tree format.
 pub const AST_FORMAT: &str = "nurt-ast/1";

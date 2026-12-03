@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/bindings-python.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: python-binding
@@ -135,7 +135,9 @@ jobs:
               -exec cp {} "artifacts/$target/" \;
           done
       - name: Version matches the release
-        run: test "v$(python -c 'import re;print(re.search(r"\"(.+)\"", open("src/nurt/_version.py").read())[1])')" = "$TAG"
+        run: |
+          version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/nurt/_version.py)"
+          test -n "$version" && test "v$version" = "$TAG"
       - name: Build wheels
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"

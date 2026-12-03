@@ -6,7 +6,7 @@
 // Responsibility:   The `code.definition` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.definition` stage.
@@ -140,18 +140,6 @@ pub(crate) mod shared {
     /// Directories never searched for project files.
     pub(crate) const SKIPPED_DIRECTORIES: &[&str] =
         &[".git", "node_modules", "__pycache__", "venv", ".venv"];
-
-    /// Files that mark the root of a project, nearest first.
-    const ROOT_MARKERS: &[&str] = &[
-        "pyproject.toml",
-        "setup.py",
-        "package.json",
-        "tsconfig.json",
-        "go.mod",
-        "Cargo.toml",
-        "compile_commands.json",
-        ".git",
-    ];
 
     /// Longest signature kept in a record, in characters.
     pub(crate) const SIGNATURE_MAX: usize = 240;
@@ -333,6 +321,11 @@ pub(crate) mod shared {
                 return known.clone();
             }
             self.read(path).ok()
+        }
+
+        /// Base directory of the request, when it has one.
+        pub(crate) fn base(&self) -> Option<&Path> {
+            self.ctx.options().base.as_deref().map(Path::new)
         }
 
         /// Returns `true` when `path` exists.
@@ -525,20 +518,12 @@ pub(crate) mod shared {
         None
     }
 
-    /// Project root of a file: the nearest directory with a project marker,
-    /// or the directory of the file.
+    /// Project root of a file, found by [`crate::root::detect`]: the nearest
+    /// directory with a project marker, the directory above the top Python
+    /// package, the base directory of the request, or the directory of the
+    /// file.
     pub(crate) fn project_root(files: &Files<'_>, path: &Path) -> PathBuf {
-        let start = path
-            .parent()
-            .map_or_else(|| path.to_path_buf(), Path::to_path_buf);
-        start
-            .ancestors()
-            .find(|directory| {
-                ROOT_MARKERS
-                    .iter()
-                    .any(|marker| files.exists(&directory.join(marker)))
-            })
-            .map_or_else(|| start.clone(), Path::to_path_buf)
+        crate::root::detect(path, files.base(), &|candidate| files.exists(candidate)).path
     }
 
     /// Returns `true` for paths of test files by common conventions.

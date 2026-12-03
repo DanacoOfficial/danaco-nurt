@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/git.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -318,6 +318,13 @@ default = "false"
 summary = "Only changed files with added and removed lines."
 
 [[command.param]]
+name = "hunks"
+type = "bool"
+default = "true"
+shape = { value = "false", output = ["commit"] }
+summary = "Return the hunks of the changes after each commit; false returns the commit records alone, with the changed files in their details, so that select reads fields such as subject."
+
+[[command.param]]
 name = "context"
 type = "int"
 default = "3"
@@ -380,10 +387,10 @@ output = ["branch", "effect", "git_trash_entry"]
 summary = "List branches, or create, rename, switch or delete them."
 reversibility_note = "Branch changes are reversible from the journal, which keeps the previous value of each reference."
 effects = [
-  { action = "create", effect = "local", reversibility = "reversible", note = "Applies when create is given, with or without switch." },
-  { action = "rename", effect = "local", reversibility = "reversible", note = "Applies when rename is given." },
-  { action = "delete", effect = "local", reversibility = "reversible", note = "Applies when delete is given." },
-  { action = "purge", effect = "local", reversibility = "reversible", note = "Applies when purge is given." },
+  { action = "create", effect = "local", reversibility = "reversible", note = "Applies with action: create, or with the previous form create, with or without switch." },
+  { action = "rename", effect = "local", reversibility = "reversible", note = "Applies with action: rename, or with the previous form rename." },
+  { action = "delete", effect = "local", reversibility = "reversible", note = "Applies with action: delete, or with the previous form delete." },
+  { action = "purge", effect = "local", reversibility = "reversible", note = "Applies with action: purge, or with the previous form purge." },
 ]
 
 [[command.param]]
@@ -394,6 +401,18 @@ required = true
 summary = "Repository or path inside it."
 
 [[command.param]]
+name = "action"
+type = "enum(list|create|rename|delete|purge)"
+default = "list"
+values = ["list", "create", "rename", "delete", "purge"]
+summary = "Operation on branches; list is the default and reads, the others change the repository."
+
+[[command.param]]
+name = "name"
+type = "text | list<text>"
+summary = "Branches the action applies to: the branch to create or rename, the branches to delete, or the preserved copies to purge (all for every copy)."
+
+[[command.param]]
 name = "remote"
 type = "bool"
 default = "false"
@@ -402,7 +421,7 @@ summary = "List remote-tracking branches."
 [[command.param]]
 name = "create"
 type = "text"
-summary = "Name of a branch to create."
+summary = "Previous form of action: create with name; name of a branch to create."
 
 [[command.param]]
 name = "from"
@@ -413,7 +432,7 @@ summary = "Start point of the new branch."
 [[command.param]]
 name = "rename"
 type = "text"
-summary = "Branch to rename."
+summary = "Previous form of action: rename with name; branch to rename."
 
 [[command.param]]
 name = "new_name"
@@ -424,7 +443,7 @@ summary = "New name of the renamed branch."
 name = "switch"
 type = "bool"
 default = "false"
-summary = "Switch to the branch after creating it."
+summary = "Flag of action: create: switch to the branch after creating it."
 
 [[command.param]]
 name = "checkpoint"
@@ -435,7 +454,7 @@ summary = "Create a checkpoint of the working tree before switching."
 [[command.param]]
 name = "delete"
 type = "text | list<text>"
-summary = "Branches to delete."
+summary = "Previous form of action: delete with name; branches to delete."
 
 [[command.param]]
 name = "force"
@@ -453,7 +472,7 @@ summary = "List the preserved copies of deleted branches instead of the branches
 name = "purge"
 type = "list<text> | enum(all)"
 values = ["all"]
-summary = "Preserved copies of deleted branches to remove."
+summary = "Previous form of action: purge with name; preserved copies of deleted branches to remove."
 
 [[command.param]]
 name = "check_references"
@@ -647,7 +666,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["finding"]
-summary = "Check changes before a commit for conflict markers, whitespace errors, large or binary files, secrets, missing tests and subject format."
+summary = "Check changes before a commit for conflict markers, whitespace errors, large or binary files, secrets, work-in-progress markers, missing tests and subject format."
 
 [[command.param]]
 name = "repo"
@@ -685,8 +704,8 @@ summary = "Planned commit message to check."
 
 [[command.param]]
 name = "checks"
-type = "list<enum(conflict_markers|whitespace|large_files|binary|secrets|subject|tests|debug_statements|final_newline)>"
-values = ["conflict_markers", "whitespace", "large_files", "binary", "secrets", "subject", "tests", "debug_statements", "final_newline"]
+type = "list<enum(conflict_markers|whitespace|large_files|binary|secrets|work_markers|subject|tests|debug_statements|final_newline)>"
+values = ["conflict_markers", "whitespace", "large_files", "binary", "secrets", "work_markers", "subject", "tests", "debug_statements", "final_newline"]
 summary = "Checks to run; all when omitted."
 
 [[command.param]]
@@ -874,8 +893,9 @@ summary = "List tags, or create or delete a tag."
 external = { kind = "user_program", programs = ["gpg"], note = "Runs gpg (gpg.openpgp.program or gpg.program) when an annotated tag is signed with an OpenPGP key, whether sign is given or tag.gpgSign is set." }
 reversibility_note = "Tag changes are reversible from the journal, which keeps the previous value of each reference."
 effects = [
-  { action = "name", effect = "local", reversibility = "reversible", note = "Applies when name is given; creates the tag." },
-  { action = "delete", effect = "local", reversibility = "reversible", note = "Applies when delete is given." },
+  { action = "create", effect = "local", reversibility = "reversible", note = "Applies with action: create." },
+  { action = "name", effect = "local", reversibility = "reversible", note = "Applies when name is given without action; creates the tag." },
+  { action = "delete", effect = "local", reversibility = "reversible", note = "Applies with action: delete, or with the previous form delete." },
 ]
 
 [[command.param]]
@@ -886,9 +906,16 @@ required = true
 summary = "Repository or path inside it."
 
 [[command.param]]
+name = "action"
+type = "enum(list|create|delete)"
+default = "list"
+values = ["list", "create", "delete"]
+summary = "Operation on tags; without action, name creates a tag and the previous form delete deletes one."
+
+[[command.param]]
 name = "name"
 type = "text"
-summary = "Name of a tag to create."
+summary = "Name of the tag to create, or to delete with action: delete."
 
 [[command.param]]
 name = "revision"
@@ -910,7 +937,7 @@ summary = "Create a signed annotated tag with the signing key of the repository 
 [[command.param]]
 name = "delete"
 type = "text"
-summary = "Tag to delete."
+summary = "Previous form of action: delete with name; tag to delete."
 
 [[command]]
 name = "git.fetch"
@@ -1229,6 +1256,61 @@ type = "enum(start|continue|skip|abort)"
 default = "start"
 values = ["start", "continue", "skip", "abort"]
 summary = "Start a rebase, continue it, skip the current commit, or abort it."
+
+[[command]]
+name = "git.resolve"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect", "git_conflict"]
+summary = "List the conflicts of a stopped merge or rebase with the content of each side, or resolve a conflicted file by hunk, by side or with given content."
+reversibility_note = "The previous content of the file and of the index is kept in the journal."
+effects = [
+  { action = "list", effect = "read", reversibility = "read" },
+]
+
+[[command.param]]
+name = "repo"
+type = "path"
+position = 1
+required = true
+summary = "Repository or path inside it."
+
+[[command.param]]
+name = "action"
+type = "enum(list|resolve)"
+required = true
+values = ["list", "resolve"]
+summary = "List the conflicts with their hunks, or resolve one file."
+
+[[command.param]]
+name = "path"
+type = "path"
+summary = "Conflicted file; required to resolve, limits the list to one file."
+
+[[command.param]]
+name = "take"
+type = "enum(ours|theirs|both|base)"
+values = ["ours", "theirs", "both", "base"]
+summary = "Side to keep in every hunk of the file, or in the whole file when it has no markers."
+
+[[command.param]]
+name = "hunks"
+type = "map<enum(ours|theirs|both|base)>"
+values = ["ours", "theirs", "both", "base"]
+summary = "Side to keep per hunk, by hunk number, such as {\"1\": \"ours\", \"2\": \"theirs\"}; overrides take."
+
+[[command.param]]
+name = "hunk"
+type = "int"
+summary = "With content: number of the hunk to replace."
+
+[[command.param]]
+name = "content"
+type = "text"
+summary = "Text that replaces the hunk named by hunk."
 
 [[command]]
 name = "git.stash"

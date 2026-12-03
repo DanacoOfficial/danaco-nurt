@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents read. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # read
@@ -59,6 +59,19 @@ Lines count from 1 and end at a line feed; a carriage return before the line
 feed belongs to the line ending. `search` counts lines the same way. The text
 of the record keeps the original line endings.
 
+`line_numbers: true` prefixes every line of `text` with its number in the
+file, also for the lines of `lines`, `last`, `around`, `symbol` and `section`,
+and so the numbers can be given to `lines`, `insert` and `edit`. It is `false`
+by default because the prefix changes `text`, which `replace` and the other
+changing commands match against the file.
+
+The text report of `read` shows the lines of a text with a gutter of their
+numbers, without changing the `text` of the record: the numbers start at the
+first line of `range`, and at 1 for a whole file; the lines of `ranges` keep
+the numbers of their ranges. The outline, the symbols, the header and the cells
+of a notebook are shown without the gutter, and so is a text that carries its
+numbers already because of `line_numbers: true`.
+
 A call takes at most one selector:
 
 | Selector | Result |
@@ -71,6 +84,20 @@ A call takes at most one selector:
 | `symbol` | the definition of a code symbol; a qualified name such as `Server.start` narrows the container |
 | `key` | `item` records of the values at a key path of a structured document, expanded to `depth` levels |
 | `cell` | one cell of a notebook, by index from 0 or by identifier |
+
+A selector that the call names returns its result whole. The text of a `read`
+with `lines`, `around`, `symbol`, `section`, `cell` or `last` is not shortened
+to the part of `output.first_chars` characters (100000 by default), and
+neither is the text of a `read` with `max_chars` or `save_to`. A read of a
+file without a selector is given whole as well, up to a part and half of it
+(150000 characters): a normal file, a README or a source file, is one
+response. Only a larger text is given in parts of `output.first_chars`
+characters, and `next` returns the rest. `max_chars: 0` given in the call
+means no limit: the whole text, never in parts, whatever its size. A `limit`
+given in the call is the largest number of lines of the text below the header
+line; the lines beyond it are kept for `next`, in parts of
+`output.first_chars` characters. A line of a selected result is cut only by
+`max_line`. For the limits of the text of a response, see `next`.
 
 The record has `range` for one span of lines and `ranges` for none or
 several. `total_lines` is the number of lines of the file and `lines` the
@@ -344,12 +371,12 @@ read "/srv/site/logo.png" view: header
 image: {mime: image/png, width: 64, height: 32}
 ```
 
-A response that leaves lines out ends with the hint "more: next" and carries the field
+A response that leaves lines out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-shown 50  more: next
+OK read · shown 50 · more: next
 ```
 
 ## Errors

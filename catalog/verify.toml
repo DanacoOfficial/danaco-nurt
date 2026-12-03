@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/verify.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -381,6 +381,81 @@ name = "changed_only"
 type = "bool"
 default = "false"
 summary = "Only languages of files changed in the repository."
+
+[[command]]
+name = "project.check"
+category = "run"
+reversibility = "reversible_if_preserved"
+effect = "process"
+implementation = "user_program"
+input = ["none"]
+output = ["check_run", "check_step", "job"]
+summary = "Format, build, lint and test a project in one procedure and return one verdict."
+reversibility_note = "Files changed by the formatters and by the programs of the steps are reversible when their previous content was preserved; effects outside the file system are irreversible."
+
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+default_from = "base"
+summary = "Project directory."
+
+[[command.param]]
+name = "steps"
+type = "list<enum(format|build|lint|test)>"
+values = ["format", "build", "lint", "test"]
+summary = "Steps to run, always in the order format, build, lint, test; all steps of the project when omitted."
+
+[[command.param]]
+name = "changed_only"
+type = "bool"
+default = "false"
+summary = "Format and lint only the files changed in the repository."
+
+[[command.param]]
+name = "stop_on"
+type = "enum(first_failure|never)"
+default = "first_failure"
+values = ["first_failure", "never"]
+summary = "first_failure skips the steps after a failed step; never runs every step."
+
+[[command.param]]
+name = "since"
+type = "enum(none|last)"
+default = "last"
+values = ["none", "last"]
+summary = "last compares the diagnostics with the previous check of the directory and reports the new and the fixed ones."
+
+[[command.param]]
+name = "commands"
+type = "map<list<text>>"
+summary = "Command of a step that replaces the step of the project, by step name; the only plan of a directory without a recognised project."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "30m"
+summary = "Time limit of each step."
+
+[[command.param]]
+name = "wait"
+type = "duration | enum(forever)"
+default = "120s"
+values = ["forever"]
+waits = true
+summary = "Time to wait before the rest of the check continues as one job; forever waits until every step ends."
+
+[[command.param]]
+name = "failures"
+type = "int"
+default = "10"
+summary = "Maximum number of diagnostics of the failed step listed in the verdict."
+
+[[command.param]]
+name = "message_lines"
+type = "int"
+default = "5"
+summary = "Maximum number of message lines per failed test."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

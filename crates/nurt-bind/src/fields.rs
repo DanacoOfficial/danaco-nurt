@@ -6,7 +6,7 @@
 // Responsibility:   Fields of the typed record kinds, with their types.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fields of the typed record kinds, with their types.
@@ -53,9 +53,24 @@ fn flow_kinds(flow: &Flow) -> Option<Vec<KindFields>> {
         .collect()
 }
 
+/// Whether a kind of the flow has fields named by the data, such as the
+/// cells of a `row`; its field names are checked when the stage runs.
+fn has_open_fields(flow: &Flow) -> bool {
+    let Flow::Records(kinds) = flow else {
+        return false;
+    };
+    kinds
+        .iter()
+        .any(|kind| matches!(kind, IoSpec::Record(name) if name == "row"))
+}
+
 /// Returns the fields of the records of a flow: the union of the fields of
-/// its kinds, or `None` when one of the kinds has no known fields.
+/// its kinds, or `None` when one of the kinds has no known fields or has
+/// fields named by the data (`row`).
 pub(crate) fn flow_fields(flow: &Flow) -> Option<Vec<&'static str>> {
+    if has_open_fields(flow) {
+        return None;
+    }
     let mut fields: Vec<&'static str> = Vec::new();
     for &(name, _) in flow_kinds(flow)?.into_iter().flatten() {
         if !fields.contains(&name) {
@@ -153,6 +168,13 @@ mod tests {
                 _ => assert_eq!(joined.get(name), Some(ty), "{name}"),
             }
         }
+    }
+
+    #[test]
+    fn has_no_checked_fields_for_rows_whose_cells_are_named_by_the_data() {
+        assert!(flow_fields(&records(&["row"])).is_none());
+        assert!(flow_fields(&records(&["line", "row"])).is_none());
+        assert!(flow_fields(&records(&["line"])).is_some());
     }
 
     #[test]

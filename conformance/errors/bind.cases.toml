@@ -52,8 +52,8 @@ fs_after = "unchanged"
 id = "errors/bind/missing-parameter"
 kind = "error"
 code = "E_MISSING_PARAM"
-summary = "A write without its required mode is a missing parameter and writes nothing."
-program = 'write "a.txt" "x"'
+summary = "A create without its required type is a missing parameter and creates nothing."
+program = 'create "new-entry"'
 expect = { report = { status = "failed", error = { code = "E_MISSING_PARAM" } } }
 fs_after = "unchanged"
 

@@ -6,7 +6,7 @@
 // Responsibility:   `list`: the entries of a directory, and the listing shared with `find`.
 // Dependencies:     globset, nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `list`: the entries of a directory, and the listing shared with `find`.
@@ -48,7 +48,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::file_types::TypeFilter;
 use crate::common::entry::{add_special_node, entry_record, link_type};
 use crate::common::params::{WalkFilters, walk_filters};
-use crate::common::path::{path_arg, path_field};
+use crate::common::path::{path_arg, path_field, path_list_arg};
 use crate::fuzzy::FuzzyQuery;
 use crate::registry;
 use crate::walk::{self, KindFilter, WalkItem, WalkOptions, WalkSummary, Walker};
@@ -197,6 +197,8 @@ impl ListParams {
                 globs: None,
                 names: None,
                 fuzzy: None,
+                skip_directory_root: false,
+                skip_vcs_contents: false,
             },
             sort: self.sort,
         }
@@ -294,10 +296,35 @@ pub(crate) struct Selection {
     pub(crate) names: Option<TypeFilter>,
     /// Query of `fuzzy`.
     pub(crate) fuzzy: Option<FuzzyQuery>,
+    /// The root of the walk is not a record when it is a directory.
+    pub(crate) skip_directory_root: bool,
+    /// An entry below a version control directory is not a record; the
+    /// directory itself is.
+    pub(crate) skip_vcs_contents: bool,
+}
+
+/// Whether `relative` lies below a version control directory: a directory of
+/// [`walk::VCS_DIRS`] is one of its parents.
+fn inside_vcs(relative: &Path) -> bool {
+    let mut parents = relative.components();
+    parents.next_back();
+    parents.any(|part| {
+        matches!(part, Component::Normal(name)
+            if name.to_str().is_some_and(|name| walk::VCS_DIRS.contains(&name)))
+    })
 }
 
 impl Selection {
     fn walked(&self, entry: &walk::Entry) -> bool {
+        if self.skip_directory_root
+            && entry.depth == 0
+            && entry.effective_kind() == FileKind::Directory
+        {
+            return false;
+        }
+        if self.skip_vcs_contents && inside_vcs(&entry.relative) {
+            return false;
+        }
         let target = if entry.depth == 0 {
             Path::new(&entry.name)
         } else {
@@ -974,11 +1001,39 @@ pub(crate) fn root_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<AbsPath> {
     })
 }
 
-/// Static facts of a listing: the path it reads.
+/// The directories of `path` for a command that takes one directory or a
+/// list of them, resolved as by [`resolve`](crate::common::path::resolve), in
+/// the order given and without a directory that is already in the list.
+///
+/// # Errors
+///
+/// Fails with `E_MISSING_PARAM` without a value and as [`path_list_arg`].
+pub(crate) fn root_list_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<AbsPath>> {
+    let mut roots: Vec<AbsPath> = Vec::new();
+    for root in path_list_arg(args, PATH, ctx)? {
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+    }
+    if roots.is_empty() {
+        return Err(Error::new(
+            ErrorCode::MissingParam,
+            format!("`{}` needs a directory for `{PATH}`", args.command()),
+        ));
+    }
+    Ok(roots)
+}
+
+/// Static facts of a listing: the paths it reads.
 pub(crate) fn static_info(args: &BoundArgs) -> StaticInfo {
+    let item = |value: &Value| match value {
+        Value::Path(text) | Value::Text(text) => Some(text.clone()),
+        _ => None,
+    };
     let paths = match args.value(PATH) {
-        Some(Value::Path(text) | Value::Text(text)) => vec![text.clone()],
-        _ => Vec::new(),
+        Some(Value::List(items)) => items.iter().filter_map(item).collect(),
+        Some(value) => item(value).into_iter().collect(),
+        None => Vec::new(),
     };
     StaticInfo {
         paths,

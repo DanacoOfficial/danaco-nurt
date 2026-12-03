@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording journal that can undo each action.
 // Dependencies:     bstr, gix, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.rebase` actions against repositories in temporary
@@ -27,6 +27,8 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, StageData, StageImpl, StageInpu
 use nurt_contracts::value::{Record, Value};
 use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
+use nurt_git::repo::GitRepo;
+use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
 
 use super::*;
 
@@ -56,20 +58,24 @@ struct Repo {
     repo: gix::Repository,
     journal: RecordingJournal,
     files: BTreeMap<String, String>,
+    /// The files of the base commit.
+    base: &'static [(&'static str, &'static str)],
 }
 
 impl Repo {
-    fn new() -> Self {
+    /// Repository whose base commit holds the files `base`.
+    fn over(base: &'static [(&'static str, &'static str)]) -> Self {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = nurt_git::testutil::init_isolated(dir.path()).expect("repository");
         Self {
             dir,
             repo,
             journal: RecordingJournal::new(),
-            files: BASE
+            files: base
                 .iter()
                 .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
                 .collect(),
+            base,
         }
     }
 
@@ -77,7 +83,16 @@ impl Repo {
     /// over `base`, and whose `topic` has one commit per entry of `topic`;
     /// `topic` is checked out.
     fn diverged(main: Changes<'_>, topic: &[(&str, Changes<'_>)]) -> Self {
-        let mut repo = Self::new();
+        Self::diverged_over(BASE, main, topic)
+    }
+
+    /// Like [`Repo::diverged`], with the base commit holding the files `base`.
+    fn diverged_over(
+        base: &'static [(&'static str, &'static str)],
+        main: Changes<'_>,
+        topic: &[(&str, Changes<'_>)],
+    ) -> Self {
+        let mut repo = Self::over(base);
         let base = repo.commit(None, &[], "base");
         let main_tip = if main.is_empty() {
             base
@@ -97,7 +112,8 @@ impl Repo {
     }
 
     fn reset_files(&mut self) {
-        self.files = BASE
+        self.files = self
+            .base
             .iter()
             .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
             .collect();
@@ -584,6 +600,75 @@ fn continue_commits_the_resolution_and_finishes() {
     );
     repo.journal.undo_last();
     assert_eq!(repo.state(), before);
+}
+
+/// The base of [`two_hunks`]: the file `f.txt` has nine lines.
+const NINE_LINES: &[(&str, &str)] = &[("a.txt", "a\n"), ("f.txt", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")];
+
+/// A rebase of `topic` onto `main` that stops with two conflicting hunks in
+/// `f.txt`, the first and the last line, separated by seven unchanged lines:
+/// changes closer to each other make one hunk.
+fn two_hunks() -> Repo {
+    Repo::diverged_over(
+        NINE_LINES,
+        &[("f.txt", "m1\n2\n3\n4\n5\n6\n7\n8\nm9\n")],
+        &[("t1", &[("f.txt", "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n")])],
+    )
+}
+
+/// Settles `f.txt` of the stopped rebase through `git.resolve`, in one
+/// journal operation.
+fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
+    let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
+    let request = ResolveRequest {
+        path: "f.txt".into(),
+        take,
+        choices: choices
+            .iter()
+            .map(|(number, side)| (*number, Choice::Side(*side)))
+            .collect(),
+    };
+    let plan = resolve::plan(&git, &request).expect("plan");
+    let mut tx = repo.journal.begin();
+    plan.apply(&git, &mut tx).expect("apply");
+    Box::new(tx).commit().expect("commit");
+}
+
+#[test]
+fn resolved_hunks_of_a_stopped_rebase_are_committed_by_continue() {
+    let repo = two_hunks();
+    repo.run(&repo.start("main")).expect("stop");
+    let marked = repo.read("f.txt");
+    assert_eq!(marked.matches("<<<<<<< HEAD\n").count(), 2);
+    assert!(marked.contains("<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> "));
+    resolve_f(&repo, None, &[(1, Side::Ours), (2, Side::Theirs)]);
+    assert_eq!(repo.read("f.txt"), "m1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
+    let result = repo
+        .run(&repo.request(RebaseAction::Continue))
+        .expect("continue");
+    assert_eq!(result.summary.state, GitEffectState::Completed);
+    let tip = repo.reference("refs/heads/topic");
+    let subjects: Vec<String> = repo.history(tip).into_iter().map(|(s, _)| s).collect();
+    assert_eq!(subjects, vec!["t1", "m1", "base"]);
+    assert_eq!(repo.read("f.txt"), "m1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
+    assert!(!repo.has_git("rebase-merge"));
+}
+
+#[test]
+fn undo_of_a_resolution_restores_the_markers_of_a_stopped_rebase() {
+    let repo = two_hunks();
+    repo.run(&repo.start("main")).expect("stop");
+    let before = repo.state();
+    let marked = repo.read("f.txt");
+    resolve_f(&repo, Some(Side::Theirs), &[]);
+    assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
+    repo.journal.undo_last();
+    assert_eq!(repo.state(), before);
+    assert_eq!(repo.read("f.txt"), marked);
+    assert_eq!(
+        repo.stages("f.txt"),
+        vec![Stage::Base, Stage::Ours, Stage::Theirs]
+    );
 }
 
 #[test]

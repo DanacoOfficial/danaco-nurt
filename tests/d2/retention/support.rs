@@ -6,7 +6,7 @@
 // Responsibility:   Settings and operations shared by the retention scenarios, and the checks that end every scenario.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Settings and operations shared by the retention scenarios, and the checks
@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use nurt_contracts::config::{AgeLimit, Oversize, SizeLimit, StepLimit};
+use nurt_contracts::config::{AgeLimit, DurationSetting, Oversize, SizeLimit, StepLimit};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{
     Expect, Mutation, MutationTx, OpHandle, OpId, OpState, SweepReport, TargetAction, TargetIndex,
@@ -35,13 +35,25 @@ pub(crate) const MINUTE: Duration = Duration::from_secs(60);
 pub(crate) const SECOND: Duration = Duration::from_secs(1);
 
 /// Options of the scenarios: 30 steps, 30 minutes, 20 GiB, oversized
-/// operations skipped, a 500 GB volume and a running space service.
+/// operations skipped, a 500 GB volume and a running space service. Sessions
+/// end at once (`journal.session_idle = 0s`), so that the step and age limits
+/// apply to every entry; the scenarios of the exemption of a session that has
+/// not ended use [`session_options`].
 pub(crate) fn options() -> FixtureOptions {
     let mut options = FixtureOptions::default();
+    options.journal.session_idle = DurationSetting::from_secs(0);
     options.journal.max_ops = StepLimit::Limited(STEPS);
     options.journal.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
     options.journal.max_size = "20gib".parse::<SizeLimit>().expect("size limit is valid");
     options.journal.oversize = Oversize::Skip;
+    options
+}
+
+/// Options of the scenarios with sessions that end after `idle` without an
+/// operation.
+pub(crate) fn session_options(idle: Duration) -> FixtureOptions {
+    let mut options = options();
+    options.journal.session_idle = DurationSetting::from_secs(idle.as_secs());
     options
 }
 

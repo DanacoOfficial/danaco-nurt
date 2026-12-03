@@ -6,7 +6,7 @@
 // Responsibility:   Request envelope `nurt-request/1` and its options.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request envelope `nurt-request/1` and its options.
@@ -229,6 +229,13 @@ impl Request {
         self.option("preview", preview)
     }
 
+    /// Approve a change that reaches the approval thresholds
+    /// (`scope.approve_targets`, `scope.approve_bytes`).
+    #[must_use]
+    pub fn approve(self, approve: bool) -> Self {
+        self.option("approve", approve)
+    }
+
     /// Absolute directory against which relative paths are resolved.
     #[must_use]
     pub fn base(self, base: impl Into<String>) -> Self {
@@ -284,6 +291,13 @@ impl Request {
     #[must_use]
     pub fn max_chars(self, max_chars: u64) -> Self {
         self.option("max_chars", max_chars)
+    }
+
+    /// Largest number of characters of the rendered text of the response;
+    /// `0` means no limit. A longer text is cut at the end of a line.
+    #[must_use]
+    pub fn budget_chars(self, budget_chars: u64) -> Self {
+        self.option("budget_chars", budget_chars)
     }
 
     /// Absolute path of a file that receives the full result.
@@ -377,6 +391,7 @@ mod tests {
         let request = Request::program("find \"/srv/app\"")
             .variant(Variant::B)
             .preview(true)
+            .approve(true)
             .base("/srv/app")
             .limit(10)
             .fields(["path", "size"])
@@ -385,6 +400,7 @@ mod tests {
             .diff(DiffMode::Stat)
             .diff_context(5)
             .max_chars(400)
+            .budget_chars(1200)
             .save_to("/home/user/out.txt")
             .timeout(Duration::from_millis(1500))
             .session("s-1")
@@ -398,6 +414,7 @@ mod tests {
                 "variant": "b",
                 "options": {
                     "preview": true,
+                    "approve": true,
                     "base": "/srv/app",
                     "limit": 10,
                     "fields": ["path", "size"],
@@ -406,6 +423,7 @@ mod tests {
                     "diff": "stat",
                     "diff_context": 5,
                     "max_chars": 400,
+                    "budget_chars": 1200,
                     "save_to": "/home/user/out.txt",
                     "timeout": "1500ms",
                     "session": "s-1",

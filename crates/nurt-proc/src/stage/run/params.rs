@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of `run`: bound arguments with the configured defaults.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of `run`: bound arguments with the configured defaults.
@@ -28,9 +28,12 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, CheckCtx, ExecCtx, ExternalProg
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
-    OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
+    DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
 };
+use crate::jobs::START_CONFIRMATION;
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
+
+use super::retry::{self, Policy};
 
 /// Settings of one `run` stage.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +55,10 @@ pub(super) struct Settings {
     pub(super) batch: Option<usize>,
     pub(super) parallel: usize,
     pub(super) bail: bool,
+    /// Policy of repeating a run after a transient failure.
+    pub(super) retry: Policy,
+    /// Shell that runs the text of `command`.
+    pub(super) shell: Shell,
 }
 
 impl Settings {
@@ -65,9 +72,10 @@ impl Settings {
 ///
 /// # Errors
 ///
-/// Fails with `E_MISSING_PARAM` without `cwd` and `base`, `E_PATH_RELATIVE`
-/// for a relative `cwd` without `base`, `E_TYPE` and `E_INVALID_VALUE` for
-/// values the stage cannot use, and `E_NOT_FOUND` for a missing `stdin` file.
+/// Fails with `E_MISSING_PARAM` when neither `cwd` nor `base` is given and
+/// the process has no usable current directory, `E_PATH_RELATIVE` for a
+/// relative `cwd` without `base`, `E_TYPE` and `E_INVALID_VALUE` for values
+/// the stage cannot use, and `E_NOT_FOUND` for a missing `stdin` file.
 pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
     let config = ctx.config();
     let platform = Platform::of(ctx.host().info().os);
@@ -75,7 +83,7 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
     let timeout = duration_or(args, ctx, "timeout", config.run.timeout.as_std())?;
     let idle = duration_or(args, ctx, "idle_timeout", config.run.idle_timeout.as_std())?;
     let limits = ProcessLimits {
-        timeout: Some(timeout),
+        timeout: non_zero(timeout),
         idle_timeout: non_zero(idle),
         kill_grace: config.run.kill_grace.as_std(),
         max_cpu: optional_duration(args, ctx, "max_cpu")?,
@@ -123,7 +131,73 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         parallel: count(args, ctx, "parallel")?
             .unwrap_or_else(|| usize::try_from(config.run.parallel.max(1)).unwrap_or(1)),
         bail: flag(args, ctx, "bail")?.unwrap_or(false),
+        retry: retry_policy(args, ctx)?,
+        shell: shell(args, ctx)?,
         cwd,
+    })
+}
+
+/// Policy of the parameters `retry`, `retry_on`, `retry_codes` and
+/// `retry_delay`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type and `E_INVALID_VALUE` for
+/// `retry` outside 0 to 3, an unknown `retry_on`, `retry_on: codes` without
+/// `retry_codes`, `retry_codes` with `retry_on: transient`, and a negative
+/// `retry_delay`.
+fn retry_policy(args: &BoundArgs, ctx: &ExecCtx) -> Result<Policy> {
+    let retries = match given(args, ctx, "retry")? {
+        None | Some(Value::Null) => 0,
+        Some(Value::Int(number)) => u32::try_from(number)
+            .ok()
+            .filter(|retries| *retries <= retry::MAX_RETRIES)
+            .ok_or_else(|| invalid("retry", "must be from 0 to 3"))?,
+        Some(other) => return Err(type_error("retry", "int", &other)),
+    };
+    let on = match text(args, ctx, "retry_on")?.as_deref() {
+        None | Some("transient") => retry::On::Transient,
+        Some("codes") => retry::On::Codes,
+        Some(other) => {
+            return Err(invalid(
+                "retry_on",
+                &format!("does not accept `{other}`; use transient or codes"),
+            ));
+        }
+    };
+    let codes = match given(args, ctx, "retry_codes")? {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::List(items)) => items
+            .iter()
+            .map(|item| match item {
+                Value::Int(code) => Ok(*code),
+                other => Err(type_error("retry_codes", "list<int>", other)),
+            })
+            .collect::<Result<Vec<_>>>()?,
+        Some(other) => return Err(type_error("retry_codes", "list<int>", &other)),
+    };
+    match (on, codes.is_empty()) {
+        (retry::On::Codes, true) => {
+            return Err(invalid(
+                "retry_codes",
+                "needs at least one exit code with `retry_on: codes`",
+            ));
+        }
+        (retry::On::Transient, false) => {
+            return Err(invalid(
+                "retry_codes",
+                "is used only with `retry_on: codes`; add it or remove `retry_codes`",
+            ));
+        }
+        _ => {}
+    }
+    let delay =
+        duration_or(args, ctx, "retry_delay", retry::DEFAULT_DELAY)?.min(retry::DELAY_LIMIT);
+    Ok(Policy {
+        retries,
+        on,
+        codes,
+        delay,
     })
 }
 
@@ -150,10 +224,17 @@ pub(super) fn static_info(args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<Static
         ));
     }
     let mut info = StaticInfo {
-        waits: waits(args, config),
+        waits: waits(args, config)
+            || matches!(args.value("retry"), Some(Value::Int(retries)) if *retries > 0),
         ..StaticInfo::default()
     };
-    if let Some(command) = constant_command(args)
+    // With a shell the command is a line of the shell, not a program.
+    let with_shell = matches!(
+        args.value("shell"),
+        Some(Value::Enum(word) | Value::Text(word)) if word != "none"
+    );
+    if !with_shell
+        && let Some(command) = constant_command(args)
         && let Some(program) = command.first()
     {
         info.programs.push(ExternalProgram {
@@ -249,6 +330,20 @@ pub(super) fn command(
             ErrorCode::MissingParam,
             "`run` needs a command; give the program and its arguments as a list",
         )),
+    }
+}
+
+/// Command of a run with a shell: one text, or a list with one text, the
+/// line of the shell.
+///
+/// # Errors
+///
+/// Fails with `E_MISSING_PARAM` without a command and `E_TYPE` for another
+/// type.
+pub(super) fn shell_line(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<String>> {
+    match args.eval("command", None, ctx)? {
+        Some(Value::Text(line)) => Ok(vec![line]),
+        _ => command(args, None, ctx),
     }
 }
 
@@ -405,7 +500,7 @@ fn optional_duration(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Opti
 
 fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Duration>> {
     if flag(args, ctx, "background")? == Some(true) {
-        return Ok(Some(Duration::ZERO));
+        return Ok(Some(START_CONFIRMATION));
     }
     match given(args, ctx, "wait")? {
         Some(Value::Enum(word) | Value::Text(word)) if word == "forever" => Ok(None),
@@ -438,14 +533,26 @@ fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Result<PathBuf>
 fn working_directory(args: &BoundArgs, ctx: &ExecCtx) -> Result<PathBuf> {
     let base = ctx.options().base.as_deref().map(PathBuf::from);
     match args.eval("cwd", None, ctx)? {
-        Some(Value::Null) | None => base.ok_or_else(|| {
-            Error::new(
-                ErrorCode::MissingParam,
-                "`run` needs a working directory; give `cwd` or the call parameter `base`",
-            )
-        }),
+        Some(Value::Null) | None => match base {
+            Some(base) => Ok(base),
+            None => process_directory(),
+        },
         Some(value) => path_value("cwd", &value, base.as_deref()),
     }
+}
+
+/// Current directory of the process, the working directory of a `run` that
+/// has neither `cwd` nor `base`.
+fn process_directory() -> Result<PathBuf> {
+    std::env::current_dir()
+        .ok()
+        .filter(|dir| dir.is_absolute())
+        .ok_or_else(|| {
+            Error::new(
+                ErrorCode::MissingParam,
+                "`run` has no working directory: the process has no current directory; give `cwd` or the call parameter `base`",
+            )
+        })
 }
 
 fn environment(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<EnvVar>> {
@@ -563,12 +670,104 @@ fn output_view(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Outpu
         tail: Some(lines(args, ctx, "tail", config.output.tail)?),
         filter: optional_regex(args, ctx, "filter")?,
         context,
-        dedupe: flag(args, ctx, "dedupe")?.unwrap_or(true),
+        dedupe: dedupe_mode(args, ctx)?,
         quiet_on_success: flag(args, ctx, "quiet_on_success")?.unwrap_or(false),
         summary,
         progress: optional_regex(args, ctx, "progress")?,
         encoding: text(args, ctx, "output_encoding")?.filter(|encoding| encoding != "auto"),
     })
+}
+
+/// Parameter `dedupe`: `off`, `identical` (default) or `numbers`; the
+/// booleans `false` and `true` stand for `off` and `identical`.
+fn dedupe_mode(args: &BoundArgs, ctx: &ExecCtx) -> Result<DedupeMode> {
+    match args.eval("dedupe", None, ctx)? {
+        None | Some(Value::Null) => Ok(DedupeMode::Identical),
+        Some(Value::Bool(flag)) => Ok(DedupeMode::from_flag(flag)),
+        Some(Value::Enum(word) | Value::Text(word)) => {
+            DedupeMode::from_word(&word).ok_or_else(|| {
+                invalid(
+                    "dedupe",
+                    &format!("does not accept `{word}`; use off, identical or numbers"),
+                )
+            })
+        }
+        Some(other) => Err(type_error("dedupe", "bool or text", &other)),
+    }
+}
+
+/// Shell that runs the text of `command` when `shell` is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Shell {
+    /// No shell: `command` is the program and its arguments.
+    #[default]
+    None,
+    /// POSIX shell `sh`.
+    Sh,
+    /// `bash`.
+    Bash,
+    /// PowerShell: `pwsh`, or `powershell` where `pwsh` is not installed.
+    Powershell,
+    /// Windows command interpreter `cmd`.
+    Cmd,
+}
+
+impl Shell {
+    /// Every shell, in the order the fix of a missing shell lists them.
+    pub(super) const ALL: [Self; 4] = [Self::Sh, Self::Bash, Self::Powershell, Self::Cmd];
+
+    /// Name of the value of `shell`.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Sh => "sh",
+            Self::Bash => "bash",
+            Self::Powershell => "powershell",
+            Self::Cmd => "cmd",
+        }
+    }
+
+    /// Programs that provide the shell, the first that exists is used.
+    pub(super) fn programs(self) -> &'static [&'static str] {
+        match self {
+            Self::None => &[],
+            Self::Sh => &["sh"],
+            Self::Bash => &["bash"],
+            Self::Powershell => &["pwsh", "powershell"],
+            Self::Cmd => &["cmd"],
+        }
+    }
+
+    /// Command line that runs `line` with `program`.
+    pub(super) fn argv(self, program: &str, line: &str) -> Vec<String> {
+        let mut argv = vec![program.to_owned()];
+        match self {
+            Self::None | Self::Sh | Self::Bash => argv.push("-c".to_owned()),
+            Self::Powershell => argv.extend(
+                ["-NoProfile", "-NonInteractive", "-Command"]
+                    .iter()
+                    .map(|flag| (*flag).to_owned()),
+            ),
+            Self::Cmd => argv.push("/C".to_owned()),
+        }
+        argv.push(line.to_owned());
+        argv
+    }
+}
+
+/// The shell named by `shell`; `none` without the parameter.
+fn shell(args: &BoundArgs, ctx: &ExecCtx) -> Result<Shell> {
+    match text(args, ctx, "shell")?.as_deref() {
+        None | Some("none") => Ok(Shell::None),
+        Some("sh") => Ok(Shell::Sh),
+        Some("bash") => Ok(Shell::Bash),
+        Some("powershell") => Ok(Shell::Powershell),
+        Some("cmd") => Ok(Shell::Cmd),
+        Some(other) => Err(invalid(
+            "shell",
+            &format!("does not accept `{other}`; use none, sh, bash, powershell or cmd"),
+        )),
+    }
 }
 
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {

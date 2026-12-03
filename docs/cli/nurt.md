@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -34,7 +34,7 @@ The shell removes the quotes of its own before it starts the program, so a text 
 | `--version` | flag | | Print the version with the build data, the copyright and the license. |
 | `-h`, `--help` | flag | | Print the usage. As the first argument after the name of a subcommand it prints the usage of that subcommand and ends with exit code 0, without running it. |
 
-The options of a program (`--variant`, `--preview`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
+The options of a program (`--variant`, `--preview`, `--approve`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
 
 ## Output and colour
 
@@ -61,7 +61,7 @@ Runs a program given as arguments.
 Syntax:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -69,6 +69,7 @@ nurt exec [--variant a|b|c] [--preview] [--json | --format F] [--limit N]
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | configured variant | Notation of the program text. |
 | `--preview` | flag | off | Compute the effect without applying it. |
+| `--approve` | flag | off | Approve a change that reaches `scope.approve_targets` or `scope.approve_bytes` over the whole program; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it and confirms itself with `E_CONFIRM`. |
 | `--json` | flag | off | Same as `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format of the result. |
 | `--limit` | integer 1 to 5000 | 50 | Records per page. |
@@ -92,7 +93,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Runs a program file with the values of its parameters. The file is one program: several statements, `when`, loops, `steps` and functions are allowed; several pipelines that change are written with `steps`. A first line starting with `#!` is ignored.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -126,7 +127,7 @@ Runs a script file. Each pipeline of the file is its own operation. A first line
 Syntax:
 
 ```
-nurt script <file | -> [--preview] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 The file `-` is the standard input. The options are those of `exec`.
@@ -358,7 +359,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.3; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.5; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 
@@ -511,6 +512,21 @@ Example:
 ```
 nurt version
 ```
+
+## Hidden subcommand `job-host`
+
+`nurt job-host` is not listed in `--help` and is not meant to be typed. The
+command line starts it itself, from its own executable, when a run outlives
+its `wait` (`run.supervisor: auto`): the process serves as the detached
+supervisor of the jobs in the state directory of the caller, which it reads
+from the same environment and configuration as the caller. It starts in a
+session of its own (`setsid` on Unix, a detached process group without a
+window on Windows) with its standard streams closed, so the shell of the
+caller does not wait for it. It ends by itself after a minute without a job
+or a request, and returns at once when another supervisor serves the
+directory. With `run.supervisor: none` the command line starts no
+supervisor and waits for every run until it ends. `nurt serve` and `nurt mcp`
+supervise the runs with threads of their own process.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

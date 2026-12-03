@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal of Danaco Nurt.
 // Dependencies:     commands, retention, store
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal of Danaco Nurt.
@@ -35,9 +35,13 @@ pub mod manifest;
 pub(crate) mod overwrite;
 pub(crate) mod pin;
 pub(crate) mod recovery;
+pub mod rescue;
+#[cfg(test)]
+mod rescue_tests;
 pub(crate) mod retention;
 pub mod salvage;
 pub(crate) mod seq;
+pub(crate) mod session;
 pub mod store;
 /// Serves only the performance tests.
 #[cfg(feature = "testing")]
@@ -48,6 +52,7 @@ pub(crate) mod undo;
 pub mod volumes;
 
 pub use commands::register;
+pub use rescue::RescuedItem;
 pub use retention::resolve::ConfiguredLimits;
 pub use store::{Journal, JournalBuilder};
 

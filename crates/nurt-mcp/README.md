@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-mcp. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-mcp
@@ -58,6 +58,10 @@ The definition of `nurt` is the `mcp` format of `nurt schema tool`. A result has
 | `logging/setLevel` | log messages of the engine at or above the level are sent as `notifications/message`; default level `warning` |
 
 Calls run concurrently up to the limit `max_inflight` of the engine. A call beyond the limit is rejected with error `-32000`.
+
+## Notifications about jobs
+
+With the engine setting `mcp.notify_jobs = true` (default `false`) the server sends `job.started` and `job.finished` of a program that outlives the call that started it as `notifications/message` with the logger `nurt.job` and the level `notice`, also after the call has returned. The text is one line without the output of the program, for example `j3 failed · exit 101 · cargo 3 errors, 1 warnings`. A connection (one stdio stream or one HTTP session) receives only its own jobs; on HTTP the notifications use the stream opened by `GET /mcp`. A client that set a level above `notice` with `logging/setLevel` does not receive them. Whether a notification reaches the model depends on the MCP client. The format and the limits are described in `docs/integrators/remote-and-events.md`.
 
 ## Client configuration
 

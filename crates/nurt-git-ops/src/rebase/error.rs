@@ -6,7 +6,7 @@
 // Responsibility:   Construction of the errors reported by `git.rebase`.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of the errors reported by `git.rebase`.
@@ -111,6 +111,7 @@ pub(super) fn unmerged(repo: &str, paths: &[BString]) -> Error {
         error = error.with_sample(path.to_string());
     }
     error
+        .with_fix(format!("git.resolve {} action: list", quote(repo)))
         .with_fix(format!(
             "git.stage {} action: add paths: [{list}]",
             quote(repo)
@@ -206,7 +207,10 @@ mod tests {
         let error = unmerged("/r", &[BString::from("a"), BString::from("b c")]);
         assert_eq!(
             error.data().fix,
-            vec!["git.stage \"/r\" action: add paths: [\"a\", \"b c\"]".to_owned()]
+            vec![
+                "git.resolve \"/r\" action: list".to_owned(),
+                "git.stage \"/r\" action: add paths: [\"a\", \"b c\"]".to_owned()
+            ]
         );
         assert!(!error.data().effect_applied);
     }

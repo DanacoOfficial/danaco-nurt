@@ -6,7 +6,7 @@
 // Responsibility:   Journal directories of volumes: eligibility, anchor selection and the registry of the account.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal directories of volumes: eligibility, anchor selection and the
@@ -158,6 +158,25 @@ pub struct JournalDirectories {
     config: JournalConfig,
     registry: Registry,
     anchor_paths: Vec<AbsPath>,
+    availability: Option<Arc<dyn VolumeAvailability>>,
+}
+
+/// Which volumes the current session leaves alone.
+///
+/// A recorded volume can be unreachable (an unmounted share, a stalled NFS or
+/// SMB server) and the session then skips it. The journal never reads the
+/// journal directory of a skipped volume, so recovery and every listing of
+/// the journals of the account do not wait for it. Implemented by the probe
+/// of the space module; a closure over a path also implements it.
+pub trait VolumeAvailability: Send + Sync {
+    /// Whether `path` lies on a volume that the session skips.
+    fn unavailable(&self, path: &AbsPath) -> bool;
+}
+
+impl<F: Fn(&AbsPath) -> bool + Send + Sync> VolumeAvailability for F {
+    fn unavailable(&self, path: &AbsPath) -> bool {
+        self(path)
+    }
 }
 
 impl JournalDirectories {
@@ -176,20 +195,39 @@ impl JournalDirectories {
             config,
             registry,
             anchor_paths,
+            availability: None,
         }
+    }
+
+    /// Leaves the volumes that `availability` reports as unavailable out of
+    /// [`VolumeJournals::active`] and gives them no journal in
+    /// [`VolumeJournals::locate`]; the registry keeps their records.
+    #[must_use]
+    pub fn with_availability(mut self, availability: Arc<dyn VolumeAvailability>) -> Self {
+        self.availability = Some(availability);
+        self
+    }
+
+    fn skipped(&self, mount: &AbsPath) -> bool {
+        self.availability
+            .as_ref()
+            .is_some_and(|availability| availability.unavailable(mount))
     }
 }
 
-impl VolumeJournals for JournalDirectories {
-    /// Journal directory of `volume`. A file system error while locating it
-    /// leaves the volume without a journal ([`InactiveReason::NoAnchor`]), so
-    /// the operation proceeds without preservation.
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl JournalDirectories {
+    /// Journal directory of `volume`, searched at the mount point, along the
+    /// configured anchor paths and then along `near` and its ancestors.
+    fn locate_within(&self, volume: &VolumeInfo, near: Option<AbsPath>) -> JournalLocation {
+        if self.skipped(&volume.mount) {
+            return JournalLocation::Inactive(InactiveReason::NoAnchor);
+        }
         let within: Vec<AbsPath> = self
             .anchor_paths
             .iter()
-            .filter(|path| path.starts_with(&volume.mount))
             .cloned()
+            .chain(near)
+            .filter(|path| path.starts_with(&volume.mount))
             .collect();
         match place(
             self.fs.as_ref(),
@@ -203,9 +241,24 @@ impl VolumeJournals for JournalDirectories {
             Err(_) => JournalLocation::Inactive(InactiveReason::NoAnchor),
         }
     }
+}
+
+impl VolumeJournals for JournalDirectories {
+    /// Journal directory of `volume`. A file system error while locating it
+    /// leaves the volume without a journal ([`InactiveReason::NoAnchor`]), so
+    /// the operation proceeds without preservation.
+    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+        self.locate_within(volume, None)
+    }
+
+    /// Journal directory of `volume`; the anchor search continues along the
+    /// ancestors of `path` after the mount point and the configured paths.
+    fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> JournalLocation {
+        self.locate_within(volume, path.parent())
+    }
 
     /// Recorded journal directories that exist, in path order; an unreadable
-    /// registry yields none.
+    /// registry yields none. The directories of skipped volumes are not read.
     fn active(&self) -> Vec<AbsPath> {
         let fs = self.fs.as_ref();
         let mut dirs: Vec<AbsPath> = self
@@ -213,6 +266,7 @@ impl VolumeJournals for JournalDirectories {
             .load(fs)
             .unwrap_or_default()
             .into_iter()
+            .filter(|record| !self.skipped(&record.mount))
             .map(|record| record.journal)
             .filter(|dir| {
                 fs.metadata(dir, Follow::NoFollow)
@@ -575,6 +629,69 @@ mod tests {
             JournalLocation::Inactive(InactiveReason::NoAnchor)
         );
         assert!(journals.active().is_empty());
+    }
+
+    #[test]
+    fn a_volume_without_a_configured_anchor_gets_its_journal_near_the_target() {
+        let (fs, registry) = setup();
+        fs.add_volume("/", volume_info(4, "/", "ext4", VolumeKind::Fixed), SPACE);
+        fs.mkdir_p("/var/tmp/work");
+        fs.deny_write("/");
+        fs.deny_write("/var");
+        let fs = Arc::new(fs);
+        let journals = JournalDirectories::new(
+            fs.clone(),
+            JournalConfig::default(),
+            registry,
+            vec![abs("/home/user")],
+        );
+        let root = volume_info(4, "/", "ext4", VolumeKind::Fixed);
+        assert_eq!(
+            journals.locate(&root),
+            JournalLocation::Inactive(InactiveReason::NoAnchor)
+        );
+        let dir = abs(&format!("/var/tmp/{}", expected_name()));
+        assert_eq!(
+            journals.locate_near(&root, &abs("/var/tmp/work/file.txt")),
+            JournalLocation::Active(dir.clone())
+        );
+        assert_eq!(journals.locate(&root), JournalLocation::Active(dir));
+    }
+
+    #[test]
+    fn skipped_volumes_are_left_out_of_the_listing_and_get_no_journal() {
+        let (fs, registry) = setup();
+        let fs = Arc::new(fs);
+        let anchors = vec![abs("/home/user"), abs("/mnt/data/other")];
+        let plain = JournalDirectories::new(
+            fs.clone(),
+            JournalConfig::default(),
+            registry.clone(),
+            anchors.clone(),
+        );
+        let home = volume_info(1, "/home", "ext4", VolumeKind::Fixed);
+        let data = volume_info(2, "/mnt/data", "xfs", VolumeKind::Fixed);
+        plain.locate(&home);
+        plain.locate(&data);
+        let silent = abs("/mnt/data");
+        let gated = JournalDirectories::new(
+            fs.clone(),
+            JournalConfig::default(),
+            registry.clone(),
+            anchors,
+        )
+        .with_availability(Arc::new(move |mount: &nurt_contracts::fs::AbsPath| {
+            *mount == silent
+        }));
+        let home_dir = abs(&format!("/home/user/{}", expected_name()));
+        assert_eq!(plain.active().len(), 2);
+        assert_eq!(gated.active(), std::slice::from_ref(&home_dir));
+        assert_eq!(
+            gated.locate(&data),
+            JournalLocation::Inactive(InactiveReason::NoAnchor)
+        );
+        assert_eq!(gated.locate(&home), JournalLocation::Active(home_dir));
+        assert_eq!(registry.load(&*fs).unwrap().len(), 2);
     }
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Built-in help and documentation layers of Danaco Nurt.
 // Dependencies:     text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in help and documentation layers of Danaco Nurt.
@@ -23,6 +23,9 @@
 //!   that point a result at the help.
 //! - [`translate::localize`] puts the messages and notes of a report into
 //!   Polish.
+//! - [`catalog::Catalog::summary`] and [`summaries`] give the Polish
+//!   one-sentence descriptions of commands, command forms and groups that
+//!   `help` and the description layers show under `language: pl`.
 //! - [`consistency::check_program`] checks the names in a program text
 //!   against the catalog.
 
@@ -39,12 +42,13 @@ pub mod help;
 mod lookup;
 pub mod reference;
 pub mod signature;
+pub mod summaries;
 mod text;
 pub mod tokens;
 pub mod translate;
 pub mod variant;
 
-pub use text::{TAGLINE, first_line};
+pub use text::{ENGLISH_ONLY_NOTICE, TAGLINE, TAGLINE_PL, first_line, first_line_in};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

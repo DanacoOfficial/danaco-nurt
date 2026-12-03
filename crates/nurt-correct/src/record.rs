@@ -6,7 +6,7 @@
 // Responsibility:   Correction records as shown in the effect report.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction records as shown in the effect report.
@@ -36,7 +36,7 @@ pub const CORRECTION_ID_PREFIX: char = 'C';
 /// Family of correction rules, the first letter of a rule identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RuleFamily {
-    /// Lexical and naming rules (`L01`–`L24`).
+    /// Lexical and naming rules (`L01`–`L25`).
     Lexical,
     /// Type and unit rules (`T01`–`T09`).
     Type,

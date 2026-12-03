@@ -6,7 +6,7 @@
 // Responsibility:   Command and parameter specifications loaded from `catalog/*.toml`.
 // Dependencies:     schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command and parameter specifications loaded from `catalog/*.toml`.
@@ -1065,6 +1065,27 @@ pub struct ParamSpec {
     /// is masked in the journal, the report and the printed bound tree.
     #[serde(default, skip_serializing_if = "is_false")]
     pub secret: bool,
+    /// A default of this parameter decides the effect of a changing command,
+    /// so the text report names it (`defaulted mode=create`) when the call
+    /// does not give the parameter.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub report_default: bool,
+    /// The records of the command have another shape when this parameter has
+    /// the value named here. An error about a field that only that shape
+    /// has names the parameter and the value in its `fix`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<ParamShape>,
+}
+
+/// Shape of the records of a command for one value of a parameter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParamShape {
+    /// Value of the parameter, as written in a program (`false`).
+    pub value: String,
+    /// Kinds of the records the command returns with that value; a subset of
+    /// the output of the command.
+    pub output: Vec<IoSpec>,
 }
 
 impl ParamSpec {
@@ -1366,9 +1387,27 @@ impl StageSpec {
         {
             problems.push("exclusive_group is not an identifier".to_owned());
         }
+        self.check_shape(param, &mut problems);
         check_values(param, &mut problems);
         for problem in problems {
             issues.push(self.param_issue(&param.name, problem));
+        }
+    }
+
+    /// Checks the `shape` of a parameter: a value and kinds the command
+    /// produces.
+    fn check_shape(&self, param: &ParamSpec, problems: &mut Vec<String>) {
+        let Some(shape) = &param.shape else {
+            return;
+        };
+        if shape.value.trim().is_empty() {
+            problems.push("shape value is empty".to_owned());
+        }
+        if shape.output.is_empty() {
+            problems.push("shape output must list at least one kind".to_owned());
+        }
+        if shape.output.iter().any(|kind| !self.output.contains(kind)) {
+            problems.push("shape output names a kind the command does not produce".to_owned());
         }
     }
 

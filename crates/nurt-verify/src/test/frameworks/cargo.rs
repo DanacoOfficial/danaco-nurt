@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of cargo and the parsing of the output of its test harness.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cargo tests.
@@ -103,6 +103,17 @@ fn rerun_names(request: &PlanRequest<'_>) -> (Vec<String>, bool) {
         names.push(String::new());
     }
     (names, skipped)
+}
+
+/// Outcome of a test when `line` is a result line of the test harness; the
+/// line of a test that is still running is not one.
+pub(crate) fn line_status(line: &str) -> Option<TestStatus> {
+    let captures = RESULT_LINE.as_ref()?.captures(line)?;
+    Some(match &captures[2] {
+        "ok" => TestStatus::Passed,
+        "FAILED" => TestStatus::Failed,
+        _ => TestStatus::Skipped,
+    })
 }
 
 /// Reads the text output of the test harness.

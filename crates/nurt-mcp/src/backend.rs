@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the server and the engine.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the server and the engine.
@@ -37,6 +37,14 @@ pub trait Backend: Send + Sync + 'static {
     /// has no catalog revision.
     fn catalog_rev(&self) -> Option<String> {
         None
+    }
+
+    /// Whether the server announces the start and the end of the jobs of a
+    /// session to that session, also after the call that started the job has
+    /// ended (the setting `mcp.notify_jobs`); `false` unless the backend
+    /// says otherwise.
+    fn notify_jobs(&self) -> bool {
+        false
     }
 
     /// Runs a request and returns the response.

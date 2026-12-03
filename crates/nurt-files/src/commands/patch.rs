@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -291,7 +291,14 @@ impl Settings {
             .if_match
             .as_ref()
             .and_then(|tags| tags.expected(&original.path));
-        check_if_match(&original.path, &original.observed, expected)
+        match &original.file {
+            Some(file) => check_if_match(
+                &original.path,
+                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                expected,
+            ),
+            None => check_if_match(&original.path, &original.observed, expected),
+        }
     }
 }
 

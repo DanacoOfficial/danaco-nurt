@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces shared by the test and analysis commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces shared by the test and analysis commands.
@@ -24,16 +24,19 @@ pub(crate) enum EntryKind {
     TestRun,
     /// Analysis with its findings.
     Analysis,
+    /// Project check with its steps and the keys of its diagnostics.
+    Check,
 }
 
-/// Stored test run or analysis.
+/// Stored test run, analysis or project check.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct StoredEntry {
     /// Identifier.
     pub(crate) id: String,
-    /// Header record (`test_run` or `analysis`).
+    /// Header record (`test_run`, `analysis` or `check_run`).
     pub(crate) header: Record,
-    /// Item records (`test_result` or `finding`), in output order.
+    /// Item records (`test_result`, `finding`, or `check_step` followed by the
+    /// diagnostic keys), in output order.
     pub(crate) items: Vec<Record>,
 }
 

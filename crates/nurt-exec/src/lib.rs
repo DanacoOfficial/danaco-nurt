@@ -6,7 +6,7 @@
 // Responsibility:   Pipeline executor of Danaco Nurt.
 // Dependencies:     env, eval, events, executor, nurt_plan, outcome, parallel, runner
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipeline executor of Danaco Nurt.
@@ -26,8 +26,8 @@
 //! | Step | Stages | Failure |
 //! |---|---|---|
 //! | read (`2`), check (`3`) | sources, transformations, assertions | nothing changed |
-//! | plan (`4`) | effect stage computes its targets; a preview ends here | nothing changed |
-//! | apply (`5`) | effect stage changes the world through one journal transaction | the transaction is rolled back |
+//! | plan (`4`) | effect stage computes its targets; a preview ends here, and so does a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, summed over the program, and an effect that the rule of the zones holds back (`planned` with `E_APPROVAL_REQUIRED`, see [`ApprovalPolicy`] and [`ProjectRoots`]) | nothing changed |
+//! | apply (`5`) | the free space is checked, then the effect stage changes the world through one journal transaction | a write that does not fit is refused with `E_NO_SPACE` before the first change; otherwise the transaction is rolled back |
 //! | after (`5a`) | stages on the records of the effect | the effect stays |
 //! | verify (`6`) | `verify` runs its check pipeline | the operation is rolled back |
 //!
@@ -40,6 +40,7 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod approval;
 mod context;
 mod effect;
 mod env;
@@ -48,11 +49,16 @@ mod events;
 mod executor;
 mod flow;
 mod grouped;
+mod guard;
 mod outcome;
 mod parallel;
+mod preflight;
 mod runner;
+mod space;
 pub mod stages;
+mod zones;
 
+pub use approval::{APPROVAL_ENV, ApprovalPolicy};
 pub use env::ExecEnv;
 pub use eval::{ExprBinding, is_per_record};
 pub use events::SequencedEvents;
@@ -60,6 +66,7 @@ pub use executor::Executor;
 pub use outcome::{ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming};
 pub use parallel::{BATCH_PER_THREAD, ordered_filter_map};
 pub use runner::SubpipelineRunner;
+pub use zones::ProjectRoots;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

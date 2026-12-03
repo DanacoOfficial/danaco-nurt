@@ -6,7 +6,7 @@
 // Responsibility:   Package scripts and commands given by the user.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package scripts and commands given by the user.
@@ -85,6 +85,24 @@ pub(crate) fn parse(input: &ParseInput<'_>) -> Vec<TestResult> {
         .collect();
     unique_ids(&mut results);
     results
+}
+
+/// Outcome of a test when `line` is a point of the shallowest level of the
+/// Test Anything Protocol or a line marked `(pass)`, `(fail)`, `(skip)` or
+/// `(todo)`.
+pub(crate) fn line_status(line: &str) -> Option<TestStatus> {
+    let point = if line.starts_with(char::is_whitespace) {
+        None
+    } else {
+        tap_result(line)
+    };
+    point
+        .or_else(|| marked_result(line))
+        .map(|result| match result.status {
+            TestStatus::Passed => TestStatus::Passed,
+            TestStatus::Failed => TestStatus::Failed,
+            _ => TestStatus::Skipped,
+        })
 }
 
 fn tap_result(line: &str) -> Option<TestResult> {

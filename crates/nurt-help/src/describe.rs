@@ -6,7 +6,7 @@
 // Responsibility:   Generator of the description layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Generator of the description layers.
@@ -26,12 +26,13 @@ use nurt_contracts::spec::{CORE_GROUP, CatalogFile, ParamSpec, StageSpec};
 use crate::catalog::Catalog;
 use crate::lookup;
 use crate::signature::{self, named_params};
+use crate::summaries;
 use crate::text::{self, Block};
 use crate::tokens::{EstimateCounter, TokenCounter};
 use crate::variant::{self, Variant};
 
 /// Token budget of the English core layer.
-pub const CORE_TOKENS_EN: u32 = 2230;
+pub const CORE_TOKENS_EN: u32 = 2330;
 
 /// Token budget of the Polish core layer.
 pub const CORE_TOKENS_PL: u32 = 2640;
@@ -235,6 +236,8 @@ struct CoreModel<'a> {
     /// Programs of the blocks that hold programs, in the shown variant.
     converted: Vec<Vec<Option<String>>>,
     commands: &'a [StageSpec],
+    /// Summaries of `commands` in the language of the layer.
+    command_summaries: Vec<&'a str>,
     groups: Vec<(&'a str, &'a str)>,
     language: Language,
 }
@@ -256,7 +259,17 @@ impl<'a> CoreModel<'a> {
         let groups = catalog
             .groups()
             .filter(|file| file.group != CORE_GROUP)
-            .map(|file| (file.group.as_str(), file.summary.as_str()))
+            .map(|file| {
+                (
+                    file.group.as_str(),
+                    summaries::group(&file.group, &file.summary, language),
+                )
+            })
+            .collect();
+        let command_summaries = catalog
+            .core_commands()
+            .iter()
+            .map(|command| catalog.summary(command, language))
             .collect();
         let converted = blocks
             .iter()
@@ -279,6 +292,7 @@ impl<'a> CoreModel<'a> {
             blocks,
             converted,
             commands: catalog.core_commands(),
+            command_summaries,
             groups,
             language,
         })
@@ -402,6 +416,7 @@ impl<'a> CoreModel<'a> {
                 }
                 lines.push(command_line(
                     command,
+                    self.command_summaries[index],
                     selection.params[index],
                     selection.summaries[index],
                 ));
@@ -456,10 +471,12 @@ fn command_section(command: &StageSpec) -> usize {
     }
 }
 
-fn command_line(command: &StageSpec, named: usize, summary: bool) -> String {
+/// Line of a command: its signature with `named` named parameters and, when
+/// `with_summary` is set, the one-sentence description `summary`.
+fn command_line(command: &StageSpec, summary: &str, named: usize, with_summary: bool) -> String {
     let signature = signature::compact(command, named);
-    if summary {
-        format!("{signature} — {}", command.summary)
+    if with_summary {
+        format!("{signature} — {summary}")
     } else {
         signature
     }
@@ -481,7 +498,7 @@ fn core_text(
     let groups: Vec<GroupModel<'_>> = catalog
         .groups()
         .filter(|file| file.group != CORE_GROUP)
-        .map(|file| GroupModel::new(catalog, file, variant))
+        .map(|file| GroupModel::new(catalog, file, variant, language))
         .collect::<Result<_, _>>()?;
     let extension: usize = groups.iter().map(|group| group.plan.len()).sum();
     Ok(fit(
@@ -511,12 +528,21 @@ fn core_text(
 /// A group with the order in which its detail is added.
 struct GroupModel<'a> {
     file: &'a CatalogFile,
+    /// Summary of the group in the language of the layer.
+    summary: &'a str,
+    /// Summaries of the commands of the group in the language of the layer.
+    command_summaries: Vec<&'a str>,
     examples: Vec<String>,
     plan: Vec<GroupStep>,
 }
 
 impl<'a> GroupModel<'a> {
-    fn new(catalog: &Catalog, file: &'a CatalogFile, variant: Variant) -> Result<Self, Error> {
+    fn new(
+        catalog: &'a Catalog,
+        file: &'a CatalogFile,
+        variant: Variant,
+        language: Language,
+    ) -> Result<Self, Error> {
         let examples = group_examples(&file.group)
             .into_iter()
             .map(|program| variant::convert_program(catalog, program, variant))
@@ -524,6 +550,12 @@ impl<'a> GroupModel<'a> {
         let plan = group_plan(&file.commands, examples.len());
         Ok(Self {
             file,
+            summary: summaries::group(&file.group, &file.summary, language),
+            command_summaries: file
+                .commands
+                .iter()
+                .map(|command| catalog.summary(command, language))
+                .collect(),
             examples,
             plan,
         })
@@ -532,8 +564,8 @@ impl<'a> GroupModel<'a> {
     fn render(&self, language: Language, steps: usize) -> String {
         render_group(
             &self.file.group,
-            &self.file.summary,
-            &self.file.commands,
+            self.summary,
+            (&self.file.commands, &self.command_summaries),
             &self.examples,
             language,
             &self.plan[..steps],
@@ -726,10 +758,13 @@ fn group_plan(commands: &[StageSpec], examples: usize) -> Vec<GroupStep> {
     steps
 }
 
+/// Text of a group: its heading and summary, the note of the group, the lines
+/// of the commands (the commands with their summaries in the language) and the
+/// examples that `steps` select.
 fn render_group(
     name: &str,
     summary: &str,
-    commands: &[StageSpec],
+    (commands, texts): (&[StageSpec], &[&str]),
     examples: &[String],
     language: Language,
     steps: &[GroupStep],
@@ -745,7 +780,10 @@ fn render_group(
         }
     }
     shown_examples.sort_unstable();
-    let mut lines = vec![format!("GROUP {name}"), summary.to_owned()];
+    let mut lines = vec![
+        format!("{} {name}", pick(("GROUP", "GRUPA"), language)),
+        summary.to_owned(),
+    ];
     if let Some((_, en, pl)) = GROUP_NOTES.iter().find(|(group, _, _)| *group == name) {
         lines.push(
             match language {
@@ -756,7 +794,12 @@ fn render_group(
         );
     }
     for (index, command) in commands.iter().enumerate() {
-        lines.push(command_line(command, params[index], summaries[index]));
+        lines.push(command_line(
+            command,
+            texts[index],
+            params[index],
+            summaries[index],
+        ));
     }
     if !shown_examples.is_empty() {
         lines.push(pick(("Examples:", "Przykłady:"), language).to_owned());
@@ -777,7 +820,7 @@ fn group_text(
         let names: Vec<String> = catalog.groups().map(|file| file.group.clone()).collect();
         return Err(lookup::unknown("group", name, &names));
     };
-    let group = GroupModel::new(catalog, file, variant)?;
+    let group = GroupModel::new(catalog, file, variant, language)?;
     Ok(fit(
         counter,
         target_tokens(length, GROUP_TOKENS),

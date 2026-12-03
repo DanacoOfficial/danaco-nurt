@@ -6,7 +6,7 @@
 // Responsibility:   Invariants of syntax tree documents beyond the Rust types.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invariants of syntax tree documents beyond the Rust types.
@@ -585,7 +585,18 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
         }
         BoundStatement::Steps(construct) => {
             place.object(construct.span.as_ref())?;
-            bound_block(&place.member("body"), &construct.body)
+            bound_block(&place.member("body"), &construct.body)?;
+            match &construct.verify {
+                Some(verify) => {
+                    let at = place.member("verify");
+                    bound_stage(&at, verify)?;
+                    at.member("phase").ensure(
+                        verify.phase == Phase::Verify && verify.name == "verify",
+                        "the stage that ends a `steps` block is `verify` with the phase `verify`",
+                    )
+                }
+                None => Ok(()),
+            }
         }
         BoundStatement::Define(construct) => {
             place.object(construct.span.as_ref())?;

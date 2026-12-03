@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.branch`, and the parts shared with the implementations of `git.tag` and `git.stage`.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.branch`, and the parts shared with the
@@ -40,8 +40,12 @@ use crate::repo::GitRepo;
 /// Name of the command in the catalog.
 const COMMAND: &str = "git.branch";
 
-/// Parameters that select a changing action.
+/// Changing actions. Each is a value of `action` and, as the previous form,
+/// the name of the parameter that selects it and carries its target.
 const ACTIONS: [&str; 4] = ["create", "rename", "delete", "purge"];
+
+/// Value of `action` that lists branches.
+const LIST: &str = "list";
 
 /// Start point of a new branch when `from` is not given.
 const DEFAULT_START: &str = "HEAD";
@@ -51,9 +55,12 @@ const PURGE_ALL: &str = "all";
 
 /// Implementation of `git.branch` for the executor.
 ///
-/// Without `create`, `rename`, `delete` or `purge` the command runs as a
-/// read stage and returns `branch` records; otherwise it runs as an effect
-/// stage and returns one `effect` record.
+/// Without a changing action the command runs as a read stage and returns
+/// `branch` records; otherwise it runs as an effect stage and returns one
+/// `effect` record. The action is `action` with the target in `name`; the
+/// previous form, a parameter named after the action (`create: "x"`), is
+/// still accepted, and a call that gives both forms with different meanings
+/// fails with the problem `param_conflict`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GitBranchCommand;
 
@@ -108,8 +115,9 @@ impl ReadStage for GitBranchCommand {
         _input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
-        if let Some(action) = ACTIONS.iter().find(|name| args.is_given(name)) {
-            return Err(args::not_a_read(action));
+        let selection = selection(args)?;
+        if selection.action != LIST {
+            return Err(args::not_a_read(selection.action));
         }
         let repo = open_repo(args, ctx)?;
         let records: Vec<Record> = if args.bool("trash")?.unwrap_or(false) {
@@ -251,31 +259,123 @@ impl EffectStage for GitBranchCommand {
     }
 }
 
-/// Reads the changing request of the arguments.
-fn request(args: &BoundArgs) -> Result<Request> {
-    let given: Vec<&str> = ACTIONS
+/// Action and target of a call, resolved from `action` and `name` or from
+/// the previous form.
+struct Selection {
+    /// `list` or one of [`ACTIONS`].
+    action: &'static str,
+    /// Value of `name`, or of the parameter of the previous form.
+    names: Vec<String>,
+}
+
+/// Param conflict error with the given explanation.
+fn conflict(message: String) -> Error {
+    Error::new(ErrorCode::Arg, message).with_problem("param_conflict")
+}
+
+/// Resolves the action and its target.
+///
+/// `action` selects the action and `name` carries the target. A call without
+/// `action` still selects it by the parameter named after it (`create`,
+/// `rename`, `delete`, `purge`), which also carries the target. Both forms
+/// together are accepted when they mean the same, and refused when they
+/// select different actions or name different targets.
+///
+/// # Errors
+///
+/// `E_ARG` with the problem `param_conflict` for contradicting parameters,
+/// `E_MISSING_PARAM` for a changing action without a target, and `E_TYPE`
+/// for values of another type.
+fn selection(args: &BoundArgs) -> Result<Selection> {
+    let given: Vec<&'static str> = ACTIONS
         .iter()
         .copied()
         .filter(|name| args.is_given(name))
         .collect();
     if given.len() > 1 {
-        return Err(Error::new(
-            ErrorCode::Arg,
-            format!(
-                "{} exclude each other; pass one of them per call",
-                given.join(" and ")
-            ),
-        )
-        .with_problem("param_conflict"));
+        return Err(conflict(format!(
+            "{} exclude each other; pass one of them per call",
+            given.join(" and ")
+        )));
     }
+    let previous = given.first().copied();
+    let explicit = if args.is_given("action") {
+        args::text(args, "action")?
+    } else {
+        None
+    };
+    let action = match (explicit.as_deref(), previous) {
+        (Some(LIST), Some(old)) => {
+            return Err(conflict(format!(
+                "action: list conflicts with {old}, which is the previous form of action: {old}; pass one of them"
+            )));
+        }
+        (Some(action), Some(old)) if action != old => {
+            return Err(conflict(format!(
+                "action: {action} conflicts with {old}, which is the previous form of action: {old}; pass one of them"
+            )));
+        }
+        (Some(action), _) => ACTIONS
+            .iter()
+            .copied()
+            .chain([LIST])
+            .find(|known| *known == action)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::InvalidValue,
+                    format!("`action` must be list, create, rename, delete or purge, not {action}"),
+                )
+            })?,
+        (None, Some(old)) => old,
+        (None, None) => LIST,
+    };
+    let current = args::texts(args, "name")?;
+    let old = match previous {
+        Some(old) => args::texts(args, old)?,
+        None => Vec::new(),
+    };
+    if !current.is_empty() && !old.is_empty() && current != old {
+        return Err(conflict(format!(
+            "name and {} name different branches; pass one of them",
+            previous.unwrap_or("the previous form")
+        )));
+    }
+    let names = if current.is_empty() { old } else { current };
+    if action == LIST {
+        if args.is_given("name") {
+            return Err(conflict(
+                "name is the target of a changing action; pass action: create, rename, delete or purge with it"
+                    .to_owned(),
+            ));
+        }
+        return Ok(Selection { action, names });
+    }
+    if names.is_empty() {
+        return Err(Error::new(
+            ErrorCode::MissingParam,
+            format!("action: {action} needs the branch it applies to; pass name"),
+        )
+        .with_problem("missing_name"));
+    }
+    if matches!(action, "create" | "rename") && names.len() != 1 {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!("action: {action} takes one branch name; pass a single name"),
+        ));
+    }
+    Ok(Selection { action, names })
+}
+
+/// Reads the changing request of the arguments.
+fn request(args: &BoundArgs) -> Result<Request> {
+    let Selection { action, names } = selection(args)?;
     let switch = args.bool("switch")?.unwrap_or(false);
     let checkpoint = args.bool("checkpoint")?.unwrap_or(false);
-    if !given.contains(&"create") && (switch || checkpoint) {
-        return Err(Error::new(
-            ErrorCode::Arg,
-            "switch and checkpoint apply to a branch created by the same call; pass create",
-        )
-        .with_problem("param_conflict"));
+    if action != "create" && (switch || checkpoint) {
+        return Err(conflict(
+            "switch and checkpoint apply to a branch created by the same call; pass action: create"
+                .to_owned(),
+        ));
     }
     if checkpoint && !switch {
         return Err(Error::new(
@@ -284,9 +384,9 @@ fn request(args: &BoundArgs) -> Result<Request> {
         )
         .with_problem("param_conflict"));
     }
-    match given.first().copied() {
-        Some("create") => Ok(Request::Create {
-            name: args::text(args, "create")?.unwrap_or_default(),
+    match action {
+        "create" => Ok(Request::Create {
+            name: names.into_iter().next().unwrap_or_default(),
             from: if args.is_given("from") {
                 args::text(args, "from")?
             } else {
@@ -295,8 +395,8 @@ fn request(args: &BoundArgs) -> Result<Request> {
             switch,
             checkpoint,
         }),
-        Some("rename") => {
-            let from = args::text(args, "rename")?.unwrap_or_default();
+        "rename" => {
+            let from = names.into_iter().next().unwrap_or_default();
             let to = args::text(args, "new_name")?.ok_or_else(|| {
                 Error::new(
                     ErrorCode::MissingParam,
@@ -306,16 +406,15 @@ fn request(args: &BoundArgs) -> Result<Request> {
             })?;
             Ok(Request::Rename { from, to })
         }
-        Some("delete") => Ok(Request::Delete {
-            names: args::texts(args, "delete")?,
+        "delete" => Ok(Request::Delete {
+            names,
             force: args.bool("force")?.unwrap_or(false),
         }),
-        Some(_) => {
-            let names = args::texts(args, "purge")?;
+        "purge" => {
             let all = names.iter().any(|name| name == PURGE_ALL);
             Ok(Request::Purge((!all).then_some(names)))
         }
-        None => Err(args::not_an_effect("list")),
+        _ => Err(args::not_an_effect(LIST)),
     }
 }
 
@@ -760,6 +859,177 @@ mod tests {
         }
         let listing = args(&repo, &[]);
         assert!(request(&listing).is_err());
+    }
+
+    fn action(name: &str) -> (&'static str, Value) {
+        ("action", Value::Enum(name.to_owned()))
+    }
+
+    #[test]
+    fn action_and_name_select_every_changing_request() {
+        let repo = TestRepo::new();
+        let create = args(
+            &repo,
+            &[
+                action("create"),
+                ("name", text("topic")),
+                ("from", text("main")),
+                ("switch", Value::Bool(true)),
+            ],
+        );
+        match request(&create).unwrap() {
+            Request::Create {
+                name, from, switch, ..
+            } => {
+                assert_eq!(name, "topic");
+                assert_eq!(from.as_deref(), Some("main"));
+                assert!(switch);
+            }
+            _ => panic!("expected a create request"),
+        }
+        let rename = args(
+            &repo,
+            &[
+                action("rename"),
+                ("name", text("a")),
+                ("new_name", text("b")),
+            ],
+        );
+        match request(&rename).unwrap() {
+            Request::Rename { from, to } => assert_eq!((from.as_str(), to.as_str()), ("a", "b")),
+            _ => panic!("expected a rename request"),
+        }
+        let delete = args(
+            &repo,
+            &[
+                action("delete"),
+                ("name", Value::List(vec![text("a"), text("b")])),
+                ("force", Value::Bool(true)),
+            ],
+        );
+        match request(&delete).unwrap() {
+            Request::Delete { names, force } => {
+                assert_eq!(names, ["a", "b"]);
+                assert!(force);
+            }
+            _ => panic!("expected a delete request"),
+        }
+        let everything = args(&repo, &[action("purge"), ("name", text("all"))]);
+        assert!(matches!(
+            request(&everything).unwrap(),
+            Request::Purge(None)
+        ));
+        let named = args(&repo, &[action("purge"), ("name", text("old-1"))]);
+        match request(&named).unwrap() {
+            Request::Purge(Some(names)) => assert_eq!(names, ["old-1"]),
+            _ => panic!("expected a purge of named copies"),
+        }
+    }
+
+    #[test]
+    fn default_action_lists_and_explicit_list_reads() {
+        let repo = TestRepo::new();
+        repo.commit("first");
+        let ctx = test_ctx();
+        let mut defaulted = args(&repo, &[]);
+        defaulted.insert("action", ArgValue::Value(Value::Enum("list".into())), true);
+        let listed = GitBranchCommand
+            .execute(&defaulted, StageInput::none(), &ctx)
+            .unwrap();
+        assert_eq!(records(listed).len(), 1);
+        let explicit = args(&repo, &[action("list")]);
+        assert!(
+            GitBranchCommand
+                .execute(&explicit, StageInput::none(), &ctx)
+                .is_ok()
+        );
+        let error = GitBranchCommand
+            .plan(&explicit, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::StageFailed);
+    }
+
+    #[test]
+    fn new_form_plans_the_same_change_as_the_previous_form() {
+        let repo = TestRepo::new();
+        repo.commit("first");
+        let ctx = test_ctx();
+        let new = args(&repo, &[action("create"), ("name", text("topic"))]);
+        let old = args(&repo, &[("create", text("topic"))]);
+        let both = args(
+            &repo,
+            &[
+                action("create"),
+                ("name", text("topic")),
+                ("create", text("topic")),
+            ],
+        );
+        let paths = |bound: &BoundArgs| -> Vec<String> {
+            GitBranchCommand
+                .plan(bound, StageInput::none(), &ctx)
+                .unwrap()
+                .changes
+                .iter()
+                .map(|change| change.path.as_str().to_owned())
+                .collect()
+        };
+        assert_eq!(paths(&new), paths(&old));
+        assert_eq!(paths(&both), paths(&old));
+        let error = GitBranchCommand
+            .execute(&new, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::StageFailed);
+    }
+
+    #[test]
+    fn mixing_the_new_and_the_previous_form_is_a_conflict_only_when_they_differ() {
+        let repo = TestRepo::new();
+        repo.commit("first");
+        let ctx = test_ctx();
+        for pairs in [
+            vec![action("delete"), ("create", text("a"))],
+            vec![action("list"), ("create", text("a"))],
+            vec![action("create"), ("name", text("a")), ("create", text("b"))],
+            vec![
+                action("delete"),
+                ("name", Value::List(vec![text("a"), text("b")])),
+                ("delete", text("a")),
+            ],
+            vec![("name", text("a"))],
+            vec![action("list"), ("name", text("a"))],
+        ] {
+            let error = GitBranchCommand
+                .plan(&args(&repo, &pairs), StageInput::none(), &ctx)
+                .unwrap_err();
+            assert_eq!(error.problem.as_deref(), Some("param_conflict"));
+        }
+        let agreeing = args(
+            &repo,
+            &[action("delete"), ("name", text("a")), ("delete", text("a"))],
+        );
+        assert!(matches!(
+            request(&agreeing).unwrap(),
+            Request::Delete { .. }
+        ));
+        let nameless = GitBranchCommand
+            .plan(&args(&repo, &[action("create")]), StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(nameless.code, ErrorCode::MissingParam);
+        assert_eq!(nameless.problem.as_deref(), Some("missing_name"));
+        let many = GitBranchCommand
+            .plan(
+                &args(
+                    &repo,
+                    &[
+                        action("create"),
+                        ("name", Value::List(vec![text("a"), text("b")])),
+                    ],
+                ),
+                StageInput::none(),
+                &ctx,
+            )
+            .unwrap_err();
+        assert_eq!(many.code, ErrorCode::InvalidValue);
     }
 
     #[test]

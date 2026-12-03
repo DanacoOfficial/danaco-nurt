@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the
@@ -23,7 +23,7 @@ use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
     Correction, CorrectionClass, Notable, NotableEntry, RecordsPage, Report, ReportStatus, Timing,
 };
-use nurt_contracts::value::{Record, RecordKind, Size, Value};
+use nurt_contracts::value::{Range, Record, RecordKind, Size, Value};
 use nurt_report::{RenderOptions, render, respond};
 use serde_json::json;
 use unicode_width::UnicodeWidthStr;
@@ -124,9 +124,9 @@ fn text_leaves_the_resolution_of_a_relative_path_out_and_the_detailed_text_shows
 
     let detailed = render(&resolved, &with_verbosity(Verbosity::Detailed));
     assert!(
-        detailed.starts_with(
-            "corrected: 1\n  C1 L23    \"notes.txt\" \u{2192} \"/srv/app/notes.txt\"\n\
-             ran: read \"/srv/app/notes.txt\"\n"
+        detailed.contains(
+            "\ncorrected: 1\n  C1 L23    \"notes.txt\" \u{2192} \"/srv/app/notes.txt\"\n\
+             ran: read \"/srv/app/notes.txt\""
         ),
         "{detailed}"
     );
@@ -146,21 +146,70 @@ fn text_shows_the_other_corrections_of_a_program_and_what_ran() {
     assert_eq!(text_of(&report), fixture("ok-corrected"));
 }
 
+/// A correction of the rule `rule` that rewrote `from` to `to`.
+fn rewrite(rule: &str, from: &str, to: &str) -> Correction {
+    Correction {
+        rule: rule.to_owned(),
+        ..resolution("C1", from, to)
+    }
+}
+
+#[test]
+fn text_is_silent_about_a_correction_that_changed_nothing_the_caller_meant() {
+    let plain = golden_report("ok-read");
+    let mut quoted = plain.clone();
+    quoted.corrections = vec![rewrite(
+        "L21",
+        "/srv/app/notes.txt",
+        "\"/srv/app/notes.txt\"",
+    )];
+    quoted.ran = Some("read \"/srv/app/notes.txt\"".to_owned());
+    assert_eq!(text_of(&quoted), text_of(&plain));
+
+    let detailed = render(&quoted, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("\ncorrected: 1\n"), "{detailed}");
+    let document = render(&quoted, &options(OutputFormat::Json));
+    assert!(document.contains("\"L21\""), "{document}");
+    assert!(document.contains("\"ran\""), "{document}");
+}
+
+#[test]
+fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
+    let mut report = golden_report("ok-read");
+    report.corrections = vec![rewrite("L03", "Remove", "remove")];
+    assert!(text_of(&report).contains("\ncorrected: 1\n  C1 L03    Remove \u{2192} remove"));
+
+    let from = format!("find {}", "a".repeat(200));
+    let to = format!("find {}", "b".repeat(200));
+    report.corrections = vec![rewrite("B13", &from, &to)];
+    let brief = text_of(&report);
+    let line = brief
+        .lines()
+        .skip_while(|line| !line.starts_with("corrected:"))
+        .nth(1)
+        .unwrap();
+    assert!(line.chars().count() < 160, "{line}");
+    assert!(line.contains('\u{2026}'), "{line}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(
+        detailed.contains(&from) && detailed.contains(&to),
+        "{detailed}"
+    );
+}
+
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [
-        "error E_ASSERT  stage 3  at 2:5  message of the error",
+        "ERROR replace \u{b7} E_ASSERT \u{b7} stage 3 at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
         "  location /srv/app/data.json:4:9",
         "  found remvoe",
         "  problem not_merged",
         "  help remove",
         "  expected 12",
         "  actual {\"files\":14}",
-        "  fix remove \"/srv/app/a.log\"",
         "  sample (1) /srv/app/a.go",
         "  candidate 1 c1  remove \"/srv/app/a.log\"  (closest command)",
         "  next find \"/srv/app\"",
-        "  effect applied",
         "  detail path /srv/app",
         "  cause E_IO  read failed",
         "    detail os_error 13",
@@ -192,11 +241,59 @@ fn quiet_level_keeps_summary_and_notable_effects_only() {
         &replacement_with_timing(),
         &with_verbosity(Verbosity::Quiet),
     );
-    assert!(text.contains("targets 3 files"));
+    assert!(
+        text.starts_with(
+            "OK replace \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} 41.2kib \u{2192} 41.3kib \u{b7} undo 18 \u{b7} next: cursor c_5d2e\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("targets"), "{text}");
     assert!(text.contains("many_per_file"));
     assert!(!text.contains("repl  "));
     assert!(!text.contains("diff ("));
     assert!(!text.contains("timing"));
+}
+
+#[test]
+fn quiet_level_leaves_out_the_notes_of_the_severity_info() {
+    let mut report = Report::new(ReportStatus::Ok, "run");
+    report
+        .notable
+        .push(NotableEntry::new(Notable::DetectionScope));
+    report.notable.push(NotableEntry::new(Notable::SystemPath));
+    let quiet = render(&report, &with_verbosity(Verbosity::Quiet));
+    assert!(!quiet.contains("detection_scope"), "{quiet}");
+    assert!(quiet.contains("system_path"), "{quiet}");
+    // The first line names the warning, and the block does not repeat it.
+    assert!(
+        quiet.lines().next().unwrap().contains("warn: system_path"),
+        "{quiet}"
+    );
+    // Nothing changed that the run could observe, so `detection_scope` is a
+    // fact of the detailed text only.
+    let normal = render(&report, &with_verbosity(Verbosity::Normal));
+    assert!(!normal.contains("detection_scope"), "{normal}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("detection_scope"), "{detailed}");
+
+    let mut only_info = Report::new(ReportStatus::Ok, "run");
+    only_info
+        .notable
+        .push(NotableEntry::new(Notable::DetectionScope));
+    let quiet = render(&only_info, &with_verbosity(Verbosity::Quiet));
+    assert!(!quiet.contains("notable"), "{quiet}");
+}
+
+#[test]
+fn quiet_level_keeps_the_note_about_low_free_space() {
+    let mut report = Report::new(ReportStatus::Ok, "copy");
+    report.notable.push(NotableEntry::new(Notable::LowSpace));
+    report
+        .notable
+        .push(NotableEntry::new(Notable::DetectionScope));
+    let quiet = render(&report, &with_verbosity(Verbosity::Quiet));
+    assert!(quiet.contains("low_space"), "{quiet}");
+    assert!(!quiet.contains("detection_scope"), "{quiet}");
 }
 
 #[test]
@@ -331,21 +428,20 @@ fn long_output_is_cut_to_its_head_and_tail_except_at_the_detailed_level() {
         tail.join("\n")
     );
     let normal = render(&report, &with_verbosity(Verbosity::Normal));
-    assert!(normal.ends_with(&cut), "{normal}");
+    assert!(normal.contains(&cut), "{normal}");
     assert!(!normal.contains("l10"));
 
     let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
-    assert!(
-        detailed.contains("  stdout\n    l0\n    l1\n"),
-        "{detailed}"
-    );
-    assert!(detailed.ends_with("    l28\n    l29"), "{detailed}");
+    assert!(detailed.contains("\n  l0\n  l1\n"), "{detailed}");
+    assert!(detailed.contains("\n  l28\n  l29\n"), "{detailed}");
 }
 
 #[test]
 fn output_of_twenty_lines_is_not_cut() {
     let text = render(&report_with_output(20), &with_verbosity(Verbosity::Normal));
-    assert!(text.contains("    l10\n"), "{text}");
+    // A stream that is not cut and is alone has no caption.
+    assert!(text.contains("\n  l10\n"), "{text}");
+    assert!(!text.contains("stdout"), "{text}");
     assert!(!text.contains('\u{2026}'), "{text}");
 }
 
@@ -381,7 +477,7 @@ fn entries_with_a_depth_are_drawn_as_a_tree_in_text() {
         entry("README", 1, false, 12),
     ]);
     let expected = [
-        "tree  matched 5 \u{b7} shown 5",
+        "OK tree \u{b7} matched 5 \u{b7} shown 5",
         "app/",
         "|-- src/",
         "|   |-- a.go  1.1kib",
@@ -404,7 +500,7 @@ fn matches_are_drawn_under_the_directories_of_their_paths() {
         found("/srv/app/src/sub/b.go", 3, 8192),
     ]);
     let expected = [
-        "tree  matched 2 \u{b7} shown 2",
+        "OK tree \u{b7} matched 2 \u{b7} shown 4",
         "`-- src/",
         "    |-- a.go  1.1kib",
         "    `-- sub/",
@@ -433,7 +529,7 @@ fn a_multi_line_value_stays_inside_its_table_cell_in_text() {
     };
     let report = listing(vec![row("a.txt", "one\ntwo\r\n"), row("b.txt", "x")]);
     let expected = [
-        "tree  matched 2 \u{b7} shown 2",
+        "OK tree \u{b7} matched 2 \u{b7} shown 2",
         "name   text",
         "a.txt  one\\ntwo\\r\\n",
         "b.txt  x",
@@ -510,7 +606,7 @@ fn a_fence_in_the_output_does_not_close_the_markdown_block() {
 fn directories_between_the_root_and_a_deep_match_are_drawn_in_every_format() {
     let report = listing(vec![found("/abs/a/b/c/d.txt", 3, 1)]);
     let expected = [
-        "tree  matched 1 \u{b7} shown 1",
+        "OK tree \u{b7} matched 1 \u{b7} shown 3",
         "`-- b/",
         "    `-- c/",
         "        `-- d.txt  1b",
@@ -663,7 +759,7 @@ fn the_fields_option_keeps_the_named_fields_in_the_given_order() {
         ..RenderOptions::default()
     };
     let expected = [
-        "find  matched 148 \u{b7} shown 2 \u{b7} next cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
         "name  size",
         "a.go  1.1kib",
         "b.go  8.0kib",
@@ -673,29 +769,41 @@ fn the_fields_option_keeps_the_named_fields_in_the_given_order() {
 }
 
 #[test]
-fn the_max_chars_option_shortens_text_fields_and_marks_the_record() {
-    let mut report = Report::new(ReportStatus::Ok, "run");
-    let exec = Record::new(RecordKind::Exec)
-        .with("stdout", Value::Text("0123456789abcdef".to_owned()))
-        .with("exit_code", Value::Int(0));
-    report.exec = Some(exec);
+fn the_max_chars_option_shortens_bulk_record_fields_but_not_diagnostics() {
+    // Bulk reading-program rows are shortened and marked.
+    let row = Record::new(RecordKind::Entry)
+        .with("path", Value::Path("/srv/app/a.txt".to_owned()))
+        .with("note", Value::Text("0123456789abcdef".to_owned()));
+    let report = read_report("find", RecordKind::Entry, vec![row]);
     let options = RenderOptions {
         max_chars: 10,
         ..RenderOptions::default()
     };
     let response = respond(&report, &options);
-    let exec = response.report.exec.as_ref().unwrap();
+    let rows = &response.report.records.as_ref().unwrap().rows;
     assert_eq!(
-        exec.get("stdout"),
+        rows[0].get("note"),
         Some(&Value::Text("0123456789".to_owned()))
     );
-    assert_eq!(exec.get("truncated"), Some(&Value::Bool(true)));
-    assert!(response.rendered.unwrap().text.contains("    0123456789"));
+    assert_eq!(rows[0].get("truncated"), Some(&Value::Bool(true)));
+
+    // A diagnostic record (exec) is never shortened, whatever max_chars says.
+    let mut run = Report::new(ReportStatus::Ok, "run");
+    run.exec = Some(
+        Record::new(RecordKind::Exec).with("stdout", Value::Text("0123456789abcdef".to_owned())),
+    );
+    let exec = respond(&run, &options).report.exec.unwrap();
+    assert_eq!(
+        exec.get("stdout"),
+        Some(&Value::Text("0123456789abcdef".to_owned()))
+    );
+    assert_eq!(exec.get("truncated"), None);
 }
 
 #[test]
 fn compact_output_has_one_record_per_line_without_headings() {
     let expected = [
+        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
         "report kind=find status=ok",
         "entry path=/srv/app/src/a.go name=a.go type=file size=1.1kib modified=2026-11-21T09:12:00Z",
         "entry path=/srv/app/src/b.go name=b.go type=file size=8.0kib modified=2026-11-20T17:40:12Z",
@@ -715,7 +823,7 @@ fn compact_output_writes_a_change_on_one_line() {
     let expected = "change modify /srv/app/src/a.go size=1127>1131 hash=1a2b3c4d>9f8e7d6c \
                     repl=3 added=3 removed=3";
     assert!(text.lines().any(|line| line == expected), "{text}");
-    assert!(text.starts_with("report kind=replace status=ok op=18\n"));
+    assert!(text.contains("\nreport kind=replace status=ok op=18\n"));
 }
 
 #[test]
@@ -732,16 +840,12 @@ fn compact_output_writes_an_error_with_its_facts() {
 #[test]
 fn markdown_output_writes_a_heading_and_a_table_for_a_read() {
     let expected = [
-        "### find ok",
-        "",
-        "**find** \u{b7} matched 148 \u{b7} shown 2",
+        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
         "",
         "| path | name | type | size | modified |",
         "|---|---|---|---|---|",
         "| /srv/app/src/a.go | a.go | file | 1.1kib | 2026-11-21T09:12:00Z |",
         "| /srv/app/src/b.go | b.go | file | 8.0kib | 2026-11-20T17:40:12Z |",
-        "",
-        "next cursor `c_91fe`",
     ]
     .join("\n");
     let text = render(&golden_report("ok-read"), &options(OutputFormat::Markdown));
@@ -754,7 +858,7 @@ fn markdown_output_fences_each_hunk_as_a_diff() {
         &golden_report("planned-replace"),
         &options(OutputFormat::Markdown),
     );
-    assert!(text.starts_with("### preview replace (nothing changed)\n"));
+    assert!(text.starts_with("DECISION replace \u{b7} "), "{text}");
     assert!(text.contains("```diff\n-func oldName(x int) {\n+func newName(x int) {\n```"));
     assert!(text.contains("| `/srv/app/src/a.go` | 3 repl |  |  |"));
 }
@@ -762,9 +866,9 @@ fn markdown_output_fences_each_hunk_as_a_diff() {
 #[test]
 fn json_output_is_the_report_with_a_fixed_order_of_fields() {
     let text = render(&golden_report("ok-replace"), &options(OutputFormat::Json));
-    assert!(
-        text.starts_with("{\"nurt\":\"1.0\",\"status\":\"ok\",\"kind\":\"replace\",\"op\":18,")
-    );
+    assert!(text.starts_with(
+        "{\"nurt\":\"1.0\",\"status\":\"ok\",\"verdict\":\"OK\",\"kind\":\"replace\",\"op\":18,"
+    ));
     assert!(!text.contains('\n'));
 }
 
@@ -777,7 +881,16 @@ fn json_output_of_every_golden_report_equals_the_report_at_detailed_level() {
             verbosity: Verbosity::Detailed,
             ..RenderOptions::default()
         };
-        let rendered: serde_json::Value = serde_json::from_str(&render(&report, &options)).unwrap();
+        let mut rendered: serde_json::Value =
+            serde_json::from_str(&render(&report, &options)).unwrap();
+        let verdict = rendered.as_object_mut().unwrap().remove("verdict");
+        assert!(
+            matches!(
+                verdict.as_ref().and_then(serde_json::Value::as_str),
+                Some("OK" | "ERROR" | "DECISION")
+            ),
+            "{name}: {verdict:?}"
+        );
         assert_eq!(rendered, value, "{name}");
     }
 }
@@ -819,13 +932,28 @@ fn leaked_words(output: &str, input: &str, words: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// The text without the part `undo <operation>` of its first line: the one
+/// place where the text names the operation number for `undo`.
+fn without_undo_hint(text: &str) -> String {
+    let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+    let kept: Vec<&str> = first
+        .split(" \u{b7} ")
+        .filter(|part| {
+            part.strip_prefix("undo ").is_none_or(|number| {
+                number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit())
+            })
+        })
+        .collect();
+    format!("{}\n{rest}", kept.join(" \u{b7} "))
+}
+
 #[test]
 fn rendered_results_never_add_words_about_undoing() {
     for (name, value) in golden_reports() {
         let input = value.to_string();
         let report: Report = serde_json::from_value(value).unwrap();
         for format in OutputFormat::ALL {
-            let output = render(&report, &options(*format));
+            let output = without_undo_hint(&render(&report, &options(*format)));
             let leaks = leaked_words(&output, &input, &UNDO_WORDS);
             assert!(leaks.is_empty(), "{name}: {format:?}: {leaks:?}");
         }
@@ -841,7 +969,7 @@ fn rendered_text_of_ordinary_effects_has_no_undo_vocabulary() {
     reports.push(full_error_report(ErrorCode::RolledBack));
     for report in reports {
         for format in OutputFormat::ALL {
-            let output = words_of(&render(&report, &options(*format)));
+            let output = words_of(&without_undo_hint(&render(&report, &options(*format))));
             for word in UNDO_WORDS {
                 assert!(
                     !output.iter().any(|found| found == word),
@@ -930,7 +1058,10 @@ fn colors_are_written_only_when_asked() {
         ..RenderOptions::default()
     };
     let colored = render(&report, &options);
-    assert!(colored.starts_with("\u{1b}[32mop 18  replace  ok\u{1b}[0m\n"));
+    assert!(
+        colored.starts_with("\u{1b}[32mOK replace \u{b7} "),
+        "{colored}"
+    );
     assert!(colored.contains("\u{1b}[2m  - encoding_preserved"));
 }
 
@@ -954,8 +1085,16 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
             .with_effect_applied(true),
     );
     let text = text_of(&report);
-    assert!(text.starts_with("op 18  replace  ok\n"));
-    assert!(text.contains("\nerror E_ASSERT  stage 5a  assert failed\n  effect applied"));
+    assert!(
+        text.starts_with(
+            "ERROR replace \u{b7} E_ASSERT \u{b7} stage 5a \u{b7} assert failed \u{b7} effect applied \u{b7} "
+        ),
+        "{text}"
+    );
+    // The first line says the code, the message and the applied effect once.
+    assert_eq!(text.matches("E_ASSERT").count(), 1, "{text}");
+    assert_eq!(text.matches("effect applied").count(), 1, "{text}");
+    assert!(text.contains("\n  /srv/app/src/a.go "), "{text}");
 }
 
 fn report_with_result_file() -> Report {
@@ -1170,12 +1309,13 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
         vec![wide_record("/srv/a.txt", 8), wide_record("/srv/b.txt", 8)],
     );
     let text = text_of(&several);
-    assert_eq!(text.lines().count(), 4, "{text}");
-    assert_eq!(table_columns(&text).len(), 10);
+    assert_eq!(text.lines().count(), 5, "{text}");
+    assert_eq!(text.lines().nth(1), Some("under  /srv"));
+    assert_eq!(text.lines().nth(2).unwrap().split_whitespace().count(), 10);
 }
 
 #[test]
-fn text_of_a_search_shows_the_position_and_the_matched_text() {
+fn text_of_a_search_shows_the_position_and_the_whole_line() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
         .with("no", Value::Int(12))
@@ -1188,7 +1328,7 @@ fn text_of_a_search_shows_the_position_and_the_matched_text() {
     let report = read_report("search", RecordKind::Match, vec![row]);
     assert_eq!(
         table_columns(&text_of(&report)),
-        ["path", "no", "column", "text"]
+        ["path", "no", "column", "line"]
     );
 }
 
@@ -1217,7 +1357,7 @@ fn text_of_a_read_shows_the_content_and_leaves_the_description_of_the_file_out()
     );
     let text = text_of(&report);
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[1..], ["alpha", "beta"], "{text}");
+    assert_eq!(lines[1..], ["1  alpha", "2  beta"], "{text}");
     assert!(!text.contains("/srv/app/notes.txt"), "{text}");
     assert!(!text.contains("sha256"), "{text}");
     let detailed = RenderOptions {
@@ -1254,7 +1394,10 @@ fn body_lines(report: &Report) -> Vec<String> {
 #[test]
 fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() {
     let open = read_report("read", RecordKind::Content, vec![content_row("no end")]);
-    assert_eq!(body_lines(&open), ["no end", "[no line ending at the end]"]);
+    assert_eq!(
+        body_lines(&open),
+        ["1  no end", "[no line ending at the end]"]
+    );
     let empty = read_report("read", RecordKind::Content, vec![content_row("")]);
     assert_eq!(body_lines(&empty), ["[empty]"]);
     let windows = read_report(
@@ -1262,7 +1405,88 @@ fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() 
         RecordKind::Content,
         vec![content_row("one\r\ntwo\r\n")],
     );
-    assert_eq!(body_lines(&windows), ["one", "two"]);
+    assert_eq!(body_lines(&windows), ["1  one", "2  two"]);
+}
+
+fn numbered_row(text: &str, first_line: i64) -> Record {
+    content_row(text).with("first_line", Value::Int(first_line))
+}
+
+#[test]
+fn the_gutter_of_a_range_starts_at_its_first_line() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![numbered_row("eight\nnine\nten\n", 8)],
+    );
+    assert_eq!(body_lines(&report), [" 8  eight", " 9  nine", "10  ten"]);
+}
+
+#[test]
+fn the_gutter_leaves_the_text_of_the_record_as_it_was() {
+    let row = numbered_row("eight\nnine\n", 8);
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    let _ = text_of(&report);
+    let page = report.records.as_ref().expect("the report has records");
+    assert_eq!(
+        page.rows[0].get("text"),
+        Some(&Value::Text("eight\nnine\n".to_owned()))
+    );
+}
+
+#[test]
+fn an_empty_line_has_its_number_without_trailing_spaces() {
+    let report = read_report(
+        "read",
+        RecordKind::Content,
+        vec![numbered_row("a\n\nb\n", 1)],
+    );
+    assert_eq!(body_lines(&report), ["1  a", "2", "3  b"]);
+}
+
+#[test]
+fn a_text_that_carries_its_numbers_gets_no_gutter() {
+    let row = numbered_row(" 9  nine\n10  ten\n", 9);
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), [" 9  nine", "10  ten"]);
+}
+
+fn range_value(start: i64, end: i64) -> Value {
+    Value::Range(Range::new(Some(start), Some(end)).expect("start is not after end"))
+}
+
+#[test]
+fn the_gutter_starts_at_the_range_of_the_content_without_a_first_line_field() {
+    let row = content_row("eight\nnine\n").with("range", range_value(8, 9));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["8  eight", "9  nine"]);
+    let several = content_row("five\nsix\none\n").with(
+        "ranges",
+        Value::List(vec![range_value(5, 6), range_value(1, 1)]),
+    );
+    let report = read_report("read", RecordKind::Content, vec![several]);
+    assert_eq!(body_lines(&report), ["5  five", "6  six", "1  one"]);
+}
+
+#[test]
+fn the_field_first_line_wins_over_the_range() {
+    let row = numbered_row("x\n", 40).with("range", range_value(8, 8));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["40  x"]);
+}
+
+#[test]
+fn the_cells_of_a_notebook_get_no_gutter() {
+    let row = content_row("cell one\ncell two\n").with("cells", Value::List(Vec::new()));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["cell one", "cell two"]);
+}
+
+#[test]
+fn the_outline_of_a_file_gets_no_gutter() {
+    let row = content_row("fn a()\n  fn b()\n").with("view", Value::Text("outline".to_owned()));
+    let report = read_report("read", RecordKind::Content, vec![row]);
+    assert_eq!(body_lines(&report), ["fn a()", "  fn b()"]);
 }
 
 #[test]
@@ -1272,13 +1496,19 @@ fn the_lines_of_a_content_keep_tabs_and_show_the_other_control_characters() {
         RecordKind::Content,
         vec![content_row("a\tb\nc\u{1b}[0m\n\nlast\n")],
     );
-    assert_eq!(body_lines(&report), ["a\tb", "c\\u{1b}[0m", "", "last"]);
+    assert_eq!(
+        body_lines(&report),
+        ["1  a\tb", "2  c\\u{1b}[0m", "3", "4  last"]
+    );
 }
 
 #[test]
 fn a_content_read_by_a_later_stage_names_its_path_above_the_lines() {
     let report = read_report("find", RecordKind::Content, vec![content_row("alpha\n")]);
-    assert_eq!(body_lines(&report), ["path  /srv/app/notes.txt", "alpha"]);
+    assert_eq!(
+        body_lines(&report),
+        ["path  /srv/app/notes.txt", "1  alpha"]
+    );
 }
 
 #[test]
@@ -1290,7 +1520,9 @@ fn the_contents_of_two_files_stay_a_table() {
     }];
     let report = read_report("read", RecordKind::Content, rows);
     let text = text_of(&report);
-    assert_eq!(table_columns(&text), ["path", "text", "lines", "size"]);
+    assert_eq!(text.lines().nth(1), Some("under  /srv/app"));
+    let columns: Vec<&str> = text.lines().nth(2).unwrap().split_whitespace().collect();
+    assert_eq!(columns, ["path", "text", "lines", "size"]);
     assert!(
         text.contains("alpha\\n") && text.contains("beta\\n"),
         "{text}"
@@ -1337,7 +1569,112 @@ fn rows_of_several_files_keep_the_path_column() {
         })
         .collect();
     let report = read_report("lines", RecordKind::Line, rows);
-    assert_eq!(table_columns(&text_of(&report)), ["path", "no", "text"]);
+    let text = text_of(&report);
+    assert_eq!(text.lines().nth(1), Some("under  /srv"));
+    let columns: Vec<&str> = text.lines().nth(2).unwrap().split_whitespace().collect();
+    assert_eq!(columns, ["path", "no", "text"]);
+}
+
+/// A report of the kind `find` whose rows are the entries at `paths`.
+fn path_rows_text(paths: &[&str]) -> String {
+    let rows = paths
+        .iter()
+        .map(|path| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path((*path).to_owned()))
+                .with("no", Value::Int(1))
+                .with("text", Value::Text("x".to_owned()))
+        })
+        .collect();
+    text_of(&read_report("find", RecordKind::Line, rows))
+}
+
+#[test]
+fn rows_under_a_common_directory_name_it_once_and_show_relative_paths() {
+    let text = path_rows_text(&[
+        "/srv/app/src/a.rs",
+        "/srv/app/src/deep/b.rs",
+        "/srv/app/src/c.rs",
+    ]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  /srv/app/src", "{text}");
+    assert_eq!(
+        lines[2].split_whitespace().collect::<Vec<_>>(),
+        ["path", "no", "text"]
+    );
+    assert!(lines[3].starts_with("a.rs"), "{text}");
+    assert!(lines[4].starts_with("deep/b.rs"), "{text}");
+    assert!(lines[5].starts_with("c.rs"), "{text}");
+    assert_eq!(text.matches("/srv/app/src").count(), 1, "{text}");
+}
+
+#[test]
+fn the_common_directory_is_cut_at_a_separator_and_not_inside_a_name() {
+    let text = path_rows_text(&["/srv/app/alpha.txt", "/srv/app/alpine.txt"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  /srv/app", "{text}");
+    assert!(lines[3].starts_with("alpha.txt"), "{text}");
+    assert!(lines[4].starts_with("alpine.txt"), "{text}");
+
+    let text = path_rows_text(&["/srv/app", "/srv/app/b.txt"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  /srv", "{text}");
+    assert!(lines[3].starts_with("app "), "{text}");
+    assert!(lines[4].starts_with("app/b.txt"), "{text}");
+}
+
+#[test]
+fn paths_of_different_roots_keep_their_full_paths() {
+    let text = path_rows_text(&["/srv/a.txt", "/var/b.txt"]);
+    assert!(!text.contains("under"), "{text}");
+    assert!(
+        text.contains("/srv/a.txt") && text.contains("/var/b.txt"),
+        "{text}"
+    );
+
+    let text = path_rows_text(&["/a.txt", "/b.txt"]);
+    assert!(!text.contains("under"), "{text}");
+    assert!(text.contains("/a.txt") && text.contains("/b.txt"), "{text}");
+}
+
+#[test]
+fn windows_paths_are_shortened_at_their_separators() {
+    let text = path_rows_text(&["C:\\logs\\a.log", "C:\\logs\\old\\b.log"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1], "under  C:\\logs", "{text}");
+    assert!(lines[3].starts_with("a.log"), "{text}");
+    assert!(lines[4].starts_with("old\\b.log"), "{text}");
+}
+
+#[test]
+fn one_row_keeps_its_full_path() {
+    let text = path_rows_text(&["/srv/app/src/a.rs"]);
+    assert!(!text.contains("under"), "{text}");
+    assert!(text.contains("/srv/app/src/a.rs"), "{text}");
+}
+
+#[test]
+fn the_records_keep_their_paths_when_the_display_is_shortened() {
+    let rows: Vec<Record> = ["/srv/app/a.txt", "/srv/app/b.txt"]
+        .into_iter()
+        .map(|path| {
+            Record::new(RecordKind::Line)
+                .with("path", Value::Path(path.to_owned()))
+                .with("no", Value::Int(1))
+                .with("text", Value::Text("x".to_owned()))
+        })
+        .collect();
+    let report = read_report("find", RecordKind::Line, rows);
+    let text = text_of(&report);
+    assert!(text.contains("under  /srv/app"), "{text}");
+    let rows = &report.records.as_ref().unwrap().rows;
+    assert_eq!(
+        rows.iter().map(|row| row.get("path")).collect::<Vec<_>>(),
+        [
+            Some(&Value::Path("/srv/app/a.txt".to_owned())),
+            Some(&Value::Path("/srv/app/b.txt".to_owned())),
+        ]
+    );
 }
 
 #[test]
@@ -1351,9 +1688,10 @@ fn a_long_cell_does_not_widen_the_header_and_the_other_rows() {
     let report = read_report("read", RecordKind::Content, rows);
     let text = text_of(&report);
     let lines: Vec<&str> = text.lines().collect();
-    assert!(lines[1].chars().count() < 80, "{}", lines[1]);
-    assert!(lines[2].contains(&long));
-    assert!(lines[3].chars().count() < 80, "{}", lines[3]);
+    assert_eq!(lines[1], "under  /srv/app");
+    assert!(lines[2].chars().count() < 80, "{}", lines[2]);
+    assert!(lines[3].contains(&long));
+    assert!(lines[4].chars().count() < 80, "{}", lines[4]);
 }
 
 #[test]
@@ -1388,14 +1726,42 @@ fn response_row() -> Record {
 }
 
 #[test]
-fn text_of_a_response_does_not_print_the_body() {
+fn text_of_a_response_prints_the_body() {
     let report = read_report("http.request", RecordKind::Response, vec![response_row()]);
     let text = text_of(&report);
     assert_eq!(
         table_columns(&text),
         ["url", "status", "bytes", "content_type", "elapsed"]
     );
-    assert!(!text.contains("BODYTEXT"), "{text}");
+    assert!(text.contains("BODYTEXT of the page"), "{text}");
+}
+
+#[test]
+fn a_body_of_several_lines_is_a_block_below_the_metadata() {
+    let row = response_row().with(
+        "body",
+        Value::Text("<html>\n\t<p>one</p>\n</html>\n".to_owned()),
+    );
+    let report = read_report("http.request", RecordKind::Response, vec![row]);
+    let text = text_of(&report);
+    assert!(!text.contains("\\n"), "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[lines.len() - 3..],
+        ["<html>", "\t<p>one</p>", "</html>"]
+    );
+    assert!(lines[lines.len() - 4].contains("200"), "{text}");
+}
+
+#[test]
+fn a_response_without_a_body_keeps_its_table() {
+    let mut row = response_row();
+    row.remove("body");
+    let report = read_report("http.request", RecordKind::Response, vec![row]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        ["url", "status", "bytes", "content_type", "elapsed"]
+    );
 }
 
 #[test]
@@ -1422,16 +1788,20 @@ fn notes_without_a_detail_show_the_message_of_their_code() {
         NotableEntry::new(Notable::NothingMatched),
         NotableEntry::new(Notable::DetectionScope),
     ];
+    // The first line says `nothing matched`, so the block does not repeat the
+    // note, and a run that changed nothing has no use for `detection_scope`.
     let text = text_of(&report);
+    assert_eq!(text, "OK remove \u{b7} nothing matched");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
     assert!(
-        text.contains("nothing_matched  the program had no targets, so nothing was changed"),
-        "{text}"
+        detailed.contains("nothing_matched  the program had no targets, so nothing was changed"),
+        "{detailed}"
     );
     assert!(
-        text.contains(
+        detailed.contains(
             "detection_scope  changes made by the program outside the watched directories are not detected"
         ),
-        "{text}"
+        "{detailed}"
     );
 }
 
@@ -1443,7 +1813,7 @@ fn a_note_with_a_detail_keeps_its_own_text() {
     entry.detail = Some("changes outside /srv/app are not detected".to_owned());
     let mut report = Report::new(ReportStatus::Ok, "run");
     report.notable = vec![entry];
-    let text = text_of(&report);
+    let text = render(&report, &with_verbosity(Verbosity::Detailed));
     assert!(text.contains("detection_scope  changes outside /srv/app are not detected"));
     assert!(!text.contains("outside the watched directories"));
 }
@@ -1482,7 +1852,7 @@ fn a_response_without_records_ends_with_the_hint_on_its_own_line() {
     let mut report = Report::new(ReportStatus::Ok, "run");
     report.continuation = continued(false).continuation;
     let text = render(&report, &RenderOptions::default());
-    assert_eq!(text.lines().last(), Some("more: next"), "{text}");
+    assert_eq!(text, "OK run \u{b7} more: next");
 }
 
 #[test]
@@ -1492,9 +1862,13 @@ fn compact_and_markdown_write_the_continuation_and_the_hint() {
         compact.contains("continuation id=c3 unit=records shown=2 remaining=146 cut_lines=0"),
         "{compact}"
     );
-    assert_eq!(compact.lines().last(), Some("more: next"));
+    assert!(compact.starts_with("OK find \u{b7} "), "{compact}");
+    assert!(compact.lines().next().unwrap().ends_with("more: next"));
     let markdown = render(&continued(true), &options(OutputFormat::Markdown));
-    assert!(markdown.ends_with("more: next c3"), "{markdown}");
+    assert!(
+        markdown.lines().next().unwrap().ends_with("more: next c3"),
+        "{markdown}"
+    );
 }
 
 #[test]

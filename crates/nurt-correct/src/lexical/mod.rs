@@ -6,12 +6,12 @@
 // Responsibility:   Lexical correction rules.
 // Dependencies:     front, rules
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexical correction rules.
 //!
-//! The rules `L01` to `L24` correct the notation of a program: names, quotes,
+//! The rules `L01` to `L25` correct the notation of a program: names, quotes,
 //! brackets, pipes, separators, white space and the notation of paths. Each
 //! rule has one certainty class (see [`RULES`]). Rules that need the type of
 //! an argument place (`L01`, `L02`, `L05`, `L06`, `L19`, `L22`, `L23`, `L24`

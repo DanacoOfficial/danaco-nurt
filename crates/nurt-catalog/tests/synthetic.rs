@@ -6,7 +6,7 @@
 // Responsibility:   Tests of catalog loading, validation, extensions and results on synthetic catalogs.
 // Dependencies:     common, nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of catalog loading, validation, extensions and results on synthetic
@@ -455,9 +455,9 @@ fn summary_result_lists_groups_with_counts() {
     let registry = Registry::load_embedded().unwrap();
     let result = registry.catalog_json(&CatalogQuery::Summary).unwrap();
     assert_eq!(result["format"], CATALOG_RESULT_FORMAT);
-    assert_eq!(result["total"], 177);
+    assert_eq!(result["total"], 187);
     assert_eq!(result["groups"][0]["name"], "core");
-    assert_eq!(result["groups"][0]["commands"], 34);
+    assert_eq!(result["groups"][0]["commands"], 37);
     assert_eq!(result["groups"][0]["origin"], "core");
     assert_eq!(result["catalog_rev"], registry.catalog_rev().unwrap());
 }
@@ -470,7 +470,7 @@ fn group_result_lists_command_briefs() {
         .unwrap();
     assert_eq!(result["group"]["name"], "verify");
     let commands = result["commands"].as_array().unwrap();
-    assert_eq!(commands.len(), 8);
+    assert_eq!(commands.len(), 9);
     assert!(commands[0]["category"].is_string());
     assert!(commands[0].get("param").is_none());
 }

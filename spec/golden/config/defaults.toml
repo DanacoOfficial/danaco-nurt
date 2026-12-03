@@ -16,11 +16,16 @@ max_read = 8
 max_effect = 4
 require_first_char = true
 candidates_ttl = "10m"
+auto_accept = "none"
 
 [scope]
 # The key base (absolute directory of relative paths) is not set by default.
 project_roots = []
 trusted_projects = []
+approve_targets = 5000
+approve_bytes = "10gib"
+zones = true
+free_dirs = []
 
 [journal]
 enabled = true
@@ -34,6 +39,7 @@ max_op_size = "unlimited"
 oversize = "skip"
 age_clock = "wall"
 pin_max_age = "1d"
+session_idle = "4h"
 overwrite = "exchange"
 count_undo_as_op = true
 history_keep = 1000
@@ -55,6 +61,7 @@ reserve = "15%"
 reserve_min = "5gib"
 reserve_max = "50gib"
 # The keys soft and margin are computed from the reserve when not set.
+warn_below = "1gib"
 poll_ms = 250
 poll_fast_ms = 50
 heartbeat_ms = 500
@@ -62,9 +69,10 @@ heartbeat_max_age_ms = 2000
 sync_budget_ms = 1500
 settle_ms = 1000
 quota_aware = true
+volume_probe_ms = 1500
 
 [run]
-timeout = "2m"
+timeout = "0s"
 wait = "3s"
 idle_timeout = "1m"
 kill_grace = "5s"
@@ -80,6 +88,7 @@ parallel = 1
 spool_max = "1gib"
 supervisor = "auto"
 waits_threshold = "3s"
+max_wait = "10m"
 
 [run.env_defaults]
 PYTHONUTF8 = "1"
@@ -97,7 +106,7 @@ color = "auto"
 head = 20
 tail = 40
 max_bytes = 4096
-first_chars = 500
+first_chars = 100000
 spool_ttl = "1h"
 # The key results_dir defaults to the directory results in the state directory.
 
@@ -233,3 +242,6 @@ ttl = "1d"
 # The keys backends and group default to the values of the system.
 default = "account"
 allowed = true
+
+[mcp]
+notify_jobs = false

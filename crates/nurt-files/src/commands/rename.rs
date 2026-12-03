@@ -6,7 +6,7 @@
 // Responsibility:   `rename`: renames entries within their directory.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `rename`: renames entries within their directory.
@@ -17,14 +17,21 @@
 //! component changes; `move` changes the directory. Renames whose new name
 //! is the old name of another renamed entry run after that entry is renamed;
 //! renames that form a cycle are rejected.
+//!
+//! In the source form a derived name (`pattern` and `with`) applied to a
+//! directory `path` renames the files the directory holds, found as `replace`
+//! finds them: `glob`, `file_type`, `hidden` and `gitignore` select them. A
+//! directory named with `to` is renamed itself. A call that renames no entry
+//! because there is no target, or no name holds the pattern, fails with
+//! `E_NO_MATCH` unless `on_missing` is `skip`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, FileKind, FileMeta};
+use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow};
 use nurt_contracts::journal::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -36,18 +43,28 @@ use nurt_text::search::{Pattern, SearchOptions, Searcher};
 use nurt_text::template::{CaptureSource, Groups, Template};
 use serde_json::Value as Json;
 
+use super::replace::has_file_type;
+
 use super::conflict::{
     CHECK_REFERENCES, CHECKPOINT_INTERVAL, Occupant, OnConflict, Placer, Source, Step, TO, child,
     directory_exists_error, effect_output, exists_error, flag, fold, is_case_variant,
     kind_mismatch_error, missing_state, on_conflict_param, references_left, run_steps,
     same_entry_error, sources, type_error,
 };
+use crate::common::params::{self, OnMissing};
 use crate::common::path::PATH_FIELD;
+use crate::walk::{KindFilter, WalkItem, WalkOptions, Walker};
 
 const COMMAND: &str = "rename";
 const PATH: &str = "path";
 const PATTERN: &str = "pattern";
 const WITH: &str = "with";
+const GLOB: &str = "glob";
+const FILE_TYPE: &str = "file_type";
+const ON_MISSING: &str = "on_missing";
+
+/// Default of `glob`: every file.
+const DEFAULT_GLOB: &str = "**";
 
 /// Stage of `rename`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -323,7 +340,17 @@ impl EffectStage for Rename {
         let rule = Rule::read(args)?;
         let on_conflict = on_conflict_param(args, OnConflict::Error)?;
         let check_references = flag(args, CHECK_REFERENCES, false)?;
-        let sources = sources(args, input, ctx, PATH)?;
+        let on_missing = on_missing(args)?;
+        let source_form = input.is_none();
+        let mut sources = sources(args, input, ctx, PATH)?;
+        if source_form && !matches!(rule, Rule::To) {
+            sources = walk_directories(sources, args, ctx)?;
+        }
+        if sources.is_empty() && on_missing == OnMissing::Error {
+            return Err(no_targets_error(0));
+        }
+        let targets = sources.len();
+        let mut matched = 0_usize;
         let mut planner = Planner {
             on_conflict,
             placer: Placer::new(fs),
@@ -345,8 +372,12 @@ impl EffectStage for Rename {
                 planner.summary.unchanged += 1;
                 continue;
             }
+            matched += 1;
             check_name(&new)?;
             planner.add(source, meta, &new)?;
+        }
+        if matched == 0 && !matches!(rule, Rule::To) && on_missing == OnMissing::Error {
+            return Err(no_targets_error(targets));
         }
         planner.decide()?;
         let order = planner.order()?;
@@ -377,6 +408,93 @@ impl EffectStage for Rename {
         let mut outcome = EffectOutcome::new(output);
         outcome.changes = changes;
         Ok(outcome)
+    }
+}
+
+/// `on_missing`; `error` without a value, so that a call that renames
+/// nothing is not a silent success.
+fn on_missing(args: &BoundArgs) -> Result<OnMissing> {
+    match args.value(ON_MISSING) {
+        None | Some(Value::Null) => Ok(OnMissing::Error),
+        Some(_) => params::on_missing_param(args),
+    }
+}
+
+/// Error of a call that matched no target: `targets` entries were considered,
+/// none of them has a name the pattern changes.
+fn no_targets_error(targets: usize) -> Error {
+    let message = if targets == 0 {
+        format!(
+            "`{COMMAND}` matched 0 targets: the input is empty or `{PATH}` holds no file that matches `{GLOB}` and `{FILE_TYPE}`"
+        )
+    } else {
+        format!(
+            "`{COMMAND}` matched 0 targets: the pattern does not occur in the name of any of the {targets} entries; give a part of an existing name, or `{ON_MISSING}: skip`"
+        )
+    };
+    Error::new(ErrorCode::NoMatch, message).with_actual(Json::from(0))
+}
+
+/// The sources of the source form with every directory replaced by the files
+/// it holds that match `glob`, `file_type` and the walk filters, each file
+/// once.
+fn walk_directories(sources: Vec<Source>, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Source>> {
+    let fs = ctx.require_fs()?;
+    let mut globs = text_list(args, GLOB)?;
+    if globs.is_empty() {
+        globs.push(DEFAULT_GLOB.to_owned());
+    }
+    let file_types = text_list(args, FILE_TYPE)?;
+    let filters = params::walk_filters(args)?;
+    let mut seen = HashSet::new();
+    let mut expanded = Vec::with_capacity(sources.len());
+    for source in sources {
+        ctx.checkpoint()?;
+        let is_directory = fs
+            .metadata(&source.path, Follow::NoFollow)
+            .is_ok_and(|meta| meta.kind == FileKind::Directory);
+        if !is_directory {
+            if seen.insert(source.path.clone()) {
+                expanded.push(source);
+            }
+            continue;
+        }
+        let mut options = WalkOptions {
+            globs: globs.clone(),
+            kind: KindFilter::File,
+            ..WalkOptions::default()
+        };
+        filters.apply(&mut options);
+        let mut found = Vec::new();
+        Walker::new(options)?.run(
+            fs,
+            std::slice::from_ref(&source.path),
+            &|| ctx.checkpoint(),
+            |item| {
+                if let WalkItem::Entry(entry) = item {
+                    found.push(entry.path);
+                }
+                ControlFlow::Continue(())
+            },
+        )?;
+        for path in found {
+            if has_file_type(&path, &file_types) && seen.insert(path.clone()) {
+                expanded.push(Source::from_path(path));
+            }
+        }
+    }
+    Ok(expanded)
+}
+
+fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
+    let item = |value: &Value| match value {
+        Value::Glob(text) | Value::Text(text) | Value::Enum(text) => Ok(text.clone()),
+        _ => Err(type_error(COMMAND, name, "a text or a list of texts")),
+    };
+    match args.value(name) {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::List(items)) => items.iter().map(item).collect(),
+        Some(value) => item(value).map(|text| vec![text]),
     }
 }
 
@@ -785,6 +903,124 @@ mod tests {
         assert_eq!(run.summary("renamed"), Some(0));
         assert_eq!(run.codes(), [Notable::NothingMatched]);
         assert!(test.fs().exists(&source));
+    }
+
+    #[test]
+    fn a_pattern_on_a_directory_renames_the_files_it_holds() {
+        let test = TestContext::new();
+        let root = dir(&test, "/img");
+        file(&test, "/img/a.jpeg", b"a");
+        file(&test, "/img/deep/b.jpeg", b"b");
+        file(&test, "/img/notes.txt", b"n");
+        let call =
+            by_pattern(Value::Text(".jpeg".to_owned()), ".jpg").with(PATH, path_arg(&root), false);
+        let outcome = run(&Rename, &test, &call, None).unwrap();
+        assert!(test.fs().exists(&abs("/img/a.jpg")));
+        assert!(test.fs().exists(&abs("/img/deep/b.jpg")));
+        assert!(test.fs().exists(&abs("/img/notes.txt")));
+        assert!(test.fs().exists(&root));
+        assert_eq!(outcome.summary("renamed"), Some(2));
+        assert_eq!(outcome.summary("unchanged"), Some(1));
+    }
+
+    #[test]
+    fn glob_and_file_type_select_the_files_of_a_directory() {
+        let test = TestContext::new();
+        let root = dir(&test, "/img");
+        file(&test, "/img/a_old.png", b"a");
+        file(&test, "/img/a_old.txt", b"b");
+        file(&test, "/img/deep/c_old.png", b"c");
+        let call = by_pattern(Value::Text("_old".to_owned()), "")
+            .with(PATH, path_arg(&root), false)
+            .with(
+                GLOB,
+                ArgValue::Value(Value::Text("*.png".to_owned())),
+                false,
+            );
+        run(&Rename, &test, &call, None).unwrap();
+        assert!(test.fs().exists(&abs("/img/a.png")));
+        assert!(test.fs().exists(&abs("/img/a_old.txt")));
+
+        let test = TestContext::new();
+        let root = dir(&test, "/img");
+        file(&test, "/img/a_old.png", b"a");
+        file(&test, "/img/a_old.txt", b"b");
+        file(&test, "/img/deep/c_old.png", b"c");
+        let call = by_pattern(Value::Text("_old".to_owned()), "")
+            .with(PATH, path_arg(&root), false)
+            .with(
+                FILE_TYPE,
+                ArgValue::Value(Value::List(vec![Value::Text("png".to_owned())])),
+                false,
+            );
+        run(&Rename, &test, &call, None).unwrap();
+        assert!(test.fs().exists(&abs("/img/a.png")));
+        assert!(test.fs().exists(&abs("/img/deep/c.png")));
+        assert!(test.fs().exists(&abs("/img/a_old.txt")));
+    }
+
+    #[test]
+    fn a_directory_named_with_to_is_renamed_itself() {
+        let test = TestContext::new();
+        let root = dir(&test, "/data/old");
+        file(&test, "/data/old/a.txt", b"a");
+        run(&Rename, &test, &named(&root, "new"), None).unwrap();
+        assert!(test.fs().exists(&abs("/data/new/a.txt")));
+        assert!(!test.fs().exists(&root));
+    }
+
+    #[test]
+    fn no_matching_name_or_target_is_an_error_by_default() {
+        let test = TestContext::new();
+        let root = dir(&test, "/img");
+        file(&test, "/img/notes.txt", b"n");
+        let call =
+            by_pattern(Value::Text(".jpeg".to_owned()), ".jpg").with(PATH, path_arg(&root), false);
+        let error = run(&Rename, &test, &call, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+        assert!(error.message.contains("matched 0 targets"));
+        assert_untouched(&test);
+
+        let empty = dir(&test, "/empty");
+        let call =
+            by_pattern(Value::Text(".jpeg".to_owned()), ".jpg").with(PATH, path_arg(&empty), false);
+        let error = run(&Rename, &test, &call, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+
+        let single = file(&test, "/img/readme.md", b"r");
+        let call = by_pattern(Value::Text("draft".to_owned()), "final").with(
+            PATH,
+            path_arg(&single),
+            false,
+        );
+        let error = run(&Rename, &test, &call, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+
+        let call = by_pattern(Value::Text("draft".to_owned()), "final");
+        let error = run(&Rename, &test, &call, Some(vec![entry(&single)])).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+        let error = run(&Rename, &test, &call, Some(Vec::new())).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+        assert_untouched(&test);
+    }
+
+    #[test]
+    fn on_missing_skip_reports_nothing_matched() {
+        let test = TestContext::new();
+        let root = dir(&test, "/img");
+        file(&test, "/img/notes.txt", b"n");
+        let call = by_pattern(Value::Text(".jpeg".to_owned()), ".jpg")
+            .with(PATH, path_arg(&root), false)
+            .with(ON_MISSING, choice_arg("skip"), false);
+        let outcome = run(&Rename, &test, &call, None).unwrap();
+        assert_eq!(outcome.codes(), [Notable::NothingMatched]);
+        assert_eq!(outcome.summary("renamed"), Some(0));
+        let empty = dir(&test, "/empty");
+        let call = by_pattern(Value::Text(".jpeg".to_owned()), ".jpg")
+            .with(PATH, path_arg(&empty), false)
+            .with(ON_MISSING, choice_arg("skip"), false);
+        let outcome = run(&Rename, &test, &call, None).unwrap();
+        assert_eq!(outcome.codes(), [Notable::NothingMatched]);
     }
 
     #[test]

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.diff. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
@@ -142,12 +142,12 @@ Show the changes of one function since the previous commit.
 git.diff "/home/user/repo" from: "HEAD~1" path: ["/home/user/repo/src/parser.rs"] symbol: "parse_expr"
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 120  shown 50  more: next
+OK git.diff · matched 120 · shown 50 · more: next
 ```
 
 ## Errors

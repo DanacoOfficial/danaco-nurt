@@ -6,7 +6,7 @@
 // Responsibility:   Classification of command lines by their effect outside the file system and by the way the started program behaves.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of command lines by their effect outside the file system
@@ -20,6 +20,7 @@
 mod argv;
 mod pattern;
 mod table;
+mod transient;
 
 use std::sync::OnceLock;
 
@@ -27,6 +28,8 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 
 use self::argv::{Invocation, invocations};
 use self::table::{Class, Rule, Tables};
+
+pub(crate) use self::transient::{Judgement, TransientRules};
 
 /// Rule of the effect table that matched a command line.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/Wire/EnvelopeOptions.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System.Collections.Generic;
@@ -18,6 +18,9 @@ internal sealed class EnvelopeOptions
 {
     [JsonPropertyName("preview")]
     public bool? Preview { get; set; }
+
+    [JsonPropertyName("approve")]
+    public bool? Approve { get; set; }
 
     [JsonPropertyName("base")]
     public string? Base { get; set; }
@@ -42,6 +45,9 @@ internal sealed class EnvelopeOptions
 
     [JsonPropertyName("max_chars")]
     public int? MaxChars { get; set; }
+
+    [JsonPropertyName("budget_chars")]
+    public int? BudgetChars { get; set; }
 
     [JsonPropertyName("save_to")]
     public string? SaveTo { get; set; }

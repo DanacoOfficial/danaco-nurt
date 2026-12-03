@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Journal and file system contract
@@ -65,8 +65,14 @@ Accounts with separate state directories number their operations locally. The
 exclusive creation of the marker `pending/<N>` decides who owns a number. A
 transaction that loses that claim (the marker or an entry of the number
 already exists) takes a new number and tries again, at most eight times, while
-it has no part open yet; only then is the journal given up for the operation
-and the target marked irreversible with `journal_error`.
+it has no part open yet; only then is the journal given up for the operation.
+The previous content is then kept by the cascade of preservation paths
+(another place on the volume, the state directory, another volume, the result,
+a file next to the result, memory) and, when a file holds it, named by the
+entry. Only when no path accepts it is the target marked irreversible with
+`journal_error` or `no_space_for_copy`, and the `detail` of the marker carries
+the complete alert: that the operation cannot be undone, why, and every path
+that was tried.
 
 ## 3. Transaction protocol
 
@@ -97,7 +103,21 @@ stage returns. The stage never commits.
    crash before the flush is rolled back by recovery, which restores every
    target that does not hold the recorded previous state, whatever part of the
    new content reached the disk (section 4). Nothing is committed before the
-   flush returned; a failed flush rolls the transaction back.
+   flush returned; a failed flush rolls the transaction back. When the volume
+   of an existing regular file has no room for the staged file (`E_NO_SPACE`
+   while the staged file is created or filled) and the new content does not
+   make the file larger (`WriteBytes` and `CopyFrom` of at most the size of the
+   file, `WriteAt` that ends inside the file, `SetLength` not above the size),
+   the journal writes the content into the file itself, after the previous
+   content was kept: by the copy in the entry, or, when that copy fails for lack
+   of room, by the cascade of preservation paths. The entry records the target
+   as written in place, so that a rollback and `undo` restore the content by
+   writing it back. A change that makes the file larger, a `CommitStaged` and a
+   change of a file that does not exist are not written in place: they fail with
+   `E_NO_SPACE` and nothing is changed. The lack of room for the journal itself
+   never fails an operation: not the copy of the previous content, not the move
+   of the previous file or of a replaced destination into the entry, not the
+   commit.
 3. Expected state. `TargetSpec::expect` (`unchecked`, `absent`, an entity
    tag or a content hash) is checked atomically with the change. A mismatch
    fails with `E_STALE` and rolls the whole transaction back. An entity tag
@@ -215,6 +235,19 @@ rejects version 2 and changes nothing.
 
 `JournalStore::recover` runs before the first transaction of a process and
 before the first operation after a reboot; it also expires overdue entries.
+The expiry pass reads every entry of every journal volume, including the
+entries of other accounts, so a host that starts often may set a review
+interval (`JournalBuilder::review_interval`; the program `nurt` sets 60
+seconds). Within the interval after a review `recover` skips the expiry pass,
+unless the boot changed, the account made an operation (the length of its
+operation index changed) or the retention settings changed. The record of the
+last review is the file `review-stamp.json` in the state directory. The space
+service, `sweep`, `journal.limits`, `journal.pin` and `journal.purge` do not
+consult the interval. An entry can therefore outlive its age limit by at most
+the interval, and entries that other accounts add can exceed a size budget for
+that time. The expiry pass reads the manifest of an entry of another account
+but not its state file, because it expires only the entries of its own
+account.
 File systems without durable metadata after a flush have the journal disabled
 by default.
 
@@ -281,6 +314,26 @@ The journal is inactive by default on network, removable and memory-backed
 volumes and on volumes without durable metadata; it is active on overlay
 volumes, where entries of lower layers are preserved by copy.
 
+An unreachable volume recorded in `volumes.json` (an unmounted share, a
+stalled NFS or SMB server) never blocks the start. The space module asks every
+recorded volume on a helper thread and waits for all answers no longer than
+`space.volume_probe_ms` (default `1500`) in total. A volume that does not
+answer in that time, or answers with an error, is skipped for the session with
+one concise note, not an error; the other volumes work as usual. An operation
+whose target lies on a skipped volume fails with `E_TIMEOUT` (no answer) or
+`E_IO` (error), the problem `volume_unavailable` and a hint to mount the volume
+or check the share. The volume stays in `volumes.json`; it is asked again at
+the next start and after one minute. The start of the module itself is waited
+for at most four times that limit; a start that takes longer is reported as a
+problem of the journal and admission finds the service down until it ends.
+Recovery and every other read of the journal directories of the account leave
+out a skipped volume, so they do not wait for it. A program that changes a
+path written in it that lies on a skipped volume fails before it runs with the
+problem `volume_unavailable`; a path on an available volume is never refused
+because of another volume. The skipped volumes are named once on the error
+stream of the first call of a process (also with verbosity `quiet`) and by
+`nurt doctor`.
+
 ## 8. Undo and redo
 
 | Selector | Semantics | Entry |
@@ -289,6 +342,7 @@ volumes, where entries of lower layers are preserved by copy.
 | `op` | one entry, completely | scope `op` |
 | `to { after, all_sessions }` | all available entries newer than `after`, newest first, as one transaction; other sessions skipped and reported unless `all_sessions` | scope `to` |
 | `file { path, since }` | newest entries that touched one file, for that file only; source entries become `partial` | scope `file` |
+| `to { after: 0, all_sessions: false }` | the whole session: the command `undo session: true`, and `undo since:` with a number or a mark, which gives `after` the number of the mark | scope `to` |
 | `paths { op, paths }` | selected items of one entry; the entry becomes `partial` until all items are undone | scope `paths` |
 
 The conflict check compares the current hash of every item with the hash
@@ -420,6 +474,47 @@ when the user needs the space. Limits are evaluated against the current
 configuration: lowering a limit expires entries immediately, raising it never
 restores expired entries. A bulk operation expires as a whole; only reclaim for
 space may release part of an entry, which then becomes `partial`.
+
+The step limit and the age limit do not expire the entries of a session that has
+not ended. A session has ended when the newest entry of the session is older
+than `journal.session_idle` (measured as the age of an entry is, by the wall
+clock that never moves backwards, so that suspension and power-off count and a
+wall clock moved backwards never keeps a session open; default 4 hours, `0s`
+ends a session at once). Entries without a session belong to no session. The
+size budget, the budget over all volumes and the need for free space apply to
+every entry, so the rule that free space for the user has priority and that the
+journal never refuses an operation is unchanged: content released for space
+makes the entry `partial` and the alert is the same.
+
+### 10.1 Sessions: marks, changes and the preview of an undo
+
+A mark (`session.mark`) names a point of the journal of a session: it stores
+the number of the newest entry of the account when it was set. Marks take no
+number and are no entries; they are kept per session in the state directory
+(`session-marks/<hash>.json`, version 1, removed after `session.ttl` without a
+change) and are read with `JournalStore::session_marks`.
+
+`JournalStore::session_changes` computes, from the entries of one session, the
+net change of every file: the state before the oldest entry that touched the
+file (its preserved content when kept) against the state found now. A file
+changed back is not listed; a moved file is listed once with its source; a file
+whose current state differs from the one the last entry of the session left is
+marked `external`. It lists by path, counts entries by number and never by
+time.
+
+`JournalStore::session_reasons` reads the recorded program of each entry of a
+session and returns what it states: the `label` and `description` of `run` and
+the message of `git.commit`. Nothing is inferred. `session.summary` composes its
+text from the net changes, the marks and these reasons; the command is in the
+group `journal` of the catalog and is implemented by the crate `nurt-code`,
+because the comparison of symbols is a service of that crate.
+
+`JournalStore::undo_preview` selects entries exactly as `undo` does and returns
+what the undo would do without writing: the items with the state they return
+to, the items that cannot be restored (released for space, never kept), the
+differences of the undo check as a list instead of an error, the skipped
+entries of other sessions and the expired entries of the range. It consumes no
+number.
 
 Retention state (number of entries, bytes held, oldest entry, effective limits
 and their sources) is reported only by `journal.status`

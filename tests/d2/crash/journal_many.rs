@@ -6,7 +6,7 @@
 // Responsibility:   Crash corpus of an operation that overwrites many small files.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of an operation that overwrites many small files.
@@ -36,6 +36,7 @@ use nurt_crashfs::oracle::{
 use nurt_crashfs::points::{CrashPoint, Harness, Phase, Scenario, Trigger};
 use nurt_fs::failpoint::{FailPoint, Failpoints, SeededFailpoints};
 use nurt_journal::layout::DIR_NAME;
+use nurt_journal::rescue::RESCUE_DIR;
 use nurt_journal::store::Journal;
 
 use crate::corpus::assert_clean;
@@ -129,6 +130,7 @@ fn perform(journal: &Journal) -> Performed {
             },
             reasons: Vec::new(),
             code: None,
+            alerts: Vec::new(),
         },
         Err(error) => Performed {
             outcome: if error.code() == ErrorCode::Internal {
@@ -138,6 +140,7 @@ fn perform(journal: &Journal) -> Performed {
             },
             reasons: Vec::new(),
             code: Some(error.code()),
+            alerts: Vec::new(),
         },
     }
 }
@@ -151,6 +154,7 @@ fn check(fs: &dyn Fs, phase: Phase, outcome: OpOutcome) -> Result<(), Violation>
         &[
             std::path::Path::new(DIR_NAME),
             std::path::Path::new(STATE_DIR),
+            std::path::Path::new(RESCUE_DIR),
         ],
     )?;
     check_preserved(&tree_before(), &targets(), &volume)?;

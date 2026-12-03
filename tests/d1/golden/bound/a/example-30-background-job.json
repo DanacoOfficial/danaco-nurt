@@ -1,8 +1,8 @@
 {
   "nurt": "1.1",
   "bound": "1.1",
-  "catalog_rev": "sha256:585d89e4c4f2c0083a776cbbfd5d384b489a4745b28e0eff88dfcaaba1112abf",
-  "corr_rev": "sha256:50622c69abac21b95657cb610a2127bcbe67651a2c285f7ede0f6bbb6ff2ce78",
+  "catalog_rev": "sha256:eec9e617eeb3d54f6f58868477dcb88d9374e2ea63e574488e8fb6f0f2ba8102",
+  "corr_rev": "sha256:fe02a80527013854e8b00944d5331f20d6e82228f1f07beb95c7510faebf1f3f",
   "program": {
     "statements": [
       {
@@ -78,7 +78,7 @@
               "name": "timeout",
               "value": {
                 "t": "dur",
-                "v": 120000
+                "v": 0
               },
               "default": true
             },
@@ -169,8 +169,8 @@
             {
               "name": "dedupe",
               "value": {
-                "t": "bool",
-                "v": true
+                "t": "enum",
+                "v": "identical"
               },
               "default": true
             },
@@ -283,6 +283,45 @@
                 "v": false
               },
               "default": true
+            },
+            {
+              "name": "shell",
+              "value": {
+                "t": "enum",
+                "v": "none"
+              },
+              "default": true
+            },
+            {
+              "name": "retry",
+              "value": {
+                "t": "int",
+                "v": 0
+              },
+              "default": true
+            },
+            {
+              "name": "retry_on",
+              "value": {
+                "t": "enum",
+                "v": "transient"
+              },
+              "default": true
+            },
+            {
+              "name": "retry_codes",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "retry_delay",
+              "value": {
+                "t": "dur",
+                "v": 2000
+              },
+              "default": true
             }
           ],
           "span": [
@@ -373,6 +412,20 @@
               "default": true
             },
             {
+              "name": "until",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "match",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
               "name": "view",
               "value": {
                 "t": "enum",
@@ -397,6 +450,14 @@
             },
             {
               "name": "dedupe",
+              "value": {
+                "t": "enum",
+                "v": "off"
+              },
+              "default": true
+            },
+            {
+              "name": "all_sessions",
               "value": {
                 "t": "bool",
                 "v": false

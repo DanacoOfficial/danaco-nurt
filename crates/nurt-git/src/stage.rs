@@ -6,7 +6,7 @@
 // Responsibility:   The `git.stage` command: staging and unstaging files and hunks.
 // Dependencies:     bstr, command, gix, gix_hash, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.stage` command: staging and unstaging files and hunks.
@@ -24,7 +24,8 @@
 //! resolves the conflict and records its stages in the resolve-undo data, as
 //! `git add` does.
 
-mod command;
+pub(crate) mod command;
+mod resolved;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
@@ -36,6 +37,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
 
 pub use command::GitStageCommand;
+pub(crate) use resolved::{FileEdit, Resolved, plan_resolved};
 
 use crate::branch::quoted_repo;
 use crate::diff::command::glob_match;

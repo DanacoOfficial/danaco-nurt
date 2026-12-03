@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grammar
@@ -67,6 +67,16 @@ without a value is `true`.
 ```ebnf
 steps       = "steps" , block ;
 ```
+
+The last statement of a `steps` block, or of a script, may be a `verify` that
+stands alone, a pipeline of the one stage `verify` (`verify`, `verify (check)`,
+`verify allow_incomplete: true`). It is not a step: it is the check of all the
+steps before it. The binder takes it out of the block and binds it as the
+`verify` stage of the `steps` construct; a script of several statements that
+ends with such a `verify` is bound as one `steps` block, after its leading
+`params` and `define` statements. No production is added: the form is the
+existing pipeline of one stage. A `verify` of this kind in a block inside
+another construct, and a block with only a `verify`, is `E_ARG`.
 
 ## 5. Functions
 

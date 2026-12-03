@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Commit conventions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Commit conventions
@@ -66,6 +66,7 @@ repository area:
 | `tools` | scripts in `tools/` |
 | `release` | release preparation |
 | `repo` | repository files: license, notice, readme, contribution guide |
+| `website` | the website in `website/` |
 
 The scope may be omitted for a change that affects many areas.
 

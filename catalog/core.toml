@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -84,10 +84,10 @@ summary = "Find entries under a directory by name pattern and attributes."
 
 [[command.param]]
 name = "path"
-type = "path"
+type = "list<path>"
 position = 1
 required = true
-summary = "Directory to search."
+summary = "Directory or directories to search, in the order given."
 
 [[command.param]]
 name = "glob"
@@ -120,6 +120,12 @@ name = "follow_links"
 type = "bool"
 default = "false"
 summary = "Descend into linked directories."
+
+[[command.param]]
+name = "vcs"
+type = "bool"
+default = "false"
+summary = "Descend into version control directories (.git, .hg, .svn)."
 
 [[command.param]]
 name = "gitignore"
@@ -804,8 +810,13 @@ reversibility_note = "A failed check rolls back the preceding change from the jo
 name = "check"
 type = "pipeline"
 position = 1
-required = true
-summary = "Pipeline that checks the result of the change."
+summary = "Pipeline that checks the result of the change; project.check of the project of the changed files when omitted."
+
+[[command.param]]
+name = "allow_incomplete"
+type = "bool"
+default = "false"
+summary = "Keep the change when the default check did not run every step."
 
 # Changes of files and content.
 
@@ -836,10 +847,11 @@ summary = "Text to write."
 
 [[command.param]]
 name = "mode"
-type = "enum(create|overwrite|append|prepend)"
-required = true
-values = ["create", "overwrite", "append", "prepend"]
-summary = "Write mode; there is no default."
+type = "enum(auto|create|overwrite|append|prepend)"
+default = "auto"
+report_default = true
+values = ["auto", "create", "overwrite", "append", "prepend"]
+summary = "Write mode; auto creates a missing file and replaces an existing one with a warning, create fails when the file exists."
 
 [[command.param]]
 name = "from"
@@ -1115,9 +1127,9 @@ summary = "Text to insert."
 
 [[command.param]]
 name = "in"
-type = "path"
+type = "list<path>"
 required = true
-summary = "File in the source form."
+summary = "Files in the source form."
 
 [[command.param]]
 name = "line"
@@ -1190,7 +1202,7 @@ summary = "Changes: replace and with, insert with line and position, or delete_l
 [[command.param]]
 name = "expect"
 type = "range"
-summary = "Expected number of replacements of each change."
+summary = "Expected number of replacements of each change; a change without expect or occurrence needs exactly one match."
 
 [[command.param]]
 name = "if_match"
@@ -1255,6 +1267,7 @@ summary = "Target directory, created when missing."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
 
@@ -1324,6 +1337,7 @@ summary = "Target directory, created when missing."
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
 default = "overwrite"
+report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
 
@@ -1393,6 +1407,57 @@ params = ["on_missing", "check_references"]
 summary = "Remove the input entries, lines, matches, items, nodes or jobs."
 
 [[command]]
+name = "erase"
+category = "change"
+reversibility = "irreversible"
+effect = "local"
+implementation = "builtin"
+input = ["none", "entry"]
+output = ["effect"]
+summary = "Permanently remove files and directory trees without keeping them in the journal, after a preview and a confirmation."
+reversibility_note = "Erased files and directories are not kept anywhere and `undo` cannot bring them back; the journal records only the operation."
+
+[[command.param]]
+name = "path"
+type = "list<path>"
+position = 1
+required = true
+repeated = true
+summary = "Absolute paths to erase in the source form; directories are erased recursively and links are erased as links."
+
+[[command.param]]
+name = "confirm"
+type = "text"
+summary = "Confirmation token of the preview of the same targets; without it nothing is erased and the call returns E_CONFIRM with the token."
+
+[[command.param]]
+name = "one_filesystem"
+type = "bool"
+default = "true"
+summary = "Do not cross into another file system below a target; entries there are skipped and counted."
+
+[[command.param]]
+name = "on_missing"
+type = "enum(skip|error)"
+default = "skip"
+values = ["skip", "error"]
+summary = "Behaviour when a path does not exist."
+
+[[command.form]]
+name = "source"
+input = ["none"]
+positional = ["path"]
+required = ["path"]
+expand = "path"
+summary = "Erase the given paths."
+
+[[command.form]]
+name = "stage"
+input = ["entry"]
+params = ["confirm", "one_filesystem", "on_missing"]
+summary = "Erase the input entries."
+
+[[command]]
 name = "rename"
 category = "change"
 reversibility = "reversible"
@@ -1407,7 +1472,7 @@ required_groups = ["replacement"]
 name = "path"
 type = "path"
 required = true
-summary = "Entry to rename in the source form."
+summary = "Entry to rename in the source form; with pattern and with, a directory stands for the files it holds."
 
 [[command.param]]
 name = "pattern"
@@ -1442,6 +1507,37 @@ type = "bool"
 default = "false"
 summary = "Report references to the old names left after the change."
 
+[[command.param]]
+name = "on_missing"
+type = "enum(skip|error)"
+default = "error"
+values = ["skip", "error"]
+summary = "Behaviour when no target matches: fail with E_NO_MATCH, or report nothing_matched."
+
+[[command.param]]
+name = "glob"
+type = "glob | list<glob>"
+default = '"**"'
+summary = "Name patterns of the files in a directory of path."
+
+[[command.param]]
+name = "file_type"
+type = "list<text>"
+default = "[]"
+summary = "File types by extension of the files in a directory of path, such as go or ts."
+
+[[command.param]]
+name = "hidden"
+type = "bool"
+default = "true"
+summary = "Include hidden files of a directory of path."
+
+[[command.param]]
+name = "gitignore"
+type = "bool"
+default = "false"
+summary = "Apply the rules of .gitignore files in a directory of path."
+
 [[command.form]]
 name = "source"
 input = ["none"]
@@ -1455,7 +1551,7 @@ name = "stage"
 input = ["entry"]
 positional = ["pattern", "with"]
 required = ["replacement"]
-params = ["pattern", "with", "to", "on_conflict", "check_references"]
+params = ["pattern", "with", "to", "on_conflict", "check_references", "on_missing"]
 summary = "Rename the input entries."
 
 [[command]]
@@ -1640,13 +1736,14 @@ type = "list<text>"
 position = 1
 required = true
 per_record = true
-summary = "Program and arguments; the first element is the program."
+summary = "Program and arguments; the first element is the program. With shell, one text: the line of the shell."
 
 [[command.param]]
 name = "cwd"
 type = "path"
-required = true
 default_from = "base"
+default_note = "the call parameter base, otherwise the current directory of the process"
+report_default = true
 summary = "Working directory of the program."
 
 [[command.param]]
@@ -1669,8 +1766,8 @@ summary = "Text or file given on standard input; the input is empty otherwise."
 [[command.param]]
 name = "timeout"
 type = "duration"
-default = "120s"
-summary = "Time limit of the program."
+default = "0s"
+summary = "Time limit of the program; 0s is no limit."
 
 [[command.param]]
 name = "idle_timeout"
@@ -1736,9 +1833,10 @@ summary = "Lines of context around lines matching filter."
 
 [[command.param]]
 name = "dedupe"
-type = "bool"
-default = "true"
-summary = "Collapse repeated output lines, also lines that differ only in numbers."
+type = "bool | enum(off|identical|numbers)"
+default = "identical"
+values = ["off", "identical", "numbers"]
+summary = "Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers."
 
 [[command.param]]
 name = "quiet_on_success"
@@ -1756,7 +1854,7 @@ summary = "Encoding of the program output; auto detects it."
 name = "watch"
 type = "list<path>"
 default_from = "cwd"
-summary = "Directories in which changes made by the program are detected."
+summary = "Directories observed for changes while the program runs; the list may hold changes of other processes."
 
 [[command.param]]
 name = "track_changes"
@@ -1819,6 +1917,37 @@ type = "bool"
 default = "false"
 summary = "Stop starting batches after the first failed batch."
 
+[[command.param]]
+name = "shell"
+type = "enum(none|sh|bash|powershell|cmd)"
+default = "none"
+values = ["none", "sh", "bash", "powershell", "cmd"]
+summary = "Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell."
+
+[[command.param]]
+name = "retry"
+type = "int"
+default = "0"
+summary = "Number of repeated attempts, 0 to 3, after a transient failure; compiler errors and failed tests are never repeated."
+
+[[command.param]]
+name = "retry_on"
+type = "enum(transient|codes)"
+default = "transient"
+values = ["transient", "codes"]
+summary = "Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes."
+
+[[command.param]]
+name = "retry_codes"
+type = "list<int>"
+summary = "Exit codes that are repeated with retry_on: codes."
+
+[[command.param]]
+name = "retry_delay"
+type = "duration"
+default = "2s"
+summary = "Pause before the first repeated attempt; doubled for each further one, at most 30s."
+
 [[command]]
 name = "jobs"
 category = "source"
@@ -1869,7 +1998,20 @@ name = "wait"
 type = "duration"
 default = "0s"
 waits = true
-summary = "Time to wait for the job to finish."
+summary = "Time to wait for the job to finish; without id, for the jobs of until, up to run.max_wait."
+
+[[command.param]]
+name = "until"
+type = "enum(any_finished|all_finished|output)"
+values = ["any_finished", "all_finished", "output"]
+waits = true
+default_note = "any_finished when wait is given; without id only"
+summary = "Condition that ends the wait for the running jobs: one ended, all ended, or an output line that matches."
+
+[[command.param]]
+name = "match"
+type = "regex"
+summary = "Pattern of the output line to wait for with until: output."
 
 [[command.param]]
 name = "view"
@@ -1891,9 +2033,16 @@ summary = "Lines of context around lines matching filter."
 
 [[command.param]]
 name = "dedupe"
+type = "bool | enum(off|identical|numbers)"
+default = "off"
+values = ["off", "identical", "numbers"]
+summary = "Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers."
+
+[[command.param]]
+name = "all_sessions"
 type = "bool"
 default = "false"
-summary = "Collapse repeated identical output lines."
+summary = "Show the jobs of every session; by default only the jobs of the current session are shown."
 
 [[command]]
 name = "stop"
@@ -1942,6 +2091,96 @@ values = ["forever"]
 waits = true
 default_note = "the default wait of run"
 summary = "Time to wait for the program before it continues as a job."
+
+[[command]]
+name = "session"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "Show or change the state of the session: base directory, environment variables and virtual environment."
+
+[[command.param]]
+name = "base"
+type = "path"
+summary = "Directory for relative paths and for cwd in the later calls of the session that give no base."
+
+[[command.param]]
+name = "env"
+type = "map<text>"
+summary = "Variables added to the environment of every run of the session; an empty value removes the variable."
+
+[[command.param]]
+name = "venv"
+type = "path"
+summary = "Virtual environment to activate: sets VIRTUAL_ENV and puts its bin directory (Scripts on Windows) first in PATH."
+
+[[command.param]]
+name = "reset"
+type = "bool"
+default = "false"
+summary = "Forget the state of the session before the other parameters apply."
+
+[[command]]
+name = "recipe"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect", "any"]
+summary = "Save a program under a name, and list, show, run or remove saved programs."
+reversibility_note = "Saving and removing change one recipe file, which the journal keeps. A run has the effects, and the reversibility, of the program of the recipe."
+effects = [
+  { action = "list", effect = "read", reversibility = "read" },
+  { action = "show", effect = "read", reversibility = "read" },
+  { action = "run", effect = "process", reversibility = "reversible_if_preserved", note = "The program of the recipe replaces the call and has its own effects." },
+]
+
+[[command.param]]
+name = "action"
+type = "enum(save|list|show|run|remove)"
+position = 1
+required = true
+values = ["save", "list", "show", "run", "remove"]
+summary = "Operation: save keeps a program under a name, list shows the recipes, show prints one program, run runs it and remove deletes it."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+summary = "Name of the recipe: lower-case letters, digits, - and _, at most 64 characters; needed by every action but list."
+
+[[command.param]]
+name = "program"
+type = "text"
+summary = "With save: the program of the recipe as text; a program with quotes is written as a raw text r#\"...\"#, and a program that declares params { ... } takes values in run."
+
+[[command.param]]
+name = "description"
+type = "text"
+summary = "With save: one line that tells what the recipe does; list shows it."
+
+[[command.param]]
+name = "scope"
+type = "enum(project|account)"
+values = ["project", "account"]
+default_note = "with save the project; with the other actions the project and then the account"
+summary = "Where the recipe is kept: in the file .nurt.recipes.toml of the project or in the configuration directory of the account; a name is looked up in the project first."
+
+[[command.param]]
+name = "mode"
+type = "enum(create|overwrite)"
+default = "create"
+values = ["create", "overwrite"]
+summary = "With save: create fails when the recipe exists, so a call without mode never replaces a recipe."
+
+[[command.param]]
+name = "with"
+type = "map<any>"
+summary = "With run: values for the parameters that the program declares with params; they are bound to the declared types."
 
 [[command]]
 name = "history"
@@ -1998,6 +2237,17 @@ name = "details"
 type = "bool"
 default = "false"
 summary = "Include the changes and differences of each operation."
+
+[[command.param]]
+name = "agent"
+type = "text"
+summary = "List only operations recorded by this session; a session identifies an agent."
+
+[[command.param]]
+name = "all_sessions"
+type = "bool"
+default = "false"
+summary = "List operations of every session; by default only the current session is listed."
 
 [[command]]
 name = "next"
@@ -2067,9 +2317,16 @@ exclusive_group = "selection"
 summary = "Undo every change of this file since the given point."
 
 [[command.param]]
+name = "session"
+type = "bool"
+default = "false"
+exclusive_group = "selection"
+summary = "Undo every operation of the current session, latest first, in one transaction; operations of other sessions are never undone."
+
+[[command.param]]
 name = "since"
-type = "int | instant"
-summary = "Operation or time from which changes of file are undone."
+type = "int | instant | text"
+summary = "Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file."
 
 [[command.param]]
 name = "paths"

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents journal.limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # journal.limits
@@ -41,6 +41,15 @@ An entry expires when any of three limits is exceeded:
 
 `unlimited` switches a limit off. Free space for the user is protected in
 every case: the journal never keeps data below the space reserve of a volume.
+
+The step limit and the age limit do not expire the entries of a session that
+has not ended: a session has ended when it made no operation for
+`journal.session_idle` (4 hours by default), and until then all its entries
+stay undoable whatever their number and age, also after `steps` or `age` is
+lowered. The size budget and the need for free space apply to every entry, so
+a lack of space still releases content, never refuses an operation, and is
+reported with the usual marker `irreversible`. Entries without a session
+belong to no session and expire by the limits.
 
 Each limit is resolved on its own from seven levels, in increasing
 precedence: built-in defaults, the system file, the user file, the project
@@ -86,7 +95,7 @@ and a call without `steps`, `age` and `size` only reports.
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none` | `journal_state`, `effect` |
+| default | `none` | `journal_state`, `effect`, `row` |
 
 Without `steps`, `age` and `size` the output is one `journal_state` record per
 selected volume, as from `journal.status`. Otherwise the output is one
@@ -94,7 +103,13 @@ selected volume, as from `journal.status`. Otherwise the output is one
 new limits were set, `after.expiring` lists the entries that expire (or would
 expire with `preview`), `after.expiring_bytes` gives their logical size, and
 `after.volumes` lists the effective limits of each selected volume with their
-sources.
+sources. A `row` record follows it with the limits the call gave (`steps`,
+`age` and `size`, written as the configuration writes them), the `scope`, the
+number of the entries that expire (`expiring`) and whether the limits were
+`applied`.
+The first line of the text is made from the row (`OK journal.limits · age 2h ·
+scope session`, and `· 3 entries expiring` when entries expire) and does not
+say that nothing matched, because the command selects no targets.
 
 ## Effect
 

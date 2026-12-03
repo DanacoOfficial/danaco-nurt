@@ -4,9 +4,9 @@
 //
 // Module:           nurt-git::review
 // Responsibility:   `git.review`: checks changes before a commit and reports `finding` records.
-// Dependencies:     collect, nurt_contracts, rules, subject
+// Dependencies:     builtin, collect, nurt_contracts, rules, subject
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.review`: checks changes before a commit and reports `finding`
@@ -20,8 +20,9 @@
 //!
 //! | Check | Finding |
 //! |---|---|
-//! | `secrets` | an added line matches a rule of the review rule service |
-//! | `conflict_markers` | an added line starts with `<<<<<<< ` or `>>>>>>> ` |
+//! | `secrets` | an added line matches a built-in rule or a rule of the review rule service |
+//! | `work_markers` | an added line holds a work-in-progress marker |
+//! | `conflict_markers` | an added line starts with `<<<<<<<` or `>>>>>>>` followed by a space or the end of the line |
 //! | `whitespace` | trailing white space (not in `.md` files), a space before a tab in the indentation, a new blank line at the end of the file |
 //! | `debug_statements` | a debugging call in a source file |
 //! | `final_newline` | the change leaves the file without a final line feed |
@@ -36,6 +37,14 @@
 //! `message` and the repository root as path. Line findings carry the hunk
 //! identifier (`path#number:fingerprint`) when the reviewed difference is the
 //! canonical difference that `git.stage` and `git.restore` accept.
+//!
+//! The `secrets` and `work_markers` checks work without any service: their
+//! rules are a table of data built into the crate (`data/review-rules.toml`), checked
+//! against a corpus of lines that every rule must and must not report. A
+//! review rule service, when the engine or an extension registers one, adds
+//! its rules to the built-in ones. A secret is never reported as a whole: the
+//! message of the finding gives the first characters of the value and its
+//! length. [`ReviewOutput::verdict`] sums a review up in one line.
 //!
 //! # Examples
 //!
@@ -56,6 +65,7 @@
 //! }
 //! ```
 
+mod builtin;
 mod collect;
 mod rules;
 mod subject;
@@ -89,8 +99,11 @@ pub const COMMAND: &str = "git.review";
 /// A check of `git.review`, declared in report order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Check {
-    /// Added lines matching a rule of the review rule service.
+    /// Added lines matching a built-in rule or a rule of the review rule
+    /// service.
     Secrets,
+    /// Added lines with a work-in-progress marker.
+    WorkMarkers,
     /// Leftover conflict markers.
     ConflictMarkers,
     /// White space errors.
@@ -111,8 +124,9 @@ pub enum Check {
 
 impl Check {
     /// Every check, in report order.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Secrets,
+        Self::WorkMarkers,
         Self::ConflictMarkers,
         Self::Whitespace,
         Self::DebugStatements,
@@ -136,6 +150,7 @@ impl Check {
     pub fn name(self) -> &'static str {
         match self {
             Self::Secrets => "secrets",
+            Self::WorkMarkers => "work_markers",
             Self::ConflictMarkers => "conflict_markers",
             Self::Whitespace => "whitespace",
             Self::DebugStatements => "debug_statements",
@@ -157,7 +172,7 @@ impl Check {
             Self::LargeFiles => FindingKind::LargeFiles,
             Self::Binary => FindingKind::Binary,
             Self::Subject => FindingKind::Subject,
-            Self::DebugStatements | Self::Tests => FindingKind::Other,
+            Self::DebugStatements | Self::WorkMarkers | Self::Tests => FindingKind::Other,
         }
     }
 
@@ -339,9 +354,64 @@ fn subject_max_error(value: i64) -> Error {
 pub struct ReviewOutput {
     /// Findings in report order.
     pub findings: Vec<Finding>,
-    /// Unusual effects for the report: excluded and skipped files, checks
-    /// without rules.
+    /// Unusual effects for the report: excluded and skipped files, rules
+    /// of the review rule service that could not be applied.
     pub notes: Vec<NotableEntry>,
+}
+
+impl ReviewOutput {
+    /// The verdict of the review in one line: whether the change may be
+    /// committed, and the number of findings by severity and of the files
+    /// they are in.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use nurt_git::review::ReviewOutput;
+    ///
+    /// assert_eq!(ReviewOutput::default().verdict(), "review passed: no findings");
+    /// ```
+    #[must_use]
+    pub fn verdict(&self) -> String {
+        let count = |severity: FindingSeverity| {
+            self.findings
+                .iter()
+                .filter(|finding| finding.severity == severity)
+                .count()
+        };
+        let (errors, warnings, infos) = (
+            count(FindingSeverity::Error),
+            count(FindingSeverity::Warning),
+            count(FindingSeverity::Info),
+        );
+        if self.findings.is_empty() {
+            return "review passed: no findings".to_owned();
+        }
+        let files: BTreeSet<String> = self
+            .findings
+            .iter()
+            .map(|finding| finding.path.to_string())
+            .collect();
+        let head = if errors > 0 {
+            "review failed"
+        } else {
+            "review passed with findings"
+        };
+        let plural = |number: usize, word: &str| {
+            format!("{number} {word}{}", if number == 1 { "" } else { "s" })
+        };
+        let mut parts = Vec::new();
+        for (number, word) in [(errors, "error"), (warnings, "warning"), (infos, "note")] {
+            if number > 0 {
+                parts.push(plural(number, word));
+            }
+        }
+        format!(
+            "{head}: {} in {}",
+            parts.join(", "),
+            plural(files.len(), "file")
+        )
+    }
 }
 
 /// Runs a review.
@@ -364,14 +434,18 @@ pub fn run_review(request: &ReviewRequest, ctx: &ExecCtx) -> Result<ReviewOutput
     let mut findings = Vec::new();
     if request.checks.iter().any(|check| check.reads_files()) {
         let collected = collect::collect(&repo, request, &mut notes)?;
-        let secrets = if request.checks.contains(&Check::Secrets) {
-            rules::secret_rules(ctx.services().review_rules(), &mut notes)
+        let content = if request
+            .checks
+            .iter()
+            .any(|check| matches!(check, Check::Secrets | Check::WorkMarkers))
+        {
+            builtin::content_rules(ctx.services().review_rules(), &mut notes)
         } else {
             Vec::new()
         };
         let settings = rules::Settings {
             checks: &request.checks,
-            secrets: &secrets,
+            content: &content,
             tracked: &collected.tracked,
         };
         findings.extend(rules::check_files(&collected.changes, &settings));

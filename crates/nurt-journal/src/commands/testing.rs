@@ -6,7 +6,7 @@
 // Responsibility:   Journal on in-memory volumes, execution contexts and catalog signatures for the tests of the journal stages.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal on in-memory volumes, execution contexts and catalog signatures
@@ -184,10 +184,10 @@ fn program() -> BoundDocument {
     )
 }
 
-fn begin(command: &str) -> BeginRequest {
+fn begin(command: &str, session: Option<&str>) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
-        session: Some(SessionId(SESSION.to_owned())),
+        session: session.map(|session| SessionId(session.to_owned())),
         program: program(),
         corrections: Vec::new(),
         bulk: false,
@@ -277,7 +277,12 @@ impl Env {
     /// Replaces the content of `target` as one journal operation of the
     /// session.
     pub(super) fn write(&self, target: &AbsPath, content: &[u8]) -> OpId {
-        let mut tx = self.journal.begin(begin("write"));
+        self.write_in(Some(SESSION), target, content)
+    }
+
+    /// As [`Env::write`], recorded for `session`.
+    pub(super) fn write_in(&self, session: Option<&str>, target: &AbsPath, content: &[u8]) -> OpId {
+        let mut tx = self.journal.begin(begin("write", session));
         apply_ops(
             tx.as_mut(),
             vec![FileOp::write(target.clone(), content.to_vec())],
@@ -286,11 +291,90 @@ impl Env {
         tx.commit().unwrap().op.unwrap()
     }
 
+    /// Path of the file `name` in the documents directory, which need not
+    /// exist.
+    pub(super) fn path_of(&self, name: &str) -> AbsPath {
+        path(&format!("{DOCS}/{name}"))
+    }
+
+    fn run_in(&self, session: Option<&str>, command: &str, ops: Vec<FileOp>) -> OpId {
+        let mut tx = self.journal.begin(begin(command, session));
+        apply_ops(tx.as_mut(), ops).unwrap();
+        tx.commit().unwrap().op.unwrap()
+    }
+
+    /// Creates the file `target` as one operation of the session.
+    pub(super) fn create(&self, target: &AbsPath, content: &[u8]) -> OpId {
+        self.run_in(
+            Some(SESSION),
+            "write",
+            vec![FileOp::create(target.clone(), content.to_vec())],
+        )
+    }
+
+    /// Removes the file `target` as one operation of the session.
+    pub(super) fn remove(&self, target: &AbsPath) -> OpId {
+        self.run_in(
+            Some(SESSION),
+            "remove",
+            vec![FileOp::remove(target.clone())],
+        )
+    }
+
+    /// Moves `from` to `to` as one operation of the session.
+    pub(super) fn rename(&self, from: &AbsPath, to: &AbsPath) -> OpId {
+        self.run_in(
+            Some(SESSION),
+            "move",
+            vec![FileOp::rename(from.clone(), to.clone(), false)],
+        )
+    }
+
+    /// Replaces the content of `target` without a journal operation, as a
+    /// program outside the console does.
+    pub(super) fn change_outside(&self, target: &AbsPath, content: &[u8]) {
+        let scope = crate::store::scope(OpId(0), nurt_contracts::fs::ScopePurpose::Maintenance);
+        let dir = target.parent().unwrap();
+        crate::manifest::write_atomic(self.fs.as_ref(), &scope, &dir, target, content).unwrap();
+    }
+
+    /// Releases the preserved content of every item of operation `op`, as the
+    /// space service does when the user needs the space.
+    pub(super) fn release_for_space(&self, op: u64) {
+        use crate::store::EntryCatalog;
+
+        let home = nurt_contracts::fs::Fs::volume(self.fs.as_ref(), &path(HOME))
+            .unwrap()
+            .id;
+        let items = self.journal.held_items(&home, OpId(op)).unwrap();
+        let indexes: Vec<u32> = items.iter().map(|item| item.index).collect();
+        self.journal
+            .mark_released(&home, OpId(op), &indexes)
+            .unwrap();
+        self.journal.finish_release(&home, OpId(op)).unwrap();
+    }
+
+    /// Sets the mark `name` of the session.
+    pub(super) fn mark(&self, session: &str, name: &str) {
+        self.journal
+            .mark_session(&nurt_contracts::journal::MarkRequest {
+                session: SessionId(session.to_owned()),
+                name: name.to_owned(),
+                remove: false,
+            })
+            .unwrap();
+    }
+
     /// Operations 1, 2 and 3, each writing its own file.
     pub(super) fn three_operations(&self) {
+        self.three_operations_in(Some(SESSION));
+    }
+
+    /// As [`Env::three_operations`], recorded for `session`.
+    pub(super) fn three_operations_in(&self, session: Option<&str>) {
         for name in ["a.txt", "b.txt", "c.txt"] {
             let target = self.seed(name, name.as_bytes());
-            self.write(&target, b"new");
+            self.write_in(session, &target, b"new");
         }
     }
 
@@ -380,7 +464,9 @@ pub(super) fn apply(
 ) -> Result<Done> {
     let effect = stage.as_effect().unwrap();
     let planned = effect.plan(args, StageInput::none(), ctx)?;
-    let mut tx: Box<dyn MutationTx + '_> = env.journal.begin(begin(&ctx.frame().command));
+    let mut tx: Box<dyn MutationTx + '_> = env
+        .journal
+        .begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;
     let done = Done {
         records: collect(outcome.output)?,
@@ -522,6 +608,8 @@ fn scalar_sample(scalar: ScalarType) -> Value {
         }
         ScalarType::Size => Value::Size(Size::from_bytes(GIB)),
         ScalarType::Percent => Value::Text("10%".to_owned()),
+        ScalarType::Text => Value::Text("sample".to_owned()),
+        ScalarType::Glob => Value::Glob("*.txt".to_owned()),
         other => panic!("no sample value of type {other}"),
     }
 }

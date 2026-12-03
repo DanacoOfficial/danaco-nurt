@@ -6,7 +6,7 @@
 // Responsibility:   Delivery of engine events to the client.
 // Dependencies:     nurt_contracts, rmcp, tokio
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Delivery of engine events to the client.
@@ -16,20 +16,34 @@
 //! sends progress as `notifications/progress` (only when the client gave a
 //! progress token) and log messages as `notifications/message` (only at or
 //! above the level set with `logging/setLevel`).
+//!
+//! The events `job.started` and `job.finished` follow a second path when the
+//! engine setting `mcp.notify_jobs` is on. A job may outlive the request that
+//! started it, so the events do not wait for the request: a [`JobSubscription`]
+//! of the connection receives them from any thread and sends them to the
+//! client as `notifications/message` of the logger `nurt.job` at the level
+//! `notice`, whether or not a request is in progress. A job that ends before
+//! its request does is part of the result of the request and is not
+//! announced. Only the jobs started through the connection are announced, so
+//! a connection never receives the notifications of another one.
 
 // Logging notifications are deprecated in protocol revisions newer than the
 // ones this server negotiates; the revisions it serves still define them.
 #![allow(deprecated)]
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
-use nurt_contracts::stage::{Event, EventSink, LogEvent, LogLevel};
+use nurt_contracts::stage::{
+    Event, EventSink, JobEnd, JobFinished, JobStarted, LogEvent, LogLevel,
+};
 use rmcp::model::{
     LoggingLevel, LoggingMessageNotificationParam, ProgressNotificationParam, ProgressToken,
 };
 use rmcp::{Peer, RoleServer};
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 
 /// Number of events buffered between the engine and the client. Progress
 /// and log messages are advisory, so events beyond the buffer are dropped
@@ -42,45 +56,301 @@ const DEFAULT_LOGGER: &str = "nurt";
 /// Level below which log messages are not sent until the client sets one.
 pub(crate) const DEFAULT_LOG_LEVEL: LoggingLevel = LoggingLevel::Warning;
 
-/// Event sink that passes events to the serving task.
+/// Logger name of the notifications about jobs.
+pub(crate) const JOB_LOGGER: &str = "nurt.job";
+
+/// Number of job notifications buffered for one connection; a job that
+/// changes state while the buffer is full is not announced.
+const NOTICE_BUFFER: usize = 64;
+
+/// Number of started jobs of one connection that are remembered until they
+/// finish; later jobs are not announced.
+const OWNED_JOBS_LIMIT: usize = 4096;
+
+/// Longest text of a job notification, in characters.
+const NOTICE_MAX_CHARS: usize = 200;
+
+/// Event sink that passes events to the serving task and, when the
+/// connection announces jobs, to the job notifications of the connection.
 pub(crate) struct ChannelSink {
     sender: mpsc::Sender<Event>,
+    jobs: Option<RequestJobs>,
 }
 
 impl ChannelSink {
-    /// Creates a sink and the receiver of its events.
-    pub(crate) fn channel() -> (Arc<Self>, mpsc::Receiver<Event>) {
+    /// Creates a sink and the receiver of its events; `notices` is the tap
+    /// of the job notifications of the connection, when they are on.
+    pub(crate) fn channel(notices: Option<Arc<JobNotices>>) -> (Arc<Self>, mpsc::Receiver<Event>) {
         let (sender, receiver) = mpsc::channel(EVENT_BUFFER);
-        (Arc::new(Self { sender }), receiver)
+        let jobs = notices.map(RequestJobs::new);
+        (Arc::new(Self { sender, jobs }), receiver)
+    }
+
+    /// Marks the end of the request: the jobs that still run are announced
+    /// from now on. The engine calls this when the request returns.
+    pub(crate) fn end_request(&self) {
+        if let Some(jobs) = &self.jobs {
+            jobs.end();
+        }
     }
 }
 
 impl EventSink for ChannelSink {
     fn emit(&self, event: Event) {
+        if let Some(jobs) = &self.jobs {
+            jobs.observe(&event);
+        }
         if self.sender.try_send(event).is_err() {
             tracing::debug!("event dropped: the buffer is full or the request has ended");
         }
     }
 }
 
+/// Jobs of one request, until the request ends.
+struct RequestJobs {
+    notices: Arc<JobNotices>,
+    state: Mutex<RequestState>,
+}
+
+#[derive(Default)]
+struct RequestState {
+    /// Whether the request has returned.
+    ended: bool,
+    /// Jobs started by the request that have not finished, with the text of
+    /// their start notification, in the order of the start.
+    running: Vec<(String, String)>,
+}
+
+impl RequestJobs {
+    fn new(notices: Arc<JobNotices>) -> Self {
+        Self {
+            notices,
+            state: Mutex::new(RequestState::default()),
+        }
+    }
+
+    /// Routes the event of a job: a job that finishes before the request
+    /// returns is not announced; a job that runs when the request returns is
+    /// announced then, and again when it finishes.
+    fn observe(&self, event: &Event) {
+        match event {
+            Event::JobStarted(started) => {
+                let text = started_text(started);
+                let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+                if state.ended {
+                    self.notices.announce(&started.id, text);
+                } else if state.running.len() < OWNED_JOBS_LIMIT {
+                    state.running.push((started.id.clone(), text));
+                }
+            }
+            Event::JobFinished(finished) => {
+                let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Some(position) = state.running.iter().position(|(id, _)| *id == finished.id)
+                {
+                    state.running.remove(position);
+                    return;
+                }
+                drop(state);
+                self.notices.finish(&finished.id, finished_text(finished));
+            }
+            _ => {}
+        }
+    }
+
+    fn end(&self) {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.ended = true;
+        for (id, text) in std::mem::take(&mut state.running) {
+            self.notices.announce(&id, text);
+        }
+    }
+}
+
+/// Tap of the job notifications of one connection.
+///
+/// The engine emits the events of a job from the thread of the job, which
+/// may run after the request that started it has ended; the tap therefore
+/// never waits and never fails: a notification that cannot be queued is
+/// dropped.
+pub(crate) struct JobNotices {
+    sender: mpsc::Sender<String>,
+    announced: Mutex<HashSet<String>>,
+}
+
+impl JobNotices {
+    /// Queues the start notification of a job and remembers the job, so
+    /// that only its finish is announced afterwards.
+    fn announce(&self, id: &str, text: String) {
+        let remembered = {
+            let mut announced = self
+                .announced
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            announced.len() < OWNED_JOBS_LIMIT && announced.insert(id.to_owned())
+        };
+        if remembered {
+            self.queue(text);
+        }
+    }
+
+    /// Queues the finish notification of a job that was announced.
+    fn finish(&self, id: &str, text: String) {
+        let announced = self
+            .announced
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(id);
+        if announced {
+            self.queue(text);
+        }
+    }
+
+    fn queue(&self, text: String) {
+        if self.sender.try_send(text).is_err() {
+            tracing::debug!("job notification dropped: the buffer is full or the client is gone");
+        }
+    }
+}
+
+/// Delivery of the job notifications of one connection to its client.
+///
+/// The subscription ends with the connection: dropping it stops the
+/// delivery task, after which the taps held by jobs that are still running
+/// drop their notifications.
+pub(crate) struct JobSubscription {
+    notices: Arc<JobNotices>,
+    task: JoinHandle<()>,
+}
+
+impl JobSubscription {
+    /// Starts the delivery to `peer`, which sends the notifications that
+    /// `threshold` admits; must be called within the runtime.
+    pub(crate) fn start(peer: Peer<RoleServer>, threshold: Arc<LogThreshold>) -> Self {
+        let (sender, receiver) = mpsc::channel(NOTICE_BUFFER);
+        let notices = Arc::new(JobNotices {
+            sender,
+            announced: Mutex::new(HashSet::new()),
+        });
+        let task = tokio::spawn(deliver_notices(peer, threshold, receiver));
+        Self { notices, task }
+    }
+
+    /// Tap that feeds this subscription.
+    pub(crate) fn notices(&self) -> Arc<JobNotices> {
+        Arc::clone(&self.notices)
+    }
+}
+
+impl Drop for JobSubscription {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+/// Sends the queued notifications until the client is gone.
+async fn deliver_notices(
+    peer: Peer<RoleServer>,
+    threshold: Arc<LogThreshold>,
+    mut receiver: mpsc::Receiver<String>,
+) {
+    while let Some(text) = receiver.recv().await {
+        if !threshold.admits_job_notice() {
+            continue;
+        }
+        let param = LoggingMessageNotificationParam::new(LoggingLevel::Notice, text.into())
+            .with_logger(JOB_LOGGER);
+        if let Err(error) = peer.notify_logging_message(param).await {
+            tracing::debug!(%error, "job notification not sent; the client is gone");
+            break;
+        }
+    }
+}
+
+/// Text reduced to one line of at most [`NOTICE_MAX_CHARS`] characters.
+fn one_line(text: &str) -> String {
+    let joined = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    joined.chars().take(NOTICE_MAX_CHARS).collect()
+}
+
+/// Name of the final state of a job, as the verdict of the engine writes it.
+fn end_name(end: JobEnd) -> &'static str {
+    match end {
+        JobEnd::Exited => "exited",
+        JobEnd::Failed => "failed",
+        JobEnd::Stopped => "stopped",
+        JobEnd::TimedOut => "timed_out",
+        _ => "ended",
+    }
+}
+
+/// Text of the notification about a started job: the job identifier and the
+/// label, when the program has one. The command line is not part of it.
+fn started_text(started: &JobStarted) -> String {
+    let label = started.label.as_deref().map(one_line).unwrap_or_default();
+    if label.is_empty() {
+        format!("{} started", started.id)
+    } else {
+        one_line(&format!("{} started · {label}", started.id))
+    }
+}
+
+/// Text of the notification about a finished job: the verdict of the engine
+/// when the event has one, otherwise the identifier, the final state and the
+/// exit code or signal. The output of the program is not part of it.
+fn finished_text(finished: &JobFinished) -> String {
+    let summary = finished
+        .summary
+        .as_deref()
+        .map(one_line)
+        .unwrap_or_default();
+    if !summary.is_empty() {
+        return if summary.contains(finished.id.as_str()) {
+            summary
+        } else {
+            one_line(&format!("{} · {summary}", finished.id))
+        };
+    }
+    let mut parts = vec![format!("{} {}", finished.id, end_name(finished.state))];
+    if let Some(code) = finished.exit_code {
+        parts.push(format!("exit {code}"));
+    } else if let Some(signal) = &finished.signal {
+        parts.push(format!("signal {signal}"));
+    }
+    one_line(&parts.join(" · "))
+}
+
 /// Logging threshold of one connection, set with `logging/setLevel`.
 #[derive(Debug)]
-pub(crate) struct LogThreshold(AtomicU8);
+pub(crate) struct LogThreshold {
+    level: AtomicU8,
+    chosen: AtomicBool,
+}
 
 impl LogThreshold {
     /// Creates a threshold at [`DEFAULT_LOG_LEVEL`].
     pub(crate) fn new() -> Self {
-        Self(AtomicU8::new(rank(DEFAULT_LOG_LEVEL)))
+        Self {
+            level: AtomicU8::new(rank(DEFAULT_LOG_LEVEL)),
+            chosen: AtomicBool::new(false),
+        }
     }
 
     /// Sets the lowest level that is sent.
     pub(crate) fn set(&self, level: LoggingLevel) {
-        self.0.store(rank(level), Ordering::Relaxed);
+        self.level.store(rank(level), Ordering::Relaxed);
+        self.chosen.store(true, Ordering::Relaxed);
     }
 
     /// Whether a message of the level is sent.
     pub(crate) fn admits(&self, level: LoggingLevel) -> bool {
-        rank(level) >= self.0.load(Ordering::Relaxed)
+        rank(level) >= self.level.load(Ordering::Relaxed)
+    }
+
+    /// Whether a notification about a job is sent: always until the client
+    /// sets a level, because the setting `mcp.notify_jobs` is the request
+    /// for them, and afterwards when the level admits `notice`.
+    pub(crate) fn admits_job_notice(&self) -> bool {
+        !self.chosen.load(Ordering::Relaxed) || self.admits(LoggingLevel::Notice)
     }
 }
 
@@ -302,7 +572,7 @@ mod tests {
 
     #[test]
     fn sink_drops_events_beyond_the_buffer() {
-        let (sink, mut receiver) = ChannelSink::channel();
+        let (sink, mut receiver) = ChannelSink::channel(None);
         for _ in 0..=EVENT_BUFFER {
             sink.emit(stage_progress(None, None));
         }

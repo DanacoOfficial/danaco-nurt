@@ -6,7 +6,7 @@
 // Responsibility:   Notable entries of the effect report.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notable entries of the effect report.
@@ -40,6 +40,31 @@ pub fn counted(code: Notable, count: u64) -> NotableEntry {
     NotableEntry {
         count: Some(count),
         ..NotableEntry::new(code)
+    }
+}
+
+/// Entry for replacements made without `expect`: the number of replacements
+/// is stated and `expect` is named as the way to require a count.
+///
+/// `path` is the file when the replacements were made in one file, `files`
+/// the number of files changed. The entry uses [`Notable::ManyPerFile`], the
+/// code of the report for a count of replacements worth noticing.
+#[must_use]
+pub fn replaced_without_expect(path: Option<&AbsPath>, count: u64, files: u64) -> NotableEntry {
+    let place = if files > 1 {
+        format!("{count} replacements in {files} files")
+    } else {
+        format!("{count} replacements")
+    };
+    NotableEntry {
+        count: Some(count),
+        detail: Some(format!(
+            "{place} and `expect` was not given: set `expect: 1` to require a single match"
+        )),
+        ..path.map_or_else(
+            || NotableEntry::new(Notable::ManyPerFile),
+            |path| at_path(Notable::ManyPerFile, path),
+        )
     }
 }
 

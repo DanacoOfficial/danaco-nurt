@@ -6,7 +6,7 @@
 // Responsibility:   Run hosts: runs supervised by this process and runs supervised by the detached supervisor process.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run hosts: runs supervised by this process and runs supervised by the
@@ -22,13 +22,13 @@ use nurt_contracts::record::JobState;
 use nurt_contracts::stage::ExecCtx;
 use serde::{Deserialize, Serialize};
 
-use super::SupervisorCommand;
 use super::control::{self, request_name, request_order, withdraw};
 use super::events::{self, OutputEvents};
 use super::record::with_elapsed;
 use super::runner::{self, Launch, POLL_INTERVAL};
 use super::table::{JobTable, PROTOCOL, read_json, remove_file, write_json};
 use super::wire::StoredRequest;
+use super::{START_CONFIRMATION, SupervisorCommand};
 use crate::iface::{Components, OutputStore, RunHost, RunRequest, RunWait};
 
 /// Time a client waits for the detached supervisor to accept a run.
@@ -92,7 +92,7 @@ impl RunHost for LocalHost {
     fn run(&self, ctx: &ExecCtx, request: RunRequest, wait: Option<Duration>) -> Result<RunWait> {
         let wait = if self.background {
             wait
-        } else if wait == Some(Duration::ZERO) {
+        } else if wait == Some(Duration::ZERO) || wait == Some(START_CONFIRMATION) {
             return Err(no_supervisor());
         } else {
             None
@@ -338,9 +338,22 @@ impl RunHost for DetachedHost {
     }
 }
 
+/// Starts the supervisor in a session of its own: it has no controlling
+/// terminal and its process group is not that of the caller, so a signal sent
+/// to the group of the command line does not reach it.
 #[cfg(unix)]
 fn detach(command: &mut Command) {
-    std::os::unix::process::CommandExt::process_group(command, 0);
+    use std::os::unix::process::CommandExt;
+    // SAFETY: the closure runs between fork and exec and calls `setsid`,
+    // which is async-signal-safe and touches no memory of the parent.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
 }
 
 #[cfg(windows)]

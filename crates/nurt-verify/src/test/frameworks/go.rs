@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of go and the parsing of the event stream of go test -json.
 // Dependencies:     nurt_contracts, regex, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Go tests.
@@ -127,6 +127,44 @@ struct State {
 
 fn key(package: &str, test: &str) -> String {
     format!("{package}{ID_SEPARATOR}{test}")
+}
+
+/// Results of the event stream of `go test -json`, read line by line while
+/// the run goes on.
+///
+/// A parent test is not counted: it ends after its subtests, which are, so a
+/// result is counted unless an earlier result named it as its parent. This
+/// is the rule by which [`parse`] drops the parents of subtests.
+#[derive(Debug, Default)]
+pub(crate) struct Stream {
+    parents: HashSet<String>,
+}
+
+impl Stream {
+    /// Outcome of a test when `line` ends one; `None` for every other line and
+    /// for the result of a parent test or of a whole package.
+    pub(crate) fn observe(&mut self, line: &str) -> Option<TestStatus> {
+        if !line.starts_with('{') {
+            return None;
+        }
+        let event = serde_json::from_str::<Event>(line).ok()?;
+        if event.test.is_empty() {
+            return None;
+        }
+        let status = match event.action.as_str() {
+            "pass" => TestStatus::Passed,
+            "fail" => TestStatus::Failed,
+            "skip" => TestStatus::Skipped,
+            _ => return None,
+        };
+        let mut name = event.test.as_str();
+        while let Some(cut) = name.rfind('/') {
+            name = &name[..cut];
+            self.parents.insert(key(&event.package, name));
+        }
+        let slot = key(&event.package, &event.test);
+        (!self.parents.contains(&slot)).then_some(status)
+    }
 }
 
 /// Reads the event stream of `go test -json` from the output. Lines that are

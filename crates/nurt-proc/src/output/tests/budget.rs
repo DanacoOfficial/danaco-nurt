@@ -6,7 +6,7 @@
 // Responsibility:   The byte budget of a response, the cutting of long lines, the short result of a success and the errors of known tools.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The byte budget of a response, the cutting of long lines, the short
@@ -23,7 +23,7 @@
 use nurt_contracts::report::Notable;
 
 use super::{Bench, view};
-use crate::iface::{OutputView, ShowMode};
+use crate::iface::{DedupeMode, OutputView, ShowMode};
 
 /// `count` distinct lines of about `width` bytes with the prefix `name`.
 fn numbered(name: &str, count: usize, width: usize) -> Vec<u8> {
@@ -147,13 +147,13 @@ fn steps_that_differ_only_in_names_collapse_into_one_line() {
     text.push_str("    Finished `dev` profile\n");
     let store = bench.finished("steps", text.as_bytes(), b"");
     let collapsing = OutputView {
-        dedupe: true,
+        dedupe: DedupeMode::Numbers,
         ..budgeted(4096)
     };
     let out = store.render(&collapsing, Some(0)).unwrap();
     assert_eq!(
         out.stdout,
-        "   Compiling crate0 v1.0.0 (\u{d7}300)\n    Finished `dev` profile"
+        "   Compiling crate0 v1.0.0 \u{2026} Compiling crate299 v1.299.0 (\u{d7}300)\n    Finished `dev` profile"
     );
     assert_eq!(out.shown.stdout.unwrap().omitted_lines, 0);
 }
@@ -165,7 +165,7 @@ fn identical_lines_collapse_and_the_hint_counts_the_lines_of_the_file() {
     text.push_str("last\n");
     let store = bench.finished("same", text.as_bytes(), b"");
     let collapsing = OutputView {
-        dedupe: true,
+        dedupe: DedupeMode::Identical,
         ..budgeted(4096)
     };
     let out = store.render(&collapsing, Some(0)).unwrap();
@@ -350,7 +350,7 @@ fn the_continuation_counts_lines_of_the_file_when_lines_were_collapsed() {
     }
     let store = bench.finished("hint-collapsed", text.as_bytes(), b"");
     let narrow = OutputView {
-        dedupe: true,
+        dedupe: DedupeMode::Identical,
         head: Some(2),
         tail: Some(3),
         ..budgeted(4096)

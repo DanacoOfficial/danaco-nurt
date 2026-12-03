@@ -6,7 +6,7 @@
 // Responsibility:   Parallel directory walker over the read-only file system interface.
 // Dependencies:     filter, globset, ignore, nurt_contracts, nurt_testkit, service
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parallel directory walker over the read-only file system interface.
@@ -124,6 +124,10 @@ pub struct WalkOptions {
     pub exclude: Vec<String>,
     /// Named groups of excluded directories.
     pub exclude_presets: Vec<ExcludePreset>,
+    /// Deliver the version control directories below a root (`.git`, `.hg`,
+    /// `.svn`, see [`VCS_DIRS`]) but do not enter them. A root that is such a
+    /// directory is walked as any other.
+    pub skip_vcs_contents: bool,
     /// Glob patterns matched against the path relative to the root with `/`
     /// separators, in NFC; an entry matching any of them is delivered. An
     /// empty list matches every entry. A root is matched by its own name.
@@ -151,6 +155,7 @@ impl Default for WalkOptions {
             global_ignore_file: None,
             exclude: Vec::new(),
             exclude_presets: Vec::new(),
+            skip_vcs_contents: false,
             globs: Vec::new(),
             case_sensitive: true,
             metadata: false,

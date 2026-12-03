@@ -10,7 +10,7 @@ summary: Read and change Git repositories in process, without an external progra
 <!-- Responsibility:   Documents Group git. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group git
@@ -169,6 +169,7 @@ offers the removal of the lock as a fix.
 | [`git.stash`](../commands/git.stash.md) | set changes aside |
 | [`git.merge`](../commands/git.merge.md) | merge histories |
 | [`git.rebase`](../commands/git.rebase.md) | replay commits |
+| [`git.resolve`](../commands/git.resolve.md) | conflicts of a stopped merge or rebase |
 | [`git.push`](../commands/git.push.md) | upload to a remote |
 | [`git.pull`](../commands/git.pull.md) | fetch and integrate |
 

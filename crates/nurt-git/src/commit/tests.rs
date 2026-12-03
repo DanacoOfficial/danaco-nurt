@@ -6,7 +6,7 @@
 // Responsibility:   Files and links of the fixture, without the object store, which keeps written objects after undo.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeMap;
@@ -1304,6 +1304,37 @@ fn all_follows_files_whose_names_are_not_unicode() {
         let entry = state.entry_by_path(BStr::new(name)).expect("file recorded");
         assert_eq!(repo.find_object(entry.id).unwrap().data.as_slice(), content);
     }
+}
+
+#[test]
+fn the_plan_names_the_files_of_the_commit_and_not_the_files_inside_git() {
+    let fixture = with_identity(RepoBuilder::new())
+        .file("a.txt", "1\n")
+        .file("b.txt", "2\n")
+        .commit("one")
+        .build();
+    std::fs::write(fixture.path().join("a.txt"), "1+\n").unwrap();
+    std::fs::write(fixture.path().join("c.txt"), "3\n").unwrap();
+    let ctx = context(None);
+    let repo = GitRepo::open(fixture.path(), &ctx).unwrap();
+    let plan = plan(&repo, &CommitRequest::new("two\n\nbody", Selection::All)).unwrap();
+    assert!(
+        plan.changes().len() >= 2,
+        "the journal keeps the files inside .git: {:?}",
+        plan.changes()
+    );
+    let planned = plan.commit(&repo).unwrap();
+    assert_eq!(planned.subject, "two");
+    assert_eq!(planned.message, "two\n\nbody");
+    assert!(planned.id.is_empty() && planned.short_id.is_empty());
+    let files = planned.files.unwrap();
+    let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["a.txt", "c.txt"]);
+    let stats = planned.stats.unwrap();
+    assert_eq!((stats.files, stats.added, stats.removed), (2, 2, 1));
+    assert_eq!(planned.branch, planned.refs.map(|refs| refs[0].clone()));
+    assert!(planned.branch.is_some());
+    assert_eq!(planned.parents.len(), 1);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

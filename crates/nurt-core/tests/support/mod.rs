@@ -6,7 +6,7 @@
 // Responsibility:   Test stages, front end and engine set-up shared by the end-to-end tests.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test stages, front end and engine set-up shared by the end-to-end tests.
@@ -283,6 +283,33 @@ pub(crate) fn world() -> World {
 
 /// Engine on a virtual file system holding the three files of `FILES`.
 pub(crate) fn world_with(frontend: Programs) -> World {
+    world_probing(frontend, None)
+}
+
+/// [`world_with`] with the probe of the volumes recorded for the journal.
+pub(crate) fn world_probing(
+    frontend: Programs,
+    probe: Option<Arc<nurt_space::probe::VolumeProbe>>,
+) -> World {
+    world_built(frontend, probe, ConfigSources::isolated())
+}
+
+/// [`world_with`] with the configuration given as the text of a TOML file at
+/// the level of the run-time overrides.
+pub(crate) fn world_configured(frontend: Programs, overrides: &str) -> World {
+    let table = nurt_core::config::toml_table(overrides, "test").unwrap();
+    world_built(
+        frontend,
+        None,
+        ConfigSources::isolated().with_overrides(table),
+    )
+}
+
+fn world_built(
+    frontend: Programs,
+    probe: Option<Arc<nurt_space::probe::VolumeProbe>>,
+    sources: ConfigSources,
+) -> World {
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
     vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
@@ -291,17 +318,18 @@ pub(crate) fn world_with(frontend: Programs) -> World {
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
     let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
-    let engine = Engine::open(
-        EngineConfig::new(clock, Arc::new(TestHost::linux()))
-            .with_sources(ConfigSources::isolated())
-            .without_state_dir()
-            .with_fs(vfs.clone())
-            .with_journal(journal.clone())
-            .with_frontend(Arc::new(frontend))
-            .with_stage(Arc::new(Find))
-            .with_stage(Arc::new(Remove)),
-    )
-    .unwrap();
+    let mut config = EngineConfig::new(clock, Arc::new(TestHost::linux()))
+        .with_sources(sources)
+        .without_state_dir()
+        .with_fs(vfs.clone())
+        .with_journal(journal.clone())
+        .with_frontend(Arc::new(frontend))
+        .with_stage(Arc::new(Find))
+        .with_stage(Arc::new(Remove));
+    if let Some(probe) = probe {
+        config = config.with_volume_probe(probe);
+    }
+    let engine = Engine::open(config).unwrap();
     World {
         engine,
         vfs,
@@ -322,9 +350,13 @@ pub(crate) fn options(preview: bool) -> RequestOptions {
 }
 
 pub(crate) fn run(world: &World, text: &str, preview: bool) -> Response {
+    run_with(world, text, options(preview))
+}
+
+pub(crate) fn run_with(world: &World, text: &str, options: RequestOptions) -> Response {
     let response = world
         .engine
-        .run(&Request::program(text).with_options(options(preview)));
+        .run(&Request::program(text).with_options(options));
     response.validate().unwrap();
     response
 }

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents test.list. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # test.list
@@ -32,6 +32,12 @@ out of the list and reported in the notes of the result as
 `source_unavailable`, with the path of its file and the advice to remove the
 file; the other runs are listed. `test.show` of that run still fails with the
 error of the unreadable entry.
+
+The text of the result is a table of the columns `id`, `framework`, `status`,
+`passed`, `failed`, `skipped`, `errors`, `duration` and `started`. The other
+fields of the `test_run` (`command`, `cwd`, `fingerprint`, `output_file` and
+the rest) are in the JSON form, at verbosity `detailed`, or when the call names
+them in `fields`; `select` chooses any of them.
 
 ## Parameters
 

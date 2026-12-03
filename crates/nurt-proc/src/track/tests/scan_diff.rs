@@ -6,7 +6,7 @@
 // Responsibility:   Detection by scanning before and after.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection by scanning before and after.
@@ -243,7 +243,7 @@ fn rejects_relative_watch_path() {
 }
 
 #[test]
-fn unlistable_directory_is_reported() {
+fn unlistable_directory_is_counted_in_the_scope_note() {
     let h = Harness::new();
     h.write("closed/secret.txt", "s");
     h.chmod("closed", 0o000);
@@ -256,8 +256,17 @@ fn unlistable_directory_is_reported() {
             outcome
                 .notes
                 .iter()
-                .any(|note| note.code == Notable::PermissionDeniedSkipped)
+                .all(|note| note.code != Notable::PermissionDeniedSkipped),
+            "the count of unreadable directories has no note of its own"
         );
+        let scope: Vec<&str> = outcome
+            .notes
+            .iter()
+            .filter(|note| note.code == Notable::DetectionScope)
+            .filter_map(|note| note.detail.as_deref())
+            .collect();
+        assert_eq!(scope.len(), 1);
+        assert!(scope[0].contains("1 unreadable directories were skipped"));
     }
 }
 

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/bindings-java.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: java-binding
@@ -120,7 +120,11 @@ jobs:
           mvn -B -ntp verify
 
   package:
-    if: github.event_name == 'release'
+    # Bundling needs the archives of every platform of the package. The releases up
+    # to 0.1.3 carry no macOS archives, so the bundling fails there. The job runs
+    # only when the repository variable NURT_NATIVE_BINDINGS is "true", which is
+    # set once the release archives are complete.
+    if: github.event_name == 'release' && vars.NURT_NATIVE_BINDINGS == 'true'
     needs: [metadata, process, library]
     runs-on: ubuntu-latest
     env:

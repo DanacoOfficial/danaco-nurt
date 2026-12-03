@@ -10,7 +10,7 @@ order: 7
 <!-- Responsibility:   Documents Journal and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Journal and undo
 
@@ -21,7 +21,9 @@ The journal records every operation that changes files, together with the previo
 | Command | Function |
 |---|---|
 | `history` | lists operations; filters by state, path and range |
-| `undo` | reverses one operation, the operations since a point, or the changes of given files |
+| `undo` | reverses one operation, the operations since a point, the operations of a session or a task, or the changes of given files |
+| `session.changes` | lists the files a session changed, with lines added and removed and one difference per file |
+| `session.mark` | names a point of the journal, so that the operations after it form a task |
 | `redo` | applies an undone operation again |
 | `journal.status` | shows whether the journal is on and what it holds |
 | `journal.space` | shows free space and the space held by the journal |
@@ -53,6 +55,52 @@ undo 18 on_conflict: include_later
 ## Retention
 
 The defaults keep the last 30 operations and the operations of the last 30 minutes. The keys `journal.max_ops`, `journal.max_age` and `journal.max_size` change the limits; see [Configuration](configuration.md). An operation whose previous content was not preserved is reported as `irreversible` with the reason.
+
+The step and age limits apply to the operations of a session that has ended. A session has ended when it made no operation for `journal.session_idle` (4 hours by default); until then all its operations stay undoable, whatever their number and age. The size budget and the need for free space apply to every operation: when the volume needs space, the journal releases content as before, never refuses an operation and reports it as `irreversible`.
+
+The expiry pass that runs when a program starts reads every entry of the journal, including the entries of other accounts that share the volume, so it is not repeated for 60 seconds after a pass. It is repeated earlier when the machine was restarted, when the account made an operation or when the retention settings changed. `journal.limits`, `journal.pin`, `journal.purge` and the space service do not wait for the interval. An operation can therefore outlive its age limit by up to 60 seconds, and entries that other accounts add can exceed the size budget for that time.
+
+## A session and a task
+
+`session.changes` lists what the current session changed in one call, `session.mark` names the start of a task, and `undo session: true` or `undo since: "name"` reverses the whole session or the task as one operation that `redo` can bring back. `undo` with `preview: true` lists first which files return to which state, which operations cannot be restored and why, and which files changed after the session.
+
+```nurt example
+session.mark "refactor-config"
+```
+
+```nurt example
+session.changes since: "refactor-config" diff: true
+```
+
+```nurt example
+undo since: "refactor-config" preview: true
+```
+
+## When the journal cannot keep the previous content
+
+A failure of the journal never refuses or interrupts an operation. Before the operation changes a target, Nurt keeps the previous content at the first of these places that accepts it:
+
+1. the journal of the volume of the target (clone, copy, move, or the manifest of the entry);
+2. another place on the same volume (`.nurt-rescue` next to the journal directory of the volume, then next to the target), skipped when the volume is out of space;
+3. the state directory of the account;
+4. another volume with a journal;
+5. the result of the operation, for files up to 64 KiB (the notable effect `previous_content_relocated` carries the content as hex);
+6. a file next to the result, when the host sets a result directory;
+7. the memory of the process (`memory:<id>` in the notable effect).
+
+Content kept in a file in places 2 to 4 is named by the journal entry, so `undo` brings it back like any other content, and the target is not irreversible. The file is removed when the entry expires or is purged, and when the operation is rolled back.
+
+Only when no place accepts the content does the operation run without any copy. The target keeps the marker `irreversible` and the report carries a complete alert in the `detail` of the marker: that the operation cannot be undone, why, and every place that was tried with its cause, for example `no space left`. Content that was kept in the result, in a file next to the result or in memory is outside any journal entry: the alert says where it is, and `undo` does not bring it back.
+
+A marker that comes from a decision (a disabled journal, a network volume, an operation larger than the limit of an entry, a special file) is not a failure of the journal. No other place is tried, and the alert says so.
+
+The lack of room for the journal never refuses an operation, whatever step of the change meets it: the copy of the previous content, the move of the previous file or of a replaced destination into the journal entry, and the commit of the entry. The content is kept at the first place of the list above that accepts it, otherwise the target is marked `irreversible` with the alert, and the operation runs.
+
+A change that replaces the content of an existing file writes the new content to a temporary file next to it and switches it in, which needs room for the whole new content on the volume of the target. When that volume has no room and the new content makes the file no larger (a truncation, a shorter text, an overwrite of at most the same size, a copy of a file that is not larger), Nurt writes the content into the file itself as the last step, after the previous content was kept at the first place of the list that accepts it, so that the change needs no room at all. A change that makes the file larger than the room of its own volume allows fails with `E_NO_SPACE` before anything was changed: the target itself has no room, which is not a lack of room for the journal. A write that streams its content through a staging file (a large input of `write`, `compress`, `extract`) still needs the room next to the target.
+
+## Unreachable volumes
+
+A volume recorded for the journal can be unreachable: an unmounted share or a stalled NFS or SMB server. It does not block the start. Nurt asks each recorded volume for at most `space.volume_probe_ms` milliseconds in total (default `1500`). A volume that does not answer in that time, or fails, is skipped for the session, and Nurt reports it once in a short note, not as an error. The other volumes work as usual, and a change on a skipped volume runs without preservation. An operation whose target lies on a skipped volume fails with `E_TIMEOUT` or `E_IO` and tells you to mount the volume or check the share. The volume stays recorded: Nurt asks it again at the next start and after one minute. Recovery of the journal does not wait for a skipped volume either. The note is printed once on the error stream, also with `--verbosity quiet`, and `nurt doctor` lists the skipped volumes. A program that changes a path it names on a skipped volume fails before it runs; a path that is only computed while the program runs is not checked beforehand.
 
 ## Crash safety
 

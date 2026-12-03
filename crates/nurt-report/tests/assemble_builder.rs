@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of reports: targets, summary, operation number, listing, notable effects and irreversibility.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of reports: targets, summary, operation number, listing,
@@ -126,6 +126,33 @@ fn preview_drops_the_operation_number_and_keeps_notable_effects() {
 }
 
 #[test]
+fn plan_stopped_for_approval_lists_the_changes_with_its_error() {
+    // A large change that the executor did not apply: the status stays
+    // `planned`, the changes are listed, and the error tells how to approve.
+    let ctx = ctx();
+    let error = Error::new(ErrorCode::Limit, "the change needs approval")
+        .with_problem("approval_required")
+        .with_detail("approve", json!({"env": {"NURT_APPROVE": "1"}}));
+    let report = ReportBuilder::changing(&ctx, "replace", ReportStatus::Planned)
+        .op(7)
+        .changes(replace_changes())
+        .error(error)
+        .build()
+        .unwrap();
+    assert_eq!(report.status, ReportStatus::Planned);
+    assert_eq!(report.op, None);
+    assert_eq!(report.changes.len(), 3);
+    let error = report.error.as_ref().unwrap();
+    assert_eq!(error.code, ErrorCode::Limit);
+    assert_eq!(error.problem.as_deref(), Some("approval_required"));
+    assert_eq!(error.details["approve"]["env"]["NURT_APPROVE"], "1");
+    let value = serde_json::to_value(&report).unwrap();
+    assert_eq!(value["status"], "planned");
+    assert_eq!(value["error"]["code"], "E_LIMIT");
+    assert_eq!(value["error"]["problem"], "approval_required");
+}
+
+#[test]
 fn changing_program_without_targets_reports_nothing_matched() {
     let ctx = ctx();
     let report = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
@@ -168,6 +195,31 @@ fn programs_with_a_process_effect_do_not_report_nothing_matched() {
             "{effect:?}"
         );
     }
+}
+
+#[test]
+fn a_command_without_a_list_of_targets_does_not_report_nothing_matched() {
+    let ctx = ctx();
+    for status in [ReportStatus::Ok, ReportStatus::Planned] {
+        let report = ReportBuilder::changing(&ctx, "stop", status)
+            .effect(EffectKind::External)
+            .lists_targets(false)
+            .build()
+            .unwrap();
+        assert!(report.notable.is_empty(), "{status:?}");
+        assert_eq!(report.targets, Some(Targets::default()));
+    }
+    // A command that selects targets keeps the note, and so does a builder
+    // that was not told otherwise.
+    let told = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .lists_targets(true)
+        .build()
+        .unwrap();
+    assert_eq!(told.notable[0].code, Notable::NothingMatched);
+    let untold = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .build()
+        .unwrap();
+    assert_eq!(untold.notable[0].code, Notable::NothingMatched);
 }
 
 #[test]
@@ -573,6 +625,8 @@ fn reference_summary(changes: &[TargetChange]) -> Summary {
                 .filter(deleted)
                 .map(|t| t.change.size_before.map(Size::bytes)),
         ),
+        lsp_edits: None,
+        syntax_edits: None,
     }
 }
 

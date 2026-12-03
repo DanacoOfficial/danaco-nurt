@@ -6,7 +6,7 @@
 // Responsibility:   Journal entries as seen by `history`, `undo`, `redo` and `journal.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal entries as seen by `history`, `undo`, `redo` and `journal.pin`.
@@ -358,6 +358,33 @@ pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart
     Ok((parts, damaged))
 }
 
+/// Whether the manifest of the entry names another account than the one of
+/// the context. Only the manifest of the first part found is read, so an
+/// entry of another account costs one small file and not its states and
+/// items; the journal directory of a volume is shared by all accounts, and a
+/// listing would otherwise read every entry of the others whole to drop it.
+/// An entry without a readable manifest or without an account is not
+/// decided here.
+fn made_by_another_account(ctx: &JournalCtx, op: OpId) -> bool {
+    let fs = ctx.fs.as_ref();
+    let account = ctx.state.account_id();
+    for journal in ctx.active_journals() {
+        let Ok(entry) = journal.entry(op) else {
+            continue;
+        };
+        let Ok(path) = entry.manifest() else {
+            continue;
+        };
+        if let Ok(found) = manifest::read_manifest(fs, &path) {
+            return found
+                .account
+                .as_deref()
+                .is_some_and(|recorded| recorded != account);
+        }
+    }
+    false
+}
+
 /// Records of the targets of an entry by target index, with the directory
 /// of their part.
 pub(crate) type RecordIndex<'a> = HashMap<TargetIndex, (&'a EntryLayout, &'a TargetRecord)>;
@@ -439,6 +466,9 @@ impl EntrySource for JournalCtx {
     }
 
     fn load(&self, op: OpId) -> Result<Option<JournalEntry>> {
+        if made_by_another_account(self, op) {
+            return Ok(None);
+        }
         let (parts, damaged) = stored_parts(self, op)?;
         if !damaged && !parts.is_empty() {
             let commits = Commits::new(self);
@@ -564,6 +594,15 @@ pub(crate) fn history(ctx: &JournalCtx, query: &HistoryQuery) -> Result<Vec<Oper
     history_with(ctx, query)
 }
 
+/// Number of the newest entry or tombstone of the active journals, read from
+/// the names of the entries and so without loading any of them. The number
+/// counts whatever the account and the state of the entry.
+///
+/// Fails with the error of the listing of a journal directory.
+pub(crate) fn newest_op(ctx: &JournalCtx) -> Result<Option<OpId>> {
+    Ok(EntrySource::entry_ids(ctx)?.into_iter().max())
+}
+
 /// Details of one entry of the journal of the account.
 ///
 /// Fails as [`details_with`].
@@ -589,7 +628,12 @@ where
     };
     let ids = match query.id {
         Some(id) => vec![id],
-        None => store.entry_ids()?,
+        None => {
+            let mut ids = store.entry_ids()?;
+            ids.sort_unstable_by(|left, right| right.cmp(left));
+            ids.dedup();
+            ids
+        }
     };
     let pins = store.pins()?;
     let now = store.now();
@@ -678,6 +722,11 @@ where
         return false;
     }
     if query.deleted_only && !entry.has_deletion() {
+        return false;
+    }
+    if let Some(session) = query.session.as_ref()
+        && entry.session.as_ref() != Some(session)
+    {
         return false;
     }
     path_key.is_none_or(|key| touches(store, entry, key))
@@ -792,7 +841,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::{EntryState, HistoryQuery, OpId, OpState, PinRequest};
+    use nurt_contracts::journal::{EntryState, HistoryQuery, OpId, OpState, PinRequest, SessionId};
 
     use super::{DEFAULT_LIMIT, details_with as details, history_with as history};
     use crate::pin::pin_with as pin;
@@ -800,6 +849,51 @@ mod tests {
 
     fn query() -> HistoryQuery {
         HistoryQuery::default()
+    }
+
+    #[test]
+    fn history_filters_by_session() {
+        let journal = TestJournal::new();
+        journal
+            .op(Some("agent-a"))
+            .create("/home/user/a", b"x")
+            .commit();
+        journal
+            .op(Some("agent-b"))
+            .create("/home/user/b", b"x")
+            .commit();
+        journal
+            .op(Some("agent-a"))
+            .create("/home/user/c", b"x")
+            .commit();
+        let records = history(
+            &journal,
+            &HistoryQuery {
+                session: Some(SessionId("agent-a".to_owned())),
+                ..query()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            records.iter().map(|r| OpId(r.id)).collect::<Vec<_>>(),
+            [OpId(3), OpId(1)]
+        );
+    }
+    #[test]
+    fn history_orders_by_id_whatever_the_wall_clock_says() {
+        let journal = TestJournal::new();
+        journal.op(None).create("/home/user/a", b"x").commit();
+        journal.advance(Duration::from_secs(3600));
+        journal.op(None).create("/home/user/b", b"x").commit();
+        journal.rewind(Duration::from_secs(7200));
+        journal.op(None).create("/home/user/c", b"x").commit();
+        let records = history(&journal, &query()).unwrap();
+        let times: Vec<_> = records.iter().map(|r| r.time).collect();
+        assert!(
+            times[0] < times[1],
+            "the clock must run backwards in this test"
+        );
+        assert_eq!(records.iter().map(|r| r.id).collect::<Vec<_>>(), [3, 2, 1]);
     }
 
     #[test]

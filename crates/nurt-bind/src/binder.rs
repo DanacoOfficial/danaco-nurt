@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -210,6 +210,9 @@ impl<'a> Binder<'a> {
                 )
                 .with_stage(ExecStage::Parse),
             ));
+        }
+        if let Some(script) = self.script_steps(&document.program.statements) {
+            return script;
         }
         let mut bound = Vec::with_capacity(document.program.statements.len());
         for (index, statement) in document.program.statements.iter().enumerate() {
@@ -425,6 +428,29 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program without the named argument `param` of the stage
+    /// being bound, printed in variant A; `None` inside a sub-pipeline or when
+    /// the stage has no such argument.
+    pub(crate) fn program_without(&self, param: &str) -> Option<String> {
+        self.program_edited(|stage| {
+            let before = stage.args.len();
+            stage.args.retain(|arg| arg.name.as_deref() != Some(param));
+            stage.args.len() != before
+        })
+    }
+
+    /// Returns the program without the argument written at `span` in the
+    /// stage being bound, printed in variant A; `None` inside a
+    /// sub-pipeline or when no argument has that span.
+    pub(crate) fn program_without_arg(&self, span: Option<Span>) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            let before = stage.args.len();
+            stage.args.retain(|arg| arg.span != Some(span));
+            stage.args.len() != before
+        })
+    }
+
     /// Returns the program with the bare word written at `span` in the stage
     /// being bound replaced by a text with the same characters, printed in
     /// variant A; `None` inside a sub-pipeline or when no argument has that
@@ -445,6 +471,20 @@ impl<'a> Binder<'a> {
                 };
                 true
             })
+        })
+    }
+
+    /// Returns the program with the text written at `span` in the stage being
+    /// bound, at the top of an argument or inside a list or a map, replaced
+    /// by the bare word `value`, printed in variant A; `None` inside a
+    /// sub-pipeline or when no text has that span.
+    pub(crate) fn program_unquoting(&self, span: Option<Span>, value: &str) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            stage
+                .args
+                .iter_mut()
+                .any(|arg| unquote(&mut arg.value, span, value))
         })
     }
 
@@ -473,6 +513,25 @@ impl<'a> Binder<'a> {
         try_print(&document, SyntaxVariant::A)
             .ok()
             .map(|text| text.trim_end().to_owned())
+    }
+}
+
+/// Replaces the text written at `span` in `expr` by the bare word `value`;
+/// `false` when `expr` holds no text with that span.
+fn unquote(expr: &mut Expr, span: Span, value: &str) -> bool {
+    match expr {
+        Expr::Text { span: written, .. } if *written == Some(span) => {
+            *expr = Expr::Ident {
+                v: value.to_owned(),
+                span: None,
+            };
+            true
+        }
+        Expr::List { items, .. } => items.iter_mut().any(|item| unquote(item, span, value)),
+        Expr::Map { entries, .. } => entries
+            .iter_mut()
+            .any(|entry| unquote(&mut entry.v, span, value)),
+        _ => false,
     }
 }
 

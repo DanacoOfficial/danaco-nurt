@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` stage: checks in the plan step, transfer and integration in one transaction in the apply step.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` stage: checks in the plan step, transfer and integration
@@ -18,8 +18,8 @@ use std::sync::Arc;
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
 use nurt_contracts::journal::MutationTx;
-use nurt_contracts::record::{Effect, EffectStatus, GitEffect};
-use nurt_contracts::report::{Irreversible, IrreversibleEntry};
+use nurt_contracts::record::{Effect, EffectStatus, GitEffect, GitRefStatus};
+use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput,
@@ -393,9 +393,30 @@ impl GitPull {
     }
 }
 
+/// Whether the transfer changed nothing on this side: no object was received
+/// and no reference moved.
+fn transfer_unchanged(fetched: &FetchOutcome) -> bool {
+    fetched.objects_received == 0
+        && fetched
+            .ref_updates
+            .iter()
+            .all(|update| update.status == GitRefStatus::UpToDate)
+}
+
 fn outcome<'a>(plan: &PullPlan, fetched: FetchOutcome, local: LocalOutcome) -> EffectOutcome<'a> {
-    let irreversible = vec![plan.transfer_marker(Some(fetched.ref_updates.len() as u64))];
+    let unchanged = transfer_unchanged(&fetched);
+    let irreversible = if unchanged {
+        Vec::new()
+    } else {
+        vec![plan.transfer_marker(Some(fetched.ref_updates.len() as u64))]
+    };
     let mut notable = fetched.notable;
+    if unchanged && local.changes.is_empty() {
+        let mut note = NotableEntry::new(Notable::Unchanged);
+        note.detail =
+            Some("already up to date: no object received and no reference moved".to_owned());
+        notable.push(note);
+    }
     notable.extend(local.notable);
     let mut git = local.effect;
     git.repo = value::Path::new(display_path(&plan.root));
@@ -461,8 +482,10 @@ impl EffectStage for GitPull {
         ctx.checkpoint()?;
         let params = PullParams::from_args(args)?;
         let plan = PullPlan::read(&params, ctx)?;
-        let mut effect = EffectPlan::new();
-        effect.irreversible.push(plan.transfer_marker(None));
+        // A pull writes the working tree and the references of its own
+        // repository and changes nothing on the remote, so the zones judge it
+        // by the directory of the repository.
+        let mut effect = EffectPlan::new().confined_to([plan.root.display().to_string()]);
         effect.preview.push(plan.preview());
         effect.bulk = true;
         Ok(effect.with_state(plan))
@@ -486,7 +509,9 @@ impl EffectStage for GitPull {
         };
         let before = probe::open(&plan.root, ctx)?;
         let fetched = self.fetch.fetch(before.git(), &request, tx, ctx)?;
-        tx.mark_irreversible(plan.transfer_marker(Some(fetched.ref_updates.len() as u64)));
+        if !transfer_unchanged(&fetched) {
+            tx.mark_irreversible(plan.transfer_marker(Some(fetched.ref_updates.len() as u64)));
+        }
         let repo = probe::open(&plan.root, ctx)?;
         match self.integrate(&plan, &repo, &fetched, tx, ctx) {
             Ok(local) => Ok(outcome(&plan, fetched, local)),

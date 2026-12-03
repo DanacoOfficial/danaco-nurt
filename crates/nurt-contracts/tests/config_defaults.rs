@@ -6,7 +6,7 @@
 // Responsibility:   Built-in defaults, the approved schema and the reference documentation of the configuration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in defaults, the approved schema and the reference documentation of
@@ -89,6 +89,7 @@ fn journal_storage_defaults() {
     assert_eq!(journal.floor.max_ops, None);
     assert_eq!(journal.floor.max_age, None);
     assert_eq!(journal.pin_max_age, DurationSetting::from_secs(24 * 3600));
+    assert_eq!(journal.session_idle, DurationSetting::from_secs(4 * 3600));
     assert_eq!(journal.overwrite, OverwriteStrategy::Exchange);
     assert_eq!(journal.history_keep, 1000);
     assert_eq!(journal.dir_name, ".nurt-journal");
@@ -106,7 +107,7 @@ fn space_and_run_defaults() {
     );
     assert_eq!(config.space.reserve_min, SizeSetting::from_gib(5));
     assert_eq!(config.space.poll_ms, 250);
-    assert_eq!(config.run.timeout, DurationSetting::from_secs(120));
+    assert_eq!(config.run.timeout, DurationSetting::from_secs(0));
     assert_eq!(config.run.wait, DurationSetting::from_secs(3));
     assert_eq!(config.run.env_defaults.len(), 8);
     assert_eq!(config.run.env_defaults["TERM"], "dumb");

@@ -6,7 +6,7 @@
 // Responsibility:   Effect report of Danaco Nurt.
 // Dependencies:     options, render, shape
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report of Danaco Nurt.
@@ -26,17 +26,24 @@
 pub mod assemble;
 pub mod rules;
 
+mod check;
+mod columns;
 mod compact;
 mod facts;
+mod fold;
+mod headline;
 mod lines;
 mod markdown;
 mod options;
 mod render;
+mod session;
 mod shape;
 mod text;
 mod tree;
 mod units;
+mod verdict;
 
+pub use fold::{FOLD_THRESHOLD, FoldedDirectory, TOOL_DIRECTORIES, fold_changes};
 pub use options::{DEFAULT_DIFF_MAX_HUNKS, DEFAULT_DIFF_MAX_LINES, RenderOptions};
 pub use render::{render, respond};
 pub use shape::{Omitted, Shaped, shape};

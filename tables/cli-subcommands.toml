@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/cli-subcommands.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-cli-subcommands/1"
@@ -17,6 +17,7 @@ description = "Run a program given as arguments."
 arguments = [
   "[--variant a|b|c]",
   "[--preview]",
+  "[--approve]",
   "[--json | --format F]",
   "[--limit N]",
   "[--cursor C]",
@@ -32,6 +33,7 @@ description = "Run a script file, each pipeline as its own operation."
 arguments = [
   "<file | ->",
   "[--preview]",
+  "[--approve]",
   "[--json | --format F]",
   "[--limit N]",
   "[--verbosity V]",

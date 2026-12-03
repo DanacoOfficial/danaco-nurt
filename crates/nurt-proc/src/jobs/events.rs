@@ -6,7 +6,7 @@
 // Responsibility:   Events of launched programs: `job.started`, `job.output`, `job.progress` and `job.finished`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Events of launched programs: `job.started`, `job.output`,
@@ -18,14 +18,126 @@ use nurt_contracts::error::Result;
 use nurt_contracts::record::{Job, Progress};
 use nurt_contracts::stage::{
     Event, ExecCtx, JobFinished, JobOutput, JobProgress, JobStarted, LogEvent, LogLevel,
-    OutputStream,
+    OutputStream, Progress as StageProgress,
 };
+use nurt_contracts::value;
 
+use super::record::{duration_value, shown_elapsed, verdict};
 use super::state::job_end;
+use crate::api::{ToolProgress, ToolProgressReport};
 use crate::iface::{OutputStore, OutputView, ShowMode};
 
 /// Shortest time between two batches of output events of one job.
 pub(crate) const OUTPUT_EVENT_INTERVAL: Duration = Duration::from_millis(200);
+
+/// Shortest time between two progress events of a tool run.
+pub(crate) const TOOL_PROGRESS_INTERVAL: Duration = Duration::from_secs(2);
+
+/// Smallest change of the share done, in percent, that starts another
+/// progress event of a tool run.
+pub(crate) const TOOL_PROGRESS_STEP: f64 = 5.0;
+
+/// Progress of a tool run: the reader of its output and what was reported.
+struct ToolWatch {
+    reader: Box<dyn ToolProgress>,
+    begun: Instant,
+    last_event: Instant,
+    last_percent: Option<f64>,
+    last_line: Option<String>,
+    latest: Option<Progress>,
+    unsaved: bool,
+}
+
+impl ToolWatch {
+    fn new(reader: Box<dyn ToolProgress>) -> Self {
+        let now = Instant::now();
+        Self {
+            reader,
+            begun: now,
+            last_event: now,
+            last_percent: None,
+            last_line: None,
+            latest: None,
+            unsaved: false,
+        }
+    }
+
+    /// Share of the work done, in percent, from the counts or, without them,
+    /// from the estimated time.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts and times far below 2^52 give a percentage"
+    )]
+    fn share(progress: &Progress, shown: value::Duration) -> Option<f64> {
+        let ratio = match (progress.done, progress.total, progress.estimate) {
+            (Some(done), Some(total), _) if total > 0 => done as f64 / total as f64,
+            (_, _, Some(estimate)) if estimate.as_millis() > 0 => {
+                shown.as_millis() as f64 / estimate.as_millis() as f64
+            }
+            _ => return None,
+        };
+        Some((ratio * 100.0).clamp(0.0, 100.0))
+    }
+
+    /// Report of the reader after the job ran for `elapsed`, with the share
+    /// done and the time to show with it.
+    fn current(
+        &self,
+        ctx: &ExecCtx,
+        elapsed: Duration,
+    ) -> Option<(ToolProgressReport, value::Duration)> {
+        let mut report = self.reader.report(elapsed)?;
+        let job_elapsed = duration_value(elapsed);
+        let shown = shown_elapsed(&report.progress, job_elapsed, ctx.clock().now());
+        let percent = Self::share(&report.progress, shown);
+        report.progress.percent = percent.map(|share| (share * 10.0).round() / 10.0);
+        Some((report, shown))
+    }
+
+    /// Emits a progress event when the interval has elapsed and the report
+    /// changed by a step, and keeps the report for the job record.
+    fn emit(&mut self, ctx: &ExecCtx) {
+        let now = Instant::now();
+        if now.duration_since(self.last_event) < TOOL_PROGRESS_INTERVAL {
+            return;
+        }
+        let Some((report, shown)) = self.current(ctx, now.duration_since(self.begun)) else {
+            return;
+        };
+        let percent = report.progress.percent;
+        let moved = match (percent, self.last_percent) {
+            (Some(share), Some(before)) => (share - before).abs() >= TOOL_PROGRESS_STEP,
+            _ => self.last_line.as_deref() != Some(report.progress.line.as_str()),
+        };
+        if !moved {
+            return;
+        }
+        self.last_event = now;
+        self.last_percent = percent;
+        self.last_line = Some(report.progress.line.clone());
+        let progress = report.progress;
+        ctx.emit(Event::Progress(StageProgress {
+            command: report.command,
+            phase: report.phase,
+            done: progress
+                .done
+                .unwrap_or_else(|| millis_to_seconds(shown.as_millis())),
+            total: progress.total.or_else(|| {
+                progress
+                    .estimate
+                    .map(|time| millis_to_seconds(time.as_millis()))
+            }),
+            bytes: None,
+            message: Some(progress.describe(shown)),
+        }));
+        self.latest = Some(progress);
+        self.unsaved = true;
+    }
+}
+
+fn millis_to_seconds(millis: i64) -> u64 {
+    u64::try_from(millis.max(0) / 1000).unwrap_or(0)
+}
 
 /// Event of a started job.
 pub(crate) fn started(job: &Job) -> Event {
@@ -55,6 +167,7 @@ pub(crate) fn finished(job: &Job) -> Event {
         changes: job.changes.as_ref().map_or(0, |changes| {
             u64::try_from(changes.len()).unwrap_or(u64::MAX)
         }),
+        summary: Some(verdict(job)),
     })
 }
 
@@ -67,9 +180,33 @@ pub(crate) struct OutputEvents {
     progress: Option<Progress>,
     last: Option<Instant>,
     failed: bool,
+    tool: Option<ToolWatch>,
 }
 
 impl OutputEvents {
+    /// Reports the progress of the tool from the output it writes.
+    #[must_use]
+    pub(crate) fn with_tool(mut self, reader: Option<Box<dyn ToolProgress>>) -> Self {
+        self.tool = reader.map(ToolWatch::new);
+        self
+    }
+
+    /// Progress report that was not yet kept in the job record.
+    pub(crate) fn take_unsaved(&mut self) -> Option<Progress> {
+        let watch = self.tool.as_mut()?;
+        if !watch.unsaved {
+            return None;
+        }
+        watch.unsaved = false;
+        watch.latest.clone()
+    }
+
+    /// Progress of the tool now, with the share done.
+    pub(crate) fn tool_progress_now(&self, ctx: &ExecCtx) -> Option<Progress> {
+        let watch = self.tool.as_ref()?;
+        Some(watch.current(ctx, watch.begun.elapsed())?.0.progress)
+    }
+
     /// Events of job `id`; `progress` is the pattern of progress lines.
     pub(crate) fn new(id: &str, progress: Option<String>) -> Self {
         Self {
@@ -83,6 +220,7 @@ impl OutputEvents {
             progress: None,
             last: None,
             failed: false,
+            tool: None,
         }
     }
 
@@ -102,7 +240,14 @@ impl OutputEvents {
             return;
         }
         self.last = Some(now);
-        if let Err(error) = self.emit_new(ctx, store) {
+        let read = self.emit_new(ctx, store);
+        if !force
+            && read.is_ok()
+            && let Some(watch) = self.tool.as_mut()
+        {
+            watch.emit(ctx);
+        }
+        if let Err(error) = read {
             self.failed = true;
             ctx.emit(Event::Log(LogEvent {
                 level: LogLevel::Warn,
@@ -129,6 +274,9 @@ impl OutputEvents {
                     continue;
                 }
                 let lines: Vec<String> = text.lines().map(str::to_owned).collect();
+                if let Some(watch) = self.tool.as_mut() {
+                    watch.reader.observe(stream, &lines);
+                }
                 ctx.emit(Event::JobOutput(JobOutput {
                     id: self.id.clone(),
                     stream,

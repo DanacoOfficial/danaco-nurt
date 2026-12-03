@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the record stages on streams built in the tests.
 // Dependencies:     harness, nurt_catalog, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the record stages on streams built in the tests.
@@ -553,6 +553,82 @@ fn assert_exit_code_checks_every_program_after_the_effect() {
     assert_eq!(none.actual, Some(serde_json::Value::Null));
 }
 
+fn exit_code_failure(record: Record) -> Error {
+    exit_code_failure_of(vec![record])
+}
+
+#[test]
+fn assert_exit_code_on_a_run_carries_the_evidence_of_the_failure() {
+    let mut error_fields = nurt_contracts::value::Fields::new();
+    error_fields.insert("file".to_owned(), Value::from("src/a.rs"));
+    error_fields.insert("message".to_owned(), Value::from("mismatched types"));
+    let mut diagnostics = nurt_contracts::value::Fields::new();
+    diagnostics.insert("tool".to_owned(), Value::from("cargo"));
+    diagnostics.insert("errors".to_owned(), Value::Int(3));
+    diagnostics.insert("warnings".to_owned(), Value::Int(0));
+    diagnostics.insert(
+        "first".to_owned(),
+        Value::List(vec![Value::Map(error_fields)]),
+    );
+    let long = "x".repeat(300);
+    let record = exec(&["cargo", "build"], 101)
+        .with("diagnostics", Value::Map(diagnostics))
+        .with("stdout", Value::from("out 1\nout 2"))
+        .with("stderr", Value::from(long.as_str()))
+        .with(
+            "output_file",
+            Value::Path("/spool/j7-stderr.txt".to_owned()),
+        );
+    let error = exit_code_failure(record);
+    assert_eq!(error.code(), ErrorCode::Assert);
+    assert_eq!(error.actual, Some(serde_json::json!(101)));
+    let evidence = &error.details["exec"];
+    assert_eq!(evidence["command"], serde_json::json!(["cargo", "build"]));
+    assert_eq!(evidence["exit_code"], 101);
+    assert_eq!(evidence["diagnostics"]["errors"], 3);
+    assert_eq!(evidence["diagnostics"]["first"][0]["file"], "src/a.rs");
+    assert_eq!(evidence["output_file"], "/spool/j7-stderr.txt");
+    let tail = evidence["tail"].as_array().unwrap();
+    assert_eq!(tail.len(), 3);
+    assert_eq!(tail[0], "out 1");
+    assert_eq!(tail[2].as_str().unwrap().chars().count(), 201);
+    assert!(tail[2].as_str().unwrap().ends_with('\u{2026}'));
+}
+
+#[test]
+fn assert_exit_code_of_a_run_without_a_known_tool_has_a_tail_and_no_diagnostics() {
+    let error = exit_code_failure(exec(&["make"], 2));
+    let evidence = &error.details["exec"];
+    assert_eq!(evidence["exit_code"], 2);
+    assert_eq!(evidence["tail"], serde_json::json!([]));
+    assert!(evidence.get("diagnostics").is_none());
+    assert!(evidence.get("output_file").is_none());
+}
+
+#[test]
+fn assert_exit_code_names_only_the_first_failing_run_and_only_runs() {
+    let failing = |code| exit_code_failure_of(vec![exec(&["ok"], 0), exec(&["bad"], code)]);
+    let evidence = failing(7).details["exec"].clone();
+    assert_eq!(evidence["command"], serde_json::json!(["bad"]));
+    assert_eq!(evidence["exit_code"], 7);
+    // A record that is not the result of a run has no evidence to give.
+    let other = Record::new(RecordKind::Entry).with("exit_code", Value::Int(3));
+    assert!(exit_code_failure(other).details.get("exec").is_none());
+    // Other conditions keep their errors as they were.
+    let count = assert_fails(&assert_with("count", range(9, 9)), files());
+    assert!(count.details.get("exec").is_none());
+}
+
+fn exit_code_failure_of(records: Vec<Record>) -> Error {
+    run(
+        &Assert,
+        &assert_with("exit_code", range(0, 0)),
+        records,
+        &ctx(Stage::After),
+    )
+    .unwrap_err()
+}
+
 #[test]
 fn assert_all_and_any_evaluate_conditions() {
     let all = assert_with("all", expr(larger_than(150)));
@@ -1062,6 +1138,161 @@ fn parse_numbers_the_lines_of_content_with_crlf_and_multibyte_text() {
     assert_eq!(cells(&rows[1]).get("value"), Some(&Value::from("2")));
 }
 
+fn log_lines() -> Vec<Record> {
+    vec![
+        line("/var/log/app.log", 1, "INFO: started"),
+        line("/var/log/app.log", 2, "ERROR: disk full"),
+        line("/var/log/app.log", 3, "INFO: stopped"),
+        line("/var/log/app.log", 4, "ERROR: no memory"),
+    ]
+}
+
+fn log_pattern() -> ArgValue {
+    pattern(r"(?<level>[A-Z]+): (?<msg>.*)")
+}
+
+fn field_of(base: &str, name: &str) -> BoundExpr {
+    BoundExpr::Field {
+        name: name.to_owned(),
+        of: Some(Box::new(field(base))),
+    }
+}
+
+#[test]
+fn parse_cells_are_addressed_as_fields_by_group_select_and_filter() {
+    let parse = args("parse", &[("pattern", log_pattern())]);
+    let rows = records_of(&Parse, &parse, log_lines());
+    let groups = records_of(&Group, &group_by("level", false), rows.clone());
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0].get("key"), Some(&Value::from("ERROR")));
+    assert_eq!(groups[0].get("count"), Some(&Value::Int(2)));
+    let written = records_of(
+        &Group,
+        &args("group", &[("by", expr(field_of("cells", "level")))]),
+        rows.clone(),
+    );
+    assert_eq!(written, groups);
+    let errors = args(
+        "filter",
+        &[(
+            "condition",
+            expr(bin(
+                BinOp::Eq,
+                field("level"),
+                BoundExpr::Text {
+                    v: "ERROR".to_owned(),
+                },
+            )),
+        )],
+    );
+    let kept = records_of(&Filter, &errors, rows.clone());
+    assert_eq!(kept.len(), 2);
+    let select = args("select", &[("fields", fields(&["level", "msg"]))]);
+    let selected = records_of(&Select, &select, kept);
+    assert_eq!(selected[1].kind, RecordKind::Map);
+    assert_eq!(selected[1].get("level"), Some(&Value::from("ERROR")));
+    assert_eq!(selected[1].get("msg"), Some(&Value::from("no memory")));
+    let own = args("select", &[("fields", fields(&["no", "path"]))]);
+    assert_eq!(records_of(&Select, &own, rows)[0].kind, RecordKind::Row);
+}
+
+#[test]
+fn split_cells_are_addressed_as_fields_by_select() {
+    let split = args(
+        "split",
+        &[
+            ("delimiter", value(",")),
+            (
+                "names",
+                value(Value::List(vec![Value::from("id"), Value::from("role")])),
+            ),
+        ],
+    );
+    let input = vec![
+        line("/data/a.csv", 1, "7,admin"),
+        line("/data/a.csv", 2, "8,guest"),
+    ];
+    let rows = records_of(&Split, &split, input);
+    let select = args("select", &[("fields", fields(&["role", "id"]))]);
+    let selected = records_of(&Select, &select, rows);
+    assert_eq!(selected[1].get("role"), Some(&Value::from("guest")));
+    assert_eq!(selected[1].get("id"), Some(&Value::from("8")));
+}
+
+#[test]
+fn a_field_of_a_row_has_precedence_over_a_cell_of_the_same_name() {
+    let split = args(
+        "split",
+        &[
+            ("delimiter", value(",")),
+            (
+                "names",
+                value(Value::List(vec![Value::from("no"), Value::from("name")])),
+            ),
+        ],
+    );
+    let rows = records_of(&Split, &split, vec![line("/data/a.csv", 5, "cell,ada")]);
+    let select = args("select", &[("fields", fields(&["no", "name"]))]);
+    let selected = records_of(&Select, &select, rows.clone());
+    assert_eq!(selected[0].get("no"), Some(&Value::Int(5)));
+    assert_eq!(selected[0].get("name"), Some(&Value::from("ada")));
+    let cell = args("select", &[("fields", expr(field_of("cells", "no")))]);
+    assert_eq!(
+        records_of(&Select, &cell, rows)[0].get("no"),
+        Some(&Value::from("cell"))
+    );
+}
+
+#[test]
+fn an_unknown_name_after_parse_lists_the_fields_and_the_cells() {
+    let parse = args("parse", &[("pattern", log_pattern())]);
+    let rows = records_of(&Parse, &parse, log_lines());
+    let error = error_of(&Group, &group_by("severity", false), rows);
+    assert_eq!(error.code(), ErrorCode::UnknownField);
+    let expected = error.expected.clone().unwrap_or_default().to_string();
+    for name in ["path", "no", "cells", "level", "msg"] {
+        assert!(expected.contains(name), "{name} in {expected}");
+    }
+}
+
+#[test]
+fn parse_reads_a_content_record_line_by_line_like_lines() {
+    let parse = args("parse", &[("pattern", log_pattern())]);
+    let content = Record::new(RecordKind::Content)
+        .with("path", Value::Path("/var/log/app.log".to_owned()))
+        .with(
+            "text",
+            Value::from("INFO: started\nplain\nERROR: disk full: sda1\nINFO: x: y\n"),
+        );
+    let from_content = records_of(&Parse, &parse, vec![content]);
+    assert_eq!(
+        from_content.len(),
+        3,
+        "one row for the first match of a line"
+    );
+    let numbers: Vec<_> = from_content
+        .iter()
+        .map(|row| row.get("no").cloned().unwrap())
+        .collect();
+    assert_eq!(numbers, [Value::Int(1), Value::Int(3), Value::Int(4)]);
+    let lines = vec![
+        line("/var/log/app.log", 1, "INFO: started"),
+        line("/var/log/app.log", 2, "plain"),
+        line("/var/log/app.log", 3, "ERROR: disk full: sda1"),
+        line("/var/log/app.log", 4, "INFO: x: y"),
+    ];
+    assert_eq!(records_of(&Parse, &parse, lines), from_content);
+    let ranged = Record::new(RecordKind::Content)
+        .with("path", Value::Path("/var/log/app.log".to_owned()))
+        .with("text", Value::from("plain\nERROR: disk full\n"))
+        .with(
+            "range",
+            Value::Range(Range::new(Some(10), Some(11)).unwrap()),
+        );
+    let rows = records_of(&Parse, &parse, vec![ranged]);
+    assert_eq!(rows[0].get("no"), Some(&Value::Int(11)));
+}
+
 #[test]
 fn split_cuts_at_a_multibyte_delimiter_and_keeps_the_empty_tail() {
     let args = args("split", &[("delimiter", value("→"))]);
@@ -1073,12 +1304,12 @@ fn split_cuts_at_a_multibyte_delimiter_and_keeps_the_empty_tail() {
 }
 
 #[test]
-fn verify_needs_a_pipeline_and_a_runner() {
+fn verify_needs_a_pipeline_of_the_right_type_and_a_runner() {
+    // Without `check` the executor runs the project check of the changed
+    // files; the stage passes the records of the effect on.
     let missing = args("verify", &[]);
-    assert_eq!(
-        code(&error_of(&Verify, &missing, Vec::new())),
-        ErrorCode::MissingParam
-    );
+    let passed = records_of(&Verify, &missing, vec![entry("/a", 1)]);
+    assert_eq!(passed, vec![entry("/a", 1)]);
     let wrong = args("verify", &[("check", value(1))]);
     assert_eq!(
         code(&error_of(&Verify, &wrong, Vec::new())),

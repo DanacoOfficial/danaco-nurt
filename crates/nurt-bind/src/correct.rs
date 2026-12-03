@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names, values and literals during binding.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names, values and literals during binding.
@@ -32,7 +32,7 @@ use nurt_contracts::report::TextPosition;
 use nurt_contracts::spec::{ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected};
 use nurt_correct::lexical::Rule;
-use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at};
+use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at_on};
 use nurt_correct::policy::{Class, MODE_PARAMS, is_effecting};
 use nurt_correct::record::{Correction, CorrectionKind, RuleFamily, RuleId};
 use nurt_correct::tables::Tables;
@@ -762,6 +762,31 @@ impl<'a> Binder<'a> {
         }
     }
 
+    /// Reads a bare word written in a place of type text as the text of its
+    /// characters (`L25`); `None` for any other expression or when
+    /// correction is off. The class of the rule lets the policy run a
+    /// program that only reads and answer `E_AMBIGUOUS` with the corrected
+    /// program for a program that changes something.
+    pub(crate) fn bare_word_as_text(&mut self, expr: &Expr) -> Option<BoundExpr> {
+        self.active()?;
+        let Expr::Ident { v, span } = expr else {
+            return None;
+        };
+        let correction = Correction::new(
+            Rule::L25.rule_id(),
+            Rule::L25.class(),
+            v.clone(),
+            quoted(v),
+            CorrectionKind::Text,
+        );
+        let change = Change::Expr(Expr::Text {
+            v: v.clone(),
+            span: None,
+        });
+        self.record(Applied::new(correction, *span, change));
+        Some(BoundExpr::Text { v: v.clone() })
+    }
+
     /// Returns the path written as a regular expression in a path place
     /// (`L22`), as the text of the path.
     pub(crate) fn regex_as_path(&self, v: &str, flags: &str) -> Option<String> {
@@ -795,7 +820,13 @@ impl<'a> Binder<'a> {
         let (Some(corrector), Some(span)) = (self.active(), span) else {
             return Ok(None);
         };
-        read_escapes_at(corrector.source, span, escape_place(ty)).map_err(BindError::from)
+        read_escapes_at_on(
+            corrector.source,
+            span,
+            escape_place(ty),
+            self.context.host_os,
+        )
+        .map_err(BindError::from)
     }
 
     /// Records the corrections of a path: `L22` for a regular expression

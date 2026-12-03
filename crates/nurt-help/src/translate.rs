@@ -6,7 +6,7 @@
 // Responsibility:   Polish texts of the messages, notes and irreversible effects of a report.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish texts of the messages, notes and irreversible effects of a report.
@@ -20,6 +20,18 @@
 //! The English `message` is kept in the detail `message_en` of the error and
 //! the English `detail` of a note follows the Polish text, so that no
 //! information is lost. A code without a Polish text keeps its English one.
+//!
+//! An unknown name found by a help or description lookup states the kind of
+//! the lookup in the detail `subject`; its Polish message then says what is
+//! missing (`nie ma tematu pomocy o tej nazwie`) instead of the generic text
+//! of the code, which speaks of a `let`.
+//!
+//! The help topics are not translated by this module. A help answer is written
+//! in one language: the topics that exist in Polish (the overview, the syntax,
+//! the corrections and the parts of the syntax) are Polish throughout, and any
+//! other topic is English throughout, labels included, after one Polish line
+//! that says so; see [`crate::help::render`]. The Polish meanings above belong
+//! to reports.
 
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::{Error, ErrorCode};
@@ -117,6 +129,12 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         ErrorCode::Timeout => "osiągnięto limit czasu",
         ErrorCode::Cancelled => "wykonanie zostało anulowane",
         ErrorCode::Limit => "osiągnięto limit zasobu",
+        ErrorCode::Confirm => {
+            "trwałe usunięcie wymaga żetonu z podglądu albo cele zmieniły się po wydaniu żetonu; nic nie zostało usunięte"
+        }
+        ErrorCode::ApprovalRequired => {
+            "zmiana osiąga próg scope.approve_targets lub scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; plan został zwrócony, nic się nie zmieniło"
+        }
         ErrorCode::StageFailed => "etap zakończył się błędem",
         ErrorCode::RolledBack => "weryfikacja nie powiodła się, a skutek został wycofany",
         ErrorCode::RollbackFailed => {
@@ -353,6 +371,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::OpaqueScript => {
             "program uruchomił skrypt podany w argumentach, na przykład bash -c lub python -c; skutki skryptu nie są sklasyfikowane"
         }
+        Notable::LowSpace => {
+            "po zapisie na woluminie zostaje mniej wolnego miejsca niż wartość space.warn_below; zapis wykonano"
+        }
         _ => return None,
     })
 }
@@ -410,9 +431,39 @@ pub fn irreversible_text(reason: Irreversible) -> Option<&'static str> {
     })
 }
 
+/// Polish genitive of the kind of a looked-up name, `None` for a kind
+/// without one. The kinds are those passed to `lookup::unknown`.
+fn subject_text(subject: &str) -> Option<&'static str> {
+    Some(match subject {
+        "command" => "polecenia",
+        "group" => "grupy",
+        "guide" => "przewodnika",
+        "syntax topic" => "tematu składni",
+        "corrections topic" => "tematu korekt",
+        "error code" => "kodu błędu",
+        "help topic" => "tematu pomocy",
+        _ => return None,
+    })
+}
+
+/// Polish meaning of an error: the text of its code, except that an unknown
+/// name that states the kind of the lookup says what is missing, since the
+/// text of the code speaks of a `let` of a program.
+fn meaning_of(error: &Error, code_meaning: &str) -> String {
+    let subject = error
+        .details
+        .get(crate::lookup::SUBJECT_DETAIL)
+        .and_then(Value::as_str)
+        .and_then(subject_text);
+    match (error.code(), subject) {
+        (ErrorCode::UnknownName, Some(subject)) => format!("nie ma {subject} o tej nazwie"),
+        _ => code_meaning.to_owned(),
+    }
+}
+
 /// Joins the parts of a translated message.
 fn compose(meaning: &str, error: &Error) -> String {
-    let mut parts = vec![meaning.to_owned()];
+    let mut parts = vec![meaning_of(error, meaning)];
     if let Some(found) = &error.found {
         parts.push(format!("znaleziono: `{found}`"));
     }
@@ -567,6 +618,40 @@ mod tests {
         let once = polish.clone();
         localize_error(&mut polish, Language::Pl);
         assert_eq!(polish, once);
+    }
+
+    #[test]
+    fn unknown_lookup_name_says_what_is_missing() {
+        for (subject, genitive) in [
+            ("command", "polecenia"),
+            ("group", "grupy"),
+            ("guide", "przewodnika"),
+            ("syntax topic", "tematu składni"),
+            ("corrections topic", "tematu korekt"),
+            ("error code", "kodu błędu"),
+            ("help topic", "tematu pomocy"),
+        ] {
+            let mut error = Error::new(ErrorCode::UnknownName, "no name")
+                .with_found("x")
+                .with_detail(crate::lookup::SUBJECT_DETAIL, Value::from(subject));
+            localize_error(&mut error, Language::Pl);
+            assert_eq!(
+                error.message,
+                format!("nie ma {genitive} o tej nazwie; znaleziono: `x`")
+            );
+            assert_eq!(error.details[MESSAGE_EN_DETAIL], Value::from("no name"));
+        }
+    }
+
+    #[test]
+    fn unknown_name_without_a_known_subject_keeps_the_text_of_the_code() {
+        let mut plain = Error::new(ErrorCode::UnknownName, "no such name");
+        localize_error(&mut plain, Language::Pl);
+        assert!(plain.message.starts_with("nazwa nie jest wynikiem"));
+        let mut other = Error::new(ErrorCode::UnknownName, "no such name")
+            .with_detail(crate::lookup::SUBJECT_DETAIL, Value::from("widget"));
+        localize_error(&mut other, Language::Pl);
+        assert!(other.message.starts_with("nazwa nie jest wynikiem"));
     }
 
     #[test]

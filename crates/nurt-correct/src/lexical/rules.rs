@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the lexical correction rules.
 // Dependencies:     CorrectionClass, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the lexical correction rules.
@@ -20,7 +20,7 @@ use CorrectionClass::{Certain, Fuzzy, Probable, Structural};
 /// Description of a lexical correction rule, as listed by `help corrections`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuleInfo {
-    /// Rule identifier, `L01` to `L24`.
+    /// Rule identifier, `L01` to `L25`.
     pub id: &'static str,
     /// Certainty class of every correction made by the rule.
     pub class: CorrectionClass,
@@ -86,11 +86,13 @@ pub enum Rule {
     L23,
     /// Text with unknown escapes in a regular expression or path place.
     L24,
+    /// Unquoted word in a place of type text.
+    L25,
 }
 
 impl Rule {
     /// Every rule, in identifier order.
-    pub const ALL: [Rule; 24] = [
+    pub const ALL: [Rule; 25] = [
         Rule::L01,
         Rule::L02,
         Rule::L03,
@@ -115,6 +117,7 @@ impl Rule {
         Rule::L22,
         Rule::L23,
         Rule::L24,
+        Rule::L25,
     ];
 
     /// Returns the description of the rule.
@@ -181,8 +184,8 @@ const fn rule(
     }
 }
 
-/// Lexical correction rules `L01` to `L24`, in identifier order.
-pub static RULES: [RuleInfo; 24] = [
+/// Lexical correction rules `L01` to `L25`, in identifier order.
+pub static RULES: [RuleInfo; 25] = [
     rule(
         "L01",
         Fuzzy,
@@ -351,6 +354,13 @@ pub static RULES: [RuleInfo; 24] = [
         "search \"\\d+\" \"/srv\"",
         "search /\\d+/ \"/srv\"",
     ),
+    rule(
+        "L25",
+        Probable,
+        "A bare word in a place of type text is read as the text of its characters; a program that changes something is not run until a candidate is accepted.",
+        "help run",
+        "help \"run\"",
+    ),
 ];
 
 #[cfg(test)]
@@ -400,12 +410,12 @@ mod tests {
         assert_eq!(count(Certain), 12);
         assert_eq!(count(Structural), 6);
         assert_eq!(count(Fuzzy), 3);
-        assert_eq!(count(Probable), 3);
+        assert_eq!(count(Probable), 4);
     }
 
     #[test]
     fn classes_follow_the_rule_table() {
-        let expected = "FFCCFCCPPSSSCSSCCCCCCSCP";
+        let expected = "FFCCFCCPPSSSCSSCCCCCCSCPP";
         let actual: String = Rule::ALL.iter().map(|rule| rule.class().as_str()).collect();
         assert_eq!(actual, expected);
     }

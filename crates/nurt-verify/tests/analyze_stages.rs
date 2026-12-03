@@ -6,7 +6,7 @@
 // Responsibility:   The analysis commands through the public stage list, with the test program standing in for the analyzers and formatters.
 // Dependencies:     analyze_support, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The analysis commands through the public stage list, with the test
@@ -136,7 +136,7 @@ fn fail_on_selects_the_severity_that_fails_the_verdict() {
 }
 
 #[test]
-fn check_reports_a_missing_tool_without_failing() {
+fn check_reports_a_missing_tool_as_incomplete_and_not_passed() {
     let workspace = Workspace::new();
     workspace.file("tsconfig.json", "{}").file("a.ts", "");
     let ctx = workspace.context();
@@ -145,7 +145,8 @@ fn check_reports_a_missing_tool_without_failing() {
     let header = output.header.unwrap();
     assert!(format!("{:?}", header.get("checks")).contains("missing"));
     assert!(summary.notable.iter().any(|code| code == "tool_missing"));
-    assert_eq!(header.get("passed").and_then(Value::as_bool), Some(true));
+    assert_eq!(header.get("passed").and_then(Value::as_bool), Some(false));
+    assert_eq!(field(&header, "status"), Some("incomplete"));
 }
 
 #[test]
@@ -275,7 +276,8 @@ fn format_preview_lists_the_files_and_changes_nothing() {
         .iter()
         .map(|change| change.path.as_str())
         .collect();
-    assert_eq!(paths, vec!["src/loose.ts"]);
+    let loose = workspace.project.path().join("src/loose.ts");
+    assert_eq!(paths, vec![loose.to_string_lossy().as_ref()]);
     let sample = plan.changes[0].after.clone().unwrap();
     assert!(sample.contains("-let a = 1;   "));
     assert!(sample.contains("+let a = 1;"));
@@ -301,7 +303,12 @@ fn format_rewrites_the_listed_files_and_journals_exactly_them() {
     let workspace = formatter_project();
     let (ctx, journal) = workspace.journaled();
     let (_, summary) = apply(&ctx, "analyze.format", &args("analyze.format", &[])).unwrap();
-    assert_eq!(summary.changes, vec!["src/loose.ts".to_owned()]);
+    let loose = workspace.project.path().join("src/loose.ts");
+    assert_eq!(
+        summary.changes,
+        vec![loose.to_string_lossy().into_owned()],
+        "the report names the file as the other changing commands do: an absolute path"
+    );
     assert_eq!(
         workspace.read("src/loose.ts"),
         "let a = 1;\nlet b = 2;\nlet c = 3;\n"
@@ -332,6 +339,19 @@ fn format_rewrites_the_listed_files_and_journals_exactly_them() {
     preserved.sort();
     preserved.dedup();
     assert_eq!(preserved, vec!["loose.ts".to_owned()]);
+}
+
+#[test]
+fn format_keeps_the_scratch_copies_of_the_preview_out_of_the_journal() {
+    let workspace = formatter_project();
+    let (ctx, journal) = workspace.journaled();
+    apply(&ctx, "analyze.format", &args("analyze.format", &[])).unwrap();
+    let calls = format!("{:?}", journal.calls());
+    assert!(
+        !calls.contains("nurt-format-"),
+        "the journal holds a scratch copy: {calls}"
+    );
+    assert!(calls.contains("loose.ts"), "{calls}");
 }
 
 #[test]
@@ -377,7 +397,8 @@ fn format_of_the_project_directory_given_as_a_path_covers_every_file() {
         &args("analyze.format", &values),
     )
     .unwrap();
-    assert_eq!(summary.changes, vec!["src/loose.ts".to_owned()]);
+    let loose = workspace.project.path().join("src/loose.ts");
+    assert_eq!(summary.changes, vec![loose.to_string_lossy().into_owned()]);
 }
 
 #[test]
@@ -391,7 +412,8 @@ fn format_is_limited_to_the_given_paths() {
         &args("analyze.format", &values),
     )
     .unwrap();
-    assert_eq!(summary.changes, vec!["lib/other.ts".to_owned()]);
+    let other = workspace.project.path().join("lib/other.ts");
+    assert_eq!(summary.changes, vec![other.to_string_lossy().into_owned()]);
     assert!(workspace.read("src/loose.ts").contains("1;   "));
 }
 

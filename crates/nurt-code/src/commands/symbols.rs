@@ -6,7 +6,7 @@
 // Responsibility:   The `code.symbols` stage.
 // Dependencies:     globset, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.symbols` stage.
@@ -345,7 +345,10 @@ impl CodeSymbols {
         };
         let mut found = Vec::new();
         for root in &options.roots {
-            let scope = SemanticScope::new(project_dir(ctx, root));
+            // The server is chosen by `language` when the call gives it: a
+            // directory has no file name to choose it by.
+            let mut scope = SemanticScope::new(project_dir(ctx, root));
+            scope.language.clone_from(&options.language);
             for query in &queries {
                 let answer =
                     shared::ask(self.semantic.as_deref(), options.source, ctx, |provider| {

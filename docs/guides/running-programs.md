@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep]
 <!-- Responsibility:   Documents running-programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # running-programs
@@ -35,7 +35,7 @@ jobs state: running
 
 ## Output
 
-`show` selects what the result contains: `stdout`, `stderr`, `both`, `errors`, `summary` or `none`. `head` and `tail` keep the first or last lines, `filter` keeps the lines that match a pattern and `dedupe` (on by default) collapses repeated lines, also lines that differ only in numbers. The text of all streams together never exceeds `max_bytes` (4096 by default, `0` is no limit) and a line longer than 400 characters is cut. After exit code 0 the result has the last 5 lines and the field `digest`; after a failure of `cargo` or `pytest` the field `diagnostics` lists the first errors with file and line, and a response that leaves lines out ends with the hint "more: next": `next` returns the lines left out from the output file without running the program again. The `exec` record carries `exit_code`, `signal` and `timed_out`.
+`show` selects what the result contains: `stdout`, `stderr`, `both`, `errors`, `summary` or `none`. `head` and `tail` keep the first or last lines, `filter` keeps the lines that match a pattern and `dedupe` collapses consecutive identical lines (`identical`, the default); `dedupe: numbers` also collapses lines that differ only in numbers and keeps the first and the last line of each group. The text of all streams together never exceeds `max_bytes` (4096 by default, `0` is no limit) and a line longer than 400 characters is cut. After exit code 0 the result has the last 5 lines and the field `digest`; after a failure of `cargo` or `pytest` the field `diagnostics` lists the first errors with file and line, and the first line of a response that leaves lines out ends with the hint "more: next": `next` returns the lines left out from the output file without running the program again. The `exec` record carries `exit_code`, `signal` and `timed_out`.
 
 ```nurt
 run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40

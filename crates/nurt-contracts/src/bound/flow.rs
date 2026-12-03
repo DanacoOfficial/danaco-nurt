@@ -6,7 +6,7 @@
 // Responsibility:   Bound control constructs: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bound control constructs: conditions, loops, `steps`, functions and
@@ -19,7 +19,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{BoundArg, BoundExpr, BoundStatement, Span};
+use super::{BoundArg, BoundExpr, BoundStage, BoundStatement, Span, tagged};
 
 /// Names of the node kinds this module adds to the bound tree.
 pub const FLOW_BOUND_KINDS: [&str; 10] = [
@@ -171,6 +171,17 @@ pub struct BoundJump {
 pub struct BoundSteps {
     /// Steps in order.
     pub body: Vec<BoundStatement>,
+    /// The `verify` stage that ends the block: it checks the result of all
+    /// the steps, and a failed check rolls back every one of them. Absent
+    /// when the block has no `verify`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "tagged::serialize_optional_stage",
+        deserialize_with = "tagged::deserialize_optional_stage"
+    )]
+    #[schemars(with = "Option<tagged::StageNode>")]
+    pub verify: Option<BoundStage>,
     /// Source range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<Span>,

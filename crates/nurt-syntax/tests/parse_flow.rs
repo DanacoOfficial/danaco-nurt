@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the control constructs: conditions, loops, `steps`, functions and script parameters, in the three syntax variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the control constructs: conditions, loops, `steps`, functions
@@ -266,6 +266,60 @@ fn nested_constructs_parse_to_the_same_tree_in_every_variant_that_prints() {
     assert_eq!(
         nurt_syntax::hash::ast_hash(&document).unwrap(),
         nurt_syntax::hash::ast_hash(&again).unwrap()
+    );
+}
+
+#[test]
+fn a_verify_statement_ends_a_steps_block_and_a_script() {
+    let document = parse_a(
+        "steps {\n    write \"/a\" \"1\" mode: overwrite\n    write \"/b\" \"2\" mode: overwrite\n    verify (lines \"/a\" |> assert contains: \"1\")\n}\n",
+    );
+    assert_eq!(kinds(&document), ["steps"]);
+    let Statement::Steps(steps) = &document.program.statements[0] else {
+        panic!("a steps block");
+    };
+    assert_eq!(steps.body.len(), 3, "the verify is the last statement");
+    let bare = parse_a(
+        "steps {\n    write \"/a\" \"1\" mode: overwrite\n    verify allow_incomplete: true\n}\n",
+    );
+    assert_eq!(kinds(&bare), ["steps"]);
+    let script =
+        parse_a("write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite\nverify\n");
+    assert_eq!(kinds(&script), ["pipeline", "pipeline", "pipeline"]);
+    let printed = nurt_syntax::print::try_print(&document, Variant::A).unwrap();
+    let again = parse_a(&printed);
+    assert_eq!(
+        nurt_syntax::hash::ast_hash(&document).unwrap(),
+        nurt_syntax::hash::ast_hash(&again).unwrap()
+    );
+}
+
+#[test]
+fn a_script_that_ends_with_verify_is_recognised_after_its_params_and_functions() {
+    use nurt_contracts::ast::verified_script_head;
+
+    let steps = "write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite\n";
+    let head = |text: &str| verified_script_head(&parse_a(text).program.statements);
+    assert_eq!(head(&format!("{steps}verify\n")), Some(0));
+    assert_eq!(
+        head(&format!(
+            "params {{\n    dir: path\n}}\n{steps}verify (count)\n"
+        )),
+        Some(1)
+    );
+    assert_eq!(
+        head("write \"/a\" \"1\" mode: overwrite\nverify allow_incomplete: true\n"),
+        Some(0),
+        "one step is enough"
+    );
+    assert_eq!(head("verify\n"), None, "no step before it");
+    assert_eq!(head(steps), None, "no verify at the end");
+    assert_eq!(
+        head(
+            "write \"/a\" \"1\" mode: overwrite\nwrite \"/b\" \"2\" mode: overwrite |> verify (count)\n"
+        ),
+        None,
+        "a verify that ends a pipeline checks that pipeline"
     );
 }
 

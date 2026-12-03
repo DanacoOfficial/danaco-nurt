@@ -70,6 +70,11 @@
           "description": "Key `correction.candidates_ttl`: lifetime of candidates that can be\naccepted after an ambiguous program. Default `10m`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "10m"
+        },
+        "auto_accept": {
+          "description": "Key `correction.auto_accept`: which ambiguous programs run without\n`accept`. `none` accepts nothing; `case_only` runs a program whose\nonly candidate differs from the written program by the letter case of\ncommand names, and reports the correction. Default `none`.",
+          "$ref": "#/$defs/AutoAccept",
+          "default": "none"
         }
       }
     },
@@ -77,6 +82,21 @@
       "description": "Duration with units ms, s, m, h, d or w, for example \"30m\", \"1500ms\" or \"1h30m\".",
       "type": "string",
       "pattern": "^([0-9]+(ms|s|m|h|d|w))+$"
+    },
+    "AutoAccept": {
+      "description": "Ambiguous programs that run without `accept`.",
+      "oneOf": [
+        {
+          "description": "No ambiguous program runs without `accept`.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "The only candidate differs from the program by the letter case of\ncommand names.",
+          "type": "string",
+          "const": "case_only"
+        }
+      ]
     },
     "ScopeConfig": {
       "description": "Section `[scope]`.",
@@ -105,8 +125,46 @@
             "type": "string"
           },
           "default": []
+        },
+        "approve_targets": {
+          "description": "Key `scope.approve_targets`: number of targets from which a change\nis not applied without an explicit approval; the program then returns\nits plan and nothing changes. `0` turns the check off. Not a key of a\nproject file. Default `5000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 5000
+        },
+        "approve_bytes": {
+          "description": "Key `scope.approve_bytes`: size of a change (the larger of the sizes\nbefore and after, summed over the targets) from which it is not\napplied without an explicit approval. `0` turns the check off. Not a\nkey of a project file. Default `10gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "10gib"
+        },
+        "zones": {
+          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it writes, removes\nor moves a path outside the free zone (the project directory, the\nentries of `scope.free_dirs` and the temporary directory), has an\nexternal or irreversible effect according to the catalog, or runs with\nelevated rights; `false` leaves only the thresholds. Not a key of a\nproject file. Default `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "free_dirs": {
+          "description": "Key `scope.free_dirs`: directories added to the free zone, absolute\npaths. Not a key of a project file. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
         }
       }
+    },
+    "SizeSetting": {
+      "description": "Size with a unit b, kb, mb, gb, tb (powers of 1000) or kib, mib, gib, tib (powers of 1024), for example \"2gib\"; an integer means bytes.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?$"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
     },
     "JournalConfig": {
       "description": "Section `[journal]`.",
@@ -174,6 +232,11 @@
           "description": "Key `journal.pin_max_age`: default duration of `journal.pin`. Default\n`24h`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "1d"
+        },
+        "session_idle": {
+          "description": "Key `journal.session_idle`: time without an operation of a session after\nwhich the session counts as ended. The entries of a session that has not\nended are kept whatever their number and age (`max_ops`, `max_age`);\nthe entries of an ended session expire by the limits. The size budget and\nthe need for free space apply to every entry. Default `4h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "4h"
         },
         "overwrite": {
           "description": "Key `journal.overwrite`, variable `NURT_JOURNAL_OVERWRITE`: keeping\noverwritten files (`exchange` or `clone_or_copy`). Default `exchange`.",
@@ -243,19 +306,6 @@
         {
           "type": "integer",
           "minimum": 1048576
-        }
-      ]
-    },
-    "SizeSetting": {
-      "description": "Size with a unit b, kb, mb, gb, tb (powers of 1000) or kib, mib, gib, tib (powers of 1024), for example \"2gib\"; an integer means bytes.",
-      "anyOf": [
-        {
-          "type": "string",
-          "pattern": "^[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?$"
-        },
-        {
-          "type": "integer",
-          "minimum": 0
         }
       ]
     },
@@ -493,6 +543,11 @@
           ],
           "default": null
         },
+        "warn_below": {
+          "description": "Key `space.warn_below`: free space of the volume of a target below\nwhich a write is reported with the note `low_space`, measured after the\nwrite (size or percentage of capacity). `0` turns the note off.\nDefault `1gib`.",
+          "$ref": "#/$defs/SizeOrPercent",
+          "default": "1gib"
+        },
         "poll_ms": {
           "description": "Key `space.poll_ms`, variable `NURT_SPACE_POLL_MS`: period of free\nspace measurement in milliseconds. Default `250`.",
           "type": "integer",
@@ -539,6 +594,13 @@
           "description": "Key `space.quota_aware`: take quotas of the account into account.\nDefault `true`.",
           "type": "boolean",
           "default": true
+        },
+        "volume_probe_ms": {
+          "description": "Key `space.volume_probe_ms`: time limit for asking the recorded\nvolumes at start, in milliseconds. A volume that does not answer in\ntime is skipped for the session. Default `1500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1500
         }
       }
     },
@@ -547,9 +609,9 @@
       "type": "object",
       "properties": {
         "timeout": {
-          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram. Default `120s`.",
+          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram; `0s` is no limit. Default `0s`.",
           "$ref": "#/$defs/DurationSetting",
-          "default": "2m"
+          "default": "0s"
         },
         "wait": {
           "description": "Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the\nforeground before a program continues in the background. Default `3s`.",
@@ -665,6 +727,11 @@
           "description": "Key `run.waits_threshold`: waiting time above which a program is listed\namong the waits of a checked program. Default `3s`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "3s"
+        },
+        "max_wait": {
+          "description": "Key `run.max_wait`: longest time one call of `jobs` waits for jobs\n(`wait` with `until`). A longer `wait` is shortened to it. Default\n`10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
         }
       }
     },
@@ -759,11 +826,11 @@
           "default": 4096
         },
         "first_chars": {
-          "description": "Key `output.first_chars`: characters of a part of the text of a\nresponse; a text longer than a part and half of it is cut at the part,\nends with a summary line and is continued by `next`; `0` is no limit.\nDefault `500`.",
+          "description": "Key `output.first_chars`: characters of a part of the text of a\nresponse; a text longer than a part and half of it is cut at the part,\nends with a summary line and is continued by `next`; `0` is no limit.\nDefault `100000`.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0,
-          "default": 500
+          "default": 100000
         },
         "spool_ttl": {
           "description": "Key `output.spool_ttl`: lifetime of files with complete program output.\nDefault `1h`.",
@@ -1718,6 +1785,17 @@
           "const": "auto"
         }
       ]
+    },
+    "McpConfig": {
+      "description": "Section `[mcp]`.",
+      "type": "object",
+      "properties": {
+        "notify_jobs": {
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   },
   "title": "Config",
@@ -1740,7 +1818,8 @@
         "max_read": 8,
         "max_effect": 4,
         "require_first_char": true,
-        "candidates_ttl": "10m"
+        "candidates_ttl": "10m",
+        "auto_accept": "none"
       }
     },
     "scope": {
@@ -1749,7 +1828,11 @@
       "default": {
         "base": null,
         "project_roots": [],
-        "trusted_projects": []
+        "trusted_projects": [],
+        "approve_targets": 5000,
+        "approve_bytes": "10gib",
+        "zones": true,
+        "free_dirs": []
       }
     },
     "journal": {
@@ -1771,6 +1854,7 @@
           "max_age": null
         },
         "pin_max_age": "1d",
+        "session_idle": "4h",
         "overwrite": "exchange",
         "count_undo_as_op": true,
         "history_keep": 1000,
@@ -1791,20 +1875,22 @@
         "reserve_max": "50gib",
         "soft": null,
         "margin": null,
+        "warn_below": "1gib",
         "poll_ms": 250,
         "poll_fast_ms": 50,
         "heartbeat_ms": 500,
         "heartbeat_max_age_ms": 2000,
         "sync_budget_ms": 1500,
         "settle_ms": 1000,
-        "quota_aware": true
+        "quota_aware": true,
+        "volume_probe_ms": 1500
       }
     },
     "run": {
       "description": "Programs started with `run`.",
       "$ref": "#/$defs/RunConfig",
       "default": {
-        "timeout": "2m",
+        "timeout": "0s",
         "wait": "3s",
         "idle_timeout": "1m",
         "kill_grace": "5s",
@@ -1839,7 +1925,8 @@
         "parallel": 1,
         "spool_max": "1gib",
         "supervisor": "auto",
-        "waits_threshold": "3s"
+        "waits_threshold": "3s",
+        "max_wait": "10m"
       }
     },
     "output": {
@@ -1851,7 +1938,7 @@
         "head": 20,
         "tail": 40,
         "max_bytes": 4096,
-        "first_chars": 500,
+        "first_chars": 100000,
         "spool_ttl": "1h",
         "results_dir": null
       }
@@ -2100,6 +2187,13 @@
         "allowed": true,
         "backends": null,
         "group": null
+      }
+    },
+    "mcp": {
+      "description": "Model Context Protocol server.",
+      "$ref": "#/$defs/McpConfig",
+      "default": {
+        "notify_jobs": false
       }
     }
   }

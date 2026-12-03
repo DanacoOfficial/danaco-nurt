@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the documentation of the repository against its catalog.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the documentation of the repository against its catalog.
@@ -90,8 +90,8 @@ fn collect_files(dir: &Path, extension: &str, out: &mut Vec<PathBuf>) {
 #[test]
 fn catalog_has_the_documented_command_counts() {
     let catalog = catalog(&layout());
-    assert_eq!(catalog.group_size(CORE_GROUP), 34);
-    assert_eq!(catalog.total(), 177);
+    assert_eq!(catalog.group_size(CORE_GROUP), 37);
+    assert_eq!(catalog.total(), 187);
     assert_eq!(catalog.optional_groups(), 14);
 }
 

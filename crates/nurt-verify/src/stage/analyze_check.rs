@@ -6,7 +6,7 @@
 // Responsibility:   The `analyze.check` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `analyze.check` command.
@@ -25,6 +25,7 @@ use crate::analyze::scope::resolve;
 use crate::analyze::verdict::{FailOn, Filter, select};
 use crate::complexity::COMPLEXITY_MAX_DEFAULT;
 use crate::iface::{EntryKind, StoredEntry, verify_store};
+use crate::progress::Tracker;
 use crate::stage::analyze::{base_dir, bool_arg, count_arg, list_arg, severity_arg, text_arg};
 
 /// Default number of findings returned.
@@ -79,6 +80,18 @@ fn request(args: &BoundArgs, dir: std::path::PathBuf, paths: Vec<String>) -> Res
     })
 }
 
+/// Name of what a run checks, for the key of its history: the checks asked
+/// for in the order of the request, or `all`.
+fn tool_name(request: &CheckRequest) -> String {
+    request.checks.as_ref().map_or_else(
+        || "all".to_owned(),
+        |kinds| {
+            let names: Vec<&str> = kinds.iter().map(|kind| kind.as_str()).collect();
+            names.join("+")
+        },
+    )
+}
+
 impl EffectStage for Check {
     fn plan<'a>(
         &'a self,
@@ -102,7 +115,15 @@ impl EffectStage for Check {
         let scope = resolve(ctx, &request.dir, &request.paths, request.changed_only)?;
         let store = verify_store();
         let id = store.next_id(ctx, EntryKind::Analysis)?;
-        let outcome = perform(ctx, &request, &scope, &id)?;
+        let tracker = Tracker::start(
+            ctx,
+            "analyze.check",
+            "checks",
+            &tool_name(&request),
+            &request.dir.to_string_lossy(),
+        );
+        let outcome = perform(ctx, &request, &scope, &id, Some(&tracker))?;
+        tracker.finish(ctx, outcome.analysis.passed);
         let header = Record::from(outcome.analysis.clone());
         store.save(
             ctx,

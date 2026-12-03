@@ -11,7 +11,7 @@ commands: [find, filter, select, count, summarize, group, first, sort, run, sear
 <!-- Responsibility:   Documents large-results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # large-results
@@ -22,7 +22,7 @@ A result is limited by the call parameter `limit`, 50 records by default, and th
 
 ## Continuing a shortened result
 
-A response that leaves lines, records or the end of long lines out carries the field `continuation` and ends with the hint "more: next". The call `next` returns the next part, in the same record type as the first response, until `remaining` is 0; the program does not run again and the parts are consistent with the first response.
+A response that leaves lines, records or the end of long lines out carries the field `continuation`, and the first line of its text ends with the hint "more: next". The call `next` returns the next part, in the same record type as the first response, until `remaining` is 0; the program does not run again and the parts are consistent with the first response.
 
 ```nurt
 next

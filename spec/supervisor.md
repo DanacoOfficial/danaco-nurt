@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Job supervisor protocol. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Job supervisor protocol
@@ -93,6 +93,19 @@ The cancel notice is an additional file; the protocol version stays `1`.
 |---|---|---|
 | older | newer | the client never writes a cancel notice; a cancellation after the supervisor took the request reaches the program as before, by the control request once the program has started, and the supervisor ends the tree at once when it finds the request after it recorded the process |
 | newer | older | the older supervisor ignores `*.cancel.json` files (it reads only `*.request.json`); the client removes the notice after the reply, and the cancellation reaches the program by the control request |
+
+## 6. The command line as a client
+
+The executable `nurt` registers `Supervision::Detached` with the command
+`<current executable> job-host`, a hidden subcommand that builds its engine
+from the environment and the configuration of the caller, so that it uses the
+same state directory, and serves with `run_supervisor`. The process starts in a
+session of its own (`setsid` on Unix; `DETACHED_PROCESS`,
+`CREATE_NEW_PROCESS_GROUP` and `CREATE_NO_WINDOW` on Windows) with its
+standard input, output and error closed. `nurt serve` and `nurt mcp` outlive
+their commands and register no supervisor: threads of the process supervise
+the runs. With `run.supervisor = none` the command line waits for every run
+until it ends.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

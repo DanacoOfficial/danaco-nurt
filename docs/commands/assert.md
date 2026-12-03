@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents assert. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # assert
@@ -29,6 +29,14 @@ any |> assert (count: <range> | paths: <range> | exit_code: <range> | all: <expr
 records on unchanged, with their header and order, when the condition holds.
 When it does not hold, the program stops with `E_ASSERT`; the error carries
 `expected`, `actual` and a `sample` of up to five records or paths.
+
+When `exit_code` fails on the result of a run (a record `exec`), the error
+also carries `details.exec`, the evidence of the failure, so that the cause
+needs no second call: `command`, `exit_code`, `diagnostics` (the tool, the
+numbers of errors and warnings and the first at most 10 errors, only for a
+known tool), `tail` (the last at most 10 lines of the output) and
+`output_file`. The text of the error shows the counters, the errors as
+`exec error file:line:col  code  message` and the file with the whole output.
 
 | Condition | Holds when |
 |---|---|
@@ -100,7 +108,7 @@ run ["go", "test", "./..."] cwd: "/home/user/project" |> assert exit_code: 0
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_ASSERT` | the condition does not hold; `expected`, `actual` and `sample` describe it | correct the input or the expected value |
+| `E_ASSERT` | the condition does not hold; `expected`, `actual` and `sample` describe it; for `exit_code` on a run `details.exec` holds the cause | correct the input or the expected value; for a failed run fix the listed errors |
 | `E_MISSING_PARAM` | no condition is given | give one of the parameters |
 | `E_PARAM_CONFLICT` | more than one condition is given; `fix` lists each alone | keep one condition per `assert`, chain several stages |
 | `E_TYPE` | a condition has a value of another type, or `all`/`any` gives a value other than `bool` | use the type of the parameter |

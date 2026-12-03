@@ -1,0 +1,298 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-git/data/review-corpus.toml
+# Responsibility:   Positive and negative lines of the built-in rules of `git.review`.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.5, 2026-11-30
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Each case is one added line, joined from `parts`, and the rule it is held
+# against. `expect = true` means the rule reports the line, `false` that it
+# does not. All values are synthetic and split into parts so that no complete
+# value appears in the repository as text.
+
+# private_key
+
+[[case]]
+rule = "private_key"
+expect = true
+parts = ["-----BEGIN ", "RSA ", "PRIVATE KEY-----"]
+
+[[case]]
+rule = "private_key"
+expect = true
+parts = ["-----BEGIN ", "PRIVATE KEY-----"]
+
+[[case]]
+rule = "private_key"
+expect = true
+parts = ["-----BEGIN OPENSSH ", "PRIVATE KEY-----"]
+
+[[case]]
+rule = "private_key"
+expect = false
+parts = ["-----BEGIN ", "PUBLIC KEY-----"]
+
+[[case]]
+rule = "private_key"
+expect = false
+parts = ["-----BEGIN ", "CERTIFICATE-----"]
+
+[[case]]
+rule = "private_key"
+expect = false
+parts = ["the word PRIVATE", " KEY is not a block"]
+
+# aws_access_key_id
+
+[[case]]
+rule = "aws_access_key_id"
+expect = true
+parts = ["aws_id = \"", "AKIA", "Q7WXZ3M5N2LPD4RT", "\""]
+
+[[case]]
+rule = "aws_access_key_id"
+expect = true
+parts = ["ASIA", "Q7WXZ3M5N2LPD4RT"]
+
+[[case]]
+rule = "aws_access_key_id"
+expect = false
+parts = ["AKIA", "Q7WXZ3M5N2LP"]
+
+[[case]]
+rule = "aws_access_key_id"
+expect = false
+parts = ["akia", "q7wxz3m5n2lpd4rt"]
+
+[[case]]
+rule = "aws_access_key_id"
+expect = false
+parts = ["AKIA", "IOSFODNN7", "EXAMPLE"]
+
+# github_token
+
+[[case]]
+rule = "github_token"
+expect = true
+parts = ["token: ", "ghp_", "Kd83LmQ0vZx71BnT5pRwY2sHcJ6uAe94GfXo"]
+
+[[case]]
+rule = "github_token"
+expect = true
+parts = ["github_pat_", "11ABCDEFG0abcdefghij12_", "Kd83LmQ0vZx71"]
+
+[[case]]
+rule = "github_token"
+expect = false
+parts = ["ghp_", "short"]
+
+[[case]]
+rule = "github_token"
+expect = false
+parts = ["the prefix ghp_ is followed by a token"]
+
+# gitlab_token
+
+[[case]]
+rule = "gitlab_token"
+expect = true
+parts = ["glpat-", "Zq8rT4vXm2LpW9sDk3Nh"]
+
+[[case]]
+rule = "gitlab_token"
+expect = false
+parts = ["glpat-", "short"]
+
+# slack_token
+
+[[case]]
+rule = "slack_token"
+expect = true
+parts = ["xoxb-", "123456789012-abcdefghijkl"]
+
+[[case]]
+rule = "slack_token"
+expect = false
+parts = ["xoxb-", "1"]
+
+# stripe_live_key
+
+[[case]]
+rule = "stripe_live_key"
+expect = true
+parts = ["sk_", "live_", "Zq8rT4vXm2LpW9sDk3NhB7"]
+
+[[case]]
+rule = "stripe_live_key"
+expect = false
+parts = ["sk_", "test_", "Zq8rT4vXm2LpW9sDk3NhB7"]
+
+[[case]]
+rule = "stripe_live_key"
+expect = false
+parts = ["sk_", "live_", "short"]
+
+# google_api_key
+
+[[case]]
+rule = "google_api_key"
+expect = true
+parts = ["key=", "AIza", "SyD8rT4vXm2LpW9sDk3NhB7qZc1aVe0uYfg"]
+
+[[case]]
+rule = "google_api_key"
+expect = false
+parts = ["AIza", "short"]
+
+# npm_token
+
+[[case]]
+rule = "npm_token"
+expect = true
+parts = ["//registry.example.org/:_authToken=", "npm_", "Kd83LmQ0vZx71BnT5pRwY2sHcJ6uAe94GfXo"]
+
+[[case]]
+rule = "npm_token"
+expect = false
+parts = ["npm_", "config_cache"]
+
+# json_web_token
+
+[[case]]
+rule = "json_web_token"
+expect = true
+parts = ["auth = ", "eyJhbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", ".", "dBjftJeZ4CVPmB92K27uhbUJU1p1r"]
+
+[[case]]
+rule = "json_web_token"
+expect = false
+parts = ["eyJhbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxMjM0NTY3ODkwIn0"]
+
+[[case]]
+rule = "json_web_token"
+expect = false
+parts = ["eyJ", " is the start of a JSON object in base64"]
+
+# credentials_in_url
+
+[[case]]
+rule = "credentials_in_url"
+expect = true
+parts = ["url = postgres://app:", "Zq8rT4vXm2LpW9sD", "@db.internal/app"]
+
+[[case]]
+rule = "credentials_in_url"
+expect = false
+parts = ["https://user:", "pass", "@host.internal/"]
+
+[[case]]
+rule = "credentials_in_url"
+expect = false
+parts = ["url = postgres://app:", "aaaaaaaaaaaa", "@db.internal/app"]
+
+[[case]]
+rule = "credentials_in_url"
+expect = false
+parts = ["url = postgres://app:", "${DB_PASSWORD}", "@db.internal/app"]
+
+[[case]]
+rule = "credentials_in_url"
+expect = false
+parts = ["see https://www.example.org/docs/page"]
+
+# secret_assignment
+
+[[case]]
+rule = "secret_assignment"
+expect = true
+parts = ["api_key = \"", "Zq8rT4vXm2LpW9sD", "\""]
+
+[[case]]
+rule = "secret_assignment"
+expect = true
+parts = ["\"password\": \"", "Zq8rT4vXm2LpW9sD", "\","]
+
+[[case]]
+rule = "secret_assignment"
+expect = true
+parts = ["AUTH_TOKEN: '", "Zq8rT4vXm2LpW9sD", "'"]
+
+[[case]]
+rule = "secret_assignment"
+expect = true
+parts = ["const clientSecret = \"", "Zq8rT4vXm2LpW9sD", "\";"]
+
+[[case]]
+rule = "secret_assignment"
+expect = false
+parts = ["password = \"", "changeme123456", "\""]
+
+[[case]]
+rule = "secret_assignment"
+expect = false
+parts = ["token = \"", "${API_TOKEN_VALUE}", "\""]
+
+[[case]]
+rule = "secret_assignment"
+expect = false
+parts = ["secret = \"", "aaaaaaaaaaaaaaaa", "\""]
+
+[[case]]
+rule = "secret_assignment"
+expect = false
+parts = ["password = os.environ[\"APP_PASSWORD\"]"]
+
+[[case]]
+rule = "secret_assignment"
+expect = false
+parts = ["token = \"", "short", "\""]
+
+[[case]]
+rule = "secret_assignment"
+expect = false
+parts = ["let username = \"", "Zq8rT4vXm2LpW9sD", "\""]
+
+# work_marker
+
+[[case]]
+rule = "work_marker"
+expect = true
+parts = ["// ", "TO", "DO", ": handle the error"]
+
+[[case]]
+rule = "work_marker"
+expect = true
+parts = ["# ", "FIX", "ME", " later"]
+
+[[case]]
+rule = "work_marker"
+expect = true
+parts = ["x = 1  # ", "HA", "CK"]
+
+[[case]]
+rule = "work_marker"
+expect = true
+parts = ["// ", "XX", "X"]
+
+[[case]]
+rule = "work_marker"
+expect = false
+parts = ["- [ ] to", "do list in lower case"]
+
+[[case]]
+rule = "work_marker"
+expect = false
+parts = ["TO", "DOS are not the marker"]
+
+[[case]]
+rule = "work_marker"
+expect = false
+parts = ["MASTO", "DON"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

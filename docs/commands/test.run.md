@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents test.run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # test.run
@@ -71,6 +71,57 @@ are skipped. At most 20 000 files are covered.
 
 When the run is still going after `wait`, it continues as a job and the
 command returns the `job` record. The test run is stored when the job ends.
+
+### Progress and estimated time
+
+A long run shows what it has done without a call to `jobs` and without the raw
+output. While the framework runs, the command reads its output and counts the
+tests that ended. The count goes out as a progress event, at most once every
+2 seconds and only when the share done moved by 5 percent or more (or, when the
+share is not known, when the count changed). The MCP server forwards the event
+as a progress notification whose message is one line:
+
+```text
+41/118 tests · 2 failed · elapsed 12s · est. 30s
+```
+
+The parts that cannot be determined are left out, so the first run of a
+project reads `41 tests · elapsed 12s`. The counts come from the output that
+the framework writes while it runs:
+
+| Framework | Source of the counts |
+|---|---|
+| `cargo` | the result lines `test name ... ok`, `FAILED` and `ignored` of the test harness |
+| `go` | the event stream of `go test -json`; a test with subtests counts its subtests, not itself |
+| `custom`, `npm` | the Test Anything Protocol points of the shallowest level and the lines marked `(pass)`, `(fail)`, `(skip)` and `(todo)` |
+| `bun`, `vitest`, `jest`, `pytest` | none: the framework writes its report when it ends, so the line holds the elapsed time and the estimate only |
+
+No runner announces the number of all tests before it starts. The total is the
+number of tests of the last run of the same key that passed, and it is left out
+when the run has already ended more tests than that.
+
+The estimate `est.` is the expected total duration of the run, taken from the
+history of earlier runs: the median of the durations of the last 5 runs that
+passed with the same key. The key is the command (`test.run`), the framework,
+the project directory and the scope: the whole suite, or a hash of `targets`
+and `filter`, or `rerun` for `test.failed`, or a hash of the command of
+`command`. The first run of a key has no estimate. A run that did not pass is
+not added to the history. The history is the file `verify/progress.json` in
+the state directory. It holds names, durations in milliseconds and the number
+of tests of the last run, at most 64 keys with 5 durations each, and never any
+output; the key that was used least recently is dropped first.
+
+The `job` record that the command returns when `wait` elapses carries the
+progress: `progress` (`done`, `total`, `passed`, `failed`, `percent`,
+`estimate`) and `progress_line`, the same line with the state in front:
+
+```text
+running · 41/118 tests · elapsed 12s · est. 30s
+```
+
+`jobs "<id>"` shows the line of a job that still runs, with the elapsed time
+of that moment and the counts of the last progress event. A job that ended
+has no `progress_line`.
 
 ## Parameters
 
@@ -147,7 +198,7 @@ test.run framework: go coverage: true |> select coverage
 
 ## Related
 
-`test.failed`, `test.show`, `test.list`, `run`, `jobs`.
+`test.failed`, `test.show`, `test.list`, `project.check`, `run`, `jobs`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

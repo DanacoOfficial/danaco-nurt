@@ -6,7 +6,7 @@
 // Responsibility:   The engine: one configured instance serving requests.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_exec, nurt_fs, nurt_help, nurt_lspclient, nurt_plan, nurt_proc, nurt_report, nurt_sys, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The engine: one configured instance serving requests.
@@ -68,6 +68,7 @@ use nurt_plan::{CheckSummary, Plan, PlanOptions};
 use nurt_report::assemble::{ReportBuilder, ReportContext, TargetChange};
 use nurt_report::rules::PathContext;
 use nurt_report::{RenderOptions, respond};
+pub use nurt_space::probe::{SkipReason, SkippedVolume, VolumeProbe};
 use nurt_sys::registry::RegistryProvider;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -167,6 +168,8 @@ pub struct EngineConfig {
     state_dir: Option<PathBuf>,
     use_state_dir: bool,
     elevation: Setup,
+    volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
+    supervision: Option<nurt_proc::Supervision>,
 }
 
 impl fmt::Debug for EngineConfig {
@@ -204,7 +207,31 @@ impl EngineConfig {
             state_dir: None,
             use_state_dir: true,
             elevation: Setup::default(),
+            volumes: None,
+            supervision: None,
         }
+    }
+
+    /// Probe of the volumes recorded for the journal, for a journal given
+    /// with [`with_journal`](Self::with_journal): a program that changes a
+    /// path on a volume the probe skipped fails with `volume_unavailable`
+    /// instead of waiting for the volume. The journal of the process builds
+    /// its own probe.
+    #[must_use]
+    pub fn with_volume_probe(mut self, probe: Arc<nurt_space::probe::VolumeProbe>) -> Self {
+        self.volumes = Some(probe);
+        self
+    }
+
+    /// How runs that continue in the background are supervised. A process
+    /// that ends with its command, such as the command line, registers
+    /// [`nurt_proc::Supervision::Detached`]; without a registration the
+    /// threads of the process supervise the runs, which suits a process that
+    /// outlives its commands.
+    #[must_use]
+    pub fn with_supervision(mut self, supervision: nurt_proc::Supervision) -> Self {
+        self.supervision = Some(supervision);
+        self
     }
 
     /// Configuration for the running process: the system clock and host
@@ -327,7 +354,10 @@ impl EngineConfig {
     /// administrator, writes for it: the entries and the copies are created
     /// with the user and the group of the account below its state directory
     /// (Linux), while the targets are changed with the rights of the
-    /// process. The engine has no other state directory.
+    /// process. The engine uses the state directory of the account for
+    /// everything else it keeps (output, background jobs, results, the read
+    /// cache), so a request runs with the same state as the call that sent
+    /// it.
     #[must_use]
     pub fn with_account_journal(mut self, account: crate::elevation::AccountJournal) -> Self {
         self.account = Some(account);
@@ -502,7 +532,11 @@ pub(crate) struct Inner {
     pub(crate) journal: Option<Arc<dyn JournalStore>>,
     /// Error of the start of the journal of the process, when it failed.
     pub(crate) journal_problem: Option<Error>,
+    /// Probe of the volumes recorded for the journal: names the volumes the
+    /// session skips because they did not answer.
+    pub(crate) volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
     pub(crate) registry_access: Option<Arc<dyn RegistryAccess>>,
+    pub(crate) supervision: Option<Arc<nurt_proc::Supervision>>,
     pub(crate) frontend: Arc<dyn Frontend>,
     pub(crate) services: Arc<Services>,
     pub(crate) registry: Arc<Registry>,
@@ -522,6 +556,9 @@ pub(crate) struct Inner {
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
     pub(crate) inverses: Option<InverseLog>,
+    /// Account whose journal and state directory this process writes with the
+    /// rights of the administrator.
+    pub(crate) account: Option<crate::elevation::AccountJournal>,
 }
 
 /// The registry of the system on Windows; elsewhere there is none.
@@ -565,11 +602,23 @@ impl FileStamp {
 pub(crate) struct Prepared {
     pub(crate) config: Arc<LoadedConfig>,
     pub(crate) options: RequestOptions,
+    /// Whether the request itself gave `max_chars`, the length of text that
+    /// the caller wants, rather than the default applying.
+    pub(crate) asked_max_chars: bool,
+    /// Whether the request itself gave `limit`, the largest number of lines
+    /// of a text that the caller wants, rather than the default applying.
+    pub(crate) asked_limit: bool,
+    /// Whether the request itself gave `save_to`: the caller then has the
+    /// full result in the file and the text is never cut into parts.
+    pub(crate) asked_save_to: bool,
     pub(crate) session: Option<SessionId>,
     pub(crate) timeout: Duration,
     pub(crate) elevation: Option<Mark>,
     /// Values given for the parameters of a script.
     pub(crate) params: Option<serde_json::Map<String, serde_json::Value>>,
+    /// Recipes that the call ran, outermost first; empty for a program that
+    /// is not a call of `recipe` with `action: run`.
+    pub(crate) recipes: Vec<crate::recipe::expand::Used>,
 }
 
 /// The engine of Danaco Nurt.
@@ -674,9 +723,13 @@ impl Engine {
         } else {
             None
         };
-        let state = root.map(StateDir::open).transpose()?;
+        let state = match &config.account {
+            Some(account) => Some(StateDir::open_for_account(account)?),
+            None => root.map(StateDir::open).transpose()?,
+        };
         let windows_registry = config.registry.or_else(system_registry);
         let mut journal_problem = None;
+        let mut volumes = config.volumes;
         let journal = match config.journal {
             Some(journal) => Some(journal),
             None if config.system_journal => {
@@ -687,7 +740,7 @@ impl Engine {
                     .or_else(|| state.as_ref().map(|state| state.root().to_path_buf()));
                 match root {
                     Some(root) => {
-                        let (journal, problem) = crate::journal_setup::open_journal(
+                        let opened = crate::journal_setup::open_journal(
                             loader.layers(),
                             &loaded,
                             false,
@@ -696,8 +749,9 @@ impl Engine {
                             windows_registry.clone(),
                             config.account.as_ref(),
                         )?;
-                        journal_problem = problem;
-                        Some(journal)
+                        journal_problem = opened.problem;
+                        volumes = Some(opened.volumes);
+                        Some(opened.journal)
                     }
                     None => None,
                 }
@@ -759,7 +813,9 @@ impl Engine {
             fs: config.fs,
             journal,
             journal_problem,
+            volumes,
             registry_access: windows_registry.map(|registry| registry as Arc<dyn RegistryAccess>),
+            supervision: config.supervision.map(Arc::new),
             frontend: config.frontend,
             services: Arc::new(services),
             registry,
@@ -773,6 +829,7 @@ impl Engine {
             results: AtomicU64::new(0),
             inverses,
             elevation: config.elevation,
+            account: config.account,
         };
         Ok(Self {
             inner: Arc::new(inner),
@@ -807,6 +864,38 @@ impl Engine {
     #[must_use]
     pub fn journal_problem(&self) -> Option<&Error> {
         self.inner.journal_problem.as_ref()
+    }
+
+    /// One concise note about the volumes recorded for the journal that did
+    /// not answer in time or failed, and are skipped in this session, or
+    /// `None` when every recorded volume answered. It is a warning, not an
+    /// error: the other volumes work as usual, and the skipped ones are asked
+    /// again at the next start.
+    #[must_use]
+    pub fn volume_note(&self) -> Option<String> {
+        self.inner.volumes.as_ref()?.note()
+    }
+
+    /// The error for a program that changes the world when a path it names
+    /// lies on a volume skipped in this session; `None` otherwise. Only
+    /// the paths written in the program are known before it runs.
+    fn unavailable_target(&self, compiled: &Compiled, prepared: &Prepared) -> Option<Error> {
+        let probe = self.inner.volumes.as_ref()?;
+        if probe.skipped().is_empty() {
+            return None;
+        }
+        let plan = self.plan(compiled, prepared).ok()?;
+        let summary = nurt_plan::check(
+            &plan,
+            &self.inner.registry,
+            self.inner.host.as_ref(),
+            prepared.config.config(),
+        )
+        .ok()?;
+        summary.paths.iter().find_map(|path| {
+            let path = nurt_contracts::fs::AbsPath::new(path.as_str()).ok()?;
+            probe.check_target(&path).err()
+        })
     }
 
     /// Services of other command groups.
@@ -1146,6 +1235,20 @@ impl Engine {
         Ok(self.build_context(&prepared, CancelToken::new()))
     }
 
+    /// Serves as the detached supervisor of the runs that continue in the
+    /// background, in the state directory of the engine, until no job has
+    /// run and no run has been requested for a minute. Returns at once when
+    /// another supervisor serves the directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the configuration, or `E_CONFIG` without a state
+    /// directory.
+    pub fn run_job_supervisor(&self) -> Result<(), Error> {
+        let ctx = self.context(&Request::program(""))?;
+        nurt_proc::run_supervisor(&ctx)
+    }
+
     fn execute(
         &self,
         request: &Request,
@@ -1195,6 +1298,17 @@ impl Engine {
         let compiled = match compiled {
             Ok(compiled) => compiled,
             Err(error) => {
+                let mut report = failure(&reports, &ProgramKind::input(request), None, error);
+                crate::refusal::offer_first_step(&mut report);
+                return self.finish(report, &prepared, None, started);
+            }
+        };
+        // The text kept for pages and continuations is the program that the
+        // caller sent, also when it is a call of a recipe.
+        let program_text = compiled.ran.clone().or_else(|| request.program.clone());
+        let (compiled, prepared) = match self.expand_recipes(compiled, &prepared) {
+            Ok(expanded) => (expanded.compiled, expanded.prepared),
+            Err(error) => {
                 let report = failure(&reports, &ProgramKind::input(request), None, error);
                 return self.finish(report, &prepared, None, started);
             }
@@ -1219,13 +1333,17 @@ impl Engine {
                 ErrorCode::OneEffect,
                 "the program has several pipelines that change the world; run them as separate calls or set `script: true`",
             );
+            let mut report = failure(&reports, &kind, Some(&compiled), error);
+            self.add_refusal_fix(&mut report, &compiled, request, &prepared);
+            return self.finish(report, &prepared, None, started);
+        }
+        if kind.changing
+            && let Some(error) = self.unavailable_target(&compiled, &prepared)
+        {
             let report = failure(&reports, &kind, Some(&compiled), error);
             return self.finish(report, &prepared, None, started);
         }
-        let program = ProgramRef::of(
-            &compiled.bound.program,
-            compiled.ran.clone().or_else(|| request.program.clone()),
-        );
+        let program = ProgramRef::of(&compiled.bound.program, program_text);
         let sink = Arc::new(ContinuationSink::new());
         let report = cancel
             .check()
@@ -1244,7 +1362,16 @@ impl Engine {
                 self.run_program(run)
             })
             .unwrap_or_else(|error| (failure(&reports, &kind, Some(&compiled), error), Vec::new()));
-        let (report, pipelines) = report;
+        let (mut report, pipelines) = report;
+        self.add_refusal_fix(&mut report, &compiled, request, &prepared);
+        // A default decided an effect that happened: a report of a failure or
+        // of a rollback names none.
+        if !matches!(
+            report.status,
+            ReportStatus::Failed | ReportStatus::RolledBack
+        ) {
+            report.defaulted = self.defaulted_params(&compiled.bound);
+        }
         self.finish_with(
             report,
             &prepared,
@@ -1266,6 +1393,8 @@ impl Engine {
         let request = Request::program(program).with_options(options);
         let prepared = self.prepare(&request)?;
         let compiled = self.compile(program, None, &prepared)?;
+        let expanded = self.expand_recipes(compiled, &prepared)?;
+        let (compiled, prepared) = (expanded.compiled, expanded.prepared);
         let reports = self.report_context(prepared.config.config());
         let kind = ProgramKind::of(&compiled.bound);
         if kind.changing {
@@ -1349,7 +1478,9 @@ impl Engine {
             .with_extension(sink)
             .with_extension(Arc::clone(&self.inner.continuations))
             .with_extension::<dyn ResumeRunner>(Arc::new(EngineRunner(self.clone())))
-            .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))));
+            .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))))
+            .with_extension(Arc::new(self.recipe_locations(prepared)))
+            .with_extension::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         let env = match resume {
             Some(resume) => env.with_extension(Arc::new(resume)),
             None => env,
@@ -1415,6 +1546,7 @@ impl Engine {
         };
         let mut env = base
             .with_extension(Arc::clone(&self.inner.read_cache))
+            .with_extension(Arc::new(nurt_verify::job_finishers()))
             .with_config(Arc::new(prepared.config.config().clone()))
             .with_options(Arc::new(prepared.options.clone()))
             .with_services(Arc::clone(&self.inner.services))
@@ -1423,6 +1555,10 @@ impl Engine {
         if let Some(access) = &self.inner.registry_access {
             env = env.with_extension(Arc::clone(access));
         }
+        if let Some(supervision) = &self.inner.supervision {
+            env = env.with_extension(Arc::clone(supervision));
+        }
+        env = env.with_extension(Arc::new(project_roots(prepared)));
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),
@@ -1500,6 +1636,15 @@ impl Engine {
                 config.privilege.allowed,
             ));
         }
+        if report.error.as_ref().is_some_and(|error| {
+            error.code() == ErrorCode::ApprovalRequired && error.fix.is_empty()
+        }) && let Some(text) = program.and_then(|program| program.text.as_deref())
+            && let Some(error) = report.error.take()
+        {
+            // The program is the same; the approval is the call option
+            // `approve: true`, named in `details.approve`.
+            report.error = Some(error.with_fix(text));
+        }
         if !prepared.options.preview() {
             self.keep_inverse(&mut report);
         }
@@ -1510,7 +1655,10 @@ impl Engine {
                 ..Timing::default()
             });
         }
-        if has_items(&report)
+        // The file receives the report as it is here: whole, before the first
+        // page is cut and before the text is given in parts. A `save_to` of
+        // the call is written even when the report has no items.
+        if (has_items(&report) || prepared.asked_save_to)
             && let Some(path) = self.result_path(prepared)
         {
             match save_result(&path, &report) {
@@ -1614,14 +1762,23 @@ impl Engine {
         } else {
             respond_with(&report, &prepared.options)
         };
-        attach_pipelines(&mut response, pipelines, &prepared.options);
-        self.fit_text(response, read, prepared, program)
+        let mut pipelines = pipelines.to_vec();
+        if !prepared.options.preview() {
+            for pipeline in &mut pipelines {
+                self.keep_inverse(pipeline);
+            }
+        }
+        attach_pipelines(&mut response, &pipelines, &prepared.options);
+        let mut response = self.fit_text(response, read, prepared, program);
+        crate::recipe::expand::tag_response(&mut response, &prepared.recipes);
+        response
     }
 
     /// Gives the text of a response in parts. A part of an earlier text that
     /// `next` read is written as it is, with the summary line while more is
-    /// left; the response of `next all` is not shortened; the text of every
-    /// other response is shortened to `output.first_chars`.
+    /// left; the response of `next all` is not shortened; a response that
+    /// [`gives_whole_text`] is not shortened either; the text of every other
+    /// response is shortened to `output.first_chars`.
     fn fit_text(
         &self,
         mut response: Response,
@@ -1649,8 +1806,60 @@ impl Engine {
                 response
             }
             Some(MoreRead { all: true, .. }) => response,
+            _ if self.cuts_lines(&response, prepared) => {
+                self.shorten_lines(response, prepared, program)
+            }
+            _ if gives_whole_text(
+                &response.report,
+                prepared.asked_max_chars || prepared.asked_save_to,
+                program,
+            ) =>
+            {
+                response
+            }
             _ => self.shorten(response, prepared, program),
         }
+    }
+
+    /// Whether the text of a `read` is longer than the `limit` that the call
+    /// gave: the header line and at most `limit` lines below it.
+    fn cuts_lines(&self, response: &Response, prepared: &Prepared) -> bool {
+        if !prepared.asked_limit
+            || response.report.kind != "read"
+            || response.report.error.is_some()
+        {
+            return false;
+        }
+        let limit = usize::try_from(prepared.options.limit()).unwrap_or(usize::MAX);
+        response
+            .rendered
+            .as_ref()
+            .is_some_and(|rendered| rendered.text.lines().count() > limit.saturating_add(1))
+    }
+
+    /// Cuts the text of a `read` after the header line and `limit` lines, and
+    /// keeps the rest for `next`; the text of the parts that follow is cut by
+    /// `output.first_chars`, or not at all when that key is `0`.
+    fn shorten_lines(
+        &self,
+        response: Response,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+    ) -> Response {
+        let keep = usize::try_from(prepared.options.limit())
+            .unwrap_or(usize::MAX)
+            .saturating_add(1);
+        let part = match u64::from(prepared.config.config().output.first_chars) {
+            0 => u64::MAX,
+            chars => chars,
+        };
+        self.cut_text(response, prepared, program, part, |text| {
+            let end = text
+                .match_indices('\n')
+                .map(|(index, _)| index)
+                .nth(keep.saturating_sub(1))?;
+            Some((text[..end].to_owned(), text[end + 1..].to_owned()))
+        })
     }
 
     /// Cuts the text of a response that is longer than `output.first_chars`
@@ -1661,22 +1870,47 @@ impl Engine {
     /// cannot be kept.
     fn shorten(
         &self,
-        mut response: Response,
+        response: Response,
         prepared: &Prepared,
         program: Option<&ProgramRef>,
     ) -> Response {
-        let config = prepared.config.config();
-        let first = u64::from(config.output.first_chars);
-        let Some(rendered) = response.rendered.as_mut() else {
+        let first = u64::from(prepared.config.config().output.first_chars);
+        let Some(rendered) = response.rendered.as_ref() else {
             return response;
         };
         let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
         if first == 0 || total <= whole_limit(first) {
             return response;
         }
+        self.cut_text(response, prepared, program, first, |text| {
+            let mut rest = text.to_owned();
+            let (head, _) = split_text(&mut rest, first);
+            Some((head, rest))
+        })
+    }
+
+    /// Cuts the text of a response in two with `split`, which returns the
+    /// part to give and the rest, and keeps the rest for `next` in parts of
+    /// `part` characters. The text is given whole when `split` finds nothing
+    /// to cut or the rest cannot be kept.
+    fn cut_text(
+        &self,
+        mut response: Response,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+        part: u64,
+        split: impl FnOnce(&str) -> Option<(String, String)>,
+    ) -> Response {
+        let config = prepared.config.config();
+        let Some(rendered) = response.rendered.as_mut() else {
+            return response;
+        };
+        let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
         let lines = rendered.text.lines().count();
-        let mut rest = rendered.text.clone();
-        let (head, consumed) = split_text(&mut rest, first);
+        let Some((head, rest)) = split(&rendered.text) else {
+            return response;
+        };
+        let consumed = total.saturating_sub(u64::try_from(rest.chars().count()).unwrap_or(0));
         let after = response
             .report
             .continuation
@@ -1694,7 +1928,7 @@ impl Engine {
         let registration = Registration {
             program: program.and_then(|program| program.text.clone()),
             session: self.continuation_session(prepared),
-            part: first,
+            part,
             options: serde_json::to_value(&prepared.options).ok(),
         };
         if let Ok(continuation) = self.inner.continuations.register(
@@ -1710,8 +1944,8 @@ impl Engine {
         response
     }
 
-    /// File that receives the full result: `save_to`, else a new file in
-    /// `output.results_dir` when that key is set.
+    /// File that receives the full, unshortened result: `save_to`, else a new
+    /// file in `output.results_dir` when that key is set.
     fn result_path(&self, prepared: &Prepared) -> Option<String> {
         if let Some(path) = &prepared.options.save_to {
             return Some(path.clone());
@@ -1740,13 +1974,20 @@ impl Engine {
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
     ) -> Result<Compiled, Error> {
-        self.inner
+        match self
+            .inner
             .frontend
             .compile(text, variant, &request_config(prepared))
-            .map_err(|mut error| {
+        {
+            Ok(compiled) => Ok(compiled),
+            Err(mut error) => {
+                if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
+                    return Ok(compiled);
+                }
                 self.offer(&mut error, prepared);
-                error
-            })
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn bind(
@@ -1792,9 +2033,19 @@ impl Engine {
         request
             .validate()
             .map_err(|error| envelope_error(&error, request))?;
-        let config = self.config_for(request.options.base.as_deref())?;
+        let mut config = self.config_for(request.options.base.as_deref())?;
         let session = self.session_for(&request.options, config.config())?;
-        let options = effective_options(&request.options, config.config(), session.as_ref());
+        // A call without `base` takes the base directory of the state of its
+        // session, kept by the command `session`.
+        let mut asked = request.options.clone();
+        if asked.base.is_none()
+            && let (Some(id), Some(state)) = (session.as_ref(), self.inner.state.as_ref())
+            && let Some(base) = nurt_proc::session_state::load(state.root(), id.as_str()).base
+        {
+            config = self.config_for(Some(&base))?;
+            asked.base = Some(base);
+        }
+        let options = effective_options(&asked, config.config(), session.as_ref());
         let timeout = options
             .timeout
             .as_deref()
@@ -1808,10 +2059,14 @@ impl Engine {
         Ok(Prepared {
             config,
             options,
+            asked_max_chars: request.options.max_chars.is_some(),
+            asked_limit: request.options.limit.is_some(),
+            asked_save_to: request.options.save_to.is_some(),
             session,
             timeout,
             elevation: None,
             params: request.params.clone(),
+            recipes: Vec::new(),
         })
     }
 
@@ -1861,6 +2116,9 @@ impl Engine {
         limits.threads = config.limits.threads.unwrap_or(self.inner.host.info().cpus);
         let mut extensions = Extensions::new();
         extensions.insert::<ReadCache>(Arc::clone(&self.inner.read_cache));
+        extensions.insert(Arc::new(self.recipe_locations(prepared)));
+        extensions.insert(Arc::new(nurt_verify::job_finishers()));
+        extensions.insert::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         if let Some(registry) = &self.inner.registry_access {
             extensions.insert::<dyn RegistryAccess>(Arc::clone(registry));
         }
@@ -1918,6 +2176,29 @@ impl Engine {
     }
 }
 
+/// Directories that the engine trusts as the project of a request: the
+/// directory of the project file that applies, and the `scope.base` and the
+/// `scope.project_roots` that no project file set. A project file comes from a
+/// repository, so what it sets does not widen the free zone of the rule of
+/// the zones of risk.
+fn project_roots(prepared: &Prepared) -> nurt_exec::ProjectRoots {
+    use nurt_contracts::config::ConfigLevel;
+
+    let loaded = &prepared.config;
+    let scope = &loaded.config().scope;
+    let mut roots: Vec<String> = Vec::new();
+    if let Some(project) = loaded.project() {
+        roots.push(project.dir.to_string_lossy().into_owned());
+    }
+    if loaded.source("scope.base") != ConfigLevel::Project {
+        roots.extend(scope.base.iter().cloned());
+    }
+    if loaded.source("scope.project_roots") != ConfigLevel::Project {
+        roots.extend(scope.project_roots.iter().cloned());
+    }
+    nurt_exec::ProjectRoots::new(roots)
+}
+
 /// Configuration that binds the program of a request.
 ///
 /// The call parameter `base` of the request replaces `scope.base` of the
@@ -1943,6 +2224,7 @@ fn effective_options(
 ) -> RequestOptions {
     RequestOptions {
         preview: Some(options.preview()),
+        approve: options.approve,
         base: options.base.clone().or_else(|| config.scope.base.clone()),
         limit: Some(options.limit()),
         fields: options.fields.clone(),
@@ -1951,6 +2233,7 @@ fn effective_options(
         diff: Some(options.diff()),
         diff_context: Some(options.diff_context()),
         max_chars: Some(options.max_chars()),
+        budget_chars: options.budget_chars,
         save_to: options.save_to.clone(),
         timeout: Some(
             options
@@ -2154,7 +2437,10 @@ fn effect_kind_of(bound: &BoundDocument) -> Option<EffectKind> {
 
 /// Every pipeline of the statements in program order, those inside control
 /// constructs and function bodies included.
-fn nested_pipelines<'b>(statements: &'b [BoundStatement], found: &mut Vec<&'b BoundPipeline>) {
+pub(crate) fn nested_pipelines<'b>(
+    statements: &'b [BoundStatement],
+    found: &mut Vec<&'b BoundPipeline>,
+) {
     for statement in statements {
         match statement {
             BoundStatement::Pipeline(pipeline) => found.push(pipeline),
@@ -2269,16 +2555,47 @@ fn pipeline_kinds(bound: &BoundDocument) -> Vec<ProgramKind> {
 }
 
 /// Attaches the reports of the pipelines of a script to the response and
-/// appends their rendered text to the text of the program.
+/// replaces the text of the program by the text of its pipelines, one result
+/// each in the order of the source, followed by the lines that concern the
+/// program as a whole (see [`program_lines`]).
 fn attach_pipelines(response: &mut Response, pipelines: &[Report], options: &RequestOptions) {
+    let mut blocks: Vec<String> = Vec::new();
     for report in pipelines {
         let part = respond_with(report, options);
-        if let (Some(rendered), Some(extra)) = (response.rendered.as_mut(), part.rendered) {
-            rendered.text.push('\n');
-            rendered.text.push_str(&extra.text);
+        if let Some(extra) = part.rendered {
+            blocks.push(extra.text);
         }
         response.reports.push(part.report);
     }
+    if let Some(rendered) = response.rendered.as_mut()
+        && !blocks.is_empty()
+    {
+        let program = program_lines(&rendered.text);
+        if !program.is_empty() {
+            blocks.push(program);
+        }
+        rendered.text = blocks.join("\n");
+    }
+}
+
+/// Lines of the text of a script that belong to the program and to none of
+/// its pipelines: the corrections, the program that ran, the defaulted
+/// parameters and the timing. The verdict line, the notable and the
+/// irreversible effects of the operations are written with their own
+/// pipelines, so the program does not give a result of its own.
+fn program_lines(text: &str) -> String {
+    const OWN: [&str; 4] = ["corrected:", "ran:", "defaulted ", "timing "];
+    let mut kept: Vec<&str> = Vec::new();
+    let mut listing = false;
+    for line in text.lines() {
+        let heads = OWN.iter().any(|head| line.starts_with(head));
+        let continued = listing && line.starts_with(' ');
+        listing = line.starts_with("corrected:") || continued;
+        if heads || continued {
+            kept.push(line);
+        }
+    }
+    kept.join("\n")
 }
 
 /// Report of one pipeline of a script, with its own kind, status, error and
@@ -2296,7 +2613,7 @@ fn pipeline_report(
     } else {
         ReportBuilder::reading(ctx, program.kind.clone(), status)
     };
-    builder = add_operation(builder, operation, Some(index));
+    builder = add_operation(builder, operation, Some(index), status);
     if let Some(error) = error {
         builder = builder.error(error);
     }
@@ -2362,7 +2679,11 @@ fn report_of(
         .flat_map(|construct| construct.parts.clone())
         .collect();
     for operation in operations {
-        builder = add_operation(builder, operation, last);
+        builder = if several {
+            add_shared_operation(builder, operation)
+        } else {
+            add_operation(builder, operation, last, status)
+        };
     }
     if !parts.is_empty() {
         builder = builder.parts(parts);
@@ -2382,11 +2703,129 @@ fn report_of(
     Ok((report, pipelines))
 }
 
+/// Adds to the report of a script with several pipelines what belongs to the
+/// program as a whole: the notable and irreversible effects of the
+/// operations. The changes, the operation number and the records belong to
+/// the report of their own pipeline and are not repeated here.
+fn add_shared_operation<'c>(
+    builder: ReportBuilder<'c>,
+    operation: OperationOutcome,
+) -> ReportBuilder<'c> {
+    let OperationOutcome {
+        effect, notable, ..
+    } = operation;
+    let builder = builder.notes(notable);
+    match effect {
+        Some(effect) => builder
+            .notes(effect.notable)
+            .irreversible_entries(effect.irreversible),
+        None => builder,
+    }
+}
+
+/// Whether the effect of an operation has a list of targets, so that an
+/// empty list is worth a `nothing_matched`.
+///
+/// A command that selects targets lists them as changes, or states their
+/// number in its `effect` record. A command whose `effect` record states no
+/// number (`git.fetch`), or states a number above zero without changes
+/// (`suspend`, `stop`, `journal.purge`), acts on something that is not a list
+/// of paths or records it could have missed, and the report does not say that
+/// nothing matched. An operation without an `effect` record keeps the rule of
+/// the report: no changes, no targets.
+fn lists_targets(operation: &OperationOutcome) -> bool {
+    let Some(effect) = &operation.effect else {
+        return true;
+    };
+    targets_listed(
+        !effect.changes.is_empty(),
+        effect.preview.iter().chain(&operation.result.records),
+    )
+}
+
+/// [`lists_targets`] for an effect with or without changes and the records
+/// that describe it.
+fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Record>) -> bool {
+    if has_changes {
+        return true;
+    }
+    let mut stated = false;
+    let mut count: Option<u64> = None;
+    for record in records {
+        // `journal.limits` without limits reports the state of the journal: it
+        // selects nothing, so an empty selection is not its outcome.
+        if record.kind == RecordKind::JournalState {
+            return false;
+        }
+        if record.kind != RecordKind::Effect {
+            continue;
+        }
+        stated = true;
+        if let Some(Value::Int(number)) = record.get("targets") {
+            let number = u64::try_from(*number).unwrap_or(0);
+            count = Some(count.unwrap_or(0).saturating_add(number));
+        }
+    }
+    !stated || count == Some(0)
+}
+
+/// Number of the entry that `undo` or `redo` recorded inside the journal
+/// store, which is the field `op` of their `effect` record. The other commands
+/// record their entry through the transaction of the executor and have a
+/// handle with the number.
+fn recorded_op(records: &[Record]) -> Option<u64> {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Effect)
+        .find_map(|record| {
+            let named = matches!(
+                record.get("kind"),
+                Some(Value::Text(kind)) if kind == "undo" || kind == "redo"
+            );
+            match record.get("op") {
+                Some(Value::Int(op)) if named => u64::try_from(*op).ok(),
+                _ => None,
+            }
+        })
+}
+
+/// Counter of an `effect` record that states how many edits an engine made.
+fn engine_counter(records: &[Record], name: &str) -> Option<u64> {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Effect)
+        .find_map(|record| match record.get("summary") {
+            Some(Value::Map(counters)) => match counters.get(name) {
+                Some(Value::Int(count)) => u64::try_from(*count).ok(),
+                _ => None,
+            },
+            _ => None,
+        })
+}
+
+/// Hands the counters `lsp_edits` and `syntax_edits` of the `effect` record
+/// of an operation to the report, which names the engine in its first line.
+fn with_engine_edits<'c>(builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+    let lsp = engine_counter(records, "lsp_edits");
+    let syntax = engine_counter(records, "syntax_edits");
+    if lsp.is_none() && syntax.is_none() {
+        return builder;
+    }
+    builder.engine_edits(lsp, syntax)
+}
+
+/// Adds an operation to the report. The changes of an effect that was not
+/// applied are a plan: a preview lists them, and a failed program does not,
+/// because the rollback left none of them behind.
 fn add_operation<'c>(
     mut builder: ReportBuilder<'c>,
     operation: OperationOutcome,
     last: Option<u32>,
+    status: ReportStatus,
 ) -> ReportBuilder<'c> {
+    if !lists_targets(&operation) {
+        builder = builder.lists_targets(false);
+    }
     let OperationOutcome {
         index,
         result,
@@ -2395,13 +2834,18 @@ fn add_operation<'c>(
         ..
     } = operation;
     builder = builder.notes(notable);
+    if status != ReportStatus::Failed {
+        builder = with_engine_edits(builder, &result.records);
+    }
     let is_last = last == Some(index);
     let mut skip: &[RecordKind] = &[];
     if let Some(effect) = effect {
+        let undone = status == ReportStatus::Failed && !effect.applied;
         builder = builder
             .notes(effect.notable)
-            .irreversible_entries(effect.irreversible)
-            .changes(effect.changes.into_iter().map(|facts| {
+            .irreversible_entries(effect.irreversible);
+        if !undone {
+            builder = builder.changes(effect.changes.into_iter().map(|facts| {
                 let target =
                     TargetChange::observed(facts.change, facts.entry, facts.replaced_existing);
                 match facts.inside {
@@ -2409,8 +2853,11 @@ fn add_operation<'c>(
                     None => target,
                 }
             }));
+        }
         if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
             builder = builder.op(op.0);
+        } else if let Some(op) = recorded_op(&result.records) {
+            builder = builder.op(op);
         }
         skip = &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job];
         if is_last {
@@ -2418,6 +2865,13 @@ fn add_operation<'c>(
                 builder = match record.kind {
                     RecordKind::Exec => builder.exec(record.clone()),
                     RecordKind::Job => builder.job(record.clone()),
+                    // The effect of a repository operation (the move of the
+                    // head, the conflicts left) is the record of the report
+                    // that the first line states.
+                    RecordKind::Effect => match record.get("git") {
+                        Some(Value::Record(git)) => builder.git(git.clone()),
+                        _ => builder,
+                    },
                     _ => builder,
                 };
             }
@@ -2453,6 +2907,68 @@ fn failure(
     builder
         .build()
         .unwrap_or_else(|_| failed_report(&program.kind, error))
+}
+
+/// Parameters of `read` that select a part of a file; a call that names one
+/// asks for exactly that part.
+const READ_SELECTORS: [&str; 6] = ["lines", "last", "around", "symbol", "section", "cell"];
+
+/// Whether the program text names a selector of `read` as a parameter.
+fn names_read_selector(text: &str) -> bool {
+    READ_SELECTORS.iter().any(|name| {
+        text.match_indices(name).any(|(start, _)| {
+            let before = text[..start].chars().next_back();
+            let after = text[start + name.len()..].trim_start();
+            before.is_none_or(|c| !c.is_alphanumeric() && c != '_' && c != '-')
+                && after.starts_with(':')
+        })
+    })
+}
+
+/// Whether the text of a response is given whole, whatever
+/// `output.first_chars` says. Only the text of a reading program that no one
+/// asked for in particular is bulk data and is given in parts: the text of
+/// an effect report, of a `run`, `job`, `test`, `analysis` or `git` result
+/// and of an error is what a caller needs whole, and so is a part of a file
+/// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
+/// `cell`) or a length that the call gave with `max_chars`.
+/// Source commands whose text grows without bound with the data they read:
+/// file content, directory trees, match lists, logs and large text diffs.
+/// Only the text of these is given in parts. The text of every other command
+/// is finite and is given whole, so a listing such as `disks`, `processes`,
+/// `jobs`, `ports`, `info` or `help` is never cut to `output.first_chars`.
+const BULK_READ_KINDS: [&str; 12] = [
+    "read",
+    "lines",
+    "find",
+    "list",
+    "search",
+    "logs",
+    "diff",
+    "http.request",
+    "code.references",
+    "code.symbols",
+    "code.outline",
+    "code.call_hierarchy",
+];
+
+fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&ProgramRef>) -> bool {
+    let diagnostic = [
+        &report.exec,
+        &report.job,
+        &report.test,
+        &report.analysis,
+        &report.git,
+    ]
+    .iter()
+    .any(|record| record.is_some());
+    let effect = report.op.is_some() || !report.changes.is_empty();
+    let selected = report.kind == "read"
+        && program
+            .and_then(|program| program.text.as_deref())
+            .is_some_and(names_read_selector);
+    let bulk = BULK_READ_KINDS.contains(&report.kind.as_str());
+    asked_max_chars || diagnostic || effect || report.error.is_some() || selected || !bulk
 }
 
 /// The line that ends a part of the text of a response: the characters given
@@ -2768,6 +3284,35 @@ mod tests {
         assert!(!error.effect_applied);
     }
 
+    fn rename_effect(counter: &str, edits: u64) -> Record {
+        let counters = [("replacements", edits), (counter, edits)]
+            .into_iter()
+            .map(|(name, count)| (name.to_owned(), Value::Int(i64::try_from(count).unwrap())))
+            .collect();
+        Record::new(RecordKind::Effect).with("summary", Value::Map(counters))
+    }
+
+    #[test]
+    fn engine_counters_are_read_from_the_summary_of_the_effect_record() {
+        let records = [rename_effect("lsp_edits", 7)];
+        assert_eq!(engine_counter(&records, "lsp_edits"), Some(7));
+        assert_eq!(engine_counter(&records, "syntax_edits"), None);
+        let records = [rename_effect("syntax_edits", 3)];
+        assert_eq!(engine_counter(&records, "syntax_edits"), Some(3));
+        assert_eq!(engine_counter(&[], "lsp_edits"), None);
+    }
+
+    #[test]
+    fn engine_edits_reach_the_summary_of_the_report() {
+        let ctx = ReportContext::default();
+        let records = [rename_effect("syntax_edits", 3)];
+        let builder = ReportBuilder::changing(&ctx, "code.rename", ReportStatus::Ok);
+        let report = with_engine_edits(builder, &records).build().unwrap();
+        let summary = report.summary.unwrap();
+        assert_eq!(summary.syntax_edits, Some(3));
+        assert_eq!(summary.lsp_edits, None);
+    }
+
     #[test]
     fn single_value_is_listed_as_one_row() {
         let page = records_page(&ResultData::from_value(Value::Int(3)), &[]).unwrap();
@@ -3044,6 +3589,52 @@ mod tests {
     }
 
     #[test]
+    fn only_an_effect_that_selects_targets_can_match_nothing() {
+        let effect = |targets: Option<i64>| {
+            let record = Record::new(RecordKind::Effect)
+                .with("status", Value::Enum("ok".to_owned()))
+                .with("kind", Value::Text("stop".to_owned()));
+            match targets {
+                Some(count) => record.with("targets", Value::Int(count)),
+                None => record,
+            }
+        };
+        // A command with changes lists them.
+        assert!(targets_listed(true, [effect(None)].iter()));
+        // `suspend`, `stop`, `journal.purge`: targets stated, no changes.
+        assert!(!targets_listed(false, [effect(Some(1))].iter()));
+        assert!(!targets_listed(
+            false,
+            [effect(Some(3)), effect(Some(0))].iter()
+        ));
+        // `git.fetch`: an effect that states no number of targets.
+        assert!(!targets_listed(false, [effect(None)].iter()));
+        // A selection that selected nothing, and an effect without records.
+        assert!(targets_listed(false, [effect(Some(0))].iter()));
+        assert!(targets_listed(false, std::iter::empty()));
+        let other = Record::new(RecordKind::Job);
+        assert!(targets_listed(false, [other].iter()));
+        // A report of the journal state selects no targets.
+        let state = Record::new(RecordKind::JournalState);
+        assert!(!targets_listed(false, [state].iter()));
+    }
+
+    #[test]
+    fn the_entry_of_an_undo_or_a_redo_is_named_by_its_effect_record() {
+        let effect = |kind: &str, op: i64| {
+            Record::new(RecordKind::Effect)
+                .with("kind", Value::Text(kind.to_owned()))
+                .with("op", Value::Int(op))
+        };
+        assert_eq!(recorded_op(&[effect("undo", 7)]), Some(7));
+        assert_eq!(recorded_op(&[effect("redo", 9)]), Some(9));
+        assert_eq!(recorded_op(&[effect("stop", 5)]), None);
+        let row = Record::new(RecordKind::Row).with("op", Value::Int(3));
+        assert_eq!(recorded_op(&[row]), None);
+        assert_eq!(recorded_op(&[]), None);
+    }
+
+    #[test]
     fn the_effect_kind_is_the_one_of_the_effect_command() {
         let bound: BoundDocument = serde_json::from_value(json!({
             "nurt": "1.0", "bound": "1.0", "catalog_rev": "cat-1", "corr_rev": "corr-1",
@@ -3059,6 +3650,209 @@ mod tests {
             effect_kind_of(&nurt_testkit::fixtures::empty_program()),
             None
         );
+    }
+
+    #[test]
+    fn a_selector_of_read_is_a_parameter_and_not_a_part_of_a_word() {
+        for text in [
+            "read \"/a/f\" lines: [10..20]",
+            "read \"/a/f\" last: 20",
+            "read \"/a/f\" around: /todo/ context: 2",
+            "read \"/a/f\" symbol: \"Server.start\"",
+            "read \"/a/f\" section : \"Intro\"",
+        ] {
+            assert!(names_read_selector(text), "{text}");
+        }
+        for text in [
+            "read \"/a/f\"",
+            "read \"/a/lines.txt\"",
+            "read \"/a/f\" view: outline",
+            "read \"/a/f\" first_lines: 3",
+        ] {
+            assert!(!names_read_selector(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_a_reading_program_that_selected_nothing_is_given_in_parts() {
+        let with = |text: &str| Some(ProgramRef::of(&text, Some(text.to_owned())));
+        let read = Report::new(ReportStatus::Ok, "read");
+        let whole = |report: &Report, asked: bool, text: &str| {
+            gives_whole_text(report, asked, with(text).as_ref())
+        };
+        assert!(!whole(&read, false, "read \"/a/f\""));
+        assert!(whole(&read, false, "read \"/a/f\" lines: [1..40]"));
+        let find = Report::new(ReportStatus::Ok, "find");
+        assert!(!whole(&find, false, "find \"/a\" lines: 3"));
+        assert!(whole(&find, true, "find \"/a\""));
+        assert!(gives_whole_text(&find, true, None));
+        let mut effect = Report::new(ReportStatus::Ok, "replace");
+        effect.op = Some(7);
+        assert!(whole(&effect, false, "replace /a/ \"b\""));
+        let mut run = Report::new(ReportStatus::Ok, "run");
+        run.exec = Some(Record::new(RecordKind::Exec));
+        assert!(whole(&run, false, "run [\"make\"]"));
+    }
+
+    #[test]
+    fn a_finite_listing_is_given_whole_and_a_bulk_reader_in_parts() {
+        for kind in [
+            "disks",
+            "processes",
+            "jobs",
+            "ports",
+            "info",
+            "help",
+            "history",
+        ] {
+            let report = Report::new(ReportStatus::Ok, kind);
+            assert!(
+                gives_whole_text(&report, false, None),
+                "{kind} is a finite listing and is given whole"
+            );
+        }
+        for kind in ["read", "lines", "find", "list", "search", "logs", "diff"] {
+            let report = Report::new(ReportStatus::Ok, kind);
+            assert!(
+                !gives_whole_text(&report, false, None),
+                "{kind} reads bulk data and is given in parts"
+            );
+        }
+    }
+
+    /// Response of a `read` of a whole file whose text has a header line and
+    /// `lines` lines of `width` characters each.
+    fn read_response(options: &RequestOptions, lines: usize, width: usize) -> Response {
+        let mut response = respond_with(&Report::new(ReportStatus::Ok, "read"), options);
+        let mut text = String::from("read  matched 1 · shown 1");
+        for number in 0..lines {
+            text.push('\n');
+            text.push_str(&format!("{number:0width$}"));
+        }
+        response.rendered.as_mut().expect("a text").text = text;
+        response
+    }
+
+    fn fitted(engine: &Engine, response: Response, request: &Request) -> Response {
+        let prepared = engine.prepare(request).unwrap();
+        let program = ProgramRef::of(&json!(["read"]), Some("read \"/a/f\"".to_owned()));
+        engine.fit_text(response, None, &prepared, Some(&program))
+    }
+
+    fn text_of(response: &Response) -> &str {
+        &response.rendered.as_ref().unwrap().text
+    }
+
+    #[test]
+    fn a_read_of_a_normal_file_is_given_whole_by_default() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        assert_eq!(
+            nurt_contracts::config::OutputConfig::default().first_chars,
+            100_000
+        );
+        let request = Request::program("read \"/a/f\"");
+        // 52 lines of 60 characters: 3 kB, six times the old first part.
+        let response = read_response(&request.options, 52, 60);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        assert!(given.report.continuation.is_none());
+        // 1500 lines of 100 characters: 150 kB, a file that is given in parts.
+        let response = read_response(&request.options, 1500, 100);
+        let given = fitted(&engine, response, &request);
+        let continuation = given.report.continuation.as_ref().expect("a continuation");
+        assert!(continuation.shown <= 100_000, "{}", continuation.shown);
+        assert!(text_of(&given).contains("next part: next"));
+    }
+
+    #[test]
+    fn an_explicit_max_chars_of_zero_gives_the_whole_text_of_a_huge_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.max_chars = Some(0);
+        let response = read_response(&request.options, 5000, 100);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        assert!(given.report.continuation.is_none());
+    }
+
+    #[test]
+    fn the_limit_of_a_read_is_the_most_lines_of_its_text() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.limit = Some(10);
+        let response = read_response(&request.options, 30, 20);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        let (head, summary) = text_of(&given).rsplit_once('\n').unwrap();
+        // The header line, ten lines and the summary line.
+        assert_eq!(head.lines().count(), 11);
+        assert_eq!(head, whole.lines().take(11).collect::<Vec<_>>().join("\n"));
+        assert!(summary.contains("11 of 31 lines"), "{summary}");
+        let continuation = given.report.continuation.as_ref().expect("a continuation");
+        assert_eq!(continuation.unit, ContinuationUnit::Chars);
+        let total = u64::try_from(whole.chars().count()).unwrap();
+        assert_eq!(
+            continuation.shown + u64::try_from(continuation.remaining).unwrap(),
+            total
+        );
+        // A limit that the call did not give does not cut the lines.
+        let plain = Request::program("read \"/a/f\"");
+        let response = read_response(&plain.options, 80, 20);
+        let given = fitted(&engine, response, &plain);
+        assert_eq!(text_of(&given).lines().count(), 81);
+        // Nor does a text that has no more lines than the limit.
+        let response = read_response(&request.options, 10, 20);
+        let given = fitted(&engine, response, &request);
+        assert!(given.report.continuation.is_none());
+        assert_eq!(text_of(&given).lines().count(), 11);
+    }
+
+    #[test]
+    fn a_text_is_not_cut_when_the_call_names_a_file_for_the_result() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.save_to = Some(temp.path().join("r.json").to_string_lossy().into_owned());
+        let response = read_response(&request.options, 5000, 100);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        assert!(given.report.continuation.is_none());
+    }
+
+    #[test]
+    fn a_save_to_of_the_call_is_written_even_without_items() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let file = temp.path().join("facts.json");
+        let mut request = Request::program("remove");
+        request.options.save_to = Some(file.to_string_lossy().into_owned());
+        let prepared = engine.prepare(&request).unwrap();
+        let response = engine.finish(removal(0), &prepared, None, Duration::ZERO);
+        assert_eq!(response.report.result_file.as_deref(), file.to_str());
+        let saved: Report = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(saved.kind, "remove");
+    }
+
+    #[test]
+    fn the_saved_result_is_whole_when_the_page_and_the_text_are_cut() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine_with("[output]\nfirst_chars = 30\n", &temp.path().join("state"));
+        let file = temp.path().join("all.json");
+        let mut request = Request::program("remove");
+        request.options.limit = Some(5);
+        request.options.save_to = Some(file.to_string_lossy().into_owned());
+        let prepared = engine.prepare(&request).unwrap();
+        let response = engine.finish(removal(40), &prepared, None, Duration::ZERO);
+        assert_eq!(response.report.result_file.as_deref(), file.to_str());
+        let saved: Report = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(saved.changes.len(), 40);
+        assert_eq!(saved.next_cursor, None);
     }
 }
 

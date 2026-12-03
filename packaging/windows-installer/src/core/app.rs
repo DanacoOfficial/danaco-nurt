@@ -6,7 +6,7 @@
 // Responsibility:   Process level of the setup: startup facts, elevation, relaunch, background runs and the elevated worker.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process level of the setup.
@@ -34,7 +34,7 @@ use crate::model::{
     Existing, FinishEvent, Job, JobKind, Options, ProgressEvent, Scope, UserPaths, WorkerEvent,
 };
 use crate::shortcuts::CREATE_NO_WINDOW;
-use crate::{logfile, paths, payload, registry, sys};
+use crate::{jobseal, logfile, paths, payload, registry, sys};
 
 /// Version of the program that this setup installs.
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -332,7 +332,8 @@ fn spawn_elevated(job: Job, repaint: impl Fn() + Send + 'static) -> Runner {
     thread::spawn(move || {
         let text = serde_json::to_string(&job).unwrap_or_default();
         let _ = fs::write(&events_file, b"");
-        if let Err(error) = fs::write(&job_file, text) {
+        let job_sha256 = jobseal::digest(text.as_bytes());
+        if let Err(error) = fs::write(&job_file, &text) {
             let _ = sender.send(WorkerEvent::Finish(failure(
                 "elevation-failed",
                 error.to_string(),
@@ -342,7 +343,12 @@ fn spawn_elevated(job: Job, repaint: impl Fn() + Send + 'static) -> Runner {
         }
         let exited = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&exited);
-        let arguments = vec!["--worker".to_string(), job_file.display().to_string()];
+        let arguments = vec![
+            "--worker".to_string(),
+            job_file.display().to_string(),
+            "--job-sha256".to_string(),
+            job_sha256,
+        ];
         let waiter = thread::spawn(move || {
             let result = relaunch_elevated(&arguments, true);
             flag.store(true, Ordering::SeqCst);
@@ -464,11 +470,24 @@ fn start(
 // The elevated worker
 
 /// Runs a job that the wizard handed over and writes its events to the file named in the job.
-pub(crate) fn worker(job_file: &Path) -> i32 {
-    let Ok(text) = fs::read_to_string(job_file) else {
+///
+/// The worker has administrator rights and the job file lies in a directory that every process
+/// of the user can write to. The file is read once; its SHA-256 sum must equal `expected_sha256`,
+/// which the wizard passed on the command line, and the job is parsed from the bytes that were
+/// checked. A file without a matching sum is not run.
+pub(crate) fn worker(job_file: &Path, expected_sha256: Option<&str>) -> i32 {
+    let Ok(bytes) = fs::read(job_file) else {
         return 1;
     };
-    let Ok(job) = serde_json::from_str::<Job>(&text) else {
+    if let Err(error) = jobseal::verify(&bytes, expected_sha256) {
+        logfile::line(&format!(
+            "refused the job file {}: {}",
+            job_file.display(),
+            error.detail()
+        ));
+        return 1;
+    }
+    let Ok(job) = serde_json::from_slice::<Job>(&bytes) else {
         return 1;
     };
     let append = |event: &WorkerEvent| {

@@ -6,7 +6,7 @@
 // Responsibility:   `move`: moves files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `move`: moves files, links and directory trees.
@@ -19,22 +19,23 @@
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, FileKind, Fs};
+use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs};
 use nurt_contracts::journal::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
     StageImpl, StageInput,
 };
-use nurt_contracts::value::RecordKind;
+use nurt_contracts::value::{RecordKind, Size};
 use serde_json::Value as Json;
 
 use super::conflict::{
     Destination, Occupant, OnConflict, Placer, Source, Step, TO, destination,
     directory_exists_error, effect_output, exists_error, into_itself_error, is_case_variant,
     kind_mismatch_error, missing_state, on_conflict_param, require_shared_directory, run_steps,
-    same_entry_error, sources,
+    same_entry_error, sources, walk_tree,
 };
+use crate::common::mutation::planned_change;
 use crate::common::path::PATH_FIELD;
 use crate::registry;
 
@@ -111,6 +112,7 @@ impl EffectStage for Move {
         let shared = sources.len() > 1 && args.expr(TO).is_none();
         let mut planner = Planner {
             fs,
+            ctx,
             on_conflict,
             placer: Placer::new(fs),
             steps: Vec::new(),
@@ -196,6 +198,7 @@ fn reject_nested(sources: &[Source]) -> Result<()> {
 
 struct Planner<'a> {
     fs: &'a dyn Fs,
+    ctx: &'a ExecCtx,
     on_conflict: OnConflict,
     placer: Placer<'a>,
     steps: Vec<Step>,
@@ -232,9 +235,14 @@ impl Planner<'_> {
             Occupant::Other(_) if meta.kind == FileKind::Directory => {
                 return Err(kind_mismatch_error(&target));
             }
-            Occupant::Other(_) => match self.on_conflict {
+            Occupant::Other(existing) => match self.on_conflict {
                 OnConflict::Overwrite => {
                     self.summary.overwritten += 1;
+                    self.placer.note(
+                        Notable::OverwroteExisting,
+                        &target,
+                        Some(format!("replaced {} bytes", existing.size)),
+                    );
                     true
                 }
                 OnConflict::Skip => {
@@ -244,7 +252,8 @@ impl Planner<'_> {
                 OnConflict::Error => return Err(exists_error(&target)),
             },
         };
-        if !self.fs.same_volume(&source.path, &target)? {
+        let crossing = !self.fs.same_volume(&source.path, &target)?;
+        if crossing {
             self.summary.cross_device += 1;
             self.placer.note(
                 Notable::CrossDevice,
@@ -255,9 +264,45 @@ impl Planner<'_> {
         let op = FileOp::rename(source.path.clone(), target, replace)
             .expect(Expect::Etag(meta.etag()))
             .size_hint(meta.size);
-        self.steps.push(Step::op(op));
+        let mut step = Step::op(op);
+        // A move to another volume writes the content there: the size is
+        // declared for the check of the free space. A move that replaces an
+        // entry declares none, because the space of the replaced entry is
+        // freed and its size is not part of the plan.
+        if crossing
+            && !replace
+            && let Some(bytes) = self.content_bytes(&source.path, &meta)?
+        {
+            let mut detail = planned_change(&step.target);
+            detail.size_after = Some(Size::from_bytes(bytes));
+            step = step.with_detail(detail);
+        }
+        self.steps.push(step);
         self.summary.moved += 1;
         Ok(())
+    }
+
+    /// Bytes of content that a file or a directory tree holds: the size of a
+    /// file, the sizes of the files below a directory; `None` for a link or
+    /// another entry without content.
+    fn content_bytes(&self, path: &AbsPath, meta: &FileMeta) -> Result<Option<u64>> {
+        match meta.kind {
+            FileKind::File => Ok(Some(meta.size)),
+            FileKind::Directory => {
+                let mut bytes = 0_u64;
+                for entry in walk_tree(self.fs, self.ctx, path)? {
+                    let meta = match entry.meta {
+                        Some(meta) => meta,
+                        None => self.fs.metadata(&entry.path, Follow::NoFollow)?,
+                    };
+                    if meta.kind == FileKind::File {
+                        bytes = bytes.saturating_add(meta.size);
+                    }
+                }
+                Ok(Some(bytes))
+            }
+            _ => Ok(None),
+        }
     }
 
     fn finish(self) -> EffectPlan {
@@ -449,6 +494,21 @@ mod tests {
     }
 
     #[test]
+    fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
+        let test = TestContext::new();
+        let source = file(&test, "/data/a.txt", b"new");
+        let target = file(&test, "/data/b.txt", b"older");
+        let run = run(&Move, &test, &to(args(&[&source]), &target), None).unwrap();
+        assert_eq!(run.codes(), [Notable::OverwroteExisting]);
+        let noted = run
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::OverwroteExisting)
+            .unwrap();
+        assert_eq!(noted.detail.as_deref(), Some("replaced 5 bytes"));
+    }
+
+    #[test]
     fn conflict_matrix_for_files_directories_and_free_destinations() {
         let cases = [
             ("overwrite", "file", Ok(b"new".as_slice())),
@@ -532,6 +592,63 @@ mod tests {
         assert_eq!(run.codes(), [Notable::CrossDevice]);
         assert_eq!(run.summary("cross_device"), Some(1));
         assert_journaled(&test);
+    }
+
+    #[test]
+    fn a_move_between_volumes_declares_the_size_for_the_space_check() {
+        let test = TestContext::new();
+        test.fs()
+            .add_volume(&abs("/mnt"), VolumeConfig::default())
+            .unwrap();
+        let source = file(&test, "/data/a.txt", b"alpha");
+        let run = run(
+            &Move,
+            &test,
+            &to(args(&[&source]), &abs("/mnt/a.txt")),
+            None,
+        )
+        .unwrap();
+        assert_eq!(run.planned.len(), 1);
+        assert_eq!(run.planned[0].action, ChangeAction::Rename);
+        assert_eq!(run.planned[0].size_after, Some(Size::from_bytes(5)));
+    }
+
+    #[test]
+    fn a_tree_moved_between_volumes_declares_the_size_of_its_files() {
+        let test = TestContext::new();
+        test.fs()
+            .add_volume(&abs("/mnt"), VolumeConfig::default())
+            .unwrap();
+        file(&test, "/data/tree/a.txt", b"aaa");
+        file(&test, "/data/tree/sub/b.txt", b"bbbbbb");
+        // Only the plan is looked at: the test file system cannot rename a
+        // directory between volumes.
+        let call = to(args(&[&abs("/data/tree")]), &abs("/mnt/tree"));
+        let plan = Move.plan(&call, StageInput::none(), &test.ctx()).unwrap();
+        assert_eq!(plan.changes.len(), 1);
+        assert_eq!(plan.changes[0].size_after, Some(Size::from_bytes(9)));
+    }
+
+    #[test]
+    fn a_move_inside_a_volume_or_over_an_entry_declares_no_size() {
+        let test = TestContext::new();
+        test.fs()
+            .add_volume(&abs("/mnt"), VolumeConfig::default())
+            .unwrap();
+        let source = file(&test, "/data/a.txt", b"alpha");
+        let inside = run(
+            &Move,
+            &test,
+            &to(args(&[&source]), &abs("/data/b.txt")),
+            None,
+        )
+        .unwrap();
+        assert_eq!(inside.planned[0].size_after, None);
+
+        let source = file(&test, "/data/c.txt", b"gamma");
+        let existing = file(&test, "/mnt/c.txt", b"old");
+        let over = run(&Move, &test, &to(args(&[&source]), &existing), None).unwrap();
+        assert_eq!(over.planned[0].size_after, None);
     }
 
     #[test]

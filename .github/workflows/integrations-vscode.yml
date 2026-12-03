@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/integrations-vscode.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: vscode-extension
@@ -91,7 +91,11 @@ jobs:
 
   publish:
     name: Publish
-    if: github.event_name == 'release'
+    # Publishing is disabled until the Marketplace token is valid: the releases
+    # 0.1.1 to 0.1.3 ended with "Personal Access Token verification has failed".
+    # Set the repository variable VSCODE_PUBLISH to "true" after renewing the
+    # secrets VSCE_PAT and OVSX_PAT.
+    if: github.event_name == 'release' && vars.VSCODE_PUBLISH == 'true'
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 15

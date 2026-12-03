@@ -10,7 +10,7 @@ order: 6
 <!-- Responsibility:   Documents Effect report. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Effect report
 
@@ -39,11 +39,33 @@ Each run returns a description of the effect, not only the fact that something r
 
 ## Verbosity and paging
 
-The call parameter `verbosity` selects `quiet`, `normal` or `detailed`. `limit` sets the number of records or changes on a page and `cursor` reads the next page; reading a page again never runs a changing program again. A response that leaves lines, records or the end of long lines out carries the field `continuation` and its text ends with `more: next`; the command `next` returns the next part (`next 200`, `next all`, `next full`). `format` selects `text`, `json`, `markdown` or `compact`.
+The call parameter `verbosity` selects `quiet`, `normal` or `detailed`. `limit` sets the number of records or changes on a page and `cursor` reads the next page; reading a page again never runs a changing program again. A response that leaves lines, records or the end of long lines out carries the field `continuation` and the first line of its text ends with `more: next`; the command `next` returns the next part (`next 200`, `next all`, `next full`). `format` selects `text`, `json`, `markdown` or `compact`.
 
 ## Operations on many targets
 
 An operation with 200 or more targets is a bulk operation. The description shows the extensions, the first and last targets and the unusual effects, and the full list is available through the cursor.
+
+## Large changes need approval
+
+A program that reads only returns its result. A change that stays below the thresholds is applied and reported. Changes that together reach `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) in one program or script are not applied: the effect that brings the sum to a threshold is stopped, and the report has the status `planned`, lists its planned changes as a preview does, and carries the error `E_APPROVAL_REQUIRED` with the problem `approval_required`. That effect changes nothing and the journal gets no entry for it. Repeat the same program with the call option `approve: true` (command line `--approve`) to apply it; `erase` is not subject to this check and asks for its own confirmation with `E_CONFIRM`.
+
+The size is not the only reason for an approval. Nurt keeps a free zone: the project (the `base` of the call, the directory of the `.nurt.toml`, the `scope.project_roots` of the user), the directories of `scope.free_dirs` and the temporary directory of the host. Inside it a program runs without approval below the thresholds. A write, a removal or a move outside it (a system directory, the home directory outside the project, another volume), a command that the catalog gives an external or an irreversible effect (`git.push`, `journal.purge`, `package.install`) and an operation with `privilege: elevated` need the approval whatever their size. The error `E_APPROVAL_REQUIRED` gives the zone and the reason in one line, for example `needs approval (zone: approval): external effect; irreversible effect`, and its `fix` repeats the same program. `scope.zones = false` leaves only the thresholds; a project file cannot change `scope.zones` or `scope.free_dirs`.
+
+The error says how to repeat the program with an approval: set the environment variable `NURT_APPROVE` to `1` for the call. `0` for either threshold turns that check off, and the thresholds are not keys of a project file, so a project cannot lower them. A call with `preview: true` is never stopped.
+
+The count includes the files and directories below a removed directory when the change reports them, and the size of a target is the larger of its size before and after. The check covers the changes that the journal records; it does not cover actions that `undo` cannot revert.
+
+## Space before a write
+
+Before the first change of an effect, Nurt adds up the bytes that its changes add on each volume and compares the sum with the free space of the volume, after the quota of the account when `space.quota_aware` is `true`. A write that does not fit ends with `E_NO_SPACE` before anything changes; the error names the volume and the first target and gives the numbers in `details`: `needed`, `available` and `missing`, in bytes.
+
+A write that fits but leaves less free space than `space.warn_below` (default `1gib`; `0` turns the note off) is applied, and the report carries the note `low_space` of the severity `warning`, which stays at the verbosity `quiet`. Only the space of the write itself can stop an operation; the space for the previous content in the journal never does: without it the operation runs and is marked irreversible.
+
+The check covers the commands that know the size of what they write before they write it: `write`, `edit`, `patch`, `convert`, `copy` (not a block clone), `move` between volumes, `archive.extract` and the notebook commands. `compress`, `decompress`, `archive.create`, `download` and `git.clone` write an amount that depends on the compression or on the remote side, so they are not checked.
+
+The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
+
+The space that the [journal](journal.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
 
 ## Errors
 

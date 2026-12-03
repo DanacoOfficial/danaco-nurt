@@ -6,7 +6,7 @@
 // Responsibility:   Handlers of the subcommands and of the program shortcut.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Handlers of the subcommands and of the program shortcut.
@@ -76,6 +76,7 @@ fn version(args: &[String], io: &mut Io<'_>) -> Result<u8, CliError> {
 fn options_of(flags: &Flags) -> RequestOptions {
     RequestOptions {
         preview: flags.preview.then_some(true),
+        approve: flags.approve.then_some(true),
         format: flags.format,
         limit: flags.limit,
         verbosity: flags.verbosity,
@@ -121,6 +122,11 @@ fn run_request(
     source: &dyn EngineSource,
 ) -> Result<u8, CliError> {
     let context = Context::open(io.terminal, source)?;
+    // The note is a warning on the error stream, once per process, whatever
+    // the verbosity of the result; the result itself is not changed.
+    if let Some(note) = context.engine.volume_note() {
+        writeln!(io.err, "nurt: {note}")?;
+    }
     let response = context.engine.run(request);
     let text = output::render(&response, format.unwrap_or_default(), context.out_style);
     writeln!(io.out, "{text}")?;

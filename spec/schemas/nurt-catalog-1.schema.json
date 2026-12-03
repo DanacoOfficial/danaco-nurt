@@ -461,6 +461,21 @@
         "secret": {
           "description": "The value is confidential (credentials in an address or a header); it\nis masked in the journal, the report and the printed bound tree.",
           "type": "boolean"
+        },
+        "report_default": {
+          "description": "A default of this parameter decides the effect of a changing command,\nso the text report names it (`defaulted mode=create`) when the call\ndoes not give the parameter.",
+          "type": "boolean"
+        },
+        "shape": {
+          "description": "The records of the command have another shape when this parameter has\nthe value named here. An error about a field that only that shape\nhas names the parameter and the value in its `fix`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamShape"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -478,6 +493,28 @@
     "DefaultValue": {
       "description": "Default value of a parameter, written as a literal of the language in\nvariant A (`1`, `true`, `\"**\"`, `asc`, `120s`, `10mb`, `[]`).",
       "type": "string"
+    },
+    "ParamShape": {
+      "description": "Shape of the records of a command for one value of a parameter.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "Value of the parameter, as written in a program (`false`).",
+          "type": "string"
+        },
+        "output": {
+          "description": "Kinds of the records the command returns with that value; a subset of\nthe output of the command.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IoSpec"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "output"
+      ]
     },
     "FormSpec": {
       "description": "Input-dependent form of a polymorphic command.\n\nA command with forms binds by the kind of its input: the form whose\n`input` contains the input kind applies. The first form is the primary\nform; the `position` and `required` attributes of the parameters describe\nit.",

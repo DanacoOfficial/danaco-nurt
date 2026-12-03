@@ -6,7 +6,7 @@
 // Responsibility:   Argument access, per-record keys, stream adapters and errors shared by the record stages.
 // Dependencies:     nurt_contracts, nurt_types, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Argument access, per-record keys, stream adapters and errors shared by
@@ -89,7 +89,7 @@ pub(crate) fn limit_error(command: &str, max: u64) -> Error {
 /// `E_UNKNOWN_FIELD` for a field the record does not have, with the fields
 /// of the record in `expected`.
 pub(crate) fn unknown_field(record: &Record, name: &str) -> Error {
-    let fields: Vec<&str> = record.field_names().collect();
+    let fields: Vec<&str> = record.lookup_names();
     Error::new(
         ErrorCode::UnknownField,
         format!("`{}` records have no field `{name}`", record.kind),
@@ -206,15 +206,16 @@ impl Key {
 
 /// Value at a field path of a record.
 ///
-/// The first segment must be a field of the record (`E_UNKNOWN_FIELD`
-/// otherwise); later segments read into the value as the expression `a.b`
+/// The first segment must be a field of the record or a cell of its `cells`
+/// field (`E_UNKNOWN_FIELD` otherwise); a field has precedence over a cell of
+/// the same name. Later segments read into the value as the expression `a.b`
 /// does.
 pub(crate) fn field_value(record: &Record, path: &[String]) -> Result<Value> {
     let Some((first, rest)) = path.split_first() else {
         return Ok(Value::Null);
     };
     let value = record
-        .get(first)
+        .lookup(first)
         .cloned()
         .ok_or_else(|| unknown_field(record, first))?;
     rest.iter().try_fold(value, |current, segment| {

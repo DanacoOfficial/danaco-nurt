@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the Linux back end on the file systems of the test host.
 // Dependencies:     nurt_contracts, rustix, tempfile
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the Linux back end on the file systems of the test host.
@@ -941,6 +941,40 @@ fn takes_exclusive_lock_and_times_out_while_it_is_held() {
     fixture
         .fs
         .lock_exclusive(&path, Duration::ZERO)
+        .expect("lock after release");
+}
+
+#[test]
+fn a_refused_lock_lists_no_holders_when_the_caller_does_not_want_them() {
+    let fixture = Fixture::new();
+    let path = fixture.path("lock");
+    let lock = fixture
+        .fs
+        .lock_exclusive_without_holders(&path, Duration::ZERO)
+        .expect("first lock");
+    let error = fixture
+        .fs
+        .lock_exclusive_without_holders(&path, Duration::ZERO)
+        .err()
+        .expect("second lock");
+    assert_eq!(error.kind, FsErrorKind::InUse);
+    assert!(error.holders.is_empty(), "{:?}", error.holders);
+    let listed = fixture
+        .fs
+        .lock_exclusive(&path, Duration::ZERO)
+        .err()
+        .expect("third lock");
+    assert!(
+        listed
+            .holders
+            .iter()
+            .any(|holder| holder.pid == std::process::id()),
+        "the lock that lists holders still does"
+    );
+    drop(lock);
+    fixture
+        .fs
+        .lock_exclusive_without_holders(&path, Duration::ZERO)
         .expect("lock after release");
 }
 

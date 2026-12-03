@@ -6,7 +6,7 @@
 // Responsibility:   The `git.fetch` command.
 // Dependencies:     gix, nurt_contracts, nurt_git_transport, stage
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.fetch` command.
@@ -526,9 +526,11 @@ fn declare_removal(
 pub fn fetch(repo: &GitRepo, request: &FetchRequest, tx: &mut dyn MutationTx) -> Result<FetchPlan> {
     let plan = plan_fetch(repo, request, tx)?;
     write_fetch(repo, &plan, tx)?;
-    let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
-    marker.detail = Some(plan.url.clone());
-    tx.mark_irreversible(marker);
+    if !plan.is_up_to_date() {
+        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
+        marker.detail = Some(plan.url.clone());
+        tx.mark_irreversible(marker);
+    }
     Ok(plan)
 }
 

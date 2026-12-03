@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents rename. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # rename
@@ -52,8 +52,23 @@ another existing name only in letter case is a conflict reported as
 other files as `references_left`, with the same rules as `remove`.
 
 An entry record with `etag` must still have that entity tag; a changed entry
-fails with `E_STALE` before anything changes. When nothing is renamed, the
-result reports `nothing_matched`.
+fails with `E_STALE` before anything changes.
+
+A call that matches no target fails with `E_NO_MATCH` and the message
+`matched 0 targets`, and changes nothing. There is no target when the input
+is empty, or when `path` is a directory that holds no file selected by `glob`
+and `file_type`; a pattern that occurs in no name matches no target either.
+A name that does not hold the pattern is only counted as `unchanged` as long
+as another name does. With `on_missing: skip` such a call succeeds, changes
+nothing and reports `nothing_matched`. A `to` that gives an entry its own
+name is `unchanged` and reports `nothing_matched`; it is no error.
+
+In the source form, a derived name (`pattern` with `with`) applied to a
+directory in `path` renames the files that the directory holds, found as
+`replace` finds the files of its `in`: `glob`, `file_type`, `hidden` and
+`gitignore` select them, all files of all levels by default. Each file keeps
+its directory; the directory itself keeps its name. To rename a directory,
+give it a new name with `to`, or pass its `entry` record to the stage form.
 
 | Notable code | Meaning |
 |---|---|
@@ -65,12 +80,17 @@ result reports `nothing_matched`.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `path` | `path` | required | Entry to rename in the source form. |
+| `path` | `path` | required | Entry to rename in the source form; with pattern and with, a directory stands for the files it holds. |
 | `pattern` | `text \| regex` | none | Part of the name to replace; used with with. |
 | `with` | `text` | one of `replacement` | Replacement of the pattern in the name. |
 | `to` | `text` | one of `replacement` | New name. |
 | `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Behaviour when an entry with the new name exists. |
 | `check_references` | `bool` | `false` | Report references to the old names left after the change. |
+| `on_missing` | `enum(skip\|error)` | `error` | Behaviour when no target matches: fail with E_NO_MATCH, or report nothing_matched. |
+| `glob` | `glob \| list<glob>` | `"**"` | Name patterns of the files in a directory of path. |
+| `file_type` | `list<text>` | `[]` | File types by extension of the files in a directory of path, such as go or ts. |
+| `hidden` | `bool` | `true` | Include hidden files of a directory of path. |
+| `gitignore` | `bool` | `false` | Apply the rules of .gitignore files in a directory of path. |
 
 ## Input and output
 
@@ -117,6 +137,19 @@ Rewrite dates in names with a regex template:
 list "/home/user/logs" |> rename /(\d{4})-(\d{2})-(\d{2})/ "$3.$2.$1"
 ```
 
+Replace an extension in all files of a directory, at every level:
+
+```nurt example
+rename ".jpeg" ".jpg" path: "/home/user/photos"
+```
+
+```json fs-before
+{ "format": "nurt-fs-snapshot/1", "entries": [
+  { "path": "/home/user/photos/a.jpeg", "type": "file", "content_utf8": "a" },
+  { "path": "/home/user/photos/trip/b.jpeg", "type": "file", "content_utf8": "b" }
+] }
+```
+
 Change only the letter case of a name:
 
 ```nurt example
@@ -132,6 +165,7 @@ rename path: "/Volumes/data/readme.md" to: "README.md"
 | `E_INVALID_VALUE` | the new name contains a directory, is empty, `.` or `..`, or `pattern` is empty | use `move` to change the directory |
 | `E_EXISTS` | an entry with the new name exists with `on_conflict: error`, is a directory, or the renames form a cycle | choose another name or `on_conflict` value |
 | `E_REGEX` | the regex pattern is invalid, or the template names a group the pattern does not have | correct the pattern or the template |
+| `E_NO_MATCH` | no target: empty input, a directory without matching files, or a pattern that occurs in no name | check `path`, `glob` and the pattern, or pass `on_missing: skip` |
 | `E_NOT_FOUND` | the entry does not exist | check the path |
 | `E_STALE` | an input entry changed since it was read | read the entries again |
 | `E_IN_USE` | Windows: an entry is open in another process; the error lists the processes | close the entry there |

@@ -6,7 +6,7 @@
 // Responsibility:   State directory of the engine.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State directory of the engine.
@@ -113,6 +113,64 @@ impl StateDir {
         Ok(Self { root })
     }
 
+    /// Opens the state directory of an account for a process that runs with
+    /// the rights of the administrator, so that a request the process runs
+    /// uses the same state directory as the call that sent it.
+    ///
+    /// The state directory of the account must exist and belong to the
+    /// account. The areas are created with the user and the group of the
+    /// account and without following a link (Unix systems); what the process
+    /// writes below them as the administrator is given to the account by
+    /// [`StateDir::hand_over_to_account`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EngineError`] when the directory is not absolute, is not a
+    /// directory of the account or an area cannot be created.
+    pub fn open_for_account(
+        account: &crate::elevation::AccountJournal,
+    ) -> Result<Self, EngineError> {
+        #[cfg(unix)]
+        {
+            let root = account.state_dir.clone();
+            let identity = account_identity(account)?;
+            let names: Vec<&str> = StateArea::ALL.iter().map(|area| area.dir_name()).collect();
+            nurt_fs::account::ensure_state_dirs(&identity, &names)
+                .map_err(|error| EngineError::io("open the state directory", &root, &error))?;
+            Ok(Self { root })
+        }
+        #[cfg(not(unix))]
+        {
+            Self::open(account.state_dir.clone())
+        }
+    }
+
+    /// Gives what a process that runs as the administrator wrote below this
+    /// state directory to `account`, and returns how many entries were
+    /// changed. Nothing is changed on systems without user identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EngineError`] when the directory is not a directory of the
+    /// account or a system call fails.
+    pub fn hand_over_to_account(
+        &self,
+        account: &crate::elevation::AccountJournal,
+    ) -> Result<u64, EngineError> {
+        #[cfg(unix)]
+        {
+            let identity = account_identity(account)?;
+            nurt_fs::account::hand_over_state(&identity).map_err(|error| {
+                EngineError::io("hand over the state directory", &self.root, &error)
+            })
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = account;
+            Ok(0)
+        }
+    }
+
     /// Root of the state directory.
     #[must_use]
     pub fn root(&self) -> &Path {
@@ -124,6 +182,19 @@ impl StateDir {
     pub fn area(&self, area: StateArea) -> PathBuf {
         self.root.join(area.dir_name())
     }
+}
+
+#[cfg(unix)]
+fn account_identity(
+    account: &crate::elevation::AccountJournal,
+) -> Result<nurt_fs::account::AccountIdentity, EngineError> {
+    let state_dir = nurt_contracts::fs::AbsPath::new(account.state_dir.clone())
+        .map_err(|_| EngineError::relative_path("state directory", &account.state_dir))?;
+    Ok(nurt_fs::account::AccountIdentity {
+        uid: account.uid,
+        gid: account.gid,
+        state_dir,
+    })
 }
 
 fn create_private_dir(path: &Path) -> io::Result<()> {

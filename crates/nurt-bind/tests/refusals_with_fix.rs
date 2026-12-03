@@ -1,0 +1,106 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-bind/tests/refusals_with_fix.rs
+// Responsibility:   Refusals of binding that name the way forward.
+// Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
+// Author:           Danaco Official
+// Version:          0.1.5, 2026-11-30
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+// A failed unwrap, expectation or panic is how a test reports a failure.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+//! Refusals of binding that name the way forward: a missing enumeration with
+//! the safest value as `fix` and the other values as `expected`.
+
+mod bind_support;
+
+use bind_support::{catalog, linux};
+use nurt_bind::{Outcome, bind_with_correction};
+use nurt_contracts::config::Config;
+use nurt_contracts::error::{Error, ErrorCode};
+use nurt_contracts::kinds::SyntaxVariant;
+use nurt_correct::tables::load_embedded;
+
+fn corrected(text: &str) -> Result<Outcome, Error> {
+    let tables = load_embedded().unwrap();
+    bind_with_correction(
+        text,
+        SyntaxVariant::A,
+        catalog(),
+        &tables,
+        &Config::default(),
+        &linux(),
+    )
+}
+
+fn expected_values(error: &Error) -> Vec<String> {
+    error
+        .expected
+        .as_ref()
+        .and_then(serde_json::Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_missing_action_offers_the_value_that_only_reads() {
+    let error = corrected("git.stash \"/home/user/repo\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::MissingParam);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("action: list"), "{}", error.fix[0]);
+    let others = expected_values(&error);
+    assert!(others.contains(&"push".to_owned()), "{others:?}");
+    assert!(others.contains(&"drop".to_owned()), "{others:?}");
+    assert!(!others.contains(&"list".to_owned()), "{others:?}");
+}
+
+#[test]
+fn a_missing_type_offers_the_first_value_that_destroys_nothing() {
+    let error = corrected("create \"/home/user/new\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::MissingParam);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("type: file"), "{}", error.fix[0]);
+    assert!(expected_values(&error).contains(&"directory".to_owned()));
+}
+
+#[test]
+fn a_job_name_given_to_stop_offers_the_pipeline_that_reads_the_job() {
+    let error = corrected("stop \"j1\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["jobs \"j1\" |> stop"], "{error:?}");
+    assert!(!error.fix[0].contains('\n'), "a fix is one line");
+}
+
+#[test]
+fn a_text_for_an_enumeration_offers_the_bare_word() {
+    let error = corrected("write \"/home/user/a.txt\" \"x\" mode: \"overwrite\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].ends_with("mode: overwrite"),
+        "{}",
+        error.fix[0]
+    );
+}
+
+#[test]
+fn a_text_for_an_enumeration_in_a_map_offers_the_bare_word() {
+    let call =
+        "git.resolve \"/home/user/repo\" action: resolve path: \"/home/user/repo/a.rs\" hunks: ";
+    let error = corrected(&format!("{call}{{\"1\": \"ours\"}}")).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, [format!("{call}{{\"1\": ours}}")], "{error:?}");
+    assert!(corrected(&format!("{call}{{\"1\": ours, \"2\": theirs}}")).is_ok());
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

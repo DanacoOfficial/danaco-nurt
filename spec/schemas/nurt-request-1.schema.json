@@ -34,6 +34,7 @@
       "description": "Call options shared by every command; an absent option takes its value from the configuration or the built-in default.",
       "properties": {
         "preview": { "type": "boolean", "default": false, "description": "Only compute targets and effect; change nothing." },
+        "approve": { "type": "boolean", "description": "Approve a change that reaches scope.approve_targets or scope.approve_bytes; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one." },
         "base": { "type": "string", "description": "Absolute directory against which relative paths are resolved." },
         "limit": { "type": "integer", "minimum": 1, "maximum": 5000, "default": 50, "description": "Records or changes per page." },
         "fields": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Fields of the result to keep." },
@@ -42,6 +43,7 @@
         "diff": { "enum": ["none", "stat", "unified"], "default": "unified" },
         "diff_context": { "type": "integer", "minimum": 0, "default": 3 },
         "max_chars": { "type": "integer", "minimum": 0, "default": 0, "description": "Largest number of characters of a single text field; 0 means no limit." },
+        "budget_chars": { "type": "integer", "minimum": 0, "default": 0, "description": "Largest number of characters of the rendered text of the response; 0 means no limit." },
         "save_to": { "type": "string", "description": "Absolute path of a file that receives the full result instead of the response." },
         "timeout": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h|d))+$", "default": "120s", "description": "Time limit of the whole program." },
         "session": { "type": "string", "minLength": 1, "description": "Session identifier recorded in the journal." },

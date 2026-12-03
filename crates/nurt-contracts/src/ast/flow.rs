@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs of the surface tree: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs of the surface tree: conditions, loops, `steps`,
@@ -20,7 +20,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Arg, Expr, Span, Statement};
+use super::{Arg, Expr, Head, Span, Statement};
 
 /// Names of the node kinds this module adds to the surface tree.
 pub const FLOW_KINDS: [&str; 9] = [
@@ -134,6 +134,40 @@ pub struct Steps {
     /// Source range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<Span>,
+}
+
+/// Name of the command that, standing last in a `steps` block or in a script,
+/// checks all the steps before it.
+const VERIFY_COMMAND: &str = "verify";
+
+/// Whether the statement is a `verify` that stands alone: a pipeline of the
+/// one stage `verify`. At the end of a `steps` block or of a script it is not
+/// a step but the check of all the steps before it.
+#[must_use]
+pub fn is_block_verify(statement: &Statement) -> bool {
+    match statement {
+        Statement::Pipeline(pipeline) => {
+            pipeline.stages.is_empty()
+                && matches!(&pipeline.head, Head::Stage(stage) if stage.name == VERIFY_COMMAND)
+        }
+        _ => false,
+    }
+}
+
+/// Number of the leading `params` and `define` statements of a script that
+/// ends with a stand-alone `verify` and has at least one step before it; the
+/// statements from that position up to the `verify` are the steps of one
+/// block. `None` for any other program.
+#[must_use]
+pub fn verified_script_head(statements: &[Statement]) -> Option<usize> {
+    if !statements.last().is_some_and(is_block_verify) {
+        return None;
+    }
+    let head = statements
+        .iter()
+        .take_while(|statement| matches!(statement, Statement::Params(_) | Statement::Define(_)))
+        .count();
+    (statements.len() - head >= 2).then_some(head)
 }
 
 /// Declaration of a typed parameter of a function or of a script.

@@ -6,7 +6,7 @@
 // Responsibility:   Engine facade of Danaco Nurt.
 // Dependencies:     elevation, engine, error, events, frontend, language, nurt_catalog, nurt_plan
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine facade of Danaco Nurt.
@@ -23,11 +23,13 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod auto_accept;
 mod builtin;
 pub mod candidates;
 pub mod config;
 pub mod continuation;
 pub mod cursor;
+mod defaults;
 mod elevated;
 pub mod elevation;
 pub mod engine;
@@ -42,6 +44,8 @@ mod journal_setup;
 pub mod language;
 pub mod paths;
 pub mod readcache;
+mod recipe;
+mod refusal;
 pub mod registry;
 pub mod session;
 pub mod state;
@@ -58,6 +62,7 @@ pub use frontend::{Compiled, Corrected, Frontend, UnavailableFrontend};
 pub use language::LanguageFrontend;
 pub use nurt_catalog::CatalogQuery;
 pub use nurt_plan::CheckSummary;
+pub use nurt_proc::{Supervision, SupervisorCommand};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

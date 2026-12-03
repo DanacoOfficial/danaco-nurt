@@ -6,7 +6,7 @@
 // Responsibility:   Command registry of the engine.
 // Dependencies:     nurt_catalog, nurt_code, nurt_contracts, nurt_doc, nurt_exec, nurt_ext, nurt_files, nurt_git, nurt_git_ops, nurt_journal, nurt_net, nurt_proc, nurt_programs, nurt_sched, nurt_sys, nurt_syslog, nurt_verify
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command registry of the engine.
@@ -118,6 +118,7 @@ pub(crate) fn registry_with(
     nurt_files::register(&mut compiled)?;
     nurt_doc::register(&mut compiled)?;
     nurt_code::register_with(&mut compiled, components.semantic)?;
+    nurt_code::register_session_summary(&mut compiled)?;
     nurt_proc::register(&mut compiled)?;
     nurt_verify::register(&mut compiled)?;
     nurt_syslog::register(&mut compiled)?;
@@ -128,6 +129,7 @@ pub(crate) fn registry_with(
     nurt_sched::register(&mut compiled)?;
     nurt_programs::register(&mut compiled)?;
     crate::builtin::register(&mut compiled)?;
+    crate::recipe::register(&mut compiled)?;
     for stage in extra {
         registry.register_impl(Arc::clone(stage))?;
     }

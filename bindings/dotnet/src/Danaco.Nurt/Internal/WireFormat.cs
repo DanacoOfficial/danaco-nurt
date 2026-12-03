@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/Internal/WireFormat.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -87,6 +87,7 @@ internal static class WireFormat
     private static EnvelopeOptions Options(RunOptions? options, NurtClientOptions client) => new()
     {
         Preview = options?.Preview,
+        Approve = options?.Approve,
         Base = options?.Base,
         Limit = options?.Limit,
         Fields = options?.Fields,
@@ -95,6 +96,7 @@ internal static class WireFormat
         Diff = DiffName(options?.Diff),
         DiffContext = options?.DiffContext,
         MaxChars = options?.MaxChars,
+        BudgetChars = options?.BudgetChars,
         SaveTo = options?.SaveTo,
         Timeout = options?.Timeout is { } timeout ? Duration(timeout) : null,
         Session = options?.Session ?? client.Session,

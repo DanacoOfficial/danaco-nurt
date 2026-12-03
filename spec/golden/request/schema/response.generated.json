@@ -48,6 +48,17 @@
           "description": "Outcome of the program.",
           "$ref": "#/$defs/ReportStatus"
         },
+        "verdict": {
+          "description": "Verdict of the result: `OK`, `ERROR` or `DECISION`; the first word of\nthe text of the result. Set when the report is reduced for a response.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "description": "Kind of operation: the name of the changing command, or of the source\ncommand of a reading program (for example `replace`, `remove`, `run`,\n`find`).",
           "type": "string"
@@ -112,6 +123,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Correction"
+          }
+        },
+        "defaulted": {
+          "description": "Parameters of changing commands that the program did not give and\nthat took the default of the catalog, when the default decides the\neffect (`write` without `mode` creates and never replaces).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DefaultedParam"
           }
         },
         "targets": {
@@ -339,6 +357,26 @@
         }
       ]
     },
+    "Verdict": {
+      "description": "Verdict of a result: the one word that opens its text and the field\n`verdict` of its JSON.\n\nThe verdict is computed from the report alone: `error` when the answer\ncarries an error or a run did not succeed, `decision` when the result is a\nplan or a refusal that waits for an approval or a choice, and `ok` in every\nother case. The words are written the same in every language of the text.\n\n# Examples\n\n```\nuse nurt_contracts::report::Verdict;\n\nassert_eq!(Verdict::Decision.as_str(), \"DECISION\");\nassert_eq!(\"ERROR\".parse::<Verdict>(), Ok(Verdict::Error));\nassert_eq!(serde_json::to_string(&Verdict::Ok).unwrap(), \"\\\"OK\\\"\");\n```",
+      "oneOf": [
+        {
+          "description": "The program finished and nothing waits for the caller.",
+          "type": "string",
+          "const": "OK"
+        },
+        {
+          "description": "The answer carries an error, or a run did not succeed.",
+          "type": "string",
+          "const": "ERROR"
+        },
+        {
+          "description": "The result is a plan or a refusal that waits for an approval or a\nchoice.",
+          "type": "string",
+          "const": "DECISION"
+        }
+      ]
+    },
     "Correction": {
       "description": "A correction applied to the program text before it ran.",
       "type": "object",
@@ -451,6 +489,29 @@
       "required": [
         "line",
         "column"
+      ]
+    },
+    "DefaultedParam": {
+      "description": "A parameter of a changing command that took the default of the catalog.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "Command whose parameter was not given.",
+          "type": "string"
+        },
+        "param": {
+          "description": "Name of the parameter.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value the parameter took, as text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "param",
+        "value"
       ]
     },
     "Targets": {
@@ -615,6 +676,24 @@
           ],
           "format": "uint64",
           "minimum": 0
+        },
+        "lsp_edits": {
+          "description": "Edits applied from a workspace edit of a language server; set by a\ncommand that can use one (`code.rename`).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "syntax_edits": {
+          "description": "Edits found by syntax analysis; set by a command that can use it\n(`code.rename`).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         }
       }
     },
@@ -750,6 +829,15 @@
         },
         "rows_changed": {
           "description": "Rows inserted, updated or deleted by SQL statements.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "operations": {
+          "description": "Journal operations of the session that changed the file; present\nonly in the result of `session.changes`.",
           "type": [
             "integer",
             "null"
@@ -1845,6 +1933,16 @@
           "const": "git_trash_entry"
         },
         {
+          "description": "Verdict of a project check (`project.check`).",
+          "type": "string",
+          "const": "check_run"
+        },
+        {
+          "description": "One step of a project check (`project.check`).",
+          "type": "string",
+          "const": "check_step"
+        },
+        {
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`).",
           "type": "string",
           "const": "map"
@@ -2929,6 +3027,11 @@
           "description": "A program ran a script given in its arguments, for example `bash -c`\nor `python -c`; the effects of the script are not classified.",
           "type": "string",
           "const": "opaque_script"
+        },
+        {
+          "description": "The free space of the volume of a target falls below the threshold\n`space.warn_below` after the write; `path` names the first target on\nthe volume and `detail` the numbers.",
+          "type": "string",
+          "const": "low_space"
         }
       ]
     },
@@ -3439,6 +3542,16 @@
           "description": "A resource limit was reached.",
           "type": "string",
           "const": "E_LIMIT"
+        },
+        {
+          "description": "A permanent removal needs the confirmation of its preview: the call\ncarried no `confirm`, or the token does not match the targets any more\nbecause the set of entries changed; nothing was removed. `fix` holds\nthe call with the current token.",
+          "type": "string",
+          "const": "E_CONFIRM"
+        },
+        {
+          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`).",
+          "type": "string",
+          "const": "E_APPROVAL_REQUIRED"
         },
         {
           "description": "A stage failed; `partial_read` in `details` may carry what was read.",

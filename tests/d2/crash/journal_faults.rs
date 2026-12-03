@@ -6,7 +6,7 @@
 // Responsibility:   Fault injection into the journal transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fault injection into the journal transaction protocol.
@@ -27,8 +27,8 @@ use nurt_crashfs::oracle::OpOutcome;
 use nurt_crashfs::points::Phase;
 
 use crate::journal::{
-    Case, METADATA_ROOM, NEW, Performed, check, initial_bytes, journal, journal_dir, perform,
-    setup, state_dir,
+    Case, METADATA_ROOM, NEW, Performed, check, check_previous_content_kept, initial_bytes,
+    journal, journal_builder, journal_dir, perform, setup, state_dir,
 };
 
 const FAULT_SEED: u64 = 0x6661_756C_7473;
@@ -249,6 +249,116 @@ fn full_volume_keeps_room_for_the_new_content_and_reports_the_lost_copy() {
     if let Some(failure) = verdict(case, case.name(), &run) {
         panic!("{failure}");
     }
+}
+
+/// Run of `case` whose journal accepts content into the result only up to
+/// `inline_max` bytes and into memory only up to `memory_max` bytes.
+fn run_with_limits(case: Case, spec: VolumeSpec, plan: InjectPlan, limits: (u64, u64)) -> FaultRun {
+    let model = prepared(spec);
+    let fs = Arc::new(InjectFs::new(model.clone(), plan));
+    let writer = Arc::clone(&fs) as Arc<dyn FsWrite>;
+    let journal = journal_builder(writer, &model, case.strategy())
+        .rescue_limits(limits.0, limits.1, limits.1)
+        .build()
+        .unwrap();
+    let performed = perform(&journal, case);
+    FaultRun { fs, performed }
+}
+
+fn journal_area_full() -> InjectPlan {
+    InjectPlan {
+        rules: vec![InjectRule {
+            call: None,
+            below: Some(journal_dir().as_path().to_path_buf()),
+            occurrence: None,
+            fault: Fault::Error {
+                kind: FsErrorKind::NoSpace,
+            },
+        }],
+        ..InjectPlan::default()
+    }
+}
+
+#[test]
+fn full_journal_area_keeps_the_previous_content_elsewhere_and_alerts_when_it_cannot_be_named() {
+    for case in Case::ALL {
+        let run = run(case, journal_area_full());
+        assert!(
+            matches!(run.performed.outcome, OpOutcome::Committed { .. }),
+            "{}: {:?}",
+            case.name(),
+            run.performed
+        );
+        // The previous content of every target is still on the volume, kept
+        // by the cascade of preservation paths, although the journal is full.
+        if let Err(violation) = check_previous_content_kept(case, run.fs.inner()) {
+            panic!("{}: {violation}", case.name());
+        }
+        // A marker that remains carries a complete alert.
+        assert!(
+            run.performed
+                .alerts
+                .iter()
+                .all(|alert| alert.starts_with("The operation changed ")
+                    && (alert.contains("`undo` cannot bring it back")
+                        || alert.contains("without any possibility of undo"))),
+            "{}: {:?}",
+            case.name(),
+            run.performed.alerts
+        );
+    }
+}
+
+#[test]
+fn a_volume_without_room_anywhere_commits_with_a_complete_alert_naming_every_path() {
+    let case = Case::OverwriteByCopy;
+    let spec = case.volume();
+    let inodes = spec.capacity_inodes;
+    let spec = spec.with_capacity(initial_bytes() + NEW.len() as u64 + METADATA_ROOM, inodes);
+    // Neither the result nor memory accept content: only files could, and the
+    // volume has no room for one.
+    let run = run_with_limits(case, spec, InjectPlan::default(), (0, 0));
+    assert_eq!(
+        run.performed.outcome,
+        OpOutcome::Committed { irreversible: true },
+        "{:?}",
+        run.performed
+    );
+    let [alert] = run.performed.alerts.as_slice() else {
+        panic!("{:?}", run.performed.alerts);
+    };
+    for part in [
+        "without any possibility of undo",
+        "another place on the volume (",
+        "the state directory (",
+        "the result (the content is too large)",
+        "memory (the content is too large)",
+    ] {
+        assert!(alert.contains(part), "{part} missing in {alert}");
+    }
+    if let Some(failure) = verdict(case, case.name(), &run) {
+        panic!("{failure}");
+    }
+}
+
+#[test]
+fn small_content_of_a_full_volume_travels_in_the_result() {
+    let case = Case::OverwriteByCopy;
+    let spec = case.volume();
+    let inodes = spec.capacity_inodes;
+    let spec = spec.with_capacity(initial_bytes() + NEW.len() as u64 + METADATA_ROOM, inodes);
+    let run = run_on(case, spec, InjectPlan::default());
+    assert_eq!(
+        run.performed.outcome,
+        OpOutcome::Committed { irreversible: true },
+        "{:?}",
+        run.performed
+    );
+    let [alert] = run.performed.alerts.as_slice() else {
+        panic!("{:?}", run.performed.alerts);
+    };
+    assert!(alert.contains("`undo` cannot bring it back"), "{alert}");
+    assert!(alert.contains("notable effect"), "{alert}");
 }
 
 #[test]

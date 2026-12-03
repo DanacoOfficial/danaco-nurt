@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation interface, record streams and execution context.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation interface, record streams and execution context.
@@ -1150,6 +1150,14 @@ pub struct EffectPlan {
     pub preview: Vec<Record>,
     /// The operation has more than one target and is undone as a whole.
     pub bulk: bool,
+    /// Paths that the effect can write besides its `changes`, when the stage
+    /// states that nothing else is at stake: the rule of the zones of risk
+    /// then judges the effect by these paths and by `changes` only, and not
+    /// by the effect and the reversibility that the catalog gives the command
+    /// (a fetch writes in one repository and changes nothing remote; a stop of
+    /// a job of the own session reaches no file). `None` leaves the judgement
+    /// to the catalog.
+    pub reach: Option<Vec<String>>,
     state: Option<Box<dyn Any + Send>>,
 }
 
@@ -1163,8 +1171,21 @@ impl EffectPlan {
             irreversible: Vec::new(),
             preview: Vec::new(),
             bulk: false,
+            reach: None,
             state: None,
         }
+    }
+
+    /// States that the effect reaches only `paths` (and its `changes`), so
+    /// that the zones of risk judge it by them; see [`EffectPlan::reach`].
+    #[must_use]
+    pub fn confined_to<I, S>(mut self, paths: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.reach = Some(paths.into_iter().map(Into::into).collect());
+        self
     }
 
     /// Attaches private state of the implementation, read back in
@@ -1210,6 +1231,7 @@ impl fmt::Debug for EffectPlan {
             .field("irreversible", &self.irreversible)
             .field("preview", &self.preview)
             .field("bulk", &self.bulk)
+            .field("reach", &self.reach)
             .field("state", &self.state.is_some())
             .finish()
     }
@@ -1586,6 +1608,10 @@ pub struct JobFinished {
     pub output_file: Option<String>,
     /// Number of detected file changes.
     pub changes: u64,
+    /// One line with the verdict: state, exit code, the recognised tool and
+    /// its numbers of errors and warnings.
+    #[serde(default)]
+    pub summary: Option<String>,
 }
 
 /// Diagnostic message.
