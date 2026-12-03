@@ -5063,6 +5063,7 @@ dependencies = [
  "nurt-contracts",
  "nurt-core",
  "nurt-testkit",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.11.1",

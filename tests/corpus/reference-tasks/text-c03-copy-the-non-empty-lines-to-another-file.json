@@ -1,0 +1,13 @@
+{
+  "id": "text-c03-copy-the-non-empty-lines-to-another-file",
+  "category": "text",
+  "description": "Copy the non-empty lines to another file. Write the non-empty lines of a file to a new file.",
+  "expected": "/home/user/app/out.txt",
+  "bash": [
+    "grep -v '^$' /home/user/app/in.txt > /home/user/app/out.txt"
+  ],
+  "nurt": [
+    "lines \"/home/user/app/in.txt\" |> filter text != \"\" |> write \"/home/user/app/out.txt\" mode: create"
+  ],
+  "source": "docs/cookbook/edit-many-files.md: Copy the non-empty lines to another file"
+}
