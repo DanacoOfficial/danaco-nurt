@@ -63,11 +63,43 @@ The jobs of the shell have the same words in the session, and in a script they b
 
 `echo "x" > F` becomes `write "F" "x\n" mode: overwrite` and `>>` becomes `mode: append`. A here-document written to a file becomes `write` with a raw text.
 
-`$NAME` becomes `@NAME` when the program has a matching `let`. Inside a text the substitution is not translated: write `@name.path` as an argument instead.
+`$NAME` becomes `@NAME` when the program has a matching `let`.
 
 ```nurt
 let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
+```
+
+### Assignments, text and arithmetic
+
+`NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
+
+`export NAME=value` and `unset NAME` with no program after them are `session env: {"NAME": "value"}` and `session env: {"NAME": null}`: the session keeps the variable, and every later `run` of the session gets it. Before a program the variable stays in that run (`env:`), as with `FOO=1 program`. `export NAME` without a value has no translation. Persistent variables of the account or of the machine are not changed by `session`; on Windows they are written with `write "registry:/HKCU/Environment/NAME"`.
+
+`$(( … ))` is an expression: `+ - * % **`, the comparisons, `&& || !`, `<< >> & | ^ ~` and `a ? b : c` are translated, and the integer division `/` is `quotient(a, b)` because `/` of Nurt gives a number. `i=$((i + 1))` is `let i = evaluate @i + 1`. Octal and hexadecimal literals, assignments inside the expression and `$1` are not translated.
+
+The parameter expansions are translated to the functions of the expression language:
+
+| Bash | Nurt |
+|---|---|
+| `${v#p}`, `${v##p}` | `strip_prefix(@v, "p")`, `strip_prefix(@v, glob("p"), true)` |
+| `${v%p}`, `${v%%p}` | `strip_suffix(@v, "p")`, `strip_suffix(@v, glob("p"), true)` |
+| `${v/a/b}`, `${v//a/b}` | `replace_first(@v, "a", "b")`, `replace_text(@v, "a", "b")` |
+| `${v:0:5}`, `${v: -3}` | `substring(@v, 0, 5)`, `substring(@v, -3)` |
+| `${#v}` | `len(@v)` |
+| `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
+| `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
+
+The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` has no translation.
+
+`${v:=x}` assigns while it reads and has no translation; write `let v = evaluate default(@v, "x")`. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
+
+```nurt example
+let base = "/home/user/app"
+let dir = "{@base}/build"
+let i = 0
+let i = @i + 1
+let name = evaluate strip_suffix("report.txt", ".txt")
 ```
 
 ## Pipes, lists and sequences
@@ -137,6 +169,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 ## Loops
 
 `for x in PATTERN; do … done` becomes `each (find … ) as x { … }`: the variable is a record and `$x` becomes `@x.path`. `for x in $(CMD)` is `each (CMD) as x` when `CMD` reads records. `for x in a b c` is `each ["a", "b", "c"] as x`. `for x in "$@"` is `each @args as x` with the script parameter `args`. `while [ … ]; do … done` becomes `while … { … }`, and `until [ … ]; do …; sleep N; done` becomes `repeat until: … every: Ns { … }` (the body runs once before the first test, which the translation reports as an assumption). `break` and `continue` stay as they are.
+
+A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
 
 Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 

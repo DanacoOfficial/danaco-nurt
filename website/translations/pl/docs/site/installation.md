@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Documents Installation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-12-03 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Instalacja {#installation}
 
@@ -114,6 +114,21 @@ Wydanie podpisuje `nurt.exe` i pliki instalatora podpisem Authenticode. Certyfik
 ### Uprawnienia administratora {#administrator-rights}
 
 `nurt.exe` nie żąda podniesienia uprawnień. Jego manifest deklaruje poziom wykonania `asInvoker`, więc program działa z uprawnieniami terminala, który go uruchamia. Operacje wymagające uprawnień administratora, takie jak `nurt service install`, zmiany w części komputerowej rejestru i zapisy do katalogów systemowych, działają w terminalu uruchomionym jako administrator. Manifest deklaruje także obsługę długich ścieżek i UTF-8 jako stronę kodową procesu.
+
+## Nazwy interpreterów w pakietach {#interpreter-names-in-the-packages}
+
+Plik wykonywalny `nurt` działa jako `sh`, `bash`, `pwsh` (`powershell`), `node`, `npm` i `npx`, a w systemie Windows także jako `cmd`, gdy jest uruchomiony pod tą nazwą. Pakiety rejestrują nazwy w sposób, który nigdy nie zastępuje prawdziwego programu, więc nie ma konfliktu z pakietami `bash`, `nodejs` i `powershell`, a po ich usunięciu nazwy wskazują na Nurt.
+
+| Pakiet | Gdzie są nazwy | Jak są rejestrowane |
+|---|---|---|
+| `.deb` | dowiązania do `/usr/bin/nurt` w `/usr/lib/nurt/compat/bin` | `postinst` uruchamia `/usr/lib/nurt/nurt-compat register`: nazwa zarządzana przez system przez `update-alternatives` staje się alternatywą o priorytecie 10, nazwa nieobecna staje się dowiązaniem w `/usr/bin`, prawdziwy program pozostaje bez zmian. `prerm` usuwa to, co zarejestrowano. |
+| `.rpm` | ten sam katalog | `%post` i `%preun` uruchamiają ten sam skrypt, z `alternatives`. |
+| Homebrew | `$(brew --prefix)/opt/nurt/libexec/compat` | formuła instaluje dowiązania; uwagi wskazują katalog do dopisania na końcu `PATH`. Usunięcie formuły usuwa je. |
+| Scoop, Chocolatey | folder `compat` obok `nurt.exe` | `nurt-compat.ps1 register` tworzy `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe` jako dowiązania twarde (kopie, gdy wolumin nie obsługuje dowiązań) i dopisuje folder na koniec `PATH` (Chocolatey: maszyny; Scoop: użytkownika). Usunięcie pakietu uruchamia `nurt-compat.ps1 unregister`. |
+| `install.ps1` | ten sam folder | ten sam skrypt; `NURT_NO_COMPAT=1` go pomija. |
+| winget | brak | pakiet przenośny instaluje tylko `nurt.exe`; aby utworzyć nazwy, uruchom `nurt-compat.ps1 register` z folderu instalacji. |
+
+W systemie Windows folder jest na końcu `PATH`, więc `cmd.exe` systemu i zainstalowany `node.exe` mają pierwszeństwo; nazwy trafiają na Nurt tam, gdzie nie ma takiego programu. W Linuksie priorytet alternatywy wynosi 10, poniżej priorytetów pakietów dystrybucji. Nazwy kreatora instalacji (na początku `PATH`, z `ComSpec`) są osobną, silniejszą rejestracją. `/bin/sh` dystrybucji to `dash` lub `bash`, których żaden pakiet Nurt nie zastępuje.
 
 ## Zawartość archiwów {#contents-of-the-archives}
 

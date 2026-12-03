@@ -63,11 +63,43 @@ Zadania powłoki mają w sesji te same słowa, a w skrypcie stają się poleceni
 
 `echo "x" > F` staje się `write "F" "x\n" mode: overwrite`, a `>>` staje się `mode: append`. Dokument here zapisany do pliku staje się `write` z tekstem surowym.
 
-`$NAME` staje się `@NAME`, gdy program ma pasujące `let`. Wewnątrz tekstu podstawienie nie jest tłumaczone: zamiast tego należy zapisać `@name.path` jako argument.
+`$NAME` staje się `@NAME`, gdy program ma pasujące `let`.
 
 ```nurt
 let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
+```
+
+### Przypisania, tekst i arytmetyka {#assignments-text-and-arithmetic}
+
+`NAME=value` w osobnym wierszu staje się `let name = evaluate "value"`; nazwą jest zmienna zapisana małymi literami. Wartość złożona z samych cyfr jest liczbą (`i=0` staje się `let i = evaluate 0`), każda inna wartość jest tekstem. Inna zmienna wewnątrz wartości lub słowa jest miejscem na swoją wartość, zapisanym jako `"{@name}"`: `DIR="$BASE/app"` staje się `let dir = evaluate "{@base}/app"`. Wartość jest jednym kawałkiem tekstu, więc nie ma dzielenia na słowa ani rozwijania wzorców, tak jak w słowie powłoki z cudzysłowami. Zmienna, której nie definiuje żadne wcześniejsze `let` ani przypisanie, zachowuje swój błąd. `FOO=1 program` w jednym wierszu jest parametrem `env:` polecenia `run`.
+
+`export NAME=value` i `unset NAME` bez programu po sobie to `session env: {"NAME": "value"}` i `session env: {"NAME": null}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. Przed programem zmienna zostaje w tym uruchomieniu (`env:`), tak jak przy `FOO=1 program`. `export NAME` bez wartości nie ma tłumaczenia. Trwałych zmiennych konta ani maszyny polecenie `session` nie zmienia; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/NAME"`.
+
+`$(( … ))` jest wyrażeniem: tłumaczone są `+ - * % **`, porównania, `&& || !`, `<< >> & | ^ ~` oraz `a ? b : c`, a dzielenie całkowite `/` staje się `quotient(a, b)`, ponieważ `/` w Nurt daje liczbę. `i=$((i + 1))` staje się `let i = evaluate @i + 1`. Literały ósemkowe i szesnastkowe, przypisania wewnątrz wyrażenia oraz `$1` nie są tłumaczone.
+
+Rozwinięcia parametrów są tłumaczone na funkcje języka wyrażeń:
+
+| Bash | Nurt |
+|---|---|
+| `${v#p}`, `${v##p}` | `strip_prefix(@v, "p")`, `strip_prefix(@v, glob("p"), true)` |
+| `${v%p}`, `${v%%p}` | `strip_suffix(@v, "p")`, `strip_suffix(@v, glob("p"), true)` |
+| `${v/a/b}`, `${v//a/b}` | `replace_first(@v, "a", "b")`, `replace_text(@v, "a", "b")` |
+| `${v:0:5}`, `${v: -3}` | `substring(@v, 0, 5)`, `substring(@v, -3)` |
+| `${#v}` | `len(@v)` |
+| `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
+| `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
+
+Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` nie ma tłumaczenia.
+
+`${v:=x}` przypisuje podczas odczytu i nie ma tłumaczenia; należy zapisać `let v = evaluate default(@v, "x")`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
+
+```nurt example
+let base = "/home/user/app"
+let dir = "{@base}/build"
+let i = 0
+let i = @i + 1
+let name = evaluate strip_suffix("report.txt", ".txt")
 ```
 
 ## Potoki, listy i sekwencje {#pipes-lists-and-sequences}
@@ -137,6 +169,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 ## Pętle {#loops}
 
 `for x in PATTERN; do … done` staje się `each (find … ) as x { … }`: zmienna jest rekordem, a `$x` staje się `@x.path`. `for x in $(CMD)` to `each (CMD) as x`, gdy `CMD` odczytuje rekordy. `for x in a b c` to `each ["a", "b", "c"] as x`. `for x in "$@"` to `each @args as x` z parametrem skryptu `args`. `while [ … ]; do … done` staje się `while … { … }`, a `until [ … ]; do …; sleep N; done` staje się `repeat until: … every: Ns { … }` (treść wykonuje się raz przed pierwszym testem, co tłumaczenie zgłasza jako założenie). `break` i `continue` pozostają bez zmian.
+
+Rozwijanie nawiasów klamrowych odbywa się tak jak w powłoce, przed uruchomieniem programu: `rm -f /srv/{a,b}.tmp` to `remove "/srv/a.tmp" "/srv/b.tmp"`, a `{1..3}`, `{01..10}`, `{1..10..2}` i `{a..e}` dają swoje elementy. Kilka grup daje wszystkie kombinacje, od lewej, jak w bash. Grupa w cudzysłowie, grupa bez przecinka i `..` (`{}`, `{a}`) oraz słowo o więcej niż 1000 rozwiniętych elementów nie są rozwijane. W `for` pętla `for i in {1..10}` to `each 1..10 as i { … }`, a każda inna lista jest listą swoich słów.
 
 Nie są tłumaczone: arytmetyczne `for ((…))`, `select`, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
 
