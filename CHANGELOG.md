@@ -50,6 +50,10 @@ their own version numbers, described in the specification.
   not of its last step, and the programs that only read the project are no
   longer watched for changes, which scanned the whole project directory around
   every run.
+- A program with a `select` stage shows every field it names in the text view; `processes |> select pid, name, cpu` no longer drops `cpu`, and the process table lists `cpu` by default. A named field that an earlier record had and a later one lacks is `null` instead of an error.
+- A field whose name has a hyphen is written `headers."content-type"` (grammar `postfix`); an error of a subtraction of fields proposes it in `fix`. `a-b` stays a subtraction.
+- `help` has topics for the constructs `when`, `each`, `repeat`, `while`, `steps`, `define` and `params`.
+- `ls -l` and `ls -la` translate to a listing that selects `mode`, `owner`, `group`, `size`, `modified` and `name`; `list` adds `owner` and `group` when a later stage names them.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with

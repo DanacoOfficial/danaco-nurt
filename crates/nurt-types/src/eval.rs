@@ -131,7 +131,9 @@ impl Scope<'_> {
             BoundExpr::Field { name, of } => self.field(name, of.as_deref()),
             BoundExpr::Call { function, args } => self.call(function, args),
             BoundExpr::Un { op, x } => self.unary(*op, x),
-            BoundExpr::Bin { op, l, r } => self.binary(*op, l, r),
+            BoundExpr::Bin { op, l, r } => self
+                .binary(*op, l, r)
+                .map_err(|error| with_quoted_field_fix(error, *op, l, r)),
             BoundExpr::Spread { .. } => Err(Error::new(
                 ErrorCode::Type,
                 "a spread `...` is allowed only in a list or in the arguments of a call",
@@ -326,6 +328,47 @@ pub(crate) const fn is_comparison(op: BinOp) -> bool {
         op,
         BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
     )
+}
+
+/// Segments of an expression that only reads a field (`a.b`).
+fn field_segments(expr: &BoundExpr) -> Option<Vec<&str>> {
+    match expr {
+        BoundExpr::Field { name, of: None } => Some(vec![name.as_str()]),
+        BoundExpr::Field {
+            name,
+            of: Some(inner),
+        } => {
+            let mut segments = field_segments(inner)?;
+            segments.push(name.as_str());
+            Some(segments)
+        }
+        _ => None,
+    }
+}
+
+/// Adds to the error of a subtraction of two fields, which may be the field
+/// with a hyphen in its name (`headers.content-type`), the program that
+/// reads the field written as a quoted name (`headers."content-type"`).
+fn with_quoted_field_fix(error: Error, op: BinOp, left: &BoundExpr, right: &BoundExpr) -> Error {
+    if op != BinOp::Sub || !error.fix.is_empty() {
+        return error;
+    }
+    let (Some(mut segments), Some(tail)) = (field_segments(left), field_segments(right)) else {
+        return error;
+    };
+    let [name] = tail.as_slice() else {
+        return error;
+    };
+    let Some(last) = segments.pop() else {
+        return error;
+    };
+    let joined = format!("{last}-{name}");
+    let mut written = segments.join(".");
+    if !written.is_empty() {
+        written.push('.');
+    }
+    let quoted = format!("{written}{:?}", joined);
+    error.with_fix(quoted)
 }
 
 pub(crate) const fn is_text_literal(expr: &BoundExpr) -> bool {

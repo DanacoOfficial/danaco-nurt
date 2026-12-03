@@ -1122,6 +1122,41 @@ fn select_reads_inside_a_field_and_names_the_column_by_its_last_segment() {
 }
 
 #[test]
+fn select_keeps_a_named_field_as_null_when_a_record_lacks_it() {
+    let with_value = Record::new(RecordKind::Process)
+        .with("pid", Value::Int(1))
+        .with("cpu", Value::Number(2.5));
+    let without_value = Record::new(RecordKind::Process).with("pid", Value::Int(2));
+    let args = args("select", &[("fields", fields(&["pid", "cpu"]))]);
+    let selected = records_of(&Select, &args, vec![with_value, without_value]);
+    assert_eq!(selected[0].get("cpu"), Some(&Value::Number(2.5)));
+    assert_eq!(selected[1].get("cpu"), Some(&Value::Null));
+    assert_eq!(
+        selected[1].field_names().collect::<Vec<_>>(),
+        ["pid", "cpu"]
+    );
+}
+
+#[test]
+fn a_subtraction_of_fields_proposes_the_quoted_field_name() {
+    let hyphenated = BoundExpr::Bin {
+        op: BinOp::Sub,
+        l: Box::new(BoundExpr::Field {
+            name: "content".to_owned(),
+            of: Some(Box::new(field("headers"))),
+        }),
+        r: Box::new(field("type")),
+    };
+    let args = args("select", &[("fields", expr(hyphenated))]);
+    let error = error_of(&Select, &args, files());
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.fix.first().map(String::as_str),
+        Some("select headers.\"content-type\"")
+    );
+}
+
+#[test]
 fn parse_numbers_the_lines_of_content_with_crlf_and_multibyte_text() {
     let args = args(
         "parse",

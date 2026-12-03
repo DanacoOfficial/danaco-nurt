@@ -531,7 +531,7 @@ template = "list $1"
 output = "name_entry"
 glob = { rule = "B13", stages = "" }
 option = [
-  { flags = ["-l"] },
+  { flags = ["-l"], stages = "|> select [mode, owner, group, size, modified, name]" },
   { flags = ["-h", "--human-readable"] },
   { flags = ["-1"] },
   { flags = ["-a", "--all", "-A", "--almost-all"], id = "a", args = "hidden: true", default = true, absent = "hidden: false" },
