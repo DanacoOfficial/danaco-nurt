@@ -18,10 +18,22 @@ use crate::base::{Entry, Module};
 use crate::collections::{
     CollectionModule, ComparerModule, DelegateModule, HashtableModule, NodeModule, PairModule,
 };
+use crate::crypto::{
+    AesModule, CertificateModule, DeriveModule, GcmModule, HashBaseModule, HashKind, HashModule,
+    HashNameModule, HmacModule, RandomModule as CryptoRandomModule, TransformModule,
+};
 use crate::culture::{CultureModule, DateFormatModule, NumberFormatModule, TextInfoModule};
 use crate::datetime::{DateTimeModule, DateTimeOffsetModule, TimeSpanModule};
+use crate::diag::{
+    InputWriterModule, InterlockedModule, ProcessModule, StartInfoModule, StopwatchModule,
+    TaskModule, ThreadModule,
+};
 use crate::enums::{self as e, EnumBaseModule, EnumModule};
 use crate::files::{DirectoryModule, DriveModule, FileModule, InfoModule};
+use crate::http::{
+    AuthenticationModule, ClientModule, ContentModule, HandlerModule, HeadersModule, MethodModule,
+    RequestMessageModule, ResponseMessageModule, WebClientModule,
+};
 use crate::ident::{GuidModule, SemVerModule, UriBuilderModule, UriModule, VersionModule};
 use crate::io::{
     BinaryReaderModule, BinaryWriterModule, ConsoleReaderModule, ReaderModule, StreamModule,
@@ -30,6 +42,10 @@ use crate::io::{
 use crate::linq::EnumerableModule;
 use crate::mathconv::{BitConverterModule, ConvertModule, MathModule, RandomModule};
 use crate::misc::{DefaultModule, EnumerableInterface, ObjectModule};
+use crate::net::{
+    DnsModule, HostEntryModule, IpModule, NetworkStreamModule, PingModule, ReplyModule,
+    ServicePointModule, TcpModule, UtilityModule,
+};
 use crate::number::{BigModule, BoolModule, CharModule, NumKind, NumModule};
 use crate::path::PathModule;
 use crate::psmisc::{
@@ -40,6 +56,7 @@ use crate::regex::{CollectionModule as RegexCollection, GroupModule, MatchModule
 use crate::string::StringModule;
 use crate::sys::{ConsoleModule, EnvironmentModule, GcModule, OperatingSystemModule};
 use crate::text::{EncodingModule, StringBuilderModule, Utf8EncodingModule};
+use crate::xml::XmlModule;
 
 const fn row(
     name: &'static str,
@@ -107,6 +124,30 @@ const DICT: &[&str] = &[
     "System.Collections.IDictionary",
 ];
 const STREAM: &[&str] = &["System.IDisposable"];
+const HASH_BASE: &str = "System.Security.Cryptography.HashAlgorithm";
+const XML_BASE: &str = "System.Xml.XmlNode";
+const TRANSFORM: &[&str] = &[
+    "System.Security.Cryptography.ICryptoTransform",
+    "System.IDisposable",
+];
+
+const fn hash_row(name: &'static str, module: &'static dyn Module) -> Entry {
+    row(name, TypeKind::Class, HASH_BASE, STREAM, module)
+}
+
+const fn xml_row(name: &'static str) -> Entry {
+    row(name, TypeKind::Class, XML_BASE, &[], &XmlModule)
+}
+
+const fn http_row(name: &'static str, module: &'static dyn Module) -> Entry {
+    row(
+        name,
+        TypeKind::Class,
+        "System.Net.Http.HttpContent",
+        STREAM,
+        module,
+    )
+}
 
 /// Every emulated type.
 pub(crate) static TABLE: &[Entry] = &[
@@ -584,6 +625,252 @@ pub(crate) static TABLE: &[Entry] = &[
         &EnumModule {
             values: e::WILDCARD_OPTIONS,
             flags: true,
+        },
+    ),
+    class(
+        "System.Security.Cryptography.HashAlgorithm",
+        &HashBaseModule,
+    ),
+    hash_row(
+        "System.Security.Cryptography.MD5",
+        &HashModule(HashKind::Md5),
+    ),
+    hash_row(
+        "System.Security.Cryptography.MD5CryptoServiceProvider",
+        &HashModule(HashKind::Md5),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA1",
+        &HashModule(HashKind::Sha1),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA1Managed",
+        &HashModule(HashKind::Sha1),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA1CryptoServiceProvider",
+        &HashModule(HashKind::Sha1),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA256",
+        &HashModule(HashKind::Sha256),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA256Managed",
+        &HashModule(HashKind::Sha256),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA256CryptoServiceProvider",
+        &HashModule(HashKind::Sha256),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA384",
+        &HashModule(HashKind::Sha384),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA384Managed",
+        &HashModule(HashKind::Sha384),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA384CryptoServiceProvider",
+        &HashModule(HashKind::Sha384),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA512",
+        &HashModule(HashKind::Sha512),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA512Managed",
+        &HashModule(HashKind::Sha512),
+    ),
+    hash_row(
+        "System.Security.Cryptography.SHA512CryptoServiceProvider",
+        &HashModule(HashKind::Sha512),
+    ),
+    hash_row(
+        "System.Security.Cryptography.HMACMD5",
+        &HmacModule(HashKind::Md5),
+    ),
+    hash_row(
+        "System.Security.Cryptography.HMACSHA1",
+        &HmacModule(HashKind::Sha1),
+    ),
+    hash_row(
+        "System.Security.Cryptography.HMACSHA256",
+        &HmacModule(HashKind::Sha256),
+    ),
+    hash_row(
+        "System.Security.Cryptography.HMACSHA384",
+        &HmacModule(HashKind::Sha384),
+    ),
+    hash_row(
+        "System.Security.Cryptography.HMACSHA512",
+        &HmacModule(HashKind::Sha512),
+    ),
+    class(
+        "System.Security.Cryptography.HashAlgorithmName",
+        &HashNameModule,
+    ),
+    class_with(
+        "System.Security.Cryptography.RandomNumberGenerator",
+        STREAM,
+        &CryptoRandomModule,
+    ),
+    row(
+        "System.Security.Cryptography.RNGCryptoServiceProvider",
+        TypeKind::Class,
+        "System.Security.Cryptography.RandomNumberGenerator",
+        STREAM,
+        &CryptoRandomModule,
+    ),
+    class_with(
+        "System.Security.Cryptography.Rfc2898DeriveBytes",
+        STREAM,
+        &DeriveModule,
+    ),
+    class_with("System.Security.Cryptography.Aes", STREAM, &AesModule),
+    row(
+        "System.Security.Cryptography.AesManaged",
+        TypeKind::Class,
+        "System.Security.Cryptography.Aes",
+        STREAM,
+        &AesModule,
+    ),
+    row(
+        "System.Security.Cryptography.AesCryptoServiceProvider",
+        TypeKind::Class,
+        "System.Security.Cryptography.Aes",
+        STREAM,
+        &AesModule,
+    ),
+    class_with("System.Security.Cryptography.AesGcm", STREAM, &GcmModule),
+    interface(
+        "System.Security.Cryptography.ICryptoTransform",
+        &DefaultModule,
+    ),
+    class_with(
+        "System.Security.Cryptography.CryptoTransform",
+        TRANSFORM,
+        &TransformModule,
+    ),
+    class_with(
+        "System.Security.Cryptography.X509Certificates.X509Certificate2",
+        STREAM,
+        &CertificateModule,
+    ),
+    enumeration(
+        "System.Security.Cryptography.CipherMode",
+        &EnumModule {
+            values: e::CIPHER_MODE,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.Security.Cryptography.PaddingMode",
+        &EnumModule {
+            values: e::PADDING_MODE,
+            flags: false,
+        },
+    ),
+    class(XML_BASE, &XmlModule),
+    xml_row("System.Xml.XmlDocument"),
+    xml_row("System.Xml.XmlElement"),
+    xml_row("System.Xml.XmlAttribute"),
+    xml_row("System.Xml.XmlText"),
+    xml_row("System.Xml.XmlCDataSection"),
+    xml_row("System.Xml.XmlComment"),
+    xml_row("System.Xml.XmlDeclaration"),
+    xml_row("System.Xml.XmlProcessingInstruction"),
+    class_with("System.Xml.XmlNodeList", LIST, &XmlModule),
+    class_with("System.Xml.XmlAttributeCollection", LIST, &XmlModule),
+    enumeration(
+        "System.Xml.XmlNodeType",
+        &EnumModule {
+            values: e::NODE_TYPE,
+            flags: false,
+        },
+    ),
+    class("System.Net.IPAddress", &IpModule),
+    class("System.Net.IPHostEntry", &HostEntryModule),
+    class("System.Net.Dns", &DnsModule),
+    class("System.Net.WebUtility", &UtilityModule { upper: true }),
+    class("System.Web.HttpUtility", &UtilityModule { upper: false }),
+    class("System.Net.ServicePointManager", &ServicePointModule),
+    class_with("System.Net.WebClient", STREAM, &WebClientModule),
+    class("System.Net.WebHeaderCollection", &HeadersModule),
+    class_with("System.Net.Sockets.TcpClient", STREAM, &TcpModule),
+    row(
+        "System.Net.Sockets.NetworkStream",
+        TypeKind::Class,
+        "System.IO.Stream",
+        STREAM,
+        &NetworkStreamModule,
+    ),
+    class_with("System.Net.NetworkInformation.Ping", STREAM, &PingModule),
+    class("System.Net.NetworkInformation.PingReply", &ReplyModule),
+    class_with("System.Net.Http.HttpClient", STREAM, &ClientModule),
+    class_with("System.Net.Http.HttpClientHandler", STREAM, &HandlerModule),
+    class_with(
+        "System.Net.Http.HttpRequestMessage",
+        STREAM,
+        &RequestMessageModule,
+    ),
+    class_with(
+        "System.Net.Http.HttpResponseMessage",
+        STREAM,
+        &ResponseMessageModule,
+    ),
+    class_with("System.Net.Http.HttpContent", STREAM, &ContentModule),
+    http_row("System.Net.Http.StringContent", &ContentModule),
+    http_row("System.Net.Http.ByteArrayContent", &ContentModule),
+    http_row("System.Net.Http.FormUrlEncodedContent", &ContentModule),
+    class("System.Net.Http.HttpMethod", &MethodModule),
+    class("System.Net.Http.Headers.HttpHeaders", &HeadersModule),
+    class(
+        "System.Net.Http.Headers.AuthenticationHeaderValue",
+        &AuthenticationModule,
+    ),
+    enumeration(
+        "System.Net.HttpStatusCode",
+        &EnumModule {
+            values: e::HTTP_STATUS,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.Net.SecurityProtocolType",
+        &EnumModule {
+            values: e::SECURITY_PROTOCOL,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.Net.Sockets.AddressFamily",
+        &EnumModule {
+            values: e::ADDRESS_FAMILY,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.Net.NetworkInformation.IPStatus",
+        &EnumModule {
+            values: e::IP_STATUS,
+            flags: false,
+        },
+    ),
+    class("System.Threading.Tasks.Task", &TaskModule),
+    class("System.Runtime.CompilerServices.TaskAwaiter", &TaskModule),
+    class("System.Threading.Thread", &ThreadModule),
+    class("System.Threading.Interlocked", &InterlockedModule),
+    class("System.Diagnostics.Stopwatch", &StopwatchModule),
+    class_with("System.Diagnostics.Process", STREAM, &ProcessModule),
+    class("System.Diagnostics.ProcessStartInfo", &StartInfoModule),
+    class("System.Diagnostics.ProcessInputWriter", &InputWriterModule),
+    enumeration(
+        "System.Diagnostics.ProcessWindowStyle",
+        &EnumModule {
+            values: e::WINDOW_STYLE,
+            flags: false,
         },
     ),
 ];

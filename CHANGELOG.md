@@ -20,6 +20,21 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The crate `nurt-ps-bcl` emulates the network, cryptography, XML and process
+  types that PowerShell scripts use: `System.Net.WebClient`,
+  `System.Net.Http.HttpClient` with its messages and content, `Dns`,
+  `IPAddress`, `WebUtility`, `HttpUtility`, `ServicePointManager`, `TcpClient`
+  and `Ping`; `System.Security.Cryptography` hashes, HMAC,
+  `RandomNumberGenerator`, `Rfc2898DeriveBytes`, `Aes` (ECB and CBC), `AesGcm`
+  and `X509Certificate2`; `System.Xml.XmlDocument` with XPath 1.0 and the `[xml]`
+  cast; and `System.Diagnostics.Process`, `ProcessStartInfo` and `Stopwatch`.
+  Requests, name resolution, ping and processes run as the commands
+  `http.request`, `http.download`, `network.resolve`, `network.ping`, `run` and
+  `jobs` through the system gateway, so zones and consent apply as to the
+  cmdlets. `crates/nurt-ps-bcl/COVERAGE.md` lists the members.
+
 ### Changed
 
 - The program `shell-replacement` of the crate `nurt-bench` has no default

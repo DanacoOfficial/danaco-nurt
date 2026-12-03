@@ -177,7 +177,8 @@ pub(crate) fn logical_drives(cx: &dyn CallContext) -> Vec<String> {
     }
 }
 
-fn machine_name(cx: &dyn CallContext) -> String {
+/// The name of the machine, for `Environment.MachineName` and `Dns.GetHostName`.
+pub(crate) fn machine_name(cx: &dyn CallContext) -> String {
     if let Some(name) = cx.env_var("COMPUTERNAME") {
         return name;
     }
