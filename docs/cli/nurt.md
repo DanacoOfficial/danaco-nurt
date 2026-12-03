@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -31,6 +31,8 @@ Without arguments the executable starts the interactive session.
 
 A first argument that is `-c`, `-l`, `--login`, `-i`, `--posix`, `-`, or a group of the letters `l`, `i` and `c` after one dash (`-lc`), calls the executable as a shell; see [Shell entry](#shell-entry). A first argument that is an existing file with the extension `.nurt` runs the file with the remaining arguments as its parameters, as `nurt run`, so that an executable file that starts with `#!/usr/bin/env nurt` runs when the kernel starts it.
 
+The executable is also the compatibility interpreter of `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`; see [Compatibility interpreters](#compatibility-interpreters). When it starts under one of those names, or with `NURT_PERSONALITY` set to one of them, it runs that interpreter instead of the language. The names `sh`, `dash`, `ash` and `bash` run the interpreter when the build links it (feature `sh`); a build without it answers them with the shell entry above.
+
 The shell removes the quotes of its own before it starts the program, so a text of the language needs quotes that reach the program. In PowerShell write `nurt find '"C:/logs"'`. Windows PowerShell 5.1 also drops the inner quotes of an argument of a program; there write them escaped, `nurt find '\"C:/logs\"'`, or put the program in a file and run it with `nurt run` or `nurt script`. The texts of the language take `/` as the separator of paths on every system, without escapes.
 
 | Option | Type | Default | Meaning |
@@ -45,9 +47,23 @@ The options of a program (`--variant`, `--preview`, `--approve`, `--json`, `--fo
 
 The result is written to the standard output in the requested format. Errors of the command line are written to the standard error output. A language error of `check`, `fmt`, `ast` and `schema` is written to the standard error output as text, except with an explicit `--format json` or `--json`: then it is a JSON document on the standard output (`{"error": {...}}`, and `{"diagnostics": [], "error": {...}}` for `check`, as in `docs/reference/c-abi.md`), the standard error output stays empty and the exit code is the one the error has in the text form. Errors that are not language errors, such as an invalid option or an unreadable file, are always written to the standard error output as text. Colours follow `output.color` (`NURT_COLOR`): with `auto`, only a terminal is coloured and the variable `NO_COLOR` disables colours. The banner of an interactive session is written only to an interactive terminal.
 
+## Compatibility interpreters
+
+After the installation of Nurt the programs `bash`, `sh`, `pwsh`, `cmd` and `node` can be removed from the machine: Nurt runs the scripts and the commands written for them. One executable holds every interpreter; the interpreter is the personality of the process. The personality is chosen in this order:
+
+1. The first argument, when the process starts as `nurt` and the argument equals `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx` exactly: `nurt bash -c "echo hi"` equals `bash -c "echo hi"`.
+2. The variable `NURT_PERSONALITY`, when its value equals one of `nurt`, `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx`. An empty or unknown value is ignored. The variable wins over the name of the file; Nurt removes it from its own environment, so the programs that an interpreter starts do not inherit it.
+3. The file name of argv[0] without the directory and the extension, in lower case: `sh`, `dash` and `ash` select `sh`; `bash` selects `bash`; `cmd` selects `cmd`; `pwsh`, `powershell` and `pwsh-preview` select `pwsh`; `node` and `nodejs` select `node`; `npm` and `npx` select themselves. Every other name, `nurt` included, selects the language. On Windows the name is compared with `\` and `/` as separators and without case, so `C:\Windows\System32\CMD.EXE` selects `cmd`.
+
+The exit code of the process is the exit code of the interpreter (`ERRORLEVEL`, `$LASTEXITCODE`, `process.exitCode`, `$?`), without a mapping to the codes of Nurt. On Windows the interpreter also receives the raw command line of the process (`GetCommandLineW` without the program name), so `cmd` and `pwsh` see the quotes as the caller wrote them.
+
+The installers register the names. The Linux and macOS archives hold the links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to `nurt`; the Windows installer creates the files `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` in the directory of Nurt (hard links, or copies when the directory is on another volume), puts the directory at the start of the `PATH` of the machine and sets `ComSpec`. See [Installation](../site/installation.md).
+
+Windows also has the hidden entry `nurt cmd-ifeo <image> [arguments]`: the debugger value of the installer option "Replace cmd.exe (IFEO)" makes Windows start it in place of `cmd.exe`; it runs the interpreter `cmd` with `[arguments]`, without the path of the image.
+
 ## Build features
 
-The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` are implemented by optional components. Each component is linked by a Cargo feature of the `nurt-cli` crate; the default build links all of them (the default features of `nurt-cli`); a build with `--no-default-features` links none. A subcommand whose component is not part of the build writes `nurt: <subcommand> is not available in this build` to the standard error output and ends with exit code 3. `nurt doctor` lists these subcommands with the feature each one needs.
+The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` and the compatibility interpreters are implemented by optional components. Each component is linked by a Cargo feature of the `nurt-cli` crate; the default build links all of them (the default features of `nurt-cli`); a build with `--no-default-features` links none. A subcommand whose component is not part of the build writes `nurt: <subcommand> is not available in this build` to the standard error output and ends with exit code 3. `nurt doctor` lists these subcommands with the feature each one needs.
 
 | Feature | Links | Subcommand |
 |---|---|---|
@@ -57,6 +73,10 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` are implemented
 | `migrate` | `nurt-migrate` | `migrate` |
 | `service` | `nurt-service` | `service` |
 | `journal` | `nurt-journal` | `journal salvage` |
+| `sh` | `nurt-shcompat` | `sh`, `bash` |
+| `cmd` | `nurt-cmd` | `cmd` |
+| `pwsh` | `nurt-ps` | `pwsh` |
+| `node` | `nurt-nodehost`, `nurt-npm` | `node`, `npm`, `npx` |
 | `stub` | `nurt-ffi` with recorded answers | `serve` (testing only) |
 
 ## Shell entry
@@ -524,6 +544,120 @@ Example:
 
 ```
 nurt ext list
+```
+
+## `sh`
+
+Runs the POSIX `sh` interpreter of Nurt. Every argument after the name belongs to the interpreter, including `-h` and `--help`.
+
+Syntax:
+
+```
+nurt sh [arguments of sh]
+```
+
+Without the component in the build the command ends with exit code 3. The exit code is the exit code of the script.
+
+Example:
+
+```
+nurt sh -c "test -d /tmp && echo yes"
+```
+
+## `bash`
+
+Runs the `bash` interpreter of Nurt. Every argument after the name belongs to the interpreter. It is linked by the same feature as `sh`.
+
+Syntax:
+
+```
+nurt bash [arguments of bash]
+```
+
+Example:
+
+```
+nurt bash ./deploy.sh --dry-run
+```
+
+## `cmd`
+
+Runs the `cmd.exe` interpreter of Nurt: command lines and files `.bat` and `.cmd`. Every argument after the name belongs to the interpreter.
+
+Syntax:
+
+```
+nurt cmd [arguments of cmd]
+```
+
+Example:
+
+```
+nurt cmd /c build.cmd release
+```
+
+## `pwsh`
+
+Runs the PowerShell interpreter of Nurt: commands and files `.ps1`. The name `powershell` selects the same interpreter when the executable starts under that name. Every argument after the name belongs to the interpreter.
+
+Syntax:
+
+```
+nurt pwsh [arguments of pwsh]
+```
+
+Example:
+
+```
+nurt pwsh -NoProfile -Command "Get-ChildItem | Measure-Object"
+```
+
+## `node`
+
+Runs the JavaScript interpreter of Nurt with the modules of Node.js. Every argument after the name belongs to the interpreter.
+
+Syntax:
+
+```
+nurt node [arguments of node]
+```
+
+Example:
+
+```
+nurt node -e "console.log(process.version)"
+```
+
+## `npm`
+
+Runs the `npm` package manager of Nurt. Every argument after the name belongs to the program. It is linked by the same feature as `node`.
+
+Syntax:
+
+```
+nurt npm [arguments of npm]
+```
+
+Example:
+
+```
+nurt npm run build
+```
+
+## `npx`
+
+Runs the `npx` package runner of Nurt. Every argument after the name belongs to the program. It is linked by the same feature as `node`.
+
+Syntax:
+
+```
+nurt npx [arguments of npx]
+```
+
+Example:
+
+```
+nurt npx prettier --check .
 ```
 
 ## `doctor`
