@@ -1500,7 +1500,11 @@ impl Engine {
                 Some(millis(planned.saturating_sub(planning)) + timing.plan_ms.unwrap_or(0));
             timing
         });
-        report_of(reports, kind, compiled, outcome, timing)
+        let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing)?;
+        report
+            .notable
+            .extend(crate::shell_notice::notices(&compiled.bound));
+        Ok((report, stages))
     }
 
     /// Binds the values given for the parameters of the script to its
