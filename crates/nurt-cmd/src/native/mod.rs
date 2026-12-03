@@ -20,8 +20,10 @@
 //! follow the English editions of the Windows programs; every line ends with
 //! a carriage return and a line feed.
 
+pub(crate) mod find;
 pub(crate) mod glob;
 pub(crate) mod text;
+pub(crate) mod where_cmd;
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -79,7 +81,8 @@ pub(crate) type NativeProgram =
     fn(args: &[String], ctx: &NativeContext<'_>, io: &mut NativeIo<'_>) -> i32;
 
 /// Native programs sorted by name (lower case, without extension).
-pub(crate) const NATIVE_PROGRAMS: &[(&str, NativeProgram)] = &[];
+pub(crate) const NATIVE_PROGRAMS: &[(&str, NativeProgram)] =
+    &[("find", find::run), ("where", where_cmd::run)];
 
 /// Returns the native program for `name`, which may carry the extension `.exe`
 /// or `.com`; the case of the name is ignored.
