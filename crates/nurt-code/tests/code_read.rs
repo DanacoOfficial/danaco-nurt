@@ -122,7 +122,7 @@ fn a_qualified_method_is_read_with_its_lines_and_range() {
     assert_eq!(symbol.name, "push");
     assert_eq!(symbol.container.as_deref(), Some("Stack"));
     assert!(content.etag.contains("-sha256:"), "{}", content.etag);
-    assert!(symbol.etag.starts_with("sha256:"), "{}", symbol.etag);
+    assert_eq!(symbol.etag, content.etag);
 }
 
 #[test]

@@ -398,7 +398,7 @@ impl CodeSymbols {
                 .entry(path.clone())
                 .or_insert_with(|| {
                     read_source(ctx, &path)
-                        .map(|source| source.etag.to_string())
+                        .map(|source| source.entity_tag())
                         .unwrap_or_default()
                 })
                 .clone();
@@ -456,7 +456,7 @@ impl CodeSymbols {
             return Err(unsupported(&language));
         }
         let parsed = self.registry.parse(&language, &source.bytes)?;
-        let etag = source.etag.to_string();
+        let etag = source.entity_tag();
         let facts = FileFacts {
             path,
             language: &language,

@@ -319,6 +319,22 @@ fn field_access_applies_to_every_operand() {
 }
 
 #[test]
+fn a_quoted_field_name_follows_the_dot() {
+    assert_eq!(
+        first_arg("filter headers.\"content-type\""),
+        json!({"t": "field", "name": "content-type", "of": ident("headers")})
+    );
+    assert_eq!(
+        first_arg("filter a.\"b c\".d"),
+        json!({"t": "field", "name": "d", "of": {"t": "field", "name": "b c", "of": ident("a")}})
+    );
+    assert_eq!(
+        first_arg("filter a-b"),
+        json!({"t": "bin", "op": "-", "l": ident("a"), "r": ident("b")})
+    );
+}
+
+#[test]
 fn reference_fields_stay_in_the_reference() {
     assert_eq!(
         first_arg("info @logs.path.name"),

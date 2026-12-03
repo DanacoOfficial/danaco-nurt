@@ -135,7 +135,7 @@ fn exact_name_finds_one_definition() {
     assert_eq!((symbol.line, symbol.column), (1, 8));
     assert_eq!(symbol.end_line, 1);
     assert_eq!(symbol.exported, Some(true));
-    assert!(symbol.etag.starts_with("sha256:"));
+    assert!(symbol.etag.contains("-sha256:"), "{}", symbol.etag);
     assert_eq!(symbol.signature, None);
     assert_eq!(symbol.references, None);
 }
@@ -459,7 +459,7 @@ fn auto_source_asks_the_server_first() {
             .all(|symbol| symbol.source == SymbolSource::Lsp)
     );
     assert_eq!(found[0].language, "rust");
-    assert!(found[0].etag.starts_with("sha256:"));
+    assert!(found[0].etag.contains("-sha256:"), "{}", found[0].etag);
     assert_eq!(provider.queries(), ["parse"]);
     let structs = symbols_with(
         &stage,

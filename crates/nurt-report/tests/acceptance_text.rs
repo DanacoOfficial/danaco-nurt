@@ -394,6 +394,24 @@ fn the_jobs_table_has_five_columns_and_the_paths_are_relative() {
 }
 
 #[test]
+fn a_projection_shows_every_field_it_names() {
+    let mut report = Report::new(ReportStatus::Ok, "processes");
+    let row = Record::new(RecordKind::Process)
+        .with("pid", Value::Int(7))
+        .with("name", text_of("nginx"))
+        .with("cpu", Value::Number(12.5))
+        .with("threads", Value::Int(31));
+    report.records = Some(page(RecordKind::Process, vec![row]));
+    let unprojected = text(&report, Verbosity::Normal);
+    assert!(unprojected.contains("12.5"), "{unprojected}");
+    assert!(!unprojected.contains("threads"), "{unprojected}");
+    report.projected = true;
+    let shown = text(&report, Verbosity::Normal);
+    assert!(shown.contains("threads"), "{shown}");
+    assert!(shown.contains("12.5"), "{shown}");
+}
+
+#[test]
 fn the_cells_of_a_parsed_row_are_columns() {
     let cells = |first: &str, second: &str| {
         let mut fields = Fields::new();
