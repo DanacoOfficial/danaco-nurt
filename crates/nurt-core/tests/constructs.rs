@@ -500,6 +500,20 @@ fn a_let_of_a_name_defined_outside_a_block_replaces_it_in_loops() {
 }
 
 #[test]
+fn the_facts_of_the_program_are_functions_of_an_expression() {
+    let world = world();
+    let response = world.run("evaluate pid()");
+    assert_ok(&response);
+    assert!(matches!(first_value(&response), Some(Value::Int(pid)) if pid > 0));
+    let response = world.run("evaluate default(env(\"NURT_NO_SUCH_VARIABLE\"), \"none\")");
+    assert_ok(&response);
+    assert_eq!(
+        first_value(&response),
+        Some(Value::Text("none".to_owned()))
+    );
+}
+
+#[test]
 fn a_while_without_options_is_the_construct_and_not_a_shell_loop() {
     let world = world();
     let response = world.run(&format!(
