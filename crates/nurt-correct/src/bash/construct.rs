@@ -91,8 +91,10 @@ struct Constructs<'t> {
     rules: Vec<Correction>,
     assumptions: Vec<Assumption>,
     params: Vec<ScriptParam>,
-    /// Loop variables bound to records of paths.
-    records: Vec<String>,
+    /// Names bound to records, with the field that stands for the name
+    /// where a value is expected: `path` for the files of a loop, `value` for
+    /// an answer and `text` for a line of a file.
+    records: Vec<(String, &'static str)>,
     counter: usize,
     probable: bool,
     effects: bool,
@@ -298,6 +300,11 @@ impl Constructs<'_> {
                 | "true"
                 | "false"
                 | ":"
+                | "trap"
+                | "source"
+                | "."
+                | "read"
+                | "eval"
         ) || self.functions.iter().any(|f| f.name == first))
     }
 
@@ -478,15 +485,29 @@ impl Constructs<'_> {
                 until,
                 condition,
                 body,
+                input,
                 span,
-            } => self.while_command(session, *until, condition, body, *span),
+            } => self.while_command(session, *until, (condition, input.as_ref()), body, *span),
+            Node::Count { header, body, span } => self.count_command(session, header, body, *span),
+            Node::Select {
+                name,
+                items,
+                body,
+                span,
+            } => self.select_command(session, name, items, body, *span),
             Node::Case {
                 subject,
                 arms,
                 span,
             } => self.case_command(session, subject, arms, *span),
             Node::Function { name, span, .. } => self.function(session, name, *span),
-            Node::Group { body, .. } => {
+            Node::Group { body, subshell, .. } => {
+                if *subshell {
+                    self.assumptions.push(Assumption {
+                        rule: CONSTRUCT_RULE.to_owned(),
+                        text: "a subshell keeps `cd` and variables to itself; the program has no current directory and no variable that outlives a block, so `( … )` is a block".to_owned(),
+                    });
+                }
                 let unit = self.block(session, body)?;
                 Ok(if unit.changes >= 2 {
                     Self::steps(unit)
@@ -594,12 +615,59 @@ impl Constructs<'_> {
                         "the file of `source` is not written out",
                     ));
                 };
+                let file = [".sh", ".bash"]
+                    .iter()
+                    .find_map(|extension| path.strip_suffix(extension))
+                    .map_or_else(|| path.clone(), |stem| format!("{stem}.nurt"));
+                if file != path {
+                    self.assumptions.push(Assumption {
+                        rule: CONSTRUCT_RULE.to_owned(),
+                        text: "the library is a Nurt script with the same name and the extension `.nurt`; `nurt migrate` translates the file".to_owned(),
+                    });
+                }
                 Ok(Some(Unit::single(
-                    format!("import {}", text_literal(&path)),
+                    format!("import {}", text_literal(&file)),
                     0,
                 )))
             }
             "trap" => self.trap(session, simple).map(Some),
+            "read" => {
+                let words: Vec<&Word> = simple.words.iter().collect();
+                let read = self.read_arguments(session, &words, simple.span)?;
+                let question = read.prompt.unwrap_or_else(|| "\"\"".to_owned());
+                self.names.push(read.name.clone());
+                self.records.push((read.name.clone(), "value"));
+                self.assumptions.push(Assumption {
+                    rule: CONSTRUCT_RULE.to_owned(),
+                    text: "`read` is the command `ask`: the answer comes from the terminal of the user, as the field `value`".to_owned(),
+                });
+                Ok(Some(Unit::single(
+                    format!("let {} = ask {question}", read.name),
+                    0,
+                )))
+            }
+            "eval" => {
+                let mut parts = Vec::new();
+                for word in &simple.words[1..] {
+                    let Some(text) = word_text(word) else {
+                        return Err(self.fail(
+                            session,
+                            simple.span,
+                            "the text of `eval` is built at run time and is bash text; build a program text of the language and run it with `eval`",
+                        ));
+                    };
+                    parts.push(text);
+                }
+                if parts.is_empty() {
+                    return Ok(Some(Unit::default()));
+                }
+                self.assumptions.push(Assumption {
+                    rule: CONSTRUCT_RULE.to_owned(),
+                    text: "the text of `eval` is written out, so the program is the translation of that text".to_owned(),
+                });
+                self.translate_command(&parts.join(" "), simple.span)
+                    .map(Some)
+            }
             _ => Ok(None),
         }
     }
@@ -731,7 +799,7 @@ impl Constructs<'_> {
     /// path is expected.
     fn path_fields(&self, text: &str) -> String {
         let mut out = text.to_owned();
-        for name in &self.records {
+        for (name, field) in &self.records {
             let needle = format!("@{name}");
             let mut result = String::new();
             let mut rest = out.as_str();
@@ -743,7 +811,8 @@ impl Constructs<'_> {
                     .is_some_and(|c| c == '.' || c == '_' || c.is_ascii_alphanumeric());
                 result.push_str(&rest[..index + needle.len()]);
                 if !continues {
-                    result.push_str(".path");
+                    result.push('.');
+                    result.push_str(field);
                 }
                 rest = after;
             }
@@ -1086,7 +1155,17 @@ impl Constructs<'_> {
                             &[("name", name.as_str()), ("lower", &lower)],
                         ));
                     }
-                    pieces.push(format!("@{lower}"));
+                    let field = self
+                        .records
+                        .iter()
+                        .rev()
+                        .find(|(name, _)| *name == lower)
+                        .map(|(_, field)| *field)
+                        .filter(|field| *field != "path");
+                    pieces.push(match field {
+                        Some(field) => format!("@{lower}.{field}"),
+                        None => format!("@{lower}"),
+                    });
                 }
                 WordPart::Substitution { .. } => {
                     return Err(self.fail(session, span, "command substitution in a value"));
@@ -1255,7 +1334,7 @@ impl Constructs<'_> {
         let record = source.starts_with('(');
         self.names.push(variable.clone());
         if record {
-            self.records.push(variable.clone());
+            self.records.push((variable.clone(), "path"));
         }
         let inner = self.block(session, body);
         self.names.pop();
@@ -1369,11 +1448,14 @@ impl Constructs<'_> {
         &mut self,
         session: &Session<'_>,
         until: bool,
-        condition: &Block,
+        (condition, input): (&Block, Option<&Word>),
         body: &Block,
         span: Span,
     ) -> Result<Unit, Error> {
         if let Some(unit) = self.getopts(session, condition, body, span)? {
+            return Ok(unit);
+        }
+        if !until && let Some(unit) = self.read_loop(session, condition, input, body, span)? {
             return Ok(unit);
         }
         let cond = self.condition(session, condition, false)?;
@@ -1394,6 +1476,215 @@ impl Constructs<'_> {
         let mut lines = vec![format!("{head} {{")];
         lines.extend(indent(std::mem::take(&mut inner.lines)));
         lines.push("}".to_owned());
+        Ok(Unit {
+            lines,
+            changes: inner.changes,
+        })
+    }
+
+    /// `while read LINE; do … done < FILE` visits the lines of the file.
+    fn read_loop(
+        &mut self,
+        session: &Session<'_>,
+        condition: &Block,
+        input: Option<&Word>,
+        body: &Block,
+        span: Span,
+    ) -> Result<Option<Unit>, Error> {
+        let [entry] = condition.entries.as_slice() else {
+            return Ok(None);
+        };
+        let Node::Simple(simple) = &entry.first else {
+            return Ok(None);
+        };
+        let words: Vec<&Word> = simple
+            .words
+            .iter()
+            .skip_while(|word| word.raw.contains('=') && word.raw.starts_with("IFS"))
+            .collect();
+        if words.first().and_then(|word| word_text(word)).as_deref() != Some("read") {
+            return Ok(None);
+        }
+        let Some(file) = input else {
+            return Err(self.fail(
+                session,
+                span,
+                "`while read` reads the standard input; give the file with `done < FILE`",
+            ));
+        };
+        let read = self.read_arguments(session, &words, span)?;
+        if read.prompt.is_some() {
+            return Err(self.fail(session, span, "`read -p` of a loop over a file"));
+        }
+        let source = self.value(session, file, span, false)?;
+        let variable = read.name;
+        self.names.push(variable.clone());
+        self.records.push((variable.clone(), "text"));
+        let inner = self.block(session, body);
+        self.names.pop();
+        self.records.pop();
+        let inner = inner?;
+        let mut lines = vec![format!("each (lines {source}) as {variable} {{")];
+        lines.extend(indent(inner.lines));
+        lines.push("}".to_owned());
+        self.assumptions.push(Assumption {
+            rule: CONSTRUCT_RULE.to_owned(),
+            text: "`while read` over a file is `each` over its lines; the line is the field `text`"
+                .to_owned(),
+        });
+        Ok(Some(Unit {
+            lines,
+            changes: inner.changes,
+        }))
+    }
+
+    /// The flags and the name of a `read`: `-r` is ignored, `-p PROMPT` is
+    /// the question, and every other flag has no translation.
+    fn read_arguments(
+        &self,
+        session: &Session<'_>,
+        words: &[&Word],
+        span: Span,
+    ) -> Result<ReadArguments, Error> {
+        let mut prompt = None;
+        let mut names: Vec<String> = Vec::new();
+        let mut index = 1;
+        while index < words.len() {
+            let written = word_text(words[index]).unwrap_or_default();
+            index += 1;
+            if let Some(flags) = written.strip_prefix('-').filter(|flags| !flags.is_empty()) {
+                for flag in flags.chars() {
+                    match flag {
+                        'r' => {}
+                        'p' => {
+                            let Some(question) = words.get(index) else {
+                                return Err(self.fail(session, span, "`read -p` without a prompt"));
+                            };
+                            prompt = Some(self.value(session, question, span, false)?);
+                            index += 1;
+                        }
+                        's' => {
+                            return Err(self.fail(
+                                session,
+                                span,
+                                "`read -s` hides the answer; ask for it with `run […] terminal: true`",
+                            ));
+                        }
+                        other => {
+                            return Err(self.fail(
+                                session,
+                                span,
+                                &format!("the option `-{other}` of `read` has no translation"),
+                            ));
+                        }
+                    }
+                }
+            } else {
+                names.push(written);
+            }
+        }
+        let name = match names.as_slice() {
+            [] => "reply".to_owned(),
+            [one] if one.chars().all(|c| c == '_' || c.is_ascii_alphanumeric()) => {
+                one.to_ascii_lowercase()
+            }
+            _ => {
+                return Err(self.fail(
+                    session,
+                    span,
+                    "`read` with several names splits the line; read the line and split it with `split`",
+                ));
+            }
+        };
+        Ok(ReadArguments { name, prompt })
+    }
+
+    /// `for ((i = 0; i < 10; i++)); do … done` visits whole numbers.
+    fn count_command(
+        &mut self,
+        session: &Session<'_>,
+        header: &str,
+        body: &Block,
+        span: Span,
+    ) -> Result<Unit, Error> {
+        let unsupported = || {
+            self.fail(
+                session,
+                span,
+                "only `for ((i = A; i < B; i++))` with whole numbers has a translation; write `each A..B as i`",
+            )
+        };
+        let clauses: Vec<&str> = header.split(';').map(str::trim).collect();
+        let [init, cond, step] = clauses.as_slice() else {
+            return Err(unsupported());
+        };
+        let (variable, low) = init.split_once('=').ok_or_else(unsupported)?;
+        let variable = variable.trim().to_ascii_lowercase();
+        let low: i64 = low.trim().parse().map_err(|_| unsupported())?;
+        let (name, high) = if let Some((name, bound)) = cond.split_once("<=") {
+            let bound: i64 = bound.trim().parse().map_err(|_| unsupported())?;
+            (name, bound)
+        } else if let Some((name, bound)) = cond.split_once('<') {
+            let bound: i64 = bound.trim().parse().map_err(|_| unsupported())?;
+            (name, bound.checked_sub(1).ok_or_else(unsupported)?)
+        } else {
+            return Err(unsupported());
+        };
+        if name.trim().to_ascii_lowercase() != variable {
+            return Err(unsupported());
+        }
+        let distance = count_step(step, &variable).ok_or_else(unsupported)?;
+        self.names.push(variable.clone());
+        let inner = self.block(session, body);
+        self.names.pop();
+        let inner = inner?;
+        let head = if distance == 1 {
+            format!("each {low}..{high} as {variable} {{")
+        } else {
+            format!("each {low}..{high} as {variable} step: {distance} {{")
+        };
+        let mut lines = vec![head];
+        lines.extend(indent(inner.lines));
+        lines.push("}".to_owned());
+        Ok(Unit {
+            lines,
+            changes: inner.changes,
+        })
+    }
+
+    /// `select NAME in WORDS; do … done` asks the user again and again.
+    fn select_command(
+        &mut self,
+        session: &Session<'_>,
+        name: &str,
+        items: &[Word],
+        body: &Block,
+        span: Span,
+    ) -> Result<Unit, Error> {
+        let mut values = Vec::new();
+        for word in items {
+            values.push(self.value(session, word, span, false)?);
+        }
+        let variable = name.to_ascii_lowercase();
+        self.names.push(variable.clone());
+        self.records.push((variable.clone(), "value"));
+        let inner = self.block(session, body);
+        self.names.pop();
+        self.records.pop();
+        let inner = inner?;
+        let mut lines = vec![
+            "repeat until: false {".to_owned(),
+            format!(
+                "{INDENT}let {variable} = ask \"#? \" choices: [{}]",
+                values.join(", ")
+            ),
+        ];
+        lines.extend(indent(inner.lines));
+        lines.push("}".to_owned());
+        self.assumptions.push(Assumption {
+            rule: CONSTRUCT_RULE.to_owned(),
+            text: "`select` asks until `break` ends the loop; the menu is the command `ask`, which needs a terminal".to_owned(),
+        });
         Ok(Unit {
             lines,
             changes: inner.changes,
@@ -1508,6 +1799,32 @@ impl Constructs<'_> {
 /// `"` escaped.
 fn text_literal(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// The name and the question of a `read`.
+struct ReadArguments {
+    name: String,
+    prompt: Option<String>,
+}
+
+/// The distance that the step clause of `for ((…))` adds to the variable:
+/// `i++`, `++i`, `i += N` and `i = i + N`.
+fn count_step(clause: &str, variable: &str) -> Option<i64> {
+    let compact: String = clause
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if compact == format!("{variable}++") || compact == format!("++{variable}") {
+        return Some(1);
+    }
+    if let Some(rest) = compact.strip_prefix(&format!("{variable}+=")) {
+        return rest.parse().ok().filter(|step| *step > 0);
+    }
+    if let Some(rest) = compact.strip_prefix(&format!("{variable}={variable}+")) {
+        return rest.parse().ok().filter(|step| *step > 0);
+    }
+    None
 }
 
 /// Variable assigned in a branch of the `case` of `getopts`.

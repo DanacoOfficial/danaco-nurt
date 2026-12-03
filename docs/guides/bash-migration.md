@@ -202,7 +202,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
 
-Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
+The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each A..B as i step: S { … }` (`i<B` ends at `B - 1`). `select v in a b; do … done` becomes `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, which a `break` in the body ends. `while read l; do … done < FILE` becomes `each (lines "FILE") as l { … }`. Not translated: an arithmetic `for` whose bounds are not whole numbers written out, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
 ## Functions and script parameters
 
@@ -281,7 +281,7 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
+A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 

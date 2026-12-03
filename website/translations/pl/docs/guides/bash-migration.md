@@ -202,7 +202,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 Rozwijanie nawiasów klamrowych odbywa się tak jak w powłoce, przed uruchomieniem programu: `rm -f /srv/{a,b}.tmp` to `remove "/srv/a.tmp" "/srv/b.tmp"`, a `{1..3}`, `{01..10}`, `{1..10..2}` i `{a..e}` dają swoje elementy. Kilka grup daje wszystkie kombinacje, od lewej, jak w bash. Grupa w cudzysłowie, grupa bez przecinka i `..` (`{}`, `{a}`) oraz słowo o więcej niż 1000 rozwiniętych elementów nie są rozwijane. W `for` pętla `for i in {1..10}` to `each 1..10 as i { … }`, a każda inna lista jest listą swoich słów.
 
-Nie są tłumaczone: arytmetyczne `for ((…))`, `select`, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
+Arytmetyczne `for ((i=A; i<=B; i+=S))` z granicami będącymi liczbami całkowitymi staje się `each A..B as i step: S { … }` (`i<B` kończy się na `B - 1`). `select v in a b; do … done` staje się `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, które kończy `break` w treści. `while read l; do … done < FILE` staje się `each (lines "FILE") as l { … }`. Nie są tłumaczone: arytmetyczne `for`, którego granice nie są zapisanymi liczbami całkowitymi, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
 
 ## Funkcje i parametry skryptu {#functions-and-script-parameters}
 
@@ -281,7 +281,7 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## Co jest odrzucane {#what-is-rejected}
 
-Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpowłoki `( … )`, arytmetyczne `for ((…))`, `select`, wejście interaktywne (`read`) oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
+Podpowłoka `( … )` jest blokiem `steps { … }` (pojedyncze polecenie pozostaje bez zmian). `read -p "Q: " v` to `let v = ask "Q: "`, a `$v` staje się `@v.value`. `eval "tekst"` z tekstem zapisanym w skrypcie jest tłumaczeniem tego tekstu; `eval "$cmd"` nie ma tłumaczenia, ponieważ program budowany w czasie działania to polecenie `eval` języka. Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `read -s`, `read -t`, `read` kilku nazw, `eval` tekstu budowanego w czasie działania oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Skrypt, który potrzebuje którejś z nich, działa bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
 
 ## Skrypty {#scripts}
 

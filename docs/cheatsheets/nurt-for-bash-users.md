@@ -122,6 +122,10 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | corrected automatically: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` and, in a script, `$#` are `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` and `len(@args)` |
 | B31 | `export CI=1` | `session env: {"CI": "1"}` | corrected automatically: without a program after it, `export` sets the variable for the later runs of the session; `unset NAME` gives `null`; before a program the variable stays in the run (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
+| B50a | `for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done` | `each 1..9 as i step: 2 {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50b | `while read line; do mkdir -p /home/user/out; done < /home/user/list.txt` | `each (lines "/home/user/list.txt") as line {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50c | `read -p "Name: " name` | `let name = ask "Name: "` | corrected automatically: the answer is the record of the question; $name becomes @name.value |
+| B50d | `select c in red green; do mkdir -p /home/user/out; break; done` | `repeat until: false {     let c = ask "#? " choices: ["red", "green"]     create "/home/user/out" type: directory     break }` | corrected automatically |
 
 ## Programs of the system
 
