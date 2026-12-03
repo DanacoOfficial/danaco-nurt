@@ -176,7 +176,7 @@ const EFFECTS: &[(&str, &str)] = &[
         "mvn|mvnw ** deploy|release:perform|deploy:deploy-file",
     ),
     ("ansible-playbook site.yml", "ansible-playbook"),
-    ("kill -9 1234", "kill|pkill|killall|taskkill"),
+    ("kill -9 1234", "kill|pkill|killall|taskkill|Stop-Process"),
 ];
 
 /// Command lines without an effect outside the computer.

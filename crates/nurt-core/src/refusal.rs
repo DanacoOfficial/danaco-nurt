@@ -204,7 +204,10 @@ impl Engine {
             }
             ErrorCode::NoMatch => skip.map(Fixed::program).unwrap_or_default(),
             ErrorCode::Stale => self.stale_fixes(document, command, error),
-            ErrorCode::Assert => self.assert_fixes(document, command, error),
+            // No program is offered: `expect` raised to the number found would
+            // accept every match, the unintended ones too. `actual` and `sample`
+            // of the refusal carry the discrepancy and the matches.
+            ErrorCode::Assert => Fixed::default(),
             ErrorCode::Permission => self.elevated_fix(document, command, error),
             ErrorCode::GitNotRepository => self.repository_fixes(document, command, error, base),
             ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
@@ -290,35 +293,6 @@ impl Engine {
         self.print_program(document)
             .map(Fixed::program)
             .unwrap_or_default()
-    }
-
-    /// The `replace` with `expect` set to the number of replacements the
-    /// refusal found.
-    fn assert_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
-        let Some(actual) = error.actual.as_ref().and_then(serde_json::Value::as_i64) else {
-            return Fixed::default();
-        };
-        let has_expect = self
-            .inner
-            .registry
-            .command(command)
-            .is_some_and(|spec| spec.param("expect").is_some());
-        if command != "replace" || !has_expect || actual < 1 {
-            return Fixed::default();
-        }
-        self.edit_program(document, command, |stage| {
-            set_param(
-                stage,
-                "expect",
-                Expr::Int {
-                    v: actual,
-                    span: None,
-                },
-            );
-            true
-        })
-        .map(Fixed::program)
-        .unwrap_or_default()
     }
 
     /// The program that runs with `privilege: elevated`, for a refusal of

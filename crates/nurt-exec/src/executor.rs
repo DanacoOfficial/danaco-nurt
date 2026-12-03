@@ -137,6 +137,10 @@ impl Executor {
     }
 }
 
+/// Number of line numbers of skipped statements that an error names; the
+/// count of all skipped statements is given in full.
+const SKIPPED_LINES_SHOWN: usize = 5;
+
 /// Implementation chosen for the input of a read stage.
 enum Chosen<'a> {
     One(&'a Arc<dyn StageImpl>, StageInput<'a>),
@@ -339,11 +343,45 @@ impl<'e> Execution<'e> {
         })
     }
 
+    /// Runs the statements and, when the execution stops before the last
+    /// one, names the statements that did not run in the error that ended it.
     fn execute(&self, outcome: &mut Outcome) {
-        for statement in &self.plan.statements {
+        let next = self.execute_statements(outcome);
+        let skipped = &self.plan.statements[next.min(self.plan.statements.len())..];
+        if outcome.error.is_none() || skipped.is_empty() {
+            return;
+        }
+        let lines: Vec<u32> = skipped
+            .iter()
+            .filter_map(|statement| match statement {
+                PlanStatement::Let(binding) => binding.pipeline.span,
+                PlanStatement::Operation(operation) => operation.pipeline.span,
+                PlanStatement::Construct(construct) => construct.span,
+                _ => None,
+            })
+            .map(|span| span.line)
+            .collect();
+        let count = skipped.len();
+        let shown: Vec<u32> = lines.into_iter().take(SKIPPED_LINES_SHOWN).collect();
+        let annotate = |error: Error| {
+            error
+                .with_detail("skipped_statements", serde_json::json!(count))
+                .with_detail("skipped_lines", serde_json::json!(shown))
+        };
+        outcome.error = outcome.error.take().map(annotate);
+        if let Some(last) = outcome.operations.last_mut() {
+            last.error = last.error.take().map(annotate);
+        }
+    }
+
+    /// Runs the statements in program order until one ends with an error and
+    /// returns the index of the first statement that did not run.
+    fn execute_statements(&self, outcome: &mut Outcome) -> usize {
+        for (position, statement) in self.plan.statements.iter().enumerate() {
+            let next = position + 1;
             if let Err(error) = self.ctx.checkpoint() {
                 outcome.fail(at_step(error, ExecStep::Read));
-                return;
+                return position;
             }
             match statement {
                 PlanStatement::Let(binding) if binding.pipeline.call.is_some() => {
@@ -352,7 +390,7 @@ impl<'e> Execution<'e> {
                             self.binding.define(binding.name.clone(), value);
                             outcome.lets.push(binding.name.clone());
                         }
-                        None => return,
+                        None => return next,
                     }
                 }
                 PlanStatement::Let(binding) => match self.snapshot(&binding.pipeline) {
@@ -362,7 +400,7 @@ impl<'e> Execution<'e> {
                     }
                     Err(error) => {
                         outcome.fail(error);
-                        return;
+                        return next;
                     }
                 },
                 PlanStatement::Operation(operation) => {
@@ -374,21 +412,22 @@ impl<'e> Execution<'e> {
                     let failed = result.error.is_some();
                     outcome.push(result);
                     if failed {
-                        return;
+                        return next;
                     }
                 }
                 PlanStatement::Construct(construct) => {
                     self.construct(construct, outcome);
                     if outcome.error.is_some() {
-                        return;
+                        return next;
                     }
                 }
                 _ => {
                     outcome.fail(internal("the plan holds a statement of an unknown kind"));
-                    return;
+                    return next;
                 }
             }
         }
+        self.plan.statements.len()
     }
 
     fn program(&self) -> ProgramSource<'_> {
