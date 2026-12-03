@@ -422,6 +422,14 @@ outcome = "corrected"
 note = "sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters"
 
 [[entry]]
+id = "B16b"
+topic = "Text"
+habit = "cat /home/user/app/a.log | sed 's/foo/bar/g'"
+canonical = 'lines "/home/user/app/a.log" |> replace /foo/ "bar"'
+outcome = "corrected"
+note = "without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line"
+
+[[entry]]
 id = "B14b"
 topic = "Files"
 habit = "find /home/user/app -type f -empty"

@@ -131,6 +131,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | corrected automatically |
 | B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | corrected automatically: head, tail and grep after a program are the parameters head, tail and filter of run |
 | B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | corrected automatically: sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters |
+| B16b | `cat /home/user/app/a.log \| sed 's/foo/bar/g'` | `lines "/home/user/app/a.log" \|> replace /foo/ "bar"` | corrected automatically: without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line |
 | B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | corrected automatically: -empty is translated for files only |
 | B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | corrected automatically: tr after a command that gives lines is a stage: -d, -s and single characters are replace |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |

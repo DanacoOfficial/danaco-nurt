@@ -131,6 +131,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | poprawiane automatycznie |
 | B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | poprawiane automatycznie: head, tail i grep po programie to parametry head, tail i filter polecenia run |
 | B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | poprawiane automatycznie: sed po poleceniu, które daje wiersze, jest etapem; s/a/b/g to replace, a d i p z adresami to filtry |
+| B16b | `cat /home/user/app/a.log \| sed 's/foo/bar/g'` | `lines "/home/user/app/a.log" \|> replace /foo/ "bar"` | poprawiane automatycznie: bez g sed zamienia pierwsze dopasowanie w każdym wierszu, więc wzorzec jest zakotwiczony do pierwszego dopasowania wiersza |
 | B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | poprawiane automatycznie: -empty jest tłumaczone tylko dla plików |
 | B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | poprawiane automatycznie: tr po poleceniu, które daje wiersze, jest etapem: -d, -s i pojedyncze znaki to replace |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | poprawiane automatycznie: program, który ma polecenie Nurt, jest przez nie zastępowany |
