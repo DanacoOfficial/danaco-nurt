@@ -825,7 +825,7 @@ impl<'r> Parser<'_, 'r> {
                         pipeline.elements.as_slice(),
                         [Element::Command(command)] if command.name.eq_ignore_ascii_case(&dates.cmdlet) && command.args.is_empty()
                     ),
-                    StatementKind::Assign { .. } => false,
+                    StatementKind::Assign { .. } | StatementKind::AssignMember { .. } => false,
                 },
                 _ => false,
             },

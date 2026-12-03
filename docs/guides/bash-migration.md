@@ -105,7 +105,7 @@ Commands that control processes translate to Nurt commands, not to a shell:
 | `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
 | `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
 | `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
-| `nohup CMD &` | `run [...] background: true`; the supervisor of the job is detached from the terminal and from the session, so no hang-up reaches the program |
+| `nohup CMD`, `nohup CMD &` | `run [...] background: true`; the supervisor of the job is detached from the terminal and from the session, so no hang-up reaches the program; a `CMD` that is not a program is translated without the prefix |
 | `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
 | `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; the records carry the exit codes |
 | `exec CMD ARGS` | `exec [...] cwd: "D"`: the process is replaced after the program ended (see `exec`) |

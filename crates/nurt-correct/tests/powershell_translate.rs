@@ -439,6 +439,67 @@ fn let_bindings_carry_record_types_between_calls() -> Outcome {
 }
 
 #[test]
+fn environment_exit_becomes_exit_with_the_code() -> Outcome {
+    let translation = live("[Environment]::Exit(3)")?;
+    assert_eq!(translation.text(), "exit 3");
+    assert_eq!(translation.rules[0].rule, "P22");
+    assert!(detect("[Environment]::Exit(0)"));
+    let failure = error("[Environment]::Exit(300)", &TranslateContext::default())?;
+    assert_eq!(failure.problem.as_deref(), Some("exit_code"));
+    Ok(())
+}
+
+#[test]
+fn a_priority_class_becomes_renice_of_the_result() -> Outcome {
+    let names = vec!["p".to_owned()];
+    let context = TranslateContext {
+        lets: &names,
+        ..TranslateContext::default()
+    };
+    for (class, mapped) in [
+        ("High", "high"),
+        ("Idle", "low"),
+        ("BelowNormal", "low"),
+        ("Normal", "normal"),
+        ("AboveNormal", "high"),
+    ] {
+        let input = format!("$p.PriorityClass = '{class}'");
+        let translation = translate_with(&input, &context).ok_or("no translation")??;
+        assert_eq!(translation.text(), format!("@p |> renice {mapped}"));
+        assert_eq!(translation.rules[0].rule, "P22");
+    }
+    let other = error("$p.Responding = 'x'", &context)?;
+    assert_eq!(other.problem.as_deref(), Some("member_assignment"));
+    let unknown = error("$p.PriorityClass = 'Fast'", &context)?;
+    assert_eq!(unknown.problem.as_deref(), Some("priority_class"));
+    let missing = error("$q.PriorityClass = 'High'", &context)?;
+    assert_eq!(missing.problem.as_deref(), Some("unknown_variable"));
+    Ok(())
+}
+
+#[test]
+fn wait_process_waits_for_the_jobs_with_a_time_limit() -> Outcome {
+    let translation = live("Wait-Process -Id 4132 -Timeout 30")?;
+    assert_eq!(translation.text(), "jobs wait: 30s until: all_finished");
+    assert!(!translation.assumptions.is_empty());
+    let unlimited = error("Wait-Process -Id 4132", &TranslateContext::default())?;
+    assert_eq!(unlimited.problem.as_deref(), Some("wait_without_limit"));
+    Ok(())
+}
+
+#[test]
+fn a_piped_stop_process_stops_the_processes_before_it() -> Outcome {
+    let translation = live("Get-Process -Name nginx | Stop-Process")?;
+    assert_eq!(translation.text(), "processes name: \"nginx\" |> stop");
+    let forced = live("Get-Process -Name nginx | Stop-Process -Force")?;
+    assert_eq!(
+        forced.text(),
+        "processes name: \"nginx\" |> stop signal: kill"
+    );
+    Ok(())
+}
+
+#[test]
 fn filter_blocks_translate_to_conditions() -> Outcome {
     let cases: &[(&str, &str)] = &[
         (
