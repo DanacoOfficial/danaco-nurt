@@ -24,6 +24,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[dependencies]
+nurt-interp-host = { path = "../nurt-interp-host" }
+
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
 nix = { workspace = true }
