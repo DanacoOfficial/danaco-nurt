@@ -1,0 +1,10 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 0
+stdout = "{CASE_DIR}>echo hi\r\nhi\r\n"
+stderr = ""
+cwd = "{CASE_DIR}"
+
+[env]
+PROMPT = "$P$G"
