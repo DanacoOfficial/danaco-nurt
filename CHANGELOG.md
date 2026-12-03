@@ -27,6 +27,11 @@ their own version numbers, described in the specification.
   temporary directories and from `$HOME` when the test ends for any reason,
   including a failed assertion; before, the directory created above the
   working directory of a volume stayed behind.
+- A cancellation request written while its job ends no longer stays behind
+  in the control directory of the job: the job removes the requests nobody
+  took when it records its end (a stop is answered with the final record, a
+  suspension or resumption is refused), and `cancel` withdraws a request that
+  it wrote after the job had ended.
 
 ## [0.1.5] - 2026-11-30
 
