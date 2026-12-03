@@ -74,6 +74,8 @@ run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 
 `NAME=value` w osobnym wierszu staje się `let name = evaluate "value"`; nazwą jest zmienna zapisana małymi literami. Wartość złożona z samych cyfr jest liczbą (`i=0` staje się `let i = evaluate 0`), każda inna wartość jest tekstem. Inna zmienna wewnątrz wartości lub słowa jest miejscem na swoją wartość, zapisanym jako `"{@name}"`: `DIR="$BASE/app"` staje się `let dir = evaluate "{@base}/app"`. Wartość jest jednym kawałkiem tekstu, więc nie ma dzielenia na słowa ani rozwijania wzorców, tak jak w słowie powłoki z cudzysłowami. Zmienna, której nie definiuje żadne wcześniejsze `let` ani przypisanie, zachowuje swój błąd. `FOO=1 program` w jednym wierszu jest parametrem `env:` polecenia `run`.
 
+`export NAME=value` i `unset NAME` bez programu po sobie to `session env: {"NAME": "value"}` i `session env: {"NAME": null}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. Przed programem zmienna zostaje w tym uruchomieniu (`env:`), tak jak przy `FOO=1 program`. `export NAME` bez wartości nie ma tłumaczenia. Trwałych zmiennych konta ani maszyny polecenie `session` nie zmienia; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/NAME"`.
+
 `$(( … ))` jest wyrażeniem: tłumaczone są `+ - * % **`, porównania, `&& || !`, `<< >> & | ^ ~` oraz `a ? b : c`, a dzielenie całkowite `/` staje się `quotient(a, b)`, ponieważ `/` w Nurt daje liczbę. `i=$((i + 1))` staje się `let i = evaluate @i + 1`. Literały ósemkowe i szesnastkowe, przypisania wewnątrz wyrażenia oraz `$1` nie są tłumaczone.
 
 Rozwinięcia parametrów są tłumaczone na funkcje języka wyrażeń:
