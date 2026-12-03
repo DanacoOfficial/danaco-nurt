@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "log/find-copies-stat"
 description = "With find_copies, stat reports a file copied from a file changed by the same commit as copied."
 corpus = "empty"

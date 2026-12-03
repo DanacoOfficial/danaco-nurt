@@ -186,6 +186,48 @@ fn is_binary_word(word: &str) -> bool {
     matches!(word, "and" | "or" | "in")
 }
 
+/// Name assigned by a compound assignment such as `total += 1`, where the
+/// operator and the equals sign are written together.
+fn compound_target(tokens: &[Token]) -> Option<&str> {
+    let [name, operator, equals, ..] = tokens else {
+        return None;
+    };
+    let (Kind::Word(name), Kind::Operator(operator)) = (&name.kind, &operator.kind) else {
+        return None;
+    };
+    let assigns = matches!(operator.as_str(), "+" | "-" | "*" | "/" | "%")
+        && equals.kind == Kind::Operator("=".to_string())
+        && !equals.space_before;
+    assigns.then_some(name.as_str())
+}
+
+/// Whether the tokens after `let name =` are an expression and not a
+/// pipeline: a literal, `-`, `not`, a bracket, or a reference that an
+/// operator follows.
+fn starts_value_expression(tokens: &[Token]) -> bool {
+    let Some(first) = tokens.first() else {
+        return false;
+    };
+    match &first.kind {
+        Kind::Int(_)
+        | Kind::Number(_)
+        | Kind::Text(_)
+        | Kind::Regex(_)
+        | Kind::Size(_)
+        | Kind::Duration(_)
+        | Kind::Range(_)
+        | Kind::Punct('(' | '[' | '{') => true,
+        Kind::Operator(operator) => operator == "-",
+        Kind::Word(word) => matches!(word.as_str(), "true" | "false" | "null" | "not"),
+        Kind::Reference(_) => tokens.get(1).is_some_and(|next| match &next.kind {
+            Kind::Operator(_) => true,
+            Kind::Word(word) => is_binary_word(word),
+            _ => false,
+        }),
+        _ => false,
+    }
+}
+
 /// Returns the index after the atom (with its prefix operators) at `start`.
 fn atom_end(tokens: &[Token], start: usize) -> usize {
     let mut i = start;
@@ -418,6 +460,12 @@ impl Binder<'_> {
     }
 
     fn statement(&mut self, tokens: &[Token]) {
+        if let Some(name) = compound_target(tokens) {
+            if !self.defined.contains(name) {
+                self.issue("E_UNKNOWN_NAME", format!("unknown name @{name}"));
+            }
+            return;
+        }
         let mut tokens = tokens;
         let mut binding: Option<String> = None;
         if let [first, name, eq, ..] = tokens
@@ -428,7 +476,9 @@ impl Binder<'_> {
             binding = Some(name.clone());
             tokens = &tokens[3..];
         }
-        self.pipeline(tokens, false);
+        if binding.is_none() || !starts_value_expression(tokens) {
+            self.pipeline(tokens, false);
+        }
         if let Some(name) = binding {
             self.defined.insert(name);
         }
@@ -879,6 +929,17 @@ mod tests {
     #[test]
     fn accepts_let_binding_and_reference() {
         assert!(codes("let a = find \"/home/user\"\n@a |> count").is_empty());
+    }
+
+    #[test]
+    fn accepts_a_let_of_an_expression_and_a_compound_assignment() {
+        assert!(codes("let i = 0\ni += 1\nlet j = @i * 2\nlet k = @j % 3\nj -= @k").is_empty());
+        assert!(codes("let s = \"a\"\nlet n = (1 + 2) * 3\nlet m = -1").is_empty());
+    }
+
+    #[test]
+    fn reports_a_compound_assignment_of_an_unknown_name() {
+        assert_eq!(codes("total += 1"), vec!["E_UNKNOWN_NAME"]);
     }
 
     #[test]
