@@ -30,6 +30,9 @@ their own version numbers, described in the specification.
   space service and the test of the protected targets of `erase` use the journal
   directory name and the home directory of the host system. The helper of the
   tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+- The documentation of `environment` now says which environment the command
+  lists under `nurt serve`: that of the server process, not of the client. The
+  `nurt-rpc/1` protocol carries no client variables.
 
 ## [0.1.5] - 2026-11-30
 
