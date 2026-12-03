@@ -291,6 +291,10 @@ impl Collector {
             self.rest = true;
             return Some((format!("${REST_NAME}"), at + 2));
         }
+        if next == '#' {
+            self.rest = true;
+            return Some((format!("${{#{REST_NAME}}}"), at + 2));
+        }
         if next.is_ascii_digit() && next != '0' {
             let index = next.to_digit(10)? as usize + self.offset;
             self.raise(index, kind);
