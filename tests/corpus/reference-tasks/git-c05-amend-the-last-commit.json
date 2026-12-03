@@ -1,0 +1,13 @@
+{
+  "id": "git-c05-amend-the-last-commit",
+  "category": "git",
+  "description": "Amend the last commit. Replace the message of the last commit.",
+  "expected": "fix: parser error",
+  "bash": [
+    "git commit --amend -m \"fix: parser error\""
+  ],
+  "nurt": [
+    "git.commit \"/home/user/app\" message: \"fix: parser error\" amend: true"
+  ],
+  "source": "docs/cookbook/git.md: Amend the last commit"
+}

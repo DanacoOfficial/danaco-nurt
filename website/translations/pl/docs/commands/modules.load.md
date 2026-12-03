@@ -18,7 +18,7 @@ modules.load <name> [name: value]...
 
 ## Opis {#description}
 
-`modules.load` ładuje moduł jądra za pomocą `modprobe` w systemie Linux; `params` są przekazywane jako `name=value`. Moduł, który jest już załadowany, ma wynik `unchanged`. O tym rozstrzyga `lsmod`; znaki `-` i `_` w nazwie modułu są tym samym znakiem.
+`modules.load` ładuje moduł jądra w systemie Linux za pomocą `finit_module(2)` po modułach, których potrzebuje, w kolejności z `modules.dep`; `params` są przekazywane jako `name=value`. Moduł wymieniony w konfiguracji `modprobe` (`install`, `remove`, `softdep`, `alias`, `options`), alias oraz system bez `modules.dep` trafiają do `modprobe`, a raport zawiera notę `native_fallback`. Moduł, który jest już załadowany, ma wynik `unchanged`. O tym rozstrzyga `/proc/modules` (`lsmod` na ścieżce zapasowej); znaki `-` i `_` w nazwie modułu są tym samym znakiem.
 
 Uprawnienia: polecenie przyjmuje `privilege`; wpisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je po podniesieniu uprawnień. Wpis z podniesionymi uprawnieniami jest cofany przez ten sam proces z podniesionymi uprawnieniami.
 
@@ -47,7 +47,7 @@ Cofnięcie (`undo`) uruchamia `modules.unload`.
 | Implementacja | `system_program` |
 | Warunki odwracalności | Cofnięcie wyładowuje moduł. |
 | Systemy operacyjne | `linux` |
-| External use | `system_program`: `modprobe`, `lsmod`; Moduły są wyświetlane za pomocą lsmod i ładowane za pomocą modprobe. |
+| External use | `system_program`: `modprobe`, `lsmod`; W systemie Linux moduły są wyświetlane z /proc/modules i ładowane przez finit_module(2), z programami lsmod i modprobe jako ścieżką zapasową dla modułów, które wymienia konfiguracja modprobe. |
 
 ## Przykłady {#examples}
 

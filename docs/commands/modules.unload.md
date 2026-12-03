@@ -25,7 +25,7 @@ modules.unload <name>
 
 ## Description
 
-`modules.unload` unloads a kernel module with `modprobe -r` on Linux. A module that is not loaded is `unchanged`.
+`modules.unload` unloads a kernel module on Linux with `delete_module(2)` and then the modules it needed that nothing uses any more; a module that the configuration of `modprobe` names goes to `modprobe -r` and the report carries the note `native_fallback`. A module that is not loaded is `unchanged`.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -53,7 +53,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Implementation | `system_program` |
 | Reversibility conditions | Undo loads the module. |
 | Operating systems | `linux` |
-| External use | `system_program`: `modprobe`, `lsmod`; Modules are listed with lsmod and unloaded with modprobe -r. |
+| External use | `system_program`: `modprobe`, `lsmod`; On Linux modules are listed from /proc/modules and unloaded with delete_module(2), with lsmod and modprobe -r as the fallback for modules that the configuration of modprobe names. |
 
 ## Examples
 

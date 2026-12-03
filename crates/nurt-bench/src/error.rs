@@ -65,6 +65,9 @@ pub enum BenchError {
     /// The oracle could not evaluate a run.
     #[error("oracle failed: {0}")]
     Oracle(String),
+    /// A regular expression of the shell replacement measures is invalid.
+    #[error("invalid pattern: {0}")]
+    Pattern(#[from] regex::Error),
 }
 
 impl BenchError {

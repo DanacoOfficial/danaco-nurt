@@ -211,7 +211,34 @@ pub(super) fn quiet_on_success(notes: &mut Vec<NotableEntry>, view: &OutputView,
 /// Error of a run the console ended because of a limit or cancellation; the
 /// effect of the program stays and the error carries the `exec` record.
 pub(super) fn termination_error(info: &LaunchInfo, end: &ProcessEnd, exec: &Exec) -> Option<Error> {
+    if let Some(prompt) = &end.prompt {
+        return Some(prompt_error(&info.command, prompt, exec));
+    }
     limit_error(info.timeout, info.idle_timeout, end, exec)
+}
+
+/// Error of a program on a captured terminal that waited at a question no
+/// answer matched; the console ended it.
+fn prompt_error(command: &[String], prompt: &str, exec: &Exec) -> Error {
+    let words: Vec<String> = command
+        .iter()
+        .map(|word| crate::spawn::text_literal(word))
+        .collect();
+    let error = Error::new(
+        ErrorCode::Interactive,
+        format!("the program asks `{prompt}` and no answer matches"),
+    )
+    .with_problem("unanswered_prompt")
+    .with_fix(format!(
+        "run [{}] terminal: true answers: [{{prompt: /{}/, text: \"answer\"}}]",
+        words.join(", "),
+        regex::escape(prompt).replace('/', "\\/")
+    ))
+    .with_effect_applied(true)
+    .with_detail("prompt", serde_json::Value::from(prompt));
+    exec_details(exec)
+        .into_iter()
+        .fold(error, |error, (name, value)| error.with_detail(name, value))
 }
 
 /// [`termination_error`] for a caller that has the time limits of the run but
@@ -331,6 +358,7 @@ mod tests {
             usage: ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 

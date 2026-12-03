@@ -1,0 +1,13 @@
+{
+  "id": "text-c05-read-the-last-lines-of-a-file",
+  "category": "text",
+  "description": "Read the last lines of a file. Read the last twenty lines of a log.",
+  "expected": "app.log",
+  "bash": [
+    "tail -n 20 /home/user/app/app.log"
+  ],
+  "nurt": [
+    "read \"/home/user/app/app.log\" last: 20"
+  ],
+  "source": "docs/cookbook/edit-single-file.md: Read the last lines of a file"
+}

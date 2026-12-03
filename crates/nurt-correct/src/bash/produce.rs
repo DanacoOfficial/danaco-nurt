@@ -25,6 +25,7 @@ use super::syntax::{self, Assignment, Command, Located, Redirection, Simple};
 use super::table::CommandEntry;
 use super::template::{Bindings, Bound, Conversion, Convert, fill_pipeline, parse_pipeline};
 use super::tree::{is_identifier, print_stage};
+use super::value;
 
 /// Target of an output redirection.
 pub(crate) struct Output {
@@ -889,6 +890,60 @@ pub(crate) fn assignment(
     let text = session.bind_named_let(&name, pipeline(&piece.stages));
     session.record("B26", CorrectionClass::Certain, simple.span, text, "ref");
     Ok(())
+}
+
+/// The assignment of a statement that consists only of `NAME=VALUE`.
+pub(crate) fn value_assignment_of(simple: &Simple) -> Option<&Assignment> {
+    let [assignment] = simple.assignments.as_slice() else {
+        return None;
+    };
+    (simple.words.is_empty() && simple.redirects.is_empty()).then_some(assignment)
+}
+
+/// Longest run of digits that is written as an integer and not as text.
+const MAX_INTEGER_DIGITS: usize = 15;
+
+/// `NAME=VALUE`: a named value `let name = VALUE`. A bare integer is an
+/// integer, any other value is text, and `$OTHER` in it is a place for the
+/// value of `@other`.
+pub(crate) fn value_assignment(
+    session: &Session<'_>,
+    simple: &Simple,
+    assignment: &Assignment,
+) -> Result<(), Error> {
+    let name = assignment.name.to_ascii_lowercase();
+    if !is_identifier(&name) {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "invalid_value",
+            assignment.span,
+            &[("value", &assignment.name)],
+        ));
+    }
+    let word = Located {
+        value: assignment.value.clone(),
+        span: assignment.span,
+    };
+    let expr = match bare_integer(&assignment.value) {
+        Some(value) => Expr::Int {
+            v: value,
+            span: Some(assignment.span),
+        },
+        None => session.convert(&session.operand(&word)?, Conversion::Text)?,
+    };
+    let text = session.bind_named_let(&name, value::evaluate(expr));
+    session.record("B26", CorrectionClass::Certain, simple.span, text, "ref");
+    Ok(())
+}
+
+/// The value of a word that is a bare run of digits without a leading zero.
+fn bare_integer(word: &Word) -> Option<i64> {
+    let text = word.literal()?;
+    let digits = text.bytes().all(|byte| byte.is_ascii_digit());
+    let plain = text.len() == 1 || !text.starts_with('0');
+    (word.is_bare() && digits && plain && text.len() <= MAX_INTEGER_DIGITS)
+        .then(|| text.parse().ok())
+        .flatten()
 }
 
 /// Translates the command of a substitution; the command must not change

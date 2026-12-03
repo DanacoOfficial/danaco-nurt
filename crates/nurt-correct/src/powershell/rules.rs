@@ -561,7 +561,7 @@ impl<'a> Session<'a> {
             .collect()
     }
 
-    fn known_let(&self, written: &str) -> Option<String> {
+    pub(crate) fn known_let(&self, written: &str) -> Option<String> {
         let_name(written).filter(|name| self.let_record(name).is_some())
     }
 
@@ -574,6 +574,12 @@ impl<'a> Session<'a> {
         self.statement = index;
         match &statement.kind {
             StatementKind::Pipeline(pipeline) => {
+                if let Some(removal) = self.environment_removal(pipeline, statement) {
+                    return Ok(removal);
+                }
+                if let Some(setting) = self.environment_setting(pipeline, statement) {
+                    return setting;
+                }
                 let (pipeline, _) = self.pipeline(pipeline)?;
                 self.require_working_directory(&pipeline, statement.start, statement.end)?;
                 let effect = self.pipeline_effect(&pipeline);
@@ -588,10 +594,13 @@ impl<'a> Session<'a> {
                 var_end,
                 value,
             } => {
+                if var.is_environment() {
+                    return self.environment_assignment(statement, var, value);
+                }
                 if var.scope.is_some() {
                     return Err(self.uncorrectable(
                         "variable_scope",
-                        "scoped and environment variables are not set; give environment variables to a program with run env:",
+                        "scoped variables are not set; name a result with let",
                         statement.start,
                         statement.end,
                         "help run",
@@ -649,6 +658,206 @@ impl<'a> Session<'a> {
                     effect: false,
                 })
             }
+        }
+    }
+
+    /// `$env:NAME = value`: the variable of the session, which the programs
+    /// of the later calls get. `$null` removes the variable.
+    fn environment_assignment(
+        &mut self,
+        statement: &Statement,
+        var: &super::lex::VarRef,
+        value: &Pipeline,
+    ) -> Result<TranslatedStatement, Error> {
+        let [Element::Expression(inner)] = value.elements.as_slice() else {
+            return Err(self.uncorrectable(
+                "variable_scope",
+                "an environment variable is set to one value: a text, a number or a named result",
+                statement.start,
+                statement.end,
+                HELP_CORRECTIONS,
+            ));
+        };
+        let removes = matches!(
+            &inner.kind,
+            ValueKind::Variable(null) if null.scope.is_none() && null.name.eq_ignore_ascii_case("null")
+        );
+        let expr = if removes {
+            Expr::Null { span: None }
+        } else {
+            match self.output_value(inner)? {
+                Expr::Int { v, .. } => Expr::Text {
+                    v: v.to_string(),
+                    span: None,
+                },
+                other => other,
+            }
+        };
+        Ok(self.session_environment(statement, vec![(var.name.clone(), expr)]))
+    }
+
+    /// `[Environment]::SetEnvironmentVariable('NAME', 'value')` with the
+    /// process scope or none: the variable of the session. `None` for any
+    /// other statement.
+    fn environment_setting(
+        &mut self,
+        pipeline: &Pipeline,
+        statement: &Statement,
+    ) -> Option<Result<TranslatedStatement, Error>> {
+        let [Element::Expression(value)] = pipeline.elements.as_slice() else {
+            return None;
+        };
+        let ValueKind::Member {
+            base,
+            name,
+            args: Some(args),
+        } = &value.kind
+        else {
+            return None;
+        };
+        let ValueKind::Type(type_name) = &base.kind else {
+            return None;
+        };
+        let kind = type_name.to_ascii_lowercase();
+        let is_setter = kind.strip_prefix("system.").unwrap_or(&kind) == "environment"
+            && name.eq_ignore_ascii_case("setenvironmentvariable");
+        is_setter.then(|| self.set_environment_variable(statement, args))
+    }
+
+    fn set_environment_variable(
+        &mut self,
+        statement: &Statement,
+        args: &[Value],
+    ) -> Result<TranslatedStatement, Error> {
+        let refuse = |this: &Self, problem: &str, message: &str| {
+            this.uncorrectable(
+                problem,
+                message,
+                statement.start,
+                statement.end,
+                "help environment",
+            )
+        };
+        if !(2..=3).contains(&args.len()) {
+            return Err(refuse(
+                self,
+                "environment_call",
+                "SetEnvironmentVariable takes a name, a value and optionally a scope",
+            ));
+        }
+        if let Some(scope) = args.get(2) {
+            let process = matches!(
+                &scope.kind,
+                ValueKind::Literal(text) | ValueKind::Bare(text) if text.eq_ignore_ascii_case("process")
+            );
+            if !process {
+                return Err(refuse(
+                    self,
+                    "environment_scope",
+                    "only the variables of the session are set; persistent variables of the account or of the machine are written to the registry",
+                ));
+            }
+        }
+        let name = match self.value_expr(&args[0])? {
+            Expr::Text { v, .. } if !v.is_empty() && !v.contains(['=', '\0']) => v,
+            _ => {
+                return Err(refuse(
+                    self,
+                    "environment_call",
+                    "the name of the variable is a text",
+                ));
+            }
+        };
+        let value = match self.value_expr(&args[1])? {
+            Expr::Int { v, .. } => Expr::Text {
+                v: v.to_string(),
+                span: None,
+            },
+            other => other,
+        };
+        Ok(self.session_environment(statement, vec![(name, value)]))
+    }
+
+    /// `Remove-Item Env:NAME`: the variable is removed from the session.
+    /// `None` for any other statement.
+    fn environment_removal(
+        &mut self,
+        pipeline: &Pipeline,
+        statement: &Statement,
+    ) -> Option<TranslatedStatement> {
+        let [Element::Command(command)] = pipeline.elements.as_slice() else {
+            return None;
+        };
+        let removal = ["remove-item", "ri", "del", "erase", "rm"]
+            .iter()
+            .any(|alias| command.name.eq_ignore_ascii_case(alias));
+        let target = match command.args.as_slice() {
+            [RawArg::Value(value)] => value,
+            [
+                RawArg::Param {
+                    name,
+                    value: Some(value),
+                    ..
+                },
+            ] if name.eq_ignore_ascii_case("path") || name.eq_ignore_ascii_case("literalpath") => {
+                value
+            }
+            _ => return None,
+        };
+        let (ValueKind::Bare(word) | ValueKind::Literal(word)) = &target.kind else {
+            return None;
+        };
+        let name = word
+            .get(..4)
+            .filter(|drive| drive.eq_ignore_ascii_case("env:"))
+            .and_then(|_| word.get(4..))
+            .filter(|name| !name.is_empty() && !name.contains(['*', '?', '[', '=', '\0']))?;
+        if !removal {
+            return None;
+        }
+        let entries = vec![(name.to_owned(), Expr::Null { span: None })];
+        Some(self.session_environment(statement, entries))
+    }
+
+    /// The call `session env: {NAME: value, ...}` with its correction.
+    fn session_environment(
+        &mut self,
+        statement: &Statement,
+        entries: Vec<(String, Expr)>,
+    ) -> TranslatedStatement {
+        let span = self.span(statement.start, statement.end);
+        let entries = entries
+            .into_iter()
+            .map(|(k, v)| MapEntry { k, v, span: None })
+            .collect();
+        let stage = NurtStage {
+            name: "session".to_owned(),
+            args: vec![Arg {
+                name: Some("env".to_owned()),
+                value: Expr::Map {
+                    entries,
+                    span: None,
+                },
+                span: None,
+            }],
+            span: Some(span),
+        };
+        let pipeline = NurtPipeline {
+            head: Head::Stage(stage),
+            stages: Vec::new(),
+            span: Some(span),
+        };
+        let statement_node = NurtStatement::Pipeline(pipeline);
+        let rule = self.table.syntax.environment;
+        self.record_correction(
+            rule,
+            (statement.start, statement.end),
+            statement_text(&statement_node),
+            CorrectionKind::Habit,
+        );
+        TranslatedStatement {
+            statement: statement_node,
+            effect: false,
         }
     }
 
@@ -856,7 +1065,16 @@ impl<'a> Session<'a> {
             ValueKind::Literal(_)
             | ValueKind::Expandable(_)
             | ValueKind::Bare(_)
-            | ValueKind::Number(_) => {
+            | ValueKind::Number(_)
+            | ValueKind::Binary { .. }
+            | ValueKind::Member { .. } => {
+                let computed = matches!(
+                    value.kind,
+                    ValueKind::Binary { .. } | ValueKind::Member { .. }
+                );
+                if continued && computed {
+                    return Err(self.expression_error(value));
+                }
                 if continued {
                     chain.literal = Some(value.clone());
                     return Ok(());
@@ -882,7 +1100,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn expression_error(&self, value: &Value) -> Error {
+    pub(crate) fn expression_error(&self, value: &Value) -> Error {
         self.uncorrectable(
             "expression",
             "a PowerShell expression has no Nurt form; write the commands that compute the value",
@@ -892,7 +1110,7 @@ impl<'a> Session<'a> {
         )
     }
 
-    fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
+    pub(crate) fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
         self.uncorrectable(
             "unknown_variable",
             format!("`${name}` is not a result named with let in this program"),
@@ -928,6 +1146,12 @@ impl<'a> Session<'a> {
                     .collect::<Result<_, _>>()?,
                 span: Some(span),
             }),
+            ValueKind::Binary { .. } | ValueKind::Member { .. } => self.value_expr(value),
+            ValueKind::Expandable(parts)
+                if parts.iter().any(|part| !matches!(part, StrPart::Text(_))) =>
+            {
+                self.value_expr(value)
+            }
             _ => Ok(text(self.plain(value)?, span)),
         }
     }
@@ -2066,6 +2290,7 @@ impl<'a> Session<'a> {
                 v: self.int(value)?,
                 span: Some(span),
             },
+            ValueType::Job => text(format!("j{}", self.int(value)?), span),
             ValueType::Depth => Expr::Int {
                 v: self.int(value)?.saturating_add(1),
                 span: Some(span),
@@ -2972,6 +3197,10 @@ fn set_value(value: &SetValue, span: Span) -> Expr {
         },
         SetValue::Int(int) => Expr::Int {
             v: *int,
+            span: Some(span),
+        },
+        SetValue::Duration(millis) => Expr::Dur {
+            v: *millis,
             span: Some(span),
         },
         SetValue::Ident(name) => ident(name.clone(), span),
