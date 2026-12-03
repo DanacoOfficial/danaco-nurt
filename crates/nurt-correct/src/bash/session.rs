@@ -57,6 +57,30 @@ const ELEVATION_USER_FLAGS: &[&str] = &["-u", "--user"];
 /// Rule of a line that starts with a program of the system and is run as
 /// written (`make test -j4`, `^find /a -name x`).
 pub(crate) const PROGRAM_LINE_RULE: &str = "B60";
+/// Adjustment of the niceness of `nice` without a flag.
+const DEFAULT_ADJUSTMENT: i64 = 10;
+
+/// Bytes in one kibibyte, the unit of the sizes of `ulimit`.
+const KIBIBYTE: u64 = 1024;
+
+/// Name of the `io_priority` that `ionice` gives with a class and a level;
+/// `None` for a class that does not exist. The class 0 is the default, the
+/// class 1 (real time) has no equivalent and gives the highest priority, the
+/// class 3 is idle; the levels 0 to 3 of the best-effort class are high, 4 is
+/// normal and 5 to 7 are low.
+fn io_priority_name(class: i64, level: Option<i64>) -> Option<&'static str> {
+    match class {
+        0 => Some("normal"),
+        1 => Some("high"),
+        2 => Some(match level.unwrap_or(4) {
+            0..=3 => "high",
+            4 => "normal",
+            _ => "low",
+        }),
+        3 => Some("idle"),
+        _ => None,
+    }
+}
 
 /// Rule of a command of the table that runs as the program because a flag
 /// of it has no equivalent in Nurt.
@@ -904,6 +928,16 @@ impl<'a> Session<'a> {
             "env" if words.len() > 1 => {
                 return self.env_prefix(simple, &words[1..], input, options);
             }
+            "nice" if words.len() > 1 => {
+                return self.nice_prefix(simple, &words[1..], input, options, first.span);
+            }
+            "ionice" if words.len() > 1 => {
+                return self.ionice_command(simple, &words[1..], input, options, first.span);
+            }
+            "exec" if words.len() > 1 => {
+                return self.exec_command(simple, &words[1..], input, options, first.span);
+            }
+            "ulimit" => return self.ulimit(simple, &words[1..], first.span),
             "cd" | "export" => {
                 return Err(self.error(
                     ErrorCode::Uncorrectable,
@@ -1272,6 +1306,424 @@ impl<'a> Session<'a> {
         .with_next_step("give the command itself with the call parameter `privilege: elevated`")
         .with_next_step(
             "give the account with the call parameter `as_user: \"NAME\"` to run as another account",
+        )
+    }
+
+    /// `nice [-n N] CMD`, `nice -N CMD`, `nice --adjustment=N CMD`: the
+    /// translation of `CMD` with the parameter `priority: N` of `run`; the
+    /// adjustment is 10 without a flag.
+    fn nice_prefix(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let mut niceness: i64 = DEFAULT_ADJUSTMENT;
+        let mut inner = words;
+        while let Some((first, tail)) = inner.split_first() {
+            let flag = first.value.raw.as_str();
+            if flag == "--" {
+                inner = tail;
+                break;
+            }
+            if !flag.starts_with('-') || flag == "-" {
+                break;
+            }
+            if flag == "-n" || flag == "--adjustment" {
+                let Some((value, rest)) = tail.split_first() else {
+                    return Err(self.flag_without_value(first.span, flag));
+                };
+                niceness = self.niceness_word(value)?;
+                inner = rest;
+            } else if let Some(text) = flag.strip_prefix("--adjustment=") {
+                niceness = self.niceness_text(text, first.span)?;
+                inner = tail;
+            } else if let Some(text) = flag.strip_prefix("-n") {
+                niceness = self.niceness_text(text, first.span)?;
+                inner = tail;
+            } else if flag[1..].bytes().all(|byte| byte.is_ascii_digit()) {
+                niceness = self.niceness_text(&flag[1..], first.span)?;
+                inner = tail;
+            } else {
+                return Err(self.unsupported_flag(first.span, flag, "nice", "run", "priority"));
+            }
+        }
+        if inner.is_empty() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "no_translation",
+                simple.span,
+                &[("command", "nice")],
+            ));
+        }
+        let variants = self.nested_words(simple, inner, input, options)?;
+        let priority = named(
+            "priority",
+            Expr::Int {
+                v: niceness,
+                span: None,
+            },
+        );
+        self.with_run_argument(variants, priority, span)
+    }
+
+    /// `ionice [-c CLASS] [-n LEVEL] CMD`: the translation of `CMD` with the
+    /// parameter `io_priority` of `run`. `ionice -c CLASS [-n LEVEL] -p PID`
+    /// changes a running process: `renice io_priority: ...` on the process.
+    fn ionice_command(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let mut class: Option<i64> = None;
+        let mut level: Option<i64> = None;
+        let mut pid: Option<Bound> = None;
+        let mut inner = words;
+        while let Some((first, tail)) = inner.split_first() {
+            let flag = first.value.raw.as_str();
+            if flag == "--" {
+                inner = tail;
+                break;
+            }
+            if !flag.starts_with('-') || flag == "-" {
+                break;
+            }
+            let (name, value, rest) = match flag {
+                "-c" | "--class" | "-n" | "--classdata" | "-p" | "--pid" => {
+                    let Some((value, rest)) = tail.split_first() else {
+                        return Err(self.flag_without_value(first.span, flag));
+                    };
+                    (flag, value, rest)
+                }
+                "-t" | "--ignore" => {
+                    inner = tail;
+                    continue;
+                }
+                other => {
+                    return Err(self.unsupported_flag(
+                        first.span,
+                        other,
+                        "ionice",
+                        "run",
+                        "io_priority",
+                    ));
+                }
+            };
+            match name {
+                "-c" | "--class" => class = Some(self.small_number(value)?),
+                "-n" | "--classdata" => level = Some(self.small_number(value)?),
+                _ => pid = Some(self.operand(value)?),
+            }
+            inner = rest;
+        }
+        let Some(name) = io_priority_name(class.unwrap_or(2), level) else {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "invalid_value",
+                span,
+                &[("value", "ionice class")],
+            ));
+        };
+        let priority = named(
+            "io_priority",
+            Expr::Ident {
+                v: name.to_owned(),
+                span: None,
+            },
+        );
+        if let Some(pid) = pid {
+            let target = self.convert(&pid, Conversion::Int).map_err(|_| {
+                self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_number",
+                    span,
+                    &[("value", "pid")],
+                )
+            })?;
+            let processes = Stage {
+                name: "processes".to_owned(),
+                args: vec![named("pid", target)],
+                span: Some(simple.span),
+            };
+            let renice = Stage {
+                name: "renice".to_owned(),
+                args: vec![priority],
+                span: Some(simple.span),
+            };
+            let stages = vec![processes, renice];
+            self.record(
+                "B36",
+                CorrectionClass::Certain,
+                span,
+                print_pipeline(&pipeline(&stages)),
+                "habit",
+            );
+            return Ok(Variants::one(stages, "effect"));
+        }
+        if inner.is_empty() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "no_translation",
+                simple.span,
+                &[("command", "ionice")],
+            ));
+        }
+        let variants = self.nested_words(simple, inner, input, options)?;
+        self.with_run_argument(variants, priority, span)
+    }
+
+    /// `exec CMD ARGS`: the program `CMD` replaces the console process, the
+    /// command `exec`. The options of the line (`VAR=x exec CMD`) are kept
+    /// as `env`.
+    fn exec_command(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        _input: Option<&str>,
+        options: &RunOptions,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        if words[0].value.raw.starts_with('-') {
+            return Err(self.unsupported_flag(
+                words[0].span,
+                words[0].value.raw.as_str(),
+                "exec",
+                "exec",
+                "command, cwd, env, inherit_env",
+            ));
+        }
+        if options.timeout.is_some() || options.background {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "options_without_program",
+                options.span.unwrap_or(span),
+                &[],
+            ));
+        }
+        let translated = self.run_program_with(simple, words, None, options)?;
+        let translated = self.apply_run_options(translated, options, simple.span)?;
+        Ok(translated.map(|mut piece| {
+            if let Some(stage) = piece.stages.last_mut()
+                && stage.name == "run"
+            {
+                "exec".clone_into(&mut stage.name);
+            }
+            piece
+        }))
+    }
+
+    /// `ulimit` with flags that set a limit: the call `session` with the
+    /// parameters of the limits, which apply to every program of the session.
+    /// Without a value, or with `-a`, the limits are read: `limits`.
+    fn ulimit(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let mut args: Vec<Arg> = Vec::new();
+        let mut index = 0;
+        while index < words.len() {
+            let flag_word = &words[index];
+            let flag = flag_word.value.raw.as_str();
+            index += 1;
+            match flag {
+                "-a" | "--all" | "-S" | "-H" => {}
+                "-n" | "-u" | "-c" | "-t" | "-v" | "-s" | "-f" => {
+                    let Some(value) = words
+                        .get(index)
+                        .filter(|next| !next.value.raw.starts_with('-'))
+                    else {
+                        continue;
+                    };
+                    index += 1;
+                    args.push(self.limit_argument(flag, value)?);
+                }
+                other => {
+                    return Err(self.unsupported_flag(
+                        flag_word.span,
+                        other,
+                        "ulimit",
+                        "session",
+                        "max_open_files, max_processes, max_file_size, max_stack, max_cpu, max_memory, core_dump",
+                    ));
+                }
+            }
+        }
+        let stage = Stage {
+            name: (if args.is_empty() { "limits" } else { "session" }).to_owned(),
+            args,
+            span: Some(simple.span),
+        };
+        self.record(
+            "B36",
+            CorrectionClass::Certain,
+            span,
+            super::tree::print_stage(&stage),
+            "habit",
+        );
+        Ok(Variants::one(vec![stage], "other"))
+    }
+
+    /// Argument of `session` for the limit `flag` of `ulimit` with the value
+    /// in `word`: the units of `ulimit` are seconds for `-t`, kibibytes for
+    /// `-v`, `-s` and `-f`, and a count for `-n` and `-u`; `-c` has a
+    /// translation only for 0.
+    fn limit_argument(&self, flag: &str, word: &Located<Word>) -> Result<Arg, Error> {
+        let invalid = |value: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "invalid_number",
+                word.span,
+                &[("value", value)],
+            )
+        };
+        let text = word.value.literal().unwrap_or_default();
+        let number: u64 = text.parse().map_err(|_| invalid(&text))?;
+        let kibibytes = |number: u64| {
+            number
+                .checked_mul(KIBIBYTE)
+                .map(|v| Expr::Size { v, span: None })
+                .ok_or_else(|| invalid(&text))
+        };
+        let count = |number: u64| {
+            i64::try_from(number)
+                .map(|v| Expr::Int { v, span: None })
+                .map_err(|_| invalid(&text))
+        };
+        Ok(match flag {
+            "-n" => named("max_open_files", count(number)?),
+            "-u" => named("max_processes", count(number)?),
+            "-t" => named(
+                "max_cpu",
+                Expr::Dur {
+                    v: number.checked_mul(1000).ok_or_else(|| invalid(&text))?,
+                    span: None,
+                },
+            ),
+            "-v" => named("max_memory", kibibytes(number)?),
+            "-s" => named("max_stack", kibibytes(number)?),
+            "-f" => named("max_file_size", kibibytes(number)?),
+            _ if number == 0 => named(
+                "core_dump",
+                Expr::Bool {
+                    v: false,
+                    span: None,
+                },
+            ),
+            _ => return Err(invalid(&text)),
+        })
+    }
+
+    /// Adds `argument` to the `run` of the translation of a prefix command
+    /// such as `nice`; any other translation cannot take it.
+    fn with_run_argument(
+        &self,
+        variants: Variants,
+        argument: Arg,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let is_run = variants
+            .primary()
+            .stages
+            .last()
+            .is_some_and(|stage| stage.name == "run");
+        if !is_run {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "options_without_program",
+                span,
+                &[],
+            ));
+        }
+        let variants = variants.map(|mut piece| {
+            if let Some(stage) = piece.stages.last_mut() {
+                append_args(stage, vec![argument.clone()]);
+            }
+            piece
+        });
+        self.record(
+            "B30",
+            CorrectionClass::Certain,
+            span,
+            piece_text(variants.primary()),
+            "habit",
+        );
+        Ok(variants)
+    }
+
+    /// Niceness written in `word`.
+    fn niceness_word(&self, word: &Located<Word>) -> Result<i64, Error> {
+        let text = word.value.literal().unwrap_or_default();
+        self.niceness_text(&text, word.span)
+    }
+
+    /// Niceness from -20 to 19 written in `text`.
+    fn niceness_text(&self, text: &str, span: Span) -> Result<i64, Error> {
+        text.parse::<i64>()
+            .ok()
+            .filter(|niceness| (-20..=19).contains(niceness))
+            .ok_or_else(|| {
+                self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_value",
+                    span,
+                    &[("value", text)],
+                )
+            })
+    }
+
+    /// Small non-negative number written in `word`.
+    fn small_number(&self, word: &Located<Word>) -> Result<i64, Error> {
+        let text = word.value.literal().unwrap_or_default();
+        text.parse::<i64>()
+            .ok()
+            .filter(|number| (0..=7).contains(number))
+            .ok_or_else(|| {
+                self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_number",
+                    word.span,
+                    &[("value", text.as_str())],
+                )
+            })
+    }
+
+    /// `E_UNCORRECTABLE`: a flag of `command` that its translation into
+    /// `target` does not have; `params` lists the parameters of the target.
+    fn unsupported_flag(
+        &self,
+        span: Span,
+        flag: &str,
+        command: &str,
+        target: &str,
+        params: &str,
+    ) -> Error {
+        self.error(
+            ErrorCode::Uncorrectable,
+            "flag_without_equivalent",
+            span,
+            &[
+                ("flag", flag),
+                ("command", command),
+                ("target", target),
+                ("params", params),
+            ],
+        )
+    }
+
+    /// `E_UNCORRECTABLE`: a flag that needs a value has none.
+    fn flag_without_value(&self, span: Span, flag: &str) -> Error {
+        self.error(
+            ErrorCode::Uncorrectable,
+            "flag_without_value",
+            span,
+            &[("flag", flag)],
         )
     }
 
