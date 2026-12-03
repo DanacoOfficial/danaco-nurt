@@ -1,0 +1,96 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           crates/nurt-correct/tests/run_output_filters.rs
+// Responsibility:   Tests of `head`, `tail` and `grep` after a program as the parameters of `run`.
+// Dependencies:     nurt_contracts, nurt_correct
+// Author:           Danaco Official
+// Version:          0.1.6, 2026-12-03
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+// A failed unwrap, expectation or panic is how a test reports a failure.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+//! Tests of `head`, `tail` and `grep` after a program as the parameters
+//! `head`, `tail` and `filter` of `run`.
+
+use nurt_contracts::error::ErrorCode;
+use nurt_correct::bash::{Mode, TranslateContext, translate_with};
+
+/// Script mode without `base` and without known `let` names.
+const SCRIPT: TranslateContext<'static> = TranslateContext {
+    base: None,
+    lets: &[],
+    functions: &[],
+    mode: Mode::Script,
+};
+
+/// The text of the translation of one statement, or the code of its error.
+fn outcome(input: &str) -> Result<String, ErrorCode> {
+    match translate_with(input, &SCRIPT) {
+        Some(Ok(translation)) => Ok(translation.text()),
+        Some(Err(error)) => Err(error.code()),
+        None => panic!("{input:?} is not a bash habit"),
+    }
+}
+
+#[test]
+fn tail_after_a_program_is_the_parameter_tail() {
+    assert_eq!(
+        outcome("make test | tail -20").as_deref(),
+        Ok("run [\"make\", \"test\"] tail: 20")
+    );
+    assert_eq!(
+        outcome("make test | tail").as_deref(),
+        Ok("run [\"make\", \"test\"] tail: 10")
+    );
+    assert_eq!(
+        outcome("make test | tail -n 5").as_deref(),
+        Ok("run [\"make\", \"test\"] tail: 5")
+    );
+}
+
+#[test]
+fn head_after_a_program_is_the_parameter_head() {
+    assert_eq!(
+        outcome("docker ps | head -n 3").as_deref(),
+        Ok("run [\"docker\", \"ps\"] head: 3")
+    );
+}
+
+#[test]
+fn grep_after_a_program_is_the_parameter_filter() {
+    assert_eq!(
+        outcome("docker ps | grep -i web").as_deref(),
+        Ok("run [\"docker\", \"ps\"] filter: /web/i")
+    );
+    assert_eq!(
+        outcome("docker ps | grep -E 'web|db'").as_deref(),
+        Ok("run [\"docker\", \"ps\"] filter: /web|db/")
+    );
+}
+
+#[test]
+fn the_filters_of_one_program_add_up() {
+    assert_eq!(
+        outcome("docker logs app | grep error | tail -5").as_deref(),
+        Ok("run [\"docker\", \"logs\", \"app\"] filter: /error/ tail: 5")
+    );
+}
+
+#[test]
+fn other_forms_have_no_translation() {
+    for input in [
+        "make test | tail -n +5",
+        "make test | tail -f",
+        "docker ps | grep -v web",
+        "docker ps | grep 'a|b'",
+        "docker ps | grep web db",
+        "docker ps | head -c 10",
+        "docker ps | tail -2 | tail -1",
+        "docker ps | tail -3 > out.txt",
+    ] {
+        assert_eq!(outcome(input), Err(ErrorCode::Uncorrectable), "{input}");
+    }
+}

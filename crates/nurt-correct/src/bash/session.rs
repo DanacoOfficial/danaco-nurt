@@ -755,6 +755,15 @@ impl<'a> Session<'a> {
                 RunOptions::default()
             };
             let name = simple.words.first().and_then(|word| word.value.literal());
+            let folded = match (result.as_mut(), name.as_deref()) {
+                (Some(previous), Some(word @ ("head" | "tail" | "grep"))) => {
+                    super::runfilter::fold(self, simple, word, previous)
+                }
+                _ => false,
+            };
+            if folded {
+                continue;
+            }
             result = Some(match (result, name.as_deref()) {
                 (None, _) => {
                     self.followed.set(pipe.commands.len() > 1);

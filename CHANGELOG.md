@@ -65,6 +65,10 @@ their own version numbers, described in the specification.
   advises `schtasks.exe`.
 - `ForEach-Object { $_ -replace 'a', 'b' }` over the lines of `Get-Content`
   becomes `replace /a/i "b"` (`-creplace` keeps the case).
+- `head`, `tail` and `grep` after a program become the parameters of `run`
+  (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `… |
+  head -n 5` is `head: 5` and `… | grep -i web` is `filter: /web/i`. Other
+  forms (`tail -f`, `tail -n +5`, `grep -v`, a file operand) stay errors.
 - `xargs -n N -P M CMD` after a command that lists files becomes
   `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
   assumption that `run` starts one process per record.

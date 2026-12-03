@@ -347,6 +347,14 @@ canonical = 'run ["docker", "ps", "-a"]'
 outcome = "corrected"
 
 [[entry]]
+id = "B24"
+topic = "Programs of the system"
+habit = "make test | tail -20"
+canonical = 'run ["make", "test"] tail: 20'
+outcome = "corrected"
+note = "head, tail and grep after a program are the parameters head, tail and filter of run"
+
+[[entry]]
 id = "B63"
 topic = "Programs of the system"
 habit = "ping -c 3 example.org"
