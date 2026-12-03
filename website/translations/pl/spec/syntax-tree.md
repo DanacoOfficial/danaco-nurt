@@ -238,6 +238,10 @@ Reguły konstrukcji wersji 1.1:
 4. W warunku `exists <operand>` jest `call` do `exists`.
 5. Zakresy konstrukcji obejmują ją od pierwszego słowa do klamry zamykającej.
    Formater zachowuje komentarze konstrukcji przed nią.
+5a. (wersja 1.2) `define` może być instrukcją ciała funkcji; binder utrzymuje
+   wtedy widoczne w jego ciele nazwy funkcji otaczającej. `call(name, …)` jest
+   wyrażeniem `call` funkcji wbudowanej `call`, której pierwszym argumentem jest
+   tekst z nazwą funkcji programu.
 
 Reguły drzewa powierzchniowego:
 

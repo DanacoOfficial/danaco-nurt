@@ -134,6 +134,19 @@ before the stage starts, and its value is the value of the argument; the
 arguments of the call are evaluated at the same time, so they do not read the
 fields of the records that the stage processes.
 
+A `define` may stand in the body of a function, at the level of its
+statements. The function it defines is a closure: its body sees the names of
+the enclosing function, its parameters and its `let` names, with the values
+that they had when the `define` ran. Functions are not values. A function is
+called by its name, or through a text that holds its name, with the
+expression function `call(name, argument, …)`, which lets a function be the
+parameter of another one:
+`define apply(f: text, x: int): int { return call(@f, @x) }`. The first
+argument of `call` is the name; a name that no function has is
+`E_UNKNOWN_NAME`. A function defined in a function is visible to the rest of
+the program after the enclosing function has run, and has one set of values,
+those of the last run of the enclosing function.
+
 ## 6. Script parameters
 
 ```ebnf

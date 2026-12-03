@@ -135,6 +135,18 @@ raz, przed rozpoczęciem etapu, a jego wartość jest wartością argumentu;
 argumenty wywołania są obliczane w tym samym czasie, więc nie czytają pól
 rekordów, które przetwarza etap.
 
+`define` może stać w ciele funkcji, na poziomie jej instrukcji. Funkcja, którą
+definiuje, jest domknięciem: jej ciało widzi nazwy funkcji otaczającej, jej
+parametry i nazwy jej `let`, z wartościami, które miały, gdy `define` się
+wykonało. Funkcje nie są wartościami. Funkcję wywołuje się po nazwie albo przez
+tekst z jej nazwą, funkcją wyrażeń `call(name, argument, …)`, która pozwala
+uczynić funkcję parametrem innej:
+`define apply(f: text, x: int): int { return call(@f, @x) }`. Pierwszym
+argumentem `call` jest nazwa; nazwa, której nie ma żadna funkcja, jest błędem
+`E_UNKNOWN_NAME`. Funkcja zdefiniowana w funkcji jest widoczna dla reszty
+programu po wykonaniu funkcji otaczającej i ma jeden zestaw wartości, z
+ostatniego uruchomienia funkcji otaczającej.
+
 ## 6. Parametry skryptu {#6-script-parameters}
 
 ```ebnf

@@ -235,6 +235,11 @@ Rules of the version 1.1 constructs:
 4. In a condition `exists <operand>` is a `call` of `exists`.
 5. The spans of a construct cover it from its first word to the closing brace.
    The formatter keeps the comments of a construct before it.
+5a. (version 1.2) A `define` may be a statement of the body of a function; the
+   binder then keeps the names of the enclosing function visible in its body.
+   `call(name, …)` is a `call` expression of the built-in function `call`
+   whose first argument is the text with the name of a function of the
+   program.
 
 Rules of the surface tree:
 
