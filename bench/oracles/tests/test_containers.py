@@ -41,6 +41,10 @@ class ContainerFilesTest(unittest.TestCase):
             self.assertRegex(argument[1], r"^[0-9a-f]{64}$", argument[0])
         self.assertEqual(len(re.findall(r"(?m)^ARG \w+_SHA256=", text)), 3)
 
+    def test_windows_executables_are_copied_to_a_path_with_a_space_in_json_form(self):
+        text = self.read("windows/Containerfile")
+        self.assertRegex(text, r'(?m)^COPY \["nurt\.exe", "nurt-bench\.exe", "C:/Program Files/Danaco Nurt/"\]$')
+
 
 if __name__ == "__main__":
     unittest.main()

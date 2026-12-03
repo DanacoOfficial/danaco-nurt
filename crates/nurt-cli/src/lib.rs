@@ -4,9 +4,9 @@
 //
 // Module:           nurt-cli
 // Responsibility:   Library of the `nurt` command line interface.
-// Dependencies:     app
+// Dependencies:     app, interpreters
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Library of the `nurt` command line interface.
@@ -32,6 +32,7 @@ pub mod doctor;
 mod elevated;
 pub mod exit;
 pub mod integrations;
+pub mod interpreters;
 pub mod login;
 pub mod output;
 pub mod params;

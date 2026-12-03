@@ -24,7 +24,9 @@ A line that starts with a cmdlet in the form `Verb-Noun`, or with an alias of on
 
 `Get-ChildItem -Path D` becomes `list "D"`. With `-Recurse -Filter "*.go"` it becomes `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` becomes `read "F" last: N`. `Set-Content`, `Add-Content` and `Out-File` become `write` with `mode: overwrite` or `mode: append`. `Tee-Object` at the end of a pipeline is `Out-File` (`-Append` is `mode: append`); in the middle of a pipeline, or with `-Variable`, it has no translation, because `write` passes nothing on. `Select-String` ignores case by default, so the translation adds `case_sensitive: false`.
 
-`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` and `New-Item` become `copy`, `move`, `remove`, `rename` and `create`. `Test-Path P` becomes `info "P"`, whose record has the field `exists`.
+`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` and `New-Item` become `copy`, `move`, `remove`, `rename` and `create`. `Test-Path P` becomes `info "P"`, whose record has the field `exists`. `New-Item -ItemType SymbolicLink -Path L -Value T` (and `Junction`) becomes `create "L" type: link target: "T"`, because the `-Value` of a link is its target, not text to write.
+
+`Get-Content F -Wait` has no translation, because no command follows a file: read the end again with `read "F" last: N`. `Set-Acl` takes an access control object, which has no Nurt form; on Linux write the entries with `attributes acl:`, and on Windows protect a file with `attributes readonly: true`.
 
 ```nurt
 find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: desc |> first 5
@@ -41,6 +43,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 ## Registry, services and processes
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
+
+`Wait-Process -Name N` has no command of its own; the error gives the loop that does the same: `while (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }` (for `-Id`, `processes pid: N`). `ForEach-Object -Parallel { … } -ThrottleLimit N` is `each (RECORDS) as item { … } parallel: N`; the block must be written by hand, and the error names the form.
 
 `Suspend-Process` and `Resume-Process` become `processes pid: N |> suspend` and `|> resume`. `Start-Process -Priority Idle` becomes `run [...] priority: low`: `Idle` and `BelowNormal` are `low`, `AboveNormal`, `High` and `RealTime` are `high`. The assignment `$p.PriorityClass = 'Idle'` of a process that already runs has no text translation; write `processes pid: N |> renice low`. `[Environment]::Exit(N)` ends the process of the console, which is not a command, and has no translation; `exec` replaces the process by a program. A signal has no meaning on Windows, and `signal` maps the names that have an equivalent: `int` to `CTRL_C_EVENT`, `quit` and `break` to `CTRL_BREAK_EVENT`, `term`, `hup` and `kill` to `TerminateProcess`, `stop` and `cont` to the suspension and the resumption of the threads; `signals` lists them, and any other signal fails with `E_OS_ONLY` and the fix `signals`. Limits of a process on Windows are the limits of a job object: `run` takes `max_processes`, `max_cpu` and `max_memory`, and `limits` reads them.
 
@@ -62,7 +66,7 @@ A scheduled task is a schedule of Nurt (the commands of `schedule`). `Start-Sche
 
 ## Conditions, loops, functions and parameters
 
-The corrections translate single cmdlets. The constructs of a script are written in Nurt by hand, because they are part of the language and not of the correction of one line. Each construct is one journal entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
+A script translates statement by statement. The cmdlets of a statement are translated by the corrections, and the control statements around them (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, dot sourcing and `Import-Module`) by the rules of this section, so `nurt migrate` needs no `run ["pwsh", …]` for them. A condition is translated from its text: variables, numbers with `KB`, `MB` and `GB`, strings, `Test-Path`, `$LASTEXITCODE`, `$?` and the operators `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; a member (`$x.Length`), a method and a command other than `Test-Path` in a condition have no translation, and the error names the part. `for` is translated for whole numbers (`for ($i = 1; $i -le 10; $i += 2)`). In a `catch`, `$_` and `$_.Exception.Message` are the variable `e` and `e.message`. Each construct is one journal entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
 
 | PowerShell | Nurt |
 |---|---|
@@ -73,6 +77,16 @@ The corrections translate single cmdlets. The constructs of a script are written
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` inside a loop |
 | `A; B; C` with changes that must stand or fall together | `steps { A  B  C }` |
+| `try { A } catch { B } finally { C }`, `$_.Exception.Message` | `try { A } on_error as e { B } finally { C }`; `e.message`, `e.code` |
+| `trap { … }`, a `finally` that removes a lock file | `on_exit { … }`, `on_signal interrupt { … }` at the top of the program |
+| `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
+| `return $x` in a function | `return @x`; the function declares its result type with `define F(…): int { … }` |
+| `exit 3` | `exit 3` |
+| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"`; the library is the file with the extension `.nurt` that `nurt migrate` writes |
+| `Invoke-Expression 'Remove-Item C:\a -Recurse'` | the translation of the text: `remove "C:/a"`; a text built at run time is rejected, and a text of the language is run by `eval` |
+| `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
+| `Push-Location D; …; Pop-Location`, `$env:CI = "1"` for a block | `with cwd: "D" env: {"CI": "1"} { … }` |
+| `Set-PSDebug -Trace 1` … `Set-PSDebug -Off` | `with trace: true { … }`; for the whole program the option `--trace` |
 
 ## Variables and expressions
 
@@ -149,7 +163,7 @@ The native commands of the administration group replace the modules of the syste
 
 ## What is rejected
 
-`Invoke-Expression` is rejected: Nurt has no `eval`. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
+`Invoke-Expression` with a text built at run time is rejected: the text is PowerShell, and the command `eval` runs a text of the language. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
 
 ## Configuring the shell
 
