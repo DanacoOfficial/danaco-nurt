@@ -20,6 +20,23 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- A `let` that holds one record with one value (`let i = evaluate 0`) is that
+  value in an expression, so `evaluate @i + 1`, `evaluate (@i) + 1` and
+  `while @i < 3 { … }` no longer end with `E_TYPE`; the records stay available
+  to `@i |> …`, `each` and `@i.0.value`. A `(evaluate 1)` in a condition gives
+  the value, not the record.
+- A `let` of a name that is already defined outside the block (in `while`,
+  `each`, `repeat`, `when`) replaces that name for the rest of the program
+  instead of being dropped at the end of the block, so
+  `let i = evaluate 0` followed by `while @i < 3 { let i = evaluate @i + 1 }`
+  ends with `i` equal to 3 and no longer runs to the iteration limit. A name
+  defined for the first time inside a block is still gone after it.
+- A `while` whose first line ends with `{` is read as the Nurt construct and
+  no longer taken for the `while … do` of bash, which made
+  `while @i < 3 { … }` without `limit:` end with `E_UNCORRECTABLE`.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
