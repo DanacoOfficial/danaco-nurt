@@ -4,7 +4,7 @@
 //
 // Module:           nurt-nodehost
 // Responsibility:   Entry point of the node personality: options, runtime, event loop, exit codes.
-// Dependencies:     nurt_interp_host, nurt_js, nurt_node_bindings
+// Dependencies:     nurt_interp_host, nurt_js, nurt_node_bindings, nurt_node_resolve
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -39,6 +39,7 @@
 pub mod bootstrap;
 pub mod exit_code;
 mod host;
+mod loaders;
 pub mod options;
 mod signals;
 pub mod version;
@@ -54,6 +55,8 @@ Options:\n\
   -h, --help                  print this help\n\
   -p, --print <script>        evaluate the script and print the result\n\
   -v, --version               print the version\n\
+  -r, --require <module>      preload the CommonJS module before the script\n\
+  --import <module>           preload the ES module before the script\n\
   --env-file <file>           load the environment variables of the file\n\
   --input-type <type>         type of the code of -e and of the standard input: commonjs or module\n\
   --max-old-space-size <MiB>  limit of the heap\n\
