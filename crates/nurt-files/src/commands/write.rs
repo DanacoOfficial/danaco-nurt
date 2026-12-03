@@ -43,7 +43,7 @@
 //! without one. The parameter `line_ending` converts every line ending of the
 //! text in any case.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io::{Read, SeekFrom};
 use std::sync::Arc;
@@ -73,6 +73,7 @@ use nurt_text::eol::{self, Terminator};
 use serde_json::Value as Json;
 
 use crate::commands::validate::{Validate, check_change, validate_param};
+use crate::common::access::ensure_parents_writable;
 use crate::common::etag::{Observed, check_if_match_hashed, observe};
 use crate::common::mutation::{applied_change, fs_target, planned_change};
 use crate::common::notable::{at_path, preserved_text};
@@ -1379,44 +1380,17 @@ impl<'c> Planner<'c> {
     /// not exist yet is created by the plan and is not checked.
     fn ensure_writable(&self) -> Result<()> {
         let fs = self.ctx.require_fs()?;
-        let mut known: BTreeMap<AbsPath, bool> = BTreeMap::new();
-        let mut blocked: Vec<String> = Vec::new();
-        for op in &self.ops {
+        let paths = self.ops.iter().filter_map(|op| {
             let TargetPath::Fs(path) = &op.target.path else {
-                continue;
+                return None;
             };
-            if !matches!(
+            matches!(
                 op.target.action,
                 TargetAction::Create | TargetAction::Modify
-            ) {
-                continue;
-            }
-            let Some(dir) = path.parent() else {
-                continue;
-            };
-            let writable = *known
-                .entry(dir.clone())
-                .or_insert_with(|| fs.can_write_dir(&dir).unwrap_or(true));
-            if !writable {
-                blocked.push(format!("the directory `{dir}` of `{path}` is not writable"));
-            }
-        }
-        match blocked.as_slice() {
-            [] => Ok(()),
-            [only] => Err(Error::new(ErrorCode::Permission, only.clone())
-                .with_problem("parent_not_writable")
-                .with_detail("problems", Json::from(blocked.clone()))),
-            many => Err(Error::new(
-                ErrorCode::Permission,
-                format!(
-                    "{} problems found before the write and nothing was changed: {}",
-                    many.len(),
-                    many.join("; ")
-                ),
             )
-            .with_problem("parent_not_writable")
-            .with_detail("problems", Json::from(blocked.clone()))),
-        }
+            .then_some(path)
+        });
+        ensure_parents_writable(fs, paths)
     }
 
     fn push(&mut self, target: TargetSpec, work: Work, change: Change) {

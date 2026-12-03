@@ -35,6 +35,7 @@ use super::conflict::{
     kind_mismatch_error, missing_state, on_conflict_param, require_shared_directory, run_steps,
     same_entry_error, sources, walk_tree,
 };
+use crate::common::access::ensure_parents_writable;
 use crate::common::mutation::planned_change;
 use crate::common::path::PATH_FIELD;
 use crate::registry;
@@ -116,6 +117,7 @@ impl EffectStage for Move {
             on_conflict,
             placer: Placer::new(fs),
             steps: Vec::new(),
+            touched: Vec::new(),
             summary: Summary::default(),
         };
         for (index, source) in sources.iter().enumerate() {
@@ -128,6 +130,7 @@ impl EffectStage for Move {
             }
             planner.move_entry(source, &destination)?;
         }
+        ensure_parents_writable(fs, planner.touched.iter())?;
         Ok(planner.finish())
     }
 
@@ -202,6 +205,9 @@ struct Planner<'a> {
     on_conflict: OnConflict,
     placer: Placer<'a>,
     steps: Vec<Step>,
+    /// Sources and targets of the planned renames: the directories that hold
+    /// them are changed.
+    touched: Vec<AbsPath>,
     summary: Summary,
 }
 
@@ -261,6 +267,8 @@ impl Planner<'_> {
                 Some(target.to_language_string()),
             );
         }
+        self.touched.push(source.path.clone());
+        self.touched.push(target.clone());
         let op = FileOp::rename(source.path.clone(), target, replace)
             .expect(Expect::Etag(meta.etag()))
             .size_hint(meta.size);
@@ -346,6 +354,29 @@ mod tests {
 
     fn to(args: BoundArgs, path: &AbsPath) -> BoundArgs {
         args.with(TO, path_arg(path), false)
+    }
+
+    #[test]
+    fn a_plan_that_changes_a_directory_that_cannot_be_written_fails_with_permission() {
+        let test = TestContext::new();
+        let locked = file(&test, "/locked/a.txt", b"abc");
+        let open = file(&test, "/open/b.txt", b"abc");
+        test.fs().set_mode(&abs("/locked"), 0o555).unwrap();
+        let ctx = test.ctx();
+        let from_locked = to(args(&[&locked]), &abs("/open/c.txt"));
+        let error = Move
+            .plan(&from_locked, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Permission);
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        let into_locked = to(args(&[&open]), &abs("/locked/c.txt"));
+        let error = Move
+            .plan(&into_locked, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        assert!(test.fs().exists(&locked));
+        let free = to(args(&[&open]), &abs("/open/d.txt"));
+        Move.plan(&free, StageInput::none(), &ctx).unwrap();
     }
 
     #[test]
