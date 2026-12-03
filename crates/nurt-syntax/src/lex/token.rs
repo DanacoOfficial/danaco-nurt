@@ -173,6 +173,12 @@ pub enum TokenKind {
     Duration,
     /// `|>`.
     PipeGt,
+    /// `&&`, the connector of a chain that runs the next statement after a
+    /// success.
+    AndAnd,
+    /// `||`, the connector of a chain that runs the next statement after a
+    /// failure.
+    OrOr,
     /// `==`.
     EqEq,
     /// `!=`.
@@ -230,7 +236,7 @@ pub enum TokenKind {
     /// Line break that ends a statement: `\n` or `\r\n`. Consecutive line
     /// breaks, blank lines and comment lines produce one token, which covers
     /// the first line break. No token is produced inside brackets, after
-    /// `|>`, `=` or `,`, at the start of the input or when the next
+    /// `|>`, `&&`, `||`, `=` or `,`, at the start of the input or when the next
     /// non-blank, non-comment line starts with `|>`.
     Nl,
     /// End of the input; an empty range at the end of the text.
@@ -274,10 +280,6 @@ pub enum ForeignKind {
     Dollar,
     /// `;`.
     Semicolon,
-    /// `&&`.
-    AndAnd,
-    /// `||`.
-    OrOr,
     /// `&` not followed by `&`.
     Amp,
     /// `` ` ``.

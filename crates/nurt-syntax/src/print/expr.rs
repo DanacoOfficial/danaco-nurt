@@ -173,6 +173,25 @@ pub(super) fn ends_open(expr: &Expr) -> bool {
     }
 }
 
+/// The text with places for values of the call `format("…{}…", @a, …)`, when
+/// the call has that form and the text reads back as the same call.
+fn interpolated_call(args: &[Expr]) -> Option<String> {
+    let (Expr::Text { v: template, .. }, rest) = args.split_first()? else {
+        return None;
+    };
+    let references: Vec<&Ref> = rest
+        .iter()
+        .map(|arg| match arg {
+            Expr::Ref(reference) => Some(reference),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    if references.is_empty() {
+        return None;
+    }
+    literal::interpolated(template, &references)
+}
+
 fn bin_precedence(op: BinOp) -> Option<u8> {
     match op {
         BinOp::Or => Some(PREC_OR),
@@ -453,6 +472,12 @@ impl Printer {
     }
 
     fn call(&mut self, function: &str, args: &[Expr], span: Option<Span>, ctx: Ctx, out: &mut Out) {
+        if function == "format"
+            && let Some(text) = interpolated_call(args)
+        {
+            out.push(&text);
+            return;
+        }
         if !literal::is_identifier(function) {
             self.unprintable("call", NAME_PROBLEM, span);
         }

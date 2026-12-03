@@ -1,0 +1,270 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           packaging/tests/test_full_check.py
+# Responsibility:   Tests of tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+"""Tests of the full check of a release branch, tools/release/full-check.sh.
+
+The tests run the script with a stand-in for cargo that records its arguments
+and fails on demand, so that the steps, the logs, the summary and the exit code
+are checked without a build. The step that scans the repository for generated
+files reads files only and runs on the repository itself.
+"""
+
+import os
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import support
+
+ROOT = support.PACKAGING.parent
+SCRIPT = ROOT / "tools" / "release" / "full-check.sh"
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+REQUIRED_STEPS = (
+    "head",
+    "fmt",
+    "patterns",
+    "clippy",
+    "build",
+    "test",
+    "doctest",
+    "differential",
+    "doc",
+    "deny",
+    "advisories",
+    "hygiene-content",
+    "hygiene-style",
+    "hygiene-headers",
+    "commits",
+    "shell-scripts",
+    "actionlint",
+    "release-tests",
+)
+
+# Tools that the script itself needs; the tests give it these and nothing else
+# when a step must find a tool missing.
+SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "sha256sum")
+
+CARGO = """#!/bin/bash
+echo "cargo $*" >> "$STUB_LOG"
+if [ -n "${STUB_CARGO_FAIL_WORD:-}" ]; then
+  case " $* " in *" $STUB_CARGO_FAIL_WORD "*) echo "stub failure" >&2; exit 1 ;; esac
+fi
+exit 0
+"""
+
+
+def listed_steps():
+    done = subprocess.run(["bash", str(SCRIPT), "--list"], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.split()
+
+
+class ScriptTextTest(unittest.TestCase):
+    def setUp(self):
+        self.text = SCRIPT.read_text(encoding="utf-8")
+
+    def test_the_script_is_valid_bash_and_executable(self):
+        done = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(SCRIPT.stat().st_mode & stat.S_IXUSR)
+
+    def test_the_required_steps_are_listed_once_and_in_order(self):
+        steps = listed_steps()
+        self.assertEqual(len(steps), len(set(steps)))
+        positions = [steps.index(name) for name in REQUIRED_STEPS]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_the_commands_of_the_continuous_integration_are_run(self):
+        for command in (
+            "cargo fmt --all --check",
+            "cargo clippy --workspace --all-targets --locked -- -D warnings",
+            "cargo build --workspace --all-targets --locked",
+            "cargo test --workspace --locked --no-fail-fast",
+            "cargo test --workspace --doc --locked",
+            "cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'",
+            'RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked',
+            "cargo deny --locked check bans licenses sources",
+            "cargo deny --locked check advisories",
+            "bash tools/ci/repo-hygiene.sh --only content",
+            "bash tools/ci/repo-hygiene.sh --only style",
+            "bash tools/ci/repo-hygiene.sh --only headers",
+            'bash tools/ci/check-commits.sh "$base..HEAD"',
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, self.text)
+
+    def test_the_patterns_are_refreshed_and_compared(self):
+        for command in (
+            "NURT_BLESS=1 cargo test --locked -p nurt-contracts",
+            "NURT_REGENERATE_GOLDEN=1 cargo test --locked -p nurt-bind --test bind_golden",
+            "NURT_REGENERATE_CORPUS=1 cargo test --locked -p nurt-correct",
+            "NURT_BLESS=1 cargo test --locked -p nurt-syntax --test hash_golden",
+            "NURT_BLESS=1 cargo test --locked -p nurt-tooldef",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, self.text)
+        self.assertIn('[ "$before" != "$after" ]', self.text)
+
+    def test_the_checks_of_the_python_binding_are_run(self):
+        for command in ("tools/gen_types.py --check", "unittest discover -s tests", "-m mypy", "-m ruff check src tools tests"):
+            with self.subTest(command=command):
+                self.assertIn(command, self.text)
+
+    def test_every_workflow_of_a_binding_has_a_step(self):
+        steps = listed_steps()
+        workflows = sorted(path.stem[len("bindings-"):] for path in WORKFLOWS.glob("bindings-*.yml"))
+        self.assertTrue(workflows)
+        for language in workflows:
+            with self.subTest(language=language):
+                self.assertTrue(
+                    [step for step in steps if step.startswith(f"bindings-{language}")],
+                    f"no step runs the checks of .github/workflows/bindings-{language}.yml",
+                )
+
+    def test_a_check_of_a_workflow_of_a_binding_is_in_the_script(self):
+        """The commands that bindings-*.yml run before the merge into main are named in the script."""
+        for workflow in sorted(WORKFLOWS.glob("bindings-*.yml")):
+            text = workflow.read_text(encoding="utf-8")
+            for command in re.findall(r"run: (go (?:vet|test)[^\n]*|npm test|mvn -B -ntp verify|dotnet build [^\n]*)", text):
+                head = command.split()[0:2]
+                with self.subTest(workflow=workflow.name, command=command):
+                    self.assertIn(" ".join(head), self.text)
+
+    def test_a_skip_names_the_missing_tool(self):
+        self.assertIn('skip_step "tool not installed: $tool"', self.text)
+
+    def test_the_usage_names_the_options(self):
+        done = subprocess.run(["bash", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 2)
+        for text in ("--out", "--base", "--only", "--skip", "--allow-dirty", "--list"):
+            self.assertIn(text, done.stderr)
+
+
+class GeneratedFilesTest(unittest.TestCase):
+    def test_every_use_of_check_in_the_repository_is_known(self):
+        with tempfile.TemporaryDirectory() as directory:
+            done = subprocess.run(
+                ["bash", str(SCRIPT), "--only", "generated-files", "--out", str(Path(directory) / "out")],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("PASS\tgenerated-files", done.stdout)
+
+
+class RunTest(unittest.TestCase):
+    """The script with a stand-in for cargo."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = Path(self.temp.name)
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        for name in SCRIPT_TOOLS:
+            path = shutil.which(name)
+            self.assertIsNotNone(path, name)
+            (self.bin / name).symlink_to(path)
+        cargo = self.bin / "cargo"
+        cargo.write_text(CARGO, encoding="utf-8")
+        cargo.chmod(cargo.stat().st_mode | stat.S_IXUSR)
+        self.log = self.dir / "stub.log"
+        self.log.write_text("")
+        self.out = self.dir / "out"
+
+    def run_script(self, *arguments, **extra):
+        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir)}
+        env.update({key: str(value) for key, value in extra.items()})
+        return subprocess.run(
+            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), *arguments],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+
+    def summary(self):
+        rows = {}
+        for line in (self.out / "summary.txt").read_text(encoding="utf-8").splitlines():
+            status, name, _seconds, reason = line.split("\t")
+            rows[name] = (status, reason)
+        return rows
+
+    def test_a_passing_step_is_logged_summarised_and_exits_with_zero(self):
+        done = self.run_script("--only", "fmt")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.summary()["fmt"][0], "PASS")
+        self.assertTrue((self.out / "fmt.log").is_file())
+        self.assertEqual((self.out / "exit-code.txt").read_text().strip(), "0")
+        self.assertIn("cargo fmt --all --check", self.log.read_text())
+
+    def test_a_failing_step_fails_the_check_and_the_next_steps_still_run(self):
+        done = self.run_script("--only", "fmt,doctest", STUB_CARGO_FAIL_WORD="fmt")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        rows = self.summary()
+        self.assertEqual(rows["fmt"][0], "FAIL")
+        self.assertEqual(rows["doctest"][0], "PASS")
+        self.assertIn("stub failure", (self.out / "fmt.log").read_text())
+        self.assertEqual((self.out / "exit-code.txt").read_text().strip(), "1")
+
+    def test_a_missing_tool_skips_the_step_with_the_tool_in_the_reason(self):
+        done = self.run_script("--only", "actionlint")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        status, reason = self.summary()["actionlint"]
+        self.assertEqual(status, "SKIP")
+        self.assertIn("actionlint", reason)
+
+    def test_skip_leaves_out_the_listed_steps(self):
+        done = self.run_script("--skip", ",".join(step for step in listed_steps() if step not in ("fmt", "doctest")))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(sorted(self.summary()), ["doctest", "fmt"])
+
+    def test_a_missing_base_fails_the_step_commits(self):
+        done = subprocess.run(
+            ["bash", str(SCRIPT), "--only", "commits", "--base", "no-such-ref-for-the-test", "--out", str(self.out)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertEqual(self.summary()["commits"][0], "FAIL")
+        self.assertIn("does not exist", (self.out / "commits.log").read_text())
+
+    def test_an_unknown_step_is_a_usage_error(self):
+        done = self.run_script("--only", "no-such-step")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("unknown step", done.stderr)
+
+    def test_only_and_skip_together_are_a_usage_error(self):
+        done = self.run_script("--only", "fmt", "--skip", "doctest")
+        self.assertEqual(done.returncode, 2)
+
+    def test_a_non_empty_output_directory_is_a_usage_error(self):
+        self.out.mkdir()
+        (self.out / "old.log").write_text("x")
+        done = self.run_script("--only", "fmt")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("not empty", done.stderr)
+        self.assertEqual(os.listdir(self.out), ["old.log"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -147,6 +147,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_JOURNAL_CORRUPT` | 4, 5 | `NURT_E_IO` | Wpis dziennika nie przeszedł kontroli integralności; jego dane są zachowane do naprawy. |
 | `E_UNKNOWN_JOB` | 2 | `NURT_OK` | Nieznane zadanie w tle. |
 | `E_JOB_STATE` | 5 | `NURT_OK` | Działanie nie jest dozwolone w bieżącym stanie zadania, na przykład wznowienie zadania, które nie jest wstrzymane. |
+| `E_INTERACTIVE` | 4, 5 | `NURT_OK` | Program wymaga terminala albo odpowiedzi, której wywołanie nie podało: znany program interaktywny uruchomiony bez terminala albo pytanie programu na przechwyconym terminalu, do którego nie pasuje żaden wpis `answers`. Pole `fix` zawiera nieinteraktywną postać polecenia albo wywołanie z odpowiedzią. |
 | `E_TEST_NO_FRAMEWORK` | 2 | `NURT_OK` | Nie rozpoznano frameworka testowego projektu. |
 | `E_UNKNOWN_RUN` | 2 | `NURT_OK` | Nieznane uruchomienie testów. |
 | `E_UNKNOWN_ANALYSIS` | 2 | `NURT_OK` | Nieznana analiza. |

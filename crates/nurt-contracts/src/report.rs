@@ -624,6 +624,16 @@ pub enum Notable {
     /// `space.warn_below` after the write; `path` names the first target on
     /// the volume and `detail` the numbers.
     LowSpace,
+    /// An administration command ran the program of the system because the
+    /// native interface (system call, netlink or D-Bus) is not available on
+    /// this system; `path` names the target and `detail` is
+    /// `fallback: program` with the reason.
+    NativeFallback,
+    /// A run used a shell: the parameter `shell`, or a call of `bash -c`,
+    /// `sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for
+    /// compatibility; `detail` names the program of Nurt that replaces it
+    /// when the translation of the line has one.
+    DeprecatedShell,
 }
 
 impl Notable {
@@ -728,6 +738,8 @@ impl Notable {
         Self::InteractiveProgram,
         Self::OpaqueScript,
         Self::LowSpace,
+        Self::NativeFallback,
+        Self::DeprecatedShell,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -833,6 +845,8 @@ impl Notable {
             Self::InteractiveProgram => "interactive_program",
             Self::OpaqueScript => "opaque_script",
             Self::LowSpace => "low_space",
+            Self::NativeFallback => "native_fallback",
+            Self::DeprecatedShell => "deprecated_shell",
         }
     }
 
@@ -878,7 +892,8 @@ impl Notable {
             | Self::PushStatusUnknown
             | Self::HostKeyUnverified
             | Self::CredentialsInUrl
-            | Self::LowSpace => Severity::Warning,
+            | Self::LowSpace
+            | Self::DeprecatedShell => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
             | Self::TargetCountHigh
@@ -919,6 +934,7 @@ impl Notable {
             | Self::MatchExecIgnored
             | Self::SigningProgramIgnored
             | Self::InteractiveProgram
+            | Self::NativeFallback
             | Self::OpaqueScript => Severity::Notice,
             Self::Unchanged
             | Self::HardlinkSetPreserved
@@ -1594,6 +1610,15 @@ pub struct Report {
     /// Number of parts of the construct when [`Report::parts`] is shortened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts_total: Option<u64>,
+    /// Exit code of the process `nurt` that the program asked for with
+    /// `exit N`; absent when the program did not end with `exit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<u8>,
+    /// Lines of the trace of the execution, in the order of the execution;
+    /// present only when the call gave `trace` or the program holds a block
+    /// `with trace: true`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trace: Vec<String>,
 }
 
 /// One part of a control construct in a report.
@@ -1705,6 +1730,8 @@ impl Report {
             timing: None,
             parts: Vec::new(),
             parts_total: None,
+            exit: None,
+            trace: Vec::new(),
         }
     }
 

@@ -17,6 +17,10 @@ use nurt_contracts::stage::JobEnd;
 
 use crate::iface::ProcessEnd;
 
+/// Session of a job detached with `disown`. No session identifier can be
+/// this text, and every session lists and controls the job.
+pub(crate) const DISOWNED_SESSION: &str = "*";
+
 /// Whether a job in `state` still has a supervised process.
 pub(crate) fn is_live(state: JobState) -> bool {
     matches!(state, JobState::Running | JobState::Suspended)
@@ -52,6 +56,12 @@ pub(crate) fn job_end(state: JobState) -> JobEnd {
 pub(crate) enum Action {
     /// `stop`.
     Stop,
+    /// `signal`.
+    Signal,
+    /// `set_priority`.
+    SetPriority,
+    /// `disown`.
+    Disown,
     /// `suspend`.
     Suspend,
     /// `resume`.
@@ -66,6 +76,9 @@ impl Action {
     fn name(self) -> &'static str {
         match self {
             Self::Stop => "stop",
+            Self::Signal => "signal",
+            Self::SetPriority => "set_priority",
+            Self::Disown => "disown",
             Self::Suspend => "suspend",
             Self::Resume => "resume",
             Self::Remove => "remove",
@@ -82,7 +95,8 @@ impl Action {
 /// state.
 pub(crate) fn check_action(id: &str, state: JobState, action: Action) -> Result<(), Error> {
     let allowed = match action {
-        Action::Stop => is_live(state),
+        Action::Stop | Action::Signal | Action::SetPriority => is_live(state),
+        Action::Disown => true,
         Action::Suspend => state == JobState::Running,
         Action::Resume => state == JobState::Suspended,
         Action::Remove | Action::Retry => !is_live(state),
@@ -114,7 +128,8 @@ pub(crate) fn check_action(id: &str, state: JobState, action: Action) -> Result<
 
 fn needs(action: Action) -> &'static str {
     match action {
-        Action::Stop => "a running or suspended job",
+        Action::Stop | Action::Signal | Action::SetPriority => "a running or suspended job",
+        Action::Disown => "a job",
         Action::Suspend => "a running job",
         Action::Resume => "a suspended job",
         Action::Remove | Action::Retry => "a finished job",
@@ -141,6 +156,7 @@ mod tests {
             usage: ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 

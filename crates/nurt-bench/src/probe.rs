@@ -142,17 +142,32 @@ struct ProcessRow {
     command: String,
 }
 
-/// Parses lines of the form `<pid> <ppid> <command line>`; other lines are
-/// skipped.
+/// Splits the first white space separated field off `text`; the rest keeps
+/// its leading white space. `None` when `text` holds no field.
+fn take_field(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim_start();
+    if text.is_empty() {
+        return None;
+    }
+    Some(match text.find(char::is_whitespace) {
+        Some(end) => (&text[..end], &text[end..]),
+        None => (text, ""),
+    })
+}
+
+/// Parses lines of the form `<pid> <ppid> <command line>`, where the columns
+/// are separated by one or more spaces (`ps` pads them to a common width);
+/// other lines are skipped.
 fn parse_rows(text: &str) -> Vec<ProcessRow> {
     text.lines()
         .filter_map(|line| {
-            let mut parts = line.trim_start().splitn(3, char::is_whitespace);
-            let pid = parts.next()?.parse().ok()?;
-            let rest = parts.next()?;
-            let ppid = rest.parse().ok()?;
-            let command = parts.next().unwrap_or_default().trim().to_owned();
-            Some(ProcessRow { pid, ppid, command })
+            let (pid, rest) = take_field(line)?;
+            let (ppid, command) = take_field(rest)?;
+            Some(ProcessRow {
+                pid: pid.parse().ok()?,
+                ppid: ppid.parse().ok()?,
+                command: command.trim().to_owned(),
+            })
         })
         .collect()
 }
@@ -371,6 +386,26 @@ mod tests {
         );
         let without_home = select_run_rows(&rows, own, Path::new("/tmp/run-1"), None);
         assert_eq!(without_home.len(), 3);
+    }
+
+    #[test]
+    fn columns_padded_with_several_spaces_are_parsed() {
+        let rows = parse_rows("  501     1 /usr/bin/foo --bar\n12345   501 sleep 99\n");
+        assert_eq!(
+            rows,
+            vec![
+                ProcessRow {
+                    pid: 501,
+                    ppid: 1,
+                    command: "/usr/bin/foo --bar".to_owned()
+                },
+                ProcessRow {
+                    pid: 12345,
+                    ppid: 501,
+                    command: "sleep 99".to_owned()
+                },
+            ]
+        );
     }
 
     #[test]

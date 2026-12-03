@@ -74,6 +74,8 @@ name never appears in the output of a program.
 | `notable` | list | unusual effects in descending order of severity, section 6 |
 | `irreversible` | non-empty list | irreversible effects, section 7 |
 | `error` | object | error of the language, section 8 |
+| `exit` | integer 0 to 255 | code of the statement `exit` that ended the program; `nurt` ends with this code; absent when the program did not call `exit` |
+| `trace` | non-empty list of text | the lines of the trace of the execution, section 2.3; present only when the call gave `trace: true` or the program holds `with trace: true` |
 | `next_cursor` | text | cursor of the next page; absent on the last page |
 | `continuation` | object | what a shortened response leaves out and how `next` reads it, section 2.1 |
 | `timing` | object | `parse_ms`, `read_ms`, `plan_ms`, `apply_ms` (verbosity `detailed`) |
@@ -120,6 +122,28 @@ field; a new domain adds a new optional field of the same kind.
 Fields marked `x-nurt-volatile` in the schema (`op`, `result_file`,
 `next_cursor`, `timing`) differ between runs of the same program and are
 ignored when reports are compared.
+
+### 2.3 Trace of the execution
+
+With the call option `trace: true`, or inside a block `with trace: true { … }`,
+the executor writes one line to `trace` for every statement it starts and for
+the decisions it makes, in the order of the execution. A line is `+`, repeated
+once more for every enclosing block, a space, `L` and the line of the
+statement in the program, two spaces and the text:
+
+| Line | Text |
+|---|---|
+| statement | the first line of the statement as written, without its indentation |
+| `when` | `when: branch N`, `when: otherwise` or `when: no branch holds`, after the statement |
+| loop | `iteration N`, before the statements of the iteration |
+| `let` | `let NAME = TEXT`, after the statement; `TEXT` is a scalar as text, `list of N` for a list and the name of the type for any other value, shortened to 80 characters |
+
+The trace shows what ran, not what failed: an error is in the member `error`.
+The probe that plans the iterations of `parallel` before they run is not
+traced, and the cleanups of `on_exit` and `on_signal` are traced when they
+run. The member is not part of the effect and is not recorded in the journal.
+In a text result the lines follow the line `defaulted …` and are not
+shortened.
 
 ### 2.1 Continuation of a shortened response
 
@@ -440,6 +464,8 @@ command that observed the condition.
 | `interactive_program` | notice | command | a program classified as interactive was run (editor, pager, terminal monitor, interpreter without a script); it can wait for terminal input |
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
+| `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
+| `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and, when the line has a translation, the program of Nurt that replaces it |
 
 ## 7. Irreversible effects (`irreversible`)
 
@@ -530,6 +556,7 @@ below. Options of the call override the configuration.
 | `session` | text | session identifier recorded in the journal |
 | `language` | `en` or `pl`, `en` | language of messages and help; codes, fields and keywords are always English |
 | `script` | bool, `false` | several pipelines, each its own operation |
+| `trace` | bool, `false` | write the trace of the execution into the report member `trace` (the option `--trace` of the command line) |
 
 Unknown fields are rejected in the envelope and in `options`: a misspelt
 option is never ignored. Paths are absolute in canonical notation: `/srv/app`,

@@ -39,7 +39,7 @@ use nurt_contracts::services::{
 };
 use nurt_contracts::stage::{CancelToken, OutputStream};
 
-use crate::iface::{Components, OutputSink, Priority, ProcessLimits, StdinSource};
+use crate::iface::{Components, OutputSink, Priority, ProcessLimits, StdinSource, TerminalUse};
 use crate::spawn::{self, ChildEnv, InheritEnv, Launch, Platform};
 
 /// Bytes kept from each output stream when the specification gives no limit.
@@ -129,6 +129,7 @@ impl ProcessHost for SystemProcessHost {
             max_cpu: None,
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         };
         let stdin = match &spec.stdin {
             ProgramInput::Bytes(bytes) => StdinSource::Bytes(bytes.clone()),
@@ -138,7 +139,15 @@ impl ProcessHost for SystemProcessHost {
         let capture = Arc::new(Capture::new(
             spec.output_limit.unwrap_or(DEFAULT_OUTPUT_LIMIT),
         ));
-        let request = launch.request(&spec.cwd, env.shared_vars(), stdin, false, limits);
+        let request = launch.request(
+            &spec.cwd,
+            env.shared_vars(),
+            stdin,
+            false,
+            limits,
+            TerminalUse::None,
+            Vec::new(),
+        );
         let mut process = self.components.control.spawn(
             request,
             Arc::clone(&capture) as Arc<dyn OutputSink>,

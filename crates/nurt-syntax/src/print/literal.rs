@@ -13,6 +13,7 @@
 
 use std::fmt::Write as _;
 
+use nurt_contracts::ast::Ref;
 use nurt_contracts::keypath::{KeyPath, KeySegment};
 
 /// Largest integer that canonical JSON represents exactly, `2^53 - 1`.
@@ -114,6 +115,75 @@ pub(crate) fn text_value(value: &str) -> String {
         spelled.replace("{@", "{{@")
     } else {
         spelled
+    }
+}
+
+/// Spells the call `format(template, @a, @b…)` as a text with places for
+/// values, `"{@a}-{@b}"`, when the template has only plain `{}` placeholders
+/// and one reference for each. `None` when the call has another form or when
+/// the text could not be read back as the same call: a literal `{` directly
+/// before a place would read as the start of `{{@`.
+pub(crate) fn interpolated(template: &str, references: &[&Ref]) -> Option<String> {
+    let mut items: Vec<(String, Option<&Ref>)> = vec![(String::new(), None)];
+    let mut places = references.iter();
+    let mut chars = template.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek().copied()) {
+            ('{', Some('{')) => {
+                chars.next();
+                push_literal(&mut items, '{');
+            }
+            ('}', Some('}')) => {
+                chars.next();
+                push_literal(&mut items, '}');
+            }
+            ('{', Some('}')) => {
+                chars.next();
+                let reference: &Ref = places.next()?;
+                if items.last().is_some_and(|(chunk, _)| chunk.ends_with('{')) {
+                    return None;
+                }
+                items.push((String::new(), Some(reference)));
+                items.push((String::new(), None));
+            }
+            ('{' | '}', _) => return None,
+            (other, _) => push_literal(&mut items, other),
+        }
+    }
+    if places.next().is_some() {
+        return None;
+    }
+    let mut spelled = String::from("\"");
+    for (chunk, reference) in &items {
+        match reference {
+            None => {
+                let quoted = quoted_text(chunk);
+                let inner = quoted.get(1..quoted.len() - 1)?;
+                spelled.push_str(&inner.replace("{@", "{{@"));
+            }
+            Some(reference) => {
+                if !is_identifier(&reference.name)
+                    || !reference.fields.iter().all(|f| is_identifier(f))
+                {
+                    return None;
+                }
+                spelled.push_str("{@");
+                spelled.push_str(&reference.name);
+                for field in &reference.fields {
+                    spelled.push('.');
+                    spelled.push_str(field);
+                }
+                spelled.push('}');
+            }
+        }
+    }
+    spelled.push('"');
+    Some(spelled)
+}
+
+fn push_literal(items: &mut [(String, Option<&Ref>)], c: char) {
+    if let Some((chunk, _)) = items.last_mut() {
+        chunk.push(c);
     }
 }
 

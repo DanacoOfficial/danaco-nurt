@@ -1,0 +1,15 @@
+{
+  "id": "files-01-delete-old-logs",
+  "category": "files",
+  "description": "Delete the log files older than 30 days from a directory and count what remains.",
+  "expected": "Old logs are removed; the count of the remaining logs is shown.",
+  "bash": [
+    "find /home/user/app/logs -name '*.log' -mtime +30 -delete",
+    "find /home/user/app/logs -name '*.log' | wc -l"
+  ],
+  "nurt": [
+    "find \"/home/user/app/logs\" glob: \"**/*.log\" |> filter modified < ago(30d) |> remove",
+    "find \"/home/user/app/logs\" glob: \"**/*.log\" |> count"
+  ],
+  "source": "handwritten"
+}

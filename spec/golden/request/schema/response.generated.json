@@ -3032,6 +3032,16 @@
           "description": "The free space of the volume of a target falls below the threshold\n`space.warn_below` after the write; `path` names the first target on\nthe volume and `detail` the numbers.",
           "type": "string",
           "const": "low_space"
+        },
+        {
+          "description": "An administration command ran the program of the system because the\nnative interface (system call, netlink or D-Bus) is not available on\nthis system; `path` names the target and `detail` is\n`fallback: program` with the reason.",
+          "type": "string",
+          "const": "native_fallback"
+        },
+        {
+          "description": "A run used a shell: the parameter `shell`, or a call of `bash -c`,\n`sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for\ncompatibility; `detail` names the program of Nurt that replaces it\nwhen the translation of the line has one.",
+          "type": "string",
+          "const": "deprecated_shell"
         }
       ]
     },

@@ -68,6 +68,20 @@ class Correction(_CorrectionRequired, _CorrectionOptional):
     """Object ``/$defs/correction`` of ``nurt-report/1``."""
 
 
+_DefaultedRequired = TypedDict(
+    "_DefaultedRequired",
+    {
+        "command": str,
+        "param": str,
+        "value": str,
+    },
+)
+
+
+class Defaulted(_DefaultedRequired):
+    """Object ``/$defs/defaulted`` of ``nurt-report/1``."""
+
+
 _TargetsRequired = TypedDict(
     "_TargetsRequired",
     {
@@ -434,6 +448,8 @@ NotableCode = Literal[
     "interactive_program",
     "opaque_script",
     "low_space",
+    "native_fallback",
+    "deprecated_shell",
 ]
 
 
@@ -559,6 +575,7 @@ ErrorCode = Literal[
     "E_JOURNAL_CORRUPT",
     "E_UNKNOWN_JOB",
     "E_JOB_STATE",
+    "E_INTERACTIVE",
     "E_TEST_NO_FRAMEWORK",
     "E_UNKNOWN_RUN",
     "E_UNKNOWN_ANALYSIS",
@@ -779,6 +796,7 @@ _ReportOptional = TypedDict(
         "ast_hash": str,
         "result_file": str,
         "corrections": List[Correction],
+        "defaulted": List[Defaulted],
         "targets": Targets,
         "summary": Summary,
         "changes": List[Change],

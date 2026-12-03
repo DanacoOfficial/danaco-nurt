@@ -187,13 +187,6 @@ to = "rename"
 rule = "L06"
 class = "C"
 kind = "command"
-from = ["exec"]
-to = "run"
-
-[[entry]]
-rule = "L06"
-class = "C"
-kind = "command"
 from = ["checksum"]
 to = "hash"
 
@@ -1004,6 +997,34 @@ class = "C"
 kind = "function"
 from = ["coalesce", "nvl", "ifnull"]
 to = "default"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["getpid", "get_pid"]
+to = "pid"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["getppid", "get_ppid"]
+to = "parent_pid"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["gethostname", "get_hostname", "host_name"]
+to = "hostname"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["getenv", "get_env", "environ"]
+to = "env"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

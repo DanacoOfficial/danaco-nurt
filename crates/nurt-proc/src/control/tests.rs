@@ -26,11 +26,19 @@ use super::supervisor::Supervised;
 use super::system;
 use crate::iface::{
     OutputSink, Priority, ProcessEnd, ProcessLimits, RunningProcess, SpawnRequest, StdinSource,
+    TerminalUse,
 };
 
 /// Bound on any single wait in these tests.
-const TEST_BOUND: Duration = Duration::from_secs(5);
+const TEST_BOUND: Duration = Duration::from_secs(30);
 
+/// Wall time below which a run must end although its fixture program would
+/// run for fifteen seconds: it proves the run was ended, not waited for. The
+/// margin to the fifteen seconds keeps it independent of the load of the host.
+const ENDED_EARLY: Duration = Duration::from_secs(12);
+
+#[cfg(unix)]
+mod limits;
 #[cfg(unix)]
 mod targets;
 mod tree;
@@ -55,6 +63,7 @@ fn limits() -> ProcessLimits {
         max_cpu: None,
         max_memory: None,
         priority: Priority::Normal,
+        rlimits: Default::default(),
     }
 }
 
@@ -69,6 +78,8 @@ fn request(args: &[&str], limits: ProcessLimits) -> SpawnRequest {
         stdin: StdinSource::Null,
         merge_stderr: false,
         limits,
+        terminal: TerminalUse::None,
+        answers: Vec::new(),
     }
 }
 
@@ -351,7 +362,7 @@ fn timeout_ends_the_whole_tree() {
         Signal::Terminate
     };
     assert_eq!(end.signal, Some(expected));
-    assert!(begin.elapsed() < TEST_BOUND);
+    assert!(begin.elapsed() < ENDED_EARLY);
     let pids = started.sink.pids();
     assert_eq!(pids.len(), 3, "the tree has three levels: {pids:?}");
     for pid in pids {
@@ -522,8 +533,16 @@ fn suspended_tree_uses_no_processor_time() {
         .process
         .resume()
         .unwrap_or_else(|error| panic!("{error:?}"));
-    std::thread::sleep(Duration::from_millis(500));
-    assert!(cpu(&started) > after, "the tree continues after resume");
+    // A loaded host may give the resumed tree no processor time for a while:
+    // wait for the first tick instead of assuming it within a fixed time.
+    let deadline = Instant::now() + TEST_BOUND;
+    while cpu(&started) <= after {
+        assert!(
+            Instant::now() < deadline,
+            "the tree does not continue after resume"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
     let end = started
         .process
         .stop(Signal::Terminate, Duration::from_secs(1))
@@ -616,7 +635,7 @@ fn background_process_is_ended_with_the_run() {
     let begin = Instant::now();
     let end = finish(&mut started);
     assert_eq!(end.exit_code, Some(0));
-    assert!(begin.elapsed() < Duration::from_secs(3));
+    assert!(begin.elapsed() < ENDED_EARLY);
     let pids = started.sink.pids();
     assert_eq!(pids.len(), 1);
     for pid in pids {

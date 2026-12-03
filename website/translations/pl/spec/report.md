@@ -73,6 +73,8 @@ nigdy nie pojawia się w wyjściu programu.
 | `notable` | lista | nietypowe skutki w malejącej kolejności ważności, sekcja 6 |
 | `irreversible` | niepusta lista | skutki nieodwracalne, sekcja 7 |
 | `error` | obiekt | błąd języka, sekcja 8 |
+| `exit` | liczba całkowita od 0 do 255 | kod instrukcji `exit`, która zakończyła program; `nurt` kończy się tym kodem; nieobecny, gdy program nie wywołał `exit` |
+| `trace` | niepusta lista tekstów | wiersze śladu wykonania, sekcja 2.3; obecny tylko wtedy, gdy wywołanie podało `trace: true` albo program zawiera `with trace: true` |
 | `next_cursor` | tekst | kursor następnej strony; nieobecny na ostatniej stronie |
 | `continuation` | obiekt | co pomija skrócona odpowiedź i jak odczytuje to `next`, sekcja 2.1 |
 | `timing` | obiekt | `parse_ms`, `read_ms`, `plan_ms`, `apply_ms` (szczegółowość `detailed`) |
@@ -129,6 +131,27 @@ polu opcjonalnym; nowa domena dodaje nowe pole opcjonalne tego samego rodzaju.
 Pola oznaczone w schemacie `x-nurt-volatile` (`op`, `result_file`,
 `next_cursor`, `timing`) różnią się między przebiegami tego samego programu i
 są ignorowane przy porównywaniu raportów.
+
+### 2.3 ślad wykonania {#23-trace-of-the-execution}
+
+Przy opcji wywołania `trace: true` albo wewnątrz bloku `with trace: true { … }`
+egzekutor zapisuje w `trace` jeden wiersz dla każdej rozpoczętej instrukcji i dla
+podejmowanych decyzji, w kolejności wykonania. Wiersz to `+`, powtórzony jeszcze raz
+dla każdego obejmującego bloku, spacja, `L` i numer wiersza instrukcji w programie,
+dwie spacje i treść:
+
+| Wiersz | Treść |
+|---|---|
+| instrukcja | pierwszy wiersz instrukcji tak, jak został zapisany, bez wcięcia |
+| `when` | `when: branch N`, `when: otherwise` albo `when: no branch holds`, po instrukcji |
+| pętla | `iteration N`, przed instrukcjami iteracji |
+| `let` | `let NAME = TEXT`, po instrukcji; `TEXT` to skalar jako tekst, `list of N` dla listy i nazwa typu dla każdej innej wartości, skrócone do 80 znaków |
+
+Ślad pokazuje, co się wykonało, a nie co zawiodło: błąd jest w składniku `error`.
+Sonda, która planuje iteracje `parallel` przed ich uruchomieniem, nie jest
+śledzona, a sprzątania `on_exit` i `on_signal` są śledzone, gdy się wykonują.
+Składnik nie jest częścią skutku i nie jest zapisywany w dzienniku. W wyniku
+tekstowym wiersze następują po wierszu `defaulted …` i nie są skracane.
 
 ### 2.1 Kontynuacja skróconej odpowiedzi {#21-continuation-of-a-shortened-response}
 
@@ -436,6 +459,8 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `interactive_program` | notice | command | uruchomiono program sklasyfikowany jako interaktywny (edytor, pager, monitor terminala, interpreter bez skryptu); może czekać na wejście z terminala |
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
+| `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
+| `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz, gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
 
@@ -537,6 +562,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `session` | tekst | identyfikator sesji zapisywany w dzienniku |
 | `language` | `en` lub `pl`, `en` | język komunikatów i pomocy; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | bool, `false` | kilka potoków, każdy jako osobna operacja |
+| `trace` | bool, `false` | zapisz ślad wykonania w składniku raportu `trace` (opcja `--trace` wiersza poleceń) |
 
 Nieznane pola są odrzucane w kopercie i w `options`: błędnie napisana opcja
 nigdy nie jest ignorowana. Ścieżki są bezwzględne w notacji kanonicznej:
