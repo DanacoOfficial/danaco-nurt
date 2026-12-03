@@ -7,7 +7,7 @@
 # Responsibility:   Script pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Assemble the release archives of one target.
@@ -21,6 +21,10 @@ SOURCE_DATE_EPOCH.
 The program archive nurt-<version>-<target> contains:
 
   nurt or nurt.exe        executable
+  sh, bash, pwsh, node,   symbolic links to nurt, the names of the compatibility
+  npm, npx                interpreters (Linux and macOS archives; the Windows
+                          setup creates its own names, see
+                          packaging/windows-installer)
   LICENSE, NOTICE,        texts of the repository
   README.md, CHANGELOG.md
   man/man<N>/*            manual pages (--man; not in Windows archives)
@@ -59,6 +63,9 @@ import zipfile
 from pathlib import Path
 
 ROOT_TEXTS = ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md")
+# Names under which the executable runs a compatibility interpreter; the
+# archives of Linux and macOS hold one symbolic link of each name to `nurt`.
+INTERPRETER_LINKS = ("sh", "bash", "pwsh", "node", "npm", "npx")
 LIBRARY_TEXTS = ("LICENSE", "NOTICE")
 HEADER = Path("crates") / "nurt-ffi" / "include" / "nurt.h"
 SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
@@ -87,6 +94,13 @@ PKG_CONFIG_MUSL = PKG_CONFIG + "Libs.private: {private}\n"
 
 class PackError(Exception):
     """A reason the archive cannot be assembled."""
+
+
+class Link:
+    """An entry of a tar archive that is a symbolic link to another entry of the same directory."""
+
+    def __init__(self, target):
+        self.target = target
 
 
 def parse_arguments(argv):
@@ -125,6 +139,9 @@ def collect(arguments):
     entries = {}
     name = "nurt.exe" if windows else "nurt"
     entries[name] = arguments.binary
+    if not windows:
+        for link in INTERPRETER_LINKS:
+            entries[link] = Link(name)
     for text in ROOT_TEXTS:
         source = arguments.root / text
         if not source.is_file():
@@ -174,6 +191,8 @@ def is_executable(path):
 
 
 def content(source):
+    if isinstance(source, Link):
+        raise PackError(f"a symbolic link cannot be stored in a zip archive: {source.target}")
     return source if isinstance(source, bytes) else source.read_bytes()
 
 
@@ -194,6 +213,16 @@ def write_tar(destination, top, entries, epoch):
                 info.uname = info.gname = "root"
                 archive.addfile(info)
             for path in sorted(entries):
+                if isinstance(entries[path], Link):
+                    info = tarfile.TarInfo(f"{top}/{path}")
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = entries[path].target
+                    info.mode = 0o777
+                    info.mtime = epoch
+                    info.uid = info.gid = 0
+                    info.uname = info.gname = "root"
+                    archive.addfile(info)
+                    continue
                 data = content(entries[path])
                 info = tarfile.TarInfo(f"{top}/{path}")
                 info.size = len(data)
