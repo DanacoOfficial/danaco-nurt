@@ -577,6 +577,9 @@ impl<'a> Session<'a> {
                 if let Some(removal) = self.environment_removal(pipeline, statement) {
                     return Ok(removal);
                 }
+                if let Some(setting) = self.environment_setting(pipeline, statement) {
+                    return setting;
+                }
                 let (pipeline, _) = self.pipeline(pipeline)?;
                 self.require_working_directory(&pipeline, statement.start, statement.end)?;
                 let effect = self.pipeline_effect(&pipeline);
@@ -691,6 +694,88 @@ impl<'a> Session<'a> {
             }
         };
         Ok(self.session_environment(statement, vec![(var.name.clone(), expr)]))
+    }
+
+    /// `[Environment]::SetEnvironmentVariable('NAME', 'value')` with the
+    /// process scope or none: the variable of the session. `None` for any
+    /// other statement.
+    fn environment_setting(
+        &mut self,
+        pipeline: &Pipeline,
+        statement: &Statement,
+    ) -> Option<Result<TranslatedStatement, Error>> {
+        let [Element::Expression(value)] = pipeline.elements.as_slice() else {
+            return None;
+        };
+        let ValueKind::Member {
+            base,
+            name,
+            args: Some(args),
+        } = &value.kind
+        else {
+            return None;
+        };
+        let ValueKind::Type(type_name) = &base.kind else {
+            return None;
+        };
+        let kind = type_name.to_ascii_lowercase();
+        let is_setter = kind.strip_prefix("system.").unwrap_or(&kind) == "environment"
+            && name.eq_ignore_ascii_case("setenvironmentvariable");
+        is_setter.then(|| self.set_environment_variable(statement, args))
+    }
+
+    fn set_environment_variable(
+        &mut self,
+        statement: &Statement,
+        args: &[Value],
+    ) -> Result<TranslatedStatement, Error> {
+        let refuse = |this: &Self, problem: &str, message: &str| {
+            this.uncorrectable(
+                problem,
+                message,
+                statement.start,
+                statement.end,
+                "help environment",
+            )
+        };
+        if !(2..=3).contains(&args.len()) {
+            return Err(refuse(
+                self,
+                "environment_call",
+                "SetEnvironmentVariable takes a name, a value and optionally a scope",
+            ));
+        }
+        if let Some(scope) = args.get(2) {
+            let process = matches!(
+                &scope.kind,
+                ValueKind::Literal(text) | ValueKind::Bare(text) if text.eq_ignore_ascii_case("process")
+            );
+            if !process {
+                return Err(refuse(
+                    self,
+                    "environment_scope",
+                    "only the variables of the session are set; persistent variables of the account or of the machine are written to the registry",
+                ));
+            }
+        }
+        let name = match self.value_expr(&args[0])? {
+            Expr::Text { v, .. } if !v.is_empty() && !v.contains(['=', '\0']) => v,
+            _ => {
+                return Err(refuse(
+                    self,
+                    "environment_call",
+                    "the name of the variable is a text",
+                ));
+            }
+        };
+        let value = match self.value_expr(&args[1])? {
+            Expr::Int { v, .. } => Expr::Text {
+                v: v.to_string(),
+                span: None,
+            },
+            other => other,
+        };
+        Ok(self.session_environment(statement, vec![(name, value)]))
     }
 
     /// `Remove-Item Env:NAME`: the variable is removed from the session.
