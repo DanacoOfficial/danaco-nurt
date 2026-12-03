@@ -91,8 +91,8 @@ fn collect_files(dir: &Path, extension: &str, out: &mut Vec<PathBuf>) {
 fn catalog_has_the_documented_command_counts() {
     let catalog = catalog(&layout());
     assert_eq!(catalog.group_size(CORE_GROUP), 37);
-    assert_eq!(catalog.total(), 218);
-    assert_eq!(catalog.optional_groups(), 17);
+    assert_eq!(catalog.total(), 220);
+    assert_eq!(catalog.optional_groups(), 18);
 }
 
 #[test]
