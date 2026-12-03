@@ -634,6 +634,20 @@ stages = ["write"]
 absent = [{ params = ["Append"], arg = "mode", ident = "overwrite" }]
 
 [[entry]]
+rule = "P04"
+class = "C"
+kind = "cmdlet"
+from = ["Tee-Object"]
+handler = "tee"
+
+[[entry]]
+rule = "P25"
+class = "C"
+kind = "cmdlet"
+from = ["New-Object"]
+handler = "new_object"
+
+[[entry]]
 rule = "P05"
 class = "C"
 kind = "cmdlet"
@@ -1575,6 +1589,21 @@ drop = "programs run without a window"
 name = "Verb"
 type = "text"
 error = "programs run with the rights of the console; start the console with the required rights"
+
+[[entry.param]]
+name = "RedirectStandardOutput"
+type = "path"
+arg = "stdout"
+
+[[entry.param]]
+name = "RedirectStandardError"
+type = "path"
+arg = "stderr"
+
+[[entry.param]]
+name = "RedirectStandardInput"
+type = "path"
+arg = "stdin_file"
 
 [[entry.variant]]
 rule = "P23"

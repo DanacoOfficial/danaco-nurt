@@ -53,7 +53,11 @@ Programy zewnętrzne połączone znakiem `|`, ich strumień błędów i pliki wy
 | `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, z `mode: append` |
 | `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
 | `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `Start-Process a -RedirectStandardError F -RedirectStandardInput G` | `run ["a"] stderr: "F" stdin_file: "G"` |
+| `New-Object Net.Sockets.TcpClient("h", 80)` | `net.tcp "h" 80 receive: none`; `UdpClient` to `net.udp` |
 | `$(a)` | `run ["a"] \|> lines` |
+
+Tłumacz zapisuje te formy dla programu (`& a`, `a.exe`). Po rekordach `Tee-Object` i przekierowania pozostałych strumieni (`3>` do `6>`) nie mają formy i są odrzucane. TcpClient nie jest zachowywany jako obiekt: tłumaczenie to jedna wymiana, a tekst do wysłania podaje się przez `send:`.
 
 Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
 
