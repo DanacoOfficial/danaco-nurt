@@ -241,6 +241,8 @@ impl<'a> Binder<'a> {
         let stage = corrected.as_ref().unwrap_or(stage);
         let flagged = expand_flags(stage, spec);
         let stage = flagged.as_ref().unwrap_or(stage);
+        let ordered = path_first(stage, spec, form);
+        let stage = ordered.as_ref().unwrap_or(stage);
         let written = self.assign(stage, spec, form, &accepted)?;
         if let Some(form) = form
             && input.is_none()
@@ -1304,9 +1306,94 @@ fn expand_flags(stage: &Stage, spec: &StageSpec) -> Option<Stage> {
     changed
 }
 
+/// Command whose source form also accepts the path as the first argument.
+const PATH_FIRST_COMMAND: &str = "query";
+
+/// Name of the source form of a command.
+const SOURCE_FORM: &str = "source";
+
+/// Reads `query "/srv/app/config.json" ".port"`, the path first as in the
+/// other commands, as `query ".port" path: "/srv/app/config.json"`. Only two
+/// text arguments in the source form are read this way, and only when the
+/// first looks like a path and the second does not, so every program written
+/// with the filter first keeps its meaning.
+fn path_first(stage: &Stage, spec: &StageSpec, form: Option<&FormSpec>) -> Option<Stage> {
+    if spec.name != PATH_FIRST_COMMAND || form.is_none_or(|form| form.name != SOURCE_FORM) {
+        return None;
+    }
+    let [first, second] = stage.args.as_slice() else {
+        return None;
+    };
+    let (None, Expr::Text { v: head, .. }, None, Expr::Text { v: tail, .. }) =
+        (&first.name, &first.value, &second.name, &second.value)
+    else {
+        return None;
+    };
+    if !looks_like_path(head) || looks_like_path(tail) {
+        return None;
+    }
+    let mut edited = stage.clone();
+    edited.args = vec![
+        Arg {
+            name: None,
+            value: second.value.clone(),
+            span: second.span,
+        },
+        Arg {
+            name: Some("path".to_owned()),
+            value: first.value.clone(),
+            span: first.span,
+        },
+    ];
+    Some(edited)
+}
+
+/// Whether a text is written like a path of a file: it starts with a root,
+/// `~/`, `./`, `../` or a drive letter, or holds a separator and nothing that
+/// a filter would hold.
+fn looks_like_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let drive = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'/' | b'\\');
+    let rooted = ["/", "~/", "./", "../", ".\\", "..\\"]
+        .iter()
+        .any(|prefix| text.starts_with(prefix));
+    let plain = text.contains(['/', '\\'])
+        && !text.contains(|c: char| c.is_whitespace() || "|[]{}()\"$=<>!,?".contains(c));
+    drive || rooted || plain
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_a_path_from_a_filter() {
+        for path in [
+            "/srv/app/config.json",
+            "~/config.toml",
+            "./p.json",
+            "../p.json",
+            "C:\\app\\p.json",
+            "C:/app/p.json",
+            "data/p.json",
+        ] {
+            assert!(looks_like_path(path), "{path}");
+        }
+        for filter in [
+            ".",
+            ".deps | length",
+            ".a.b",
+            "[.[] | objects] | length",
+            ".a / .b",
+            "keys",
+            "p.json",
+        ] {
+            assert!(!looks_like_path(filter), "{filter}");
+        }
+    }
 
     #[test]
     fn distributes_positional_arguments_around_a_repeated_parameter() {
