@@ -616,8 +616,11 @@ impl<'e> Execution<'e> {
         let args = stages
             .iter()
             .map(|stage| {
+                let resolved = self
+                    .with_calls_run(&stage.stage)
+                    .map_err(|error| at_step(error, stage.step))?;
                 self.binding
-                    .bind(&stage.stage, self.ctx.clock())
+                    .bind(&resolved, self.ctx.clock())
                     .map_err(|error| at_step(error, stage.step))
             })
             .collect::<Result<Vec<_>>>()?;
