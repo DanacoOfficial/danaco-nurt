@@ -181,7 +181,7 @@ pub(super) fn compare(
 }
 
 /// Facts computed from the content of one change.
-fn analyse(change: &SessionChange, with_hunks: bool) -> FileView {
+pub(super) fn analyse(change: &SessionChange, with_hunks: bool) -> FileView {
     let mut view = FileView {
         change: change.clone(),
         counts: None,

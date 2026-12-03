@@ -231,7 +231,7 @@ translated	git -C /srv/app stash	git.stash "/srv/app" action: push
 translated	git -C /srv/app reset --hard HEAD	git.reset "/srv/app" revision: "HEAD" mode: hard
 translated	git -C /srv/app tag v1.4.2	git.tag "/srv/app" name: "v1.4.2"
 translated	git clone https://github.com/example/app.git /srv/app	git.clone "https://github.com/example/app.git" "/srv/app"
-failed	git status	E_UNCORRECTABLE: the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it (repository_directory)
+failed	git status	E_UNCORRECTABLE: the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command (repository_directory)
 translated	systemctl restart nginx	services name: "nginx" |> restart
 translated	systemctl status nginx	services name: "nginx"
 translated	systemctl start docker	services name: "docker" |> start
@@ -246,6 +246,6 @@ translated	sleep 5	sleep 5s
 failed	date +%Y-%m-%d	E_UNCORRECTABLE: too many operands of `date` for one translation (too_many_operands)
 translated	find /srv/app -name "*.tmp" | xargs rm	find "/srv/app" glob: "**/*.tmp" type: any |> remove on_missing: error
 translated	echo "x" | tee /tmp/x.txt	write "/tmp/x.txt" "x\n" mode: overwrite
-failed	nohup /srv/app/bin/server &	E_UNCORRECTABLE: the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)
+failed	nohup /srv/app/bin/server &	E_UNCORRECTABLE: the working directory of the program is not given; give `cwd: "<absolute path>"` to `run` or use one of the fixes (working_directory)
 translated	timeout 10 curl https://example.com	http.request "https://example.com" follow_redirects: false timeout: 10s
 translated	for f in /srv/app/*.log; do gzip "$f"; done	each (find "/srv/app" glob: "*.log" depth: 1 hidden: false) as f {     compress @f.path keep: false }
