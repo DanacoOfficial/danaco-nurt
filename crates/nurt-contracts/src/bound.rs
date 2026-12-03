@@ -289,6 +289,10 @@ pub enum BoundHead {
     Call(BoundCall),
 }
 
+/// Name of the expression function that calls a function of the program
+/// through a text that holds its name: `call("name", argument, …)`.
+pub const CALL_BY_NAME: &str = "call";
+
 /// Names of the call parameters that can be written on a stage; they follow
 /// the parameters of the signature in [`BoundStage::args`].
 pub const STAGE_CALL_PARAMETERS: [&str; 2] = ["privilege", "as_user"];
