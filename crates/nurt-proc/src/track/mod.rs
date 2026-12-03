@@ -252,6 +252,7 @@ impl Tracker {
             detection,
             watch: reported,
             ignore,
+            ignored_tops: scanned.ignored_tops,
             exclude: run.preimage_exclude.clone(),
             preimage_enabled,
             scan_hash: spec.scan_hash,
