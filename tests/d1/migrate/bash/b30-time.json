@@ -39,5 +39,5 @@
       ]
     }
   ],
-  "fallback": "run [\"bash\", \"b30-time.sh\"]"
+  "untranslated": "lines 5, 6"
 }

@@ -12,6 +12,7 @@
 //! Execution of plans.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -21,11 +22,11 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
-    BoundArgs, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted, ExecStep, Extensions,
-    StageFrame, StageImpl, StageInput,
+    BoundArgs, CancelReason, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted,
+    ExecStep, Extensions, StageFrame, StageImpl, StageInput,
 };
-use nurt_contracts::value::{Instant, Record, RecordKind, Value};
-use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
+use nurt_contracts::value::{Fields, Instant, Record, RecordKind, Value};
+use nurt_plan::{ConstructPlan, OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde_json::json;
 
@@ -42,7 +43,7 @@ use crate::flow::{
 };
 use crate::grouped::{Effect, plan_effect};
 use crate::outcome::{
-    ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming,
+    ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming, TraceEntry,
 };
 use crate::runner::{SubpipelineRunner, named_value};
 
@@ -177,13 +178,146 @@ impl<'c> StepClock<'c> {
 mod construct;
 mod verify_block;
 
+/// The trace of an execution, shared by the parts of one program.
+struct TraceLog {
+    /// Whether the call asked for the trace.
+    base: bool,
+    /// A log that never records: the probe that plans the iterations of a
+    /// loop before they run.
+    muted: bool,
+    /// The switches of the blocks `with trace: …` around the running
+    /// statement, the innermost last.
+    switches: Mutex<Vec<bool>>,
+    /// Number of blocks around the running statement.
+    depth: AtomicU32,
+    /// The lines of the constructs that are running, the innermost last.
+    lines: Mutex<Vec<u32>>,
+    /// The lines written so far.
+    entries: Mutex<Vec<TraceEntry>>,
+}
+
+impl TraceLog {
+    fn new(base: bool) -> Self {
+        Self {
+            base,
+            muted: false,
+            switches: Mutex::new(Vec::new()),
+            depth: AtomicU32::new(0),
+            lines: Mutex::new(Vec::new()),
+            entries: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn muted() -> Self {
+        Self {
+            muted: true,
+            ..Self::new(false)
+        }
+    }
+
+    /// Whether the statement that runs now is traced.
+    fn on(&self) -> bool {
+        !self.muted
+            && self
+                .switches
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .last()
+                .copied()
+                .unwrap_or(self.base)
+    }
+
+    /// Writes a line for the statement at `line`, when the trace is on.
+    fn push(&self, line: u32, note: Option<String>) {
+        if !self.on() {
+            return;
+        }
+        let depth = self.depth.load(Ordering::SeqCst);
+        self.entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(TraceEntry { line, depth, note });
+    }
+
+    /// Notes a decision of the running construct, for example the branch of
+    /// a `when` or the number of an iteration.
+    fn note(&self, text: String) {
+        let line = self
+            .lines
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .last()
+            .copied();
+        if let Some(line) = line {
+            self.push(line, Some(text));
+        }
+    }
+
+    /// Enters a construct that stands at `line`.
+    fn enter_construct(&self, line: Option<u32>) {
+        self.lines
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(line);
+    }
+
+    /// Leaves a construct that stood at `line`.
+    fn leave_construct(&self, line: Option<u32>) {
+        if line.is_some() {
+            self.lines
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .pop();
+        }
+    }
+
+    /// Enters a block of statements.
+    fn descend(&self) {
+        self.depth.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// Leaves a block of statements.
+    fn ascend(&self) {
+        self.depth
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |depth| {
+                Some(depth.saturating_sub(1))
+            })
+            .ok();
+    }
+
+    /// Enters a block that switches the trace on or off.
+    fn switch(&self, on: bool) {
+        self.switches
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(on);
+    }
+
+    /// Leaves a block that switched the trace.
+    fn unswitch(&self) {
+        self.switches
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop();
+    }
+
+    /// The lines written, taken out of the log.
+    fn take(&self) -> Vec<TraceEntry> {
+        std::mem::take(&mut *self.entries.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
 use verify_block::with_difference;
 
 /// A function defined by the program: its parameters and its planned body.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct FunctionDef<'e> {
     params: &'e [BoundParam],
+    returns: Option<&'e str>,
     body: &'e [PlanStatement],
+    /// The names of the enclosing function with the values they had when the
+    /// definition ran, for a function defined in the body of another one.
+    captured: Option<Arc<Fields>>,
 }
 
 /// What the parts of the running control construct have produced so far.
@@ -218,6 +352,8 @@ struct RunState {
     /// Handle of the last entry committed by an iteration of a loop that is
     /// not atomic.
     handle: Option<nurt_contracts::journal::OpHandle>,
+    /// Value given by the `return` that ended the running function.
+    returned: Option<Value>,
 }
 
 struct Execution<'e> {
@@ -236,6 +372,13 @@ struct Execution<'e> {
     approvals: Arc<ApprovalTotals>,
     /// What the parts of the running construct have produced.
     state: Mutex<RunState>,
+    /// Exit code requested by an `exit` statement.
+    exit: Mutex<Option<i64>>,
+    /// Cleanups registered by `on_exit` and `on_signal`, in registration
+    /// order.
+    cleanups: Mutex<Vec<&'e ConstructPlan>>,
+    /// The trace of the execution.
+    trace: Arc<TraceLog>,
 }
 
 impl<'e> Execution<'e> {
@@ -259,6 +402,7 @@ impl<'e> Execution<'e> {
             Arc::new(Mutex::new(None)),
             Arc::new(Mutex::new(HashMap::new())),
             Arc::new(ApprovalTotals::default()),
+            Arc::new(TraceLog::new(env.options.trace())),
         )
     }
 
@@ -280,6 +424,11 @@ impl<'e> Execution<'e> {
             shared,
             Arc::clone(&self.functions),
             Arc::clone(&self.approvals),
+            if preview && !self.preview {
+                Arc::new(TraceLog::muted())
+            } else {
+                Arc::clone(&self.trace)
+            },
         )?;
         fork.with_state_path(self);
         Ok(fork)
@@ -293,6 +442,53 @@ impl<'e> Execution<'e> {
         shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
         functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
         approvals: Arc<ApprovalTotals>,
+        trace: Arc<TraceLog>,
+    ) -> Result<Self> {
+        Self::build_with_cancel(
+            plan,
+            env,
+            binding,
+            preview,
+            shared,
+            functions,
+            approvals,
+            trace,
+            env.cancel.clone(),
+        )
+    }
+
+    /// An execution that runs the cleanups of a program: the names of this
+    /// one, a cancellation token that is not cancelled and its own time
+    /// limit, so that a cleanup runs after the program was cancelled or timed
+    /// out.
+    fn for_cleanup(&self) -> Result<Self> {
+        Self::build_with_cancel(
+            self.plan,
+            self.env,
+            Arc::new(self.binding.forked()),
+            self.preview,
+            Arc::new(Mutex::new(None)),
+            Arc::clone(&self.functions),
+            Arc::clone(&self.approvals),
+            Arc::clone(&self.trace),
+            CancelToken::new(),
+        )
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the parts of one execution are given once"
+    )]
+    fn build_with_cancel(
+        plan: &'e Plan,
+        env: &'e ExecEnv,
+        binding: Arc<ExprBinding>,
+        preview: bool,
+        shared: Arc<Mutex<Option<Box<dyn MutationTx + 'e>>>>,
+        functions: Arc<Mutex<HashMap<String, FunctionDef<'e>>>>,
+        approvals: Arc<ApprovalTotals>,
+        trace: Arc<TraceLog>,
+        cancel: CancelToken,
     ) -> Result<Self> {
         let timeout = env.resolved_timeout()?;
         let limits = env.limits();
@@ -310,7 +506,7 @@ impl<'e> Execution<'e> {
             .config(Arc::clone(&env.config))
             .options(Arc::clone(&env.options))
             .events(Arc::clone(&env.events))
-            .cancel(env.cancel.clone())
+            .cancel(cancel)
             .limits(limits)
             .evaluator(binding.clone())
             .pipelines(Arc::new(runner))
@@ -336,19 +532,34 @@ impl<'e> Execution<'e> {
             functions,
             approvals,
             state: Mutex::new(RunState::default()),
+            exit: Mutex::new(None),
+            cleanups: Mutex::new(Vec::new()),
+            trace,
         })
     }
 
+    /// Runs the statements of the program, then the cleanups registered by
+    /// `on_exit` and `on_signal`, and records the exit code of an `exit`.
     fn execute(&self, outcome: &mut Outcome) {
+        self.execute_statements(outcome);
+        self.run_cleanups(outcome);
+        let requested = *self.exit.lock().unwrap_or_else(PoisonError::into_inner);
+        outcome.exit = requested.and_then(|code| u8::try_from(code).ok());
+        outcome.trace = self.trace.take();
+    }
+
+    fn execute_statements(&self, outcome: &mut Outcome) {
         for statement in &self.plan.statements {
             if let Err(error) = self.ctx.checkpoint() {
                 outcome.fail(at_step(error, ExecStep::Read));
                 return;
             }
+            self.trace_statement(statement);
             match statement {
                 PlanStatement::Let(binding) if binding.pipeline.call.is_some() => {
                     match self.call_let(binding, outcome) {
                         Some(value) => {
+                            self.trace_let(binding, &value);
                             self.binding.define(binding.name.clone(), value);
                             outcome.lets.push(binding.name.clone());
                         }
@@ -357,6 +568,7 @@ impl<'e> Execution<'e> {
                 }
                 PlanStatement::Let(binding) => match self.snapshot(&binding.pipeline) {
                     Ok(value) => {
+                        self.trace_let(binding, &value);
                         self.binding.define(binding.name.clone(), value);
                         outcome.lets.push(binding.name.clone());
                     }
@@ -372,6 +584,9 @@ impl<'e> Execution<'e> {
                         self.operation(operation)
                     };
                     let failed = result.error.is_some();
+                    if let Some(code) = construct::exit_code(&result.result) {
+                        self.with_state(|state| state.exit_code = Some(code));
+                    }
                     outcome.push(result);
                     if failed {
                         return;
@@ -379,7 +594,7 @@ impl<'e> Execution<'e> {
                 }
                 PlanStatement::Construct(construct) => {
                     self.construct(construct, outcome);
-                    if outcome.error.is_some() {
+                    if outcome.error.is_some() || self.exit_requested() {
                         return;
                     }
                 }
@@ -408,8 +623,11 @@ impl<'e> Execution<'e> {
         let args = stages
             .iter()
             .map(|stage| {
+                let resolved = self
+                    .with_calls_run(&stage.stage)
+                    .map_err(|error| at_step(error, stage.step))?;
                 self.binding
-                    .bind(&stage.stage, self.ctx.clock())
+                    .bind(&resolved, self.ctx.clock())
                     .map_err(|error| at_step(error, stage.step))
             })
             .collect::<Result<Vec<_>>>()?;
