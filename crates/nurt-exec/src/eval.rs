@@ -121,6 +121,28 @@ impl ExprBinding {
         *self.names.write().unwrap_or_else(PoisonError::into_inner) = names;
     }
 
+    /// Ends a block: restores the names that were defined before it, with
+    /// the values they hold now, and drops the names the block defined.
+    ///
+    /// A `let` of a name that is already defined outside the block therefore
+    /// replaces that name for the rest of the program, which is what a
+    /// counter or a sum in a loop needs. `except` is a name that is
+    /// restored to its earlier value or dropped, such as the variable of an
+    /// `each`.
+    pub fn restore_scope(&self, outer: Arc<Fields>, except: Option<&str>) {
+        let mut current = self.names.write().unwrap_or_else(PoisonError::into_inner);
+        let mut restored = (*outer).clone();
+        for (name, value) in &mut restored {
+            if except == Some(name.as_str()) {
+                continue;
+            }
+            if let Some(now) = current.get(name.as_str()) {
+                *value = now.clone();
+            }
+        }
+        *current = Arc::new(restored);
+    }
+
     /// Defines a name for the value, replacing a name of the same spelling.
     pub fn define(&self, name: impl Into<String>, value: Value) {
         let mut names = self.names.write().unwrap_or_else(PoisonError::into_inner);

@@ -27,6 +27,16 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 `let name = pipeline` zapisuje wynik pod nazwą, a `@name` go używa. W tekście nie ma zmiennych ani podstawiania `$` w wartościach.
 
+Powiązanie `let`, które przechowuje jeden rekord z jedną wartością (`let i = evaluate 0`), w wyrażeniu jest tą wartością: `@i + 1`, `(@i) < 3`, `@i == 0` i `-@i` używają liczby, natomiast `@i |> …`, `each @i as r` i `@i.0.value` używają rekordów. Powiązanie `let`, które przechowuje wiele rekordów, jest listą, a nie liczbą: `@files < 3` kończy się błędem `E_TYPE`. Nazwa zdefiniowana przez `let` wewnątrz bloku znika po bloku, z wyjątkiem nazwy, która była już zdefiniowana na zewnątrz: takie `let` zastępuje nazwę zewnętrzną, dzięki czemu licznik działa w pętli.
+
+```nurt example
+let i = evaluate 0
+while @i < 3 {
+    let i = evaluate @i + 1
+}
+@i
+```
+
 ## Wartości {#values}
 
 | Rodzaj | Zapis | Przykład |

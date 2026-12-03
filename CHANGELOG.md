@@ -116,6 +116,7 @@ their own version numbers, described in the specification.
   administration guide explains why `/etc/passwd`, `/etc/shadow` and
   `/etc/group` are not edited directly.
 - The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
+
 ### Changed
 
 - `next` gives a part of the lines that a long `run` left out of the size of
@@ -139,6 +140,7 @@ their own version numbers, described in the specification.
   `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
   that a text of 40000 characters, longer than any part of 500 characters,
   reaches the client in one content block with `max_chars` unchanged.
+
 ### Fixed
 
 - The process tests of `nurt-cli` that keep a private journal directory
@@ -182,6 +184,20 @@ their own version numbers, described in the specification.
   `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
   and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
   PowerShell, with entries in the cheat sheets.
+- A `let` that holds one record with one value (`let i = evaluate 0`) is that
+  value in an expression, so `evaluate @i + 1`, `evaluate (@i) + 1` and
+  `while @i < 3 { … }` no longer end with `E_TYPE`; the records stay available
+  to `@i |> …`, `each` and `@i.0.value`. A `(evaluate 1)` in a condition gives
+  the value, not the record.
+- A `let` of a name that is already defined outside the block (in `while`,
+  `each`, `repeat`, `when`) replaces that name for the rest of the program
+  instead of being dropped at the end of the block, so
+  `let i = evaluate 0` followed by `while @i < 3 { let i = evaluate @i + 1 }`
+  ends with `i` equal to 3 and no longer runs to the iteration limit. A name
+  defined for the first time inside a block is still gone after it.
+- A `while` whose first line ends with `{` is read as the Nurt construct and
+  no longer taken for the `while … do` of bash, which made
+  `while @i < 3 { … }` without `limit:` end with `E_UNCORRECTABLE`.
 
 ## [0.1.5] - 2026-11-30
 
