@@ -69,7 +69,11 @@ impl StageImpl for Lines {
         StageDescriptor {
             command: COMMAND.to_owned(),
             source: true,
-            input: InputKinds::Only(vec![RecordKind::Entry, RecordKind::Content]),
+            input: InputKinds::Only(vec![
+                RecordKind::Entry,
+                RecordKind::Content,
+                RecordKind::Exec,
+            ]),
         }
     }
 
@@ -462,11 +466,28 @@ impl StageLines<'_> {
                 Ok(Some(FileLines::from_content(content, self.range)))
             }
             RecordKind::Entry => self.open_entry(&record),
+            RecordKind::Exec => self.open_exec(&record),
             other => Err(Error::new(
                 ErrorCode::Type,
-                format!("`{COMMAND}` takes `entry` or `content` records, not `{other}`"),
+                format!("`{COMMAND}` takes `entry`, `content` or `exec` records, not `{other}`"),
             )),
         }
+    }
+
+    /// Lines of the output of a finished run: the file of its standard output,
+    /// or the file of the merged output.
+    fn open_exec(&mut self, record: &Record) -> Result<Option<FileLines>> {
+        let Some(path) = ["stdout_file", "output_file"]
+            .into_iter()
+            .find_map(|name| record.get(name))
+        else {
+            return Err(Error::new(
+                ErrorCode::Type,
+                "the run left no file of its output to read lines from",
+            ));
+        };
+        let entry = Record::new(RecordKind::Entry).with("path", path.clone());
+        self.open_entry(&entry)
     }
 
     fn open_entry(&mut self, record: &Record) -> Result<Option<FileLines>> {

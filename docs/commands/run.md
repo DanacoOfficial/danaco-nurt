@@ -190,6 +190,61 @@ the changes of files are detected and kept, other effects are not known. A
 shell that is not installed fails with `E_PROGRAM_NOT_FOUND` and a `fix` with a
 shell that is; `shell` with input records is refused with `E_INVALID_VALUE`.
 
+**Pipes and redirections without a shell.** Several programs form a pipe: the
+standard output of each is the standard input of the next one, the programs
+run at the same time and the bytes flow through channels of a few chunks, so a
+slow reader stops the writer, no file holds the stream and its size has no
+limit. A pipe is written as a chain, `run ["a"] |> run ["b"] input: stdin`, or
+as a list of commands, `run [["a"], ["b"]]`; in a chain the later `run` may
+give `cwd`, `env`, `inherit_env`, `timeout`, `idle_timeout`, `max_cpu`,
+`max_memory`, `priority` and `merge_stderr`, in a list every program takes the
+parameters of the call. The parameters of the result (`show`, `head`, `tail`,
+`filter`, `watch`, `track_changes`, `stdout`, `stderr`, `tee`, `mode` and so on)
+belong to the first `run`; written on a later `run` of a chain they move to
+the first one, so `run ["a"] |> run ["b"] input: stdin stdout: "/x/out.txt"`
+writes the output of `b`. `merge_stderr` on a program that is not the last
+joins its standard error to the stream that flows on, as `2>&1 |` does; in a
+list of commands it joins the standard error of every program to the captured
+output. A pipe runs in the foreground until its programs end; `wait`,
+`background`, `retry`, `batch`, `shell`, `parallel` and `bail` are refused.
+
+The result is one `exec` record of the program whose end is the end of the
+pipe. `stages` lists every program with `command`, `pid`, `exit_code`,
+`status`, the running time, the bytes of both streams and, for a program that
+stopped reading before the one before it ended, `input_closed_early`;
+`pipe_status` is the list of the statuses as a shell reports them in
+`PIPESTATUS` (the exit code, or 128 plus the number of the signal). The
+`exit_code` is the one of the last program; with `pipefail: true` it is the
+one of the last program that failed. A program that failed and is not the
+decisive one is named in the note `exit_nonzero`. A program that stops reading
+(`head`) ends the channel: the program before it is cut off from its output
+and ends with a write error, as in a shell.
+
+Input records can be written to standard input instead of becoming arguments:
+`input: stdin` writes one line per record (the field `text` or `path`, or the
+only field) to the standard input of the first program. A `run` with
+`input: stdin` after another `run` is the next program of the pipe; after any
+other command it receives the records.
+
+`stdout` and `stderr` give files that receive the output instead of the
+response: `mode: overwrite` (the default) replaces the file, `append` adds to
+its end and `create` fails with `E_EXISTS` when it exists. `stderr: stdout`
+sends the standard error where the standard output goes, in the order of the
+events when both go to the same file or to the response (the response is
+`merge_stderr: true`). `tee: ["a.log", "b.log"]` writes a copy of the standard
+output of the last program to the files while it flows on. Relative paths are
+taken against `cwd`. The files are changes of the run: their previous content
+is kept before the program starts and the entry of the journal restores it
+with `undo`; `exec.stdout_file` and `exec.stderr_file` name them, so
+`run ... stdout: "/tmp/out.txt" |> lines` reads the file.
+
+`as_file` is the process substitution of a shell: `as_file: {a: ["sort", "x.txt"]}` runs `sort x.txt` first, writes its standard output to a temporary file and replaces `<a>` in the arguments of `command` with the path of that file, so `run ["diff", "<a>", "<b>"] as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}` is `diff <(sort x.txt) <(sort y.txt)`. The temporary files are plain files in the temporary directory of the host, on every system, and are removed when the run ends, also after a failure. The programs of `as_file` run in the working directory and the environment of the call, one after another, before the main program; their exit codes are not part of the verdict. A name that no argument uses is `E_ARG`; `as_file` with a pipe, a redirection of the pipe form, input records or a batch file is refused.
+
+The stages `lines`, `parse` and `split` may follow `run`: `lines` reads the
+file of the standard output of the finished run (`stdout_file`, or
+`output_file` when the streams are merged), so `run ["git", "rev-parse",
+"HEAD"] |> lines |> first 1` gives the lines of the output as records.
+
 A program that outlives `wait` is not ended: it continues as a job. Without a
 `timeout` of the call the program has no time limit (`run.timeout` is `0s`,
 and `timeout: 0s` is the same); a `timeout` ends the program with `E_TIMEOUT`
@@ -344,7 +399,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `command` | `list<text>` | required | Program and arguments; the first element is the program. With shell, one text: the line of the shell. |
+| `command` | `list<text> \| list<list<text>>` | required | Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. |
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
@@ -376,6 +431,15 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
 | `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `stdin_file` | `path` | none | File whose content is the standard input of the program. |
+| `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
+| `pipe` | `list<map>` | none | Programs after the first one in a pipe, each a map of its parameters (command, cwd, env, timeout, merge_stderr); written as `run [...] \|> run [...] input: stdin`. |
+| `pipefail` | `bool` | `false` | The exit code of a pipe is the one of the last program that failed, not of the last program. |
+| `as_file` | `map<list<text>>` | none | Programs whose standard output is written to temporary files; `<name>` in an argument of command is replaced by the path of the file of name, as `<(...)` is in a shell. |
+| `stdout` | `path` | none | File that receives the standard output; the output is not returned in the result. |
+| `stderr` | `path \| enum(stdout)` | none | File that receives the standard error; stdout sends it where the standard output goes. |
+| `mode` | `enum(create\|overwrite\|append)` | `overwrite` | How the files of stdout, stderr and tee are opened: create fails when the file exists, overwrite replaces it, append adds to its end. |
+| `tee` | `list<path>` | none | Files that receive a copy of the standard output while it still flows on. |
 | `retry` | `int` | `0` | Number of repeated attempts, 0 to 3, after a transient failure; compiler errors and failed tests are never repeated. |
 | `retry_on` | `enum(transient\|codes)` | `transient` | Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes. |
 | `retry_codes` | `list<int>` | none | Exit codes that are repeated with retry_on: codes. |
@@ -385,7 +449,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none`, `entry`, `match` | `exec`, `job` |
+| default | `none`, `any` | `exec`, `job` |
 
 ## Effect
 
@@ -455,6 +519,44 @@ Run a pipeline of the shell:
 run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
 ```
 
+Count the files of an archive without a file between the programs; the result
+lists the status of both programs:
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+```
+
+The same pipe as a list of commands, with the verdict of the last program that
+failed:
+
+```nurt example
+run [["cat", "/var/log/app.log"], ["grep", "ERROR"], ["wc", "-l"]] cwd: "/srv" pipefail: true
+```
+
+Write the output and the error of a build to files, adding to the log:
+
+```nurt example
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: "/srv/app/build.err" mode: append
+```
+
+Send the error where the output goes and keep a copy of the output:
+
+```nurt example
+run ["make"] cwd: "/srv/app" stderr: stdout tee: ["/srv/app/copy.log"]
+```
+
+Compare the sorted content of two files, as `diff <(sort x.txt) <(sort y.txt)` does:
+
+```nurt example
+run ["diff", "<a>", "<b>"] cwd: "/srv/app" as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}
+```
+
+Read the lines of the output of a program as records:
+
+```nurt example
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
+```
+
 Fail when the program exits with a code other than zero:
 
 ```nurt example
@@ -485,6 +587,10 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_PROGRAM_NOT_FOUND` | With `shell`, no program of the shell is installed; the `fix` names an installed shell. | Run the `fix`. |
 | `E_INVALID_VALUE` | `shell` is used with input records, or `command` is not one text. | Remove `shell`, or give one text. |
 | `E_NOT_FOUND` | The `stdin` file does not exist. | Give an existing file or a text. |
+| `E_ARG` | A list of commands is given together with `pipe`, a later program of a chain gives a parameter of the whole pipe (`show`, `stdout`, `tee`, …) or one it does not have, or `stdin` is given together with `input: stdin`. | Write the pipe in one form; give the parameters of the result on the first `run`. |
+| `E_TYPE` | `command` mixes texts and lists, or a record of the input has no `text` or `path` and more than one field. | Give a list of texts for one program or a list of lists for a pipe; select the field to write. |
+| `E_INVALID_VALUE` | `wait`, `background`, `retry`, `batch`, `shell`, `parallel` or `bail` is given for a pipe or a run with a redirection, or `mode` is unknown. | Remove the parameter. |
+| `E_EXISTS` | `mode: create` and a file of `stdout`, `stderr` or `tee` exists. | Use `mode: overwrite` or `mode: append`. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |

@@ -31,9 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage,
-    RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome,
-    TrackSpec,
+    DedupeMode, Feed, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput,
+    ResourceUsage, RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode,
+    TrackOutcome, TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -63,6 +63,9 @@ enum StdinSourceDef {
     Null,
     Bytes(Vec<u8>),
     File(PathBuf),
+    /// A feed lives in the memory of one process and is never stored.
+    #[serde(skip)]
+    Feed(Feed),
 }
 
 #[derive(Serialize, Deserialize)]

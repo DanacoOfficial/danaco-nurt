@@ -682,7 +682,7 @@ impl ChildInput {
                 child: inheritable(File::open(path)?.into())?,
                 writer: None,
             }),
-            StdinSource::Bytes(_) => {
+            StdinSource::Bytes(_) | StdinSource::Feed(_) => {
                 let (read, write) = pipe_raw()?;
                 Ok(Self {
                     child: inheritable(read)?,

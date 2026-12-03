@@ -147,10 +147,24 @@ effect are not run.
 ## 7. Stages after the effect
 
 The stages allowed after the effect (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `group`) are read stages executed in step 5a
-on the records of the effect. They never change the world. A failed `assert`
-in step 5a reports `E_ASSERT` with step `5a` next to the full effect report;
-the effect is not rolled back. Only `verify` (step 6) rolls back.
+`last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`) are read
+stages executed in step 5a on the records of the effect. They never change the
+world. A failed `assert` in step 5a reports `E_ASSERT` with step `5a` next to
+the full effect report; the effect is not rolled back. Only `verify` (step 6)
+rolls back. `lines` accepts the record `exec` of a finished run and reads the
+file of its standard output (`stdout_file`, or `output_file` when the streams
+are merged).
+
+A pipe of programs is one effect stage. Its plan step resolves every program
+and the redirections; its apply step starts all programs before it waits for
+the first one. The standard output of each program reaches the standard input
+of the next through a bounded channel, so a slow reader stops the writer and
+the memory of the console does not depend on the size of the stream; no file
+holds the stream. The files of `stdout`, `stderr` and `tee` are targets of the
+change detection of the run: their previous content is preserved before the
+first program starts and the entry of the journal restores it. The record of
+the effect is one `exec` that lists every program in `stages` and their
+statuses in `pipe_status`.
 
 A `verify` that ends a `steps` block or a script is the step 6 of the whole
 block. The executor commits the one entry of the block, runs the check on its

@@ -53,6 +53,29 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Bytes between programs and redirections
+
+A pipe between programs that Nurt does not run as commands, and the redirections of their output, are written with `run` and need no shell:
+
+| Bash | Nurt |
+|---|---|
+| `A \| B \| C` | `run ["A"] \|> run ["B"] input: stdin \|> run ["C"] input: stdin`, or `run [["A"], ["B"], ["C"]]` |
+| `set -o pipefail; A \| B` | the same with `pipefail: true` |
+| `${PIPESTATUS[@]}` | the field `pipe_status` of the result, and `stages` with the exit code of each program |
+| `A 2>&1 \| B` | `run ["A"] merge_stderr: true \|> run ["B"] input: stdin` |
+| `A 2>&1` | `run ["A"] merge_stderr: true` or `stderr: stdout` |
+| `A > F`, `A >> F` | `run ["A"] stdout: "F"`, `run ["A"] stdout: "F" mode: append` |
+| `A 2> F`, `A 2>> F` | `run ["A"] stderr: "F"`, `run ["A"] stderr: "F" mode: append` |
+| `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
+| `A < F` | `run ["A"] stdin_file: "F"` |
+| `A \| tee F` | `run ["A"] tee: ["F"]` |
+| `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
+| `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
+| `$(A)` for the lines of the output | `run ["A"] \|> lines` |
+| `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+
+The files of a redirection are changes of the run: `undo` restores their previous content.
+
 ## Pipes, lists and sequences
 
 A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -delete` becomes `find "D" glob: "**/P" |> remove`. `xargs` and `find -exec` become a changing stage after `find`, or a `run` that receives `...@files.path`.

@@ -39,7 +39,8 @@ use crate::text;
 
 /// Commands allowed after the effect stage, on the records of the effect.
 pub(crate) const AFTER_EFFECT: &[&str] = &[
-    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group",
+    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group", "lines",
+    "parse", "split",
 ];
 
 /// Name of the verification command.

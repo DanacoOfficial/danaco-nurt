@@ -270,6 +270,14 @@ impl<'a> Binder<'a> {
             rewritten = copy;
             &rewritten
         };
+        let chained;
+        let pipeline = match crate::pipe::merge_chain(pipeline) {
+            Some(merged) => {
+                chained = merged;
+                &chained
+            }
+            None => pipeline,
+        };
         let mut walk = Walk::new(pipeline, let_name);
         let mut stages = Vec::new();
         let (head, mut flow) = match &pipeline.head {

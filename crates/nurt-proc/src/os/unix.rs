@@ -286,7 +286,7 @@ impl Tree {
             .current_dir(&request.cwd)
             .env_clear()
             .envs(request.env.iter().map(|(name, value)| (name, value)));
-        let piped_stdin = matches!(request.stdin, StdinSource::Bytes(_));
+        let piped_stdin = matches!(request.stdin, StdinSource::Bytes(_) | StdinSource::Feed(_));
         command.stdin(stdin(&request.stdin, &request.program)?);
         let (stdout, stderr) = output_pipes(&mut command, request.merge_stderr)
             .map_err(|error| spawn_error(&request.program, &error))?;
@@ -482,7 +482,7 @@ impl Tree {
 fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
     match source {
         StdinSource::Null => Ok(Stdio::null()),
-        StdinSource::Bytes(_) => Ok(Stdio::piped()),
+        StdinSource::Bytes(_) | StdinSource::Feed(_) => Ok(Stdio::piped()),
         StdinSource::File(path) => File::open(path).map(Stdio::from).map_err(|error| {
             spawn_error(
                 program,
