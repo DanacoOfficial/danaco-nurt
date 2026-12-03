@@ -159,6 +159,32 @@ cancelled `run` is answered with `-32002` (`NURT_E_CANCELLED`) whose
 event is `exec.finished` with `error: "E_CANCELLED"`. Methods other than `run`
 complete normally.
 
+## Size of a response
+
+The server does not divide a response. The result of `run` is the whole
+`nurt-response/1`, and its `rendered.text` is the text that the engine gave, in
+one message of at most `limits.max_message_bytes`. The size of the text is
+decided by the engine and by the options of the call, not by the transport:
+
+| Setting | Effect |
+|---|---|
+| `output.first_chars` of the configuration (default `100000`; `0` cuts nothing) | A text of up to a part and half of it (150000 characters) is given whole. A longer text is cut at the part, ends with `[N of M chars; next part: next, the rest: next all]` and the report carries `continuation`. |
+| `max_chars` of the call | The text is never cut into parts; a single text field longer than this is shortened and marked `truncated: true`. |
+| `save_to` of the call | The full result is written to the file and the text is never cut into parts. |
+| `limit` of the call | Exactly that many records, changes or, for `read`, lines in the first response. Without `limit` the page is 50, and a result of up to 75 records or changes is given whole. |
+
+A client reads a further part with the program `next` in a `run` request, and
+only when the report carries `continuation` with `remaining` other than `0`; a
+response without `continuation` is complete. A part of `next` is the size of
+the first response, and a part of the lines that a `run` left out is the
+`limit` of the call or, without it, `output.first_chars` divided by 100 (1000
+lines by default). `next all` gives everything that is left.
+
+An engine older than 0.1.5 has the default `output.first_chars = 500` and gives
+every longer text in parts of about 500 characters. `[output]` with
+`first_chars = 100000` in the configuration file of the account gives such an
+engine the current default.
+
 ## Errors
 
 The `error` object of a reply is used only for errors of the protocol and of
