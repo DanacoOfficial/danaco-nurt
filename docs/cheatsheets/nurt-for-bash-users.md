@@ -66,6 +66,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B35a | `ps aux` | `processes` | corrected automatically |
 | B35b | `df -h` | `disks` | corrected automatically |
+| B35f | `df -h /home/user` | `disks "/home/user"` | corrected automatically |
 | B35c | `ss -ltnp` | `ports protocol: tcp` | corrected automatically |
 | B35d | `printenv` | `environment` | corrected automatically |
 | B35e | `which git` | `program.find "git"` | corrected automatically |

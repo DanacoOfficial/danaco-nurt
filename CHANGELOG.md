@@ -59,6 +59,9 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `disks` takes an optional path (`disks "/home/user"`) and lists only the
+  volume that contains it, the one with the longest mount point; the path must
+  be absolute and must exist. `df -h PATH` is translated to it (`B35`).
 - `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
   `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
   was written into a file. `Wait-Process -Name N` ends with the fix `while
