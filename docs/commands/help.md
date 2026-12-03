@@ -75,8 +75,8 @@ exists in Polish is answered in Polish throughout: the overview, `syntax`,
 `lists`, a command (`help "replace"`), a group (`help group: "git"`) and the
 list of commands (`help "commands"`). In those answers the one-sentence
 descriptions of the commands, of their forms and of the groups, the labels
-(`parametry:`, `wejście:`, `wyjście:`, `skutek:`, `przykłady:`, `błędy:`,
-`powiązane:`), the statement of the effect and the meanings of the errors of a
+(`parametry`, `wejście`, `wyjście`, `skutek`, `przykłady`, `błędy`,
+`powiązane`), the statement of the effect and the meanings of the errors of a
 command are Polish; the descriptions of the commands and the meanings of the
 errors are those of the Polish translations of the command pages. Names of
 commands, parameters and values, record fields, error codes and the programs
