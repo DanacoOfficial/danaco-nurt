@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "conflicts/matrix-stash-pop-binary"
 description = "Pop of a stash that conflicts with a later commit, binary: both sides change binary.bin to different bytes."
 corpus = "linear-small"

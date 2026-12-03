@@ -66,12 +66,17 @@ fn fixture(root: &Path) {
     mkdir(root, "sys/class/net/eth0/device");
     mkdir(root, "sys/class/net/wlan0/device");
     mkdir(root, "sys/class/net/wlan0/wireless");
+    // The kernel prints the gateway as a 32-bit value in the byte order of
+    // the host.
+    let gateway = format!("{:08X}", u32::from_ne_bytes([10, 0, 2, 1]));
     write(
         root,
         "proc/net/route",
-        "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
-         eth0\t00000000\t0102000A\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
-         eth0\t0000000A\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n",
+        &format!(
+            "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
+             eth0\t00000000\t{gateway}\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
+             eth0\t0000000A\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n"
+        ),
     );
     let zero = "0".repeat(32);
     write(
