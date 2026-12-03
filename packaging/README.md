@@ -133,8 +133,8 @@ The release directory then holds, for each Windows target:
 | Directory | Content |
 |---|---|
 | `release/` | `render.py`, the generator of versions and digests |
-| `deb/` | `build-deb.sh`, DEP-5 `copyright`, `postinst` and `postrm` that list and unlist `/usr/bin/nurt` in `/etc/shells` |
-| `rpm/` | `nurt.spec.in` for `nurt`, `libnurt`, `libnurt-devel`; its `%post` and `%postun` list and unlist `/usr/bin/nurt` in `/etc/shells` |
+| `deb/` | `build-deb.sh`, DEP-5 `copyright`, `postinst` and `postrm` that list and unlist `/usr/bin/nurt` in `/etc/shells`; `build-shell-deb.sh`, `shell-postinst` and `shell-postrm` for the package `nurt-shell` that links `sh`, `bash`, `rbash` and `dash` to `nurt` and replaces the packages `bash` and `dash` |
+| `rpm/` | `nurt.spec.in` for `nurt`, `nurt-shell`, `libnurt`, `libnurt-devel`; its `%post` and `%postun` list and unlist `/usr/bin/nurt` in `/etc/shells`, and those of `nurt-shell` list and unlist `/bin/sh`, `/bin/bash` and `/bin/rbash` |
 | `apt-repo/` | `mkrepo.py`, `nurt.sources` |
 | `homebrew/` | `nurt.rb.in` (release archives), `core/nurt.rb.in` (source build) |
 | `windows-installer/` | the Windows setup wizard (Rust, egui), own `Cargo.lock`, outside the workspace |

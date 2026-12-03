@@ -30,6 +30,22 @@ Danaco Nurt is a command shell with its own command language. The program is
 a single executable. The package lists it in /etc/shells, so that an account
 can have it as its login shell.
 
+%package -n nurt-shell
+Summary:        Danaco Nurt as the system shells sh, bash, rbash and dash
+Requires:       nurt = %{version}-%{release}
+Provides:       /bin/sh
+Provides:       /bin/bash
+Provides:       bash = %{version}
+Conflicts:      bash
+Conflicts:      dash
+Obsoletes:      bash
+Obsoletes:      dash
+
+%description -n nurt-shell
+The package links %{_bindir}/sh, %{_bindir}/bash, %{_bindir}/rbash and
+%{_bindir}/dash to nurt, which runs the POSIX sh and bash interpreter built into
+it, and lists the shells in /etc/shells. It replaces the packages bash and dash.
+
 %package -n libnurt
 Summary:        C interface library of Danaco Nurt
 Provides:       libnurt.so.1()(64bit)
@@ -83,6 +99,9 @@ if [ -d service ]; then
     cp -R service/. %{buildroot}%{_datadir}/nurt/service/
     echo %{_datadir}/nurt >> nurt.files
 fi
+for name in sh bash rbash dash; do
+    ln -s nurt %{buildroot}%{_bindir}/$name
+done
 install -D -m 0755 lib/libnurt.so.1 %{buildroot}%{_libdir}/libnurt.so.1
 ln -s libnurt.so.1 %{buildroot}%{_libdir}/libnurt.so
 install -D -m 0644 lib/nurt.h %{buildroot}%{_includedir}/nurt.h
@@ -105,11 +124,31 @@ if [ "$1" -eq 0 ] && [ -f /etc/shells ]; then
     sed -i '\|^%{_bindir}/nurt$|d' /etc/shells
 fi
 
+%post -n nurt-shell
+for shell in /bin/sh /bin/bash /bin/rbash %{_bindir}/sh %{_bindir}/bash %{_bindir}/rbash; do
+    if [ -f /etc/shells ] && ! grep -qx "$shell" /etc/shells; then
+        echo "$shell" >> /etc/shells
+    fi
+done
+
+%postun -n nurt-shell
+if [ "$1" -eq 0 ] && [ -f /etc/shells ]; then
+    for shell in /bin/sh /bin/bash /bin/rbash %{_bindir}/sh %{_bindir}/bash %{_bindir}/rbash; do
+        sed -i "\|^$shell\$|d" /etc/shells
+    done
+fi
+
 %ldconfig_scriptlets -n libnurt
 
 %files -f nurt.files
 %license LICENSE
 %doc NOTICE
+
+%files -n nurt-shell
+%{_bindir}/sh
+%{_bindir}/bash
+%{_bindir}/rbash
+%{_bindir}/dash
 
 %files -n libnurt
 %license LICENSE
