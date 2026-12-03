@@ -299,6 +299,13 @@ their own version numbers, described in the specification.
   terminal given to the foreground process group, and the startup files of
   bash and sh (`/etc/profile`, `~/.bash_profile`, `~/.bashrc`, `BASH_ENV`,
   `ENV`, `--rcfile`, `--norc`, `--noprofile`).
+- The conformance tools of `nurt-shcompat` in `tools/shcompat`: `fetch-oils.sh`
+  (pinned revision of the Oils spec tests with a SHA-256 check),
+  `spec_runner.py` (runs the spec tests in bash, dash, `nurt bash` and
+  `nurt sh` and writes `tests/shcompat/REPORT.md`), `run-conformance.sh`, the
+  integration scenarios of `tests/shcompat/integration` (initramfs-tools,
+  maintainer scripts of dpkg, `rustup-init.sh`, configure) and the acceptance
+  scenario `debian-acceptance.sh` that removes bash and dash from Debian 13.
 - Specification of the control flow and error handling of release 0.1.6
   (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
   `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
