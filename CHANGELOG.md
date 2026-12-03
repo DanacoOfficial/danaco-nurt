@@ -118,6 +118,8 @@ their own version numbers, described in the specification.
   ran, and `call("name", argument, …)` calls the function that a text names, so
   a function can be the parameter of another one. `call` refuses a function
   that changes the world; a `define` is still refused inside any other block.
+- `help functions` shows the guide of functions: definition, results, calls in
+  expressions and in arguments of stages, recursion, closures and `call`.
 
 ### Changed
 
@@ -153,6 +155,11 @@ their own version numbers, described in the specification.
   reaches the client in one content block with `max_chars` unchanged.
 ### Fixed
 
+- `exit_code` in a condition after a program that was run by a statement of
+  its own (`run ["make"]` followed by `when exit_code != 0 { … }`) is the exit
+  code of that run; before, the name was unknown there.
+- The result of an `each` that only reads is the records of all its
+  iterations; before, it was the records of the last iteration.
 - The process tests of `nurt-cli` that keep a private journal directory
   (`.nurt-journal-test-*`) now remove it from every ancestor of their
   temporary directories and from `$HOME` when the test ends for any reason,
