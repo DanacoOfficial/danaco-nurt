@@ -60,9 +60,9 @@ For some programs Nurt has a command, and the table translates their usual flags
 | `cut -d, -f1,3 F` | `lines "F"`, then `split "," names: ["f1", "f2", "f3"]` and `select cells.f1 cells.f3`; after a stage that gives lines (`cat F \| cut …`) without `lines` |
 | `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` gives `decompress`; `xz` and `bzip2` remove the source unless `-k` is given |
 
-`tr` after a command that gives lines (`cat F | tr …`) is a stage (`B63`): `tr -d SET` is `replace /[SET]/ ""`, `tr -s C` for one character is `replace /C+/ "C"`, and `tr A B` for single characters, or two lists of the same length that share no character, is one `replace` per pair. A range in the first list is a character class of the pattern (`a-c_` is `[a-c_]`, `[:digit:]` is `[0-9]`); a range in the second list (`tr a-z A-Z`), `-c`, a set with a newline and `tr` at the head of a pipeline have no translation.
+`tr` after a command that gives lines (`cat F | tr …`) is a stage (`B63`): `tr -d SET` is `replace /[SET]/ ""`, `tr -s C` for one character is `replace /C+/ "C"`, and `tr A B` for single characters, or two lists of the same length that share no character, is one `replace` per pair. A range in the first list is a character class of the pattern (`a-c_` is `[a-c_]`, `[:digit:]` is `[0-9]`). The change of case is `select text: upper(text)` for `tr a-z A-Z` and `tr '[:lower:]' '[:upper:]'`, and `select text: lower(text)` for the reverse; `upper` and `lower` also change letters outside `a-z`, which `tr` leaves as they are, and the report says so. Another range in the second list, `-c`, a set with a newline and `tr` at the head of a pipeline have no translation.
 
-`date` without a format is `evaluate now()`. A format (`date +%F`), `df -h PATH`, `du -h` without a directory and `du -h DIR` without `-s` have no Nurt form, because the language has no function that formats an instant, `disks` does not take a path, and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
+`date` without a format is `evaluate now()`. `df -h PATH` is `disks "PATH"`, the volume that contains the path. A format (`date +%F`) and `du -h` without a directory have no Nurt form, because the language has no function that formats an instant and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `du -h DIR` without `-s` is `list "DIR" depth: 1 type: directory view: sizes`, the subdirectories of the first level with the total size of each; `du -sh DIR` is `find "DIR" |> summarize size`. `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
 
 `cut` translates a delimiter of one character (a tab without `-d`) and a list of numbers, commas and closed ranges (`-f1`, `-f1,3`, `-f2-4`). The forms with characters or bytes (`-c`, `-b`), an open range (`-f2-`), `-s` and a longer delimiter have no translation and run as the program when the system has it. A form with more operands or another flag than the translation has (`dig +short A HOST`, `ping -W 2 HOST`) runs as the program when the system has it (`B61`).
 
@@ -110,6 +110,33 @@ run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 | `cat < /dev/tcp/H/P` | `net.tcp "H" P` |
 | `echo X > /dev/udp/H/P` | `net.udp "H" P send: "X\n" receive: none` |
 | `nc -l P` (one connection) | `net.tcp port: P listen: true \|> select data` |
+
+## Bytes between programs and redirections
+
+A pipe between programs that Nurt does not run as commands, and the redirections of their output, are written with `run` and need no shell:
+
+| Bash | Nurt |
+|---|---|
+| `A \| B \| C` | `run ["A"] \|> run ["B"] input: stdin \|> run ["C"] input: stdin`, or `run [["A"], ["B"], ["C"]]` |
+| `set -o pipefail; A \| B` | the same with `pipefail: true` |
+| `${PIPESTATUS[@]}` | the field `pipe_status` of the result, and `stages` with the exit code of each program |
+| `A 2>&1 \| B` | `run ["A"] merge_stderr: true \|> run ["B"] input: stdin` |
+| `A 2>&1` | `run ["A"] merge_stderr: true` or `stderr: stdout` |
+| `A > F`, `A >> F` | `run ["A"] stdout: "F"`, `run ["A"] stdout: "F" mode: append` |
+| `A 2> F`, `A 2>> F` | `run ["A"] stderr: "F"`, `run ["A"] stderr: "F" mode: append` |
+| `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
+| `A < F` | `run ["A"] stdin_file: "F"` |
+| `A 3> F`, `A 3>> F`, `A 3< F`, `A 3<> F` | `run ["A"] fds: {"3": ">F"}`, `{"3": ">>F"}`, `{"3": "<F"}`, `{"3": "<>F"}` |
+| `A \| tee F` | `run ["A"] tee: ["F"]` |
+| `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
+| `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
+| `$(A)` for the lines of the output | `run ["A"] \|> lines` |
+| `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+| `P >(A)` | `run ["P", "<a>"] as_sink: {a: ["A"]}`; the sink starts after `P` ended |
+| `coproc C { A; }`, `echo x >&${C[1]}; read y <&${C[0]}` | `run ["A"] coproc: "C" send: "x" receive: 1`; `close: true` ends it |
+
+The files of a redirection are changes of the run: `undo` restores their previous content.
+
 ### Assignments, text and arithmetic
 
 `NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
@@ -130,9 +157,9 @@ The parameter expansions are translated to the functions of the expression langu
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
-The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` has no translation.
+The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` is `to_int(elapsed() / 1s)`, the whole seconds of the run, in a value, in arithmetic and in a condition.
 
-`${v:=x}` assigns while it reads and has no translation; write `let v = evaluate default(@v, "x")`. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
+`${v:=x}` assigns while it reads: it becomes the statement `let v = evaluate default(@v, "x")` before the command, and the expansion reads `@v`; `: ${v:=x}` is only that statement. An assignment inside arithmetic does the same: `$((i += 2))` becomes `let i = evaluate @i + 2` and reads `@i`, `$((++i))` and `$((i++))` step the value and read it after or before the step, and the operators `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` and `**=` are read. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
 
 ```nurt example
 let base = "/home/user/app"
@@ -142,9 +169,20 @@ let i = @i + 1
 let name = evaluate strip_suffix("report.txt", ".txt")
 ```
 
+The translation writes the forms of this table, and these two more:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/80; printf 'GET /\r\n' >&3; cat <&3` | `net.tcp "H" 80 send: "GET /\r\n" \|> select data` |
+| `exec 3<>/dev/tcp/H/80; echo ping >&3; exec 3>&-` | `net.tcp "H" 80 send: "ping\n" receive: none` |
+
+A connection that is opened and never read from sends what was written to it and does not wait for an answer; `/dev/udp/` is `net.udp`. A process substitution with a pipe or a list inside, a coprocess group of several commands and the reading of a coprocess to its end are refused with the reason, because each needs a program of its own or a count of lines (`receive: N`, `until: /pattern/`).
+
 ## Pipes, lists and sequences
 
 A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -delete` becomes `find "D" glob: "**/P" |> remove`. `xargs` and `find -exec` become a changing stage after `find`, or a `run` that receives `...@files.path`.
+
+A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `git tag v1 "$(git rev-parse HEAD)"` is `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. The output is one word without the line breaks at its end, as in `"$(…)"`, and it is never split at spaces; an inner program that fails stops the outer one, where bash would continue with an empty word. The translator does not write this form yet.
 
 A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one journal entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
 
@@ -212,7 +250,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
 
-Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
+The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each A..B as i step: S { … }` (`i<B` ends at `B - 1`). `select v in a b; do … done` becomes `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, which a `break` in the body ends. `while read l; do … done < FILE` becomes `each (lines "FILE") as l { … }`. Not translated: an arithmetic `for` whose bounds are not whole numbers written out, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
 ## Functions and script parameters
 
@@ -291,7 +329,7 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
+A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 

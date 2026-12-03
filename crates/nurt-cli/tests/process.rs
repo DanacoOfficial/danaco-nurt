@@ -99,7 +99,12 @@ fn help_option_names_the_product_first() {
 
 #[test]
 fn help_option_after_a_subcommand_prints_its_usage_and_succeeds() {
-    for name in nurt_cli::args::SUBCOMMANDS {
+    // The options of an interpreter belong to the interpreter: `nurt bash --help`
+    // prints the help of bash.
+    for name in nurt_cli::args::SUBCOMMANDS
+        .iter()
+        .filter(|name| !nurt_cli::interpreters::NAMES.contains(name))
+    {
         for option in ["-h", "--help"] {
             let output = nurt(&[name, option], "");
             assert_eq!(output.status.code(), Some(0), "{name} {option}");

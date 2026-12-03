@@ -50,6 +50,29 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 | `Test-NetConnection H -Port P` | `net.tcp "H" P receive: none \|> select peer` |
 | `[Net.Sockets.UdpClient]::new().Send($bytes, $n, "H", P)` | `net.udp "H" P send: "X" receive: none` |
 
+## Programy, wyjście i przekierowania {#programs-output-and-redirections}
+
+Programy zewnętrzne połączone znakiem `|`, ich strumień błędów i pliki wyjściowe nie wymagają powłoki:
+
+| PowerShell | Nurt |
+|---|---|
+| `a \| b` (programy) | `run ["a"] \|> run ["b"] input: stdin` albo `run [["a"], ["b"]]` |
+| `$LASTEXITCODE` etapów | pola `pipe_status` i `stages` wyniku |
+| `a 2>&1`, `a *>&1` | `run ["a"] merge_stderr: true` albo `stderr: stdout` |
+| `a > F`, `a >> F` | `run ["a"] stdout: "F"`, `run ["a"] stdout: "F" mode: append` |
+| `a 2> F` | `run ["a"] stderr: "F"` |
+| `a *> F` | `run ["a"] stdout: "F" stderr: stdout` |
+| `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, z `mode: append` |
+| `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
+| `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `Start-Process a -RedirectStandardError F -RedirectStandardInput G` | `run ["a"] stderr: "F" stdin_file: "G"` |
+| `New-Object Net.Sockets.TcpClient("h", 80)` | `net.tcp "h" 80 receive: none`; `UdpClient` to `net.udp` |
+| `$(a)` | `run ["a"] \|> lines` |
+
+Tłumacz zapisuje te formy dla programu (`& a`, `a.exe`). Po rekordach `Tee-Object` i przekierowania pozostałych strumieni (`3>` do `6>`) nie mają formy i są odrzucane. TcpClient nie jest zachowywany jako obiekt: tłumaczenie to jedna wymiana, a tekst do wysłania podaje się przez `send:`.
+
+Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
+
 ## Rejestr, usługi i procesy {#registry-services-and-processes}
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
@@ -76,7 +99,7 @@ Zadanie harmonogramu jest harmonogramem Nurt (polecenia `schedule`). `Start-Sche
 
 ## Warunki, pętle, funkcje i parametry {#conditions-loops-functions-and-parameters}
 
-Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt ręcznie, ponieważ są częścią języka, a nie poprawki jednego wiersza. Każda konstrukcja jest jednym wpisem dziennika i działa w trybie wszystko albo nic, czego nie dają `try`/`catch` ani `$ErrorActionPreference = "Stop"`.
+Skrypt jest tłumaczony instrukcja po instrukcji. Cmdlety instrukcji tłumaczą poprawki, a instrukcje sterujące wokół nich (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, wczytanie kropką i `Import-Module`) reguły tej sekcji, więc `nurt migrate` nie potrzebuje dla nich `run ["pwsh", …]`. Warunek jest tłumaczony z jego tekstu: zmienne, liczby z `KB`, `MB` i `GB`, napisy, `Test-Path`, `$LASTEXITCODE`, `$?` oraz operatory `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; składowa (`$x.Length`), metoda i polecenie inne niż `Test-Path` w warunku nie mają tłumaczenia, a błąd wskazuje daną część. `for` jest tłumaczone dla liczb całkowitych (`for ($i = 1; $i -le 10; $i += 2)`). W `catch` zmienne `$_` i `$_.Exception.Message` są zmienną `e` i `e.message`. Każda konstrukcja jest jednym wpisem dziennika i działa w trybie wszystko albo nic, czego nie dają `try`/`catch` ani `$ErrorActionPreference = "Stop"`.
 
 | PowerShell | Nurt |
 |---|---|
@@ -92,7 +115,8 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 | `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
 | `return $x` w funkcji | `return @x`; funkcja deklaruje typ wyniku przez `define F(…): int { … }` |
 | `exit 3` | `exit 3` |
-| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"` |
+| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"`; biblioteka jest plikiem z rozszerzeniem `.nurt`, który zapisuje `nurt migrate` |
+| `Invoke-Expression 'Remove-Item C:\a -Recurse'` | tłumaczenie tego tekstu: `remove "C:/a"`; tekst zbudowany w czasie działania jest odrzucany, a tekst języka uruchamia `eval` |
 | `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
 | `Push-Location D; …; Pop-Location`, `$env:CI = "1"` dla bloku | `with cwd: "D" env: {"CI": "1"} { … }` |
 | `Set-PSDebug -Trace 1` … `Set-PSDebug -Off` | `with trace: true { … }`; dla całego programu opcja `--trace` |
@@ -172,7 +196,7 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 
 ## Co jest odrzucane {#what-is-rejected}
 
-`Invoke-Expression` jest odrzucane: Nurt nie ma `eval`. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
+`Invoke-Expression` z tekstem zbudowanym w czasie działania jest odrzucane: tekst jest tekstem PowerShell, a polecenie `eval` uruchamia tekst języka. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
 
 ## Konfiguracja powłoki {#configuring-the-shell}
 

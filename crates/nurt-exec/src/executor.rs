@@ -627,7 +627,7 @@ impl<'e> Execution<'e> {
                     .with_calls_run(&stage.stage)
                     .map_err(|error| at_step(error, stage.step))?;
                 self.binding
-                    .bind(&resolved, self.ctx.clock())
+                    .bind_stage(&resolved, &self.ctx)
                     .map_err(|error| at_step(error, stage.step))
             })
             .collect::<Result<Vec<_>>>()?;

@@ -50,6 +50,29 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 | `Test-NetConnection H -Port P` | `net.tcp "H" P receive: none \|> select peer` |
 | `[Net.Sockets.UdpClient]::new().Send($bytes, $n, "H", P)` | `net.udp "H" P send: "X" receive: none` |
 
+## Programs, output and redirections
+
+External programs connected with `|`, their error stream and their output files need no shell:
+
+| PowerShell | Nurt |
+|---|---|
+| `a \| b` (programs) | `run ["a"] \|> run ["b"] input: stdin`, or `run [["a"], ["b"]]` |
+| `$LASTEXITCODE` of the stages | the fields `pipe_status` and `stages` of the result |
+| `a 2>&1`, `a *>&1` | `run ["a"] merge_stderr: true` or `stderr: stdout` |
+| `a > F`, `a >> F` | `run ["a"] stdout: "F"`, `run ["a"] stdout: "F" mode: append` |
+| `a 2> F` | `run ["a"] stderr: "F"` |
+| `a *> F` | `run ["a"] stdout: "F" stderr: stdout` |
+| `a \| Tee-Object F`, `a \| Tee-Object -Append F` | `run ["a"] tee: ["F"]`, with `mode: append` |
+| `a \| Out-File -Append F` | `run ["a"] stdout: "F" mode: append` |
+| `Start-Process a -RedirectStandardOutput F -Wait` | `run ["a"] stdout: "F"` |
+| `Start-Process a -RedirectStandardError F -RedirectStandardInput G` | `run ["a"] stderr: "F" stdin_file: "G"` |
+| `New-Object Net.Sockets.TcpClient("h", 80)` | `net.tcp "h" 80 receive: none`; `UdpClient` is `net.udp` |
+| `$(a)` | `run ["a"] \|> lines` |
+
+The translator writes these forms for a program (`& a`, `a.exe`). After records, `Tee-Object` and the redirections of the other streams (`3>` to `6>`) have no form and are refused. The TcpClient is not kept as an object: the translation is one exchange, and the text to send is given with `send:`.
+
+The files of a redirection are changes of the run: `undo` restores their previous content.
+
 ## Registry, services and processes
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
@@ -76,7 +99,7 @@ A scheduled task is a schedule of Nurt (the commands of `schedule`). `Start-Sche
 
 ## Conditions, loops, functions and parameters
 
-The corrections translate single cmdlets. The constructs of a script are written in Nurt by hand, because they are part of the language and not of the correction of one line. Each construct is one journal entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
+A script translates statement by statement. The cmdlets of a statement are translated by the corrections, and the control statements around them (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, dot sourcing and `Import-Module`) by the rules of this section, so `nurt migrate` needs no `run ["pwsh", …]` for them. A condition is translated from its text: variables, numbers with `KB`, `MB` and `GB`, strings, `Test-Path`, `$LASTEXITCODE`, `$?` and the operators `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; a member (`$x.Length`), a method and a command other than `Test-Path` in a condition have no translation, and the error names the part. `for` is translated for whole numbers (`for ($i = 1; $i -le 10; $i += 2)`). In a `catch`, `$_` and `$_.Exception.Message` are the variable `e` and `e.message`. Each construct is one journal entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
 
 | PowerShell | Nurt |
 |---|---|
@@ -92,7 +115,8 @@ The corrections translate single cmdlets. The constructs of a script are written
 | `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
 | `return $x` in a function | `return @x`; the function declares its result type with `define F(…): int { … }` |
 | `exit 3` | `exit 3` |
-| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"` |
+| `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"`; the library is the file with the extension `.nurt` that `nurt migrate` writes |
+| `Invoke-Expression 'Remove-Item C:\a -Recurse'` | the translation of the text: `remove "C:/a"`; a text built at run time is rejected, and a text of the language is run by `eval` |
 | `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
 | `Push-Location D; …; Pop-Location`, `$env:CI = "1"` for a block | `with cwd: "D" env: {"CI": "1"} { … }` |
 | `Set-PSDebug -Trace 1` … `Set-PSDebug -Off` | `with trace: true { … }`; for the whole program the option `--trace` |
@@ -172,7 +196,7 @@ The native commands of the administration group replace the modules of the syste
 
 ## What is rejected
 
-`Invoke-Expression` is rejected: Nurt has no `eval`. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
+`Invoke-Expression` with a text built at run time is rejected: the text is PowerShell, and the command `eval` runs a text of the language. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
 
 ## Configuring the shell
 
