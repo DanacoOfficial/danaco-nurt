@@ -22,7 +22,7 @@ keywords: [skrzynki, przestrzeń robocza, warstwy, dołączone kopie, jaq-json, 
 
 Poniższe tabele wymieniają każdy katalog w `crates/`. Opis skrzynki pochodzi z pola `description` jej `Cargo.toml`, w tłumaczeniu i bez nazwy produktu tam, gdzie pole ją powtarza; każda skrzynka przestrzeni roboczej ma takie pole, a jego treść mówi, jaką rolę skrzynka pełni w systemie. Grupowanie odpowiada warstwie budowania przypisanej skrzynce w `tables/crate-graph.toml`. Skrzynka zależy tylko od skrzynek tej samej lub niższej warstwy, a test `workspace_graph.rs` ze skrzynki `nurt-contracts` kończy się niepowodzeniem, gdy manifest łamie tę regułę, deklaruje zależność, której tabela nie dopuszcza, albo nie ma wpisu w tabeli. Widok funkcjonalny tych samych skrzynek jest na stronie [przegląd](/pl/architecture/overview/).
 
-Każda skrzynka dziedziczy z manifestu przestrzeni roboczej edycję 2024, minimalną wersję Rust 1.98, licencję Apache-2.0 i tabelę lintów. Linty zabraniają `unsafe_code`, więc bloki `unsafe`, każdy z komentarzem `// SAFETY:`, zawierają tylko skrzynki, które z definicji wywołują interfejsy systemu operacyjnego: `nurt-ffi`, `nurt-fs` i `nurt-sys`. Linty oznaczają też element `pub`, do którego nie dochodzi `lib.rs`, a skrzynki biblioteczne dokumentują każdy element publiczny.
+Każda skrzynka dziedziczy z manifestu przestrzeni roboczej edycję 2024, minimalną wersję Rust 1.98, licencję Apache-2.0 i tabelę lintów. Linty zabraniają `unsafe_code`, więc bloki `unsafe`, każdy z komentarzem `// SAFETY:`, zawierają tylko skrzynki, które z definicji wywołują interfejsy systemu operacyjnego: `nurt-ffi`, `nurt-fs`, `nurt-sys` i `nurt-interp-host`. Linty oznaczają też element `pub`, do którego nie dochodzi `lib.rs`, a skrzynki biblioteczne dokumentują każdy element publiczny.
 
 Skrzynki przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.2 i `publish = false`. Dwie dołączone skrzynki zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
 
@@ -40,6 +40,7 @@ Każda skrzynka udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wew
 | `nurt-fs` | Warstwa systemu plików niezależna od platformy. |
 | `nurt-syntax` | Analizator leksykalny, parsery, drukarka kanoniczna i kodeki JSON/CBOR programów. |
 | `nurt-testkit` | Wsparcie testów: wirtualny system plików, atrapy i uruchamiacz plików wzorcowych. |
+| `nurt-interp-host` | Wybór interpretera zgodności (sh, bash, cmd, pwsh, node, npm, npx) według nazwy programu i zmiennej `NURT_PERSONALITY` oraz wspólny rekord uruchomienia. |
 
 ## Warstwa biblioteczna
 
