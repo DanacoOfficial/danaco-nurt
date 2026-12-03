@@ -139,7 +139,7 @@ The archive is mounted read-only into a container of `debian:stable-slim` (glibc
 
 ## Tests
 
-`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`.
+`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tools/release/full-check.sh` run it together with the other packaging tests.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
