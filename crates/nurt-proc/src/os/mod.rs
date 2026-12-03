@@ -56,7 +56,9 @@ pub(crate) use unix::Tree;
 #[cfg(unix)]
 pub(crate) use unix::replace_process;
 #[cfg(windows)]
-pub(crate) use windows::{ServiceJob, Target, Tree, io_priority_unavailable, priority_class};
+pub(crate) use windows::{
+    ServiceJob, Target, Tree, io_priority_unavailable, priority_class, run_replacement,
+};
 
 /// Largest difference between the start time of a `process` record and the
 /// start time the system reports now for the same process. The systems derive

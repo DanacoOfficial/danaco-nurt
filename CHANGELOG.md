@@ -20,6 +20,17 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The bash corpus `tests/d1/correction/bash/mistakes.jsonl` has cases of the
+  translations of `sed` as a stage over lines (`B16`, `B17`) and of
+  `find -type f -empty` (`B14`): `bash-b14-06`, `bash-b16-05`, `bash-b16-06`,
+  `bash-b17-08` and `bash-b17-09`.
+- `du -h DIR` without `-s` is translated (`B37`) to `list "DIR" depth: 1 type:
+  directory view: sizes`: the subdirectories of the first level, each with the
+  total size of its contents. `du -h` without a directory still runs as the
+  program (`B61`).
+
 ### Changed
 
 - The program `shell-replacement` of the crate `nurt-bench` has no default
@@ -59,6 +70,111 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The commands `net.tcp` and `net.udp` exchange bytes over a TCP connection or
+  a UDP datagram without a shell: as a client they connect (address), write
+  `send` and read the answer, with `listen: true` they wait for one connection
+  (datagram), read the request and answer it. Every wait ends at `timeout`, the
+  answer is cut at `max_bytes`, and the result is one `map` record with the
+  addresses, the sizes and the data. The group `network` has 7 commands and the
+  catalog 197; the commands replace `/dev/tcp` and `/dev/udp` of bash and
+  `System.Net.Sockets.TcpClient` of PowerShell.
+- The output of a program as a value, `$(…)` of a shell: a pipeline in
+  parentheses where an argument takes a text or a path is the value of that
+  argument (`run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`,
+  `lines (run ["git", "rev-parse", "--show-toplevel"])`,
+  `format("{}/bin", (run […]))`). The value of a `run` is its standard output
+  without the line breaks at its end, as one word that is never split; a
+  program that ends with a code other than 0 fails the substitution with
+  `E_STAGE_FAILED` before the outer stage starts. A pipeline that changes files
+  is refused when the program is bound. Golden files to refresh: `nurt-bind`
+  (`bind_golden`), `nurt-syntax` (`hash_golden`), `nurt-contracts` (BLESS).
+- `run` connects programs without a shell: `run ["a"] |> run ["b"] input:
+  stdin` (or `run [["a"], ["b"]]`) passes the standard output of each program
+  to the standard input of the next one while all of them run, through
+  channels of a few chunks, so a slow reader stops the writer, no file holds
+  the stream and its size has no limit. The result is one `exec` with `stages`
+  (command, exit code, status, time and bytes of every program) and
+  `pipe_status` (the statuses as `PIPESTATUS` reports them); `pipefail: true`
+  takes the exit code of the last program that failed. The new record object
+  `PipeStage` and the fields `stages` and `pipe_status` of `exec` change the
+  schema `nurt-value-1`.
+- `run` redirects output without a shell: `stdout:`, `stderr:` (also `stderr:
+  stdout`), `mode: create|overwrite|append` and `tee: [...]` write the output to
+  files while it flows on; the files are changes of the run, so their previous
+  content is kept and `undo` restores it. `stdin_file:` is the input from a
+  file and `input: stdin` writes the input records, one line each, to the
+  standard input of the program instead of passing them as arguments.
+- `run line: "git log | grep fix | wc -l"` writes programs, pipes and
+  redirections as one text that Nurt reads and no shell runs: words split at
+  white space, `'…'` and `"…"` quote, `|` separates programs, `>`, `>>`, `2>`,
+  `2>&1` and `<` redirect the whole pipe, and a character that a shell would
+  expand (`$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~`,
+  `#`) is `E_INVALID_VALUE` unless quoted with `'…'`. The translation of bash
+  writes a pipe of programs in the shortest of three forms: the line, the list
+  of lists and the chain; for `producer --all | filter -x | consumer -n 5` they
+  take 54, 70 and 106 characters against 42 in a shell. `command` is no longer
+  required by the catalog; a call without `command` and `line` is still
+  `E_MISSING_PARAM`. Golden files to refresh: `nurt-bind` (`bind_golden`),
+  `nurt-tooldef`, `nurt-docgen --test repository`, `nurt-correct` (corpus).
+- `run` has `>(...)` and `coproc` of a shell. `as_sink: {log: ["gzip", "-c"]}`
+  gives the program the path of a temporary file where `<log>` stands, and after
+  the program ended the sink reads the file as its standard input (a map with
+  `command` and `stdout` writes the output of the sink to a file that `undo`
+  restores); the sink starts after the program, which is the difference from a
+  shell that streams. `coproc: "calc"` keeps a program running between calls of
+  one process: `run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1`, then
+  `until: /pattern/` to read up to a line and `close: true` to end it; the
+  result is one `map` record with `lines`, `timed_out` and `exit_code`, and the
+  output kinds of `run` now include `map`. Golden files to refresh: `nurt-bind`
+  (`bind_golden`), `nurt-tooldef`, `nurt-docgen --test repository`.
+- `run` gives a program files as descriptors above 2, `3>file`, `3>>file`,
+  `3<file` and `3<>file` of a shell: `fds: {"3": ">status.log", "4":
+  "<key.bin"}`. The files are opened before the program starts (`E_SPAWN` when
+  one cannot be opened), a file that is written is a change of the run that
+  `undo` restores, and a descriptor that is not given is closed in the program.
+  On Linux and macOS the descriptors are copied with `dup2` between `fork` and
+  `exec`; on Windows they go through the handle list of `STARTUPINFOEX`
+  (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`) and the table of inherited descriptors
+  of the C runtime, which only programs built with that runtime read. Golden
+  files to refresh: `nurt-bind` (`bind_golden`), `nurt-tooldef`,
+  `nurt-docgen --test repository`.
+- `run` has the process substitution of a shell: `as_file: {a: ["sort",
+  "x.txt"]}` runs the program first, writes its standard output to a
+  temporary file and replaces `<a>` in the arguments with the path of the
+  file; the files are removed when the run ends.
+- `lines`, `parse` and `split` may follow `run`; `lines` reads the file of the
+  standard output of the run (`exec.stdout_file`), so `run [...] |> lines |>
+  first 5` gives the output of a program as records. The catalog entry of `run`
+  takes the input kind `any`.
+- The translation of bash writes pipes between programs as `run ... |> run ...
+  input: stdin`, a command of Nurt after a program as `run ... |> lines |> ...`,
+  and `>`, `>>`, `&>`, `2>`, `2>>`, `<` and `tee` on a program as the
+  parameters `stdout`, `stderr`, `mode`, `tee` and `stdin_file` of `run`; a
+  here-document given to a program (`PROGRAM <<EOF`) becomes its `stdin`.
+- The guides for bash and PowerShell list the forms of pipes, `2>&1`, `>`,
+  `>>`, `2>`, `&>`, `<`, `tee` and `$(…)` that `run` replaces.
+- The translation of bash writes the streams of a shell without one: a process
+  substitution `<(…)` and `>(…)` as `as_file` and `as_sink` of `run`, a file
+  on a descriptor above 2 (`3>F`, `3>>F`, `3<F`, `3<>F`) as `fds`,
+  `exec 3<>/dev/tcp/HOST/PORT` with the text written to descriptor 3 and read
+  from it as one `net.tcp` (`/dev/udp/` as `net.udp`), and `coproc cmd` with
+  the lines written to `${COPROC[1]}` as `run … coproc:` with `send:`. The
+  translation of PowerShell writes `Tee-Object F` after a program as `tee:`,
+  `2>&1` and `*>&1` as `merge_stderr: true`, `>`, `>>`, `2>` and `*>` after a
+  program as `stdout:` and `stderr:`, `Start-Process -RedirectStandardOutput`,
+  `-RedirectStandardError` and `-RedirectStandardInput` as `stdout:`, `stderr:`
+  and `stdin_file:`, and `New-Object …TcpClient(host, port)` as `net.tcp`.
+  Golden files to refresh: `nurt-correct` (corpus and `corr_rev` of the
+  tables).
+- Bash translation: `${v:=x}` becomes `let v = evaluate default(@v, "x")`
+  before the command that reads `@v`, `: ${v:=x}` and `: $((i += 1))` are
+  only the `let`, an assignment inside `$(( ))` (`=`, `+=`, `-=`, `*=`, `/=`,
+  `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `**=`, `++i`, `i++`, `--i`, `i--`)
+  binds the new value first, and `$SECONDS` is `to_int(elapsed() / 1s)` in
+  values, arithmetic and conditions; `$?` is `exit_code` in a condition.
+- `disks` takes an optional path (`disks "/home/user"`) and lists only the
+  volume that contains it, the one with the longest mount point; the path must
+  be absolute and must exist. `df -h PATH` is translated to it (`B35`).
 - `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
   `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
   was written into a file. `Wait-Process -Name N` ends with the fix `while
@@ -67,8 +183,12 @@ their own version numbers, described in the specification.
   N`) and `Set-Acl` end with errors that name the Nurt form of each system.
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
   `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
-  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
-  newline have no translation and run as the program (`B61`).
+  `replace /:/ ","`. The change of case `tr a-z A-Z` (also
+  `'[:lower:]' '[:upper:]'`) is `select text: upper(text)` and `tr A-Z a-z` is
+  `select text: lower(text)`; the report names the assumption `case_unicode`,
+  because `upper` and `lower` also change letters outside `a-z`. Another range
+  in the second list, `-c` and a newline have no translation and run as the
+  program (`B61`).
 - `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
   sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
   `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
@@ -137,6 +257,14 @@ their own version numbers, described in the specification.
   `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
   `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
 
+- The commands `environment.set` and `environment.unset` change the persistent
+  variables of the account (`scope: user`, the default) and of the machine
+  (`scope: machine`): a registry value of Windows (`HKCU\Environment`,
+  `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, with
+  `expand: true` for `REG_EXPAND_SZ` and the announcement `WM_SETTINGCHANGE`),
+  a line of `~/.profile` or of `/etc/environment` on Linux and of `~/.zshenv`
+  on macOS. Each change is one target of the journal, so `undo` restores it.
+  The catalog has 195 commands.
 - The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
   `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
   place of a real program. `.deb` and `.rpm` hold links to `nurt` in
@@ -254,6 +382,172 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- A native extension can bind its commands to functions of a library. The
+  table `[stage.call]` of the manifest names the symbol and the C signature
+  (`args`, `returns`: `i32`, `i64`, `u32`, `u64`, `bool`, `f64`, `text` and, for
+  an argument, `buffer`), and the key `ext.system_library` names a library
+  that the loader of the system resolves, such as `libm.so.6`. A signature is a
+  call of arguments that take one machine word each (at most 6), or of at most
+  4 `f64` arguments with an `f64` result; every other signature is refused
+  with `E_CATALOG`. The command is an external effect that cannot be undone:
+  its plan does not call the function, and the report lists the call among the
+  irreversible effects. The form needs the new Cargo feature `native` of
+  `nurt-cli` and `nurt-core` and `ext.native = true`; the engine then registers
+  the installed native extensions. The page Security gives the reasons why the
+  language has no command that calls an arbitrary function of a library, and
+  the nearest safe forms.
+- `nurt ext` is a package manager for extensions, at the level of `npm
+  install`. `ext install SOURCE` takes a directory, an archive (`.tar.gz`,
+  `.tgz`, `.tar`), an `https` address with `--sha256`, a Git repository
+  (`git+https://host/repo.git#REV`) or a registry entry (`NAME`,
+  `NAME@REQUIREMENT`, with `--registry URL` or `NURT_EXT_REGISTRY`). The
+  digest of every package is checked; the SSH signature (namespace
+  `nurt-ext`) of an archive is checked against the keys of the file
+  `trusted-keys` of the extension directory, which `ext trust KEY` extends
+  and `ext trust --list` shows. The installed package is recorded in the lock
+  file `.nurt.ext.lock` (`format = "nurt-ext-lock/1"`), `ext install` without
+  a source installs the packages of the lock file exactly, `ext update [NAME]`
+  installs the newer versions that the requirements allow, and `ext remove`
+  deletes the entry. An archive is unpacked as regular files and directories
+  only, within limits of size and number of entries. The registry is a
+  directory of static files `NAME/index.toml` (`format =
+  "nurt-ext-index/1"`). The specification is in
+  `docs/reference/extensions.md`; the package logic is in the module
+  `nurt_ext::package`.
+- `nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json |
+  --format F] [--verbosity V] [PATH…]` runs the tests of Nurt scripts, the
+  counterpart of `node --test`, Pester and bats. A function `define
+  test_NAME()` without parameters is a test, and a file without one is a test
+  of its own; a directory is searched for `*.test.nurt`. Each test runs as the
+  program of its file followed by the call of the function, in a sandbox: a
+  fresh directory is its `base`, its journal session is undone with `undo
+  session: true` and the directory is removed when it ends. The assertions are
+  the stages `assert` and `verify`; the report lists the failed tests with the
+  code and message of their error and ends with the counts, the format `json`
+  lists every test, and the exit code is 0 when all tests passed and 1
+  otherwise. The guide `script-tests` describes the form.
+- `jobs` takes a list of identifiers in `id`: `jobs ["j1", "j2"] until:
+  all_finished wait: 10m` returns one record per named job in one step and
+  waits for them together, the collection of the results of tasks started in
+  the background (`Promise.all`, `wait PID…`, `Wait-Job`). An unknown
+  identifier fails the call with `E_UNKNOWN_JOB` before anything is waited
+  for, and a list is refused with `view: output` and `view: result`.
+- `jobs … until: any_failed` ends the wait at the first job that does not end
+  with `exited`, or when every job has ended, so a caller can stop the
+  remaining jobs at the first failure. The guide `parallel-tasks` states the
+  equivalents of `Promise.all`, `Promise.race`, `xargs -P`, `wait`,
+  `ForEach-Object -Parallel` and `Stop-Job`, with the limits of concurrency
+  and of time and the cancellation of each form.
+- `http.serve` serves HTTP/1.1, HTTPS and WebSocket from a program, the server
+  that Node.js builds with `http.createServer` and the `ws` package. It serves
+  the static files of `root` (types by extension, `ETag` and `304`, no `..`,
+  links out of the root or hidden files), hands every other request to the
+  pipeline `handler` as a `map` record and turns the records it returns into
+  the response (`status`, `body`, `json`, `file`, `headers`, `content_type`,
+  `location`), so `filter` on `path` and `method` is the route table. The
+  pipeline `websocket` answers the events `open`, `text`, `binary` and `close`
+  of the endpoint `ws_path`, and `on_listen` runs once with the bound address,
+  which gives the port picked by `port: 0`. `cert` and `key` switch the server
+  to TLS 1.2 and 1.3 from PEM files. Every size, wait and number is limited
+  (`max_body`, `max_response`, `max_message`, `max_connections`, `rate_limit`,
+  `request_timeout`, `handler_timeout`); a request over a limit is answered
+  with 400, 408, 413, 429, 431, 503 or 504 and never reaches a pipeline, and
+  the message of a failed pipeline is logged and not sent to the client. The
+  server stops on cancellation, after `duration` or after `max_requests`
+  responses and returns one record with its counters. It is a server stage:
+  the pipelines of one call run one at a time on the thread of the command,
+  and `spec/stages.md` states the event model and the limits (section 13).
+- `ws.connect` is a WebSocket client (`ws://`, `wss://`): it sends the messages
+  of `send`, waits for `receive` messages and returns each as a record, with
+  `headers`, `protocol`, `ca`, `max_message` and a `timeout` for the whole
+  exchange. Both commands are irreversible effects of the kind `network`; the
+  guides `bash-migration` and `powershell-migration` state the equivalents of
+  `python3 -m http.server`, `websocat`, `HttpListener` and `ClientWebSocket`.
+- `watch` reports the changes of files and directories as they happen, the
+  counterpart of `fs.watch`, `chokidar`, `inotifywait`, `fswatch` and
+  `System.IO.FileSystemWatcher`. It returns one record for each `create`,
+  `modify`, `remove` or `rename` (`event`, `path`, `type`, `at`, and `from` for a
+  rename), as a lazy stream that a stage after it sees at once; `events`,
+  `glob`, `recursive` and `debounce` select and merge the changes, and `count`
+  and `duration` end the command, which otherwise runs until the execution is
+  cancelled. The command only reads and opens no journal operation; its static
+  check reports the paths and the wait.
+- `stdin` reads the standard input of the process as records, the counterpart of
+  `process.stdin` and `fs.readFileSync(0)` of Node.js, `cat` and `read` of a
+  shell and `$input` of PowerShell, so that a program of the language can be a
+  filter. The form `as` gives one record for each line (`lines`, the default),
+  one record with the text, the items of a JSON document or the bytes; the read
+  is bounded by `max_bytes` and `timeout`. A terminal is refused with
+  `E_INTERACTIVE` unless `terminal: true`, and in `nurt serve`, `nurt mcp` and
+  `nurt lsp`, where the standard input carries the protocol, the command ends
+  with `E_UNSUPPORTED`.
+- The guide `nodejs-to-nurt` is the cheat sheet from Node.js to Nurt: for what a
+  script does with files, JSON, programs, concurrency and time, HTTP,
+  WebSocket, events and the standard input, packages, tests and native code,
+  it gives the form of Nurt that does the same, and it lists what has no
+  counterpart (`async` and `await`, `EventEmitter`, the modules of npm in a
+  program, classes).
+- The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
+  the interpreter of the POSIX sh and bash languages, with which Nurt runs as
+  `/bin/sh` and `/bin/bash`. This change holds the types of the interface
+  (`Dialect`, `Request`, `Outcome`, `ShellOptions`, `ParseError`); the
+  expansions, the execution and the commands follow in separate changes.
+- The parser of `nurt-shcompat` (`parse`, `Parser`, module `ast`): the POSIX
+  shell grammar with the bash extensions `[[ ]]`, `(( ))`, arrays, `select`,
+  `coproc`, `case` terminators `;&` and `;;&`, process substitution, extended
+  glob groups, `$'...'` and every form of `${...}`. It reads here-documents,
+  expands aliases at read time and reports errors in the wording of bash.
+- The expansion of words in `nurt-shcompat`: brace expansion, tilde expansion,
+  every form of parameter expansion (`${...}` with defaults, trimming,
+  replacement, substrings, case changes, indirection and the `@` transforms),
+  command, arithmetic and process substitution, word splitting by `IFS` with
+  the POSIX rules, and pathname expansion with bracket expressions, extended
+  groups, `globstar`, `nullglob`, `failglob`, `dotglob`, `nocaseglob` and
+  `GLOBIGNORE`. Arithmetic follows bash: 64-bit wrapping integers, all
+  constant forms, assignments, `++`, `--` and the conditional operator.
+  Variables hold scalars, indexed arrays and associative arrays with the
+  attributes `export`, `readonly`, `integer`, `lower`, `upper`, `capitalize`
+  and `nameref`.
+- The executor of `nurt-shcompat`: lists, and-or lists, pipelines with
+  `PIPESTATUS`, `pipefail` and `lastpipe`, simple and compound commands,
+  functions, subshells, background jobs, command and process substitution,
+  here-documents and here-strings, every redirection of bash including
+  `{name}>` and `/dev/tcp`, `set -e` with the `ERR` trap, `trap`, `coproc`,
+  `select`, `[[ ]]` with regular expressions and `BASH_REMATCH`, and the
+  builtins `: . [ alias bg break builtin caller cd command compgen complete
+  continue declare dirs disown echo enable eval exec exit export fc fg getopts
+  hash help history jobs kill let local mapfile popd printf pushd pwd read
+  readarray readonly return set shift shopt source suspend test times trap type
+  typeset ulimit umask unalias unset wait`. Functions are exported to child
+  shells with `export -f` as `BASH_FUNC_name%%`.
+- The functions `execute` and `execute_in_process` of `nurt-shcompat` and the
+  reader `parse_command_line` of the command line of the shell
+  (`-c`, `-s`, `-i`, `-l`, `-eux...`, `-o name`, `-O shopt`, `--login`,
+  `--posix`, `--rcfile`, `--version`, `--help`). The interpreter needs a Unix
+  system. The example program `shell` runs the interpreter for the tests.
+- The interactive shell of `nurt-shcompat`: the line editor with history and
+  completion (commands, variables, `complete` specifications, file names), the
+  prompts `PS1` and `PS2` with `PROMPT_COMMAND`, history expansion (`!!`, `!$`,
+  `^old^new`), notices about finished and stopped jobs, job control with the
+  terminal given to the foreground process group, and the startup files of
+  bash and sh (`/etc/profile`, `~/.bash_profile`, `~/.bashrc`, `BASH_ENV`,
+  `ENV`, `--rcfile`, `--norc`, `--noprofile`).
+- The conformance tools of `nurt-shcompat` in `tools/shcompat`: `fetch-oils.sh`
+  (pinned revision of the Oils spec tests with a SHA-256 check),
+  `spec_runner.py` (runs the spec tests in bash, dash, `nurt bash` and
+  `nurt sh` and writes `tests/shcompat/REPORT.md`), `run-conformance.sh`, the
+  integration scenarios of `tests/shcompat/integration` (initramfs-tools,
+  maintainer scripts of dpkg, `rustup-init.sh`, configure) and the acceptance
+  scenario `debian-acceptance.sh` that removes bash and dash from Debian 13.
+- The entry point `nurt_shcompat::run(Invocation)` that the executable calls
+  when it runs as `sh`, `dash`, `ash` or `bash` or as `nurt sh` and
+  `nurt bash`, and `nurt_shcompat::compat_label` that gives the report note
+  `compat: sh` or `compat: bash`. The crate depends on `nurt-interp-host`.
+- The package `nurt-shell` (`packaging/deb/build-shell-deb.sh` and the
+  subpackage of `nurt.spec.in`): it links `/usr/bin/sh`, `/usr/bin/bash`,
+  `/usr/bin/rbash` and `/usr/bin/dash` to `nurt`, lists the shells in
+  `/etc/shells` and replaces the packages `bash` and `dash`. The guide
+  `login-shell` describes the replacement.
 - Specification of the control flow and error handling of release 0.1.6
   (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
   `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
@@ -282,6 +576,15 @@ their own version numbers, described in the specification.
   `INT`, `TERM` and `HUP`, lists joined by `&&` and `||` that no condition
   expresses, and groups `{ …; }`. The migration guides and the language page
   describe the forms, with their Polish translations.
+- The bash translation of subshells `( … )` (a `steps` block), the arithmetic
+  `for ((i=A; i<=B; i+=S))` with written-out bounds (`each A..B as i step: S`),
+  `select` (`repeat until: false` with `ask … choices:`), `read -p` (`ask`),
+  `while read l; do … done < FILE` (`each (lines "FILE")`) and `eval "text"` of a
+  text written in the script. `nurt migrate` submits these statements, and the
+  classes, workflows, data sections and labels of PowerShell stay the only
+  constructs reported as impossible; the loops, conditions, functions, `try`,
+  `trap`, `return`, `exit`, dot sourcing and `Invoke-Expression` of PowerShell go
+  to the translation. The cheat sheets of bash carry the rules B50a to B50d.
 - The trace of the execution, the equivalent of `set -x` and
   `Set-PSDebug -Trace 1`: the call option `trace` (command line `--trace` of
   `exec`, `run` and `script`) and the block `with trace: true { … }` write one
@@ -384,6 +687,89 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The group `directory` with seven commands for Active Directory and other
+  LDAP servers, on Linux, macOS and Windows (decision D4 of the release 0.1.6):
+  `directory.find` (users, groups, computers and organizational units by
+  name, wildcard, distinguished name, GUID or SID, with a filter, the state of
+  accounts, the members of a group with nested groups, chosen attributes and
+  typed values), `directory.create`, `directory.modify` (attributes, name and
+  container), `directory.remove` (with the objects below it), `directory.member`
+  (add and remove members, any size of group), `directory.password` and
+  `directory.account` (enable, disable, unlock). They replace the `Get-AD*`,
+  `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`,
+  `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`,
+  `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of
+  PowerShell, so that PowerShell is not needed for the administration of a
+  domain. The connection is LDAP over TLS with Rustls, paged searches and a
+  simple bind; Kerberos uses SSPI on Windows and GSSAPI with the feature
+  `gssapi`, NTLM uses the feature `ntlm`. A password is sent only over TLS and
+  is masked in the journal and the report. Creating an object, changing it,
+  changing the members of a group and enabling or disabling an account are
+  undone by `undo`; a removal, a password reset and the lifting of a lockout
+  are named irreversible in the preview. The server, the name that binds and
+  the password come from the parameters or from `NURT_DIRECTORY_SERVER`,
+  `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. The catalog has 206
+  commands in 15 optional groups.
+- The group `hyperv` with six commands for Hyper-V on Windows (decision D4 of
+  the release 0.1.6): `vm.list` (machines, switches, checkpoints, memory,
+  processors, disks and network adapters), `vm.power` (start, stop, save,
+  pause, resume, reset, with the wait for the new state), `vm.checkpoint`
+  (create, apply, remove), `vm.create` (a machine or a virtual hard disk),
+  `vm.modify` (name, memory, processors) and `vm.remove`. They replace the
+  `Get-VM`, `Start-VM`, `Stop-VM`, `Save-VM`, `Suspend-VM`, `Resume-VM`,
+  `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `New-VM`,
+  `New-VHD`, `Set-VMMemory`, `Set-VMProcessor`, `Rename-VM` and `Remove-VM`
+  cmdlets of PowerShell and work through the CIM provider
+  `root\virtualization\v2`, so that the Hyper-V module is not needed. The
+  layer of `windows.cim` waits for the jobs that a method starts and passes
+  arrays of texts. Power changes, a checkpoint that was taken, a machine or a
+  disk that was created and a change of name, memory or processors are undone
+  by `undo`; a reset, the application and the removal of a checkpoint and the
+  removal of a machine are named irreversible in the preview. The commands end
+  with `E_OS_ONLY` on other systems. The catalog has 212 commands in 16
+  optional groups.
+- The group `iis` with six commands for Internet Information Services (decision
+  D4 of the release 0.1.6): `iis.list` (sites, application pools, bindings,
+  applications and virtual directories, with the running state when asked),
+  `iis.site`, `iis.pool`, `iis.binding`, `iis.app` (applications and virtual
+  directories) and `iis.state` (start, stop, recycle). They replace the
+  `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`,
+  `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`,
+  `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`,
+  `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and
+  `Restart-WebAppPool` cmdlets of PowerShell. The commands edit
+  `applicationHost.config` at the place of the change and keep the rest of the
+  text, through the journal, so that `undo` restores the file; the parameter
+  `config` names another file and makes them run on every system. The state is
+  read and changed through `appcmd.exe`, and a recycle is named irreversible.
+  The catalog has 218 commands in 17
+  optional groups.
+- The group `remote` with two commands that run work on another host without
+  PowerShell remoting (decision D4 of the release 0.1.6): `remote.run` runs a
+  program of the language on the host and returns its records, and
+  `remote.exec` runs a command line of the host and returns its streams and
+  exit code. The transport is the `ssh` program of the system (with
+  `BatchMode`, a key and a check of the key of the host) or WinRM
+  (WS-Management over HTTPS, with NTLM version 2 or Basic authentication,
+  written in the crate `nurt-remote` without a library of NTLM). The program
+  of `remote.run` travels as data to `nurt serve` of the host, so no shell
+  quotes it; `dry` makes the remote engine only preview the program. A call is
+  named irreversible, because the remote engine journals its own changes, and
+  a password is masked in the journal and the report. The catalog has 220 commands in 18 optional groups.
+- The executable `nurt` is the host of the compatibility interpreters `sh`,
+  `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. It selects the interpreter by
+  the file name of argv[0] (stem without the extension, lower case; `sh`, `dash`
+  and `ash` select `sh`, `pwsh`, `powershell` and `pwsh-preview` select `pwsh`,
+  `node` and `nodejs` select `node`), by the variable `NURT_PERSONALITY` (a
+  value equal to one of the eight names wins over the file name; an empty or
+  unknown value is ignored) or by the first argument. The subcommands
+  `nurt sh|bash|cmd|pwsh|node|npm|npx` equal the call under that name and pass
+  every argument, `--help` included, to the interpreter. The exit code of the
+  process is the exit code of the interpreter. Cargo features `sh`, `cmd`,
+  `pwsh` and `node` (default on) link the interpreter crates; a build without
+  one ends with `nurt: <name> is not available in this build` and exit code 3.
+  The new crate `nurt-interp-host` holds the selection and the invocation
+  record, with the raw command line of Windows (`GetCommandLineW`).
 - The note `deprecated_shell` (severity `warning`) of the report marks a
   `run` that uses a shell: the parameter `shell`, or the calls
   `run ["bash", "-c", …]`, `["sh", "-c", …]`, `["zsh", "-c", …]`,
@@ -424,6 +810,18 @@ their own version numbers, described in the specification.
   `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
   and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
   PowerShell, with entries in the cheat sheets.
+- The handlers `on_signal interrupt`, `on_signal terminate` and
+  `on_signal hangup` run when the console process receives `SIGINT`, `SIGTERM`
+  or `SIGHUP` on Unix systems, or Ctrl-C, Ctrl-Break, the closing of the
+  console, logoff or shutdown on Windows; a second signal ends the process at
+  once. The cancellation reason `hangup` is new.
+- `exec` ends the program as `exit 0` does, so no statement after it runs; in
+  the interactive session a line with `exec` ends the session and the program
+  takes its place; on Windows a program with `max_cpu`, `max_memory` or
+  `max_processes` runs in a job object, as with `run`.
+- Translations of `[Environment]::Exit(N)`, `$p.PriorityClass = 'High'` and
+  `Get-Process | Stop-Process` from PowerShell, and of `nohup CMD` from bash,
+  with entries in the cheat sheets.
 - A `let` that holds one record with one value (`let i = evaluate 0`) is that
   value in an expression, so `evaluate @i + 1`, `evaluate (@i) + 1` and
   `while @i < 3 { … }` no longer end with `E_TYPE`; the records stay available
@@ -527,6 +925,11 @@ their own version numbers, described in the specification.
   `[Environment]::SetEnvironmentVariable` with the process scope.
 - `each` visits the integers of a range with both bounds (`each 1..10 as n`);
   a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Functions of lists, time and URLs: `sum`, `sort` (ascending or `"desc"`),
+  `reverse` and `at(list, index)` for the lists of scalars that an expression
+  holds, `format_time(instant, layout[, zone])` and `time_parts(instant[,
+  zone])` (a map with the year, the month, the day, the time, the weekday and
+  the Unix seconds in a time zone), and `url_encode(text)`.
 - Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
   `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
   does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
