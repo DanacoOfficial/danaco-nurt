@@ -29,7 +29,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B06 | `touch /home/user/app/a.txt` | `create "/home/user/app/a.txt" type: file on_exists: touch` | poprawiane automatycznie |
 | B07 | `chmod -R 755 /home/user/app/bin` | `attributes "/home/user/app/bin" mode: "755" recursive: true` | poprawiane automatycznie |
 | B09 | `ln -s /home/user/app/src /home/user/link` | `create "/home/user/link" type: link target: "/home/user/app/src"` | poprawiane automatycznie |
-| B13 | `ls -la /home/user/app` | `list "/home/user/app"` | poprawiane automatycznie |
+| B13 | `ls -la /home/user/app` | `list "/home/user/app" \|> select [mode, owner, group, size, modified, name]` | poprawiane automatycznie |
 | B14 | `find /home/user/app -name '*.go' -type f` | `find "/home/user/app" glob: "**/*.go" type: file` | poprawiane automatycznie |
 | B37 | `stat /home/user/app/a.txt` | `info "/home/user/app/a.txt"` | poprawiane automatycznie |
 

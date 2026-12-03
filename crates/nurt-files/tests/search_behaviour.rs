@@ -282,6 +282,20 @@ fn multiline_matches_report_their_end() {
 }
 
 #[test]
+fn regular_expressions_with_a_line_break_match_across_lines_without_the_flag() {
+    let test = tree(&[("/t/a.txt", b"a\nfoo\nbar\nz\n")]);
+    let across = found(&test.ctx(), regex(r"foo\nbar"), "/t", vec![]);
+    assert_eq!(across.len(), 1);
+    assert_eq!(
+        (across[0].no, across[0].end_line, across[0].end_column),
+        (2, Some(3), Some(4))
+    );
+    let line_only = found(&test.ctx(), regex(r"fo[^\n]*"), "/t", vec![]);
+    assert_eq!(positions(&line_only), [(2, 1)]);
+    assert_eq!(line_only[0].end_line, None);
+}
+
+#[test]
 fn literals_with_line_breaks_match_across_lines() {
     let test = tree(&[("/t/a.txt", b"a\nfoo\r\nbar\n")]);
     let found = found(

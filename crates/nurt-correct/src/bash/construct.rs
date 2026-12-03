@@ -407,12 +407,13 @@ impl Constructs<'_> {
         let cond = self.node_condition(session, left, true, span)?;
         let negated = negate(&cond.expr);
         let body = self.node(session, right)?;
+        let wrapped = !cond.prelude.is_empty();
         let mut unit = Unit {
             lines: cond.prelude,
             changes: 0,
         };
         unit.append(Self::when(&negated, body));
-        Ok(unit)
+        Ok(if wrapped { Self::steps(unit) } else { unit })
     }
 
     // ----- nodes ----------------------------------------------------------
@@ -672,7 +673,7 @@ impl Constructs<'_> {
         let op = if simple.negated { "!=" } else { "==" };
         Ok(Cond {
             prelude: vec![format!("let {name} = {line}")],
-            expr: format!("{name}.exit_code {op} 0"),
+            expr: format!("@{name}.exit_code {op} 0"),
         })
     }
 
@@ -911,13 +912,14 @@ impl Constructs<'_> {
         let mut unit = Unit::default();
         let (first_condition, first_body) = &arms[0];
         let cond = self.condition(session, first_condition, true)?;
+        let wrapped = !cond.prelude.is_empty();
         unit.lines.extend(cond.prelude);
         let body = self.block(session, first_body)?;
         unit.lines.push(format!("when {} {{", cond.expr));
         unit.changes += body.changes;
         unit.lines.extend(indent(body.lines));
         self.if_tail(session, &mut unit, &arms[1..], other)?;
-        Ok(unit)
+        Ok(if wrapped { Self::steps(unit) } else { unit })
     }
 
     /// Closes the block of a `when` and adds the `otherwise` parts.

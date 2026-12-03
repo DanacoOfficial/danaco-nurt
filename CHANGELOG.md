@@ -30,6 +30,45 @@ their own version numbers, described in the specification.
   the client connects to, after name resolution and on every redirect; the new
   key `net.allow_hosts` lists hosts and networks that are connected to without
   one.
+- `if_match` of `write`, `replace`, `insert`, `edit`, `patch`, `set`,
+  `code.edit` and the notebook commands accepts the etag exactly as `info`,
+  `lines`, `read` and the reports give it (`<size>-<modified>-<volume>-<id
+  low>-<id high>`, optionally followed by `-sha256:<hex>`) and the content
+  hash `sha256:<hex>`; `set` and `code.edit` rejected the first form. A tag
+  without a hash is compared with the current state of the file as it was
+  issued.
+- `E_STALE` reports the current etag in the form of the `if_match` that was
+  given, and its `fix` is the program with the new etag instead of the same
+  failing program.
+- The etag of the records of `query`, `symbols`, `outline`, `definition`,
+  `references` and `code.read` has one form, the tag with the content hash,
+  as `info` and `lines` give it; it was the bare `sha256:<hex>` for part of
+  them. `if_match` still accepts the earlier forms.
+- The text table of `search` shows the column `text`, as the documentation
+  states, instead of `line`.
+- `analyze.check` and `analyze.format` no longer report a clean result for a
+  project whose tools were not found: when no tool of a language of the project
+  is found, both fail with `E_EXTERNAL_MISSING` and the message
+  `no tool found for <language>`, which names the programs searched for, instead
+  of `0 errors · 0 warnings` or `nothing matched`. The tools are searched for on
+  the `PATH` of the process and then in `$GOBIN`, `$GOROOT/bin`, `$GOPATH/bin`,
+  `$CARGO_HOME/bin` and `go/bin`, `.cargo/bin` and `.local/bin` of the home
+  directory; Python tools are also searched for in `.venv/bin` and `venv/bin` of
+  the project. The `duration` of an analysis is the time of the whole command,
+  not of its last step, and the programs that only read the project are no
+  longer watched for changes, which scanned the whole project directory around
+  every run.
+- A program with a `select` stage shows every field it names in the text view; `processes |> select pid, name, cpu` no longer drops `cpu`, and the process table lists `cpu` by default. A named field that an earlier record had and a later one lacks is `null` instead of an error.
+- A field whose name has a hyphen is written `headers."content-type"` (grammar `postfix`); an error of a subtraction of fields proposes it in `fix`. `a-b` stays a subtraction.
+- `help` has topics for the constructs `when`, `each`, `repeat`, `while`, `steps`, `define` and `params`.
+- `ls -l` and `ls -la` translate to a listing that selects `mode`, `owner`, `group`, `size`, `modified` and `name`; `list` adds `owner` and `group` when a later stage names them.
+- Detection of the encoding no longer reads UTF-8 text with a few invalid
+  bytes as `iso-8859-2` or another single-byte encoding. Content with a valid
+  multi-byte UTF-8 sequence and invalid bytes is UTF-8, so `replace` and the
+  other commands that change text fail with `E_ENCODING` at the first invalid
+  byte and leave the file untouched, `convert encoding: "utf-8"` no longer
+  encodes its valid characters a second time, and a file is never written in
+  two encodings.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
@@ -66,6 +105,31 @@ their own version numbers, described in the specification.
   space service and the test of the protected targets of `erase` use the journal
   directory name and the home directory of the host system. The helper of the
   tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+- Security: an effect in a pipeline argument (for example `run` in the `check:`
+  of `verify`, or a write in the `from:` of `write`) no longer bypasses the
+  approval of the call. It was planned and applied without the rule of the zones
+  and without the thresholds of a large change, so a write in the home directory
+  outside the project, an external or an irreversible effect or elevated rights
+  ran without `E_APPROVAL_REQUIRED`, and its targets and bytes were not counted
+  in the sum of the program. Such an effect is now judged like the effect stage
+  of the main pipeline and counted in the same sum; without the approval it
+  stops with `E_APPROVAL_REQUIRED` and changes nothing.
+- The `bash-migration` guide and the bash translator no longer produce a
+  program the interpreter rejects: a command used as a condition is translated
+  to a `steps` block with `let r = run …` and `@r.exit_code`, because a `let`
+  that binds a `run` is allowed only inside `steps`. The `E_ONE_EFFECT` of
+  `let … = run …` now names that rule and proposes the `steps` block in `fix`.
+- A regular expression that names a line break (`\n` or `\r`, outside a
+  negated character class) now matches across lines in `search` and `replace`
+  without `multiline: true`, as a literal pattern that contains a line break
+  already did, instead of finding nothing.
+- `query` takes the path first and the filter second, as the other commands do
+  (`query "/srv/app/package.json" ".name"`); the filter-first form with
+  `path:` is unchanged.
+- `grep -o P F | sort | uniq -c`, with `| sort -rn` or `| sort -n` and
+  `| head -N` after it, is translated to `search … only_matching: true`, `sort
+  text`, `group by: text`, `sort count` and `first N`; `grep -o` now reports
+  every match of a line, as `grep -o` does.
 - A call option `save_to` that starts with an unexpanded variable or `~`, such
   as `$TMPDIR/out.json`, is refused with `E_PATH_RELATIVE` and a message that
   says variables are not expanded and any absolute path is accepted; `fix`

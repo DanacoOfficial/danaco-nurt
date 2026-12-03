@@ -44,7 +44,7 @@ find "/srv/app" glob: "**/*.txt" |> filter line_ending == "crlf" |> convert line
 
 ## Mixed and invalid content
 
-A file that mixes line endings keeps each line ending unless `convert` is applied. A byte sequence that is not valid in the encoding fails with `E_ENCODING` and the position of the first invalid byte. A file that contains binary data is skipped by `search` and `replace` unless `binary: text` is given.
+A file that mixes line endings keeps each line ending unless `convert` is applied. A byte sequence that is not valid in the encoding fails with `E_ENCODING` and the position of the first invalid byte. A file that has valid multi-byte UTF-8 sequences and also invalid bytes is detected as UTF-8, never as a single-byte encoding: `replace`, `edit`, `convert` and the other commands that change text refuse it with `E_ENCODING` and leave it untouched, so a file never ends up in two encodings. Repair the invalid bytes, or read the file with `encoding:` set to its actual encoding. Only content without any valid multi-byte UTF-8 sequence is detected as `windows-1250`, `ibm852`, `iso-8859-2` or `windows-1252`. A file that contains binary data is skipped by `search` and `replace` unless `binary: text` is given.
 
 ## Errors
 

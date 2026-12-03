@@ -90,6 +90,47 @@ impl Pattern {
     }
 }
 
+/// Whether the regular expression `source` names a line break outside a
+/// negated character class: a line feed or a carriage return written as `\n`
+/// or `\r`, or as the character itself. Such an expression can only match
+/// when a match may cross lines, so the commands that search text treat it
+/// as `multiline` instead of finding nothing.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_text::search::regex_crosses_lines;
+///
+/// assert!(regex_crosses_lines(r"fn a\(\)\n\{"));
+/// assert!(regex_crosses_lines(r"[\r\n]+"));
+/// assert!(!regex_crosses_lines(r"[^\n]*"));
+/// assert!(!regex_crosses_lines(r"a\\n"));
+/// ```
+#[must_use]
+pub fn regex_crosses_lines(source: &str) -> bool {
+    let mut chars = source.chars().peekable();
+    let mut negated_class: Option<bool> = None;
+    while let Some(c) = chars.next() {
+        let excluded = negated_class == Some(true);
+        match c {
+            '\\' => {
+                if matches!(chars.next(), Some('n' | 'r')) && !excluded {
+                    return true;
+                }
+            }
+            '\n' | '\r' if !excluded => return true,
+            '[' if negated_class.is_none() => {
+                let negated = chars.next_if_eq(&'^').is_some();
+                negated_class = Some(negated);
+                chars.next_if_eq(&']');
+            }
+            ']' if negated_class.is_some() => negated_class = None,
+            _ => {}
+        }
+    }
+    false
+}
+
 /// Settings shared by every pattern of a searcher.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CompileSettings {

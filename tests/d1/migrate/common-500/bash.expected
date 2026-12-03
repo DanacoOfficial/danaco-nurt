@@ -199,7 +199,7 @@ translated	diff /srv/app/a.txt /srv/app/b.txt	diff "/srv/app/a.txt" "/srv/app/b.
 translated	diff -u /etc/app/old.conf /etc/app/new.conf	diff "/etc/app/old.conf" "/etc/app/new.conf"
 translated	sort /srv/app/names.txt	lines "/srv/app/names.txt" |> sort text
 translated	sort -u /srv/app/emails.txt	lines "/srv/app/emails.txt" |> sort text |> distinct text
-failed	sort -n /srv/app/numbers.txt	E_UNCORRECTABLE: flag `-n` of `sort` has no equivalent; parameters of `sort`: by, order (flag_without_equivalent)
+failed	sort -n /srv/app/numbers.txt	E_UNCORRECTABLE: `sort -n` with these flags has no translation (no_translation)
 translated	sort -r /srv/app/names.txt	lines "/srv/app/names.txt" |> sort text order: desc
 translated	uniq /srv/app/sorted.txt	lines "/srv/app/sorted.txt" |> distinct text
 translated	uniq -c /srv/app/sorted.txt	lines "/srv/app/sorted.txt" |> group by: text
