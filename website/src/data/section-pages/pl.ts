@@ -312,7 +312,7 @@ export const sectionPagesPl: SectionPagesContent = {
       ],
       timeline: [
         { label: '2026-12-03', title: 'Wersja 0.1.6', text: 'Poprawki: ścieżki chronione, zatwierdzanie, porównania typów, cofnięcie zmienionego pliku i pomoc po polsku.' },
-        { label: '2026-11-30', title: 'Wersja 0.1.5', text: 'erase, session, recipe, project.check, verify obejmujące kilka kroków, zatwierdzanie ryzykownych zmian i werdykt w pierwszym wierszu.' },
+        { label: '2026-11-30', title: 'Wersja 0.1.5', text: 'Polecenia erase, session, recipe i project.check, verify obejmujące kilka kroków, zatwierdzanie ryzykownych zmian i werdykt w pierwszym wierszu.' },
         { label: '2026-11-29', title: 'Wersja 0.1.3', text: 'Odpowiedzi w częściach czytanych dalej poleceniem next, katalog bazowy sesji interaktywnej i krótsze wyniki read.' },
       ],
     },
