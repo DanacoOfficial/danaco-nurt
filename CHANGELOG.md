@@ -161,6 +161,14 @@ their own version numbers, described in the specification.
   `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
   `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
 
+- The commands `environment.set` and `environment.unset` change the persistent
+  variables of the account (`scope: user`, the default) and of the machine
+  (`scope: machine`): a registry value of Windows (`HKCU\Environment`,
+  `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, with
+  `expand: true` for `REG_EXPAND_SZ` and the announcement `WM_SETTINGCHANGE`),
+  a line of `~/.profile` or of `/etc/environment` on Linux and of `~/.zshenv`
+  on macOS. Each change is one target of the journal, so `undo` restores it.
+  The catalog has 195 commands.
 - The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
   `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
   place of a real program. `.deb` and `.rpm` hold links to `nurt` in
