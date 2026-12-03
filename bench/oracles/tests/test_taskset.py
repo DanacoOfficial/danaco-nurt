@@ -102,6 +102,13 @@ class PublishedSetTests(unittest.TestCase):
                     with self.subTest(task=task["id"], path=entry["path"]):
                         self.assertIsNone(digit_before_redirection.search(entry.get("content_utf8", "")))
 
+    def test_key_file_programs_cover_the_identity_files_of_the_tree(self) -> None:
+        for task in self.tasks:
+            names = [entry["path"] for entry in task["fs_before"].get("entries", [])]
+            if any(name.endswith("/id_ed25519") for name in names):
+                with self.subTest(task=task["id"]):
+                    self.assertIn("id_", task["oracle_program"])
+
     def test_extract_constant_programs_edit_the_original_text_in_one_step(self) -> None:
         tasks = [task for task in self.tasks if "extract-constant" in task["tags"]]
         self.assertTrue(tasks)
