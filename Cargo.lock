@@ -5119,6 +5119,7 @@ dependencies = [
  "nurt-catalog",
  "nurt-contracts",
  "nurt-core",
+ "nurt-correct",
  "nurt-ext",
  "nurt-ffi",
  "nurt-fs",
@@ -5135,6 +5136,20 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "nurt-cmd"
+version = "0.1.5"
+dependencies = [
+ "codepage",
+ "encoding_rs",
+ "jiff 1.0.2",
+ "oem_cp",
+ "serde",
+ "tempfile",
+ "toml",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

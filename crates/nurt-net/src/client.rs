@@ -571,7 +571,7 @@ impl HttpClient {
         let body = ResponseBody::new(
             source,
             ctx,
-            target.as_str().to_owned(),
+            target.display_url(),
             self.settings.progress_step,
         );
         Exchange { head, body }

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           packaging/deb/postrm
+# Responsibility:   Removes the executable of the package nurt from /etc/shells when the package is removed.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Removes /usr/bin/nurt from /etc/shells when the package is removed or
+# purged. An upgrade keeps the line.
+
+set -e
+
+shell=/usr/bin/nurt
+
+case $1 in
+    remove | purge)
+        if command -v remove-shell >/dev/null 2>&1; then
+            remove-shell "$shell"
+        elif [ -f /etc/shells ]; then
+            grep -vx "$shell" /etc/shells >/etc/shells.nurt-new || true
+            cat /etc/shells.nurt-new >/etc/shells
+            rm -f /etc/shells.nurt-new
+        fi
+        ;;
+esac
+
+exit 0
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
