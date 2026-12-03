@@ -32,14 +32,15 @@ use nurt_contracts::stage::{Demand, ExecStep};
 use crate::effect::{EffectClass, stage_reversibility};
 use crate::hints;
 use crate::model::{
-    BranchPlan, ConstructPlan, ConstructShape, LetPlan, OperationPlan, PipelinePlan, Plan,
-    PlanOptions, PlanStatement, PlannedStage,
+    BranchPlan, ConstructPlan, ConstructShape, HandlerPlan, LetPlan, OperationPlan, PipelinePlan,
+    Plan, PlanOptions, PlanStatement, PlannedStage,
 };
 use crate::text;
 
 /// Commands allowed after the effect stage, on the records of the effect.
 pub(crate) const AFTER_EFFECT: &[&str] = &[
-    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group",
+    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group", "lines",
+    "parse", "split",
 ];
 
 /// Name of the verification command.
@@ -532,6 +533,7 @@ impl<'a> Planner<'a> {
                     name: construct.name.clone(),
                     parallel: construct.parallel,
                     atomic: construct.atomic,
+                    step: construct.step,
                     body: self.block(&construct.body, state)?,
                 },
                 construct.span,
@@ -580,6 +582,7 @@ impl<'a> Planner<'a> {
                     ConstructShape::Define {
                         name: construct.name.clone(),
                         params: construct.params.clone(),
+                        returns: construct.returns.clone(),
                         body,
                     },
                     construct.span,
@@ -593,6 +596,67 @@ impl<'a> Planner<'a> {
             ),
             BoundStatement::Break(jump) => (ConstructShape::Break, jump.span),
             BoundStatement::Continue(jump) => (ConstructShape::Continue, jump.span),
+            BoundStatement::Chain(construct) => (
+                ConstructShape::Chain {
+                    items: self.block(&construct.items, state)?,
+                    ops: construct.ops.clone(),
+                },
+                construct.span,
+            ),
+            BoundStatement::Try(construct) => {
+                let body = self.block(&construct.body, state)?;
+                let on_error = match &construct.on_error {
+                    Some(handler) => Some(HandlerPlan {
+                        name: handler.name.clone(),
+                        body: self.block(&handler.body, state)?,
+                    }),
+                    None => None,
+                };
+                let finally = match &construct.finally {
+                    Some(cleanup) => Some(self.block(cleanup, state)?),
+                    None => None,
+                };
+                (
+                    ConstructShape::Try {
+                        body,
+                        on_error,
+                        finally,
+                    },
+                    construct.span,
+                )
+            }
+            BoundStatement::OnExit(construct) => (
+                ConstructShape::OnExit {
+                    body: self.block(&construct.body, state)?,
+                },
+                construct.span,
+            ),
+            BoundStatement::OnSignal(construct) => (
+                ConstructShape::OnSignal {
+                    signal: construct.signal.clone(),
+                    body: self.block(&construct.body, state)?,
+                },
+                construct.span,
+            ),
+            BoundStatement::Return(construct) => (
+                ConstructShape::Return {
+                    value: construct.value.clone(),
+                },
+                construct.span,
+            ),
+            BoundStatement::Exit(construct) => (
+                ConstructShape::Exit {
+                    code: construct.code.clone(),
+                },
+                construct.span,
+            ),
+            BoundStatement::With(construct) => (
+                ConstructShape::With {
+                    trace: construct.trace,
+                    body: self.block(&construct.body, state)?,
+                },
+                construct.span,
+            ),
             _ => return Err(malformed("the statement has an unsupported kind", None)),
         };
         let mut plan = ConstructPlan {

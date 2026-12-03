@@ -92,6 +92,12 @@ default = "all"
 values = ["all", "fixed", "removable", "network"]
 summary = "Kind of volume."
 
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+summary = "Only the volume that contains this existing absolute path."
+
 [[command]]
 name = "host"
 category = "source"
@@ -137,6 +143,69 @@ type = "enum(process|user|machine)"
 default = "process"
 values = ["process", "user", "machine"]
 summary = "Variables of this process, or persistent user or machine variables on Windows."
+
+[[command]]
+name = "environment.set"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Set a persistent environment variable of the account or of the machine."
+reversibility_note = "`undo` restores the previous content of the file or the previous registry value."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name of the variable; on Linux and macOS letters, digits and `_`, not starting with a digit."
+
+[[command.param]]
+name = "value"
+type = "text"
+position = 2
+required = true
+summary = "Value of the variable."
+
+[[command.param]]
+name = "scope"
+type = "enum(user|machine)"
+default = "user"
+values = ["user", "machine"]
+summary = "The account (a registry value of Windows, a profile file of Linux and macOS) or the machine (a registry value of Windows, /etc/environment of Linux)."
+
+[[command.param]]
+name = "expand"
+type = "bool"
+default = "false"
+summary = "Windows: store the value with references to other variables, as REG_EXPAND_SZ."
+
+[[command]]
+name = "environment.unset"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Remove a persistent environment variable of the account or of the machine."
+reversibility_note = "`undo` restores the previous content of the file or the previous registry value."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name of the variable."
+
+[[command.param]]
+name = "scope"
+type = "enum(user|machine)"
+default = "user"
+values = ["user", "machine"]
+summary = "The account or the machine; see environment.set."
 
 [[command]]
 name = "open_files"
@@ -194,6 +263,95 @@ type = "duration"
 position = 1
 required = true
 summary = "Time to wait."
+
+[[command]]
+name = "watch"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Report the changes of files and directories as they happen."
+waits = true
+
+[[command.param]]
+name = "path"
+type = "list<path>"
+position = 1
+required = true
+summary = "Files and directories to watch."
+
+[[command.param]]
+name = "events"
+type = "list<enum(create|modify|remove|rename)>"
+default = "[create, modify, remove, rename]"
+values = ["create", "modify", "remove", "rename"]
+summary = "Kinds of change to report."
+
+[[command.param]]
+name = "recursive"
+type = "bool"
+default = "true"
+summary = "Watch the directories below a directory as well."
+
+[[command.param]]
+name = "glob"
+type = "glob"
+summary = "Report only the paths whose full path or name matches the pattern."
+
+[[command.param]]
+name = "count"
+type = "int"
+default = "0"
+summary = "End after this number of records; 0 sets no limit."
+
+[[command.param]]
+name = "duration"
+type = "duration"
+summary = "End after this time; without it the command runs until the execution is cancelled."
+
+[[command.param]]
+name = "debounce"
+type = "duration"
+default = "100ms"
+summary = "Report repeated modifications of one path within this time once."
+
+[[command]]
+name = "stdin"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Read the standard input of the process as lines, text, JSON or bytes."
+waits = true
+
+[[command.param]]
+name = "as"
+type = "enum(lines|text|json|bytes)"
+default = "lines"
+values = ["lines", "text", "json", "bytes"]
+summary = "Form of the records: one record for each line, one record with the text, the items of a JSON document, or one record with the bytes."
+
+[[command.param]]
+name = "max_bytes"
+type = "size"
+default = "16mib"
+summary = "Largest input; a longer one ends the command with E_LIMIT."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "30s"
+summary = "Time in which the input must end."
+
+[[command.param]]
+name = "terminal"
+type = "bool"
+default = "false"
+summary = "Read from a terminal until its end of input; without it a terminal is refused."
 
 [[command]]
 name = "suspend"
@@ -340,12 +498,12 @@ summary = "Inherit the environment of the console or start with an empty one."
 [[command.param]]
 name = "max_cpu"
 type = "duration"
-summary = "Limit of processor time (ulimit -t); not on Windows."
+summary = "Limit of processor time (ulimit -t); a job object enforces it on Windows."
 
 [[command.param]]
 name = "max_memory"
 type = "size"
-summary = "Limit of memory (ulimit -v); not on Windows."
+summary = "Limit of memory (ulimit -v); a job object enforces it on Windows."
 
 [[command.param]]
 name = "priority"
@@ -367,7 +525,7 @@ summary = "Limit of open files of the program (ulimit -n); Unix only."
 [[command.param]]
 name = "max_processes"
 type = "int"
-summary = "Limit of processes of the account (ulimit -u); Unix only."
+summary = "Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows."
 
 [[command.param]]
 name = "max_file_size"
