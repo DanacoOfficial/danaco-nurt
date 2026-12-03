@@ -30,6 +30,15 @@ their own version numbers, described in the specification.
   space service and the test of the protected targets of `erase` use the journal
   directory name and the home directory of the host system. The helper of the
   tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+- Security: an effect in a pipeline argument (for example `run` in the `check:`
+  of `verify`, or a write in the `from:` of `write`) no longer bypasses the
+  approval of the call. It was planned and applied without the rule of the zones
+  and without the thresholds of a large change, so a write in the home directory
+  outside the project, an external or an irreversible effect or elevated rights
+  ran without `E_APPROVAL_REQUIRED`, and its targets and bytes were not counted
+  in the sum of the program. Such an effect is now judged like the effect stage
+  of the main pipeline and counted in the same sum; without the approval it
+  stops with `E_APPROVAL_REQUIRED` and changes nothing.
 
 ## [0.1.5] - 2026-11-30
 
