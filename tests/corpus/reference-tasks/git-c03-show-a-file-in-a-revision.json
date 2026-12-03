@@ -1,0 +1,13 @@
+{
+  "id": "git-c03-show-a-file-in-a-revision",
+  "category": "git",
+  "description": "Show a file in a revision. Show the changes of one file in a revision with its statistics.",
+  "expected": "main.go",
+  "bash": [
+    "git show --stat HEAD~2 -- src/main.go"
+  ],
+  "nurt": [
+    "git.show \"/home/user/app\" \"HEAD~2\" file: \"/home/user/app/src/main.go\" stat: true"
+  ],
+  "source": "docs/cookbook/git.md: Show a file in a revision"
+}

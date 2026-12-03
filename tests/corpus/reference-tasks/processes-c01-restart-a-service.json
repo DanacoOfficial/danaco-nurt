@@ -1,0 +1,13 @@
+{
+  "id": "processes-c01-restart-a-service",
+  "category": "processes",
+  "description": "Restart a service. Restart a service.",
+  "expected": "nginx",
+  "bash": [
+    "systemctl restart nginx"
+  ],
+  "nurt": [
+    "services name: \"nginx\" |> restart"
+  ],
+  "source": "docs/cookbook/administration.md: Restart a service"
+}
