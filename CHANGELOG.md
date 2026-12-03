@@ -148,6 +148,20 @@ their own version numbers, described in the specification.
   `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
   that a text of 40000 characters, longer than any part of 500 characters,
   reaches the client in one content block with `max_chars` unchanged.
+- The JavaScript library of Node.js for the Node layer: the new crate
+  `nurt-node-lib` embeds the directory `lib/` of Node.js v26.14.0 (MIT license,
+  pinned in `crates/nurt-node-lib/NODE_VERSION`, license text in `NOTICE`),
+  383 files without `deps/`. `build.rs` compiles every file to engine bytecode
+  through `nurt-js`; the feature `source` embeds the text instead. The crate
+  lists the built-in modules, the ids of `require('module').builtinModules`
+  and the exposure policy of `lib/internal/bootstrap/realm.js`. The binding
+  `builtins` of `nurt-node-bindings` serves `builtinIds`, `compileFunction`,
+  `natives`, `config`, `hasCachedBuiltins` and `setInternalLoaders` as
+  `realm.js` expects, and owns the per-context objects and the tables of
+  private and per-isolate symbols. The module `bootstrap` of `nurt-nodehost`
+  runs the sequence of Node: the per-context scripts, the `process` object,
+  `realm.js`, `bootstrap/node.js`, the web globals, the thread and
+  process-state switches, and `process.env`.
 ### Fixed
 
 - The process tests of `nurt-cli` that keep a private journal directory
