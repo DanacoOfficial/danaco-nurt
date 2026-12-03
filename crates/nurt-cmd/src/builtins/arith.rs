@@ -43,11 +43,6 @@
 //! recording of the reference interpreter (oracle) of the compatibility suite
 //! confirms them; only the messages are covered by the tests of this module.
 
-#![allow(
-    dead_code,
-    reason = "the items are consumed by the set builtin, which is added by a later change"
-)]
-
 /// Access of the evaluator to the environment variables of the interpreter.
 pub(crate) trait ArithVariables {
     /// Returns the text of the variable `name`, or `None` when it is not
