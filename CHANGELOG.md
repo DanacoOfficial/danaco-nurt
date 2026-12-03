@@ -20,6 +20,14 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- The process tests of `nurt-cli` that keep a private journal directory
+  (`.nurt-journal-test-*`) now remove it from every ancestor of their
+  temporary directories and from `$HOME` when the test ends for any reason,
+  including a failed assertion; before, the directory created above the
+  working directory of a volume stayed behind.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
