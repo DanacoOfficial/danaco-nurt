@@ -311,6 +311,14 @@ Przy `--trace` wynik tego programu kończy się wierszami `+ L1  each 1..2 as n 
 eval "evaluate 6 * 7"
 ```
 
+## Pytanie do użytkownika {#asking-the-user}
+
+`ask "<pytanie>"` czyta jeden wiersz od użytkownika przy terminalu i zwraca go jako rekord `value`, tak jak `read -p` powłoki i `Read-Host`; `choices: ["a", "b"]` zmienia pytanie w menu, jak `select`, a `default: "x"` jest odpowiedzią pustego wiersza. Wywołanie bez terminala dla użytkownika (agent, skrypt uruchomiony z potoku) kończy się błędem `E_INTERACTIVE`, którego `fix` jest postacią działającą w takim wywołaniu: odpowiedź jest parametrem skryptu, zadeklarowanym przez `params` i podanym w wierszu poleceń.
+
+```nurt
+let name = ask "Name: "
+```
+
 ## Import funkcji {#importing-functions}
 
 `import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w dzienniku, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.
