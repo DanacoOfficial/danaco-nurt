@@ -123,6 +123,19 @@ their own version numbers, described in the specification.
   here-document given to a program (`PROGRAM <<EOF`) becomes its `stdin`.
 - The guides for bash and PowerShell list the forms of pipes, `2>&1`, `>`,
   `>>`, `2>`, `&>`, `<`, `tee` and `$(…)` that `run` replaces.
+- The translation of bash writes the streams of a shell without one: a process
+  substitution `<(…)` and `>(…)` as `as_file` and `as_sink` of `run`, a file
+  on a descriptor above 2 (`3>F`, `3>>F`, `3<F`, `3<>F`) as `fds`,
+  `exec 3<>/dev/tcp/HOST/PORT` with the text written to descriptor 3 and read
+  from it as one `net.tcp` (`/dev/udp/` as `net.udp`), and `coproc cmd` with
+  the lines written to `${COPROC[1]}` as `run … coproc:` with `send:`. The
+  translation of PowerShell writes `Tee-Object F` after a program as `tee:`,
+  `2>&1` and `*>&1` as `merge_stderr: true`, `>`, `>>`, `2>` and `*>` after a
+  program as `stdout:` and `stderr:`, `Start-Process -RedirectStandardOutput`,
+  `-RedirectStandardError` and `-RedirectStandardInput` as `stdout:`, `stderr:`
+  and `stdin_file:`, and `New-Object …TcpClient(host, port)` as `net.tcp`.
+  Golden files to refresh: `nurt-correct` (corpus and `corr_rev` of the
+  tables).
 - Bash translation: `${v:=x}` becomes `let v = evaluate default(@v, "x")`
   before the command that reads `@v`, `: ${v:=x}` and `: $((i += 1))` are
   only the `let`, an assignment inside `$(( ))` (`=`, `+=`, `-=`, `*=`, `/=`,
