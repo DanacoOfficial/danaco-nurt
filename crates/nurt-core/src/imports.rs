@@ -229,7 +229,9 @@ impl Importer<'_> {
 fn untrusted(path: &str, reason: &str) -> Error {
     Error::new(
         ErrorCode::Arg,
-        format!("`{path}` is not trusted: it {reason}; give it to the account that runs the program and remove the write permission of the group and of others"),
+        format!(
+            "`{path}` is not trusted: it {reason}; give it to the account that runs the program and remove the write permission of the group and of others"
+        ),
     )
 }
 
