@@ -6,7 +6,7 @@
 // Responsibility:   An in-memory Linux for the tests of the administration commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! An in-memory Linux for the tests of the administration commands: it
@@ -18,7 +18,9 @@ use std::sync::Mutex;
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::Result;
+use nurt_contracts::report::NotableEntry;
 
+use super::native::NativeAdmin;
 use super::sys::{Call, Output, Sys};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -452,6 +454,57 @@ impl Sys for FakeSys {
             }
             other => done(127, "", &format!("{other}: not found")),
         }
+    }
+}
+
+/// The in-memory Linux with a native interface next to its programs: the
+/// commands try the interface first and the programs of the fake system are
+/// the fallback. The notes that the commands record are kept.
+pub(crate) struct WithNative<'a> {
+    system: &'a FakeSys,
+    native: &'a dyn NativeAdmin,
+    notes: Mutex<Vec<NotableEntry>>,
+}
+
+impl<'a> WithNative<'a> {
+    /// The programs of `system` and the interface `native`.
+    pub(crate) fn new(system: &'a FakeSys, native: &'a dyn NativeAdmin) -> Self {
+        Self {
+            system,
+            native,
+            notes: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The notes recorded so far.
+    pub(crate) fn notes(&self) -> Vec<NotableEntry> {
+        self.notes.lock().unwrap().clone()
+    }
+}
+
+impl Sys for WithNative<'_> {
+    fn os(&self) -> Os {
+        self.system.os()
+    }
+
+    fn run(&self, call: &Call) -> Result<Output> {
+        self.system.run(call)
+    }
+
+    fn read_file(&self, path: &str) -> Result<Option<String>> {
+        self.system.read_file(path)
+    }
+
+    fn now_nanos(&self) -> i128 {
+        self.system.now_nanos()
+    }
+
+    fn native(&self) -> &dyn NativeAdmin {
+        self.native
+    }
+
+    fn note(&self, entry: NotableEntry) {
+        self.notes.lock().unwrap().push(entry);
     }
 }
 

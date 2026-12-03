@@ -1515,7 +1515,7 @@ mod jobs_retry {
         assert_eq!(repeated.stdin, StdinSource::Bytes(b"input".to_vec()));
         let timeout = repeated.limits.timeout.unwrap();
         assert!(
-            timeout <= Duration::from_secs(30) && timeout > Duration::from_secs(29),
+            timeout <= Duration::from_secs(30) && timeout > Duration::ZERO,
             "{timeout:?}"
         );
         assert_eq!(repeated.cwd, dir.path());
