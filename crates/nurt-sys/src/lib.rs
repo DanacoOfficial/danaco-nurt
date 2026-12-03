@@ -27,6 +27,8 @@ mod common;
 pub mod console;
 pub mod disks;
 pub mod environment;
+pub mod hyperv;
+pub mod iis;
 pub mod error_mode;
 pub mod host;
 pub mod open_files;
@@ -73,12 +75,14 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let system: [Arc<dyn StageImpl>; 8] = [
+    let system: [Arc<dyn StageImpl>; 10] = [
         Arc::new(processes::Processes::new()),
         Arc::new(ports::Ports::new()),
         Arc::new(disks::Disks::new()),
         Arc::new(host::HostStage::new()),
         Arc::new(environment::EnvironmentStage::new()),
+        Arc::new(environment::EnvironmentChange::set()),
+        Arc::new(environment::EnvironmentChange::unset()),
         Arc::new(open_files::OpenFilesStage::new()),
         Arc::new(accounts::AccountsStage::new()),
         Arc::new(sleep::Sleep::new()),
@@ -89,6 +93,8 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         .chain(services::stages())
         .chain(admin::stages())
         .chain([Arc::new(cim::WindowsCim::new()) as Arc<dyn StageImpl>])
+        .chain(hyperv::stages())
+        .chain(iis::stages())
         .chain(package::stages(&packages))
         .try_for_each(|stage| registrar.register(stage))
 }

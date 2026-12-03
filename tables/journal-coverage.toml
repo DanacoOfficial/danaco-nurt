@@ -1506,6 +1506,22 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "environment.set"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, a line of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the journal; undo restores the previous content of the file or the previous registry value."
+
+[[row]]
+command = "environment.unset"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, the lines of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the journal; undo sets the variable again."
+
+[[row]]
 command = "open_files"
 group = "system"
 changes = "Nothing; the command only reads."
@@ -2313,6 +2329,189 @@ preserve = ["external"]
 coverage = "none"
 irreversible = ["external_effect"]
 exception = "The data of the device is not preserved; the preview lists the data that is lost."
+
+[[row]]
+command = "directory.find"
+group = "directory"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "directory.create"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The directory server holds the objects; the entry records the created object and undo removes it."
+
+[[row]]
+command = "directory.modify"
+group = "directory"
+changes = "Attributes, name and container of an object of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The directory server holds the objects; the entry records the values before and after and undo sets the recorded values, name and container again."
+
+[[row]]
+command = "directory.remove"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A deleted object returns with a new SID and GUID, without its password and memberships; the preview names the object and the number of objects below it."
+
+[[row]]
+command = "directory.member"
+group = "directory"
+changes = "Members of a group of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The entry records every member that was added or removed; undo applies the opposite action to them."
+
+[[row]]
+command = "directory.password"
+group = "directory"
+changes = "Password of an account of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous password is not stored in the directory and cannot be restored."
+
+[[row]]
+command = "directory.account"
+group = "directory"
+changes = "Sign-in state of an account of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Enable and disable are undone by the opposite action; a lifted lockout is not restored."
+
+[[row]]
+command = "vm.list"
+group = "hyperv"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "vm.power"
+group = "hyperv"
+changes = "Power state of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Hyper-V holds the machine; the entry records the states before and after and undo makes the opposite change. A reset discards the memory of the machine and is irreversible."
+
+[[row]]
+command = "vm.checkpoint"
+group = "hyperv"
+changes = "Checkpoints of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A checkpoint that was taken is removed by undo. Applying a checkpoint discards the changes made since it was taken and removing one merges it into the disks; the preview names both."
+
+[[row]]
+command = "vm.create"
+group = "hyperv"
+changes = "Definition of a virtual machine or the file of a virtual hard disk."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Hyper-V holds the machine; the entry records the created machine or disk and undo removes it."
+
+[[row]]
+command = "vm.modify"
+group = "hyperv"
+changes = "Name, startup memory and number of processors of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Hyper-V holds the machine; the entry records the settings before and after and undo writes the previous ones."
+
+[[row]]
+command = "vm.remove"
+group = "hyperv"
+changes = "Definition of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The definition, the checkpoints and the settings of the machine are destroyed; the preview names the machine and its state, and the files of the disks stay."
+
+[[row]]
+command = "iis.list"
+group = "iis"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "iis.site"
+group = "iis"
+changes = "Sites in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it; the directories of a site are not touched."
+
+[[row]]
+command = "iis.pool"
+group = "iis"
+changes = "Application pools in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it."
+
+[[row]]
+command = "iis.binding"
+group = "iis"
+changes = "Bindings of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it."
+
+[[row]]
+command = "iis.app"
+group = "iis"
+changes = "Applications and virtual directories of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it; the directories on disk are not touched."
+
+[[row]]
+command = "iis.state"
+group = "iis"
+changes = "Running state of a site or an application pool."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "IIS holds the state; the entry records the states before and after and undo makes the opposite change. A recycle ends the worker processes of the pool and is irreversible."
+
+[[row]]
+command = "remote.run"
+group = "remote"
+changes = "Whatever the program changes on the remote host."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The remote engine journals its own changes; they are undone on that host. With dry the remote engine only previews the program."
+
+[[row]]
+command = "remote.exec"
+group = "remote"
+changes = "Whatever the command changes on the remote host."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Nurt does not know what the command changes on the remote host."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
