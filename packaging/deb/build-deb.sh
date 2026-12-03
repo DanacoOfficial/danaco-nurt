@@ -207,7 +207,10 @@ write_control nurt "$nurt_dir" \
     "Depends: libc6 (>= 2.17), libgcc-s1" \
     "Description: $summary" \
     " Danaco Nurt is a command shell with its own command language. The" \
-    " program is a single executable."
+    " program is a single executable. The package lists it in /etc/shells," \
+    " so that an account can have it as its login shell."
+install -m 755 "$here/postinst" "$nurt_dir/DEBIAN/postinst"
+install -m 755 "$here/postrm" "$nurt_dir/DEBIAN/postrm"
 build_package nurt "$nurt_dir"
 
 lib_dir=$work/pkg/libnurt1

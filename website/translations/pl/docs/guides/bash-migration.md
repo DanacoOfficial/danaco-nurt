@@ -180,6 +180,25 @@ Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpow
 
 Istniejący skrypt powłoki jest uruchamiany bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Polecenie `nurt migrate` tłumaczy skrypt na program Nurt z warunkami, pętlami, funkcjami i `params` oraz zgłasza to, czego nie udało się przetłumaczyć. Funkcja zdefiniowana w skrypcie jest `define`, a jej późniejsze wywołania są wywołaniami.
 
+## Konfiguracja powłoki {#configuring-the-shell}
+
+Instrukcje `~/.bashrc` i `~/.inputrc`, które konfigurują powłokę interaktywną, mają odpowiednie słowo powłoki `nurt`. W sesji albo w `init.nurt` są tłumaczone, gdy są zapisane w notacji bash, a `source ~/.bashrc` tłumaczy cały plik instrukcja po instrukcji, pomija polecenia złożone i podaje liczbę instrukcji, których nie udało się przetłumaczyć. Zob. [interactive-shell](interactive-shell.md).
+
+| Bash | Nurt |
+|---|---|
+| `alias ll='ls -l'`, `unalias ll`, `unalias -a` | `alias ll = "ls -l"`, `unalias ll`, `unalias -a` |
+| `source F`, `. F` | `source "F"`; początkowe `~` albo `$HOME/` oznacza katalog domowy |
+| `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, kolory `\e[…m` i `$(__git_ps1 " (%s)")` są tłumaczone, każde inne podstawienie jest pomijane |
+| `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` i `\ex` to `alt-x` |
+| `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+| `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
+| `!!`, `!$`, `!n`, `!prefix`, `^old^new` | Te same formy w sesji interaktywnej |
+| `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |
+| `compgen -W 'a b' -- x`, `compgen -f x` | `complete list words: "a b" prefix: "x"`, `complete list args: files prefix: "x"` |
+| `bash -c 'LINE'`, `sh -c 'LINE'` | `nurt -c 'LINE'`; wiersz jest tłumaczony jak powyżej |
+
+Funkcja uzupełniania (`complete -F`), klawisz przypisany do polecenia powłoki (`bind -x`) i znak zachęty uruchamiający polecenia nie są tłumaczone.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

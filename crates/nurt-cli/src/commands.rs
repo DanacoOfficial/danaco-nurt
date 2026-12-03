@@ -122,6 +122,21 @@ fn run_request(
     source: &dyn EngineSource,
 ) -> Result<u8, CliError> {
     let context = Context::open(io.terminal, source)?;
+    run_in(&context, request, format, io)
+}
+
+/// Runs `request` on the engine of `context` and writes the result in the
+/// requested format; returns the exit code of the result.
+///
+/// # Errors
+///
+/// Returns the error of writing to the output.
+pub(crate) fn run_in(
+    context: &Context,
+    request: &Request,
+    format: Option<OutputFormat>,
+    io: &mut Io<'_>,
+) -> Result<u8, CliError> {
     // The note is a warning on the error stream, once per process, whatever
     // the verbosity of the result; the result itself is not changed.
     if let Some(note) = context.engine.volume_note() {
