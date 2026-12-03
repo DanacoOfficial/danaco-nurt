@@ -78,6 +78,7 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` and the compati
 | `pwsh` | `nurt-ps` | `pwsh` |
 | `node` | `nurt-nodehost`, `nurt-npm` | `node`, `npm`, `npx` |
 | `stub` | `nurt-ffi` with recorded answers | `serve` (testing only) |
+| `native` | the loading of native extension libraries, off by default | none; the commands of the extensions installed with `ext.native = true` |
 
 ## Shell entry
 
