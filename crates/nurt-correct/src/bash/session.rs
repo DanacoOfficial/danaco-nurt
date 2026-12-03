@@ -1123,7 +1123,21 @@ impl<'a> Session<'a> {
                 return self.job_control(&name, first.span, words);
             }
             "time" | "nohup" if words.len() > 1 => {
-                let inner = self.nested_words(simple, &words[1..], input, options)?;
+                let detach = name == "nohup" && !options.background;
+                let inner = if detach {
+                    // `nohup` keeps the program running after the terminal
+                    // closes: the program runs as a job of a supervisor
+                    // process that outlives the console. A command that is
+                    // not a program has no such form and is translated as
+                    // without the prefix.
+                    let mut detached = options.clone();
+                    detached.background = true;
+                    detached.span.get_or_insert(first.span);
+                    self.nested_words(simple, &words[1..], input, &detached)
+                        .or_else(|_| self.nested_words(simple, &words[1..], input, options))?
+                } else {
+                    self.nested_words(simple, &words[1..], input, options)?
+                };
                 if name == "time" {
                     self.record(
                         "B30",

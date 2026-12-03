@@ -258,9 +258,8 @@ pub(super) struct ReplaceSettings {
 ///
 /// # Errors
 ///
-/// As [`read`]; `E_OS_ONLY` on Windows for the limits of processor time,
-/// memory and processes, which a job object enforces and a replacing program
-/// does not have.
+/// As [`read`]. On Windows the limits of processor time, memory and processes
+/// are enforced by a job object, as for `run`.
 pub(super) fn read_replacement(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReplaceSettings> {
     let platform = Platform::of(ctx.host().info().os);
     let limits = ProcessLimits {
@@ -272,17 +271,6 @@ pub(super) fn read_replacement(args: &BoundArgs, ctx: &ExecCtx) -> Result<Replac
         priority: priority(args, ctx)?,
         rlimits: rlimits(args, ctx, platform)?,
     };
-    if platform == Platform::Windows
-        && (limits.max_cpu.is_some()
-            || limits.max_memory.is_some()
-            || limits.rlimits.max_processes.is_some())
-    {
-        return Err(Error::new(
-            ErrorCode::OsOnly,
-            "`exec` cannot limit processor time, memory or processes on Windows; a job object does, and `run` uses one",
-        )
-        .with_fix("run"));
-    }
     Ok(ReplaceSettings {
         platform,
         cwd: working_directory(args, ctx)?,

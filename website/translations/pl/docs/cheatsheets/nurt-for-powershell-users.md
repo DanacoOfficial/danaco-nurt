@@ -69,6 +69,8 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 | P22 | `Stop-Process -Id 8120 -Force` | `processes pid: 8120 \|> stop signal: kill` | poprawiane automatycznie |
 | P22b | `Suspend-Process -Id 8120` | `processes pid: 8120 \|> suspend` | poprawiane automatycznie |
 | P22c | `Resume-Process -Id 8120` | `processes pid: 8120 \|> resume` | poprawiane automatycznie |
+| P22d | `Get-Process -Name nginx \| Stop-Process` | `processes name: "nginx" \|> stop` | poprawiane automatycznie |
+| P22f | `[Environment]::Exit(3)` | `exit 3` | poprawiane automatycznie |
 | P23 | `Start-Process npm -ArgumentList 'test' -WorkingDirectory C:\Users\user\app -Wait` | `run ["npm", "test"] cwd: "C:/Users/user/app" wait: forever` | poprawiane automatycznie |
 | P24 | `Restart-Service nginx` | `services name: "nginx" \|> restart` | poprawiane automatycznie |
 | P31 | `$env:PATH` | `environment name: "PATH"` | poprawiane automatycznie |

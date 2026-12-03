@@ -588,13 +588,13 @@ impl<'e> Execution<'e> {
                         self.with_state(|state| state.exit_code = Some(code));
                     }
                     outcome.push(result);
-                    if failed {
+                    if failed || self.ended_by_stage() {
                         return;
                     }
                 }
                 PlanStatement::Construct(construct) => {
                     self.construct(construct, outcome);
-                    if outcome.error.is_some() || self.exit_requested() {
+                    if outcome.error.is_some() || self.exit_requested() || self.ended_by_stage() {
                         return;
                     }
                 }

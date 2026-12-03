@@ -636,6 +636,18 @@ their own version numbers, described in the specification.
   `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
   and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
   PowerShell, with entries in the cheat sheets.
+- The handlers `on_signal interrupt`, `on_signal terminate` and
+  `on_signal hangup` run when the console process receives `SIGINT`, `SIGTERM`
+  or `SIGHUP` on Unix systems, or Ctrl-C, Ctrl-Break, the closing of the
+  console, logoff or shutdown on Windows; a second signal ends the process at
+  once. The cancellation reason `hangup` is new.
+- `exec` ends the program as `exit 0` does, so no statement after it runs; in
+  the interactive session a line with `exec` ends the session and the program
+  takes its place; on Windows a program with `max_cpu`, `max_memory` or
+  `max_processes` runs in a job object, as with `run`.
+- Translations of `[Environment]::Exit(N)`, `$p.PriorityClass = 'High'` and
+  `Get-Process | Stop-Process` from PowerShell, and of `nohup CMD` from bash,
+  with entries in the cheat sheets.
 - A `let` that holds one record with one value (`let i = evaluate 0`) is that
   value in an expression, so `evaluate @i + 1`, `evaluate (@i) + 1` and
   `while @i < 3 { … }` no longer end with `E_TYPE`; the records stay available

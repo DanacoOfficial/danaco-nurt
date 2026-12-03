@@ -69,6 +69,8 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | P22 | `Stop-Process -Id 8120 -Force` | `processes pid: 8120 \|> stop signal: kill` | corrected automatically |
 | P22b | `Suspend-Process -Id 8120` | `processes pid: 8120 \|> suspend` | corrected automatically |
 | P22c | `Resume-Process -Id 8120` | `processes pid: 8120 \|> resume` | corrected automatically |
+| P22d | `Get-Process -Name nginx \| Stop-Process` | `processes name: "nginx" \|> stop` | corrected automatically |
+| P22f | `[Environment]::Exit(3)` | `exit 3` | corrected automatically |
 | P23 | `Start-Process npm -ArgumentList 'test' -WorkingDirectory C:\Users\user\app -Wait` | `run ["npm", "test"] cwd: "C:/Users/user/app" wait: forever` | corrected automatically |
 | P24 | `Restart-Service nginx` | `services name: "nginx" \|> restart` | corrected automatically |
 | P31 | `$env:PATH` | `environment name: "PATH"` | corrected automatically |

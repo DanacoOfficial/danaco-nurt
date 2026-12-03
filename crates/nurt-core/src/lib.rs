@@ -65,6 +65,7 @@ pub use frontend::{Compiled, Corrected, Frontend, UnavailableFrontend};
 pub use language::LanguageFrontend;
 pub use nurt_catalog::CatalogQuery;
 pub use nurt_plan::CheckSummary;
+pub use nurt_proc::interrupts::{Listener as SignalListener, listen as listen_for_signals};
 pub use nurt_proc::{
     Replacement, Supervision, SupervisorCommand, allow_replacement, take_replacement, terminal,
 };
