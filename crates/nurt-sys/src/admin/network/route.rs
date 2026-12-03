@@ -193,6 +193,24 @@ fn is_route_destination(word: &str) -> bool {
     }
 }
 
+/// Whether `text` is a destination: an address or a network, where an IPv6
+/// address may carry the zone of a link before the prefix (`fe80::%lo0/64`),
+/// as `netstat` lists it.
+fn valid_destination(text: &str) -> bool {
+    let Some((address, rest)) = text.split_once('%') else {
+        return valid_source(text);
+    };
+    let (zone, prefix) = match rest.split_once('/') {
+        Some((zone, prefix)) => (zone, Some(prefix)),
+        None => (rest, None),
+    };
+    let plain = match prefix {
+        Some(prefix) => format!("{address}/{prefix}"),
+        None => address.to_owned(),
+    };
+    address.contains(':') && valid_source(&plain) && valid_interface(zone)
+}
+
 /// Whether `text` is the address of a gateway: an IP address, or an IPv6
 /// address followed by the zone of a link (`fe80::1%en0`), as `netstat` lists
 /// it and as the undo of a removed route names it.
@@ -468,7 +486,7 @@ impl RouteChange {
             Value::Text(text) => Ok(text.clone()),
             _ => args.text("destination").map(|_| String::new()),
         })?;
-        if destination != "default" && !valid_source(&destination) {
+        if destination != "default" && !valid_destination(&destination) {
             return Err(invalid(
                 "destination",
                 &destination,
@@ -727,6 +745,15 @@ mod tests {
             metric: None,
         };
         assert!(request.selects(&routes[0]));
+    }
+
+    #[test]
+    fn destination_may_carry_the_zone_of_an_ipv6_link() {
+        assert!(valid_destination("fe80::%lo0/64"));
+        assert!(valid_destination("10.9.0.0/16"));
+        assert!(!valid_destination("10.9.0.0%en0/16"));
+        assert!(!valid_destination("fe80::%/64"));
+        assert!(!valid_destination("fe80::%lo0/129"));
     }
 
     #[test]
