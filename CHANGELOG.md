@@ -20,6 +20,44 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
+  groups such as `-lc`, and the names under which the executable is started
+  (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
+  the shell of the system). `nurt -c` runs a line that `sshd`, `scp`, `rsync`,
+  `git`, `make` or `npm` send to a shell: a protocol command (`git-upload-pack`,
+  `scp -t`, `rsync --server`, `sftp-server`) with the standard streams of the
+  shell, a program of the language or text in bash notation through the
+  correction, a simple command without a shell, and other shell text with the
+  error `E_SHCOMPAT_PENDING` until the compatibility interpreter is connected.
+  An existing file with the extension `.nurt` as the first argument runs as a
+  file, so `#!/usr/bin/env nurt` works. The packages `.deb` and `.rpm` list
+  `/usr/bin/nurt` in `/etc/shells`; the script
+  `packaging/tests/login-shell-scenarios.sh` holds the scenarios of the
+  acceptance check on Debian 13.
+- The interactive session as the daily shell: the startup files `profile.nurt`
+  and `init.nurt` of the system and of the account (read only when the owner
+  and the permissions allow it), `alias` and `unalias`, functions that stay for
+  the session, `prompt` with a format (`{dir}`, `{git}`, `{code}`, `{time}`,
+  `{user}`, `{host}`, colours) and the key `session.prompt`, the edit modes
+  `emacs` and `vi` with `bind`, statements of many lines, `Alt-e`, the history
+  references `!!`, `!$`, `!n`, `!prefix`, `^old^new`, `shell_history`, `fc` and
+  `source`.
+- Completion of the arguments of other programs: `complete` declares rules,
+  imports the completion files of fish, lists the words of a source and reads
+  the flags of a program from `PROGRAM --help`; the sources are files,
+  directories, programs of `PATH`, git branches, tags and remotes, hosts of
+  `ssh` and variables.
+- `nurt_correct::shellrc` translates `alias`, `unalias`, `source`, `PS1=`,
+  `bind`, `set -o vi`, `history`, `fc`, `complete`, `compgen`, `Set-Alias`,
+  `New-Alias`, `Set-PSReadLineOption`, `Set-PSReadLineKeyHandler` and
+  `function prompt` into the words of the shell of `nurt`, and translates whole
+  `.bashrc` and PowerShell profile files.
+- The guides `login-shell` and `interactive-shell`, and the sections
+  "Configuring the shell" of the guides `bash-migration` and
+  `powershell-migration`.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added

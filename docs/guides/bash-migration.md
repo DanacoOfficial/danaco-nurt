@@ -163,6 +163,25 @@ Only forms that depend on the shell itself have no translation: `eval`, subshell
 
 An existing shell script is run unchanged through `run ["bash", "script.sh"] cwd: "/srv/app"`. The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. A function defined in the script is a `define`, and the later calls of it are calls.
 
+## Configuring the shell
+
+The statements of `~/.bashrc` and `~/.inputrc` that configure an interactive shell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in bash notation, and `source ~/.bashrc` translates the whole file statement by statement, skips the compound commands and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
+
+| Bash | Nurt |
+|---|---|
+| `alias ll='ls -l'`, `unalias ll`, `unalias -a` | `alias ll = "ls -l"`, `unalias ll`, `unalias -a` |
+| `source F`, `. F` | `source "F"`; a leading `~` or `$HOME/` is the home directory |
+| `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, `\e[…m` colours and `$(__git_ps1 " (%s)")` are translated, any other substitution is dropped |
+| `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` and `\ex` are `alt-x` |
+| `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+| `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
+| `!!`, `!$`, `!n`, `!prefix`, `^old^new` | The same forms in an interactive session |
+| `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |
+| `compgen -W 'a b' -- x`, `compgen -f x` | `complete list words: "a b" prefix: "x"`, `complete list args: files prefix: "x"` |
+| `bash -c 'LINE'`, `sh -c 'LINE'` | `nurt -c 'LINE'`; the line is translated as above |
+
+A completion function (`complete -F`), a key bound to a shell command (`bind -x`) and a prompt that runs commands are not translated.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
