@@ -96,6 +96,8 @@ struct Constructs<'t> {
     counter: usize,
     probable: bool,
     effects: bool,
+    /// Whether the body of a function is being translated.
+    in_function: bool,
 }
 
 /// Translates a script that contains compound commands.
@@ -143,6 +145,7 @@ pub(crate) fn translate(
         counter: 0,
         probable: false,
         effects: false,
+        in_function: false,
     };
     let unit = constructs.block(&session, &block)?;
     let mut lines = Vec::new();
@@ -314,11 +317,48 @@ impl Constructs<'_> {
         if entry.rest.len() == 1 {
             return self.or_pair(session, nodes[0], nodes[1], entry.span());
         }
-        Err(self.fail(
-            session,
-            entry.span(),
-            "`&&` and `||` mixed in one list; write the branches with `if`",
-        ))
+        let ands: Vec<bool> = entry
+            .rest
+            .iter()
+            .map(|(connector, _)| *connector == Connector::And)
+            .collect();
+        self.chain_of(session, &nodes, &ands)
+    }
+
+    /// Commands joined with `&&` and `||` that no condition expresses become
+    /// a chain of the language: each member must translate to one line.
+    fn chain_of(
+        &mut self,
+        session: &Session<'_>,
+        nodes: &[&Node],
+        ands: &[bool],
+    ) -> Result<Unit, Error> {
+        let mut text = String::new();
+        let mut changes = 0;
+        for (index, node) in nodes.iter().enumerate() {
+            if !matches!(node, Node::Simple(_)) {
+                return Err(self.fail(
+                    session,
+                    node.span(),
+                    "a compound command inside `&&` and `||`; write the branches with `if`",
+                ));
+            }
+            let unit = self.node(session, node)?;
+            let [line] = unit.lines.as_slice() else {
+                return Err(self.fail(
+                    session,
+                    node.span(),
+                    "a member of `&&` and `||` that translates to several lines",
+                ));
+            };
+            if index > 0 {
+                let and = ands.get(index - 1).copied().unwrap_or(true);
+                text.push_str(if and { " && " } else { " || " });
+            }
+            text.push_str(line);
+            changes += unit.changes;
+        }
+        Ok(Unit::single(text, changes))
     }
 
     fn is_test(node: &Node) -> bool {
@@ -404,7 +444,12 @@ impl Constructs<'_> {
                 });
             return self.node(session, left);
         }
-        let cond = self.node_condition(session, left, true, span)?;
+        let cond = match self.node_condition(session, left, true, span) {
+            Ok(cond) => cond,
+            Err(error) => {
+                return self.chain_of(session, &[left, right], &[false]).or(Err(error));
+            }
+        };
         let negated = negate(&cond.expr);
         let body = self.node(session, right)?;
         let mut unit = Unit {
@@ -439,7 +484,14 @@ impl Constructs<'_> {
                 span,
             } => self.case_command(session, subject, arms, *span),
             Node::Function { name, span, .. } => self.function(session, name, *span),
-            Node::Group { body, .. } => self.block(session, body),
+            Node::Group { body, .. } => {
+                let unit = self.block(session, body)?;
+                Ok(if unit.changes >= 2 {
+                    Self::steps(unit)
+                } else {
+                    unit
+                })
+            }
             Node::Unsupported { keyword, span } => Err(session.loop_error(*span, keyword)),
         }
     }
@@ -451,14 +503,10 @@ impl Constructs<'_> {
                 return Ok(Unit::single(first, 0));
             }
             "shift" | "true" | ":" => return Ok(Unit::default()),
-            "return" | "exit" => {
-                return Err(self.fail(
-                    session,
-                    simple.span,
-                    "`return` and `exit` end the shell; a program ends at its last statement",
-                ));
-            }
             _ => {}
+        }
+        if let Some(unit) = self.control_word(session, simple, &first)? {
+            return Ok(unit);
         }
         if Self::is_test(&Node::Simple(simple.clone())) {
             return Err(self.fail(session, simple.span, "a test outside a condition"));
@@ -493,15 +541,169 @@ impl Constructs<'_> {
         ))
     }
 
+    /// `exit`, `return`, `source`, `.` and `trap`: words that have a
+    /// statement of their own in the language.
+    fn control_word(
+        &mut self,
+        session: &Session<'_>,
+        simple: &Simple,
+        first: &str,
+    ) -> Result<Option<Unit>, Error> {
+        match first {
+            "exit" => {
+                if self.in_function {
+                    return Err(self.fail(
+                        session,
+                        simple.span,
+                        "`exit` inside a function ends the script; end the function with `return`",
+                    ));
+                }
+                let status = self.status_word(session, simple, "exit")?;
+                Ok(Some(Unit::single(
+                    status.map_or_else(|| "exit".to_owned(), |status| format!("exit {status}")),
+                    0,
+                )))
+            }
+            "return" => {
+                if !self.in_function {
+                    return Err(self.fail(session, simple.span, "`return` outside a function"));
+                }
+                let status = self.status_word(session, simple, "return")?;
+                if status.as_deref().is_some_and(|status| status != "0") {
+                    self.probable = true;
+                    self.assumptions.push(Assumption {
+                        rule: CONSTRUCT_RULE.to_owned(),
+                        text: "`return N` of a function becomes `return N`, the value of the function; it does not fail the caller".to_owned(),
+                    });
+                }
+                Ok(Some(Unit::single(
+                    status.map_or_else(|| "return".to_owned(), |status| format!("return {status}")),
+                    0,
+                )))
+            }
+            "source" | "." => {
+                let [_, file] = simple.words.as_slice() else {
+                    return Err(self.fail(session, simple.span, "`source` takes one file"));
+                };
+                let Some(path) = word_text(file) else {
+                    return Err(self.fail(
+                        session,
+                        simple.span,
+                        "the file of `source` is not written out",
+                    ));
+                };
+                Ok(Some(Unit::single(
+                    format!("import {}", text_literal(&path)),
+                    0,
+                )))
+            }
+            "trap" => self.trap(session, simple).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    /// The number after `exit` or `return`, when there is one.
+    fn status_word(
+        &self,
+        session: &Session<'_>,
+        simple: &Simple,
+        word: &str,
+    ) -> Result<Option<String>, Error> {
+        match simple.words.as_slice() {
+            [_] => Ok(None),
+            [_, status] => match word_text(status) {
+                Some(text) if text.parse::<u8>().is_ok() => Ok(Some(text)),
+                _ => Err(self.fail(
+                    session,
+                    simple.span,
+                    &format!("the status of `{word}` is not a number written out"),
+                )),
+            },
+            _ => Err(self.fail(
+                session,
+                simple.span,
+                &format!("`{word}` takes one number"),
+            )),
+        }
+    }
+
+    /// `trap 'COMMANDS' SIGNAL …` becomes `on_exit { … }` for `EXIT` and
+    /// `on_signal NAME { … }` for `INT`, `TERM` and `HUP`.
+    fn trap(&mut self, session: &Session<'_>, simple: &Simple) -> Result<Unit, Error> {
+        let Some((command, signals)) = simple.words[1..].split_first() else {
+            return Err(self.fail(session, simple.span, "`trap` without a command"));
+        };
+        let Some(text) = word_text(command).filter(|text| !text.is_empty() && text != "-") else {
+            return Err(self.fail(
+                session,
+                simple.span,
+                "`trap` with a command that is not written out, or that resets or ignores a signal",
+            ));
+        };
+        if signals.is_empty() {
+            return Err(self.fail(session, simple.span, "`trap` names no signal"));
+        }
+        let mut heads: Vec<String> = Vec::new();
+        for signal in signals {
+            let written = word_text(signal).unwrap_or_default();
+            let name = written.trim_start_matches("SIG").to_ascii_uppercase();
+            let head = match name.as_str() {
+                "EXIT" | "0" => "on_exit",
+                "INT" | "2" => "on_signal interrupt",
+                "TERM" | "15" => "on_signal terminate",
+                "HUP" | "1" => "on_signal hangup",
+                "ERR" => {
+                    return Err(self.fail(
+                        session,
+                        simple.span,
+                        "`trap … ERR` runs after every failed command; write `try { … } on_error { … }` around the commands",
+                    ));
+                }
+                _ => {
+                    return Err(self.fail(
+                        session,
+                        simple.span,
+                        &format!("the signal `{written}` has no translation"),
+                    ));
+                }
+            };
+            if !heads.iter().any(|known| known == head) {
+                heads.push(head.to_owned());
+            }
+        }
+        let body = self.translate_command(&text, simple.span)?;
+        let mut unit = Unit {
+            lines: Vec::new(),
+            changes: body.changes,
+        };
+        for head in heads {
+            unit.lines.push(format!("{head} {{"));
+            unit.lines.extend(indent(body.lines.clone()));
+            unit.lines.push("}".to_owned());
+        }
+        Ok(unit)
+    }
+
     /// Translates the commands of a span with the table of simple commands.
     fn simple_text(&mut self, session: &Session<'_>, span: Span) -> Result<Unit, Error> {
         let text = session.source(span);
+        self.translate_command(&text, span)
+    }
+
+    /// Translates the commands of a text with the table of simple commands;
+    /// `span` is where the text stands in the script.
+    fn translate_command(&mut self, text: &str, span: Span) -> Result<Unit, Error> {
         let names = self.names.clone();
         let context = self.child_context(&names);
-        let translation = match session::translate_plain(&text, &context, self.table) {
+        let translation = match session::translate_plain(text, &context, self.table) {
             Some(Ok(translation)) => translation,
             Some(Err(error)) => return Err(error),
-            None => return Err(self.fail(session, span, "the command has no translation")),
+            None => {
+                return Err(Error::new(
+                    ErrorCode::Uncorrectable,
+                    "the command has no translation",
+                ));
+            }
         };
         let mut unit = Unit::default();
         for statement in &translation.tree.program.statements {
@@ -1259,7 +1461,9 @@ impl Constructs<'_> {
             name: name.to_owned(),
             params: rewritten.params.clone(),
         });
+        let was_in_function = std::mem::replace(&mut self.in_function, true);
         let body = self.block(&inner_session, &block);
+        self.in_function = was_in_function;
         self.names = saved_names;
         self.params = saved_params;
         let body = body?;
@@ -1281,6 +1485,12 @@ impl Constructs<'_> {
         }
         Ok(Unit { lines, changes: 0 })
     }
+}
+
+/// A text of the language: the characters in double quotes, with `\` and
+/// `"` escaped.
+fn text_literal(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 /// Variable assigned in a branch of the `case` of `getopts`.
