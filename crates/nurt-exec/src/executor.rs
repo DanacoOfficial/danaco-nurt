@@ -25,7 +25,7 @@ use nurt_contracts::stage::{
     BoundArgs, CancelReason, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted,
     ExecStep, Extensions, StageFrame, StageImpl, StageInput,
 };
-use nurt_contracts::value::{Instant, Record, RecordKind, Value};
+use nurt_contracts::value::{Fields, Instant, Record, RecordKind, Value};
 use nurt_plan::{ConstructPlan, OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde_json::json;
@@ -310,11 +310,14 @@ impl TraceLog {
 use verify_block::with_difference;
 
 /// A function defined by the program: its parameters and its planned body.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct FunctionDef<'e> {
     params: &'e [BoundParam],
     returns: Option<&'e str>,
     body: &'e [PlanStatement],
+    /// The names of the enclosing function with the values they had when the
+    /// definition ran, for a function defined in the body of another one.
+    captured: Option<Arc<Fields>>,
 }
 
 /// What the parts of the running control construct have produced so far.

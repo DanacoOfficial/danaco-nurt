@@ -301,6 +301,11 @@ their own version numbers, described in the specification.
   (`evaluate fact(5) + 1`, `write "/srv/out.txt" label(3)`): it runs once,
   before the stage, and its value is the argument. A function that changes the
   world is still called as a statement.
+- Closures and higher-order functions: a `define` in the body of a function
+  sees the names of the enclosing function with the values they had when it
+  ran, and `call("name", argument, …)` calls the function that a text names, so
+  a function can be the parameter of another one. `call` refuses a function
+  that changes the world; a `define` is still refused inside any other block.
 
 ### Changed
 

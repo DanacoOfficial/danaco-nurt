@@ -25,7 +25,7 @@ use nurt_contracts::bound::{
     BoundArg, BoundBranch, BoundCall, BoundChain, BoundDefine, BoundEach, BoundExit, BoundExpr,
     BoundHandler, BoundJump, BoundLimit, BoundOnExit, BoundOnSignal, BoundParam, BoundParams,
     BoundRepeat, BoundReturn, BoundStage, BoundStatement, BoundSteps, BoundTry, BoundWhen,
-    BoundWhile, BoundWith, Phase,
+    BoundWhile, BoundWith, CALL_BY_NAME, Phase,
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::spec::{ParamType, ScalarType};
@@ -341,10 +341,10 @@ impl Binder<'_> {
             .at(construct.span)
             .help("syntax")),
             Statement::Define(construct) => {
-                if self.nesting > 0 {
+                if self.nesting > 0 && !self.isolated {
                     return Err(BindError::new(
                         ErrorCode::Arg,
-                        "`define` stands at the top of the program, not inside a block",
+                        "`define` stands at the top of the program or in the body of a function, not inside another block",
                     )
                     .at(construct.span)
                     .help("syntax"));
@@ -554,15 +554,26 @@ impl Binder<'_> {
         }
     }
 
-    /// Binds the body of a function: its parameters are its only names.
+    /// Binds the body of a function: its parameters are its only names. A
+    /// function defined in the body of another function is a closure: it
+    /// also sees the names of the enclosing function.
     fn function_body(
         &mut self,
         index: usize,
         body: &[Statement],
         params: &[BoundParam],
     ) -> Result<Vec<BoundStatement>, BindError> {
-        let lets = std::mem::take(&mut self.lets);
-        let vars = std::mem::take(&mut self.vars);
+        let closure = self.isolated;
+        let lets = if closure {
+            self.lets.clone()
+        } else {
+            std::mem::take(&mut self.lets)
+        };
+        let vars = if closure {
+            self.vars.clone()
+        } else {
+            std::mem::take(&mut self.vars)
+        };
         let loops = std::mem::take(&mut self.loops);
         let isolated = std::mem::replace(&mut self.isolated, true);
         for param in params {
@@ -1059,6 +1070,30 @@ impl Binder<'_> {
                 }
             }
         }
+    }
+
+    /// Binds `call(name, argument, …)`: a call of a function through a text
+    /// that holds its name. The name is known only when the call runs.
+    pub(crate) fn call_by_name(
+        &mut self,
+        args: &[Expr],
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        if args.is_empty() {
+            return Err(BindError::new(
+                ErrorCode::Arity,
+                "`call` takes the name of a function and its arguments",
+            )
+            .at(span));
+        }
+        let mut bound = Vec::with_capacity(args.len());
+        for arg in args {
+            bound.push(self.expression(arg)?);
+        }
+        Ok(BoundExpr::Call {
+            function: CALL_BY_NAME.to_owned(),
+            args: bound,
+        })
     }
 
     /// Binds the call of a defined function written in an expression of a

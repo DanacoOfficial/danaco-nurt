@@ -28,6 +28,7 @@ use std::time::Duration;
 use nurt_contracts::ast::ChainOp;
 use nurt_contracts::bound::{
     BoundArg, BoundCall, BoundExpr, BoundLimit, BoundParam, BoundRef, BoundStage, BoundStatement,
+    CALL_BY_NAME,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{
@@ -216,6 +217,8 @@ impl<'e> Execution<'e> {
                         params,
                         returns: returns.as_deref(),
                         body,
+                        captured: (self.with_state(|state| state.depth) > 0)
+                            .then(|| self.binding.names()),
                     },
                 );
         }
@@ -1287,7 +1290,9 @@ impl<'e> Execution<'e> {
     fn calls_a_function(&self, expr: &BoundExpr) -> bool {
         match expr {
             BoundExpr::Call { function, args } => {
-                self.is_function(function) || args.iter().any(|arg| self.calls_a_function(arg))
+                self.is_function(function)
+                    || function == CALL_BY_NAME
+                    || args.iter().any(|arg| self.calls_a_function(arg))
             }
             BoundExpr::Un { x, .. } => self.calls_a_function(x),
             BoundExpr::Bin { l, r, .. } => self.calls_a_function(l) || self.calls_a_function(r),
@@ -1301,13 +1306,19 @@ impl<'e> Execution<'e> {
     /// to the value that the call gave.
     fn run_calls(&self, expr: &BoundExpr) -> Result<BoundExpr> {
         Ok(match expr {
-            BoundExpr::Call { function, args } if self.is_function(function) => {
-                let mut given = Vec::with_capacity(args.len());
-                for arg in args {
-                    given.push(self.run_calls(arg)?);
-                }
-                let call = self.function_call(function, given)?;
-                let value = self.call_function(&call)?;
+            BoundExpr::Call { function, args }
+                if self.is_function(function) || function == CALL_BY_NAME =>
+            {
+                let value = if function == CALL_BY_NAME {
+                    self.call_by_name(args, |arg| self.run_calls(arg))?
+                } else {
+                    let mut given = Vec::with_capacity(args.len());
+                    for arg in args {
+                        given.push(self.run_calls(arg)?);
+                    }
+                    let call = self.function_call(function, given)?;
+                    self.call_function(&call)?
+                };
                 let name = format!("{CALL_PREFIX}{}", NEXT_CALL.fetch_add(1, Ordering::SeqCst));
                 self.binding.define(name.clone(), value);
                 BoundExpr::Ref(BoundRef {
@@ -1345,6 +1356,62 @@ impl<'e> Execution<'e> {
         })
     }
 
+    /// `call(name, argument, …)`: the value of the function that the text
+    /// `name` names. `resolve` prepares an expression for evaluation; the
+    /// name is evaluated, and so is every argument when the call runs.
+    fn call_by_name(
+        &self,
+        args: &[BoundExpr],
+        mut resolve: impl FnMut(&BoundExpr) -> Result<BoundExpr>,
+    ) -> Result<Value> {
+        let Some((first, rest)) = args.split_first() else {
+            return Err(Error::new(
+                ErrorCode::Arity,
+                "`call` takes the name of a function and its arguments",
+            )
+            .with_stage(ExecStep::Plan));
+        };
+        let prepared = resolve(first)?;
+        let name = match self
+            .binding
+            .evaluate(&prepared, None, self.ctx.clock())
+            .map_err(|error| at_step(error, ExecStep::Plan))?
+        {
+            Value::Text(name) => name,
+            other => {
+                return Err(Error::new(
+                    ErrorCode::Type,
+                    format!(
+                        "`call` takes the name of a function as text, found {}",
+                        other.type_name()
+                    ),
+                )
+                .with_stage(ExecStep::Plan));
+            }
+        };
+        let changes = self
+            .functions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&name)
+            .is_some_and(|definition| definition.body.iter().any(statement_changes));
+        if changes {
+            return Err(Error::new(
+                ErrorCode::Type,
+                format!(
+                    "`{name}` changes the world; call it as a statement, not through `call` in an expression"
+                ),
+            )
+            .with_stage(ExecStep::Plan));
+        }
+        let mut given = Vec::with_capacity(rest.len());
+        for arg in rest {
+            given.push(resolve(arg)?);
+        }
+        let call = self.function_call(&name, given)?;
+        self.call_function(&call)
+    }
+
     /// Whether `name` is a function defined by the program.
     fn is_function(&self, name: &str) -> bool {
         self.functions
@@ -1361,7 +1428,7 @@ impl<'e> Execution<'e> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(name)
-            .copied()
+            .cloned()
             .ok_or_else(|| {
                 Error::new(
                     ErrorCode::UnknownName,
@@ -1457,7 +1524,7 @@ impl<'e> Execution<'e> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&call.name)
-            .copied()
+            .cloned()
             .ok_or_else(|| {
                 Error::new(
                     ErrorCode::UnknownName,
@@ -1488,7 +1555,7 @@ impl<'e> Execution<'e> {
     }
 
     fn invoke(&self, call: &BoundCall, definition: FunctionDef<'e>) -> Result<Value> {
-        let mut names = Fields::new();
+        let mut names = definition.captured.as_deref().cloned().unwrap_or_default();
         for param in definition.params {
             let value = match call.args.iter().find(|arg| arg.name == param.name) {
                 Some(arg) => self
@@ -1599,13 +1666,19 @@ impl<'e> Execution<'e> {
                     fields: Vec::new(),
                 })
             }
-            BoundExpr::Call { function, args } if self.is_function(function) => {
-                let mut given = Vec::with_capacity(args.len());
-                for arg in args {
-                    given.push(self.resolve(arg, counter, false)?);
-                }
-                let call = self.function_call(function, given)?;
-                let value = self.call_function(&call)?;
+            BoundExpr::Call { function, args }
+                if self.is_function(function) || function == CALL_BY_NAME =>
+            {
+                let value = if function == CALL_BY_NAME {
+                    self.call_by_name(args, |arg| self.resolve(arg, counter, false))?
+                } else {
+                    let mut given = Vec::with_capacity(args.len());
+                    for arg in args {
+                        given.push(self.resolve(arg, counter, false)?);
+                    }
+                    let call = self.function_call(function, given)?;
+                    self.call_function(&call)?
+                };
                 let name = format!("{SUB_PREFIX}{counter}");
                 *counter += 1;
                 self.binding.define(name.clone(), value);
@@ -1973,6 +2046,16 @@ fn bound_pipeline(pipeline: &PipelinePlan) -> BoundStatement {
         stages,
         span: pipeline.span,
     })
+}
+
+/// Whether a planned statement changes the world.
+fn statement_changes(statement: &PlanStatement) -> bool {
+    match statement {
+        PlanStatement::Let(binding) => binding.pipeline.effect != EffectKind::Read,
+        PlanStatement::Operation(operation) => operation.pipeline.effect != EffectKind::Read,
+        PlanStatement::Construct(construct) => construct.effect != EffectKind::Read,
+        _ => false,
+    }
 }
 
 /// Longest text of a value in a line of the trace.
