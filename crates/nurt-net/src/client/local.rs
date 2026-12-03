@@ -6,7 +6,7 @@
 // Responsibility:   Approval of connections to local addresses.
 // Dependencies:     nurt_contracts, check
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-12-03
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of connections to local addresses.
@@ -18,9 +18,6 @@
 //! client is about to connect to, after name resolution, on every redirect
 //! step and every retry, so a name that resolves to a local address (DNS
 //! rebinding) is judged by the address that is used and not by the name.
-//!
-//! A host, an address or a network in `net.allow_hosts` is connected to
-//! without an approval. The key is not a key of a project file.
 
 use std::net::IpAddr;
 
@@ -51,43 +48,8 @@ pub(super) fn is_local(ip: IpAddr) -> bool {
             .is_some_and(|(_, embedded)| LOCAL_CLASSES.contains(&embedded))
 }
 
-/// Whether the entry of `net.allow_hosts` admits `host` or `ip`.
-fn admits(entry: &str, host: &str, ip: IpAddr) -> bool {
-    let entry = entry.trim();
-    if let Some((network, prefix)) = entry.split_once('/') {
-        let (Ok(network), Ok(prefix)) = (
-            network.trim().parse::<IpAddr>(),
-            prefix.trim().parse::<u32>(),
-        ) else {
-            return false;
-        };
-        return in_network(ip, network, prefix);
-    }
-    if let Ok(address) = entry.trim_matches(['[', ']']).parse::<IpAddr>() {
-        return address == ip;
-    }
-    entry
-        .trim_end_matches('.')
-        .eq_ignore_ascii_case(host.trim_end_matches('.'))
-}
-
-fn in_network(ip: IpAddr, network: IpAddr, prefix: u32) -> bool {
-    match (ip, network) {
-        (IpAddr::V4(ip), IpAddr::V4(network)) if prefix <= 32 => {
-            let mask = u32::MAX.checked_shl(32 - prefix).unwrap_or(0);
-            u32::from(ip) & mask == u32::from(network) & mask
-        }
-        (IpAddr::V6(ip), IpAddr::V6(network)) if prefix <= 128 => {
-            let mask = u128::MAX.checked_shl(128 - prefix).unwrap_or(0);
-            u128::from(ip) & mask == u128::from(network) & mask
-        }
-        _ => false,
-    }
-}
-
 /// Refuses the connection with `E_APPROVAL_REQUIRED` when an address it will
-/// use is local, the host is not in `net.allow_hosts` and the call is not
-/// approved.
+/// use is local and the call is not approved.
 ///
 /// `checked` are the addresses of the target; with a proxy the caller passes
 /// only the target when it is an IP address, because the proxy resolves the
@@ -97,13 +59,7 @@ fn in_network(ip: IpAddr, network: IpAddr, prefix: u32) -> bool {
 ///
 /// `E_APPROVAL_REQUIRED` with the reason `local address`.
 pub(super) fn check(ctx: &ExecCtx, host: &str, checked: &[IpAddr]) -> Result<()> {
-    let allow = &ctx.config().net.allow_hosts;
-    let Some(local) = checked
-        .iter()
-        .copied()
-        .filter(|ip| is_local(*ip))
-        .find(|ip| !allow.iter().any(|entry| admits(entry, host, *ip)))
-    else {
+    let Some(local) = checked.iter().copied().find(|ip| is_local(*ip)) else {
         return Ok(());
     };
     if policy_of(ctx).is_granted() {
@@ -114,7 +70,7 @@ pub(super) fn check(ctx: &ExecCtx, host: &str, checked: &[IpAddr]) -> Result<()>
     Err(Error::new(
         ErrorCode::ApprovalRequired,
         format!(
-            "`{command}` needs approval (zone: approval): local address `{local}` ({class}) of `{host}`; nothing was requested; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program), or list the host in the configuration key `net.allow_hosts`",
+            "`{command}` needs approval (zone: approval): local address `{local}` ({class}) of `{host}`; nothing was requested; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program)",
         ),
     )
     .with_problem("approval_required")
@@ -154,18 +110,6 @@ mod tests {
         for text in ["8.8.8.8", "203.0.113.7", "2606:4700::1111", "100.64.0.1"] {
             assert!(!is_local(ip(text)), "{text}");
         }
-    }
-
-    #[test]
-    fn allow_entries_admit_names_addresses_and_networks() {
-        assert!(admits("127.0.0.1", "localhost", ip("127.0.0.1")));
-        assert!(!admits("127.0.0.2", "localhost", ip("127.0.0.1")));
-        assert!(admits("10.0.0.0/8", "db", ip("10.9.9.9")));
-        assert!(!admits("10.0.0.0/8", "db", ip("11.0.0.1")));
-        assert!(admits("fd00::/8", "db", ip("fd12::1")));
-        assert!(admits("Intranet.Local.", "intranet.local", ip("10.0.0.5")));
-        assert!(!admits("10.0.0.0/33", "db", ip("10.0.0.1")));
-        assert!(!admits("nonsense/8", "db", ip("10.0.0.1")));
     }
 }
 

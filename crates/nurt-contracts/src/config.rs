@@ -6,7 +6,7 @@
 // Responsibility:   Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
@@ -1286,8 +1286,6 @@ pub struct Config {
     pub programs: ProgramsConfig,
     /// Proxy used by the HTTP client.
     pub http: HttpConfig,
-    /// Network access of commands that connect to hosts.
-    pub net: NetConfig,
     /// Git repositories.
     pub git: GitConfig,
     /// Tests and analysis.
@@ -2207,19 +2205,6 @@ pub struct HttpConfig {
     /// `HTTPS_PROXY`, `NO_PROXY`): proxy of HTTP requests and Git fetches.
     /// Default none: the system setting.
     pub proxy: Option<String>,
-}
-
-/// Section `[net]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(default)]
-#[non_exhaustive]
-pub struct NetConfig {
-    /// Key `net.allow_hosts`: hosts and networks that a command may connect
-    /// to without an approval although their address is local (loopback,
-    /// private, link-local or unique local). Each entry is a host name, an IP
-    /// address or a network in CIDR form (`10.0.0.0/8`). Not a key of a project
-    /// file. Default empty.
-    pub allow_hosts: Vec<String>,
 }
 
 /// Section `[git]`.

@@ -21,7 +21,7 @@ The artifact `pl.danaco-group:nurt` runs `nurt serve --stdio` as a child process
 <dependency>
   <groupId>pl.danaco-group</groupId>
   <artifactId>nurt</artifactId>
-  <version>0.1.5</version>
+  <version>0.1.6</version>
 </dependency>
 ```
 

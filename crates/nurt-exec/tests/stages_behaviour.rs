@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the record stages on streams built in the tests.
 // Dependencies:     harness, nurt_catalog, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the record stages on streams built in the tests.
@@ -1199,6 +1199,17 @@ fn select_keeps_a_named_field_as_null_when_a_record_lacks_it() {
         selected[1].field_names().collect::<Vec<_>>(),
         ["pid", "cpu"]
     );
+}
+
+#[test]
+fn select_refuses_a_named_field_that_a_record_of_another_kind_lacks() {
+    let process = Record::new(RecordKind::Process)
+        .with("pid", Value::Int(1))
+        .with("cpu", Value::Number(2.5));
+    let other = Record::new(RecordKind::Map).with("pid", Value::Int(2));
+    let args = args("select", &[("fields", fields(&["pid", "cpu"]))]);
+    let error = error_of(&Select, &args, vec![process, other]);
+    assert_eq!(error.code(), ErrorCode::UnknownField);
 }
 
 #[test]

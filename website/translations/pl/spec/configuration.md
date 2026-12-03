@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Konfiguracja `nurt-config/1` {#configuration-nurt-config1}
@@ -380,7 +380,6 @@ dziennikiem, i są usuwane na końcu sesji konsoli lub przez te limity.
 | `programs.help_timeout` | czas trwania | `3s` | limit czasu odczytu pomocy programu na żądanie |
 | `programs.sources_disabled` | lista wartości `path`, `package`, `app`, `man`, `catalog` | `[]` | źródła informacji o programach, które nie są używane |
 | `http.proxy` | URL | brak: ustawienie systemowe | serwer pośredniczący żądań HTTP i pobrań Git |
-| `net.allow_hosts` | lista nazw hostów, adresów IP i sieci CIDR | `[]` | hosty i sieci, z którymi `http.request` i `http.download` łączą się bez zatwierdzenia, choć ich adres jest lokalny (pętla zwrotna, prywatny, link-local, unikalny lokalny); nie jest kluczem pliku projektu |
 
 ### 7.13 `[git]` {#713-git}
 

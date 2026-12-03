@@ -6,7 +6,7 @@
 // Responsibility:   Zones of risk: the rule that decides which effects need an approval.
 // Dependencies:     nurt_contracts, nurt_plan, nurt_report
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Zones of risk: the rule that decides which effects need an approval.

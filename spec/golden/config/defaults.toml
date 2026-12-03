@@ -196,9 +196,6 @@ sources_disabled = []
 [http]
 # The key proxy defaults to the proxy setting of the operating system.
 
-[net]
-allow_hosts = []
-
 [git]
 trash_refs = false
 

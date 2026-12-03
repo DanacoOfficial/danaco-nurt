@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -20,8 +20,14 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
 ### Fixed
 
+- `select` yields `null` for a named field that an earlier record lacks only
+  when the record is of the same kind as the one that had the field; a record of
+  another kind without the field fails with `E_UNKNOWN_FIELD`, so a commit field
+  selected from the stream of `git.show` still offers `hunks: false`.
 - `help` with `language: pl` answers guides, error codes and searches in
   Polish (the Polish guide translations, new Polish meanings and fixes of all
   error codes, Polish summaries in search results) instead of an English text
@@ -49,9 +55,7 @@ their own version numbers, described in the specification.
   session token, in the forms of `~/.aws/credentials`, `.env`, JSON and YAML.
 - `http.request` and `http.download` need an approval to connect to a local
   address (loopback, private, link-local, unique local), judged by the address
-  the client connects to, after name resolution and on every redirect; the new
-  key `net.allow_hosts` lists hosts and networks that are connected to without
-  one.
+  the client connects to, after name resolution and on every redirect.
 - The correction of bash habits translates, or names the exact replacement
   for, six habits that ended in a message without a form: `export NAME=value`
   alone in the line is `session env: {NAME: "value"}`; `while read NAME; do …;
@@ -260,6 +264,15 @@ their own version numbers, described in the specification.
 - A script that stops at an error names in that error the number of the
   statements that did not run and the lines of the first five of them
   (`skipped_statements`, `skipped_lines`).
+
+### Known issues
+
+- No macOS archive is published yet. The packages of the .NET and Java
+  bindings and the VS Code extension are not published; the wheels of the
+  Python binding are built as a workflow artifact and are not uploaded to a
+  package index.
+- No workflow runs the unit tests of the setup wizard for Windows. Only the
+  tests of its job seal run, on Linux, in the workflow `packaging.yml`.
 
 ## [0.1.5] - 2026-11-30
 
@@ -1698,7 +1711,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...main
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5
 [0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.1...v0.1.2

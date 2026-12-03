@@ -6,7 +6,7 @@
 // Responsibility:   Refusal of a shell command that removes or moves a protected path.
 // Dependencies:     nurt-contracts, nurt-correct bash engine
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-12-03
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Refusal of a shell command that removes or moves a protected path.
