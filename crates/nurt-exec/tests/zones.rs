@@ -35,7 +35,7 @@ use nurt_contracts::envelope::{Privilege, RequestOptions};
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
 use nurt_contracts::kinds::{EffectKind, Reversibility};
-use nurt_contracts::report::ReportStatus;
+use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportStatus};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ElevatedRun, ExecCtx, StageDescriptor,
     StageImpl, StageInput,
@@ -338,6 +338,70 @@ impl EffectStage for Confined {
     ) -> Result<EffectOutcome<'a>> {
         SIZED_WRITE.apply(args, plan, tx, ctx)
     }
+}
+
+/// Delegates to [`SizedWrite`] and announces an irreversible effect in its
+/// plan, as `run` does for a program that the catalog marks.
+struct Announcing;
+
+impl StageImpl for Announcing {
+    fn descriptor(&self) -> StageDescriptor {
+        SIZED_WRITE.descriptor()
+    }
+
+    fn as_effect(&self) -> Option<&dyn EffectStage> {
+        Some(self)
+    }
+}
+
+impl EffectStage for Announcing {
+    fn plan<'a>(
+        &'a self,
+        args: &'a BoundArgs,
+        input: StageInput<'a>,
+        ctx: &'a ExecCtx,
+    ) -> Result<EffectPlan> {
+        let mut plan = SIZED_WRITE.plan(args, input, ctx)?;
+        plan.irreversible
+            .push(IrreversibleEntry::new(Irreversible::ExternalEffect));
+        Ok(plan)
+    }
+
+    fn apply<'a>(
+        &'a self,
+        args: &'a BoundArgs,
+        plan: EffectPlan,
+        tx: &mut dyn MutationTx,
+        ctx: &'a ExecCtx,
+    ) -> Result<EffectOutcome<'a>> {
+        SIZED_WRITE.apply(args, plan, tx, ctx)
+    }
+}
+
+#[test]
+fn an_irreversible_effect_announced_in_the_plan_needs_approval() {
+    let world = World::new();
+    let path = world.file("a.txt");
+    let build = |options: RequestOptions| {
+        world
+            .env(
+                &[LIST, common::SIZED],
+                vec![
+                    Arc::new(Source::new(LIST, vec![record(&path)])),
+                    Arc::new(Announcing),
+                ],
+            )
+            .with_config(Arc::new(Config::default()))
+            .with_options(Arc::new(options))
+    };
+    let plan = sized_plan(LIST);
+    let error = assert_held_back(&run(&build(options(Some(PROJECT))), &plan), &world, &path);
+    assert!(
+        error.message.contains("irreversible effect"),
+        "{}",
+        error.message
+    );
+    assert_applied(&run(&build(approved()), &plan), &world, &path);
 }
 
 /// Runs the effect that states `reach` with the class of a remote command that

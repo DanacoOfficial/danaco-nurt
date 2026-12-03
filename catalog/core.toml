@@ -2341,9 +2341,9 @@ summary = "Include operations of other sessions; only with to."
 
 [[command.param]]
 name = "on_conflict"
-type = "enum(report|force|include_later|partial|abort)"
+type = "enum(report|force|restore|include_later|partial|abort)"
 default = "report"
-values = ["report", "force", "include_later", "partial", "abort"]
+values = ["report", "force", "restore", "include_later", "partial", "abort"]
 summary = "Behaviour when later changes touch the same files."
 
 [[command]]

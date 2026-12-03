@@ -351,6 +351,12 @@ impl JobRun {
         cancel: &CancelToken,
     ) -> ProcessEnd {
         loop {
+            // The time limit of the program is a cancellation of the call: a
+            // run that the call waits for ends with it, and the whole group
+            // of its processes is stopped before the call goes on.
+            if !job.file.detached {
+                let _ = self.ctx.checkpoint();
+            }
             // The cancellation goes first: a call cancelled in the cycle in
             // which its wait elapses must stop the run, not leave it in the
             // background.

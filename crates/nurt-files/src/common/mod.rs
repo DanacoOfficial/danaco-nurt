@@ -31,6 +31,7 @@
 //! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the journal
 //! checks the expectation atomically with the change.
 
+pub mod access;
 pub mod continuation;
 pub mod entry;
 pub mod etag;
@@ -38,6 +39,7 @@ pub mod mutation;
 pub mod notable;
 pub mod params;
 pub mod path;
+pub mod protect;
 pub mod text;
 
 #[cfg(test)]

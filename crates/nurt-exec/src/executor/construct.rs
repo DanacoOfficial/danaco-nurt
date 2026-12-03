@@ -37,7 +37,7 @@ use nurt_plan::{
 };
 use serde_json::json;
 
-use super::{Execution, FunctionDef, RunState};
+use super::{Execution, FunctionDef, Nested, RunState};
 use crate::effect::target_text;
 use crate::flow::{at_step, internal};
 use crate::outcome::{ConstructOutcome, EffectReport, OperationOutcome, Outcome, ResultData};
@@ -79,6 +79,7 @@ impl<'e> Execution<'e> {
             ConstructShape::Params { .. } => return,
             _ => {}
         }
+        let _nested = Nested::enter(&self.nesting);
         let verify = match &plan.shape {
             ConstructShape::Steps {
                 verify: Some(verify),
@@ -887,6 +888,7 @@ impl<'e> Execution<'e> {
     }
 
     fn run_statements(&self, body: &'e [PlanStatement]) -> Result<Control> {
+        let _nested = Nested::enter(&self.nesting);
         for (index, statement) in body.iter().enumerate() {
             self.checkpoint()?;
             match statement {

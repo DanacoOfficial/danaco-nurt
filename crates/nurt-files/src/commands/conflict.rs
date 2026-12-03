@@ -205,6 +205,40 @@ pub(crate) fn into_itself_error(source: &AbsPath, destination: &AbsPath) -> Erro
     .with_detail(PATH_FIELD, Json::from(source.to_language_string()))
 }
 
+/// Canonical form of a path that need not exist: the deepest existing
+/// ancestor with its links resolved, followed by the names that do not exist
+/// yet.
+pub(crate) fn canonical_place(fs: &dyn Fs, path: &AbsPath) -> AbsPath {
+    let mut tail = Vec::new();
+    let mut probe = path.as_path().to_path_buf();
+    loop {
+        if let Ok(real) =
+            fs.real_path(&AbsPath::new(probe.clone()).unwrap_or_else(|_| path.clone()))
+        {
+            let mut resolved = real.as_path().to_path_buf();
+            resolved.extend(tail.iter().rev());
+            return AbsPath::new(resolved).unwrap_or_else(|_| path.clone());
+        }
+        match (
+            probe.file_name().map(std::ffi::OsStr::to_os_string),
+            probe.parent(),
+        ) {
+            (Some(name), Some(parent)) => {
+                tail.push(name);
+                probe = parent.to_path_buf();
+            }
+            _ => return path.clone(),
+        }
+    }
+}
+
+/// Whether `target` lies inside the directory `source`, compared by the
+/// canonical paths so that a link to the directory is seen through.
+pub(crate) fn lies_inside(fs: &dyn Fs, source: &AbsPath, target: &AbsPath) -> bool {
+    target.starts_with(source)
+        || canonical_place(fs, target).starts_with(&canonical_place(fs, source))
+}
+
 /// `E_INVALID_VALUE` for a source whose destination is the source itself.
 pub(crate) fn same_entry_error(path: &AbsPath) -> Error {
     Error::new(
