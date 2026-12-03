@@ -61,6 +61,17 @@ their own version numbers, described in the specification.
   byte and leave the file untouched, `convert encoding: "utf-8"` no longer
   encodes its valid characters a second time, and a file is never written in
   two encodings.
+- A `run` that other stages depend on is no longer moved to the background
+  after the default `wait`: a `run` in `steps`, `each`, `when`, `repeat`,
+  `while` or a function, the check of `verify`, and a `run` followed by a stage
+  of its pipeline or by another statement are waited for until the program
+  ends. The next step no longer starts before the run ends and a check longer
+  than `wait` no longer rolls the change back with `E_ROLLED_BACK`.
+- The time limit of the call (`timeout`) ends the processes of a waited `run`
+  with `E_TIMEOUT` before `steps` rolls its changes back, so no process
+  changes files after the rollback.
+- The files a `run` changes inside `steps` are recorded in the journal entry
+  of `steps`, so one `undo` restores them, and no empty `run` entry follows.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
