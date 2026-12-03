@@ -31,6 +31,14 @@ their own version numbers, described in the specification.
   the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
   the execution, the version, the exit codes and the loop.
 
+- The `fs`, `fs_dir` and `fs_event_wrap` bindings of the Node layer
+  (`nurt-node-bindings`): the interface of `internalBinding('fs')` of Node v26
+  (descriptors, `stat` arrays, `readdir`, `mkdir`, `rename`, `copyFile`,
+  `symlink`, `cp`, `FSReqCallback`, `FileHandle`, `kUsePromises`,
+  `StatWatcher`), `opendir` and `fs.watch` through `notify`. Changes of files
+  go through `nurt-fs`; with `NURT_NODE_JOURNAL=on` each call is one journal
+  entry that `nurt undo` reverts. The default is off.
+
 - The crate `nurt-ps` is the entry point of the `pwsh` and `powershell.exe`
   personality: `nurt_ps::run(Invocation) -> i32`. It reads the options
   `-Command`, `-File`, `-EncodedCommand`, `-NoProfile`, `-NoLogo`,
