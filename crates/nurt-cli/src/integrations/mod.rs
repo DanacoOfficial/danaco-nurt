@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn connected_subcommands_are_reported_as_connected() {
         assert!(NOT_CONNECTED.is_empty());
-        assert!(is_connected("journal"));
+        assert_eq!(is_connected("journal"), cfg!(feature = "journal"));
         assert!(is_connected("check"));
     }
 

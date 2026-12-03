@@ -6,7 +6,7 @@
 // Responsibility:   Engine facade of Danaco Nurt.
 // Dependencies:     elevation, engine, error, events, frontend, language, nurt_catalog, nurt_plan
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine facade of Danaco Nurt.
@@ -50,6 +50,7 @@ mod recipe;
 mod refusal;
 pub mod registry;
 pub mod session;
+mod shell_notice;
 pub mod state;
 pub mod system;
 mod system_services;

@@ -337,7 +337,8 @@ impl<'a> Work<'a> {
                 continue;
             }
             let by_word = kind == Some(HabitKind::Word);
-            let Some(habit) = translate_statement(statement, by_word, base)? else {
+            let Some(habit) = translate_statement(statement, by_word, base, context.catalog)?
+            else {
                 continue;
             };
             let Ok(printed) = try_print(&habit.tree, variant) else {
@@ -604,8 +605,14 @@ fn is_program_word(word: &str) -> bool {
 ///
 /// The precedence is: the prefix `^` (a program, always); a command of the
 /// catalog, its case-folded name or a synonym of it (the command); a habit
-/// word of another shell (its translation); a program found in the search
-/// path (a program run). A word followed by `(` is a call, not a program.
+/// word of another shell (its translation by the bash table, which also runs
+/// the programs the table knows); a program found in the search path (a
+/// program run). A word followed by `(` is a call, not a program.
+///
+/// A habit word that the table translates only when the statement shows the
+/// notation of the shell is a program line when the statement shows Nurt
+/// notation instead (`make test cwd: "/srv/app"`, `make test |> lines`): the
+/// table knows the program, so no lookup in the search path is needed.
 fn program_statement(
     statement: &str,
     first: &str,
@@ -615,16 +622,25 @@ fn program_statement(
     if let Some(name) = first.strip_prefix('^') {
         return is_program_word(name);
     }
-    if !is_program_word(first) || KEYWORDS.contains(&first) || (context.is_habit)(first) {
+    if !is_program_word(first) || KEYWORDS.contains(&first) {
         return false;
     }
     if statement[first.len()..].starts_with('(') {
         return false;
     }
     let folded = first.to_ascii_lowercase();
-    [first, folded.as_str()].into_iter().all(|name| {
-        !context.catalog.is_command(name) && tables.synonym_entry(NameKind::Command, name).is_none()
-    }) && context.catalog.is_program(first)
+    let is_nurt = [first, folded.as_str()].into_iter().any(|name| {
+        context.catalog.is_command(name) || tables.synonym_entry(NameKind::Command, name).is_some()
+    });
+    if is_nurt {
+        return false;
+    }
+    if (context.is_habit)(first) {
+        let shows_nurt_notation =
+            !bash::split_run_options(statement).1.is_empty() || statement.contains("|>");
+        return shows_nurt_notation && !bash::detect(statement) && !bash::detect_by_word(statement);
+    }
+    context.catalog.is_program(first)
 }
 
 /// Whether a statement is a habit of another shell that the strict parser
@@ -825,6 +841,21 @@ fn names_a_command_as_value(document: &AstDocument, catalog: &dyn CatalogView) -
         })
 }
 
+/// The programs of the system, as the catalog view answers for them.
+struct ViewPrograms<'a>(&'a dyn CatalogView);
+
+impl std::fmt::Debug for ViewPrograms<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ViewPrograms")
+    }
+}
+
+impl bash::ProgramFinder for ViewPrograms<'_> {
+    fn is_program(&self, name: &str) -> bool {
+        self.0.is_program(name)
+    }
+}
+
 /// A program line translated to `run`: the stage it replaces and the text
 /// that replaces it.
 struct ProgramStage {
@@ -904,15 +935,17 @@ fn translate_statement(
     statement: &str,
     by_word: bool,
     base: Option<&str>,
+    catalog: &dyn CatalogView,
 ) -> Result<Option<Habit>, Error> {
     let context = TranslateContext {
         base,
         ..TranslateContext::default()
     };
+    let programs = ViewPrograms(catalog);
     let bash = if bash::detect(statement) {
-        bash::translate_with(statement, &context)
+        bash::translate_with_programs(statement, &context, &programs)
     } else if by_word {
-        bash::translate_by_word(statement, &context)
+        bash::translate_by_word_with_programs(statement, &context, &programs)
     } else {
         None
     };
