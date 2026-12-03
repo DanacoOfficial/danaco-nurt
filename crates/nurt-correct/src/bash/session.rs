@@ -25,11 +25,13 @@ use crate::record::Correction;
 
 use super::lex::{RedirectOp, Word, WordPart, lex};
 use super::syntax::{self, Command, Connector, Item, Located, Pipe, Script, Separator, Simple};
-use super::table::BashTable;
+use super::table::{BashTable, CommandEntry};
 use super::template::{Bound, Conversion, Convert};
 use super::tree::{document, print_document, print_pipeline, print_program};
 use super::value::{is_plain_name, is_value_word};
-use super::{Assumption, Mode, TranslateContext, Translation, detect, engine, produce};
+use super::{
+    Assumption, Mode, ProgramFinder, TranslateContext, Translation, detect, engine, produce,
+};
 
 /// Largest number of alternatives kept for one translation.
 pub(crate) const MAX_ALTERNATIVES: usize = 3;
@@ -80,6 +82,26 @@ fn io_priority_name(class: i64, level: Option<i64>) -> Option<&'static str> {
         _ => None,
     }
 }
+
+/// Rule of a command of the table that runs as the program because a flag
+/// of it has no equivalent in Nurt.
+pub(crate) const FALLBACK_RULE: &str = "B61";
+
+/// Problems of the translation of a command of the table that the program
+/// itself can answer: a flag or a form that Nurt has no counterpart of.
+const FALLBACK_PROBLEMS: &[&str] = &[
+    "flag_without_equivalent",
+    "too_many_operands",
+    "missing_operand",
+    "no_translation",
+    "unsupported_find_predicate",
+    "several_patterns",
+    "unsupported_sed_script",
+    "unsupported_awk_program",
+];
+
+/// Interpreter of a table entry for a program that Nurt has no command for.
+const PROGRAM_INTERPRETER: &str = "program";
 
 /// Deepest nesting of command prefixes and command substitutions; a deeper
 /// one is an error, so that crafted text cannot exhaust the stack.
@@ -195,12 +217,17 @@ pub(crate) struct Session<'a> {
     /// `^`, which runs the program of that name even when Nurt has a command
     /// or a translation of the same name.
     forced_program: Cell<Option<(u32, u32)>>,
+    /// The programs of the system, when the caller can look them up: a
+    /// command of the table with a flag that has no equivalent then runs as
+    /// the program, where the program exists.
+    programs: Option<&'a dyn ProgramFinder>,
 }
 
 pub(crate) fn translate(
     input: &str,
     context: &TranslateContext<'_>,
     table: &BashTable,
+    programs: Option<&dyn ProgramFinder>,
 ) -> Option<Result<Translation, Error>> {
     let tokens = lex(input).ok()?;
     let has_word = tokens
@@ -212,7 +239,9 @@ pub(crate) fn translate(
     if context.mode == Mode::Live && !detect::is_habit(table, &tokens) {
         return None;
     }
-    Some(translate_tokens(input, &tokens, context, table, true))
+    Some(translate_tokens(
+        input, &tokens, context, table, true, programs,
+    ))
 }
 
 /// Translates simple commands only: the text holds no construct of the
@@ -226,7 +255,7 @@ pub(crate) fn translate_plain(
     let has_word = tokens
         .iter()
         .any(|token| matches!(token.kind, super::lex::PosixTokenKind::Word(_)));
-    has_word.then(|| translate_tokens(input, &tokens, context, table, false))
+    has_word.then(|| translate_tokens(input, &tokens, context, table, false, None))
 }
 
 /// Translates a statement that starts with a habit word and shows no Nurt
@@ -235,10 +264,11 @@ pub(crate) fn translate_by_word(
     input: &str,
     context: &TranslateContext<'_>,
     table: &BashTable,
+    programs: Option<&dyn ProgramFinder>,
 ) -> Option<Result<Translation, Error>> {
     let tokens = lex(input).ok()?;
     detect::is_habit_by_word(table, &tokens)
-        .then(|| translate_tokens(input, &tokens, context, table, true))
+        .then(|| translate_tokens(input, &tokens, context, table, true, programs))
 }
 
 /// Translates a Nurt line that starts with a program of the system, written
@@ -294,6 +324,7 @@ fn translate_tokens(
     context: &TranslateContext<'_>,
     table: &BashTable,
     constructs: bool,
+    programs: Option<&dyn ProgramFinder>,
 ) -> Result<Translation, Error> {
     if constructs {
         match construct_need(tokens, context) {
@@ -306,7 +337,7 @@ fn translate_tokens(
             ConstructNeed::None => {}
         }
     }
-    let session = Session::new(table, context, input);
+    let session = Session::new(table, context, input).with_programs(programs);
     match syntax::parse(tokens) {
         Ok(script) => session.script(&script),
         Err(error) => Err(session.error(
@@ -469,7 +500,20 @@ impl<'a> Session<'a> {
             depth: Cell::new(0),
             bare_programs: Cell::new(false),
             forced_program: Cell::new(None),
+            programs: None,
         }
+    }
+
+    /// Lets the translation look up the programs of the system.
+    pub(crate) fn with_programs(mut self, programs: Option<&'a dyn ProgramFinder>) -> Self {
+        self.programs = programs;
+        self
+    }
+
+    /// Whether the system has a program of that name.
+    fn has_program(&self, name: &str) -> bool {
+        self.programs
+            .is_some_and(|programs| programs.is_program(name))
     }
 
     /// Marks the text as a Nurt line that starts with a program of the
@@ -817,6 +861,26 @@ impl<'a> Session<'a> {
                 RunOptions::default()
             };
             let name = simple.words.first().and_then(|word| word.value.literal());
+            // The parameters of `run` shorten the text of its output, not the
+            // input of a later program, so only the filters at the end of the
+            // pipe are folded into it.
+            let ends_the_pipe = pipe.commands[index..].iter().all(|later| match later {
+                Command::Simple(later) => later
+                    .words
+                    .first()
+                    .and_then(|word| word.value.literal())
+                    .is_some_and(|word| matches!(word.as_str(), "head" | "tail" | "grep")),
+                Command::Compound { .. } => false,
+            });
+            let folded = match (result.as_mut(), name.as_deref()) {
+                (Some(previous), Some(word @ ("head" | "tail" | "grep"))) if ends_the_pipe => {
+                    super::runfilter::fold(self, simple, word, previous)
+                }
+                _ => false,
+            };
+            if folded {
+                continue;
+            }
             result = Some(match (result, name.as_deref()) {
                 (None, _) => {
                     self.followed.set(pipe.commands.len() > 1);
@@ -1039,10 +1103,24 @@ impl<'a> Session<'a> {
             .iter()
             .map(|word| word.value.literal().unwrap_or_default())
             .collect();
-        let translated = match self.table.command(&names) {
-            _ if name == "git" => engine::git(self, simple, words, input)?,
-            Some(entry) => {
-                engine::command(self, entry, simple, &words[entry.words.len()..], input)?
+        let attempt = match self.table.command(&names) {
+            _ if name == "git" => Some(engine::git(self, simple, words, input)),
+            Some(entry) if entry.interpreter.as_deref() == Some(PROGRAM_INTERPRETER) => {
+                Some(self.table_program(entry, simple, words, input, options))
+            }
+            Some(entry) => Some(engine::command(
+                self,
+                entry,
+                simple,
+                &words[entry.words.len()..],
+                input,
+            )),
+            None => None,
+        };
+        let translated = match attempt {
+            Some(Ok(variants)) => variants,
+            Some(Err(error)) => {
+                self.external_program(error, &name, simple, words, input, options)?
             }
             None if self.table.is_habit(&name) => {
                 return Err(self.error(
@@ -1063,6 +1141,57 @@ impl<'a> Session<'a> {
             None => self.run_program_with(simple, words, None, options)?,
         };
         self.apply_run_options(translated, options, simple.span)
+    }
+
+    /// A command of the table that cannot be translated with the flags it was
+    /// given runs as the program, as written and without a shell, when the
+    /// system has the program. The report marks the correction `B61` and the
+    /// assumption `fallback: run`; otherwise the error of the translation
+    /// stays.
+    fn external_program(
+        &self,
+        error: Error,
+        name: &str,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        let untranslated = error
+            .data()
+            .problem
+            .as_deref()
+            .is_some_and(|problem| FALLBACK_PROBLEMS.contains(&problem));
+        if input.is_some() || !untranslated || !self.has_program(name) {
+            return Err(error);
+        }
+        let variants = self.run_program_as(simple, words, None, options, true, FALLBACK_RULE)?;
+        self.assume(FALLBACK_RULE, "external_untranslated");
+        Ok(variants)
+    }
+
+    /// A program that the table knows and Nurt has no command for: it runs
+    /// as written, without a shell and without a working directory of its
+    /// own (it runs where the call runs). After a pipe it has no
+    /// translation, because the records of the previous stage are not its
+    /// input.
+    fn table_program(
+        &self,
+        entry: &CommandEntry,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        if input.is_some() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_stage",
+                simple.span,
+                &[("command", &entry.words.join(" "))],
+            ));
+        }
+        self.run_program_as(simple, words, None, options, true, &entry.rule)
     }
 
     fn env_prefix(
@@ -1920,6 +2049,23 @@ impl<'a> Session<'a> {
         cwd: Option<String>,
         options: &RunOptions,
     ) -> Result<Variants, Error> {
+        let bare = self.bare_programs.get();
+        let rule = if bare { PROGRAM_LINE_RULE } else { "B38" };
+        self.run_program_as(simple, words, cwd, options, bare, rule)
+    }
+
+    /// Builds the `run` of the words as written. `bare` allows a program
+    /// without a directory (it runs where the call runs); `rule` is the rule
+    /// that is reported for the translation.
+    fn run_program_as(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        cwd: Option<String>,
+        options: &RunOptions,
+        bare: bool,
+        rule: &str,
+    ) -> Result<Variants, Error> {
         self.reject_glob(words)?;
         let mut items = Vec::new();
         for word in words {
@@ -1942,18 +2088,13 @@ impl<'a> Session<'a> {
                     span: None,
                 },
             )),
-            None if self.bare_programs.get() => {}
+            None if bare => {}
             None => return Err(self.missing_directory(simple, command, words, options)),
         }
         let stage = Stage {
             name: "run".to_owned(),
             args,
             span: Some(simple.span),
-        };
-        let rule = if self.bare_programs.get() {
-            PROGRAM_LINE_RULE
-        } else {
-            "B38"
         };
         self.record(
             rule,
@@ -2350,42 +2491,16 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// The error of a construct that has no translation. The error names the
+    /// construct and the forms of Nurt that replace it; it never offers a
+    /// shell as the way to run the text unchanged.
     pub(crate) fn loop_error(&self, span: Span, keyword: &str) -> Error {
-        let mut error = self.error(
+        self.error(
             ErrorCode::Uncorrectable,
             "loop",
             span,
             &[("keyword", keyword)],
-        );
-        let text = self.source(span);
-        if let Some(directory) = self.directory() {
-            let command = Expr::List {
-                items: ["bash", "-c", text.as_str()]
-                    .iter()
-                    .map(|v| Expr::Text {
-                        v: (*v).to_owned(),
-                        span: None,
-                    })
-                    .collect(),
-                span: None,
-            };
-            let stage = Stage {
-                name: "run".to_owned(),
-                args: vec![
-                    positional(command),
-                    named(
-                        "cwd",
-                        Expr::Text {
-                            v: directory,
-                            span: None,
-                        },
-                    ),
-                ],
-                span: None,
-            };
-            error = error.with_fix(super::tree::print_stage(&stage));
-        }
-        error
+        )
     }
 
     fn alternative_branch(&self, steps: &[Step<'_>], index: usize) -> Error {

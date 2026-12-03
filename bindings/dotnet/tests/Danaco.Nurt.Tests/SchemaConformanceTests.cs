@@ -52,6 +52,7 @@ public sealed class SchemaConformanceTests
         var options = new RunOptions
         {
             Preview = true,
+            Approve = true,
             Base = "/home/user",
             Limit = 10,
             Fields = SelectedFields,
@@ -60,6 +61,7 @@ public sealed class SchemaConformanceTests
             Diff = DiffMode.Stat,
             DiffContext = 1,
             MaxChars = 100,
+            BudgetChars = 2000,
             SaveTo = "/home/user/result.json",
             Timeout = TimeSpan.FromSeconds(90),
             Session = "s1",

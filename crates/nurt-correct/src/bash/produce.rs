@@ -978,10 +978,37 @@ pub(crate) fn xargs(
 ) -> Result<Variants, Error> {
     let mut words = &simple.words[1..];
     let mut null = false;
+    let mut batching = Batching::default();
     while let Some(first) = words.first() {
-        match first.value.raw.as_str() {
+        let (option, inline) = split_count_flag(first.value.raw.as_str());
+        match option {
             "-0" | "--null" => null = true,
             "-r" | "--no-run-if-empty" => {}
+            "-P" | "--max-procs" | "-n" | "--max-args" => {
+                let (text, used) = match inline {
+                    Some(text) => (text, 1),
+                    None => (words.get(1).map_or("", |word| word.value.raw.as_str()), 2),
+                };
+                let count = text
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|count| *count > 0)
+                    .ok_or_else(|| {
+                        session.error(
+                            ErrorCode::Uncorrectable,
+                            "invalid_number",
+                            first.span,
+                            &[("value", text)],
+                        )
+                    })?;
+                if matches!(option, "-P" | "--max-procs") {
+                    batching.parallel = Some(count);
+                } else {
+                    batching.batch = Some(count);
+                }
+                words = &words[used.min(words.len())..];
+                continue;
+            }
             flag if flag.starts_with('-') => {
                 return Err(session.error(
                     ErrorCode::Uncorrectable,
@@ -1019,7 +1046,113 @@ pub(crate) fn xargs(
     } else {
         Delivery::SplitWords
     };
+    if batching.is_set()
+        && let Some(batched) = batched_run(session, simple, words, &previous, batching, delivery)?
+    {
+        return Ok(batched);
+    }
     apply_to_entries(session, simple, words, previous, delivery, simple.span)
+}
+
+/// `-n` and `-P` of `xargs`: the size of a batch and the number of batches
+/// that run at the same time.
+#[derive(Debug, Clone, Copy, Default)]
+struct Batching {
+    batch: Option<i64>,
+    parallel: Option<i64>,
+}
+
+impl Batching {
+    fn is_set(self) -> bool {
+        self.batch.is_some() || self.parallel.is_some()
+    }
+}
+
+/// Splits a flag of `xargs` that carries a count into its name and the value
+/// written with it (`-P4`, `--max-procs=4`).
+fn split_count_flag(flag: &str) -> (&str, Option<&str>) {
+    if let Some((name, value)) = flag.split_once('=')
+        && name.starts_with("--")
+    {
+        return (name, Some(value));
+    }
+    for short in ["-P", "-n"] {
+        if let Some(value) = flag.strip_prefix(short)
+            && !value.is_empty()
+        {
+            return (short, Some(value));
+        }
+    }
+    (flag, None)
+}
+
+/// `A | xargs -n N -P M CMD`: the entries of `A` are the arguments of the
+/// program in batches of `N`, with `M` batches at a time. A command that has
+/// a stage form (`rm`, `chmod`) takes the entries as its targets and needs
+/// no batches; for it the function gives no result.
+fn batched_run(
+    session: &Session<'_>,
+    simple: &Simple,
+    words: &[Located<Word>],
+    previous: &Variants,
+    batching: Batching,
+    delivery: Delivery,
+) -> Result<Option<Variants>, Error> {
+    let kind = previous.primary().kind.clone();
+    if kind != "path_entry" || words.is_empty() || has_stage_form(session, &kind, words) {
+        return Ok(None);
+    }
+    let mut run = session.run_program(simple, words, None)?;
+    let Some(stage) = run.primary_mut().stages.first_mut() else {
+        return Ok(None);
+    };
+    for (name, count) in [("batch", batching.batch), ("parallel", batching.parallel)] {
+        if let Some(v) = count {
+            stage.args.push(named(name, Expr::Int { v, span: None }));
+        }
+    }
+    let mut probable = false;
+    if delivery == Delivery::SplitWords {
+        session.assume("B33", "file_names_without_spaces");
+        probable = true;
+    }
+    if batching.batch.is_none() {
+        session.assume("B33", "xargs_one_process_per_entry");
+        probable = true;
+    }
+    let class = if probable {
+        CorrectionClass::Probable
+    } else {
+        CorrectionClass::Certain
+    };
+    let result = previous.clone().then(run);
+    session.record(
+        "B33",
+        class,
+        simple.span,
+        piece_text(result.primary()),
+        "habit",
+    );
+    Ok(Some(result))
+}
+
+/// Whether the command has a stage form that takes the entries of `kind` as
+/// its targets; `wc -l` or `head` as a stage would read the entry list
+/// itself.
+fn has_stage_form(session: &Session<'_>, kind: &str, words: &[Located<Word>]) -> bool {
+    let names: Vec<String> = words
+        .iter()
+        .map(|word| word.value.literal().unwrap_or_default())
+        .collect();
+    session.table.command(&names).is_some_and(|entry| {
+        entry.stages.iter().any(|stage| {
+            stage.input.iter().any(|input| input == kind)
+                && stage
+                    .template
+                    .first()
+                    .is_some_and(|first| session.table.value("stage_input", &first.name).is_some())
+        })
+    })
 }
 
 /// Applies a command to the entries produced by `previous`: a table entry
@@ -1050,22 +1183,9 @@ pub(crate) fn apply_to_entries(
             &[("slot", "command"), ("command", "xargs")],
         ));
     }
-    let names: Vec<String> = words
-        .iter()
-        .map(|word| word.value.literal().unwrap_or_default())
-        .collect();
     // Only a stage that takes the entries as its targets receives them as
     // operands; `wc -l` or `head` as a stage would read the entry list itself.
-    let staged = session.table.command(&names).filter(|entry| {
-        entry.stages.iter().any(|stage| {
-            stage.input.contains(&kind)
-                && stage
-                    .template
-                    .first()
-                    .is_some_and(|first| session.table.value("stage_input", &first.name).is_some())
-        })
-    });
-    if staged.is_some() {
+    if has_stage_form(session, &kind, words) {
         let stage = session.words(simple, words, Some(&kind), &RunOptions::default())?;
         let result = previous.then(stage);
         let split = delivery == Delivery::SplitWords;

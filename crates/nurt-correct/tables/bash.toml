@@ -44,6 +44,8 @@ one_run = "the program runs once with every path; find -exec with ; runs it once
 script_stops = "the script stops at the first error; bash continues after `;`"
 converted_in_place = "the file is converted in place; iconv writes the result to standard output"
 process_name = "the pattern is matched against the process name; grep matches the whole command line"
+xargs_one_process_per_entry = "xargs packs many arguments into one process; without `-n`, `run` starts one process per input record"
+external_untranslated = "fallback: run: external program, not translated; a flag or a form of the command has no equivalent in Nurt, so the program runs as written, without a shell"
 
 [messages.unsupported_syntax]
 message = "shell syntax has no translation: {reason}"
@@ -102,8 +104,8 @@ message = "relative path `{path}` without the call parameter `base`; write an ab
 help = "help corrections"
 
 [messages.loop]
-message = "`{keyword}` has no translation: subshells, `select`, arithmetic `for` loops, `eval` and here-documents other than `cat > file` are not translated; a script runs as `run [\"bash\", \"script.sh\"]`"
-help = "help run"
+message = "`{keyword}` has no translation: subshells, `select`, arithmetic `for` loops, `eval` and here-documents other than `cat > file` are not translated; write the loop or the condition in Nurt (`each`, `while`, `repeat`, `when`) and send the commands of it as programs"
+help = "help corrections"
 
 [messages.admin_value]
 message = "`{command}` needs its values written as text: Nurt has no variables in an administration command"
@@ -311,8 +313,21 @@ delete_range = "lines $1 $range |> remove"
 view_line = "lines $1 |> filter no != $lo"
 view_range = "lines $1 |> filter no < $lo or no > $hi"
 view_from = "lines $1 |> filter no < $lo"
+stage_substitute = "replace $pattern $with"
+stage_print_line = "filter no == $lo"
+stage_print_range = "filter no >= $lo and no <= $hi"
+stage_print_from = "filter no >= $lo"
+stage_print_last = "last 1"
+stage_print_match = "filter text ~ $regex"
+stage_delete_line = "filter no != $lo"
+stage_delete_range = "filter no < $lo or no > $hi"
+stage_delete_from = "filter no < $lo"
+stage_delete_match = "filter text !~ $regex"
 delete_last = "lines $1 |> last 1 |> remove"
 delete_match = "lines $1 |> filter text ~ $regex |> remove"
+
+[values.cut]
+source = "lines $1"
 
 [values.awk]
 source = "lines $1"
@@ -561,6 +576,7 @@ option = [
   { flags = ["-mtime"], value = "word", stages = "|> filter $mtime" },
   { flags = ["-mmin"], value = "word", stages = "|> filter $mmin" },
   { flags = ["-size"], value = "word", stages = "|> filter $size" },
+  { flags = ["-empty"], stages = "|> filter size == 0" },
   { flags = ["-delete"], stages = "|> remove" },
   { flags = ["-print"] },
   { flags = ["-print0"] },
@@ -1985,6 +2001,707 @@ min = 2
 max = 2
 template = "sql $1 $2:text"
 output = "effect"
+
+# Network and logs: B63. Programs that a command of Nurt replaces for the flags given.
+
+[[entry]]
+name = "dig"
+rule = "B63"
+class = "C"
+help = "network.resolve"
+min = 1
+max = 1
+template = "network.resolve $1:text"
+output = "other"
+
+[[entry]]
+name = "nslookup"
+rule = "B63"
+class = "C"
+help = "network.resolve"
+min = 1
+max = 1
+template = "network.resolve $1:text"
+output = "other"
+
+[[entry]]
+name = "ping"
+rule = "B63"
+class = "C"
+help = "network.ping"
+min = 1
+max = 1
+template = "network.ping $1:text"
+output = "other"
+option = [{ flags = ["-c", "--count"], value = "int", args = "count: $value:int" }]
+
+[[entry]]
+name = "journalctl"
+rule = "B63"
+class = "C"
+help = "logs"
+max = 0
+template = "logs"
+output = "other"
+option = [
+  { flags = ["-u", "--unit"], value = "text", args = "unit: $value:text" },
+  { flags = ["-n", "--lines"], value = "int", args = "limit: $value:int" },
+  { flags = ["--no-pager"] },
+]
+
+# Compression programs: B63.
+
+[[entry]]
+name = "zstd"
+rule = "B63"
+class = "C"
+help = "compress"
+min = 1
+template = "compress $all algorithm: zstd"
+output = "effect"
+option = [
+  { flags = ["-k", "--keep"] },
+  { flags = ["--rm"], args = "keep: false" },
+  { flags = ["-d", "--decompress"] },
+  { flags = ["-v", "--verbose"] },
+  { flags = ["-q", "--quiet"] },
+]
+form = [{ when = { options = ["d"] }, template = "decompress $all" }]
+
+[[entry]]
+name = "xz"
+rule = "B63"
+class = "C"
+help = "compress"
+min = 1
+template = "compress $all algorithm: xz"
+output = "effect"
+option = [
+  { flags = ["-k", "--keep"], args = "keep: true", default = true, absent = "keep: false" },
+  { flags = ["-d", "--decompress"] },
+  { flags = ["-v", "--verbose"] },
+]
+form = [{ when = { options = ["d"] }, template = "decompress $all" }]
+
+[[entry]]
+name = "bzip2"
+rule = "B63"
+class = "C"
+help = "compress"
+min = 1
+template = "compress $all algorithm: bzip2"
+output = "effect"
+option = [
+  { flags = ["-k", "--keep"], args = "keep: true", default = true, absent = "keep: false" },
+  { flags = ["-d", "--decompress"] },
+  { flags = ["-v", "--verbose"] },
+]
+form = [{ when = { options = ["d"] }, template = "decompress $all" }]
+
+# Programs without a command of Nurt: B62. A program runs as written, without a shell and
+# without a working directory of its own; every flag is passed to the program.
+
+[[entry]]
+name = "tee"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "cut"
+rule = "B63"
+class = "P"
+help = "split"
+interpreter = "cut"
+output = "other"
+option = [
+  { flags = ["-d", "--delimiter"], value = "text" },
+  { flags = ["-f", "--fields"], value = "text" },
+  { flags = ["-s", "--only-delimited"] },
+]
+
+[[entry]]
+name = "tr"
+rule = "B63"
+class = "C"
+help = "replace"
+interpreter = "tr"
+output = "line"
+option = [
+  { flags = ["-d", "--delete"] },
+  { flags = ["-s", "--squeeze-repeats"] },
+  { flags = ["-c", "-C", "--complement"], id = "c" },
+]
+
+[[entry]]
+name = "seq"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "ssh"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "scp"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "rsync"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "jq"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "yq"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "watch"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "yes"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "nl"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "column"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "paste"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "join"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "comm"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "split"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "fold"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "rev"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "shuf"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "tac"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "base64"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "xxd"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "od"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "hexdump"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "bc"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "expr"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "realpath"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "readlink"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "mktemp"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "install"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "truncate"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "sync"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "flock"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "envsubst"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "getent"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "id"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "groups"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "who"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "w"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "last"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "free"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "vmstat"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "lscpu"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "lsblk"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "findmnt"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "dmesg"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "nc"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "traceroute"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "7z"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "rg"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "fd"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "fzf"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "make"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "cmake"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "npm"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "npx"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "pnpm"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "yarn"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "node"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "python"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "python3"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "pip"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "pip3"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "cargo"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "go"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "dotnet"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "java"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "mvn"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "gradle"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "docker"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "kubectl"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "gh"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "host"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
 
 # Commands of the catalog that change the world or run programs.
 [effects]
