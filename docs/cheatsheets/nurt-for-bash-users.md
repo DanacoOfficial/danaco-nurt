@@ -22,6 +22,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | corrected automatically: recursion is implicit and a missing path is skipped |
+| B01 | `rm -f /home/user/app/{a,b}.tmp` | `remove "/home/user/app/a.tmp" "/home/user/app/b.tmp"` | corrected automatically: a brace expansion is expanded as the shell does; `for i in {1..10}` is `each 1..10 as i { … }` |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | corrected automatically: the glob is expanded as bash would, without recursion |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | corrected automatically |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | corrected automatically |
@@ -112,7 +113,11 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
-| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: there are no variables in text; write the directory |
+| B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: the variable BUILD is not defined; assign it before (`BUILD=/home/user/app/build`) or write the directory |
+| B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | corrected automatically: `NAME=value` on its own line is a `let` with the lower-case name; `$DIR` is then `@dir`, in text `"{@dir}/src"` |
+| B25 | `i=$((i + 1))` | `let i = evaluate @i + 1` | corrected automatically when `i` was assigned before; `${v#p}`, `${v%p}`, `${v/a/b}`, `${v:0:5}`, `${#v}`, `${v^^}` and `${v:-x}` become functions, see the guide bash-migration |
+| B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | corrected automatically: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` and, in a script, `$#` are `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` and `len(@args)` |
+| B31 | `export CI=1` | `session env: {"CI": "1"}` | corrected automatically: without a program after it, `export` sets the variable for the later runs of the session; `unset NAME` gives `null`; before a program the variable stays in the run (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

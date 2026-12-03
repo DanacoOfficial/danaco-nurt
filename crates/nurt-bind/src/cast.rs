@@ -169,6 +169,9 @@ impl Binder<'_> {
             },
             _ => {}
         }
+        if let Some(error) = inserted_text_problem(expr, ty, place) {
+            return Err(Cast::Failed(error));
+        }
         if place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
         }
@@ -703,6 +706,62 @@ fn constant(expr: &Expr) -> Option<BoundExpr> {
 
 /// Whether the expression computes a value from a named result, a loop
 /// variable or a parameter: its type is checked when the value is known.
+/// Error for a text with inserted values (`"{@x}"`, the call of `format`)
+/// in a place that reads the text as code: the statements of `sql`, the line
+/// of a shell of `run`, and a regular expression. Inserted into one of them a
+/// value would be read as syntax; each place has a form that passes the value
+/// as data.
+fn inserted_text_problem(expr: &Expr, ty: &ParamType, place: Place<'_>) -> Option<BindError> {
+    let Expr::Call {
+        function,
+        args,
+        span,
+    } = expr
+    else {
+        return None;
+    };
+    if function != "format" {
+        return None;
+    }
+    let (what, fix) = if place.command == "sql" && place.param == "query" {
+        (
+            "the statements of `sql`",
+            "pass the value as a placeholder: `sql \"/home/user/app/data.db\" \"select * from t where id = ?\" params: [@id]`",
+        )
+    } else if place.command == "run" && place.param == "command" && matches!(ty, ParamType::List(_))
+    {
+        (
+            "the line of a shell of `run`",
+            "write the arguments as a list: `run [\"program\", @argument]`",
+        )
+    } else if ty
+        .alternatives()
+        .iter()
+        .any(|alternative| matches!(alternative, ParamType::Scalar(ScalarType::Regex)))
+        && !args.iter().skip(1).all(is_regex_escaped)
+    {
+        (
+            "a regular expression",
+            "escape the value: `format(\"^{}$\", regex_escape(@name))`",
+        )
+    } else {
+        return None;
+    };
+    Some(
+        BindError::new(
+            ErrorCode::Type,
+            format!("a text with inserted values is not accepted in {what}: a value could be read as code"),
+        )
+        .at(*span)
+        .fix(fix),
+    )
+}
+
+/// Whether an argument of `format` is a call of `regex_escape`.
+fn is_regex_escaped(arg: &Expr) -> bool {
+    matches!(arg, Expr::Call { function, .. } if function == "regex_escape")
+}
+
 fn is_computed_from_names(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(_) => false,
