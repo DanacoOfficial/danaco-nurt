@@ -84,7 +84,9 @@ impl Account {
     /// the one-line result `OK jobs \u{b7} job <id> \u{b7} exit_code 0`.
     fn state(&self, id: &str) -> String {
         let text = self.text(&format!("jobs \"{id}\""));
-        let row = text.lines().find(|line| line.starts_with(&format!("{id} ")));
+        let row = text
+            .lines()
+            .find(|line| line.starts_with(&format!("{id} ")));
         match row {
             Some(row) => row.split_whitespace().nth(1).unwrap_or_default().to_owned(),
             None if text.starts_with(&format!("OK jobs \u{b7} job {id} \u{b7} exit_code 0")) => {
@@ -133,7 +135,9 @@ impl Account {
         let mut pids = Vec::new();
         for path in self.state_files() {
             let in_jobs = path.parent().and_then(Path::file_name) == Some("jobs".as_ref());
-            let is_job = path.extension().is_some_and(|extension| extension == "json")
+            let is_job = path
+                .extension()
+                .is_some_and(|extension| extension == "json")
                 && path
                     .file_stem()
                     .is_some_and(|stem| stem.to_string_lossy().starts_with('j'));
@@ -146,7 +150,10 @@ impl Account {
             let Ok(file) = serde_json::from_str::<serde_json::Value>(&text) else {
                 continue;
             };
-            if let Some(pid) = file.get("supervisor_pid").and_then(serde_json::Value::as_u64) {
+            if let Some(pid) = file
+                .get("supervisor_pid")
+                .and_then(serde_json::Value::as_u64)
+            {
                 let pid = pid.to_string();
                 if !pids.contains(&pid) {
                     pids.push(pid);
