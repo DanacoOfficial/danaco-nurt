@@ -100,6 +100,17 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Sockets
+
+`/dev/tcp/HOST/PORT` and `/dev/udp/HOST/PORT` are written with `net.tcp` and `net.udp`, which send, read and end in one call:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/P; echo X >&3; head -1 <&3` | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `cat < /dev/tcp/H/P` | `net.tcp "H" P` |
+| `echo X > /dev/udp/H/P` | `net.udp "H" P send: "X\n" receive: none` |
+| `nc -l P` (one connection) | `net.tcp port: P listen: true \|> select data` |
+
 ## Bytes between programs and redirections
 
 A pipe between programs that Nurt does not run as commands, and the redirections of their output, are written with `run` and need no shell:
@@ -125,6 +136,7 @@ A pipe between programs that Nurt does not run as commands, and the redirections
 | `coproc C { A; }`, `echo x >&${C[1]}; read y <&${C[0]}` | `run ["A"] coproc: "C" send: "x" receive: 1`; `close: true` ends it |
 
 The files of a redirection are changes of the run: `undo` restores their previous content.
+
 ### Assignments, text and arithmetic
 
 `NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.

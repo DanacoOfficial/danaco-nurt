@@ -1,6 +1,6 @@
 ---
 group: network
-summary: HTTP requests, downloads, name resolution, ping and network interfaces.
+summary: HTTP requests, downloads, name resolution, ping, network interfaces and sockets.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -18,8 +18,9 @@ summary: HTTP requests, downloads, name resolution, ping and network interfaces.
 ## Scope
 
 The group sends HTTP requests, downloads files, resolves DNS names, measures
-round-trip times and lists the network interfaces of the host. All commands
-are part of Danaco Nurt; none of them starts a program.
+round-trip times, lists the network interfaces of the host and exchanges bytes
+over TCP and UDP sockets. All commands are part of Danaco Nurt; none of them
+starts a program.
 
 | Task | Command | Group |
 |---|---|---|
@@ -29,7 +30,7 @@ are part of Danaco Nurt; none of them starts a program.
 | Check which hosts a program contacts | `nurt_check` | all groups |
 
 The check of a program (`nurt_check`) lists the network targets of
-`http.request` and `http.download` before the program runs, so an embedding
+`http.request`, `http.download`, `net.tcp` and `net.udp` before the program runs, so an embedding
 application can apply its own rules.
 
 ## Commands
@@ -41,6 +42,8 @@ application can apply its own rules.
 | `network.ping` | source | none to `ping_result` | read | [network.ping](../commands/network.ping.md) |
 | `network.resolve` | source | none to `dns_record` | read | [network.resolve](../commands/network.resolve.md) |
 | `network.interfaces` | source | none to `network_interface` | read | [network.interfaces](../commands/network.interfaces.md) |
+| `net.tcp` | change | none to `map` | external, irreversible | [net.tcp](../commands/net.tcp.md) |
+| `net.udp` | change | none to `map` | external, irreversible | [net.udp](../commands/net.udp.md) |
 
 ## Records
 
@@ -51,6 +54,7 @@ application can apply its own rules.
 | `dns_record` | `name`, `type`, `value`, `ttl` |
 | `network_interface` | `name`, `addresses`, `up` |
 | `effect` | `status`, `kind` |
+| `map` of `net.tcp` and `net.udp` | `protocol`, `peer`, `local`, `sent`, `received`, `data`, `utf8`, `truncated`, `timed_out`, `elapsed` |
 
 Round-trip times of `ping_result` (`rtt_min`, `rtt_avg`, `rtt_max`,
 `rtt_stddev`) are in milliseconds. `loss` is a percentage.
@@ -95,6 +99,7 @@ that it replaced.
 | `network.ping` | ICMP echo through the system | ICMP echo through the system | ICMP echo through the system API |
 | `network.resolve` | resolver of the system, or the host in `server` | same | same |
 | `network.interfaces` | interfaces of the system | interfaces of the system | adapters of the system |
+| `net.tcp`, `net.udp` | identical behavior | identical behavior | identical behavior |
 
 The commands report these errors:
 

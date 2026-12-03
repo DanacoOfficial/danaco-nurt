@@ -40,6 +40,16 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Group-Object` and `Measure-Object` become `group by:` and `summarize`. `X | Get-Member` becomes `X |> describe`.
 
+## Sockets
+
+`System.Net.Sockets.TcpClient` and `UdpClient` are written with `net.tcp` and `net.udp`:
+
+| PowerShell | Nurt |
+|---|---|
+| `$c = [Net.Sockets.TcpClient]::new("H", P)` with a write and a read of its stream | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `Test-NetConnection H -Port P` | `net.tcp "H" P receive: none \|> select peer` |
+| `[Net.Sockets.UdpClient]::new().Send($bytes, $n, "H", P)` | `net.udp "H" P send: "X" receive: none` |
+
 ## Programs, output and redirections
 
 External programs connected with `|`, their error stream and their output files need no shell:

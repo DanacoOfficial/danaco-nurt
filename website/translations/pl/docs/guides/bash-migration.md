@@ -100,6 +100,17 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Gniazda {#sockets}
+
+`/dev/tcp/HOST/PORT` i `/dev/udp/HOST/PORT` zapisuje się za pomocą `net.tcp` i `net.udp`, które wysyłają, odczytują i kończą w jednym wywołaniu:
+
+| Bash | Nurt |
+|---|---|
+| `exec 3<>/dev/tcp/H/P; echo X >&3; head -1 <&3` | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `cat < /dev/tcp/H/P` | `net.tcp "H" P` |
+| `echo X > /dev/udp/H/P` | `net.udp "H" P send: "X\n" receive: none` |
+| `nc -l P` (jedno połączenie) | `net.tcp port: P listen: true \|> select data` |
+
 ## Bajty między programami i przekierowania {#bytes-between-programs-and-redirections}
 
 Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przekierowania ich wyjścia zapisuje się za pomocą `run` i nie wymagają one powłoki:
@@ -125,6 +136,7 @@ Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przeki
 | `coproc C { A; }`, `echo x >&${C[1]}; read y <&${C[0]}` | `run ["A"] coproc: "C" send: "x" receive: 1`; `close: true` kończy program |
 
 Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
+
 ### Przypisania, tekst i arytmetyka {#assignments-text-and-arithmetic}
 
 `NAME=value` w osobnym wierszu staje się `let name = evaluate "value"`; nazwą jest zmienna zapisana małymi literami. Wartość złożona z samych cyfr jest liczbą (`i=0` staje się `let i = evaluate 0`), każda inna wartość jest tekstem. Inna zmienna wewnątrz wartości lub słowa jest miejscem na swoją wartość, zapisanym jako `"{@name}"`: `DIR="$BASE/app"` staje się `let dir = evaluate "{@base}/app"`. Wartość jest jednym kawałkiem tekstu, więc nie ma dzielenia na słowa ani rozwijania wzorców, tak jak w słowie powłoki z cudzysłowami. Zmienna, której nie definiuje żadne wcześniejsze `let` ani przypisanie, zachowuje swój błąd. `FOO=1 program` w jednym wierszu jest parametrem `env:` polecenia `run`.
