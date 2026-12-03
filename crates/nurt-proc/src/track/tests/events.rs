@@ -87,6 +87,32 @@ fn changes_below_ignored_names_are_counted() {
         .find(|note| note.code == Notable::Ignored)
         .expect("ignored changes are noted");
     assert!(ignored.count.unwrap_or_default() >= 1);
+    assert!(
+        ignored
+            .detail
+            .as_deref()
+            .is_some_and(|detail| detail.contains("undo")),
+        "the note must say that the changes are not undone: {ignored:?}"
+    );
+}
+
+#[test]
+fn an_ignored_directory_created_by_the_run_is_recorded_whole() {
+    let h = Harness::new();
+    h.write("a.txt", "alpha");
+    let mut tx = RecordingTx::new();
+    let outcome = h.run(&h.spec(TrackMode::Events), &mut tx, |h| {
+        h.write(".git/HEAD", "ref: main");
+        h.write(".git/refs/heads/main", "0123");
+    });
+    assert_eq!(outcome.tracking, Tracking::Events);
+    let actions = h.actions(&outcome);
+    for path in [".git", ".git/HEAD", ".git/refs/heads/main"] {
+        assert!(
+            actions.contains(&(path.to_owned(), ChangeAction::Create)),
+            "{path} is not recorded as created: {actions:?}"
+        );
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

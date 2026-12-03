@@ -31,7 +31,7 @@ when @arg1 == "start" {
     evaluate "stop"
 }
 # untranslated: E_UNCORRECTABLE: deploy() { rsync -a /srv/app/ /srv/www/; }
-#   problem: the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)
+#   problem: the working directory of the program is not given; give `cwd: "<absolute path>"` to `run` or use one of the fixes (working_directory)
 #   fix: run ["rsync", "-a", "/srv/app/", "/srv/www/"] cwd: "/srv"
 # translated: B39, L21
 write "/srv/app/motd" "Maintenance at 22:00.\n" mode: overwrite

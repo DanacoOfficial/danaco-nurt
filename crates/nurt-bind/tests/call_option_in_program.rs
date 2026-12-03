@@ -65,6 +65,44 @@ fn an_option_of_the_call_in_a_program_is_named_and_removed() {
 }
 
 #[test]
+fn approve_in_a_program_names_the_call_forms_and_gives_no_program() {
+    for written in [
+        "list \"/home/user\" approve: true",
+        "write \"/home/user/a.txt\" \"x\" approve: true",
+    ] {
+        let error = corrected(written).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::UnknownParam, "{written}");
+        for form in [
+            "option of the call",
+            "MCP tool",
+            "--approve",
+            "NURT_APPROVE=1",
+        ] {
+            assert!(error.message.contains(form), "{form}: {}", error.message);
+        }
+        assert_eq!(
+            error.details.get("call_option"),
+            Some(&serde_json::Value::from("approve"))
+        );
+        assert!(error.fix.is_empty(), "{error:?}");
+    }
+}
+
+#[test]
+fn the_other_options_of_the_call_are_named_too() {
+    for option in ["fields", "budget_chars", "session"] {
+        let written = format!("list \"/home/user\" {option}: 1");
+        let error = corrected(&written).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::UnknownParam, "{written}");
+        assert_eq!(
+            error.details.get("call_option"),
+            Some(&serde_json::Value::from(option)),
+            "{written}"
+        );
+    }
+}
+
+#[test]
 fn a_parameter_that_the_command_has_is_not_an_option_of_the_call() {
     let outcome = corrected("find \"/home/user\" |> sort size order: desc |> first 5");
     assert!(outcome.is_ok(), "{:?}", outcome.err());
