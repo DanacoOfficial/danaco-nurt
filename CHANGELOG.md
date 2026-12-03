@@ -109,6 +109,10 @@ their own version numbers, described in the specification.
   from the user at a terminal and returns it, the Nurt form of `read -p`,
   `select` and `Read-Host`. A call without a terminal for the user ends with
   `E_INTERACTIVE` and a `fix` that makes the answer a parameter of the script.
+- A call of a function of the program may stand in an argument of a stage
+  (`evaluate fact(5) + 1`, `write "/srv/out.txt" label(3)`): it runs once,
+  before the stage, and its value is the argument. A function that changes the
+  world is still called as a statement.
 
 ### Changed
 
