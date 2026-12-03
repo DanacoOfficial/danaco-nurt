@@ -16,7 +16,7 @@
 //! file with conflict markers, its conflicting hunks with the content of each
 //! side. [`plan`] computes the resolution of one path: the new content of its
 //! working tree file and, when no hunk is left, the index in which the conflict
-//! stages are replaced by one entry ([`crate::stage::plan_resolved`]).
+//! stages are replaced by one entry (`crate::stage::plan_resolved`).
 //! [`ResolvePlan::apply`] writes the file and the index through one mutation
 //! transaction.
 //!
