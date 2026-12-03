@@ -82,6 +82,22 @@ Identyfikator, liczba oraz słowa `all` i `full` są pozycyjne; samo słowo `all
 lub `full` oznacza parametr o tym samym znaczeniu. Formy długie pozostają
 ważne i dają ten sam wynik.
 
+Rozmiar części bez podanej liczby. Część rekordów lub tekstu ma rozmiar pierwszej
+odpowiedzi: strona wywołania (`limit`, domyślnie 50) albo `output.first_chars`
+znaków. Część wierszy, czyli tego, co pomija długie `run`, to `limit` podany w
+wywołaniu albo, w jego braku, `output.first_chars` podzielone przez 100 wierszy
+(domyślnie 1000; gdy klucz ma wartość `0`, przyjmowana jest wartość domyślna
+klucza), nigdy mniej wierszy, niż pokazała pierwsza odpowiedź, tak aby wyjście
+programu o tysiącach wierszy było odczytywane w kilku wywołaniach, a nie po
+kilka wierszy naraz. `next` jest potrzebne tylko wtedy, gdy raport zawiera
+`continuation` z `remaining` różnym od `0`; odpowiedź bez `continuation` jest
+kompletna, a wywołanie z `max_chars` lub `save_to` otrzymuje tekst w całości.
+
+Wynik, w którego wywołaniu nie podano `limit`, jest podawany w całości, gdy ma
+do jednej strony i połowy następnej (75 rekordów lub zmian przy stronie
+domyślnej): cięcie dodałoby kontynuację i jedno wywołanie więcej dla kilku
+pozostałych rekordów. Wywołanie z `limit` otrzymuje dokładnie tyle rekordów.
+
 Część ma ten sam typ rekordu co pierwsza odpowiedź polecenia odczytu oraz typ
 rekordu `line` dla wyjścia `run`, więc potok może ją kontynuować:
 `next |> filter severity == "error"`. Wywołanie z dalszymi etapami odczytuje

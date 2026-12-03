@@ -16,7 +16,7 @@
 
 mod common;
 
-use common::{CORE_DESCRIPTION, Client, MockBackend};
+use common::{CORE_DESCRIPTION, Client, LONG_TEXT_CHARS, MockBackend};
 use nurt_mcp::McpOptions;
 use nurt_tooldef::{RenderOptions, ToolFormat};
 use serde_json::{Value, json};
@@ -137,6 +137,30 @@ async fn successful_call_returns_text_and_report() {
         .await;
     let rendered: Value = serde_json::from_str(text(&response)).unwrap();
     assert_eq!(rendered, response["result"]["structuredContent"]);
+}
+
+#[tokio::test]
+async fn a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation() {
+    let mut client = Client::start(MockBackend::new());
+    client.initialize().await;
+    let (response, _) = client
+        .tool(1, "nurt", json!({"program": "long", "max_chars": 50_000}))
+        .await;
+    let content = response["result"]["content"].as_array().unwrap();
+    assert_eq!(content.len(), 1, "{response}");
+    assert_eq!(text(&response).chars().count(), LONG_TEXT_CHARS);
+    assert!(!text(&response).contains("next"));
+    assert_eq!(response["result"]["isError"], false);
+    assert!(response["result"]["structuredContent"]["continuation"].is_null());
+
+    let (response, _) = client
+        .tool(
+            2,
+            "nurt",
+            json!({"program": "max-chars", "max_chars": 50_000}),
+        )
+        .await;
+    assert_eq!(text(&response), "50000");
 }
 
 #[tokio::test]
