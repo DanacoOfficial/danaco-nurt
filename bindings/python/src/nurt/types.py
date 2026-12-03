@@ -434,6 +434,7 @@ NotableCode = Literal[
     "interactive_program",
     "opaque_script",
     "low_space",
+    "native_fallback",
 ]
 
 
