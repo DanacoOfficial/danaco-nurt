@@ -11,6 +11,7 @@
 
 //! State captured before a run and its comparison after the run.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -25,7 +26,9 @@ use super::POST_SCAN_MIN;
 use super::diff;
 use super::journal::Recorder;
 use super::preimage::Preimage;
-use super::scan::{Bound, Racy, ScanLimits, Scope, Snapshot, Stop, has_name, refresh, scan};
+use super::scan::{
+    Bound, Racy, ScanLimits, Scope, Snapshot, Stop, expand_created, has_name, refresh, scan,
+};
 use super::sessions;
 use super::watch_events::EventWatch;
 use crate::iface::{PreparedScan, TrackOutcome};
@@ -56,6 +59,8 @@ pub(super) struct State {
     pub(super) watch: Vec<PathBuf>,
     /// Names excluded from detection.
     pub(super) ignore: Vec<String>,
+    /// Entries with an ignored name that existed before the run.
+    pub(super) ignored_tops: BTreeSet<PathBuf>,
     /// Names excluded from keeping previous content.
     pub(super) exclude: Vec<String>,
     /// Previous content of watched files was kept within the limits.
@@ -95,6 +100,7 @@ impl State {
             roots: Vec::new(),
             watch,
             ignore: Vec::new(),
+            ignored_tops: BTreeSet::new(),
             exclude: Vec::new(),
             preimage_enabled: false,
             scan_hash: false,
@@ -245,6 +251,12 @@ impl State {
         if ignored > 0 {
             notes.push(NotableEntry {
                 count: Some(ignored),
+                detail: Some(
+                    "changes below names of `run.track_ignore` that existed before the run, \
+                     such as `.git`, are not recorded in the journal and `undo` does not \
+                     revert them"
+                        .to_owned(),
+                ),
                 ..NotableEntry::new(Notable::Ignored)
             });
         }
@@ -292,7 +304,7 @@ impl PreparedScan for Prepared {
         let (after, tracking, ignored, denied, foreign) = match watch.and_then(EventWatch::finish) {
             Some(touched) => {
                 let mut after = state.snapshot.clone();
-                let ignored = refresh(fs, scope, &mut after, &touched);
+                let ignored = refresh(fs, scope, &mut after, &touched, &state.ignored_tops);
                 (
                     after,
                     Tracking::Events,
@@ -302,7 +314,10 @@ impl PreparedScan for Prepared {
                 )
             }
             None => {
-                let scanned = scan(fs, scope);
+                let mut scanned = scan(fs, scope);
+                for top in scanned.ignored_tops.difference(&state.ignored_tops) {
+                    expand_created(fs, scope, top, &mut scanned.entries);
+                }
                 let denied = state.denied.max(scanned.denied);
                 (scanned.entries, Tracking::Scan, 0, denied, scanned.foreign)
             }

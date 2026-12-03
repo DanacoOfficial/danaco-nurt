@@ -2242,6 +2242,22 @@ pub trait JournalStore: Send + Sync {
         Err(unsupported("session reports"))
     }
 
+    /// Net changes of the files of one entry, whatever its session, with the
+    /// content before the entry and the content now when `with_content` is
+    /// true. `undo` and `redo` use it to show the difference of the content
+    /// that they restored.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`: a store that
+    /// keeps no content cannot summarize it.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when the entry or a file cannot be read.
+    fn entry_changes(&self, op: OpId, with_content: bool) -> Result<SessionChanges> {
+        let _ = (op, with_content);
+        Err(unsupported("entry reports"))
+    }
+
     /// Reasons that the programs of the operations of a session state, oldest
     /// operation first: the `label` and `description` of `run` and the message
     /// of `git.commit`. Only operations with a number greater than `after` are

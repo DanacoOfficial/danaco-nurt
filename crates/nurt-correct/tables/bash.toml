@@ -74,11 +74,11 @@ message = "only a program run with `run` can run in the background"
 help = "help run"
 
 [messages.working_directory]
-message = "the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes"
+message = "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes"
 help = "help run"
 
 [messages.repository_directory]
-message = "the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it"
+message = "the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command"
 help = "help git.status"
 
 [messages.host_variable]
@@ -160,6 +160,10 @@ help = "help corrections"
 [messages.no_translation]
 message = "`{command}` with these flags has no translation"
 help = "help corrections"
+
+[messages.xargs_form]
+message = "`xargs` {reason} has no translation; name the entries and pass them to the program: `let files = find …` and then `run [\"CMD\", ...@files.path]`, or for one run per entry `each (find …) as f { run [\"CMD\", @f.path] }`"
+help = "help run"
 
 [messages.unsupported_stage]
 message = "`{command}` after `|` has no translation for the records of the previous command"
