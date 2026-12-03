@@ -77,7 +77,7 @@ pub(crate) fn redirected(
         }
     }
     if let Some(doc) = here_doc {
-        return here_document(session, simple, doc);
+        return here_document(session, simple, doc, input, options);
     }
     if is_content(simple) {
         return content(session, simple);
@@ -584,16 +584,25 @@ fn printf(
     Ok(out)
 }
 
-fn here_document(session: &Session<'_>, simple: &Simple, doc: HereDoc) -> Result<Variants, Error> {
+fn here_document(
+    session: &Session<'_>,
+    simple: &Simple,
+    doc: HereDoc,
+    input: Option<&str>,
+    options: &RunOptions,
+) -> Result<Variants, Error> {
     let is_cat = simple.words.len() == 1 && simple.words[0].value.raw == "cat";
+    let body = here_text(session, doc)?;
     if !is_cat {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "loop",
-            simple.span,
-            &[("keyword", "<<")],
-        ));
+        return here_input(session, simple, body, input, options);
     }
+    write_text(session, "B39", simple, body)
+}
+
+/// The text of a here-document: a document that expands variables or
+/// commands has no translation, and the escaped backslashes of an unquoted
+/// document are one backslash.
+fn here_text(session: &Session<'_>, doc: HereDoc) -> Result<String, Error> {
     if !doc.quoted && doc.body.contains(['$', '`']) {
         return Err(session.error(
             ErrorCode::Uncorrectable,
@@ -602,12 +611,46 @@ fn here_document(session: &Session<'_>, simple: &Simple, doc: HereDoc) -> Result
             &[],
         ));
     }
-    let body = if doc.quoted {
+    Ok(if doc.quoted {
         doc.body
     } else {
         doc.body.replace("\\\\", "\\")
+    })
+}
+
+/// `PROGRAM <<EOF`: the text of the document is the parameter `stdin` of the
+/// `run` of the program.
+fn here_input(
+    session: &Session<'_>,
+    simple: &Simple,
+    body: String,
+    input: Option<&str>,
+    options: &RunOptions,
+) -> Result<Variants, Error> {
+    let stage = session.words(simple, &simple.words, input, options)?;
+    let program = stage
+        .primary()
+        .stages
+        .first()
+        .is_some_and(|first| first.name == "run");
+    if !program {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "loop",
+            simple.span,
+            &[("keyword", "<<")],
+        ));
+    }
+    let text = Expr::Text {
+        v: body,
+        span: None,
     };
-    write_text(session, "B39", simple, body)
+    Ok(stage.map(|mut piece| {
+        if let Some(first) = piece.stages.first_mut() {
+            append_args(first, vec![named("stdin", text.clone())]);
+        }
+        piece
+    }))
 }
 
 /// `test EXPR` and `[ EXPR ]`: an assertion on the entry.
