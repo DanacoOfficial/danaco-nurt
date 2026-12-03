@@ -22,6 +22,14 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `git.review` finds an AWS secret access key (`aws_secret_access_key`,
+  `AWS_SECRET_ACCESS_KEY`, `SecretAccessKey`; 40 characters) and an AWS
+  session token, in the forms of `~/.aws/credentials`, `.env`, JSON and YAML.
+- `http.request` and `http.download` need an approval to connect to a local
+  address (loopback, private, link-local, unique local), judged by the address
+  the client connects to, after name resolution and on every redirect; the new
+  key `net.allow_hosts` lists hosts and networks that are connected to without
+  one.
 - `if_match` of `write`, `replace`, `insert`, `edit`, `patch`, `set`,
   `code.edit` and the notebook commands accepts the etag exactly as `info`,
   `lines`, `read` and the reports give it (`<size>-<modified>-<volume>-<id
