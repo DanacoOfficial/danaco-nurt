@@ -170,6 +170,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `for x in PATTERN; do … done` becomes `each (find … ) as x { … }`: the variable is a record and `$x` becomes `@x.path`. `for x in $(CMD)` is `each (CMD) as x` when `CMD` reads records. `for x in a b c` is `each ["a", "b", "c"] as x`. `for x in "$@"` is `each @args as x` with the script parameter `args`. `while [ … ]; do … done` becomes `while … { … }`, and `until [ … ]; do …; sleep N; done` becomes `repeat until: … every: Ns { … }` (the body runs once before the first test, which the translation reports as an assumption). `break` and `continue` stay as they are.
 
+A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
+
 Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
 ## Functions and script parameters

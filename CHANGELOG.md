@@ -264,6 +264,12 @@ their own version numbers, described in the specification.
   of PowerShell: `$PID`, `$env:NAME` in an expression, `$env:COMPUTERNAME`,
   `[Environment]::MachineName`, `::ProcessId`, `::GetEnvironmentVariable` and
   `[Environment]::SetEnvironmentVariable` with the process scope.
+- `each` visits the integers of a range with both bounds (`each 1..10 as n`);
+  a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
+  `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
+  does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
+  1000 words; `for i in {1..10}` is `each 1..10 as i`.
 
 ## [0.1.5] - 2026-11-30
 
