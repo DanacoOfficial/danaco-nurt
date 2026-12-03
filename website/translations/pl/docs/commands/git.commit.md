@@ -69,6 +69,21 @@ Podpis SSH jest tworzony w procesie, bez uruchamiania `ssh-keygen`;
 `gpg.ssh.program` nie jest uruchamiany. `sign: false` pozostawia rewizję
 niepodpisaną, niezależnie od `commit.gpgSign`.
 
+Pierwszy wiersz wyniku wskazuje rewizję przez jej identyfikator i temat oraz
+zlicza pliki i wiersze, które rewizja zapisuje. Podgląd (`preview: true`)
+odpowiada tymi samymi licznikami dla rewizji w postaci zaplanowanej i bez
+identyfikatora, ponieważ rewizja jeszcze nie istnieje:
+
+```text
+OK git.commit · 6457e9f "second" · main · 2 files · lines +2 −2 · undo 7
+DECISION git.commit · "second" · main · 2 files · lines +2 −2 · next: preview: false
+```
+
+Pliki, które repozytorium przechowuje wewnątrz `.git` (indeks,
+`COMMIT_EDITMSG`, odwołanie do gałęzi), są zmianami, które dziennik zapisuje, aby
+cofnąć rewizję; wynik wymienia je w `changes` i nie zalicza ich do plików
+rewizji.
+
 Rewizja, której drzewo jest równe drzewu jej pierwszego rodzica (puste drzewo
 dla pierwszej rewizji gałęzi), jest odrzucana, chyba że `allow_empty` ma
 wartość true albo rewizja kończy scalanie. `exclude` pomija pasujące ścieżki:

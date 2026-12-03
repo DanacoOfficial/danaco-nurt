@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Documents Installation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Instalacja {#installation}
 
@@ -24,7 +24,7 @@ Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymie
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc i musl, każde dla x86_64 i aarch64 | ciągła integracja |
 | Windows | x86_64, aarch64 | MSVC, x86_64 i aarch64 | ciągła integracja |
-| macOS | x86_64, aarch64 | brak; zbuduj ze źródeł | ciągła integracja na środowiskach macOS; dla wydania 0.1.2 nie opublikowano archiwum, zobacz „Known issues” wydania 0.1.2 w `CHANGELOG.md` |
+| macOS | x86_64, aarch64 | brak; zbuduj ze źródeł | ciągła integracja na środowiskach macOS; dla wydania 0.1.5 nie opublikowano archiwum, zobacz „Known issues” wydania 0.1.5 w `CHANGELOG.md` |
 
 | Cel archiwum | System |
 |---|---|
@@ -89,10 +89,10 @@ Każda zmiana jest zapisywana w dzienniku `setup-journal.jsonl` w folderze insta
 Tryb cichy instaluje bez okna:
 
 ```text
-nurt-0.1.2-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.2-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.2-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.2-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Przełącznik | Skutek |

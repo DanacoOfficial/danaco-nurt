@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Raport skutków i koperta żądania {#effect-report-and-request-envelope}
@@ -60,7 +60,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `result_file` | ścieżka | plik zawierający pełny wynik (UTF-8), gdy wynik został zapisany do pliku (`save_to` lub `output.results_dir`) |
 | `corrections` | lista | poprawki zastosowane do tekstu programu: `id`, `rule` (`L`, `T`, `V`, `B` lub `P` i dwie cyfry), `class` (`C`, `S`, `F`, `P`), `at` (`line`, `column`, `length`), `from`, `to`, `kind`, `alternatives` |
 | `targets` | obiekt | `count` (wymagane), `files`, `directories`, `bytes`, `listed` (liczba wpisów `changes` na tej stronie) |
-| `summary` | obiekt | `files_created`, `files_modified`, `files_deleted`, `files_renamed`, `directories_created`, `directories_deleted`, `replacements`, `lines_added`, `lines_removed`, `bytes_before`, `bytes_after`, `bytes_freed` |
+| `summary` | obiekt | `files_created`, `files_modified`, `files_deleted`, `files_renamed`, `directories_created`, `directories_deleted`, `replacements`, `lines_added`, `lines_removed`, `bytes_before`, `bytes_after`, `bytes_freed`, `lsp_edits`, `syntax_edits` (edycje, które wprowadził każdy silnik `code.rename`; pierwszy wiersz wyniku podaje `engine lsp`, `engine syntax` albo `engine lsp N + syntax M`) |
 | `changes` | lista | zmienione cele na tej stronie, sekcja 5 |
 | `diff` | lista | fragmenty różnic w formacie unified: `path`, `raw_path`, `old_start`, `old_len`, `new_start`, `new_len`, `lines` (prefiks `+`, `-` lub spacja albo wiersz znacznika `\ No newline at end of file`), `header` |
 | `bulk` | obiekt | podsumowanie operacji zbiorczej: `by_directory` i `by_extension` (od największych, z `count` i `bytes`; katalog, który nie jest poprawnym Unicode, ma także `raw_directory`), `sample_head`, `sample_tail` (oraz `raw_sample_head`, `raw_sample_tail`, gdy próbkowany cel nie jest poprawnym Unicode) |

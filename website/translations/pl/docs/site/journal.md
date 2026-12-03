@@ -10,7 +10,7 @@ order: 7
 <!-- Responsibility:   Documents Journal and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Dziennik i cofanie {#journal-and-undo}
 
@@ -58,6 +58,8 @@ Wartości domyślne zachowują ostatnie 30 operacji oraz operacje z ostatnich 30
 
 Limity kroków i wieku dotyczą operacji sesji, która się zakończyła. Sesja się zakończyła, gdy przez `journal.session_idle` (domyślnie 4 godziny) nie wykonała żadnej operacji; do tego czasu wszystkie jej operacje pozostają możliwe do cofnięcia, niezależnie od liczby i wieku. Budżet rozmiaru i potrzeba wolnego miejsca dotyczą każdej operacji: gdy wolumin potrzebuje miejsca, dziennik zwalnia zawartość jak dotąd, nigdy nie odrzuca operacji i zgłasza ją jako `irreversible`.
 
+Przebieg wygaszania, który działa przy uruchomieniu programu, odczytuje każdy wpis dziennika, także wpisy innych kont współdzielących wolumin, więc nie jest powtarzany przez 60 sekund po poprzednim przebiegu. Jest powtarzany wcześniej, gdy maszynę uruchomiono ponownie, gdy konto wykonało operację albo gdy zmieniły się ustawienia retencji. `journal.limits`, `journal.pin`, `journal.purge` i usługa miejsca nie czekają na ten odstęp. Operacja może więc przeżyć swój limit wieku nawet o 60 sekund, a wpisy dodawane przez inne konta mogą w tym czasie przekraczać budżet rozmiaru.
+
 ## Sesja i zadanie {#a-session-and-a-task}
 
 `session.changes` wypisuje w jednym wywołaniu to, co zmieniła bieżąca sesja, `session.mark` nazywa początek zadania, a `undo session: true` lub `undo since: "name"` odwraca całą sesję lub zadanie jako jedną operację, którą `redo` może przywrócić. `undo` z `preview: true` wypisuje najpierw, które pliki wrócą do jakiego stanu, których operacji nie można przywrócić i dlaczego oraz które pliki zmieniły się po sesji.
@@ -91,6 +93,10 @@ Zawartość zachowana w pliku w miejscach od 2 do 4 jest wskazana przez wpis dzi
 Dopiero gdy żadne miejsce nie przyjmuje zawartości, operacja jest wykonywana bez żadnej kopii. Cel zachowuje znacznik `irreversible`, a raport zawiera pełny alarm w `detail` znacznika: że operacji nie można cofnąć, dlaczego, oraz każde miejsce, które wypróbowano, wraz z przyczyną, na przykład `no space left`. Zawartość zachowana w wyniku, w pliku obok wyniku lub w pamięci znajduje się poza jakimkolwiek wpisem dziennika: alarm mówi, gdzie jest, a `undo` jej nie przywraca.
 
 Znacznik, który wynika z decyzji (wyłączony dziennik, wolumin sieciowy, operacja większa niż limit wpisu, plik specjalny), nie jest awarią dziennika. Żadne inne miejsce nie jest wypróbowywane, a alarm to stwierdza.
+
+Brak miejsca dla dziennika nigdy nie odrzuca operacji, niezależnie od tego, na którym kroku zmiany wystąpi: przy kopiowaniu poprzedniej zawartości, przy przeniesieniu poprzedniego pliku lub zastąpionego celu do wpisu dziennika oraz przy zatwierdzaniu wpisu. Zawartość jest zachowywana w pierwszym miejscu z powyższej listy, które ją przyjmie; w przeciwnym razie cel otrzymuje znacznik `irreversible` wraz z alarmem, a operacja jest wykonywana.
+
+Zmiana, która zastępuje zawartość istniejącego pliku, zapisuje nową zawartość do pliku tymczasowego obok niego i go podmienia, co wymaga na woluminie celu miejsca na całą nową zawartość. Gdy na tym woluminie brakuje miejsca, a nowa zawartość nie powiększa pliku (obcięcie, krótszy tekst, nadpisanie co najwyżej tego samego rozmiaru, kopia pliku, który nie jest większy), Nurt zapisuje zawartość w samym pliku jako ostatni krok, po zachowaniu poprzedniej zawartości w pierwszym miejscu listy, które ją przyjmie, dzięki czemu zmiana nie wymaga żadnego miejsca. Zmiana, która powiększa plik ponad miejsce jego własnego woluminu, kończy się błędem `E_NO_SPACE` przed jakąkolwiek zmianą: brakuje miejsca w samym celu, co nie jest brakiem miejsca dla dziennika. Zapis, który przesyła zawartość przez plik pośredni (duże wejście `write`, `compress`, `extract`), nadal wymaga miejsca obok celu.
 
 ## Niedostępne woluminy {#unreachable-volumes}
 
