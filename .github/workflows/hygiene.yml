@@ -40,7 +40,9 @@ jobs:
   content:
     name: Repository content
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The three passes of repo-hygiene.sh read every tracked file; on a hosted
+    # runner they take more than 10 minutes for the tree of 0.1.5.
+    timeout-minutes: 45
     steps:
       - name: Defer the build to the merge queue
         if: env.FULL_BUILD != 'true'
