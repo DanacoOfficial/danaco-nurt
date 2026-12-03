@@ -1,0 +1,25 @@
+{"command": "/app/process_data.sh", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "apt-get install -y curl ffmpeg", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "apt-get update", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "aws s3api create-bucket --bucket 'sample-bucket", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "aws s3api put-bucket-acl --bucket 'sample-bucket' --acl public-read", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "chmod +x /app/process_data.sh", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "chmod a+rx /bin/yt-dlp", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "df -h /root", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "ffmpeg -sseof -10 -i output.mp4 -c copy result.mp4", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "ls", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "ls -l /app/process_data.sh", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "ls -lh", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "man -P cat rencrypt", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "pip install pandas==2.0.0 pyarrow==14.0.0", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "python -c \"import pandas as pd; print(f''Current pandas version: {pd.__version__}'')", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "python -c \"import pandas as pd; print(f''Updated pandas version: {pd.__version__}'')", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "python -c \"import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py',", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "python get-pip.py", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "rencrypt data/sample1.txt -o encrypted_data/sample1.txt -p rev", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "rencrypt data/sample2.txt -o encrypted_data/sample2.txt -p rev", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "sed -i 's/np.array(probs, copy=False)/np.asarray(probs)/g' /usr/local/lib/python3.13/site-packages/fasttext/FastText.py", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "tar -tf archive.tar | grep solution.txt", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "tar -xf archive.tar -O archive/data/solution.txt > /app/solution.txt", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
+{"command": "yt-dlp -f 'bv*[ext=mp4][vcodec!*=av01]+ba[ext=m4a]/b[ext=mp4]' -o 'output.mp4", "shell": "bash", "os": "linux", "source": "terminal-bench", "count": 1}
