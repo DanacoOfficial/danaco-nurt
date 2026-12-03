@@ -105,6 +105,18 @@ pub(crate) fn text(value: &str) -> String {
     }
 }
 
+/// Spells the text literal of an expression. In the quoted form the
+/// characters `{@` are written `{{@`, because `{@` starts a place for a value
+/// there; the raw form holds no places.
+pub(crate) fn text_value(value: &str) -> String {
+    let spelled = text(value);
+    if spelled.starts_with('"') {
+        spelled.replace("{@", "{{@")
+    } else {
+        spelled
+    }
+}
+
 fn raw_text(value: &str) -> String {
     let mut hashes = String::new();
     while value.contains(&format!("\"{hashes}")) {
@@ -306,6 +318,18 @@ mod tests {
                 ("one \"1\"\ntwo\t", "r#\"one \"1\"\ntwo\t\"#"),
             ],
             text,
+        );
+    }
+
+    #[test]
+    fn text_value_doubles_the_open_brace_of_a_place_in_the_quoted_form() {
+        check(
+            &[
+                ("a{@b", r#""a{{@b""#),
+                ("a{b}", r#""a{b}""#),
+                (r#"{@"x""#, r##"r#"{@"x""#"##),
+            ],
+            text_value,
         );
     }
 
