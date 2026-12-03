@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "ssh/push-set-upstream"
 description = "Push over SSH with set_upstream creates the remote branch and records it as the upstream of the local branch."
 corpus = "empty"

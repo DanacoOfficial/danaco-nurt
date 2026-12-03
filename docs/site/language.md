@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -26,6 +26,40 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` stores the result under a name and `@name` uses it. There are no variables in text and no substitution of `$` in values.
+
+A line that starts with the name of a program of the system (a file in `PATH`, on Windows with the extensions of `PATHEXT`) and not with the name of a command runs the program without a shell: `make test -j4` is `run ["make", "test", "-j4"]`. The words follow the quoting of the shell and are never split, expanded or matched against file names, and the arguments of `run` follow them (`make test cwd: "/srv/app" timeout: 10m`). A command of Nurt has precedence over a program of the same name; the prefix `^` runs the program instead: `^sort -u` is `run ["sort", "-u"]`. The precedence is in the [grammar](../../spec/grammar.md). The report shows the correction `B60` and the program that ran, so the line costs one call, the same as a command.
+
+A `let` that holds one record with one value (`let i = evaluate 0`) is that value inside an expression: `@i + 1`, `(@i) < 3`, `@i == 0` and `-@i` use the number, while `@i |> …`, `each @i as r` and `@i.0.value` use the records. A `let` that holds several records is a list and is not a number: `@files < 3` is `E_TYPE`. A name defined by `let` inside a block is gone after the block, except a name that was already defined outside it: that `let` replaces the outer name, so a counter works in a loop.
+
+```nurt example
+let i = evaluate 0
+while @i < 3 {
+    let i = evaluate @i + 1
+}
+@i
+```
+
+## Variables and counters
+
+`let name = expression` stores a value: `let i = 0`, `let limit = 10mb`, `let names = ["a", "b"]`, `let next = @i + 1`. The right side is an expression when it starts with a literal, `-`, `not`, `(`, `[`, `{`, or with a reference that an operator follows; every other right side is a pipeline (`let n = @files |> count`). The stored value is the result of `evaluate expression`, and the program is printed in that long form.
+
+`name += expression` and the forms `-=`, `*=` and `/=` change a name that is already bound: `i += 1` is `let i = @i + 1`. The operator and the equals sign are written together. A name that is bound before a block and bound again inside it keeps the new value after the block, so a counter, a sum or a flag works in `while`, `each` and `repeat`; a name bound for the first time inside a block is gone after it.
+
+```nurt example
+let total = 0b
+each (find "/home/user/app" glob: "**/*.log") as f {
+    total += f.size
+}
+@total
+```
+
+```nurt example
+let i = 0
+while @i < 3 {
+    i += 1
+}
+@i
+```
 
 ## Values
 
@@ -55,7 +89,91 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 
 ## Expressions
 
-`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators are `== != < <= > >= ~ !~ in and or not + - * /`. `~` matches a regular expression. Functions include `ago(duration)`.
+`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators, from the loosest binding, are `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` and the unary `-`. `~` matches a regular expression. `%` is the remainder with the sign of the left operand and `**` is the power, which associates to the right (`2 ** 3 ** 2` is `2 ** 9`) and applies to a negated operand as written (`-2 ** 2` is `(-2) ** 2`). Neither operator has a node of its own in the syntax tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`, and the printer writes the call.
+
+### Numeric functions
+
+| Function | Result |
+|---|---|
+| `mod(a, b)` | the remainder of `a / b`; an `int` for integers; division by zero is `E_INVALID_VALUE` |
+| `pow(a, b)` | the power; an `int` for integers and a non-negative exponent, otherwise a `number`; a result that does not fit is `E_INVALID_VALUE` with the problem `overflow` |
+| `quotient(a, b)` | the integer part of `a / b`, truncated towards zero |
+| `bit_and(a, b)`, `bit_or(a, b)`, `bit_xor(a, b)`, `bit_not(a)` | bit operations on integers |
+| `shift_left(a, n)`, `shift_right(a, n)` | a shift by `n` places, from 0 to 63; a left shift that loses a bit is an overflow |
+| `choose(condition, then, otherwise)` | `then` for `true`, `otherwise` for `false` and `null`; both values are evaluated before the call |
+| `to_int(value)`, `to_int(text, base)` | an integer from a text of digits, from a number (truncated towards zero) or from a `bool`; the base is from 2 to 36 |
+| `to_number(value)` | a number from a text or an integer |
+
+A `null` argument gives `null`, except in `choose`.
+
+```nurt example
+let n = 17
+let remainder = @n % 5
+let power = 2 ** 10
+let kind = evaluate choose(@n % 2 == 0, "even", "odd")
+let flags = evaluate bit_and(255, 6)
+```
+
+### Text functions
+
+Positions count characters. A function that maps one text to one text keeps the type of its argument, so a `path` stays a `path`. A `null` argument gives `null`, except in `default` and `require`. A `let` that holds one record with one value is that value in an argument.
+
+| Function | Result |
+|---|---|
+| `substring(text, start)`, `substring(text, start, length)` | a slice; a negative `start` counts from the end, a negative `length` stops that many characters before the end (`${v:0:5}` is `substring(@v, 0, 5)`) |
+| `strip_prefix(text, pattern)`, `strip_suffix(text, pattern)` | the text without the shortest prefix or suffix that the pattern matches; a third argument `true` removes the longest. The pattern is a text, `glob("*/")` or a regular expression, and must match the whole removed part (`${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`) |
+| `glob(text)` | a glob pattern, for `strip_prefix` and `strip_suffix` |
+| `replace_text(text, from, to)`, `replace_first(text, from, to)` | every occurrence, or the first one, replaced (`${v//a/b}`, `${v/a/b}`) |
+| `split(text)`, `split(text, separator)`, `split(text, separator, limit)` | a list of texts; without a separator the text is cut at white space, an empty separator gives the characters, a regular expression is a separator too |
+| `join(list)`, `join(list, separator)` | the items written as text, joined |
+| `pad_left(text, width)`, `pad_left(text, width, fill)`, `pad_right(…)` | the text widened to `width` characters with a fill of one character; a number is written as text first |
+| `repeat_text(text, count)` | the text repeated, up to 1 MiB |
+| `index_of(text, needle)`, `index_of(list, item)` | the position of the first occurrence, or `-1` |
+| `len(text)` | the number of characters (`${#v}`) |
+| `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | the case of the whole text or of the first letter (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
+| `default(value, fallback)` | the fallback for `null`, an empty text and an empty list (`${v:-x}`) |
+| `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
+| `regex_replace(text, pattern, replacement)` | every match of the regular expression replaced; `$1` and `${name}` in the replacement are groups of the match; a pattern given as a text has no flags |
+| `regex_escape(text)` | the text with the characters of the pattern syntax written as themselves, for a value inside a regular expression |
+| `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `format(template, argument…)` | the template with its placeholders filled |
+
+A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
+
+### Facts of the running program
+
+| Function | Result |
+|---|---|
+| `pid()` | the identifier of the process of the engine (`$$`, `$PID`) |
+| `parent_pid()` | the identifier of its parent (`$PPID`); known on Linux only, `E_UNSUPPORTED` elsewhere, where the command `processes` gives it |
+| `hostname()` | the name of the host (`$HOSTNAME`, `$env:COMPUTERNAME`) |
+| `elapsed()` | the `duration` since the program started; a call in an argument is evaluated for every record |
+| `env(name)` | the value of the environment variable of the engine process, or `null`; `default(env("X"), "y")` is `${X:-y}`. A variable that `session env:` sets reaches the programs of `run` and is not read by `env` |
+| `random(0..32767)` | `$RANDOM` of bash |
+
+The functions end with `E_UNSUPPORTED` in an evaluation that has no running program, as in a check of a text outside the engine.
+
+### Values in text
+
+A quoted text may hold places for values: `"{@dir}/file"` and `"{@f.name}.bak"`. A place is `{@name}` or `{@name.field}`; the text is the call `format("{}/file", @dir)`, which the printer writes. The value is inserted as one piece of text. It is never split into words, never read as a pattern and never expanded, so a value with spaces, `*` or `$` stays what it is.
+
+- Only `{@` opens a place. A `{` that is not followed by `@` is the character itself, and `{{@` is the characters `{@`. A place that is not a reference and `}` (`"{@}"`, `"{@A}"`, `"{@a"`) is `E_SYNTAX`.
+- A raw text (`r#"…"#`) holds no places.
+- The value must be one value: a list with one record with one field is that field, any other list is `E_TYPE`. `null` is empty text.
+- The places are rejected where the text is read as code, because a value could change the code: the statements of `sql` (use `params: [@id]`), the one text of a line of a shell in `run` (use `run ["program", @argument]`) and a regular expression (write `format("^{}$", regex_escape(@name))`; `regex_escape(text)` writes every character of the pattern syntax as itself).
+
+```nurt example
+let dir = "/home/user/app"
+let log = evaluate "{@dir}/build.log"
+find "{@dir}/src" glob: "*.rs" |> count
+```
+
+```nurt example
+let name = "report.final.txt"
+let stem = evaluate strip_suffix(@name, glob(".*"), true)
+let parts = evaluate split("a,b,c", ",")
+let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
+```
 
 ## Conditions
 
@@ -73,7 +191,7 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 
 ## Loops
 
-`each <records> as name { … }` runs the block once per record, in order; `name` is the record and `name.path` a field. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` runs the block and then tests the condition; `while <bool> limit: <duration or number> { … }` tests before each run. Without `limit` a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes): `repeat` then ends with `E_LIMIT`, `while` ends normally and the report says that the limit ended it. With `limit` the loop ignores the configured defaults: a number of iterations is then not bounded by time, and a duration is not bounded by the number of iterations. `preview` plans one iteration of a `repeat` or a `while`, because the number of iterations is known only by running; an `each` plans every iteration. `and` and `or` evaluate both operands, so a pipeline in the right operand also runs when the left one decides. `break` and `continue` work inside a loop, usually after `when`. `each` accepts `parallel: N`; every loop accepts `atomic: false`, which keeps the iterations completed before a failure and names the failed one.
+`each <records> as name { … }` runs the block once per record, in order; `name` is the record and `name.path` a field. A list of values visits the values, and a range with both bounds visits its integers: `each 1..10 as n { … }` runs ten times and `n` is an integer (`for n in {1..10}`). A range of more than 100 000 items, and a range without one of its bounds, is `E_INVALID_VALUE`. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` runs the block and then tests the condition; `while <bool> limit: <duration or number> { … }` tests before each run. Without `limit` a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes): `repeat` then ends with `E_LIMIT`, `while` ends normally and the report says that the limit ended it. With `limit` the loop ignores the configured defaults: a number of iterations is then not bounded by time, and a duration is not bounded by the number of iterations. `preview` plans one iteration of a `repeat` or a `while`, because the number of iterations is known only by running; an `each` plans every iteration. `and` and `or` evaluate both operands, so a pipeline in the right operand also runs when the left one decides. `break` and `continue` work inside a loop, usually after `when`. `each` accepts `parallel: N`; every loop accepts `atomic: false`, which keeps the iterations completed before a failure and names the failed one.
 
 ```nurt example
 each (find "/srv/app" glob: "**/*.log") as f {
@@ -153,7 +271,11 @@ A parameter of type `bool` written without a value is `true`: `remove "/tmp/x" p
 
 Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of the program and never its meaning. Corrections that touch a target of a change are reported with ranked candidates instead of being applied. The habits of bash and PowerShell and the form of each in Nurt are listed on the cheat sheets for [bash](../cheatsheets/nurt-for-bash-users.md) and [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+A habit of another shell with a flag that has no equivalent in Nurt is not an error when the system has the program: the program runs as written, without a shell, and the report marks the correction `B61` and the assumption `fallback: run` (external program, not translated). The error stays for a program that is not installed.
+
 A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
+
+A number written without a unit where a `size` or a `duration` belongs is `E_TYPE` with the replacement program in `fix`: `sleep 5` gives `sleep 5s` (seconds) and `size: 3000` gives `size: 3kb` (bytes). A value that is the whole line (`5`, `"text"`, `10mb`, `true`) is not a command; the `fix` is `evaluate` before it.
 
 ## Errors
 

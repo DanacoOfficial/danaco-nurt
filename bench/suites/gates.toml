@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           bench/suites/gates.toml
+# Responsibility:   Gates of the Node engine measurement: Q-W16-1, C12, C17 and C18 of spec/node.md.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-bench-gates/1"
+
+# A gate limits one value. The kind `ratio` divides the median time of a
+# subject by the median time of the reference; `median_ms` is the median time;
+# `binary_growth_bytes` is binary_bytes minus baseline_binary_bytes of the
+# facts file.
+
+[[gate]]
+id = "Q-W16-1-tsc-version"
+description = "`tsc --version` takes at most 10 times the time of Node.js 26.14.0; otherwise the V8 backend becomes a work item of release 0.1.7."
+kind = "ratio"
+suite = "js-compute"
+scenario = "tsc-version"
+max = 10.0
+
+[[gate]]
+id = "Q-W16-1-npm-run-build"
+description = "`npm run build` of the model project takes at most 10 times the time of Node.js 26.14.0 with npm 11.21.3."
+kind = "ratio"
+suite = "js-compute"
+scenario = "npm-run-build"
+max = 10.0
+
+[[gate]]
+id = "C12-tsc-version"
+description = "Criterion C12: a tool program runs in at most 5 times the time of Node.js (`tsc --version`)."
+kind = "ratio"
+suite = "js-compute"
+scenario = "tsc-version"
+max = 5.0
+
+[[gate]]
+id = "C17"
+description = "Criterion C17: the median time of `node -e 1` over 50 runs is at most 15 ms."
+kind = "median_ms"
+suite = "js-startup"
+scenario = "eval-1"
+max = 15.0
+
+[[gate]]
+id = "C18"
+description = "Criterion C18: the executable grows by at most 12000000 bytes relative to release 0.1.5."
+kind = "binary_growth_bytes"
+max = 12000000.0
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

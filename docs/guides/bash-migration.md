@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # bash-migration
@@ -36,7 +36,37 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 
 `mv A B` becomes `move "A" to: "B"`, `cp -r A B` becomes `copy "A" to: "B"`, `mkdir -p D` becomes `create "D" type: directory`, `touch F` becomes `create "F" type: file on_exists: touch`, `cat F` becomes `read "F"`, and `ls D` becomes `list "D"`. Recursion and the creation of missing parents are the default, so `-r` and `-p` need no counterpart.
 
-A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart is an error that lists the parameters of the command.
+A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart does not end the call when the system has the program: the program runs as written, without a shell, as `run ["grep", "--null-data", "a", "/srv/app/a.txt"]`, and the report names the correction `B61` and the assumption `fallback: run: external program, not translated`. The same holds for a form with a missing or an extra operand (`du -h`, `date +%F`) and for a `find` predicate without a counterpart (`find . -type f -perm 600`). The call is an error that lists the parameters of the command only when the program is not in `PATH`, when the command is a stage after `|` (the program cannot take the records of the previous stage), or when a word is an unquoted pattern.
+
+## Programs of the system
+
+A program that Nurt has no command for needs neither `run` nor a list. A line that starts with the name of a program found in `PATH` (on Windows with the extensions of `PATHEXT`) runs that program without a shell, in the same call: `make test -j4` is `run ["make", "test", "-j4"]`, `cargo build --release` is `run ["cargo", "build", "--release"]`, and `node build.js cwd: "/srv/app"` is `run ["node", "build.js"] cwd: "/srv/app"`. The words keep the quoting of the shell and are never split, expanded or matched against file names; an unquoted pattern is an error, and the quoted word is passed as written. The correction is `B60`.
+
+The order of precedence is the prefix `^`, a command of Nurt, a habit that the table translates, a program in `PATH`. `find /a -name x` is therefore translated to the command `find`, and `^find /a -name x` is `run ["find", "/a", "-name", "x"]`. A program that is not in `PATH` is not run: the line gets the usual correction of a name.
+
+The table knows the following programs and runs them as written (`B62`), so that they need neither `PATH` nor a working directory in a script that `nurt migrate` translates: `tee`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `watch`, `yes`, `nl`, `column`, `paste`, `join`, `comm`, `split`, `fold`, `rev`, `shuf`, `tac`, `base64`, `xxd`, `od`, `hexdump`, `bc`, `expr`, `realpath`, `readlink`, `mktemp`, `install`, `truncate`, `sync`, `flock`, `envsubst`, `getent`, `id`, `groups`, `who`, `w`, `last`, `free`, `vmstat`, `lscpu`, `lsblk`, `findmnt`, `dmesg`, `nc`, `traceroute`, `7z`, `rg`, `fd`, `fzf`, `host`, `make`, `cmake`, `npm`, `npx`, `pnpm`, `yarn`, `node`, `python`, `python3`, `pip`, `pip3`, `cargo`, `go`, `dotnet`, `java`, `mvn`, `gradle`, `docker`, `kubectl` and `gh`. Every flag is passed to the program. A program of this list after a pipe has no translation, because the records of the previous stage are not its input. `git` commands that have no command of Nurt run as `run ["git", …]` in the repository.
+
+`head`, `tail` and `grep` after a program shorten its output with the parameters of `run` (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `docker ps | head -n 5` is `head: 5` and `docker ps | grep -i web` is `filter: /web/i`. The forms are `-n N`, `-N`, no count (10), `-i` and `-E`; a pattern must be a plain regular expression (the same in the basic and the extended notation unless `-E` is given), and a parameter that the program already has is not repeated. Only the filters at the end of the pipe are folded, because the parameters shorten the text of the output and not the input of a later program: `a | grep x | b` is not translated this way. Every other form (`tail -f`, `tail -n +5`, `grep -v`, a file operand, a redirection of the stage) is an error.
+
+`sed` after a command that gives lines (`cat F | sed …`) is a stage over the lines (`B16`, `B17`): `s/a/b/g` is `replace /a/ "b"` (without `g` the pattern is anchored to the first match of each line), `-n '5p'` is `filter no == 5`, `-n '2,4p'` is `filter no >= 2 and no <= 4`, `-n '$p'` is `last 1`, `-n '/re/p'` is `filter text ~ /re/`, `5d`, `2,4d` and `3,$d` are the filters of the other lines, and `/re/d` is `filter text !~ /re/`. A script with several commands, `-i`, a file operand and `$d` have no stage form. `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`; `-empty` without `-type f` has no translation, because the size of a directory says nothing about its entries, and runs as the program when the system has it (`B61`).
+
+For some programs Nurt has a command, and the table translates their usual flags (`B63`):
+
+| Bash | Nurt |
+|---|---|
+| `ping -c N HOST` | `network.ping "HOST" count: N` |
+| `dig HOST`, `nslookup HOST` | `network.resolve "HOST"` |
+| `journalctl -u UNIT -n N` | `logs unit: "UNIT" limit: N` |
+| `cut -d, -f1,3 F` | `lines "F"`, then `split "," names: ["f1", "f2", "f3"]` and `select cells.f1 cells.f3`; after a stage that gives lines (`cat F \| cut …`) without `lines` |
+| `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` gives `decompress`; `xz` and `bzip2` remove the source unless `-k` is given |
+
+`tr` after a command that gives lines (`cat F | tr …`) is a stage (`B63`): `tr -d SET` is `replace /[SET]/ ""`, `tr -s C` for one character is `replace /C+/ "C"`, and `tr A B` for single characters, or two lists of the same length that share no character, is one `replace` per pair. A range in the first list is a character class of the pattern (`a-c_` is `[a-c_]`, `[:digit:]` is `[0-9]`); a range in the second list (`tr a-z A-Z`), `-c`, a set with a newline and `tr` at the head of a pipeline have no translation.
+
+`date` without a format is `evaluate now()`. A format (`date +%F`), `df -h PATH`, `du -h` without a directory and `du -h DIR` without `-s` have no Nurt form, because the language has no function that formats an instant, `disks` does not take a path, and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
+
+`cut` translates a delimiter of one character (a tab without `-d`) and a list of numbers, commas and closed ranges (`-f1`, `-f1,3`, `-f2-4`). The forms with characters or bytes (`-c`, `-b`), an open range (`-f2-`), `-s` and a longer delimiter have no translation and run as the program when the system has it. A form with more operands or another flag than the translation has (`dig +short A HOST`, `ping -W 2 HOST`) runs as the program when the system has it (`B61`).
+
+`A | xargs CMD` becomes a run over the records of `A`. `-n N` is `batch: N` and `-P M` is `parallel: M` of `run`: `find "/srv/app" glob: "**/*.go" |> run ["gofmt", "-w"] cwd: "/srv/app" batch: 20 parallel: 2` is `find /srv/app -name '*.go' | xargs -n 20 -P 2 gofmt -w` (the directory of the program is its `cwd`). Without `-n`, `run` starts one process per record, which the report states as an assumption (`xargs_one_process_per_entry`).
 
 ## Privilege elevation
 
@@ -63,11 +93,43 @@ The jobs of the shell have the same words in the session, and in a script they b
 
 `echo "x" > F` becomes `write "F" "x\n" mode: overwrite` and `>>` becomes `mode: append`. A here-document written to a file becomes `write` with a raw text.
 
-`$NAME` becomes `@NAME` when the program has a matching `let`. Inside a text the substitution is not translated: write `@name.path` as an argument instead.
+`$NAME` becomes `@NAME` when the program has a matching `let`.
 
 ```nurt
 let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
+```
+
+### Assignments, text and arithmetic
+
+`NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
+
+`export NAME=value` and `unset NAME` with no program after them are `session env: {"NAME": "value"}` and `session env: {"NAME": null}`: the session keeps the variable, and every later `run` of the session gets it. Before a program the variable stays in that run (`env:`), as with `FOO=1 program`. `export NAME` without a value has no translation. Persistent variables of the account or of the machine are not changed by `session`; on Windows they are written with `write "registry:/HKCU/Environment/NAME"`.
+
+`$(( … ))` is an expression: `+ - * % **`, the comparisons, `&& || !`, `<< >> & | ^ ~` and `a ? b : c` are translated, and the integer division `/` is `quotient(a, b)` because `/` of Nurt gives a number. `i=$((i + 1))` is `let i = evaluate @i + 1`. Octal and hexadecimal literals, assignments inside the expression and `$1` are not translated.
+
+The parameter expansions are translated to the functions of the expression language:
+
+| Bash | Nurt |
+|---|---|
+| `${v#p}`, `${v##p}` | `strip_prefix(@v, "p")`, `strip_prefix(@v, glob("p"), true)` |
+| `${v%p}`, `${v%%p}` | `strip_suffix(@v, "p")`, `strip_suffix(@v, glob("p"), true)` |
+| `${v/a/b}`, `${v//a/b}` | `replace_first(@v, "a", "b")`, `replace_text(@v, "a", "b")` |
+| `${v:0:5}`, `${v: -3}` | `substring(@v, 0, 5)`, `substring(@v, -3)` |
+| `${#v}` | `len(@v)` |
+| `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
+| `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
+
+The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` has no translation.
+
+`${v:=x}` assigns while it reads and has no translation; write `let v = evaluate default(@v, "x")`. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
+
+```nurt example
+let base = "/home/user/app"
+let dir = "{@base}/build"
+let i = 0
+let i = @i + 1
+let name = evaluate strip_suffix("report.txt", ".txt")
 ```
 
 ## Pipes, lists and sequences
@@ -88,6 +150,33 @@ steps {
 ```
 
 A list with one changing command stays that command. `cd D && make && make install` becomes a `steps` block of two `run` steps with `cwd: "D"`.
+
+## Processes, signals and limits
+
+Commands that control processes translate to Nurt commands, not to a shell:
+
+| Bash | Nurt |
+|---|---|
+| `kill -9 4132`, `kill -KILL 4132` | `processes pid: 4132 \|> stop signal: kill` |
+| `kill -USR1 4132`, `kill -s USR1 4132`, `kill -n 10 4132` | `processes pid: 4132 \|> signal usr1` (a number is read as `kill` reads it, on the running system) |
+| `kill -l` | `signals` |
+| `killall -HUP nginx`, `pkill -USR1 nginx` | `processes name: "nginx" \|> stop signal: hangup`, `processes name: "nginx" \|> signal usr1` (`pkill` matches the name, not the whole command line, and is a probable translation) |
+| `ulimit -n 4096`, `-u`, `-c 0`, `-t`, `-v`, `-s`, `-f` | `session max_open_files: 4096`, `max_processes:`, `core_dump: false`, `max_cpu:`, `max_memory:`, `max_stack:`, `max_file_size:` (kibibytes and seconds are converted); `ulimit -a` is `limits` |
+| `umask 022` | `session umask: "022"`; `umask` alone is `limits` |
+| `nice -n 10 CMD`, `nice -10 CMD` | `run [...] priority: 10` (the translation of `CMD` with the parameter `priority`; `CMD` must be a program) |
+| `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
+| `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
+| `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
+| `nohup CMD &` | `run [...] background: true`; the supervisor of the job is detached from the terminal and from the session, so no hang-up reaches the program |
+| `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; the records carry the exit codes |
+| `exec CMD ARGS` | `exec [...] cwd: "D"`: the process is replaced after the program ended (see `exec`) |
+
+`ulimit` and `umask` typed alone change the shell, so they become the state of
+the session; `limits` reads what the programs inherit. A limit in kibibytes is
+converted to a size, and `unlimited` has no translation. A flag that has no
+parameter, such as `ulimit -l`, ends with `E_UNCORRECTABLE` that lists the
+parameters.
 
 ## Conditions
 
@@ -110,6 +199,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 ## Loops
 
 `for x in PATTERN; do … done` becomes `each (find … ) as x { … }`: the variable is a record and `$x` becomes `@x.path`. `for x in $(CMD)` is `each (CMD) as x` when `CMD` reads records. `for x in a b c` is `each ["a", "b", "c"] as x`. `for x in "$@"` is `each @args as x` with the script parameter `args`. `while [ … ]; do … done` becomes `while … { … }`, and `until [ … ]; do …; sleep N; done` becomes `repeat until: … every: Ns { … }` (the body runs once before the first test, which the translation reports as an assumption). `break` and `continue` stay as they are.
+
+A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
 
 Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
@@ -174,11 +265,32 @@ A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is
 
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )` and groups `{ …; }`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`.
+Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )` and groups `{ …; }`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 
-An existing shell script is run unchanged through `run ["bash", "script.sh"] cwd: "/srv/app"`. The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. A function defined in the script is a `define`, and the later calls of it are calls.
+The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. The header of the program file and the report (`untranslated`, for example `lines 7, 12`) name the place of every statement without a translation; each of them is kept as a comment with its error code, its problem and its fix. A function defined in the script is a `define`, and the later calls of it are calls.
+
+The parameter `shell` of `run` and the calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` and `run ["cmd", "/C", …]` remain only as a mode of compatibility; no translation, error or report proposes them.
+
+## Configuring the shell
+
+The statements of `~/.bashrc` and `~/.inputrc` that configure an interactive shell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in bash notation, and `source ~/.bashrc` translates the whole file statement by statement, skips the compound commands and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
+
+| Bash | Nurt |
+|---|---|
+| `alias ll='ls -l'`, `unalias ll`, `unalias -a` | `alias ll = "ls -l"`, `unalias ll`, `unalias -a` |
+| `source F`, `. F` | `source "F"`; a leading `~` or `$HOME/` is the home directory |
+| `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, `\e[…m` colours and `$(__git_ps1 " (%s)")` are translated, any other substitution is dropped |
+| `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` and `\ex` are `alt-x` |
+| `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+| `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
+| `!!`, `!$`, `!n`, `!prefix`, `^old^new` | The same forms in an interactive session |
+| `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |
+| `compgen -W 'a b' -- x`, `compgen -f x` | `complete list words: "a b" prefix: "x"`, `complete list args: files prefix: "x"` |
+| `bash -c 'LINE'`, `sh -c 'LINE'` | `nurt -c 'LINE'`; the line is translated as above |
+
+A completion function (`complete -F`), a key bound to a shell command (`bind -x`) and a prompt that runs commands are not translated.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

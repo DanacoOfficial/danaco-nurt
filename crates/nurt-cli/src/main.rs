@@ -20,7 +20,7 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    nurt_cli::main_with_args(std::env::args_os().skip(1))
+    nurt_cli::main_with_program(std::env::args_os())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

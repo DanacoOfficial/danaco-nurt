@@ -14,6 +14,9 @@
         }
     },
     "bin": "nurt.exe",
+    "post_install": "& \"$dir\\nurt-compat.ps1\" register",
+    "pre_uninstall": "& \"$dir\\nurt-compat.ps1\" unregister",
+    "notes": "The names cmd, pwsh, powershell, node, npm, npx, sh and bash run nurt from the folder $dir\\compat, which is at the end of PATH: a real program of the same name found earlier keeps precedence.",
     "checkver": {
         "github": "https://github.com/DanacoOfficial/danaco-nurt"
     },

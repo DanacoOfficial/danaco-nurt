@@ -334,7 +334,8 @@ public final class Json {
             }
             int code = 0;
             for (int i = 0; i < 4; i++) {
-                int digit = Character.digit(text.charAt(position + i), 16);
+                char hex = text.charAt(position + i);
+                int digit = hex < 0x80 ? Character.digit(hex, 16) : -1;
                 if (digit < 0) {
                     throw error("invalid unicode escape");
                 }

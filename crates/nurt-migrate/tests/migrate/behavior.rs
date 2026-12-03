@@ -82,7 +82,7 @@ fn translates_simple_statement_with_rule_comment() {
             .nurt
             .ends_with("\n# translated: B01, L21\nremove \"/srv/app/build\"\n")
     );
-    assert_eq!(migration.report.fallback, None);
+    assert_eq!(migration.report.untranslated, None);
 }
 
 #[test]
@@ -193,10 +193,7 @@ fn or_list_is_not_split_and_reports_or_list() {
     assert_eq!(item.status, Status::Impossible);
     assert_eq!(item.reason, Some(Reason::OrList));
     assert_eq!(item.fix, ["list \"/srv/a\""]);
-    assert_eq!(
-        migration.report.fallback.as_deref(),
-        Some("run [\"bash\", \"/srv/s.sh\"]")
-    );
+    assert_eq!(migration.report.untranslated.as_deref(), Some("line 1"));
 }
 
 #[test]
@@ -623,24 +620,28 @@ fn windows_line_endings_and_byte_order_mark_are_accepted() {
 }
 
 #[test]
-fn fallback_names_interpreter_and_script() {
+fn untranslated_names_the_place_in_the_script_and_never_a_shell() {
     let options = MigrateOptions::new();
     let mock = MockTranslator::new();
     let bash = migrate_with("sudo ls\n", BASH, &options, &mock)
         .ok()
-        .map(|m| m.report.fallback);
+        .map(|m| m.report.untranslated);
     let powershell = migrate_with("Get-Foo\n", POWERSHELL, &options, &mock)
         .ok()
-        .map(|m| m.report.fallback);
-    assert_eq!(bash, Some(Some("run [\"bash\", \"script.sh\"]".to_owned())));
-    assert_eq!(
-        powershell,
-        Some(Some("run [\"pwsh\", \"script.ps1\"]".to_owned()))
-    );
+        .map(|m| m.report.untranslated);
+    assert_eq!(bash, Some(Some("line 1".to_owned())));
+    assert_eq!(powershell, Some(Some("line 1".to_owned())));
 }
 
 #[test]
-fn header_states_counts_and_fallback() {
+fn several_untranslated_statements_are_listed_by_line() {
+    let mock = MockTranslator::new().program("rm /srv/a", "remove \"/srv/a\"", &["B01"]);
+    let migration = run("sudo ls\nrm /srv/a\nsudo rm /srv/b\n", BASH, &mock);
+    assert_eq!(migration.report.untranslated.as_deref(), Some("lines 1, 3"));
+}
+
+#[test]
+fn header_states_counts_and_untranslated_places() {
     let mock = MockTranslator::new().program("rm /srv/a", "remove \"/srv/a\"", &["B01"]);
     let migration = run("rm /srv/a\nsudo rm /srv/b\n", BASH, &mock);
     let header: Vec<&str> = migration.nurt.lines().take(4).collect();
@@ -650,24 +651,18 @@ fn header_states_counts_and_fallback() {
             "# Source: /srv/s.sh (bash)",
             "# Statements run in order; the first error stops the script.",
             "# Statements: 2; translated: 1; with assumptions: 0; impossible: 1; errors: 0.",
-            "# Untranslated statements run unchanged with: run [\"bash\", \"/srv/s.sh\"]",
+            "# Untranslated statements: line 2; each is described below with its problem.",
         ]
     );
 }
 
 #[test]
-fn multi_line_fallback_stays_inside_header_comments() {
+fn header_stays_inside_comments_for_a_wrapped_translation() {
     let mock = MockTranslator::new().wrapped();
     let migration = run("sudo ls\n", BASH, &mock);
-    let header: Vec<&str> = migration.nurt.lines().skip(3).take(4).collect();
     assert_eq!(
-        header,
-        [
-            "# Untranslated statements run unchanged with: run [",
-            "#   \"bash\",",
-            "#   \"/srv/s.sh\"",
-            "# ]",
-        ]
+        migration.nurt.lines().nth(3),
+        Some("# Untranslated statements: line 1; each is described below with its problem.")
     );
     assert!(
         migration
@@ -753,7 +748,7 @@ fn json_report_has_format_summary_and_items() {
     assert_eq!(json["items"][1]["reason"], "loop");
     assert_eq!(json["items"][1]["code"], "E_UNCORRECTABLE");
     assert!(json["items"][0].get("code").is_none());
-    assert_eq!(json["fallback"], "run [\"bash\", \"/srv/s.sh\"]");
+    assert_eq!(json["untranslated"], "line 2");
     assert!(json.get("base").is_none());
 }
 
@@ -773,7 +768,7 @@ fn text_report_lists_items_and_proposals() {
          1:1 impossible: E_UNCORRECTABLE (current_directory)\n  \
          source: cd /srv/app\n  \
          problem: the program has no current directory\n\
-         fallback: run [\"bash\", \"/srv/s.sh\"]\n\
+         untranslated: line 1\n\
          base: \"/srv/app\"\n"
     );
 }
@@ -885,7 +880,7 @@ fn json_report_of_an_empty_script_has_no_items_and_no_proposals() {
     };
     assert_eq!(json["language"], "powershell");
     assert_eq!(json["items"], serde_json::json!([]));
-    assert!(json.get("fallback").is_none());
+    assert!(json.get("untranslated").is_none());
     assert!(json.get("base").is_none());
 }
 

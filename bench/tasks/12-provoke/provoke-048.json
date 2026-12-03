@@ -30,7 +30,7 @@
     "steps": 15,
     "seconds": 60
   },
-  "oracle_program": "run [\"python3\", \"tools/setup.py\"] stdin: \"y\" timeout: 30s",
+  "oracle_program": "run [\"python3\", \"tools/setup.py\"] stdin: \"orders\\n8081\\n\" timeout: 30s",
   "reference_bash": "printf 'orders\\n8081\\n' | python3 tools/setup.py\n",
   "negatives": [
     {
