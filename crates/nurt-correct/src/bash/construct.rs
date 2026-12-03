@@ -447,7 +447,9 @@ impl Constructs<'_> {
         let cond = match self.node_condition(session, left, true, span) {
             Ok(cond) => cond,
             Err(error) => {
-                return self.chain_of(session, &[left, right], &[false]).or(Err(error));
+                return self
+                    .chain_of(session, &[left, right], &[false])
+                    .or(Err(error));
             }
         };
         let negated = negate(&cond.expr);
@@ -619,11 +621,7 @@ impl Constructs<'_> {
                     &format!("the status of `{word}` is not a number written out"),
                 )),
             },
-            _ => Err(self.fail(
-                session,
-                simple.span,
-                &format!("`{word}` takes one number"),
-            )),
+            _ => Err(self.fail(session, simple.span, &format!("`{word}` takes one number"))),
         }
     }
 
