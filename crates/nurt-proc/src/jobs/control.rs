@@ -24,7 +24,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -212,6 +212,11 @@ pub(crate) fn withdraw(path: &Path) -> Result<bool> {
 ///
 /// Fails with `E_IO` when the request cannot be written.
 pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<()> {
+    post_request(table, id, action).map(|_| ())
+}
+
+/// Writes a request that needs no reply and returns the path of its file.
+fn post_request(table: &JobTable, id: &str, action: ControlAction) -> Result<PathBuf> {
     let dir = table.control_dir(id);
     create_private_dir(&dir)?;
     let path = dir.join(format!("{}{REQUEST_SUFFIX}", request_name()));
@@ -222,7 +227,8 @@ pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<
             action,
         },
         true,
-    )
+    )?;
+    Ok(path)
 }
 
 /// Cancels the run of job `id` and answers with the record of the job.
@@ -230,7 +236,8 @@ pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<
 /// Cancelling is not an event to be missed but a state of the job: the
 /// request stays until the supervising process takes it, and a job that has
 /// ended, or that was cancelled before, is not an error; the answer is its
-/// record.
+/// record. A request written while the job ends is withdrawn again, so that
+/// no request is left behind a job that nobody supervises any more.
 ///
 /// # Errors
 ///
@@ -238,10 +245,20 @@ pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<
 /// written.
 pub(crate) fn cancel(table: &JobTable, id: &str) -> Result<Job> {
     let file = table.get(id)?;
-    if is_live(file.record.state) {
-        post(table, id, ControlAction::Cancel)?;
+    if !is_live(file.record.state) {
+        return Ok(file.record);
     }
-    Ok(file.record)
+    let path = post_request(table, id, ControlAction::Cancel)?;
+    // The job may have ended between the read above and the write of the
+    // request. The supervising process removes the requests that exist when
+    // it records the end, so a request that outlives the end is withdrawn here.
+    match table.get(id) {
+        Ok(now) if !is_live(now.record.state) => {
+            withdraw(&path)?;
+            Ok(now.record)
+        }
+        _ => Ok(file.record),
+    }
 }
 
 /// Takes the pending requests of job `id`, oldest first. A request withdrawn

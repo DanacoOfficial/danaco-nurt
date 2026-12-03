@@ -2066,6 +2066,7 @@ impl<'a> Session<'a> {
                 v: self.int(value)?,
                 span: Some(span),
             },
+            ValueType::Job => text(format!("j{}", self.int(value)?), span),
             ValueType::Depth => Expr::Int {
                 v: self.int(value)?.saturating_add(1),
                 span: Some(span),
@@ -2972,6 +2973,10 @@ fn set_value(value: &SetValue, span: Span) -> Expr {
         },
         SetValue::Int(int) => Expr::Int {
             v: *int,
+            span: Some(span),
+        },
+        SetValue::Duration(millis) => Expr::Dur {
+            v: *millis,
             span: Some(span),
         },
         SetValue::Ident(name) => ident(name.clone(), span),

@@ -436,6 +436,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `interactive_program` | notice | command | uruchomiono program sklasyfikowany jako interaktywny (edytor, pager, monitor terminala, interpreter bez skryptu); może czekać na wejście z terminala |
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
+| `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
 

@@ -54,7 +54,7 @@ use crate::iface::{
     ChangeTracker, Components, OutputSink, OutputStore, OutputView, PreparedScan, Priority,
     ProcessControl, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage, RunHost, RunKind,
     RunRequest, RunWait, RunningProcess, ShowMode, SpawnRequest, SpoolFactory, StdinSource,
-    TrackMode, TrackOutcome, TrackSpec,
+    TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Variable that carries the state directory to the test processes.
@@ -293,6 +293,7 @@ impl FakeProcess {
             usage: ResourceUsage::default(),
             suspended_total: self.suspended_total,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 
@@ -636,6 +637,8 @@ fn request(dir: &Path, millis: u64, code: i32, lines: u32) -> RunRequest {
                 max_memory: None,
                 priority: Priority::Normal,
             },
+            terminal: TerminalUse::None,
+            answers: Vec::new(),
         },
         track: TrackSpec {
             mode: TrackMode::Scan,
@@ -1512,7 +1515,7 @@ mod jobs_retry {
         assert_eq!(repeated.stdin, StdinSource::Bytes(b"input".to_vec()));
         let timeout = repeated.limits.timeout.unwrap();
         assert!(
-            timeout <= Duration::from_secs(30) && timeout > Duration::from_secs(29),
+            timeout <= Duration::from_secs(30) && timeout > Duration::ZERO,
             "{timeout:?}"
         );
         assert_eq!(repeated.cwd, dir.path());

@@ -1,0 +1,13 @@
+{
+  "id": "test-01-failures-only",
+  "category": "test",
+  "description": "Run the test suite and show only the failing tests with two lines of context.",
+  "expected": "Only the lines that report a failure, with context.",
+  "bash": [
+    "cd /home/user/app && npm test 2>&1 | grep -E -B2 -A2 'FAIL|Error' | head -60"
+  ],
+  "nurt": [
+    "run [\"npm\", \"test\"] cwd: \"/home/user/app\" merge_stderr: true filter: /FAIL|Error/ context: 2 head: 60"
+  ],
+  "source": "handwritten"
+}

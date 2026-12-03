@@ -1,0 +1,13 @@
+{
+  "id": "text-c08-count-the-lines-of-a-file",
+  "category": "text",
+  "description": "Count the lines of a file. Count the lines of a file.",
+  "expected": "3",
+  "bash": [
+    "wc -l /home/user/app/main.go"
+  ],
+  "nurt": [
+    "lines \"/home/user/app/main.go\" |> count"
+  ],
+  "source": "docs/cookbook/search-and-read.md: Count the lines of a file"
+}

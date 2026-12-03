@@ -17,7 +17,7 @@
 //! without the banner, so that a script can be piped into the session.
 //!
 //! Besides programs the session understands `help`, `jobs`, `bg <program>`,
-//! `fg [id]`, `kill [id]` and `exit`, and the words of the shell of
+//! `fg [id]`, `bg [id]`, `kill [id]` and `exit`, and the words of the shell of
 //! [`crate::shell::command`]: `alias`, `unalias`, `prompt`, `edit_mode`,
 //! `bind`, `source`, `shell_history` and `fc`. An interactive session reads
 //! its startup files before the first prompt, expands the history references
@@ -26,6 +26,11 @@
 //!
 //! Ctrl-C while a program runs cancels that program and returns to the
 //! prompt; the session continues. At the prompt Ctrl-C discards the line.
+//!
+//! A program that needs a terminal (an editor, a pager, `ssh`, `sudo`) gets the
+//! terminal of the user. Ctrl-Z stops it and returns to the prompt; it stays in
+//! the list of `jobs`, `fg` gives the terminal back to it and `bg` lets it run
+//! without the terminal. Ctrl-C reaches the program, not the session.
 
 use std::io::{self, BufRead, Write};
 use std::path::{Component, Path, PathBuf};
@@ -36,6 +41,7 @@ use std::time::Duration;
 
 use crossterm::cursor::SetCursorStyle;
 use nurt_contracts::envelope::{OutputFormat, Request, RequestOptions};
+use nurt_core::terminal as tty;
 use nurt_core::{DeliveredEvent, Engine, EventListener, ExecHandle};
 use nurt_correct::shellrc::{self, Dialect};
 use reedline::{
@@ -999,6 +1005,7 @@ impl<'a> Session<'a> {
         err: &mut dyn Write,
     ) -> io::Result<()> {
         loop {
+            self.report_terminal_jobs(out)?;
             let shown = self.base.as_ref().map(|base| base.display().to_string());
             self.shell.completion.set_base(self.base.clone());
             lines.show_base(shown.as_deref());
@@ -1087,6 +1094,7 @@ impl<'a> Session<'a> {
             "bg" => self.background(rest, out, err)?,
             "fg" => self.foreground(rest, out, err)?,
             "kill" => self.kill(rest, out, err)?,
+            "wait" => self.wait(rest, out, err)?,
             "cd" if !rest.contains("&&") && !rest.contains(';') => {
                 self.change_base(rest, out, err)?;
             }
@@ -1190,6 +1198,7 @@ impl<'a> Session<'a> {
 
     fn start(&self, program: &str) -> ExecHandle {
         self.interrupt.take();
+        tty::set_foreign_job_numbers(self.jobs.iter().map(|job| job.id).collect());
         let options = RequestOptions {
             base: self.base.as_ref().map(|base| base.display().to_string()),
             ..RequestOptions::default()
@@ -1539,7 +1548,53 @@ impl<'a> Session<'a> {
             };
             writeln!(out, "[{}] {state} {}", job.id, job.program)?;
         }
+        for job in tty::jobs() {
+            let state = job.state.word().to_lowercase();
+            writeln!(out, "[{}] {state} {}", job.number, job.command)?;
+        }
         Ok(())
+    }
+
+    /// Writes the changes of state of the jobs on a terminal since the last
+    /// prompt: a program that stopped, and one that ended without the
+    /// terminal.
+    fn report_terminal_jobs(&self, out: &mut dyn Write) -> io::Result<()> {
+        for notice in tty::take_notices() {
+            let marker = if notice.state == tty::TerminalJobState::Done {
+                ' '
+            } else {
+                '+'
+            };
+            writeln!(
+                out,
+                "[{}]{marker} {:<8} {}",
+                notice.number,
+                notice.state.word(),
+                notice.command
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The job on a terminal that `argument` names: `None` when the argument
+    /// names no such job, `Some(None)` for the current one (an empty argument)
+    /// and `Some(Some(number))` for a numbered one. A number that names a job
+    /// of the session itself is not a terminal job.
+    fn terminal_target(&self, argument: &str) -> Option<Option<u32>> {
+        let live: Vec<tty::TerminalJob> = tty::jobs()
+            .into_iter()
+            .filter(|job| job.state != tty::TerminalJobState::Done)
+            .collect();
+        if argument.is_empty() {
+            return (!live.is_empty()).then_some(None);
+        }
+        let number: u32 = argument.parse().ok()?;
+        if self.jobs.iter().any(|job| job.id == number) {
+            return None;
+        }
+        live.iter()
+            .any(|job| job.number == number)
+            .then_some(Some(number))
     }
 
     fn background(
@@ -1548,8 +1603,13 @@ impl<'a> Session<'a> {
         out: &mut dyn Write,
         err: &mut dyn Write,
     ) -> io::Result<()> {
-        if program.is_empty() {
-            return writeln!(err, "nurt: `bg` needs a program");
+        let argument = program.strip_prefix('%').unwrap_or(program);
+        if argument.chars().all(|character| character.is_ascii_digit()) {
+            return self.continue_terminal_job(argument, err);
+        }
+        let taken: Vec<u32> = tty::jobs().iter().map(|job| job.number).collect();
+        while taken.contains(&self.next_job) {
+            self.next_job += 1;
         }
         let expanded = self.shell.aliases.expand(program);
         let handle = self.start(&self.shell.functions.program(&expanded));
@@ -1561,6 +1621,18 @@ impl<'a> Session<'a> {
             handle,
         });
         writeln!(out, "[{id}] started")
+    }
+
+    /// `bg` without a program: lets the stopped job on a terminal named by
+    /// `argument` (the current one when empty) run without the terminal.
+    fn continue_terminal_job(&self, argument: &str, err: &mut dyn Write) -> io::Result<()> {
+        let Some(number) = self.terminal_target(argument) else {
+            return writeln!(err, "nurt: `bg` needs a program");
+        };
+        match tty::background(number) {
+            Ok(()) => Ok(()),
+            Err(error) => writeln!(err, "nurt: {}", error.data().message),
+        }
     }
 
     /// Removes the job named by `argument`, or the newest job when the
@@ -1585,6 +1657,30 @@ impl<'a> Session<'a> {
         out: &mut dyn Write,
         err: &mut dyn Write,
     ) -> io::Result<()> {
+        let argument = argument.strip_prefix('%').unwrap_or(argument);
+        if let Some(number) = self.terminal_target(argument) {
+            return match tty::foreground(number) {
+                Ok(_) => Ok(()),
+                Err(error) => writeln!(err, "nurt: {}", error.data().message),
+            };
+        }
+        match self.take_job(argument) {
+            Ok(job) => self.finish(&job.handle, out),
+            Err(message) => writeln!(err, "nurt: {message}"),
+        }
+    }
+
+    /// `wait`: waits for the job named by `argument`, or for every job of the
+    /// session when the argument is empty, and shows their results.
+    fn wait(&mut self, argument: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
+        let argument = argument.strip_prefix('%').unwrap_or(argument);
+        if argument.is_empty() {
+            let jobs: Vec<Job> = self.jobs.drain(..).collect();
+            for job in jobs {
+                self.finish(&job.handle, out)?;
+            }
+            return Ok(());
+        }
         match self.take_job(argument) {
             Ok(job) => self.finish(&job.handle, out),
             Err(message) => writeln!(err, "nurt: {message}"),
@@ -1592,6 +1688,13 @@ impl<'a> Session<'a> {
     }
 
     fn kill(&mut self, argument: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
+        let argument = argument.strip_prefix('%').unwrap_or(argument);
+        if let Some(number) = self.terminal_target(argument) {
+            return match tty::kill(number) {
+                Ok(()) => Ok(()),
+                Err(error) => writeln!(err, "nurt: {}", error.data().message),
+            };
+        }
         match self.take_job(argument) {
             Ok(job) => {
                 job.handle.cancel();
@@ -1749,6 +1852,9 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         if let Err(problem) = interrupt.install_handler() {
             let _ = writeln!(err, "nurt: Ctrl-C does not cancel programs: {problem}");
         }
+        // Programs that need a terminal get the terminal of the user, and a
+        // program that stops becomes a job of the session.
+        let _terminal = tty::enter_interactive_session(true);
         if let Some(problem) = context.engine.journal_problem() {
             // The session runs, but nothing a change replaces is kept until
             // the journal starts again, so the person is told at once.

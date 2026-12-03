@@ -42,6 +42,10 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
 
+## Zadania i programy na terminalu {#jobs-and-programs-on-a-terminal}
+
+`Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` i `Remove-Job` stają się `jobs`, `jobs id: "jN" wait: 1h` (z `-Timeout` podany czas), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` i `jobs id: "jN" |> remove`; numer z `-Id N` jest identyfikatorem `jN`. `Start-Job -FilePath P -ArgumentList A` staje się `run ["P", "A"] background: true`; blok skryptu (`Start-Job { … }`) nie ma tłumaczenia, zapisz sam program jako `run [...] background: true`. Program, który wymaga terminala (`vim`, `less`, `ssh`, `python`), jest `run`, który w sesji interaktywnej otrzymuje terminal użytkownika, a poza nią kończy się błędem `E_INTERACTIVE`; `terminal: true` i `answers:` uruchamiają go na przechwyconym terminalu. Klawisz `Ctrl-Z` sesji wstrzymuje w systemie Windows procesy programu tak, jak `SIGTSTP` w systemach Unix, a `fg` i `bg` sesji go kontynuują.
+
 ## Podwyższanie uprawnień {#elevation}
 
 `Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie wchodzi w skład wydania 0.1.3, więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.

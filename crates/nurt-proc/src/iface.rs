@@ -45,6 +45,29 @@ pub(crate) enum StdinSource {
     File(PathBuf),
 }
 
+/// Answer to a prompt of a program on a captured terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Answer {
+    /// Regular expression, with its flags as an inline group, that selects
+    /// the output the answer belongs to.
+    pub(crate) prompt: String,
+    /// Text written to the program, without the line end.
+    pub(crate) text: String,
+}
+
+/// Terminal given to a started program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TerminalUse {
+    /// No terminal: pipes, or an empty input.
+    #[default]
+    None,
+    /// A pseudoterminal whose output the console captures and whose input is
+    /// the text of `stdin`.
+    Capture,
+    /// A pseudoterminal connected to the terminal of the user.
+    Attach,
+}
+
 /// Scheduling priority of a started program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Priority {
@@ -99,6 +122,21 @@ pub(crate) struct SpawnRequest {
     pub(crate) merge_stderr: bool,
     /// Limits of the process tree.
     pub(crate) limits: ProcessLimits,
+    /// Terminal of the program.
+    pub(crate) terminal: TerminalUse,
+    /// Answers to the prompts of a program on a captured terminal.
+    pub(crate) answers: Vec<Answer>,
+}
+
+impl SpawnRequest {
+    /// Command line of the program as the table of terminal jobs shows it.
+    pub(crate) fn title(&self) -> String {
+        std::iter::once(self.program.as_os_str())
+            .chain(self.args.iter().map(OsString::as_os_str))
+            .map(|part| part.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 
 /// Processor and memory use of a process tree.
@@ -132,6 +170,9 @@ pub(crate) struct ProcessEnd {
     /// The program closed its standard input before all given input was
     /// written.
     pub(crate) stdin_closed_early: bool,
+    /// Prompt of a program on a captured terminal that no answer matched; the
+    /// console ended the program when it waited for the input.
+    pub(crate) prompt: Option<String>,
 }
 
 /// Receiver of the output of a started program.
@@ -168,6 +209,14 @@ pub(crate) trait RunningProcess: Send {
 
     /// Resumes the whole tree.
     fn resume(&mut self) -> Result<()>;
+
+    /// A change of the stop state of a program on a terminal that no command
+    /// of the console caused: `Some(true)` when the program stopped itself
+    /// (Ctrl-Z), `Some(false)` when it continues. `None` when nothing changed
+    /// or the program has no terminal of the user.
+    fn terminal_stop(&mut self) -> Option<bool> {
+        None
+    }
 }
 
 /// Starts programs.

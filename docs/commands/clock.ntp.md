@@ -25,7 +25,7 @@ clock.ntp <state>
 
 ## Description
 
-`clock.ntp` switches synchronisation with network time on or off: `timedatectl set-ntp` on Linux, `systemsetup -setusingnetworktime` on macOS and the service `w32time` on Windows. A state that the system already has changes nothing. `undo` restores the previous state.
+`clock.ntp` switches synchronisation with network time on or off: `SetNTP` of `org.freedesktop.timedate1` on Linux (`timedatectl set-ntp` when the bus does not answer, with the note `native_fallback`), `systemsetup -setusingnetworktime` on macOS and the service `w32time` on Windows. A state that the system already has changes nothing. `undo` restores the previous state.
 
 The previous value is read before the change and recorded as the target `clock:ntp`.
 
@@ -50,7 +50,7 @@ The previous value is read before the change and recorded as the target `clock:n
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` restores the previous state. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; The clock is read and set through timedatectl, systemsetup, tzutil, date and, on Windows, PowerShell for the time service. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; On Linux the time zone and network time go through systemd-timedated on the system bus and the clock through clock_settime(2), with timedatectl and date as the fallback; elsewhere the clock is read and set through systemsetup, tzutil and, on Windows, PowerShell for the time service. |
 
 ## Examples
 
