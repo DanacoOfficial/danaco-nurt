@@ -20,12 +20,14 @@
 //! construct that only reads opens no transaction. In a preview every part
 //! is planned and nothing is applied.
 
+use std::borrow::Cow;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use nurt_contracts::ast::ChainOp;
 use nurt_contracts::bound::{
-    BoundArg, BoundCall, BoundExpr, BoundLimit, BoundParam, BoundStatement,
+    BoundArg, BoundCall, BoundExpr, BoundLimit, BoundParam, BoundRef, BoundStage, BoundStatement,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{
@@ -65,6 +67,13 @@ const EXIT_CODE: &str = "exit_code";
 /// Largest number of items of a range that `each` visits.
 const MAX_RANGE_ITEMS: i128 = 100_000;
 const SUB_PREFIX: &str = "~sub";
+/// Prefix of the names that hold the values of the calls of functions that
+/// stand in the arguments of a stage.
+const CALL_PREFIX: &str = "~call";
+/// Number of the next name of a call of a function in an argument of a stage;
+/// the names are unique in the process, so no stage reads the value of
+/// another.
+static NEXT_CALL: AtomicU64 = AtomicU64::new(0);
 const POLL: Duration = Duration::from_millis(50);
 
 /// What the entry of a construct left behind.
@@ -1254,6 +1263,86 @@ impl<'e> Execution<'e> {
         self.leave_path();
         self.binding.restore_names(outer);
         control
+    }
+
+    /// The stage with its calls of functions run: a call in an argument runs
+    /// once, before the stage, and its value takes the place of the call.
+    /// A stage without such a call is returned as it is.
+    pub(super) fn with_calls_run<'s>(&self, stage: &'s BoundStage) -> Result<Cow<'s, BoundStage>> {
+        if !stage
+            .args
+            .iter()
+            .any(|arg| self.calls_a_function(&arg.value))
+        {
+            return Ok(Cow::Borrowed(stage));
+        }
+        let mut resolved = stage.clone();
+        for arg in &mut resolved.args {
+            arg.value = self.run_calls(&arg.value)?;
+        }
+        Ok(Cow::Owned(resolved))
+    }
+
+    /// Whether an expression calls a function defined by the program.
+    fn calls_a_function(&self, expr: &BoundExpr) -> bool {
+        match expr {
+            BoundExpr::Call { function, args } => {
+                self.is_function(function) || args.iter().any(|arg| self.calls_a_function(arg))
+            }
+            BoundExpr::Un { x, .. } => self.calls_a_function(x),
+            BoundExpr::Bin { l, r, .. } => self.calls_a_function(l) || self.calls_a_function(r),
+            BoundExpr::Field { of: Some(of), .. } => self.calls_a_function(of),
+            BoundExpr::List { items } => items.iter().any(|item| self.calls_a_function(item)),
+            _ => false,
+        }
+    }
+
+    /// The expression with every call of a function replaced by a reference
+    /// to the value that the call gave.
+    fn run_calls(&self, expr: &BoundExpr) -> Result<BoundExpr> {
+        Ok(match expr {
+            BoundExpr::Call { function, args } if self.is_function(function) => {
+                let mut given = Vec::with_capacity(args.len());
+                for arg in args {
+                    given.push(self.run_calls(arg)?);
+                }
+                let call = self.function_call(function, given)?;
+                let value = self.call_function(&call)?;
+                let name = format!("{CALL_PREFIX}{}", NEXT_CALL.fetch_add(1, Ordering::SeqCst));
+                self.binding.define(name.clone(), value);
+                BoundExpr::Ref(BoundRef {
+                    name,
+                    fields: Vec::new(),
+                })
+            }
+            BoundExpr::Call { function, args } => BoundExpr::Call {
+                function: function.clone(),
+                args: args
+                    .iter()
+                    .map(|arg| self.run_calls(arg))
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            BoundExpr::Un { op, x } => BoundExpr::Un {
+                op: *op,
+                x: Box::new(self.run_calls(x)?),
+            },
+            BoundExpr::Bin { op, l, r } => BoundExpr::Bin {
+                op: *op,
+                l: Box::new(self.run_calls(l)?),
+                r: Box::new(self.run_calls(r)?),
+            },
+            BoundExpr::Field { name, of: Some(of) } => BoundExpr::Field {
+                name: name.clone(),
+                of: Some(Box::new(self.run_calls(of)?)),
+            },
+            BoundExpr::List { items } => BoundExpr::List {
+                items: items
+                    .iter()
+                    .map(|item| self.run_calls(item))
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            other => other.clone(),
+        })
     }
 
     /// Whether `name` is a function defined by the program.
