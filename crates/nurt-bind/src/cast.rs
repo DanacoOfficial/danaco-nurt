@@ -519,6 +519,20 @@ impl Binder<'_> {
                 function,
                 args,
                 span,
+            } if function == nurt_contracts::bound::CALL_BY_NAME => {
+                self.call_by_name(args, *span)
+            }
+            Expr::Call {
+                function,
+                args,
+                span,
+            } if self.functions.iter().any(|known| &known.name == function) => {
+                self.function_call(function, args, *span)
+            }
+            Expr::Call {
+                function,
+                args,
+                span,
             } => {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());
