@@ -1,0 +1,24 @@
+[
+  {
+    "protocol": "tcp",
+    "local": "0.0.0.0:443",
+    "local_address": "0.0.0.0",
+    "local_port": 443,
+    "remote_address": "",
+    "remote_port": 0,
+    "state": "listen",
+    "pid": 4,
+    "process": "System"
+  },
+  {
+    "protocol": "tcp",
+    "local": "192.0.2.10:50321",
+    "local_address": "192.0.2.10",
+    "local_port": 50321,
+    "remote_address": "93.184.216.34",
+    "remote_port": 443,
+    "state": "established",
+    "pid": 1200,
+    "process": "chrome"
+  }
+]

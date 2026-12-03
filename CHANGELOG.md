@@ -22,6 +22,49 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The crate `nurt-ps-bcl` emulates the network, cryptography, XML and process
+  types that PowerShell scripts use: `System.Net.WebClient`,
+  `System.Net.Http.HttpClient` with its messages and content, `Dns`,
+  `IPAddress`, `WebUtility`, `HttpUtility`, `ServicePointManager`, `TcpClient`
+  and `Ping`; `System.Security.Cryptography` hashes, HMAC,
+  `RandomNumberGenerator`, `Rfc2898DeriveBytes`, `Aes` (ECB and CBC), `AesGcm`
+  and `X509Certificate2`; `System.Xml.XmlDocument` with XPath 1.0 and the `[xml]`
+  cast; and `System.Diagnostics.Process`, `ProcessStartInfo` and `Stopwatch`.
+  Requests, name resolution, ping and processes run as the commands
+  `http.request`, `http.download`, `network.resolve`, `network.ping`, `run` and
+  `jobs` through the system gateway, so zones and consent apply as to the
+  cmdlets. `crates/nurt-ps-bcl/COVERAGE.md` lists the members.
+- Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
+  QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
+  thread pool, `process.nextTick`, the bindings `timers`, `process_methods` and
+  `uv`, the errors of libuv and the `ERR_*` errors of Node) and the crate
+  `nurt-nodehost` (the entry point of the `node` personality with the options
+  of the command line, `process`, `console`, timers, the exit codes of Node and
+  the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
+  the execution, the version, the exit codes and the loop.
+
+- The `fs`, `fs_dir` and `fs_event_wrap` bindings of the Node layer
+  (`nurt-node-bindings`): the interface of `internalBinding('fs')` of Node v26
+  (descriptors, `stat` arrays, `readdir`, `mkdir`, `rename`, `copyFile`,
+  `symlink`, `cp`, `FSReqCallback`, `FileHandle`, `kUsePromises`,
+  `StatWatcher`), `opendir` and `fs.watch` through `notify`. Changes of files
+  go through `nurt-fs`; with `NURT_NODE_JOURNAL=on` each call is one journal
+  entry that `nurt undo` reverts. The default is off.
+
+- The crate `nurt-ps` is the entry point of the `pwsh` and `powershell.exe`
+  personality: `nurt_ps::run(Invocation) -> i32`. It reads the options
+  `-Command`, `-File`, `-EncodedCommand`, `-NoProfile`, `-NoLogo`,
+  `-NonInteractive`, `-NoExit`, `-ExecutionPolicy` (accepted and ignored),
+  `-WorkingDirectory`, `-InputFormat`, `-OutputFormat`, `-Version` and `-?`,
+  assembles the session of the PowerShell 7 interpreter from its crates, reads
+  the profile of an interactive session, runs an interactive loop on
+  `reedline`, and writes and reads CLIXML for `-OutputFormat xml` and
+  `-InputFormat xml`. Exit codes: 0 success, 1 terminating error or failed
+  last statement of `-Command`, N for `exit N`, 64 an error of the command
+  line.
+- `Copy-Item -ToSession` and `-FromSession`, and the paths of the drive `IIS:`
+  in `Get-Item`, `Get-ChildItem` and `Set-ItemProperty`, reach the
+  administration cmdlets of `nurt-ps-cmdlets`.
 - The bash corpus `tests/d1/correction/bash/mistakes.jsonl` has cases of the
   translations of `sed` as a stage over lines (`B16`, `B17`) and of
   `find -type f -empty` (`B14`): `bash-b14-06`, `bash-b16-05`, `bash-b16-06`,
@@ -75,6 +118,20 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- An interpreter of the PowerShell 7.5 language runs `.ps1` scripts, modules
+  and `pwsh -Command`, `-File` and `-EncodedCommand` calls without PowerShell
+  and without .NET on Linux, macOS and Windows; the executable selects it
+  under the names `pwsh`, `powershell` and `pwsh-preview` and as `nurt pwsh`.
+  File, process and service cmdlets run through the engine, so `nurt undo`
+  reverts the changes of a script and `-WhatIf` is a preview. The interpreter
+  emulates the frequently used .NET types, the COM classes `WScript.Shell`,
+  `Scripting.FileSystemObject` and `Shell.Application` on Windows, modules
+  with manifests and a subset of Pester; the administration modules
+  (`ScheduledTasks`, `NetSecurity`, `Storage`, `ActiveDirectory`, `Hyper-V`,
+  IIS and others) call the native Nurt commands. Unsupported .NET types,
+  binary modules, `Add-Type` with source code and the WSMan remoting protocol
+  end with `E_DOTNET_UNAVAILABLE`, `E_BINARY_MODULE`,
+  `E_ADD_TYPE_UNSUPPORTED` and `E_PSRP_UNSUPPORTED`.
 - The commands `net.tcp` and `net.udp` exchange bytes over a TCP connection or
   a UDP datagram without a shell: as a client they connect (address), write
   `send` and read the answer, with `listen: true` they wait for one connection
@@ -387,6 +444,22 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- The crate `nurt-node-typescript`: TypeScript type stripping with the
+  behavior of Node.js 26 for the Node host. `strip_types` replaces the type
+  syntax of `.ts`, `.mts` and `.cts` sources with spaces, so every remaining
+  token keeps its line and column and no source map is needed. It uses
+  `swc_ts_fast_strip` 59.0.1, the library of the `amaro` module of Node.js
+  26.14.0, in the same strip-only mode. `enum`, `namespace` with code,
+  parameter properties, import aliases, `export =`, angle-bracket assertions
+  and the keyword `module` end with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and the
+  message of Node.js; a parse error ends with `ERR_INVALID_TYPESCRIPT_SYNTAX`.
+  The crate also holds the flags `--no-strip-types`,
+  `--no-experimental-strip-types`, `--experimental-strip-types` and
+  `--experimental-strip-private-modules`, the module kind of `.ts`, `.mts` and
+  `.cts` files, and the rule that refuses TypeScript below `node_modules`
+  (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`) unless the package is private
+  and the flag is given. The page `docs/site/node-typescript.md` describes the
+  use.
 - A native extension can bind its commands to functions of a library. The
   table `[stage.call]` of the manifest names the symbol and the C signature
   (`args`, `returns`: `i32`, `i64`, `u32`, `u64`, `bool`, `f64`, `text` and, for
@@ -662,6 +735,20 @@ their own version numbers, described in the specification.
   `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
   that a text of 40000 characters, longer than any part of 500 characters,
   reaches the client in one content block with `max_chars` unchanged.
+- The JavaScript library of Node.js for the Node layer: the new crate
+  `nurt-node-lib` embeds the directory `lib/` of Node.js v26.14.0 (MIT license,
+  pinned in `crates/nurt-node-lib/NODE_VERSION`, license text in `NOTICE`),
+  383 files without `deps/`. `build.rs` compiles every file to engine bytecode
+  through `nurt-js`; the feature `source` embeds the text instead. The crate
+  lists the built-in modules, the ids of `require('module').builtinModules`
+  and the exposure policy of `lib/internal/bootstrap/realm.js`. The binding
+  `builtins` of `nurt-node-bindings` serves `builtinIds`, `compileFunction`,
+  `natives`, `config`, `hasCachedBuiltins` and `setInternalLoaders` as
+  `realm.js` expects, and owns the per-context objects and the tables of
+  private and per-isolate symbols. The module `bootstrap` of `nurt-nodehost`
+  runs the sequence of Node: the per-context scripts, the `process` object,
+  `realm.js`, `bootstrap/node.js`, the web globals, the thread and
+  process-state switches, and `process.env`.
 
 ### Fixed
 
