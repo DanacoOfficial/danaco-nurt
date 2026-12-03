@@ -91,6 +91,17 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 
 `nurt run cleanup.nurt dir: "D:/logs" days: 7 dry` przekazuje wartości, tak jak robi to `.\cleanup.ps1 -Dir D:\logs -Days 7 -Dry`. `-WhatIf` skryptu jest parametrem `preview` każdego etapu.
 
+## Serwer HTTP i WebSocket {#http-server-and-websocket}
+
+| PowerShell | Nurt |
+|---|---|
+| `[System.Net.HttpListener]` z prefiksem i pętlą odpowiadającą | `http.serve 8080 handler: (…)` |
+| `python -m http.server 8080` | `http.serve 8080 root: "C:/Users/user/www"` |
+| `ClientWebSocket`, który łączy się, wysyła i raz odbiera | `ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1` |
+
+Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
+odpowiedziach i zwraca rekord ze swoimi licznikami.
+
 ## Administracja {#administration}
 
 Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lista, systemy i operacja odwrotna każdego polecenia znajdują się w [administracji](administration.md).

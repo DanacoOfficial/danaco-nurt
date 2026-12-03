@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "network"
-summary = "HTTP requests, downloads, name resolution, ping and network interfaces."
+summary = "HTTP requests and server, WebSocket, downloads, name resolution, ping and network interfaces."
 
 [[command]]
 name = "http.request"
@@ -320,6 +320,187 @@ implementation = "builtin"
 input = ["none"]
 output = ["network_interface"]
 summary = "List network interfaces with addresses, MAC address, state and MTU."
+
+[[command]]
+name = "http.serve"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Serve static files, requests answered by pipelines and WebSocket messages over HTTP or HTTPS until the server is stopped."
+reversibility_note = "The responses sent cannot be taken back; the listening address is listed among the irreversible effects."
+
+[[command.param]]
+name = "port"
+type = "int"
+position = 1
+required = true
+summary = "Port to listen on, from 0 to 65535; 0 lets the system pick a free port."
+
+[[command.param]]
+name = "host"
+type = "text"
+default = "127.0.0.1"
+summary = "Host name or address to bind; 127.0.0.1 accepts local connections only."
+
+[[command.param]]
+name = "root"
+type = "path"
+summary = "Directory of static files, served for GET and HEAD requests."
+
+[[command.param]]
+name = "index"
+type = "text"
+default = "index.html"
+summary = "File served for a request of a directory."
+
+[[command.param]]
+name = "handler"
+type = "pipeline"
+summary = "Pipeline that answers the other requests; it receives the request record and returns the response."
+
+[[command.param]]
+name = "websocket"
+type = "pipeline"
+summary = "Pipeline that answers the events of the WebSocket endpoint: open, text, binary and close."
+
+[[command.param]]
+name = "ws_path"
+type = "text"
+default = "/ws"
+summary = "Path of the WebSocket endpoint."
+
+[[command.param]]
+name = "on_listen"
+type = "pipeline"
+summary = "Pipeline that runs once when the server listens; it receives the record of the address."
+
+[[command.param]]
+name = "cert"
+type = "path"
+summary = "Certificate chain in PEM format; together with key it switches the server to HTTPS."
+
+[[command.param]]
+name = "key"
+type = "path"
+summary = "Private key in PEM format."
+
+[[command.param]]
+name = "max_body"
+type = "size"
+default = "1mib"
+summary = "Largest request body; a larger one is answered with 413."
+
+[[command.param]]
+name = "max_response"
+type = "size"
+default = "16mib"
+summary = "Largest response body that a pipeline may return; files are streamed and not limited."
+
+[[command.param]]
+name = "max_message"
+type = "size"
+default = "1mib"
+summary = "Largest WebSocket message."
+
+[[command.param]]
+name = "max_connections"
+type = "int"
+default = "256"
+summary = "Connections served at the same time; further ones are answered with 503."
+
+[[command.param]]
+name = "rate_limit"
+type = "int"
+default = "0"
+summary = "Requests of one address per minute; 0 sets no limit, requests beyond it are answered with 429."
+
+[[command.param]]
+name = "request_timeout"
+type = "duration"
+default = "30s"
+summary = "Time in which a request must arrive and a response must be written."
+
+[[command.param]]
+name = "handler_timeout"
+type = "duration"
+default = "30s"
+summary = "Time a pipeline may run for one request or message; a request beyond it is answered with 504."
+
+[[command.param]]
+name = "headers"
+type = "map<text>"
+summary = "Headers added to every response that does not set them."
+
+[[command.param]]
+name = "max_requests"
+type = "int"
+default = "0"
+summary = "Number of responses after which the server stops; 0 sets no limit."
+
+[[command.param]]
+name = "duration"
+type = "duration"
+summary = "Time after which the server stops."
+
+[[command]]
+name = "ws.connect"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Connect to a WebSocket server, send messages and return the messages it sends back."
+reversibility_note = "The messages sent cannot be taken back; the connection is listed among the irreversible effects."
+
+[[command.param]]
+name = "url"
+type = "text"
+position = 1
+required = true
+summary = "Address of the server, ws:// or wss://."
+
+[[command.param]]
+name = "send"
+type = "text | bytes | list<text>"
+summary = "Message or messages to send: text as a text frame, bytes as a binary frame."
+
+[[command.param]]
+name = "receive"
+type = "int"
+default = "1"
+summary = "Number of messages to wait for after sending; 0 only sends."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "10s"
+summary = "Time limit of the whole exchange."
+
+[[command.param]]
+name = "headers"
+type = "map<text>"
+secret = true
+summary = "Request headers of the handshake, for example Authorization."
+
+[[command.param]]
+name = "protocol"
+type = "text"
+summary = "Subprotocol to ask for."
+
+[[command.param]]
+name = "max_message"
+type = "size"
+default = "1mib"
+summary = "Largest message that is received."
+
+[[command.param]]
+name = "ca"
+type = "path"
+summary = "PEM file with certificates to trust in addition to the system roots; used by wss only."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
