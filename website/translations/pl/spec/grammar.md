@@ -113,7 +113,8 @@ and         = not , { "and" , not } ;
 not         = [ "not" ] , comparison ;
 comparison  = sum , [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" | "in" ) , sum ] ;
 sum         = product , { ( "+" | "-" ) , product } ;
-product     = unary , { ( "*" | "/" ) , unary } ;
+product     = power , { ( "*" | "/" | "%" ) , power } ;
+power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
 postfix     = operand , { "." , IDENT } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
@@ -150,6 +151,12 @@ operatorów i `=` bez odstępu między nimi.
 Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje
 nową wartość po bloku, więc licznik lub suma działają w `while`, `each` i
 `repeat`. Nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
+`%` i `**` wiążą tak, jak zapisano w sekcji 7: `%` razem z `*` i `/`, `**` silniej
+i prawostronnie łącznie, jednoargumentowy `-` silniej niż `**`. Nie mają węzła w
+drzewie: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`.
+`name %= expression` i `name **= expression` są przypisaniami takimi jak cztery z
+produkcji `assignment`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

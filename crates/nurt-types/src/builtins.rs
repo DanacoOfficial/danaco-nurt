@@ -25,6 +25,8 @@ use crate::pattern::RegexCache;
 use crate::units::parse_instant;
 use crate::{idna, path};
 
+mod number;
+
 /// Names of the built-in functions, in the order of the language
 /// reference.
 pub const FUNCTIONS: &[&str] = &[
@@ -54,6 +56,18 @@ pub const FUNCTIONS: &[&str] = &[
     "hex",
     "uuid",
     "random",
+    "mod",
+    "pow",
+    "quotient",
+    "bit_and",
+    "bit_or",
+    "bit_xor",
+    "bit_not",
+    "shift_left",
+    "shift_right",
+    "choose",
+    "to_int",
+    "to_number",
 ];
 
 /// Largest number of fraction digits accepted by `round`.
@@ -171,7 +185,7 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
         "hex" => hex(args),
         "uuid" => uuid(args, ctx.env),
         "random" => random(args, ctx.env),
-        _ => Err(unknown_function(name)),
+        _ => number::call(name, args).unwrap_or_else(|| Err(unknown_function(name))),
     }
 }
 
