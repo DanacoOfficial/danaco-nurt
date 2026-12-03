@@ -37,7 +37,7 @@ and control programs.
 
 ## Commands
 
-Every source command takes no input and produces records of one kind.
+Every source command takes no input and produces records of one kind; `environment.set` and `environment.unset` change persistent variables and produce an `effect`.
 
 | Command | Category | Input and output | Reversibility | Page |
 |---|---|---|---|---|
@@ -46,6 +46,8 @@ Every source command takes no input and produces records of one kind.
 | `disks` | source | none to `disk` | read | [disks](../commands/disks.md) |
 | `host` | source | none to `host` | read | [host](../commands/host.md) |
 | `environment` | source | none to `environment_variable` | read | [environment](../commands/environment.md) |
+| `environment.set` | change | none to `effect` | reversible | [environment.set](../commands/environment.set.md) |
+| `environment.unset` | change | none to `effect` | reversible | [environment.unset](../commands/environment.unset.md) |
 | `open_files` | source | none to `process` | read | [open_files](../commands/open_files.md) |
 | `accounts` | source | none to `account` | read | [accounts](../commands/accounts.md) |
 | `sleep` | run | none to none | read | [sleep](../commands/sleep.md) |
