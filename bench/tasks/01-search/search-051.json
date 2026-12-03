@@ -59,7 +59,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "find \"data\" type: file |> filter size == 0",
+  "oracle_program": "find \"data\" type: file |> filter size == 0b",
   "reference_bash": "find data -type f -empty\n",
   "tags": [
     "find",

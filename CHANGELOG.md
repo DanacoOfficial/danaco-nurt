@@ -22,6 +22,19 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `==` and `!=` between values of different type families are `E_TYPE`, like
+  `<` and `>`, instead of a silent `false` and `true`: `size == 0`,
+  `size != 0`, `1mb == 1000000` and `1h == 3600` no longer match or miss
+  everything. A number is never converted to a `size` or a `duration`; the
+  error names the literal with a unit (`size == 0b`). `null` keeps its rule.
+- `summarize` refuses values of different type families in one field and a
+  field of numbers written as text (as `parse` gives them) with `E_TYPE`,
+  instead of `null` for `sum` and `average` and a comparison of texts for
+  `min` and `max`. The new functions `int` and `number` convert such text:
+  `select n: int(n) |> summarize n`.
+- Integer arithmetic stays within ±(2^53 - 1), the range of an integer
+  literal: a result outside it is `E_INVALID_VALUE` with the problem
+  `overflow`, not an `int` that no literal can write.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with

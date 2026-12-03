@@ -33,9 +33,15 @@ of the `by` field.
 `count` is the number of values other than `null`; `null` values are
 skipped. Integers and numbers sum to an integer or a number and average to a
 number. Sizes and durations sum and average in their own unit, rounded to
-whole bytes and milliseconds. For text and other types, and for fields that
-mix types, `sum` and `average` are `null` and `min` and `max` follow the
-total order of values.
+whole bytes and milliseconds. For text and other types, `sum` and `average`
+are `null` and `min` and `max` follow the total order of values.
+
+Values of different type families in one field (`int` and `text`, `size`
+and `int`) are `E_TYPE`: they have no common order. A field whose values are
+all texts that hold numbers (`"10"`, `"2.5"`), as `parse` and `split`
+produce them, is `E_TYPE` too, because the texts would not sum and would
+compare as texts (`"10"` below `"3"`). Convert the field with `int` or
+`number` first: `select n: int(n) |> summarize n`.
 
 Without `fields`, each group gives one record with the number of its records
 in `count`. Groups are ordered by their value. An empty input without `by`
@@ -88,6 +94,7 @@ find "/home/user/project" |> summarize by: extension
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_UNKNOWN_FIELD` | a field is not in the records; `expected` lists their fields | use one of the listed fields |
+| `E_TYPE` | a field mixes type families, or holds only numbers written as text | convert the field first: `select n: int(n)` or `select n: number(n)` |
 | `E_LIMIT` | more groups than the limit | group by a field with fewer values |
 
 ## Related

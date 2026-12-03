@@ -40,7 +40,7 @@ places:
 | Expression | Error |
 |---|---|
 | `size > "abc"`, `modified < "never"`, `size == "abc"`: a text that does not form a value of the type of a `size`, `duration`, `instant`, `path`, `glob` or `key` field | `E_INVALID_VALUE`, with the type in `expected` |
-| `<`, `<=`, `>`, `>=` with a literal of another type family (`size > 5`, `name > 5`, `flags > 5`, `raw_name > "abc"`) | `E_TYPE` |
+| `==`, `!=`, `<`, `<=`, `>`, `>=` with a literal of another type family (`size > 5`, `size == 0`, `name == 5`, `flags > 5`, `raw_name > "abc"`) | `E_TYPE` |
 | `in` with a range and a field that is not an `int` (`size in 1..5`), and `in` with a right operand that is not a list, a range or a map (`5 in size`, `name in "abc"`) | `E_TYPE` |
 | `+ - * /` on types without a result (`size + "abc"`, `size - 5`, `modified - 5`, `name - 1`) | `E_TYPE` |
 | `~` and `!~` with a field that is not text (`flags ~ /a/`) | `E_TYPE` |
@@ -50,9 +50,11 @@ places:
 The error is placed at the literal, at the call, or at the whole operation
 when both operands are fields. Lists, maps, bytes and ranges take part with
 their type family: a literal is never converted to them, so `flags > 5` is
-rejected, while `==`, `!=` and `in` with a list or a map never raise an error
-on their elements and are not checked. `==` and `!=` with a literal of another
-type are not an error and are `false` or `true`.
+rejected, while `in` with a list or a map never raises an error on their
+elements and is not checked. A number is never converted to a `size` or a
+`duration`: write the unit (`size == 0b`, `age > 3600s`). Only `null` is
+compared with every type: `x == null` is `true` for a `null` value and
+`false` for any other.
 
 Only what does not depend on the value of the field is checked. Overflow and
 division by zero, an operand that is itself a computed expression, a field of
