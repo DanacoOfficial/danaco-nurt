@@ -77,6 +77,7 @@ fn options_of(flags: &Flags) -> RequestOptions {
     RequestOptions {
         preview: flags.preview.then_some(true),
         approve: flags.approve.then_some(true),
+        trace: flags.trace.then_some(true),
         format: flags.format,
         limit: flags.limit,
         verbosity: flags.verbosity,
