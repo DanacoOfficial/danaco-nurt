@@ -353,7 +353,7 @@ dziennikiem, i są usuwane na końcu sesji konsoli lub przez te limity.
 |---|---|---|---|
 | `code.servers` | tabela według języka | `python`: `pyright-langserver --stdio`; `typescript`, `javascript`: `typescript-language-server --stdio`; `go`: `gopls`; `rust`: `rust-analyzer`; `c`, `cpp`: `clangd` | serwery języków; każdy wpis ma `command` (program i argumenty, wyszukiwany w `PATH`) oraz opcjonalne `init` (opcje inicjalizacji) |
 | `code.servers_allow` | `all`, `off` lub lista języków | `all` | serwery, które mogą zostać uruchomione |
-| `code.server_idle` | czas trwania | `10m` | czas, po którym nieużywany serwer się zatrzymuje |
+| `code.server_idle` | czas trwania | `10m` | czas, po którym nieużywany serwer się zatrzymuje; serwer zatrzymuje się także, gdy jego katalog główny projektu przestaje istnieć i gdy proces Nurt się kończy |
 | `code.server_retry` | czas trwania | `5m` | czas przed ponownym uruchomieniem serwera, który zawiódł |
 | `code.max_servers` | liczba całkowita | `4` | serwery działające jednocześnie |
 | `code.timeout` | czas trwania | `20s` | limit czasu żądania do serwera |
