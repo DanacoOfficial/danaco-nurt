@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # bash-migration
@@ -37,6 +37,12 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 `mv A B` becomes `move "A" to: "B"`, `cp -r A B` becomes `copy "A" to: "B"`, `mkdir -p D` becomes `create "D" type: directory`, `touch F` becomes `create "F" type: file on_exists: touch`, `cat F` becomes `read "F"`, and `ls D` becomes `list "D"`. Recursion and the creation of missing parents are the default, so `-r` and `-p` need no counterpart.
 
 A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart is an error that lists the parameters of the command.
+
+## Programs of the system
+
+A program that Nurt has no command for needs neither `run` nor a list. A line that starts with the name of a program found in `PATH` (on Windows with the extensions of `PATHEXT`) runs that program without a shell, in the same call: `make test -j4` is `run ["make", "test", "-j4"]`, `cargo build --release` is `run ["cargo", "build", "--release"]`, and `node build.js cwd: "/srv/app"` is `run ["node", "build.js"] cwd: "/srv/app"`. The words keep the quoting of the shell and are never split, expanded or matched against file names; an unquoted pattern is an error, and the quoted word is passed as written. The correction is `B60`.
+
+The order of precedence is the prefix `^`, a command of Nurt, a habit that the table translates, a program in `PATH`. `find /a -name x` is therefore translated to the command `find`, and `^find /a -name x` is `run ["find", "/a", "-name", "x"]`. A program that is not in `PATH` is not run: the line gets the usual correction of a name.
 
 ## Privilege elevation
 
