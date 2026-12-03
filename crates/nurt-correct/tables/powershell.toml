@@ -634,6 +634,58 @@ stages = ["write"]
 absent = [{ params = ["Append"], arg = "mode", ident = "overwrite" }]
 
 [[entry]]
+rule = "P04"
+class = "C"
+kind = "cmdlet"
+from = ["Tee-Object"]
+
+[[entry.param]]
+name = "FilePath"
+aliases = ["Path"]
+position = 0
+type = "path"
+role = "path"
+positional = true
+
+[[entry.param]]
+name = "LiteralPath"
+aliases = ["LP"]
+type = "path"
+role = "path"
+positional = true
+
+[[entry.param]]
+name = "InputObject"
+type = "line_text"
+from_pipeline = true
+positional = true
+
+[[entry.param]]
+name = "Append"
+switch = true
+arg = "mode"
+set = "append"
+
+[[entry.param]]
+name = "Variable"
+type = "text"
+error = "the output cannot be copied into a variable; bind the result with let"
+
+[[entry.variant]]
+rule = "P04"
+error = "E_UNCORRECTABLE"
+continued = true
+problem = "tee_without_pass_through"
+message = "write ends a pipeline and passes nothing on; write the pipeline twice, once with write and once without"
+help = "help write"
+
+[[entry.variant]]
+rule = "P04"
+class = "C"
+stages = ["write"]
+absent = [{ params = ["Append"], arg = "mode", ident = "overwrite" }]
+
+[[entry]]
 rule = "P05"
 class = "C"
 kind = "cmdlet"
@@ -2489,7 +2541,7 @@ stages = ["disks"]
 rule = "P41"
 error = "E_UNCORRECTABLE"
 kind = "cmdlet"
-from = ["Register-ScheduledTask", "schtasks"]
+from = ["Register-ScheduledTask"]
 raw_args = true
 
 [[entry.variant]]
@@ -2498,6 +2550,13 @@ error = "E_UNCORRECTABLE"
 problem = "system_task"
 message = "tasks of the system scheduler are not created; schedule a console program with schedule.create"
 help = "help schedule.create"
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "program"
+from = ["schtasks"]
+handler = "schtasks"
 
 [[entry]]
 rule = "P41"
@@ -2519,22 +2578,91 @@ set = [{ stage = "windows.cim", text = "MSFT_ScheduledTask" }, { arg = "namespac
 
 [[entry]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
+class = "C"
 kind = "cmdlet"
-from = ["Start-ScheduledTask"]
+from = ["$1-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
 position = 0
 type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
 
 [[entry.variant]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
-problem = "system_task"
-message = "tasks of the system scheduler are started by the schtasks program; run it with run"
-fix = ["run [\"schtasks.exe\", \"/run\", \"/tn\", {TaskName:text}]"]
-help = "help run"
+class = "C"
+stages = ["schedule.run"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.remove"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.pause"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.resume"]
 
 [[entry]]
 rule = "P42"

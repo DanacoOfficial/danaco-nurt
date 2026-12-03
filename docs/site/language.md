@@ -271,6 +271,8 @@ A parameter of type `bool` written without a value is `true`: `remove "/tmp/x" p
 
 Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of the program and never its meaning. Corrections that touch a target of a change are reported with ranked candidates instead of being applied. The habits of bash and PowerShell and the form of each in Nurt are listed on the cheat sheets for [bash](../cheatsheets/nurt-for-bash-users.md) and [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+A habit of another shell with a flag that has no equivalent in Nurt is not an error when the system has the program: the program runs as written, without a shell, and the report marks the correction `B61` and the assumption `fallback: run` (external program, not translated). The error stays for a program that is not installed.
+
 A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
 
 A number written without a unit where a `size` or a `duration` belongs is `E_TYPE` with the replacement program in `fix`: `sleep 5` gives `sleep 5s` (seconds) and `size: 3000` gives `size: 3kb` (bytes). A value that is the whole line (`5`, `"text"`, `10mb`, `true`) is not a command; the `fix` is `evaluate` before it.
