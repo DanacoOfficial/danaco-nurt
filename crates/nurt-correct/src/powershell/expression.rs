@@ -127,10 +127,14 @@ impl Session<'_> {
                     });
                 }
                 "null" => return Ok(Expr::Null { span: None }),
+                "pid" => return Ok(call("pid", Vec::new())),
                 _ => {}
             }
         }
-        if var.is_environment() || var.is_pipeline_item() || var.scope.is_some() {
+        if var.is_environment() {
+            return Ok(environment_value(&var.name));
+        }
+        if var.is_pipeline_item() || var.scope.is_some() {
             return Err(self.unsupported_value(value, "this variable is not a named result"));
         }
         match self.known_let(&var.name) {
@@ -430,6 +434,9 @@ impl Session<'_> {
             ("math", "round", 1 | 2) => "round",
             ("int" | "int32" | "int64", "parse", 1) => "to_int",
             ("double" | "decimal", "parse", 1) => "to_number",
+            ("environment", "getenvironmentvariable", 1) => "env",
+            ("environment", "machinename", 0) | ("net.dns", "gethostname", 0) => "hostname",
+            ("environment", "processid", 0) => "pid",
             ("regex", "escape", 1) => "regex_escape",
             ("regex", "replace", 3) => "regex_replace",
             ("string", "join", 2) => {
@@ -482,6 +489,15 @@ fn level_of(operator: &str) -> Option<u8> {
         dash if dash.starts_with('-') && dash.len() > 1 => Some(2),
         _ => None,
     }
+}
+
+/// The value of the environment variable `$env:NAME`; the name of the
+/// computer that Windows keeps in `COMPUTERNAME` is the host name.
+fn environment_value(name: &str) -> Expr {
+    if name.eq_ignore_ascii_case("computername") {
+        return call("hostname", Vec::new());
+    }
+    call("env", vec![text_expr(name.to_owned())])
 }
 
 fn call(function: &str, args: Vec<Expr>) -> Expr {

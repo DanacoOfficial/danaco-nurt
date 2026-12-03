@@ -138,6 +138,19 @@ Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, za
 
 Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
 
+### Fakty o działającym programie {#facts-of-the-running-program}
+
+| Funkcja | Wynik |
+|---|---|
+| `pid()` | identyfikator procesu silnika (`$$`, `$PID`) |
+| `parent_pid()` | identyfikator jego rodzica (`$PPID`); znany tylko w Linuksie, gdzie indziej `E_UNSUPPORTED`, a polecenie `processes` go podaje |
+| `hostname()` | nazwa hosta (`$HOSTNAME`, `$env:COMPUTERNAME`) |
+| `elapsed()` | `duration` od uruchomienia programu; wywołanie w argumencie jest obliczane dla każdego rekordu |
+| `env(name)` | wartość zmiennej środowiska procesu silnika albo `null`; `default(env("X"), "y")` to `${X:-y}`. Zmienna ustawiona przez `session env:` trafia do programów `run` i nie jest czytana przez `env` |
+| `random(0..32767)` | `$RANDOM` powłoki bash |
+
+Funkcje kończą się błędem `E_UNSUPPORTED` w obliczeniu bez działającego programu, na przykład przy sprawdzaniu tekstu poza silnikiem.
+
 ### Wartości w tekście {#values-in-text}
 
 Tekst w cudzysłowach może zawierać miejsca na wartości: `"{@dir}/file"` i `"{@f.name}.bak"`. Miejscem jest `{@name}` albo `{@name.field}`; tekst jest wywołaniem `format("{}/file", @dir)`, które zapisuje drukarka. Wartość jest wstawiana jako jeden kawałek tekstu. Nie jest dzielona na słowa, nie jest czytana jako wzorzec i nie jest rozwijana, więc wartość ze spacjami, `*` lub `$` pozostaje taka, jaka jest.

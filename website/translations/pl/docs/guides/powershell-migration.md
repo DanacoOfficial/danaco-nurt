@@ -95,7 +95,9 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 
 `$env:X = 'v'` to `session env: {"X": "v"}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. `$env:X = $null` i `Remove-Item Env:X` dają `null` i usuwają zmienną. Trwałe zmienne konta lub maszyny (`setx`, `[Environment]::SetEnvironmentVariable`) nie są tłumaczone; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/X"`.
 
-`$env:X` jako wartość, `$_` i zmienne innych zakresów nie są wartościami wyrażenia. `$x`, którego nie definiuje żadne wcześniejsze przypisanie, zachowuje swój błąd. Metoda lub typ bez funkcji (`[math]::Sqrt`, `.TrimStart()`) jest odrzucany z nazwą składowej.
+W wyrażeniu `$env:X` to `env("X")`, `$env:COMPUTERNAME` i `[Environment]::MachineName` to `hostname()`, `$PID` i `[Environment]::ProcessId` to `pid()`, a `[Environment]::GetEnvironmentVariable('X')` to `env("X")`. `$LASTEXITCODE` jest nazwą `exit_code`, którą czyta warunek.
+
+`$_` i zmienne innych zakresów nie są wartościami wyrażenia. `$x`, którego nie definiuje żadne wcześniejsze przypisanie, zachowuje swój błąd. Metoda lub typ bez funkcji (`[math]::Sqrt`, `.TrimStart()`) jest odrzucany z nazwą składowej.
 
 ```nurt example
 let dir = "/home/user/app"

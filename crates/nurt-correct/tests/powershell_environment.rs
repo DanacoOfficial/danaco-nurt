@@ -81,6 +81,57 @@ fn a_named_result_is_a_place() {
 }
 
 #[test]
+fn set_environment_variable_sets_the_variable_of_the_session() {
+    assert_eq!(
+        text("[Environment]::SetEnvironmentVariable('CI', '1')"),
+        "session env: {\"CI\": \"1\"}"
+    );
+    assert_eq!(
+        text("[Environment]::SetEnvironmentVariable('CI', '1', 'Process')"),
+        "session env: {\"CI\": \"1\"}"
+    );
+}
+
+#[test]
+fn a_persistent_scope_is_uncorrectable() {
+    for scope in ["User", "Machine"] {
+        let failure = error(&format!(
+            "[Environment]::SetEnvironmentVariable('CI', '1', '{scope}')"
+        ));
+        assert_eq!(failure.code, ErrorCode::Uncorrectable, "{scope}");
+    }
+}
+
+#[test]
+fn an_environment_variable_in_an_expression_is_read_by_env() {
+    assert_eq!(
+        text("$bin = $env:HOME + '/bin'"),
+        "let bin = evaluate env(\"HOME\") + \"/bin\""
+    );
+    assert_eq!(
+        text("$v = [Environment]::GetEnvironmentVariable('CI')"),
+        "let v = evaluate env(\"CI\")"
+    );
+}
+
+#[test]
+fn the_process_and_the_host_are_functions() {
+    assert_eq!(text("$n = $PID + 1"), "let n = evaluate pid() + 1");
+    assert_eq!(
+        text("$tag = \"run-$PID\""),
+        "let tag = evaluate format(\"run-{}\", pid())"
+    );
+    assert_eq!(
+        text("$h = [Environment]::MachineName"),
+        "let h = evaluate hostname()"
+    );
+    assert_eq!(
+        text("$h = $env:COMPUTERNAME + '.lan'"),
+        "let h = evaluate hostname() + \".lan\""
+    );
+}
+
+#[test]
 fn a_value_with_several_parts_is_uncorrectable() {
     let failure = error("$env:A = Get-Date");
     assert_eq!(failure.code, ErrorCode::Uncorrectable);

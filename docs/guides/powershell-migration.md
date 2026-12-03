@@ -95,7 +95,9 @@ The corrections translate single cmdlets. The constructs of a script are written
 
 `$env:X = 'v'` is `session env: {"X": "v"}`: the session keeps the variable, and every later `run` of the session gets it. `$env:X = $null` and `Remove-Item Env:X` give `null` and remove it. Persistent variables of the account or of the machine (`setx`, `[Environment]::SetEnvironmentVariable`) are not translated; on Windows they are written with `write "registry:/HKCU/Environment/X"`.
 
-`$env:X` as a value, `$_` and the variables of other scopes are not values of an expression. A `$x` that no earlier assignment defines keeps its error. A method or a type that has no function (`[math]::Sqrt`, `.TrimStart()`) is refused with the name of the member.
+In an expression `$env:X` is `env("X")`, `$env:COMPUTERNAME` and `[Environment]::MachineName` are `hostname()`, `$PID` and `[Environment]::ProcessId` are `pid()`, and `[Environment]::GetEnvironmentVariable('X')` is `env("X")`. `$LASTEXITCODE` is the name `exit_code` that a condition reads.
+
+`$_` and the variables of other scopes are not values of an expression. A `$x` that no earlier assignment defines keeps its error. A method or a type that has no function (`[math]::Sqrt`, `.TrimStart()`) is refused with the name of the member.
 
 ```nurt example
 let dir = "/home/user/app"

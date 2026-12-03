@@ -138,6 +138,19 @@ Positions count characters. A function that maps one text to one text keeps the 
 
 A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
 
+### Facts of the running program
+
+| Function | Result |
+|---|---|
+| `pid()` | the identifier of the process of the engine (`$$`, `$PID`) |
+| `parent_pid()` | the identifier of its parent (`$PPID`); known on Linux only, `E_UNSUPPORTED` elsewhere, where the command `processes` gives it |
+| `hostname()` | the name of the host (`$HOSTNAME`, `$env:COMPUTERNAME`) |
+| `elapsed()` | the `duration` since the program started; a call in an argument is evaluated for every record |
+| `env(name)` | the value of the environment variable of the engine process, or `null`; `default(env("X"), "y")` is `${X:-y}`. A variable that `session env:` sets reaches the programs of `run` and is not read by `env` |
+| `random(0..32767)` | `$RANDOM` of bash |
+
+The functions end with `E_UNSUPPORTED` in an evaluation that has no running program, as in a check of a text outside the engine.
+
 ### Values in text
 
 A quoted text may hold places for values: `"{@dir}/file"` and `"{@f.name}.bak"`. A place is `{@name}` or `{@name.field}`; the text is the call `format("{}/file", @dir)`, which the printer writes. The value is inserted as one piece of text. It is never split into words, never read as a pattern and never expanded, so a value with spaces, `*` or `$` stays what it is.
