@@ -14,11 +14,11 @@
 //! A symbol is named by its simple name (`push`) or by a qualified name whose
 //! components are separated by `.` or `::` (`Stack.push`, `shapes::area`). A
 //! qualified name matches a definition whose container is the container
-//! named or ends with it. [`closest_names`] proposes the names a mistyped
+//! named or ends with it. `closest_names` proposes the names a mistyped
 //! symbol may have meant: names that differ in at most two characters when
 //! letter case is ignored, nearest first, in a fixed order.
 //!
-//! [`body_parts`] finds the body of a definition in the syntax tree, which the
+//! `body_parts` finds the body of a definition in the syntax tree, which the
 //! editing actions need to keep a signature, to append a member and to keep
 //! the indentation of the surroundings.
 

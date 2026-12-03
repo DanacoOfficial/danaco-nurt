@@ -52,7 +52,7 @@ pub struct Shaped {
 /// Verbosity `quiet` removes the changes, the differences, the bulk summary
 /// and the timing, the notes of the severity `info` and, for a run, the note
 /// `exit_nonzero`, which the one line of the run states already. It writes an
-/// identical note once and keeps at most [`QUIET_NOTABLE_ROWS`] notes of one
+/// identical note once and keeps at most `QUIET_NOTABLE_ROWS` notes of one
 /// code and severity; the others become one note `+N`. Verbosity `normal` keeps the changes up to `limit`, the
 /// differences up to `diff_max_hunks` hunks and `diff_max_lines` lines, and
 /// removes the timing. Verbosity `detailed` keeps the changes up to `limit`,
