@@ -55,7 +55,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "search /^\\s*console\\.debug\\\\(.*\\\\);\\s*$/ \"src\" glob: \"**/*.{ts,tsx}\" |> remove",
+  "oracle_program": "search /^\\s*console\\.debug\\(.*\\);\\s*$/ \"src\" glob: \"**/*.{ts,tsx}\" |> remove",
   "reference_bash": "find src -type f \\( -name '*.ts' -o -name '*.tsx' \\) -exec sed -i '/^[[:space:]]*console[.]debug(.*);[[:space:]]*$/d' {} +\n",
   "tags": [
     "delete-lines",

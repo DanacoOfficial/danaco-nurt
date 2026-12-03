@@ -129,6 +129,7 @@ impl ProcessHost for SystemProcessHost {
             max_cpu: None,
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         };
         let stdin = match &spec.stdin {
             ProgramInput::Bytes(bytes) => StdinSource::Bytes(bytes.clone()),

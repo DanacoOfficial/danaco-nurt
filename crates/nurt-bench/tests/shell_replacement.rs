@@ -106,6 +106,7 @@ fn install_stand_in(path: &Path) -> TestResult {
 fn options(root: &Path, jobs: usize) -> Options {
     Options {
         corpus: root.join("corpus"),
+        extra_commands: Vec::new(),
         nurt: root.join("nurt"),
         jobs,
         check_tasks: true,
@@ -181,6 +182,28 @@ fn two_measurements_give_the_same_report_for_any_number_of_threads() -> TestResu
     assert_eq!(render_json(&first)?, render_json(&second)?);
     assert_eq!(render_text(&first), render_text(&second));
     assert!(render_text(&first).contains("M1 passing 45.45 % of occurrences"));
+    Ok(())
+}
+
+#[test]
+fn extra_command_directories_add_to_the_corpus() -> TestResult {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let directory = tempfile::tempdir()?;
+    build_corpus(&directory.path().join("corpus"))?;
+    install_stand_in(&directory.path().join("nurt"))?;
+    write(
+        &directory.path().join("private/mine.jsonl"),
+        concat!(
+            r#"{"command":"ls /srv","shell":"bash","os":"linux","source":"private","count":7}"#,
+            "\n"
+        ),
+    )?;
+    let mut with_extra = options(directory.path(), 2);
+    with_extra.extra_commands = vec![directory.path().join("private")];
+    let report = run(&with_extra)?;
+    assert_eq!(report.m1.by_source["private"].weighted.native, 7);
+    assert_eq!(report.corpus.records, 6);
+    assert_eq!(report.corpus.occurrences, 18);
     Ok(())
 }
 

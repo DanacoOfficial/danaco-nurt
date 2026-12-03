@@ -100,13 +100,13 @@ impl Num {
             Self::Int(n) => *n as f64,
             Self::BigInt(n) => n.to_f64().unwrap(),
             Self::Float(n) => *n,
-            Self::Dec(n) => n.parse().unwrap(),
+            Self::Dec(n) => n.parse().unwrap_or(f64::NAN),
         }
     }
 
     pub(crate) fn length(&self) -> Self {
         match self {
-            Self::Int(i) => Self::Int(i.abs()),
+            Self::Int(i) => int_or_big(i.checked_abs(), [*i], |[x]| -x),
             Self::BigInt(i) => match i.sign() {
                 Sign::Plus | Sign::NoSign => Self::BigInt(i.clone()),
                 Sign::Minus => Self::BigInt(BigInt::from(i.magnitude().clone()).into()),
@@ -300,7 +300,9 @@ impl Hash for Num {
             Self::Float(f) => {
                 state.write_u8(0);
                 if f.is_finite() {
-                    f.to_ne_bytes().hash(state);
+                    // `0.0` and `-0.0` are equal, so they must hash alike
+                    let normalized = if *f == 0.0 { 0.0 } else { *f };
+                    normalized.to_ne_bytes().hash(state);
                 }
             }
             Self::Dec(d) => Self::from_dec_str(d).hash(state),
@@ -318,6 +320,13 @@ impl Hash for Num {
 }
 
 #[test]
+fn length_of_minimum_integer() {
+    let expected = Num::big_int(-BigInt::from(isize::MIN));
+    assert_eq!(Num::Int(isize::MIN).length(), expected);
+    assert_eq!(Num::Int(-3).length(), Num::Int(3));
+}
+
+#[test]
 fn hash_nums() {
     use core::f64::consts::PI;
     use core::hash::BuildHasher;
@@ -325,6 +334,7 @@ fn hash_nums() {
 
     assert_eq!(h(Num::Int(4096)), h(Num::big_int(4096.into())));
     assert_eq!(h(Num::Float(0.0)), h(Num::Int(0)));
+    assert_eq!(h(Num::Float(-0.0)), h(Num::Int(0)));
     assert_eq!(h(Num::Float(3.0)), h(Num::big_int(3.into())));
 
     assert_ne!(h(Num::Float(0.2)), h(Num::Float(0.4)));

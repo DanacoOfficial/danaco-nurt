@@ -10,8 +10,12 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Removal of secrets and personal data from corpus commands.
 
-`redact(command)` returns the cleaned command, or `None` when the command must
-be dropped (it contains a private key block or is longer than `MAX_LENGTH`).
+`redact(command, names)` returns the cleaned command, or `None` when the
+command must be dropped (it contains a private key block or is longer than
+`MAX_LENGTH`). `names` is a sequence of compiled patterns for names that are
+private to the user of the program, such as host names, project names or
+directories; `load_names(path)` reads them from a text file with one regular
+expression per line (empty lines and lines starting with `#` are ignored).
 The function is deterministic and idempotent.
 """
 import re
@@ -56,37 +60,35 @@ SECRET_PATTERNS = [
 
 PERSONAL_PATTERNS = [
     (re.compile(r"[A-Za-z0-9._%+-]+@((?:\d{1,3}\.){3}\d{1,3})\b"), r"user@\1"),
-    (re.compile(r"(?i)\bsekrety[\w-]*"), "secrets"),
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"), "user@example.com"),
-    (re.compile(r"/danaco-nexus/danaco-cache/accounts/[^/\s'\"]+"), "/home/user"),
-    (re.compile(r"/danaco-nexus/danaco-users/[^/\s'\"]+/[^/\s'\"]+"), "/home/user"),
-    (re.compile(r"/danaco-nexus/danaco-projects/[^/\s'\"]+/[^/\s'\"]+"), "/home/user/projects"),
-    (re.compile(r"/danaco-nexus\b"), "/srv/data"),
     (re.compile(r"/home/(?!user\b)[A-Za-z_][A-Za-z0-9_.-]*"), "/home/user"),
     (re.compile(r"/Users/(?!user\b)[A-Za-z_][A-Za-z0-9_. -]*"), "/Users/user"),
     (re.compile(r"(?i)([A-Z]:[\\/]Users[\\/])(?!user\b)[A-Za-z_][A-Za-z0-9_.-]*"), r"\1user"),
-    (re.compile(r"danaco-kvm-[A-Za-z0-9-]+"), "host.example.com"),
-    (re.compile(r"danaco-nexus-server"), "server.example.com"),
-    (
-        re.compile(
-            r"(?i)\b(?:[a-z0-9-]+\.)*(?:danaco-group|danaco-core|danacogroup|naharnowicz)\.(?:com\.)?pl\b"
-        ),
-        "example.com",
-    ),
-    (re.compile(r"(?i)\bdnaharnowicz\b"), "user"),
-    (re.compile(r"danaco-official"), "user"),
-    (re.compile(r"(?i)\bdanaco-(?!nurt\b)[a-z0-9]+(?:[_-][a-z0-9]+)*"), "project"),
-    (re.compile(r"\bDANACO_"), "AGENT_"),
     (re.compile(r"\b(?!127\.|0\.0\.0\.0\b|255\.)\d{1,3}(?:\.\d{1,3}){3}\b"), "192.0.2.1"),
 ]
 
+NAME_PLACEHOLDER = "example"
 
-def redact(command):
+
+def load_names(path):
+    """Reads the private name patterns of the user from a text file."""
+    patterns = []
+    with open(path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            text = line.strip()
+            if text and not text.startswith("#"):
+                patterns.append(re.compile(text))
+    return patterns
+
+
+def redact(command, names=()):
     """Returns the cleaned command or None when it must be dropped."""
     if len(command) > MAX_LENGTH or DROP.search(command):
         return None
     for pattern, replacement in SECRET_PATTERNS:
         command = pattern.sub(replacement, command)
+    for pattern in names:
+        command = pattern.sub(NAME_PLACEHOLDER, command)
     for pattern, replacement in PERSONAL_PATTERNS:
         command = pattern.sub(replacement, command)
     command = command.replace("\r\n", "\n").strip("\n")
