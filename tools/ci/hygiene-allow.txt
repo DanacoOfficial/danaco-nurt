@@ -374,3 +374,9 @@ promotional-word branding/guidelines/book_production.py
 # The convention of branches names the ruleset of this repository, whose name
 # is Polish.
 polish-text docs/conventions/branches-and-releases.md
+
+# The corpus of the shell replacement measures holds commands of agent sessions
+# and scripts of third parties as data: home directories of other accounts,
+# Polish text of commit messages and the wording of their authors.
+content tests/corpus/*
+style tests/corpus/*

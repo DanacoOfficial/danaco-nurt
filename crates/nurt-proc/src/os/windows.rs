@@ -28,8 +28,8 @@ use std::io::{self, Read, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
@@ -42,7 +42,7 @@ use windows_sys::Win32::Foundation::{
     SetHandleInformation, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::System::Console::{
-    CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList,
+    CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList, HPCON,
 };
 use windows_sys::Win32::System::IO::{
     CreateIoCompletionPort, GetQueuedCompletionStatus, OVERLAPPED,
@@ -63,17 +63,20 @@ use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
     DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess,
     GetProcessTimes, IDLE_PRIORITY_CLASS, INFINITE, InitializeProcThreadAttributeList,
-    NORMAL_PRIORITY_CLASS, OpenProcess, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_CREATION_FLAGS,
-    PROCESS_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SUSPEND_RESUME,
-    PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
-    TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
+    NORMAL_PRIORITY_CLASS, OpenProcess, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+    PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_SYNCHRONIZE,
+    PROCESS_TERMINATE, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess,
+    UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
 use super::{
     Exit, Finished, Streams, ended_by_supervisor, io_error, process_denied, process_gone,
     process_replaced, same_start, spawn_error, unsupported_signal,
 };
-use crate::iface::{Priority, ResourceUsage, SpawnRequest, StdinSource};
+use crate::iface::{Priority, ResourceUsage, SpawnRequest, StdinSource, TerminalUse};
+use crate::terminal::windows::{Console, PseudoConsole};
+use crate::terminal::{self, TerminalSize};
 
 #[link(name = "ntdll", kind = "raw-dylib")]
 unsafe extern "system" {
@@ -111,6 +114,9 @@ pub(crate) struct Tree {
     port: OwnedHandle,
     terminated: AtomicBool,
     limit: Mutex<Option<LimitHit>>,
+    /// Pseudoconsole of a program on a terminal; closed when the main
+    /// process ends, so that its output reaches the end.
+    pseudo: Option<Arc<PseudoConsole>>,
 }
 
 impl Tree {
@@ -128,6 +134,9 @@ impl Tree {
         }
         let job = create_job(request).map_err(fail)?;
         let port = associate_port(&job).map_err(fail)?;
+        if request.terminal != TerminalUse::None {
+            return Self::spawn_on_console(request, job, port);
+        }
         let input = ChildInput::open(&request.stdin).map_err(fail)?;
         let (stdout_read, stdout_write) = pipe().map_err(fail)?;
         let (stderr_read, stderr_write) = if request.merge_stderr {
@@ -154,33 +163,15 @@ impl Tree {
             priority_class(request.limits.priority),
         )
         .map_err(fail)?;
-        // SAFETY: `CreateProcessW` returned owned handles of the new process
-        // and its main thread.
-        let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
-        // SAFETY: as above.
-        let thread = unsafe { OwnedHandle::from_raw_handle(info.hThread) };
-        // SAFETY: both handles are open; the process has not run yet.
-        if unsafe { AssignProcessToJobObject(raw(&job), raw(&process)) } == 0 {
-            let error = io::Error::last_os_error();
-            // SAFETY: the process handle is open and the process is ours.
-            unsafe { TerminateProcess(raw(&process), TERMINATED_EXIT_CODE) };
-            return Err(fail(error));
-        }
-        // SAFETY: the thread handle is open and the thread was created
-        // suspended.
-        if unsafe { ResumeThread(raw(&thread)) } == u32::MAX {
-            let error = io::Error::last_os_error();
-            // SAFETY: the job handle is open.
-            unsafe { TerminateJobObject(raw(&job), TERMINATED_EXIT_CODE) };
-            return Err(fail(error));
-        }
+        let process = enter_job(&job, info).map_err(fail)?;
         // The program must be the only writer of its output pipes for the
         // end of output to be seen.
-        drop((thread, stdout_write, stderr_write));
+        drop((stdout_write, stderr_write));
         let streams = Streams {
             stdin: input.writer(),
             stdout: Box::new(File::from(stdout_read)),
             stderr: stderr_read.map(|read| Box::new(File::from(read)) as Box<dyn Read + Send>),
+            device: None,
         };
         let tree = Self {
             pid: info.dwProcessId,
@@ -189,8 +180,77 @@ impl Tree {
             port,
             terminated: AtomicBool::new(false),
             limit: Mutex::new(None),
+            pseudo: None,
         };
         Ok((tree, streams))
+    }
+
+    /// Starts the program of `request` on a pseudoconsole, in the job object
+    /// `job`.
+    fn spawn_on_console(
+        request: &SpawnRequest,
+        job: OwnedHandle,
+        port: OwnedHandle,
+    ) -> Result<(Self, Streams)> {
+        let fail = |error: io::Error| spawn_error(&request.program, &error);
+        let size = match request.terminal {
+            TerminalUse::Attach => {
+                terminal::windows::window_size().unwrap_or_else(TerminalSize::fallback)
+            }
+            TerminalUse::Capture | TerminalUse::None => TerminalSize::capture(),
+        };
+        let mut console = Console::open(size).map_err(fail)?;
+        let handle = console
+            .pseudo
+            .raw()
+            .ok_or_else(|| fail(io::Error::other("the pseudoconsole is closed")))?;
+        let command_line = command_line(request)?;
+        let environment = environment_block(&request.env)?;
+        let application = wide(request.program.as_os_str())?;
+        let cwd = wide(request.cwd.as_os_str())?;
+        let info = create_on_console(
+            &application,
+            command_line,
+            &environment,
+            &cwd,
+            handle,
+            priority_class(request.limits.priority),
+        )
+        .map_err(fail)?;
+        let process = enter_job(&job, info).map_err(fail)?;
+        let pseudo = Arc::clone(&console.pseudo);
+        let streams = if request.terminal == TerminalUse::Capture {
+            Streams {
+                stdin: Some(Box::new(console.captured_input().map_err(fail)?)),
+                stdout: Box::new(console.screen().map_err(fail)?),
+                stderr: None,
+                device: None,
+            }
+        } else {
+            Streams {
+                stdin: None,
+                stdout: Box::new(io::empty()),
+                stderr: None,
+                device: Some(console),
+            }
+        };
+        let tree = Self {
+            pid: info.dwProcessId,
+            process,
+            job,
+            port,
+            terminated: AtomicBool::new(false),
+            limit: Mutex::new(None),
+            pseudo: Some(pseudo),
+        };
+        Ok((tree, streams))
+    }
+
+    /// Whether the main process was stopped by a signal of the terminal.
+    /// Windows has none: the console stops programs itself, on the key
+    /// `Ctrl-Z`, and records the stop.
+    pub(crate) fn has_stopped(&self) -> bool {
+        false
     }
 
     /// Process identifier of the main process.
@@ -202,6 +262,9 @@ impl Tree {
     pub(crate) fn wait_exit(&self) -> Result<()> {
         // SAFETY: the process handle is open for the lifetime of `self`.
         if unsafe { WaitForSingleObject(raw(&self.process), INFINITE) } == WAIT_OBJECT_0 {
+            if let Some(pseudo) = &self.pseudo {
+                pseudo.close();
+            }
             Ok(())
         } else {
             Err(io_error(
@@ -962,6 +1025,44 @@ impl<'a> AttributeList<'a> {
         Ok(list)
     }
 
+    /// List that gives the program the pseudoconsole `console`.
+    fn with_pseudo_console(console: HPCON) -> io::Result<Self> {
+        let mut size: usize = 0;
+        // SAFETY: a null list queries the required size; the call reports
+        // an insufficient buffer by design.
+        unsafe { InitializeProcThreadAttributeList(ptr::null_mut(), 1, 0, &raw mut size) };
+        let words = size.div_ceil(std::mem::size_of::<usize>());
+        let mut list = Self {
+            buffer: vec![0usize; words],
+            handles: &[],
+        };
+        // SAFETY: the buffer holds `size` writable bytes, aligned for the
+        // list.
+        if unsafe { InitializeProcThreadAttributeList(list.as_ptr(), 1, 0, &raw mut size) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: the list is initialized; the value of the attribute is the
+        // handle of the pseudoconsole itself, which stays open until the
+        // program has been created.
+        let updated = unsafe {
+            UpdateProcThreadAttribute(
+                list.as_ptr(),
+                0,
+                PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE as usize,
+                console as *const c_void,
+                std::mem::size_of::<HPCON>(),
+                ptr::null_mut(),
+                ptr::null(),
+            )
+        };
+        if updated == 0 {
+            let error = io::Error::last_os_error();
+            list.buffer.clear();
+            return Err(error);
+        }
+        Ok(list)
+    }
+
     fn as_ptr(&mut self) -> *mut c_void {
         self.buffer.as_mut_ptr().cast()
     }
@@ -973,6 +1074,75 @@ impl Drop for AttributeList<'_> {
             // SAFETY: the list was initialized by `with_handles`.
             unsafe { DeleteProcThreadAttributeList(self.as_ptr()) };
         }
+    }
+}
+
+/// Assigns the suspended program to `job` and lets it run; returns its
+/// process handle. The handle of its main thread is closed.
+fn enter_job(job: &OwnedHandle, info: PROCESS_INFORMATION) -> io::Result<OwnedHandle> {
+    // SAFETY: `CreateProcessW` returned owned handles of the new process and
+    // its main thread.
+    let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
+    // SAFETY: as above.
+    let thread = unsafe { OwnedHandle::from_raw_handle(info.hThread) };
+    // SAFETY: both handles are open; the process has not run yet.
+    if unsafe { AssignProcessToJobObject(raw(job), raw(&process)) } == 0 {
+        let error = io::Error::last_os_error();
+        // SAFETY: the process handle is open and the process is ours.
+        unsafe { TerminateProcess(raw(&process), TERMINATED_EXIT_CODE) };
+        return Err(error);
+    }
+    // SAFETY: the thread handle is open and the thread was created suspended.
+    if unsafe { ResumeThread(raw(&thread)) } == u32::MAX {
+        let error = io::Error::last_os_error();
+        // SAFETY: the job handle is open.
+        unsafe { TerminateJobObject(raw(job), TERMINATED_EXIT_CODE) };
+        return Err(error);
+    }
+    Ok(process)
+}
+
+/// Creates the suspended program on the pseudoconsole `console`. The program
+/// has no standard handles of its own; the pseudoconsole supplies them.
+fn create_on_console(
+    application: &[u16],
+    mut command_line: Vec<u16>,
+    environment: &[u16],
+    cwd: &[u16],
+    console: HPCON,
+    priority: PROCESS_CREATION_FLAGS,
+) -> io::Result<PROCESS_INFORMATION> {
+    let mut attributes = AttributeList::with_pseudo_console(console)?;
+    // SAFETY: `STARTUPINFOEXW` is a plain structure; zero is its empty value.
+    let mut startup: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
+    startup.StartupInfo.cb = u32::try_from(std::mem::size_of::<STARTUPINFOEXW>()).unwrap_or(0);
+    startup.lpAttributeList = attributes.as_ptr();
+    let flags =
+        CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | priority;
+    // SAFETY: `PROCESS_INFORMATION` is a plain structure written by the call.
+    let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+    // SAFETY: every string is NUL-terminated and outlives the call, the
+    // command line is writable, the attribute list and the pseudoconsole stay
+    // valid until the call returns.
+    let created = unsafe {
+        CreateProcessW(
+            application.as_ptr(),
+            command_line.as_mut_ptr(),
+            ptr::null(),
+            ptr::null(),
+            0,
+            flags,
+            environment.as_ptr().cast::<c_void>(),
+            cwd.as_ptr(),
+            &raw const startup.StartupInfo,
+            &raw mut info,
+        )
+    };
+    let failure = (created == 0).then(io::Error::last_os_error);
+    drop(attributes);
+    match failure {
+        Some(error) => Err(error),
+        None => Ok(info),
     }
 }
 

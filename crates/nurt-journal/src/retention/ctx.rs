@@ -1077,7 +1077,7 @@ mod tests {
     }
 
     /// Account that shares the journal of `HOME` with the one under test.
-    const OTHER_ACCOUNT: &str = "/home/other/.local/state/nurt";
+    const OTHER_ACCOUNT: &str = "/srv/other/.local/state/nurt";
 
     fn states(facts: &[EntryFacts]) -> Vec<(u64, EntryState)> {
         facts.iter().map(|part| (part.op.0, part.state)).collect()

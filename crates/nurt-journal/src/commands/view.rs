@@ -316,7 +316,10 @@ mod tests {
     fn binary_content_has_no_text() {
         assert!(as_text(b"a\0b").is_none());
         assert!(as_text(&[0xff, 0xfe]).is_none());
-        assert_eq!(as_text("zażółć".as_bytes()), Some("zażółć"));
+        assert_eq!(
+            as_text("za\u{17c}\u{f3}\u{142}\u{107}".as_bytes()),
+            Some("za\u{17c}\u{f3}\u{142}\u{107}")
+        );
     }
 
     #[test]

@@ -24,6 +24,8 @@
 //! | `progress-wait` | emits stage progress, then behaves as `wait` |
 //! | `rendezvous` | waits until the configured number of calls run at once |
 //! | `session` | rendered text is the engine session of the request |
+//! | `long` | rendered text of [`LONG_TEXT_CHARS`] characters, longer than any part of 500 characters |
+//! | `max-chars` | rendered text is the call option `max_chars` that reached the engine |
 //! | `job:<id>` | starts the job `<id>` that outlives the call: emits `job.started`, reports `ok`, and when the test releases the jobs emits output and `job.finished` with a verdict |
 //! | `job-plain:<id>` | as `job:<id>`, but `job.finished` has no verdict and exit code 3 |
 //! | `job-foreground:<id>` | starts and finishes the job `<id>` within the call |
@@ -62,6 +64,9 @@ pub(crate) const CORE_DESCRIPTION: &str = "Runs programs of the Nurt language.";
 
 /// Longest wait of a test for a message or a scripted condition.
 pub(crate) const WAIT: Duration = Duration::from_secs(10);
+
+/// Characters of the rendered text of the scripted program `long`.
+pub(crate) const LONG_TEXT_CHARS: usize = 40_000;
 
 /// Counter that tests can wait on.
 #[derive(Default)]
@@ -359,6 +364,16 @@ impl Backend for MockBackend {
                     &session,
                 ))
             }
+            "long" => Ok(response(
+                request,
+                Report::new(ReportStatus::Ok, "find"),
+                &"x".repeat(LONG_TEXT_CHARS),
+            )),
+            "max-chars" => Ok(response(
+                request,
+                Report::new(ReportStatus::Ok, "find"),
+                &request.options.max_chars().to_string(),
+            )),
             other => Ok(response(
                 request,
                 failed(ErrorCode::Syntax, &format!("unknown program {other}")),

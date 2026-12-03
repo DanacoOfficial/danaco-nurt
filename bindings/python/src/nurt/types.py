@@ -434,6 +434,7 @@ NotableCode = Literal[
     "interactive_program",
     "opaque_script",
     "low_space",
+    "native_fallback",
 ]
 
 
@@ -559,6 +560,7 @@ ErrorCode = Literal[
     "E_JOURNAL_CORRUPT",
     "E_UNKNOWN_JOB",
     "E_JOB_STATE",
+    "E_INTERACTIVE",
     "E_TEST_NO_FRAMEWORK",
     "E_UNKNOWN_RUN",
     "E_UNKNOWN_ANALYSIS",
