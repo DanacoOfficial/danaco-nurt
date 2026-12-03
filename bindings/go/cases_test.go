@@ -196,6 +196,9 @@ func pointerGet(document any, pointer string) (any, bool) {
 	if pointer == "" {
 		return document, true
 	}
+	if pointer[0] != '/' {
+		return nil, false
+	}
 	target := document
 	for _, raw := range strings.Split(pointer, "/")[1:] {
 		part := strings.ReplaceAll(strings.ReplaceAll(raw, "~1", "/"), "~0", "~")
@@ -765,6 +768,9 @@ func TestPointersAddressMembersAndItems(t *testing.T) {
 	}
 	if _, ok := pointerGet(document, "/value/-1"); ok {
 		t.Error("/value/-1 exists")
+	}
+	if _, ok := pointerGet(document, "value"); ok {
+		t.Error("a pointer without the leading slash addresses a value")
 	}
 	if got, ok := pointerGet(document, ""); !ok || !reflect.DeepEqual(got, document) {
 		t.Error("the empty pointer does not address the document")
