@@ -243,6 +243,7 @@ pub(super) fn plan(
     let first = &programs.args[0];
     for name in [
         "as_file",
+        "as_sink",
         "wait",
         "background",
         "retry",

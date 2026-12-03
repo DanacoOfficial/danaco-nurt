@@ -437,6 +437,12 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `pipe` | `list<map>` | none | Programs after the first one in a pipe, each a map of its parameters (command, cwd, env, timeout, merge_stderr); written as `run [...] \|> run [...] input: stdin`. |
 | `pipefail` | `bool` | `false` | The exit code of a pipe is the one of the last program that failed, not of the last program. |
 | `as_file` | `map<list<text>>` | none | Programs whose standard output is written to temporary files; `<name>` in an argument of command is replaced by the path of the file of name, as `<(...)` is in a shell. |
+| `as_sink` | `map<any>` | none | Programs that read a file the program writes, as `>(...)` does in a shell: `<name>` in an argument of command is replaced by the path of a temporary file, and after the program ended the program of name reads the file as its standard input. A value is a command, or a map of `command` and `stdout`, the file that receives the output of the sink. |
+| `coproc` | `text` | none | Name of a program that stays running between calls, as `coproc` does in a shell: the first call with the name starts command, later calls with the name and the same command talk to it with send, receive, until and close. The result is one map record. |
+| `send` | `text \| list<text>` | none | With coproc: the lines written to the standard input of the program; the line break is added. |
+| `receive` | `int` | none | With coproc: the number of lines read from the standard output of the program, until timeout. |
+| `until` | `regex` | none | With coproc: read lines up to the first one that matches, that line included, until timeout. |
+| `close` | `bool` | `false` | With coproc: close the input, read what is left and wait for the program to end. |
 | `stdout` | `path` | none | File that receives the standard output; the output is not returned in the result. |
 | `stderr` | `path \| enum(stdout)` | none | File that receives the standard error; stdout sends it where the standard output goes. |
 | `mode` | `enum(create\|overwrite\|append)` | `overwrite` | How the files of stdout, stderr and tee are opened: create fails when the file exists, overwrite replaces it, append adds to its end. |
@@ -477,11 +483,65 @@ run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
   of `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); only programs built
   with the C runtime of Microsoft see them, and other programs ignore them.
 
+## Programs that read a file the program writes
+
+`as_sink` is `>(...)` of a shell. The program receives the path of a temporary
+file where `<name>` stands, and the program of the sink reads that file as its
+standard input:
+
+```
+run ["tool", "--log", "<log>"] as_sink: {log: ["gzip", "-c"]}
+run ["tool", "--log", "<log>"] as_sink: {log: {command: ["gzip", "-c"], stdout: "tool.log.gz"}}
+```
+
+* A shell starts the reader at once and streams the data to it. Here the sink
+  starts after the program ended and reads the whole file, so a program that
+  needs its reader to run while it writes, or that writes without end, does not
+  fit. For every other program the result is the same.
+* The program is waited for until it ends, as with `wait: forever`; `background`
+  is refused with `as_sink`.
+* The output of a sink is dropped, unless the sink is a map with `stdout`: the
+  file then receives it, and `undo` restores its previous content.
+* A sink that ends with a code other than 0 fails the call with
+  `E_STAGE_FAILED`, after the main program ended.
+* A name that no argument uses is `E_ARG`. `as_sink` does not apply to a pipe of
+  programs, to a run over input records or to a batch file.
+
+## A program that stays running
+
+`coproc` is the coprocess of a shell. The first call with a name starts the
+program; later calls with the same name and the same command talk to it:
+
+```
+run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1
+run ["bc", "-l"] coproc: "calc" send: ["2+2", "3*3"] receive: 2
+run ["bc", "-l"] coproc: "calc" close: true
+```
+
+* `send` is a line or a list of lines; the line break is added. `receive: N`
+  reads `N` lines; `until: /pattern/` reads up to the first line that matches,
+  that line included. Both end at `timeout`, 10 seconds when the call gives none;
+  a read that ends so is not an error: `timed_out` is `true`, the lines read so
+  far are returned and the next call reads the rest.
+* `close: true` closes the input, reads what is left and waits for the program
+  to end, up to `timeout`; a program that does not end is ended.
+* The result is one `map` record: `coproc`, `pid`, `started` (the call started
+  the program), `sent`, `received`, `lines`, `matched`, `timed_out`, `exited`
+  and `exit_code`.
+* The program lives in the process that runs the Nurt program: a script, a
+  session, a program of several statements. A call of `nurt` that runs one
+  statement ends with it and takes the program with it.
+* The standard error of the program is dropped. The program is not a job: it has
+  no limits other than `timeout` of a read and is not listed by `jobs`.
+* A name that was started with another command is `E_ARG`. A name has letters,
+  digits, `_` and `-`. `coproc` does not combine with `pipe`, `as_file`,
+  `as_sink`, `input`, `batch` and `shell`.
+
 ## Input and output
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none`, `any` | `exec`, `job` |
+| default | `none`, `any` | `exec`, `job`, `map` |
 
 ## Effect
 
