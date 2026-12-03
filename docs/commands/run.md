@@ -238,9 +238,15 @@ take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
 
-`run` starts the program without a shell, so a line with pipes, redirections
-or `&&` needs the parameter `shell` (`sh`, `bash`, `powershell` or `cmd`;
-default `none`). With a shell, `command` is one text, the line of the shell,
+The parameter `shell` (`sh`, `bash`, `powershell` or `cmd`; default `none`)
+runs a line of a shell. It is deprecated, as are the calls `run ["bash", "-c",
+…]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` and `run ["cmd",
+"/C", …]`: the run works as before, and the report carries the note
+`deprecated_shell` (severity `warning`) whose `detail` is `deprecated: shell;
+use: <program>` with the program of Nurt that the correction gives for the
+line, or `deprecated: shell` alone when the line has no translation. A pipe is
+`|>`, `2>&1` is `merge_stderr: true`, a list joined with `&&` is `steps`. With
+a shell, `command` is one text, the line of the shell,
 and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
 -NonInteractive -Command` or `powershell` where `pwsh` is not installed,
 `cmd /C`). The run has the jobs, the verdict, the limits, `cwd`, `env` and the
