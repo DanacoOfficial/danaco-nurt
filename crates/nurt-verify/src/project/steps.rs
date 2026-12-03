@@ -6,7 +6,7 @@
 // Responsibility:   Running of one step of a project check: format, build, lint and test.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running of one step of a project check.

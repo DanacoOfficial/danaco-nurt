@@ -6,7 +6,7 @@
 // Responsibility:   Commands that change the cells of a notebook.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that change the cells of a notebook: `notebook.insert`,

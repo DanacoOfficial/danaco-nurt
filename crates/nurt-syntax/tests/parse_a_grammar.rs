@@ -6,7 +6,7 @@
 // Responsibility:   Productions of the variant A grammar: statements, stages, arguments, expressions, sub-pipelines, spans, nesting and metadata.
 // Dependencies:     nurt_contracts, parse_a_support, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Productions of the variant A grammar: statements, stages, arguments,

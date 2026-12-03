@@ -6,7 +6,7 @@
 // Responsibility:   Execution context for tests of `nurt-net` commands: the real monotonic clock, a fixed host description and helpers for arguments and output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution context for tests of `nurt-net` commands: the real monotonic
