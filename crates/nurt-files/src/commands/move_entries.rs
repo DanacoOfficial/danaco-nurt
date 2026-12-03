@@ -37,6 +37,7 @@ use super::conflict::{
 };
 use crate::common::mutation::planned_change;
 use crate::common::path::PATH_FIELD;
+use crate::common::protect;
 use crate::registry;
 
 const COMMAND: &str = "move";
@@ -207,8 +208,10 @@ struct Planner<'a> {
 
 impl Planner<'_> {
     fn move_entry(&mut self, source: &Source, destination: &Destination) -> Result<()> {
+        protect::check(self.ctx, &source.path)?;
         let meta = source.require(self.fs)?;
         let target = self.placer.place(&source.path, destination)?.path;
+        protect::check_target(self.ctx, &target)?;
         if target == source.path {
             return Err(same_entry_error(&source.path));
         }
@@ -403,6 +406,20 @@ mod tests {
                     .starts_with(&nurt_testkit::paths::abs("/out"))
             );
         }
+    }
+
+    #[test]
+    fn a_protected_directory_is_not_moved() {
+        let test = TestContext::new();
+        dir(&test, "/etc");
+        dir(&test, "/data/out");
+        let moved = to(args(&[&abs("/etc")]), &abs("/data/out/etc"));
+        let error = run(&Move, &test, &moved, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(error.problem.as_deref(), Some("system_path"));
+        assert!(error.fix.is_empty());
+        assert!(test.fs().exists(&abs("/etc")));
+        assert_untouched(&test);
     }
 
     #[test]

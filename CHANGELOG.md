@@ -22,6 +22,16 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- Protected paths (critical): `remove`, `erase`, `move`, `rename` and `copy`
+  refuse the root of a file system, the home directory of every
+  account, the system directories (`/etc`, `/usr`, `/var`, `C:\Windows`, and the
+  others listed in the page "Effect report"), the state directory and the
+  journal directories with `E_INVALID_VALUE`, with `approve` and with
+  `privilege: elevated`. The refusal has no `fix`, so a `fix` never repeats the
+  call with `privilege: elevated` for such a path or for a directory tree that
+  cannot be read. The shell commands `rm -rf /`, `rm -rf /*`, `rm -rf ~`,
+  `rm -rf $HOME`, `rm -rf /etc` and `sudo rm -rf /` end with the same error
+  instead of a translation to `remove`.
 - The tests of the engine no longer depend on the place of the target directory
   of the build: a test that writes in a temporary directory declares it as its
   project, so that the zone rule for the home directory outside the project does
