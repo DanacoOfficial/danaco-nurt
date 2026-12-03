@@ -42,6 +42,17 @@ their own version numbers, described in the specification.
   of this repository).
 ### Fixed
 
+- `packaging/release/render.py` rendered every `*.in` file of `packaging/`,
+  including `windows-installer/setup.rc.in`, which the build script of the
+  setup wizard fills (`@VERSION_COMMA@`), so the render of the package manifests
+  and four tests failed since the setup wizard was added in 0.1.2. The
+  directories of build templates (`windows-installer`) are skipped, and a test
+  checks the rule.
+- The copies of the workflows in `packaging/ci` (`release.yml`)
+  was not updated with `.github/workflows` since 0.1.2 and lacked the macOS
+  job and later changes; it equals the installed workflow again, apart from
+  the path fields of the header, as `test_ci_tools` and `test_musl_build`
+  require.
 - `head`, `tail` and `grep` after a program are folded into the parameters of
   `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
   unfiltered output of `a`.
@@ -204,6 +215,27 @@ their own version numbers, described in the specification.
   the names in the folder `compat` at the end of `PATH`
   (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
   `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
+- `tools/release/full-check.sh` runs the full check of a release branch: the
+  checks of continuous integration (format, patterns refreshed with no
+  difference, clippy, build, tests, doctests, differential tests, `cargo doc`,
+  `cargo deny`, advisories), of the hygiene workflow (content, style, headers,
+  commits, ShellCheck, actionlint), of the release scripts and, new, of the
+  workflows of the bindings that run only after a merge into `main` (the
+  generated types, tests, `mypy` and `ruff` of Python, and the Node.js, Go,
+  .NET and Java bindings), with a log per step, a summary and an exit code.
+  The step `generated-files` fails when a `--check` option of a generator is
+  not covered by a step. A release is merged into `main` only after the full
+  check is green (`docs/conventions/branches-and-releases.md`). The release
+  0.1.5 was merged with an outdated `bindings/python/src/nurt/types.py` that
+  the workflow `python-binding` found on `main`.
+- The test `packaging/tests/test_windows_resources.py` finds every Windows
+  resource template of the repository (`*.rc.in`, `*.rc` and any file with a
+  `VERSIONINFO` statement) and requires `FileDescription` and `ProductName` to
+  be "Danaco Nurt" and `CompanyName` to be "Danaco Holding Group Sp. z o.o.".
+  The file description of the setup wizard and of `nurt.exe` was "Danaco Nurt
+  setup" and "Danaco Nurt command shell" in 0.1.5; the test fails when such a
+  value returns. The release workflow and `tools/release/full-check.sh` run it
+  with the other packaging tests.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
@@ -288,6 +320,60 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- Specification of the control flow and error handling of release 0.1.6
+  (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
+  `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
+  `continue`, `return` and `exit`; `try { … } on_error as e { … } finally { … }`;
+  the cleanup declarations `on_exit { … }` and `on_signal interrupt { … }`;
+  `return` with a value and the result type of a function
+  (`define f(n: int): int { … }`); `exit N`; `import "lib.nurt"`; the block
+  `with cwd: … env: … { … }`; and the range source of `each` with the option
+  `step`. Syntax tree version 1.2 (`nurt-ast/1` and `nurt-bound/1`); documents
+  of version 1.1 are read unchanged.
+- The parser, the printer and the validator of the syntax tree read, print
+  and check the new statements; `&&` and `||` are tokens of the language and no
+  longer foreign tokens of the tolerant lexer.
+- Control flow and error handling of release 0.1.6 run: the chains `A && B` and
+  `A || B` (a chain is one journal entry, all or nothing);
+  `try { … } on_error as e { … } finally { … }`, which rolls the body back
+  before the handler runs; the cleanups `on_exit { … }` and
+  `on_signal interrupt { … }`, which run after an error, an interruption or an
+  `exit`; `return` with a value, typed results of functions, recursion and calls
+  of functions in the expressions of conditions and values; `exit N`, which the
+  command line returns as its exit code through the new report member `exit`;
+  `each 1..10 as n step: 2`; `import "lib.nurt"` with a check of the owner and
+  of the permissions of the file, a check of cycles and a path relative to the
+  importing file; and `with cwd: … env: … { … }`.
+- The bash translation of `exit`, `return`, `source` and `.`, `trap` on `EXIT`,
+  `INT`, `TERM` and `HUP`, lists joined by `&&` and `||` that no condition
+  expresses, and groups `{ …; }`. The migration guides and the language page
+  describe the forms, with their Polish translations.
+- The trace of the execution, the equivalent of `set -x` and
+  `Set-PSDebug -Trace 1`: the call option `trace` (command line `--trace` of
+  `exec`, `run` and `script`) and the block `with trace: true { … }` write one
+  line per statement, branch of a `when`, iteration and `let` into the new
+  report member `trace`. The report member `exit` is documented in
+  `spec/report.md`.
+- The command `eval "<program>"` runs a text as a Nurt program and returns its
+  records, the Nurt form of `eval` of a shell and of `Invoke-Expression`. The
+  text goes through the same front end, binder, planner and executor as any
+  program; only a program that reads runs, and a text that changes the world or
+  calls `eval` is refused with `E_ARG`.
+- The command `ask "<question>" [choices: […]] [default: "x"]` reads an answer
+  from the user at a terminal and returns it, the Nurt form of `read -p`,
+  `select` and `Read-Host`. A call without a terminal for the user ends with
+  `E_INTERACTIVE` and a `fix` that makes the answer a parameter of the script.
+- A call of a function of the program may stand in an argument of a stage
+  (`evaluate fact(5) + 1`, `write "/srv/out.txt" label(3)`): it runs once,
+  before the stage, and its value is the argument. A function that changes the
+  world is still called as a statement.
+- Closures and higher-order functions: a `define` in the body of a function
+  sees the names of the enclosing function with the values they had when it
+  ran, and `call("name", argument, …)` calls the function that a text names, so
+  a function can be the parameter of another one. `call` refuses a function
+  that changes the world; a `define` is still refused inside any other block.
+- `help functions` shows the guide of functions: definition, results, calls in
+  expressions and in arguments of stages, recursion, closures and `call`.
 
 ### Changed
 
@@ -301,6 +387,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The README of `tools/release` describes the release and the build mode of
+  `build-release.sh`, the checks before the build and how the macOS archives
+  that the workflow `release.yml` builds join the release and `checksums.txt`.
 - `next` gives a part of the lines that a long `run` left out of the size of
   the `limit` of the call or, without it, of `output.first_chars` divided by
   100 (1000 lines with the default), and never fewer lines than the first
@@ -334,6 +423,23 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `exit_code` in a condition after a program that was run by a statement of
+  its own (`run ["make"]` followed by `when exit_code != 0 { … }`) is the exit
+  code of that run; before, the name was unknown there.
+- The result of an `each` that only reads is the records of all its
+  iterations; before, it was the records of the last iteration.
+- `tools/release/build-release.sh` no longer leaves targets out of a release
+  without a word. A run with `--sign` or `--codesign` builds the full set of
+  six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64
+  and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and
+  `NURT_RELEASE_AARCH64=0`; `auto` is kept for a build without signing, which
+  now logs every skipped target with the reason. Before anything is built, the
+  script checks the installed Rust targets (`rustup target list --installed`),
+  zig, `cargo-xwin`, clang, the resource compiler and `llvm-objcopy`, and stops
+  at once with every problem listed and the fix (`rustup target add ...`, the
+  `RUSTUP_HOME` that was searched). In 0.1.5 the build skipped the musl and
+  Linux aarch64 targets because their libraries were not installed, and the
+  build of `aarch64-pc-windows-msvc` failed after more than ten minutes.
 - The process tests of `nurt-cli` that keep a private journal directory
   (`.nurt-journal-test-*`) now remove it from every ancestor of their
   temporary directories and from `$HOME` when the test ends for any reason,

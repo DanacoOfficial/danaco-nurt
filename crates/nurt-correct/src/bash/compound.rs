@@ -151,7 +151,18 @@ pub(crate) fn has_compound(tokens: &[PosixToken]) -> bool {
 fn is_keyword(word: &str) -> bool {
     matches!(
         word,
-        "if" | "for" | "while" | "until" | "case" | "function" | "{" | "select"
+        "if" | "for"
+            | "while"
+            | "until"
+            | "case"
+            | "function"
+            | "{"
+            | "select"
+            | "trap"
+            | "exit"
+            | "return"
+            | "source"
+            | "."
     )
 }
 
