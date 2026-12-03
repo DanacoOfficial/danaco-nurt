@@ -176,6 +176,14 @@ pub struct Runtime {
     backend: Box<dyn RuntimeBackend>,
 }
 
+#[cfg(feature = "engine-quickjs")]
+impl Runtime {
+    /// Creates a runtime of the default engine on the calling thread.
+    pub fn new(options: &RuntimeOptions) -> Result<Runtime, EngineError> {
+        Runtime::with_engine(crate::default_engine(), options)
+    }
+}
+
 impl Runtime {
     /// Creates a runtime of the given engine on the calling thread.
     pub fn with_engine(
