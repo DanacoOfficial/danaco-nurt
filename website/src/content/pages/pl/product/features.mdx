@@ -98,6 +98,10 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa iis](/pl/docs/commands/iis.list/) ma 6 poleceń dla Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` i `iis.state`. Zastępują one cmdlety PowerShell `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` i `Restart-WebAppPool`. Polecenia edytują `applicationHost.config` w miejscu zmiany i pozostawiają resztę tekstu; plik przechodzi przez dziennik, więc `undo` go przywraca, a parametr `config` pozwala uruchomić je na kopii konfiguracji w dowolnym systemie. Uruchamianie, zatrzymywanie i recykling wykonuje `appcmd.exe`; recykling jest w podglądzie nazwany nieodwracalnym.
 
+### Zdalne uruchamianie
+
+[Grupa remote](/pl/docs/commands/remote.run/) ma 2 polecenia: `remote.run` uruchamia program języka na innym hoście i zwraca jego rekordy, a `remote.exec` uruchamia wiersz poleceń hosta. Transportem jest program `ssh` systemu albo WinRM przez HTTPS z uwierzytelnieniem NTLM lub Basic; żaden nie wymaga PowerShell. Zdalny silnik zapisuje własne zmiany w dzienniku, więc wywołanie jest w podglądzie nazwane nieodwracalnym, a `dry` sprawia, że zdalny silnik tylko robi podgląd programu.
+
 ### Harmonogramy
 
 [Grupa schedule](/pl/docs/groups/schedule/) ma siedem poleceń. Jedna składnia zastępuje cron, timery systemd, zadania launchd i Harmonogram zadań systemu Windows; akcją harmonogramu jest program języka, wykonywany przez usługę w tle `nurt-service`. Każde uruchomienie jest zwykłą operacją z wpisem w dzienniku.

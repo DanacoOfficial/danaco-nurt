@@ -204,7 +204,19 @@ their own version numbers, described in the specification.
   text, through the journal, so that `undo` restores the file; the parameter
   `config` names another file and makes them run on every system. The state is
   read and changed through `appcmd.exe`, and a recycle is named irreversible.
-  The catalog has 206 commands in 17 optional groups.
+- The group `remote` with two commands that run work on another host without
+  PowerShell remoting (decision D4 of the release 0.1.6): `remote.run` runs a
+  program of the language on the host and returns its records, and
+  `remote.exec` runs a command line of the host and returns its streams and
+  exit code. The transport is the `ssh` program of the system (with
+  `BatchMode`, a key and a check of the key of the host) or WinRM
+  (WS-Management over HTTPS, with NTLM version 2 or Basic authentication,
+  written in the crate `nurt-remote` without a library of NTLM). The program
+  of `remote.run` travels as data to `nurt serve` of the host, so no shell
+  quotes it; `dry` makes the remote engine only preview the program. A call is
+  named irreversible, because the remote engine journals its own changes, and
+  a password is masked in the journal and the report. The catalog has 208
+  commands in 18 optional groups.
 
 ## [0.1.5] - 2026-11-30
 
