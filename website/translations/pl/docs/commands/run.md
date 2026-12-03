@@ -111,7 +111,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `command` | `list<text> \| list<list<text>>` | wymagany | Program i argumenty; pierwszy element to program. Lista takich list jest potokiem programów. Z powłoką jeden tekst: wiersz powłoki. |
+| `command` | `list<text> \| list<list<text>>` | none | Program i argumenty; pierwszy element to program. Lista takich list jest potokiem programów. Z powłoką jeden tekst: wiersz powłoki. Wymagany, o ile nie podano line. |
+| `line` | `text` | none | Programy, potoki i przekierowania zapisane jako jeden tekst i uruchamiane bez powłoki: `git log \| grep fix \| wc -l`. Słowa dzieli biały znak, '…' i "…" cytują, \| oddziela programy, > >> 2> 2>&1 < przekierowują; nic nie jest rozwijane, a znak, który powłoka by rozwinęła ($ ` ; & ( ) * ? [ ] { } ~), jest błędem, chyba że ujęto go w '…'. |
 | `cwd` | `path` | parametr wywołania base, w przeciwnym razie bieżący katalog procesu | Katalog roboczy programu. |
 | `env` | `map<text>` | none | Zmienne środowiskowe do ustawienia. |
 | `inherit_env` | `enum(all\|none)` | `all` | Dziedziczy środowisko konsoli lub zaczyna od pustego. |
@@ -188,6 +189,23 @@ run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
 * Plik zapisywany przez deskryptor jest zmianą uruchomienia: `undo` przywraca jego poprzednią zawartość.
 * W potoku programów `fds` należy do programu, dla którego jest zapisane: do pierwszego w `run [["a"], ["b"]]` i do programu własnego `run` w łańcuchu.
 * W Linuksie i macOS deskryptory są kopiowane przez `dup2` między `fork` a `exec`. W Windows są podawane w tablicy dziedziczonych deskryptorów biblioteki uruchomieniowej C (`lpReserved2` informacji o starcie) i na liście uchwytów `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); widzą je tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft, inne programy je pomijają.
+
+## Potok zapisany jako jeden tekst {#a-pipe-written-as-one-text}
+
+`line` zapisuje programy, potoki i przekierowania wywołania jako jeden tekst, który czyta Nurt i którego nie uruchamia żadna powłoka:
+
+```
+run line: "git log --oneline | grep fix | wc -l"
+run line: "sort data.txt | uniq -c > counts.txt 2>&1" cwd: "/srv/app"
+run line: "gzip -dc a.tar.gz | tar -t"
+```
+
+* Słowa oddziela biały znak. `'…'` zachowuje każdy znak; `"…"` zachowuje każdy znak poza `\"` i `\\`; ukośnik wsteczny poza cudzysłowami czyni następny znak częścią słowa.
+* Niecytowany `|` kończy program. `> F`, `>> F`, `2> F` i `2>&1` to parametry `stdout`, `mode`, `stderr` i `merge_stderr` całego potoku, a `< F` to `stdin_file` pierwszego programu; wywołanie, które podaje też taki parametr, kończy się błędem `E_INVALID_VALUE`.
+* Nic nie jest rozwijane. Znak, który powłoka by rozwinęła lub wykonała, czyli niecytowany `$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~` lub `#`, oraz `$` lub `` ` `` wewnątrz `"…"`, kończy się błędem `E_INVALID_VALUE`, żeby wiersz nigdy nie znaczył czegoś innego, niż się czyta. `'$HOME'` to pięć znaków.
+* Jeden program to `run ["git", "log"]`; dwa lub więcej to potok `run [["git", "log"], ["wc", "-l"]]`, z tym samym `pipefail`, `pipe_status` i plikami co ta forma. `line` razem z `command` to `E_ARG`.
+
+Wiersz jest najkrótszym tekstem potoku programów: dla `producer --all | filter -x | consumer -n 5` (42 znaki w powłoce) łańcuch `run [...] |> run [...] input: stdin` zajmuje 106 znaków, lista list 70, a wiersz 54; dla `tar -cf - src | gzip -9 | sha256sum` te same formy zajmują 35, 63 i 47. Żadna forma nie dojdzie do 70% tekstu powłoki, bo słowa programów są tekstem powłoki; wiersz dodaje `run line: ""` i odstępy potoku.
 
 ## Programy czytające plik zapisywany przez program {#programs-that-read-a-file-the-program-writes}
 
