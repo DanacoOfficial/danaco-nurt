@@ -5162,6 +5162,16 @@ mod tests {
     }
 
     #[test]
+    fn compact_duration_rounds_and_does_not_overflow() {
+        assert_eq!(compact_duration(-5), "0s");
+        assert_eq!(compact_duration(499), "0s");
+        assert_eq!(compact_duration(500), "1s");
+        assert_eq!(compact_duration(65_000), "1m 05s");
+        assert_eq!(compact_duration(7_380_000), "2h 03m");
+        assert_eq!(compact_duration(i64::MAX), compact_duration(i64::MAX - 1));
+    }
+
+    #[test]
     fn hunk_lines_need_a_diff_prefix() {
         let valid = Hunk {
             lines: vec!["+a".to_owned(), "-b".to_owned(), " c".to_owned()],
