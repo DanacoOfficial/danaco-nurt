@@ -59,7 +59,7 @@ use super::edit::{
     regex_pattern, template_error, type_error, unknown_value, whitespace_param,
 };
 use super::validate::{self, Validate};
-use crate::common::etag::{Observed, check_if_match};
+use crate::common::etag::{Observed, check_expectation};
 use crate::common::notable::{at_path, counted, replaced_without_expect};
 use crate::common::params::{self, EncodingParam, IfMatch, OnMissing};
 use crate::common::path::{path_list_arg_for_change, record_path};
@@ -1099,7 +1099,7 @@ impl<'o> Run<'o> {
         self.files += 1;
         self.last_read = Some(file.path.clone());
         if let Some(if_match) = if_match {
-            check_if_match(
+            check_expectation(
                 &target.path,
                 &Observed::Present(file.meta.clone(), Some(file.hash)),
                 if_match.expected(&target.path),

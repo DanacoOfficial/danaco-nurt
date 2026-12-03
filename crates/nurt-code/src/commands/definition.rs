@@ -451,7 +451,11 @@ pub(crate) mod shared {
         let Some(bytes) = read else {
             return Err(too_large(max.saturating_add(1)));
         };
-        let etag = content_hash(&bytes).to_string();
+        let etag = nurt_contracts::fs::Etag {
+            hash: Some(content_hash(&bytes)),
+            ..meta.etag()
+        }
+        .to_text();
         let text = String::from_utf8(bytes).map_err(|_| {
             Error::new(
                 ErrorCode::Encoding,

@@ -20,6 +20,25 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `if_match` of `write`, `replace`, `insert`, `edit`, `patch`, `set`,
+  `code.edit` and the notebook commands accepts the etag exactly as `info`,
+  `lines`, `read` and the reports give it (`<size>-<modified>-<volume>-<id
+  low>-<id high>`, optionally followed by `-sha256:<hex>`) and the content
+  hash `sha256:<hex>`; `set` and `code.edit` rejected the first form. A tag
+  without a hash is compared with the current state of the file as it was
+  issued.
+- `E_STALE` reports the current etag in the form of the `if_match` that was
+  given, and its `fix` is the program with the new etag instead of the same
+  failing program.
+- The etag of the records of `query`, `symbols`, `outline`, `definition`,
+  `references` and `code.read` has one form, the tag with the content hash,
+  as `info` and `lines` give it; it was the bare `sha256:<hex>` for part of
+  them. `if_match` still accepts the earlier forms.
+- The text table of `search` shows the column `text`, as the documentation
+  states, instead of `line`.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added

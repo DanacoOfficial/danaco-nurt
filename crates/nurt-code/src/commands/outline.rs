@@ -69,7 +69,7 @@ impl CodeOutline {
 
     fn outline(&self, ctx: &ExecCtx, path: &Path, depth: Option<u32>) -> Result<Vec<Record>> {
         let source = read_source(ctx, path)?;
-        let etag = source.etag.to_string();
+        let etag = source.entity_tag();
         if let Some(language) = self.registry.detect(Some(path), &source.bytes) {
             let parsed = self.registry.parse(&language, &source.bytes)?;
             let facts = FileFacts {
