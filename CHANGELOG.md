@@ -151,6 +151,29 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The group `directory` with seven commands for Active Directory and other
+  LDAP servers, on Linux, macOS and Windows (decision D4 of the release 0.1.6):
+  `directory.find` (users, groups, computers and organizational units by
+  name, wildcard, distinguished name, GUID or SID, with a filter, the state of
+  accounts, the members of a group with nested groups, chosen attributes and
+  typed values), `directory.create`, `directory.modify` (attributes, name and
+  container), `directory.remove` (with the objects below it), `directory.member`
+  (add and remove members, any size of group), `directory.password` and
+  `directory.account` (enable, disable, unlock). They replace the `Get-AD*`,
+  `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`,
+  `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`,
+  `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of
+  PowerShell, so that PowerShell is not needed for the administration of a
+  domain. The connection is LDAP over TLS with Rustls, paged searches and a
+  simple bind; Kerberos uses SSPI on Windows and GSSAPI with the feature
+  `gssapi`, NTLM uses the feature `ntlm`. A password is sent only over TLS and
+  is masked in the journal and the report. Creating an object, changing it,
+  changing the members of a group and enabling or disabling an account are
+  undone by `undo`; a removal, a password reset and the lifting of a lockout
+  are named irreversible in the preview. The server, the name that binds and
+  the password come from the parameters or from `NURT_DIRECTORY_SERVER`,
+  `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. The catalog has 194
+  commands in 15 optional groups.
 
 ## [0.1.5] - 2026-11-30
 
