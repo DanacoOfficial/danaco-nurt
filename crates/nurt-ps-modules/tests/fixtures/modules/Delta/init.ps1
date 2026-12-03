@@ -1,0 +1,1 @@
+$global:DeltaInitialized = $true

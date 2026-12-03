@@ -25,7 +25,7 @@ disks.partition <device> action: <enum(create|delete|resize)> [name: value]...
 
 ## Description
 
-`disks.partition` creates, deletes or resizes a partition with `parted` on Linux, `diskutil` on macOS and the storage cmdlets on Windows. The change is irreversible. The preview and the report list the device, its partitions with file systems, labels and mount points, and the size of the data that the change destroys; a partition that is mounted is refused with `E_IN_USE`. `device` is the disk (`/dev/sdb`, or the number of the disk on Windows); `number` selects the partition to delete or resize; a new partition starts at `start` (1 MiB by default) and takes `size` or the rest of the disk.
+`disks.partition` creates, deletes or resizes a partition with `parted` on Linux, `diskutil` on macOS and `diskpart` on Windows (create and delete; resizing a partition on Windows ends with `E_UNSUPPORTED`). The change is irreversible. The preview and the report list the device, its partitions with file systems, labels and mount points, and the size of the data that the change destroys; a partition that is mounted is refused with `E_IN_USE`. `device` is the disk (`/dev/sdb`, or the number of the disk on Windows); `number` selects the partition to delete or resize; a new partition starts at `start` (1 MiB by default) and takes `size` or the rest of the disk.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -57,7 +57,7 @@ A partition change is irreversible: the preview is the only safeguard.
 | Reversibility | `irreversible` |
 | Implementation | `system_program` |
 | Reversibility conditions | Irreversible; the preview lists the device, its partitions, file systems, mount points and the size of the data that is lost. |
-| External use | `system_program`: `parted`, `lsblk`, `diskutil`, `powershell`; Partitions are changed with parted on Linux, diskutil on macOS and the storage cmdlets on Windows. |
+| External use | `system_program`: `parted`, `lsblk`, `diskutil`, `diskpart`; Partitions are changed with parted on Linux, diskutil on macOS and diskpart on Windows, which creates and deletes partitions; resizing a partition on Windows is not supported. |
 
 ## Examples
 

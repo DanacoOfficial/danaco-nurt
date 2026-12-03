@@ -929,6 +929,15 @@ impl Engine {
         self.execute(request, &CancelToken::new(), None)
     }
 
+    /// Handles one request that the caller can cancel with `cancel`, and
+    /// returns its response. The command line uses it so that a signal the
+    /// process receives cancels the program with the reason of the signal,
+    /// which the handlers `on_signal` of the program match.
+    #[must_use]
+    pub fn run_cancellable(&self, request: &Request, cancel: &CancelToken) -> Response {
+        self.execute(request, cancel, None)
+    }
+
     /// Starts a request on its own thread and delivers its events to
     /// `listener`, from `exec.started` to `exec.finished`.
     #[must_use]
