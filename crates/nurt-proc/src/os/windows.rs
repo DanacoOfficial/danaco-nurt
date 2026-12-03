@@ -43,6 +43,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::System::Console::{
     CTRL_BREAK_EVENT, CTRL_C_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList, HPCON,
+    SetConsoleCtrlHandler,
 };
 use windows_sys::Win32::System::IO::{
     CreateIoCompletionPort, GetQueuedCompletionStatus, OVERLAPPED,
@@ -76,8 +77,8 @@ use super::{
     process_replaced, same_start, spawn_error, unsupported_signal,
 };
 use crate::iface::{
-    DescriptorAccess, ExtraDescriptor, IoPriority, Priority, ResourceUsage, SpawnRequest,
-    StdinSource, TerminalUse,
+    DescriptorAccess, ExtraDescriptor, IoPriority, Priority, ProcessLimits, ResourceUsage,
+    SpawnRequest, StdinSource, TerminalUse,
 };
 use crate::signals::{Delivery, SignalSpec};
 use crate::terminal::windows::{Console, PseudoConsole};
@@ -912,24 +913,92 @@ fn new_job(info: &JOBOBJECT_EXTENDED_LIMIT_INFORMATION) -> io::Result<OwnedHandl
     Ok(job)
 }
 
-fn create_job(request: &SpawnRequest) -> io::Result<OwnedHandle> {
+/// Limits of the job object of a program: the memory, the processor time and
+/// the number of processes of `limits`; the job ends its processes when its
+/// last handle closes.
+fn job_limits(limits: &ProcessLimits) -> JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
     let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     info.BasicLimitInformation.LimitFlags =
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
-    if let Some(bytes) = request.limits.max_memory {
+    if let Some(bytes) = limits.max_memory {
         info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_MEMORY;
         info.JobMemoryLimit = usize::try_from(bytes).unwrap_or(usize::MAX);
     }
-    if let Some(cpu) = request.limits.max_cpu {
+    if let Some(cpu) = limits.max_cpu {
         info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_TIME;
         let units = cpu.as_nanos() / u128::from(TIME_UNIT_NANOS);
         info.BasicLimitInformation.PerJobUserTimeLimit = i64::try_from(units).unwrap_or(i64::MAX);
     }
-    if let Some(count) = request.limits.rlimits.max_processes {
+    if let Some(count) = limits.rlimits.max_processes {
         info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
         info.BasicLimitInformation.ActiveProcessLimit = u32::try_from(count).unwrap_or(u32::MAX);
     }
-    new_job(&info)
+    info
+}
+
+fn create_job(request: &SpawnRequest) -> io::Result<OwnedHandle> {
+    new_job(&job_limits(&request.limits))
+}
+
+/// Runs the program of `exec` with the console of this process and waits for
+/// it. A program with a limit of memory, processor time or processes starts
+/// suspended, joins a job object with those limits as `run` does, and is
+/// resumed; the job ends the program if this process ends first. This process
+/// ignores Ctrl-C while it waits, so that only the program receives it.
+///
+/// # Errors
+///
+/// `E_SPAWN` when the program cannot be started or cannot join the job.
+pub(crate) fn run_replacement(
+    mut command: std::process::Command,
+    program: &std::path::Path,
+    limits: &ProcessLimits,
+) -> Result<i32> {
+    use std::os::windows::process::CommandExt;
+
+    let class = priority_class(limits.priority);
+    let limited = limits.max_memory.is_some()
+        || limits.max_cpu.is_some()
+        || limits.rlimits.max_processes.is_some();
+    // SAFETY: a null routine with `TRUE` makes this process ignore Ctrl-C.
+    unsafe { SetConsoleCtrlHandler(None, 1) };
+    if !limited {
+        let status = command
+            .creation_flags(class)
+            .status()
+            .map_err(|error| spawn_error(program, &error))?;
+        return Ok(status.code().unwrap_or(1));
+    }
+    let mut child = command
+        .creation_flags(class | CREATE_SUSPENDED)
+        .spawn()
+        .map_err(|error| spawn_error(program, &error))?;
+    let handle: HANDLE = child.as_raw_handle();
+    let fail = |error: io::Error| {
+        // SAFETY: the process handle stays open while `child` lives.
+        unsafe { TerminateProcess(handle, TERMINATED_EXIT_CODE) };
+        Error::new(
+            ErrorCode::Spawn,
+            format!(
+                "cannot place `{}` in a job object: {error}",
+                program.display()
+            ),
+        )
+    };
+    let job = new_job(&job_limits(limits)).map_err(fail)?;
+    // SAFETY: both handles are open; the program has not run yet.
+    if unsafe { AssignProcessToJobObject(raw(&job), handle) } == 0 {
+        return Err(fail(io::Error::last_os_error()));
+    }
+    // SAFETY: the process handle has full access; resuming the process
+    // releases the main thread created suspended.
+    let status = unsafe { NtResumeProcess(handle) };
+    if status < 0 {
+        return Err(fail(io::Error::other(format!("status {status:#x}"))));
+    }
+    let status = child.wait().map_err(|error| spawn_error(program, &error))?;
+    drop(job);
+    Ok(status.code().unwrap_or(1))
 }
 
 fn associate_port(job: &OwnedHandle) -> io::Result<OwnedHandle> {

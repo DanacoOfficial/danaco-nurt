@@ -87,6 +87,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 |---|---|---|---|
 | B29 | `npm run build &` | `run ["npm", "run", "build"] cwd: "/home/user/app" background: true` | błąd bez poprawki: `&` nie jest częścią języka; należy zapisać program z background: true i katalogiem jako cwd |
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
+| B30b | `nohup make test` | `run ["make", "test"] cwd: "/home/user/app" background: true` | błąd z poprawką: nohup przechodzi w background: true, czyli zadanie procesu nadzorcy, które przeżywa konsolę; nie ma katalogu bieżącego, więc poprawka przekazuje katalog jako cwd lub base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | poprawiane automatycznie: konwertowana jest tylko zmiana na katalog bezwzględny w tym samym wierszu |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | poprawiane automatycznie: program systemu nie wymaga ani run, ani listy; słowa zachowują cytowanie powłoki |

@@ -181,6 +181,20 @@ canonical = 'processes pid: 8120 |> resume'
 outcome = "corrected"
 
 [[entry]]
+id = "P22d"
+topic = "Processes and services"
+habit = "Get-Process -Name nginx | Stop-Process"
+canonical = 'processes name: "nginx" |> stop'
+outcome = "corrected"
+
+[[entry]]
+id = "P22f"
+topic = "Processes and services"
+habit = "[Environment]::Exit(3)"
+canonical = 'exit 3'
+outcome = "corrected"
+
+[[entry]]
 id = "P23"
 topic = "Processes and services"
 habit = "Start-Process npm -ArgumentList 'test' -WorkingDirectory C:\\Users\\user\\app -Wait"

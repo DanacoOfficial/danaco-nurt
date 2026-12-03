@@ -215,7 +215,7 @@ Polecenia sterujące procesami są tłumaczone na polecenia Nurt, a nie na powł
 | `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
 | `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
 | `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
-| `nohup CMD &` | `run [...] background: true`; nadzorca zadania jest odłączony od terminala i od sesji, więc sygnał rozłączenia nie dociera do programu |
+| `nohup CMD`, `nohup CMD &` | `run [...] background: true`; nadzorca zadania jest odłączony od terminala i od sesji, więc sygnał rozłączenia nie dociera do programu; `CMD`, które nie jest programem, tłumaczy się bez przedrostka |
 | `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
 | `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; rekordy zawierają kody zakończenia |
 | `exec CMD ARGS` | `exec [...] cwd: "D"`: proces jest zastępowany po zakończeniu programu (zob. `exec`) |

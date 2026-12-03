@@ -305,6 +305,14 @@ outcome = "error"
 note = "there is no current directory; the fix passes the directory as cwd or base"
 
 [[entry]]
+id = "B30b"
+topic = "Running programs"
+habit = "nohup make test"
+canonical = 'run ["make", "test"] cwd: "/home/user/app" background: true'
+outcome = "error"
+note = "nohup becomes background: true, a job of a supervisor process that survives the console; there is no current directory, so the fix passes the directory as cwd or base"
+
+[[entry]]
 id = "B20"
 topic = "Running programs"
 habit = "cd /home/user/app && make"

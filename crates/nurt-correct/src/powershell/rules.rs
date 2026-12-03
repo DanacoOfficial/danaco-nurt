@@ -20,8 +20,8 @@
 //! reported with the path rule.
 
 use nurt_contracts::ast::{
-    Arg, AstDocument, BinOp, Expr, Head, Let, MapEntry, Pipeline as NurtPipeline, Program, Ref,
-    Span, Stage as NurtStage, Statement as NurtStatement,
+    Arg, AstDocument, BinOp, Exit, Expr, Head, Let, MapEntry, Pipeline as NurtPipeline, Program,
+    Ref, Span, Stage as NurtStage, Statement as NurtStatement,
 };
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{At, Error, ErrorCode, Stage as ErrorStage};
@@ -41,7 +41,7 @@ use super::table::{
 };
 use super::{Assumption, Mode, TranslateContext};
 use crate::policy::Class;
-use crate::record::{Correction, CorrectionKind, RuleId};
+use crate::record::{Correction, CorrectionKind, RuleFamily, RuleId};
 
 /// Help topic of corrections.
 pub(crate) const HELP_CORRECTIONS: &str = "help corrections";
@@ -54,6 +54,12 @@ const RUN_COMMAND: &str = "run";
 
 /// Parameter of `run` that names the working directory.
 const CWD_PARAMETER: &str = "cwd";
+
+/// Number of the rule of the process cmdlets, `P22`.
+const PROCESS_RULE_NUMBER: u8 = 22;
+
+/// Nurt stage that changes the priority of processes.
+const RENICE_COMMAND: &str = "renice";
 
 /// Nurt stage of a web request, a read or a change by its method.
 const HTTP_REQUEST: &str = "http.request";
@@ -577,6 +583,10 @@ impl<'a> Session<'a> {
         self.statement = index;
         match &statement.kind {
             StatementKind::Pipeline(pipeline) => {
+                if let Some(exit) = self.environment_exit(pipeline, statement.start, statement.end)
+                {
+                    return exit;
+                }
                 if let Some(removal) = self.environment_removal(pipeline, statement) {
                     return Ok(removal);
                 }
@@ -590,6 +600,9 @@ impl<'a> Session<'a> {
                     statement: NurtStatement::Pipeline(pipeline),
                     effect,
                 })
+            }
+            StatementKind::AssignMember { target, value } => {
+                self.priority_assignment(target, value, statement.start, statement.end)
             }
             StatementKind::Assign {
                 var,
@@ -662,6 +675,154 @@ impl<'a> Session<'a> {
                 })
             }
         }
+    }
+
+    /// The rule of the process commands, `P22`.
+    fn process_rule(&self) -> RuleId {
+        RuleId::new(RuleFamily::PowerShell, PROCESS_RULE_NUMBER).unwrap_or(self.table.syntax.call)
+    }
+
+    /// `[Environment]::Exit(3)` becomes `exit 3`; any other statement gives
+    /// `None`.
+    fn environment_exit(
+        &mut self,
+        pipeline: &Pipeline,
+        start: usize,
+        end: usize,
+    ) -> Option<Result<TranslatedStatement, Error>> {
+        let [
+            Element::Expression(Value {
+                kind:
+                    ValueKind::Member {
+                        base,
+                        name,
+                        args: Some(args),
+                    },
+                ..
+            }),
+        ] = pipeline.elements.as_slice()
+        else {
+            return None;
+        };
+        let ValueKind::Type(type_name) = &base.kind else {
+            return None;
+        };
+        if !type_name.eq_ignore_ascii_case("Environment") || !name.eq_ignore_ascii_case("Exit") {
+            return None;
+        }
+        let span = self.span(start, end);
+        let code = match args.as_slice() {
+            [
+                Value {
+                    kind: ValueKind::Number(number),
+                    ..
+                },
+            ] if number.exponent == 0 && number.int.is_some_and(|int| (0..=255).contains(&int)) => {
+                number.int
+            }
+            _ => None,
+        };
+        let Some(code) = code else {
+            return Some(Err(self.uncorrectable(
+                "exit_code",
+                "the exit code is an integer from 0 to 255 written out; `exit` ends the program with it",
+                start,
+                end,
+                "help exit",
+            )));
+        };
+        let statement = NurtStatement::Exit(Exit {
+            code: Some(Expr::Int {
+                v: code,
+                span: Some(span),
+            }),
+            span: Some(span),
+        });
+        let rule = self.process_rule();
+        let to = statement_text(&statement);
+        self.command_correction(rule, Class::Certain, (start, end), to);
+        Some(Ok(TranslatedStatement {
+            statement,
+            effect: false,
+        }))
+    }
+
+    /// `$p.PriorityClass = 'High'` becomes `@p |> renice high`: the priority
+    /// of the processes of the result `p`.
+    fn priority_assignment(
+        &mut self,
+        target: &Value,
+        value: &Pipeline,
+        start: usize,
+        end: usize,
+    ) -> Result<TranslatedStatement, Error> {
+        let ValueKind::Member {
+            base,
+            name,
+            args: None,
+        } = &target.kind
+        else {
+            return Err(self.expression_error(target));
+        };
+        let ValueKind::Variable(var) = &base.kind else {
+            return Err(self.expression_error(target));
+        };
+        if !name.eq_ignore_ascii_case("PriorityClass") {
+            return Err(self.uncorrectable(
+                "member_assignment",
+                "only the property PriorityClass of a process can be set; other properties have no Nurt form",
+                start,
+                end,
+                HELP_CORRECTIONS,
+            ));
+        }
+        let let_name = self
+            .known_let(&var.name)
+            .ok_or_else(|| self.unknown_variable(&var.name, base.start, base.end))?;
+        let written = match value.elements.as_slice() {
+            [Element::Expression(written)] => priority_class_name(written),
+            _ => None,
+        };
+        let mapped = match written.as_deref().map(str::to_ascii_lowercase).as_deref() {
+            Some("idle" | "belownormal") => "low",
+            Some("normal") => "normal",
+            Some("abovenormal" | "high" | "realtime") => "high",
+            _ => {
+                return Err(self.uncorrectable(
+                    "priority_class",
+                    "the priority class is Idle, BelowNormal, Normal, AboveNormal, High or RealTime written out",
+                    start,
+                    end,
+                    "help renice",
+                ));
+            }
+        };
+        let span = self.span(start, end);
+        let stage = NurtStage {
+            name: RENICE_COMMAND.to_owned(),
+            args: vec![positional(Expr::Ident {
+                v: mapped.to_owned(),
+                span: Some(span),
+            })],
+            span: Some(span),
+        };
+        let pipeline = NurtPipeline {
+            head: Head::Ref(Ref {
+                name: let_name,
+                fields: Vec::new(),
+                span: Some(span),
+            }),
+            stages: vec![stage],
+            span: Some(span),
+        };
+        let rule = self.process_rule();
+        let to =
+            statement_text(&NurtStatement::Pipeline(pipeline.clone())).replace("\n|> ", " |> ");
+        self.command_correction(rule, Class::Certain, (start, end), to);
+        Ok(TranslatedStatement {
+            statement: NurtStatement::Pipeline(pipeline),
+            effect: true,
+        })
     }
 
     /// `$env:NAME = value`: the variable of the session, which the programs
@@ -3769,6 +3930,19 @@ fn push_stage(chain: &mut Chain, mut stage: NurtStage) {
         }
     }
     chain.push(stage);
+}
+
+/// Name of a priority class written as a string, `'High'`, or as a member of
+/// the enumeration, `[Diagnostics.ProcessPriorityClass]::High`.
+fn priority_class_name(value: &Value) -> Option<String> {
+    match &value.kind {
+        ValueKind::Member {
+            base,
+            name,
+            args: None,
+        } if matches!(base.kind, ValueKind::Type(_)) => Some(name.clone()),
+        _ => value.plain_text(),
+    }
 }
 
 /// Elements of a comma list, or the value itself.
