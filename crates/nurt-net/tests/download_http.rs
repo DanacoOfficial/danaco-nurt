@@ -148,6 +148,14 @@ impl Place {
         place
     }
 
+    /// Builder of the context; the test server listens on the loopback
+    /// interface, so the loopback networks are listed in `net.allow_hosts`.
+    fn context_for_loopback(&self) -> nurt_contracts::stage::ExecCtxBuilder {
+        let mut config = nurt_contracts::config::Config::default();
+        config.net.allow_hosts = vec!["127.0.0.0/8".to_owned(), "::1".to_owned()];
+        self.context.builder().config(Arc::new(config))
+    }
+
     fn target(&self) -> PathBuf {
         self.dir.path().join("file.bin")
     }
@@ -179,7 +187,7 @@ impl Place {
     }
 
     fn run(&self, args: &BoundArgs) -> Result<Effect> {
-        self.run_with(args, &self.context.ctx())
+        self.run_with(args, &self.context_for_loopback().build())
     }
 
     /// Plans and applies the command in one transaction, committing on
@@ -493,7 +501,7 @@ fn download_cancel_leaves_part() {
     let place = Place::new();
     resource.stall_next(HOLD);
     let cancel = CancelToken::new();
-    let ctx = place.context.builder().cancel(cancel.clone()).build();
+    let ctx = place.context_for_loopback().cancel(cancel.clone()).build();
     let part = place.part();
     let trigger = thread::spawn(move || {
         let deadline = Instant::now() + PART_WAIT;
