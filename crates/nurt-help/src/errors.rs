@@ -407,6 +407,11 @@ pub const NOTES: &[ErrorNote] = &[
         "check the state with jobs",
     ),
     note(
+        ErrorCode::Interactive,
+        "the program needs a terminal or an answer that the call did not give",
+        "give terminal: true and answers:, or use the non-interactive form of the command",
+    ),
+    note(
         ErrorCode::TestNoFramework,
         "the test framework of the project was not recognised",
         "give framework: or command:",

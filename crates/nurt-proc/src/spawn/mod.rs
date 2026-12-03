@@ -35,7 +35,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::Launcher;
 use nurt_contracts::value;
 
-use crate::iface::{ProcessLimits, SpawnRequest, StdinSource};
+use crate::iface::{Answer, ProcessLimits, SpawnRequest, StdinSource, TerminalUse};
 
 pub(crate) use env::{ChildEnv, InheritEnv};
 pub(crate) use resolve::resolve;
@@ -90,6 +90,10 @@ pub(crate) struct Launch {
 
 impl Launch {
     /// Start request of this launch.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a start request is built from its parts at one place"
+    )]
     pub(crate) fn request(
         &self,
         cwd: &Path,
@@ -97,6 +101,8 @@ impl Launch {
         stdin: StdinSource,
         merge_stderr: bool,
         limits: ProcessLimits,
+        terminal: TerminalUse,
+        answers: Vec<Answer>,
     ) -> SpawnRequest {
         SpawnRequest {
             program: self.executable.clone(),
@@ -108,6 +114,8 @@ impl Launch {
             stdin,
             merge_stderr,
             limits,
+            terminal,
+            answers,
             descriptors: Vec::new(),
         }
     }

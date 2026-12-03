@@ -21,7 +21,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::value::{Duration, Fields, Range, Record, Regex, Size, Value};
 use serde_json::json;
 
-use crate::access::{get_field, get_path};
+use crate::access::{get_field, get_path, single_value};
 use crate::arith::{add, div, mul, neg, sub};
 use crate::builtins::{self, Args, CallCtx};
 use crate::coerce::{ValueType, coerce_in, converts_implicitly, text_is_not_regex};
@@ -225,8 +225,19 @@ impl Scope<'_> {
         builtins::call(function, &Args::new(values, literal_text), &ctx)
     }
 
+    /// Value of an operand of an operator: a named result that holds one
+    /// record with one field reads as that field, so `let i = evaluate 0`
+    /// followed by `@i + 1` is `1`. A reference with fields keeps its path.
+    fn operand(&self, expr: &BoundExpr) -> Result<Value> {
+        let value = self.eval(expr)?;
+        Ok(match expr {
+            BoundExpr::Ref(reference) if reference.fields.is_empty() => single_value(value),
+            _ => value,
+        })
+    }
+
     fn unary(&self, op: UnOp, operand: &BoundExpr) -> Result<Value> {
-        let value = self.eval(operand)?;
+        let value = self.operand(operand)?;
         match op {
             UnOp::Not => truth("`not`", value).map(|truth| Value::Bool(!truth)),
             UnOp::Neg => neg(&value),
@@ -263,8 +274,12 @@ impl Scope<'_> {
     /// Evaluates both operands; in comparisons, converts a text literal to
     /// the type of the other operand.
     fn operands(&self, op: BinOp, left: &BoundExpr, right: &BoundExpr) -> Result<(Value, Value)> {
-        let left_value = self.eval(left)?;
-        let right_value = self.eval(right)?;
+        let left_value = self.operand(left)?;
+        let right_value = if op == BinOp::In {
+            self.eval(right)?
+        } else {
+            self.operand(right)?
+        };
         if !is_comparison(op) {
             return Ok((left_value, right_value));
         }
