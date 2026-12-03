@@ -21,10 +21,13 @@ use std::io::{IsTerminal, Read, Write};
 use std::rc::Rc;
 
 use nurt_js::{
-    CodeKind, Context, EngineError, EngineInfo, ErrorSpec, JsResult, Persistent, RejectionEvent,
-    Runtime, RuntimeOptions, Scope, ScopeExt, ScriptOptions, Termination, Thrown, Value, ValueKind,
-    native_fn,
+    CodeKind, Context, EngineError, EngineInfo, ErrorSpec, JsResult, Persistent, PromiseEvent,
+    PromiseHook, PromiseState, RejectionEvent, Runtime, RuntimeOptions, Scope, ScopeExt,
+    ScriptOptions, Termination, Thrown, Value, ValueKind, native_fn,
 };
+use nurt_node_bindings::bindings::async_wrap;
+use nurt_node_bindings::bindings::errors::ErrorCallbacks;
+use nurt_node_bindings::bindings::task_queue::{PromiseRejectEvent, TaskQueueHooks};
 use nurt_node_bindings::{
     Environment, EventLoop, HandleId, LoopConfig, LoopCore, MEMORY_PROBE_HOST_KEY, MemoryProbe,
     ProcessConfig, RunMode, RunOutcome, SignalCallback, TaskQueue, ThreadRole, internal_binding,
@@ -32,6 +35,7 @@ use nurt_node_bindings::{
 };
 
 use crate::exit_code;
+use crate::loaders::{self, LoaderState};
 use crate::options::{InputType, NodeOptions};
 use crate::signals;
 use crate::version;
@@ -46,6 +50,10 @@ pub(crate) struct HostState {
     internals: Cell<Option<Persistent>>,
     host_object: Cell<Option<Persistent>>,
     origin: Cell<&'static str>,
+    loaders: Rc<LoaderState>,
+    main_promise: Cell<Option<Persistent>>,
+    microtask_runner_wired: Cell<bool>,
+    promise_hooks_active: Cell<bool>,
 }
 
 impl HostState {
@@ -136,13 +144,15 @@ fn process_rejections(
 /// Runs the tick queue, the microtasks and the rejection checks until none of
 /// them has work left, in the order of Node: ticks, microtasks, rejections.
 pub(crate) fn drain(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult<()> {
+    sync_library_hooks(scope, state);
     let queue = TaskQueue::from_scope(scope);
     run_microtasks(state)?;
-    while queue.has_ticks() || queue.has_rejections() {
+    while queue.has_ticks() || queue.has_rejections() || library_ticks_pending(scope) {
         loop {
             queue.run_ticks(scope)?;
+            let library_ran = run_library_ticks(scope)?;
             run_microtasks(state)?;
-            if queue.has_ticks() {
+            if queue.has_ticks() || library_ran {
                 continue;
             }
             let processed = process_rejections(scope, state, &queue)?;
@@ -154,16 +164,98 @@ pub(crate) fn drain(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult<()
     Ok(())
 }
 
+/// Connects what the library of `lib/` registered through the bindings with
+/// the host: the microtask runner of `task_queue` and the promise hooks of
+/// `async_wrap`. The bindings register on the first `internalBinding` call, so
+/// the connection is repeated at every drain until it holds.
+fn sync_library_hooks(scope: &mut dyn Scope, state: &Rc<HostState>) {
+    if !state.microtask_runner_wired.get() {
+        if let Some(hooks) = TaskQueueHooks::from_scope(scope) {
+            let runtime = state.runtime.clone();
+            hooks.set_microtask_runner(Rc::new(move |_scope: &mut dyn Scope| {
+                runtime.run_microtasks().map(|_| ()).map_err(engine_failure)
+            }));
+            state.microtask_runner_wired.set(true);
+        }
+    }
+    let hooks = async_wrap::promise_hooks(scope);
+    let wanted = hooks.init.is_some()
+        || hooks.before.is_some()
+        || hooks.after.is_some()
+        || hooks.settled.is_some();
+    if wanted == state.promise_hooks_active.get() {
+        return;
+    }
+    let hook: Option<PromiseHook> = if wanted {
+        Some(Box::new(
+            |scope: &mut dyn Scope, event: PromiseEvent, promise: Value, parent: Option<Value>| {
+                let hooks = async_wrap::promise_hooks(scope);
+                let (function, extra) = match event {
+                    PromiseEvent::Init => (hooks.init, parent),
+                    PromiseEvent::Resolve => (hooks.settled, None),
+                    PromiseEvent::Before => (hooks.before, None),
+                    PromiseEvent::After => (hooks.after, None),
+                };
+                let Some(function) = function else {
+                    return;
+                };
+                let receiver = scope.undefined();
+                let _ = match extra {
+                    Some(parent) => scope.call(function, receiver, &[promise, parent]),
+                    None => scope.call(function, receiver, &[promise]),
+                };
+            },
+        ))
+    } else {
+        None
+    };
+    if state.runtime.set_promise_hook(hook).is_ok() {
+        state.promise_hooks_active.set(wanted);
+    }
+}
+
+/// `true` when the tick callback of `lib/` has a tick or a rejection to run.
+fn library_ticks_pending(scope: &mut dyn Scope) -> bool {
+    match TaskQueueHooks::from_scope(scope) {
+        Some(hooks) => hooks.has_tick_scheduled(scope) || hooks.has_rejection_to_warn(scope),
+        None => false,
+    }
+}
+
+/// Runs the tick callback that `lib/internal/process/task_queues` registered;
+/// `false` when none is registered or nothing is scheduled.
+fn run_library_ticks(scope: &mut dyn Scope) -> JsResult<bool> {
+    match TaskQueueHooks::from_scope(scope) {
+        Some(hooks) => hooks.run_tick_callback(scope),
+        None => Ok(false),
+    }
+}
+
+/// The text of a fatal error from the enhancers that `lib/` registered:
+/// `before` runs first and `after` returns the text to print.
+fn enhanced_fatal_text(scope: &mut dyn Scope, error: Value) -> Option<String> {
+    let callbacks = ErrorCallbacks::from_scope(scope)?;
+    let receiver = scope.undefined();
+    if let Some(before) = callbacks.enhance_stack_before(scope) {
+        let _ = scope.call(before, receiver, &[error]);
+    }
+    let after = callbacks.enhance_stack_after(scope)?;
+    let value = scope.call(after, receiver, &[error]).ok()?;
+    scope.as_string(value)
+}
+
 fn print_fatal(scope: &mut dyn Scope, state: &HostState, error: Value) {
-    let text = match state.internals(scope) {
-        Some(internals) => {
+    let enhanced = enhanced_fatal_text(scope, error);
+    let text = match (enhanced, state.internals(scope)) {
+        (Some(text), _) => text,
+        (None, Some(internals)) => {
             let formatted = scope
                 .get_named(internals, "formatError")
                 .and_then(|function| scope.call(function, internals, &[error]))
                 .and_then(|value| scope.to_rust_string(value));
             formatted.unwrap_or_else(|_| scope.describe_exception(error).report())
         }
-        None => scope.describe_exception(error).report(),
+        (None, None) => scope.describe_exception(error).report(),
     };
     write_stream(
         2,
@@ -334,7 +426,7 @@ fn setup(scope: &mut dyn Scope, state: &Rc<HostState>, config: ProcessConfig) ->
     let receiver = scope.undefined();
     let internals = scope.call(bootstrap, receiver, &[host, internal, settings])?;
     state.internals.set(Some(scope.persist(internals, 1)?));
-    Ok(())
+    loaders::install(scope, &state.loaders)
 }
 
 fn file_url(path: &str) -> String {
@@ -382,8 +474,17 @@ fn evaluate(
         return scope.check_syntax(text, kind, &options);
     }
     if module {
-        scope.eval_module(text, &file_url(name))?;
+        let url = if name.starts_with('[') {
+            state.loaders.eval_url(name)
+        } else {
+            file_url(name)
+        };
+        let promise = scope.eval_module(text, &url)?;
+        state.main_promise.set(Some(scope.persist(promise, 1)?));
         return Ok(());
+    }
+    if name.starts_with('[') {
+        state.loaders.prepare_eval(scope, name)?;
     }
     let value = scope.eval_script(text, &options)?;
     if print {
@@ -395,8 +496,47 @@ fn evaluate(
     Ok(())
 }
 
+/// Runs the `-r` modules and then the `--import` modules, in the order of
+/// Node. An `--import` module that waits on the event loop is not supported
+/// before the main script and is reported.
+fn run_preloads(
+    scope: &mut dyn Scope,
+    state: &Rc<HostState>,
+    options: &NodeOptions,
+) -> JsResult<()> {
+    for request in &options.require {
+        state.loaders.preload(scope, request)?;
+    }
+    for specifier in &options.import {
+        let promise = state.loaders.import_from_cwd(scope, specifier)?;
+        drain(scope, state)?;
+        match scope.promise_state(promise) {
+            Some(PromiseState::Fulfilled) => {}
+            Some(PromiseState::Rejected) => {
+                scope.promise_mark_handled(promise)?;
+                let reason = scope
+                    .promise_result(promise)
+                    .unwrap_or_else(|| scope.undefined());
+                return Err(Thrown::Value(reason));
+            }
+            _ => {
+                return Err(Thrown::error_with_code(
+                    "ERR_IMPORT_PRELOAD_PENDING",
+                    format!(
+                        "The --import module '{specifier}' did not finish before the main script; waiting on the event loop is not supported there"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn run_main(scope: &mut dyn Scope, state: &Rc<HostState>, options: &NodeOptions) -> JsResult<()> {
     let module = options.input_type == InputType::Module;
+    if !options.check {
+        run_preloads(scope, state, options)?;
+    }
     if let Some(code) = &options.eval {
         return evaluate(
             scope,
@@ -424,12 +564,31 @@ fn run_main(scope: &mut dyn Scope, state: &Rc<HostState>, options: &NodeOptions)
         );
         return Err(state.env()?.request_exit(exit_code::UNCAUGHT_EXCEPTION));
     };
+    if !options.check {
+        if let Some(promise) = state.loaders.run_main(scope, script)? {
+            state.main_promise.set(Some(scope.persist(promise, 1)?));
+        }
+        return Ok(());
+    }
     let absolute = std::path::absolute(script).unwrap_or_else(|_| std::path::PathBuf::from(script));
     let path = absolute.to_string_lossy().into_owned();
     let bytes = std::fs::read(&absolute).map_err(|error| load_failure(&path, &error))?;
     let text = String::from_utf8_lossy(&bytes);
     let is_module = path.ends_with(".mjs") || module;
     evaluate(scope, state, &path, &text, is_module, false, options.check)
+}
+
+/// `true` when the evaluation promise of the main ES module is still pending
+/// after the event loop ran dry: an unsettled top-level await.
+fn main_is_unsettled(scope: &mut dyn Scope, state: &HostState) -> bool {
+    let Some(promise) = state
+        .main_promise
+        .get()
+        .and_then(|handle| scope.persistent_get(handle))
+    else {
+        return false;
+    };
+    scope.promise_state(promise) == Some(PromiseState::Pending)
 }
 
 fn call_hook(scope: &mut dyn Scope, state: &HostState, name: &str) -> JsResult<Option<f64>> {
@@ -489,6 +648,17 @@ fn install_loop_hooks(state: &Rc<HostState>) {
         }));
     state.runtime.set_rejection_hook(Some(Box::new(
         |scope: &mut dyn Scope, event: &RejectionEvent| {
+            if let Some(hooks) = TaskQueueHooks::from_scope(scope) {
+                if hooks.reject_callback(scope).is_some() {
+                    let kind = if event.handled {
+                        PromiseRejectEvent::HandlerAddedAfterReject
+                    } else {
+                        PromiseRejectEvent::RejectWithNoHandler
+                    };
+                    let _ = hooks.report_rejection(scope, kind, event.promise, event.reason);
+                    return;
+                }
+            }
             TaskQueue::from_scope(scope).record_rejection(
                 scope,
                 event.promise,
@@ -519,10 +689,14 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
             return exit_code::INVALID_ARGUMENT;
         }
     }
-    if !options.require.is_empty() || !options.import.is_empty() {
+    if options
+        .exec_argv
+        .iter()
+        .any(|argument| argument == "--experimental-transform-types")
+    {
         write_stream(
             2,
-            "node: --require and --import need the module loader, which this build does not include\n",
+            "node: --experimental-transform-types was removed; use --experimental-strip-types\n",
         );
         return exit_code::INVALID_ARGUMENT;
     }
@@ -560,7 +734,12 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
         internals: Cell::new(None),
         host_object: Cell::new(None),
         origin: Cell::new("uncaughtException"),
+        loaders: LoaderState::new(&options),
+        main_promise: Cell::new(None),
+        microtask_runner_wired: Cell::new(false),
+        promise_hooks_active: Cell::new(false),
     });
+    runtime.set_module_host(Some(state.loaders.module_host()));
     install_loop_hooks(&state);
     let config = build_config(&options, program, &runtime.info());
     let first = context.with(|scope| -> Result<(), Stop> {
@@ -611,7 +790,12 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
         }
     }
     let ended = context.with(|scope| -> Result<i32, Stop> {
+        let unsettled = main_is_unsettled(scope, &state);
+        if unsettled {
+            write_stream(2, "Warning: Detected unsettled top-level await\n");
+        }
         match call_hook(scope, &state, "exit") {
+            Ok(_) if unsettled => Ok(exit_code::UNSETTLED_TOP_LEVEL_AWAIT),
             Ok(code) => Ok(code.unwrap_or(0.0) as i32),
             Err(thrown) => {
                 settle(scope, &state, Err(thrown))?;
