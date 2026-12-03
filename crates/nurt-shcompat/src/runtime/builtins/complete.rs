@@ -196,6 +196,17 @@ fn candidates(shell: &Shell, request: &Request) -> Vec<String> {
     found
 }
 
+/// Returns the words that the options of a `complete` specification offer,
+/// for the completion in the interactive shell.
+pub(crate) fn spec_words(shell: &Shell, options: &[String]) -> Vec<String> {
+    let mut arguments: Vec<String> = options.to_vec();
+    arguments.push("--".to_owned());
+    match parse_request(&arguments) {
+        Ok(request) => candidates(shell, &request),
+        Err(_) => Vec::new(),
+    }
+}
+
 /// The builtin `compgen`.
 pub(crate) fn compgen(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let request = match parse_request(args) {

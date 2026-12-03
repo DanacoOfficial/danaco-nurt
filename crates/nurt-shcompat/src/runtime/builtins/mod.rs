@@ -27,6 +27,8 @@ use crate::flow::Flow;
 use crate::runtime::shell::Shell;
 use crate::vars::is_valid_name;
 
+pub(crate) use complete::spec_words;
+pub(crate) use jobcontrol::state_text;
 pub(crate) use set::option_enabled;
 
 /// The function that implements a builtin: the shell, the name that was used

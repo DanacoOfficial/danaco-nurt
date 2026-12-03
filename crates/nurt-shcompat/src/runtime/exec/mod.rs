@@ -273,26 +273,19 @@ impl Shell {
         if let Some(read_end) = previous_read {
             sys::close(read_end);
         }
-        let mut statuses = Vec::with_capacity(count);
-        let monitor = self.state.options.monitor;
-        let text = describe_pipeline(pipeline);
-        let job = if monitor {
-            Some(self.jobs.add(group, pids.clone(), text))
+        let mut statuses = if self.state.options.monitor {
+            let text = describe_pipeline(pipeline);
+            self.give_terminal(group);
+            let waited = self.wait_foreground_job(group, &pids, &text);
+            self.reclaim_terminal();
+            waited?
         } else {
-            None
-        };
-        for pid in &pids {
-            statuses.push(self.wait_foreground(*pid)?);
-        }
-        if let Some(id) = job {
-            if self
-                .jobs
-                .get(id)
-                .is_some_and(|j| matches!(j.state, super::jobs::JobState::Done(_)))
-            {
-                self.jobs.remove(id);
+            let mut collected = Vec::with_capacity(count);
+            for pid in &pids {
+                collected.push(self.wait_foreground(*pid)?);
             }
-        }
+            collected
+        };
         if let Some(status) = in_process_status {
             statuses.push(status);
         }

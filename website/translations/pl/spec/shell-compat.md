@@ -251,6 +251,45 @@ grupie procesów, terminal jest przekazywany grupie pierwszoplanowej, działają
 status zakończonych zadań. Bez tej opcji polecenie w tle (`&`) działa w grupie
 procesów powłoki, ze standardowym wejściem z `/dev/null`, a `wait` czeka na nie.
 
+### 3.10 Powłoka interaktywna {#310-interactive-shell}
+
+Powłoka jest interaktywna z opcją `-i` albo gdy czyta polecenia ze standardowego
+wejścia, a standardowe wejście i standardowy strumień błędów są terminalami.
+Powłoka interaktywna ignoruje `SIGINT`, `SIGQUIT`, `SIGTERM`, `SIGTSTP`,
+`SIGTTIN` i `SIGTTOU`, zostaje liderem swojej grupy procesów, przejmuje terminal
+i włącza `set -m`; uruchamiane przez nią procesy dostają domyślną obsługę tych
+sygnałów. Pliki startowe czyta w kolejności właściwej dla dialektu:
+
+| Powłoka | Powłoka logowania | Inna powłoka interaktywna | Powłoka nieinteraktywna |
+| --- | --- | --- | --- |
+| `bash` | `/etc/profile`, potem pierwszy z `~/.bash_profile`, `~/.bash_login`, `~/.profile` | `/etc/bash.bashrc`, `~/.bashrc` (albo plik z `--rcfile`) | plik wskazany przez `BASH_ENV` |
+| `sh` | `/etc/profile`, `~/.profile` | plik wskazany przez `ENV` | brak |
+
+`--noprofile` pomija pliki profilu powłoki logowania, a `--norc` pomija plik
+startowy interaktywnego bash. `bash` włącza w powłoce interaktywnej
+`expand_aliases` i `histexpand`.
+
+Na terminalu edytor wiersza (reedline) czyta każdy wiersz w trybie edycji w
+stylu Emacsa, z plikiem historii (`HISTFILE`, domyślnie `~/.bash_history` dla
+bash i `~/.sh_history` dla sh, `HISTSIZE` wierszy, domyślnie 500) i
+uzupełnianiem klawiszem `Tab` dla nazw poleceń (builtiny, funkcje, aliasy,
+słowa kluczowe i pliki wykonywalne z `PATH`), zmiennych po `$`, słów
+specyfikacji zapisanych przez `complete` oraz nazw plików. Bez terminala
+zachęta jest zapisywana na standardowym strumieniu błędów, a wiersz jest czytany
+bez edytora.
+
+Przed każdą zachętą powłoka zgłasza zadania, które się zakończyły lub zostały
+zatrzymane, uruchamia `PROMPT_COMMAND` i oczekujące pułapki oraz rozwija `PS1`
+(sekwencje z ukośnikiem `\u \h \H \w \W \s \v \V \$ \! \# \j \l \t \T \@ \A \d
+\D{format} \n \r \e \a \[ \] \nnn \\`, a potem rozwinięcia parametrów, poleceń i
+arytmetyczne, gdy `promptvars` jest włączone). Wiersz niedokończony (otwarty
+cudzysłów, polecenie złożone lub here-document, albo ukośnik na końcu) jest
+kontynuowany po `PS2`. `Ctrl-C` porzuca wiersz ze statusem 130, `Ctrl-D` w
+pustym wierszu kończy powłokę po wypisaniu `exit` (`logout` w powłoce logowania),
+chyba że włączono `ignoreeof`. Przy włączonym `histexpand` odwołania `!!`, `!$`,
+`!^`, `!*`, `!n`, `!-n`, `!prefix` i `^old^new` wskazują wiersze wpisane w
+sesji; rozwinięty wiersz jest wypisywany przed wykonaniem.
+
 ## 4. Model procesów {#4-process-model}
 
 Programy zewnętrzne są uruchamiane przez `fork` i `execve` w systemach Unix po

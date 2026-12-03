@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::os::fd::RawFd;
 use std::rc::Rc;
 
-use super::jobs::Jobs;
+use super::jobs::{JobState, Jobs};
 use super::sys::{self, ChildState, Disposition, Fork, Pid};
 use crate::ast::{Command, List};
 use crate::dialect::Dialect;
@@ -176,6 +176,20 @@ impl Shell {
         }
         self.traps.retain(|_, command| command.is_empty());
         let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
+        if self.state.options.interactive {
+            for signal in [
+                libc::SIGINT,
+                libc::SIGQUIT,
+                libc::SIGTERM,
+                libc::SIGTSTP,
+                libc::SIGTTIN,
+                libc::SIGTTOU,
+            ] {
+                if !self.traps.contains_key(&TrapKey::Signal(signal)) {
+                    let _ = sys::set_signal(signal, Disposition::Default);
+                }
+            }
+        }
         self.close_process_substitutions();
     }
 
@@ -218,6 +232,81 @@ impl Shell {
                 }
             }
         }
+    }
+
+    /// Gives the terminal to the process group `group` when job control is on.
+    pub(crate) fn give_terminal(&self, group: Pid) {
+        if self.state.options.monitor {
+            let _ = sys::tcsetpgrp(0, group);
+        }
+    }
+
+    /// Takes the terminal back for the shell when job control is on.
+    pub(crate) fn reclaim_terminal(&self) {
+        if self.state.options.monitor {
+            let _ = sys::tcsetpgrp(0, sys::getpgrp());
+        }
+    }
+
+    /// Waits for the processes of a foreground job, for the case that the job
+    /// can be stopped. A stopped job is put in the table of jobs. Returns the
+    /// statuses of the processes that were waited for.
+    pub(crate) fn wait_foreground_job(
+        &mut self,
+        group: Pid,
+        pids: &[Pid],
+        text: &str,
+    ) -> Flow<Vec<i32>> {
+        let mut statuses = Vec::with_capacity(pids.len());
+        for &pid in pids {
+            loop {
+                match sys::wait_pid(pid, false, true) {
+                    Ok(Some((reaped, state))) => {
+                        self.jobs.record(reaped, state);
+                        match state {
+                            ChildState::Exited(_) => {
+                                statuses.push(sys::status_of(state));
+                                break;
+                            }
+                            ChildState::Signaled(signal) => {
+                                self.report_signal_death(pid, signal);
+                                statuses.push(sys::status_of(state));
+                                break;
+                            }
+                            ChildState::Stopped(signal) => {
+                                self.register_stopped_job(group, pids, text, signal);
+                                statuses.push(128 + signal);
+                                return Ok(statuses);
+                            }
+                            ChildState::Continued => {}
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                        self.run_pending_traps()?;
+                    }
+                    Err(_) => {
+                        statuses.push(self.jobs.finished_status(pid).unwrap_or(127));
+                        self.jobs.forget_status(pid);
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(statuses)
+    }
+
+    fn register_stopped_job(&mut self, group: Pid, pids: &[Pid], text: &str, signal: i32) {
+        let id = match pids.first().and_then(|pid| self.jobs.find_by_pid(*pid)) {
+            Some(id) => id,
+            None => self.jobs.add(group, pids.to_vec(), text.to_owned()),
+        };
+        if let Some(job) = self.jobs.get_mut(id) {
+            job.state = JobState::Stopped(signal);
+            job.notified = true;
+        }
+        self.jobs.make_current(id);
+        self.err_text(&format!("\n[{id}]+  Stopped                 {text}\n"));
     }
 
     fn report_signal_death(&self, pid: Pid, signal: i32) {

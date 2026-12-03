@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) mod builtins;
 pub(crate) mod entry;
 pub(crate) mod exec;
+pub(crate) mod interactive;
 pub(crate) mod jobs;
 pub(crate) mod shell;
 pub(crate) mod sys;
