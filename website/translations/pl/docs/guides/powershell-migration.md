@@ -42,6 +42,8 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
 
+`Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, nie ma tłumaczenia tekstowego; zapisz `processes pid: N |> renice low`. `[Environment]::Exit(N)` kończy proces konsoli, co nie jest poleceniem, i nie ma tłumaczenia; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
+
 ## Zadania i programy na terminalu {#jobs-and-programs-on-a-terminal}
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` i `Remove-Job` stają się `jobs`, `jobs id: "jN" wait: 1h` (z `-Timeout` podany czas), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` i `jobs id: "jN" |> remove`; numer z `-Id N` jest identyfikatorem `jN`. `Start-Job -FilePath P -ArgumentList A` staje się `run ["P", "A"] background: true`; blok skryptu (`Start-Job { … }`) nie ma tłumaczenia, zapisz sam program jako `run [...] background: true`. Program, który wymaga terminala (`vim`, `less`, `ssh`, `python`), jest `run`, który w sesji interaktywnej otrzymuje terminal użytkownika, a poza nią kończy się błędem `E_INTERACTIVE`; `terminal: true` i `answers:` uruchamiają go na przechwyconym terminalu. Klawisz `Ctrl-Z` sesji wstrzymuje w systemie Windows procesy programu tak, jak `SIGTSTP` w systemach Unix, a `fg` i `bg` sesji go kontynuują.
@@ -67,6 +69,43 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` wewnątrz pętli |
 | `A; B; C` ze zmianami, które muszą się powieść albo zawieść razem | `steps { A  B  C }` |
+
+## Zmienne i wyrażenia {#variables-and-expressions}
+
+`$name = value` staje się `let name = evaluate value`, a późniejsze `$name` staje się `@name`. Wyrażenie po prawej stronie jest tłumaczone według kolejności działań PowerShell, a nie kolejności zapisu: `$i = $i + 1` staje się `let i = evaluate @i + 1`, a `$x = 1 + 2 * 3` zachowuje iloczyn jako pierwszy.
+
+| PowerShell | Nurt |
+|---|---|
+| `+ - * /`, `%` | `+ - * /`, `mod(a, b)` |
+| `-eq -ne -lt -le -gt -ge`, `-and -or` | `== != < <= > >=`, `and or` |
+| `-band -bor -bxor -shl -shr` | `bit_and bit_or bit_xor shift_left shift_right` |
+| `-match 're'`, `-notmatch` | `~ /re/i`, `!~ /re/i` (PowerShell nie rozróżnia wielkości liter) |
+| `-contains`, `-in` | `in` (lista jest po prawej stronie) |
+| `"$dir/app"` | `"{@dir}/app"` |
+| `'{0}/{1}' -f $a, $b` | `"{@a}/{@b}"`; pozostałe miejsca zostają wywołaniem `format` |
+| `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
+| `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
+| `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
+| `.Substring(a, b)`, `.Replace(a, b)`, `.IndexOf(x)` | `substring(@s, a, b)`, `replace_text(@s, a, b)`, `index_of(@s, x)` |
+| `.StartsWith(x)`, `.EndsWith(x)`, `.Contains(x)` | `starts_with(@s, x)`, `ends_with(@s, x)`, `contains(@s, x)` |
+| `.PadLeft(w, c)`, `.PadRight(w, c)`, `.Split(c)`, `.ToString()` | `pad_left(@s, w, c)`, `pad_right(@s, w, c)`, `split(@s, c)`, `to_text(@s)` |
+| `[math]::Pow`, `Abs`, `Min`, `Max`, `Round` | `pow`, `abs`, `min`, `max`, `round` |
+| `[string]::Join(sep, list)`, `[regex]::Escape(x)` | `join(list, sep)`, `regex_escape(x)` |
+| `1..10` | `1..10` |
+
+`$env:X = 'v'` to `session env: {"X": "v"}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. `$env:X = $null` i `Remove-Item Env:X` dają `null` i usuwają zmienną. Trwałe zmienne konta lub maszyny (`setx`, `[Environment]::SetEnvironmentVariable`) nie są tłumaczone; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/X"`.
+
+W wyrażeniu `$env:X` to `env("X")`, `$env:COMPUTERNAME` i `[Environment]::MachineName` to `hostname()`, `$PID` i `[Environment]::ProcessId` to `pid()`, a `[Environment]::GetEnvironmentVariable('X')` to `env("X")`. `$LASTEXITCODE` jest nazwą `exit_code`, którą czyta warunek.
+
+`$_` i zmienne innych zakresów nie są wartościami wyrażenia. `$x`, którego nie definiuje żadne wcześniejsze przypisanie, zachowuje swój błąd. Metoda lub typ bez funkcji (`[math]::Sqrt`, `.TrimStart()`) jest odrzucany z nazwą składowej.
+
+```nurt example
+let dir = "/home/user/app"
+let log = "{@dir}/build.log"
+let i = 0
+let i = @i + 1
+let words = evaluate split("a,b,c", ",")
+```
 
 ## Parametry skryptu {#script-parameters}
 

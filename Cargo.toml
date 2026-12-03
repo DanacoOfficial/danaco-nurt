@@ -80,6 +80,7 @@ nurt-git-ops = { path = "crates/nurt-git-ops", version = "0.1.5" }
 nurt-git-transport = { path = "crates/nurt-git-transport", version = "0.1.5" }
 nurt-git-difftest = { path = "crates/nurt-git-difftest", version = "0.1.5" }
 nurt-proc = { path = "crates/nurt-proc", version = "0.1.5" }
+nurt-cmd = { path = "crates/nurt-cmd", version = "0.1.5" }
 nurt-verify = { path = "crates/nurt-verify", version = "0.1.5" }
 nurt-sys = { path = "crates/nurt-sys", version = "0.1.5" }
 nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.5" }

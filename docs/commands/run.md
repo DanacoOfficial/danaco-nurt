@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -29,6 +29,20 @@ run <command> [name: value]...
 takes part: the arguments reach the program exactly as written, and shell
 syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
 a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+
+Program line. The words of `command` can be written as the words of a shell
+line, without `run` and without the list: a line that starts with the name of
+a program found in `PATH` (on Windows with the extensions of `PATHEXT`), and not
+with the name of a command, is `run` of that program. `make test -j4` is
+`run ["make", "test", "-j4"]`, and `make test cwd: "/srv/app" timeout: 10m` is
+`run ["make", "test"] cwd: "/srv/app" timeout: 10m`. The words follow the
+quoting of POSIX shells (`"…"`, `'…'`, `\`); no word is split, expanded or
+matched against file names, and an unquoted pattern is `E_UNCORRECTABLE` (quote
+it to pass it as written). A command of Nurt has precedence over a program of
+the same name (`find`, `sort`, `list`); the prefix `^` runs the program
+instead: `^sort -u` is `run ["sort", "-u"]`. The report names the correction
+`B60` and the program that ran, and the call costs one call, as a command does.
+The order of precedence is in the [grammar](../../spec/grammar.md).
 
 `cwd` is the working directory of the program. Without `cwd` the program runs
 in the call parameter `base`, and without `base` in the current directory of
@@ -258,6 +272,25 @@ the identifier, the beginning and the end of the output so far within the
 budget of the run (`head`, `tail`, `max_bytes`) and the files of the full
 output (`output_file`, or `stdout_file` and `stderr_file`).
 
+Priority and limits of the program. `priority` is `low`, `normal`, `high` or a
+niceness from -20 to 19, as `nice -n` gives it (`low` is 10 and `high` is -5 on
+Unix systems; Windows maps the value to the nearest priority class). A niceness
+below the current one needs the privilege and falls back to the inherited
+priority without it. `io_priority` (`idle`, `low`, `normal`, `high`) is the
+priority of the disk input and output, `ionice`; Linux only. `max_open_files`
+(`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`),
+`max_stack` (`ulimit -s`) and `core_dump: false` (`ulimit -c 0`) set the limits
+of the system on the program, together with `max_cpu` (`ulimit -t`) and
+`max_memory` (`ulimit -v`); on Windows only `max_processes`, `max_cpu` and
+`max_memory` exist, through the job object, and the others fail with
+`E_OS_ONLY`. `umask` is the file mode creation mask in octal digits, written
+`umask: "022"`; it exists on Unix systems only, because Windows creates files
+with the default access control list of their directory (set it with
+`attributes acl:`). The limits apply to the program and to everything it
+starts, as they would after `ulimit` in the shell that starts it. The session
+can keep the same values for every program (see `session`); the parameters of
+the call have precedence. `limits` lists what a program inherits.
+
 The session of the call can set the directory, variables and virtual
 environment of every `run` (see `session`): the order of precedence of the
 working directory is `cwd`, the call parameter `base`, the `base` of the
@@ -429,7 +462,14 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |
-| `priority` | `enum(low\|normal\|high)` | `normal` | Scheduling priority. |
+| `priority` | `enum(low\|normal\|high) \| int` | `normal` | Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it; a negative niceness needs the privilege. |
+| `io_priority` | `enum(idle\|low\|normal\|high)` | none | Priority of the disk input and output of the program (ionice); Linux only. |
+| `umask` | `text \| int` | none | File mode creation mask of the program in octal digits, 022 or "022"; Unix only. |
+| `max_open_files` | `int` | none | Limit of open files of the program (ulimit -n); Unix only. |
+| `max_processes` | `int` | none | Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows. |
+| `max_file_size` | `size` | none | Limit of the size of a file the program writes (ulimit -f); Unix only. |
+| `max_stack` | `size` | none | Limit of the stack of the program (ulimit -s); Unix only. |
+| `core_dump` | `bool` | none | false forbids core files (ulimit -c 0). |
 | `label` | `text` | none | Short name of the job. |
 | `description` | `text` | none | Description of the job. |
 | `progress` | `regex` | none | Pattern of output lines that report progress. |
