@@ -42,6 +42,7 @@
 //! assert!(powershell::translate("remove \"C:/build/out\"").is_none());
 //! ```
 
+mod control;
 mod convert;
 mod detect;
 pub mod lex;
@@ -270,6 +271,9 @@ pub fn translate_with_lets(
         }
         Err(_) => return None,
     };
+    if control::applies(&tokens, script_mode) {
+        return Some(control::translate(input, context, table, &tokens, known));
+    }
     let script = match syntax::parse(&tokens) {
         Ok(script) => script,
         Err(error) if script_mode => {
