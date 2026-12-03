@@ -22,6 +22,17 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `packaging/release/render.py` rendered every `*.in` file of `packaging/`,
+  including `windows-installer/setup.rc.in`, which the build script of the
+  setup wizard fills (`@VERSION_COMMA@`), so the render of the package manifests
+  and four tests failed since the setup wizard was added in 0.1.2. The
+  directories of build templates (`windows-installer`) are skipped, and a test
+  checks the rule.
+- The copies of the workflows in `packaging/ci` (`release.yml`)
+  was not updated with `.github/workflows` since 0.1.2 and lacked the macOS
+  job and later changes; it equals the installed workflow again, apart from
+  the path fields of the header, as `test_ci_tools` and `test_musl_build`
+  require.
 - `head`, `tail` and `grep` after a program are folded into the parameters of
   `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
   unfiltered output of `a`.
