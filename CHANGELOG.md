@@ -182,6 +182,27 @@ their own version numbers, described in the specification.
   `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
   and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
   PowerShell, with entries in the cheat sheets.
+- The specification `spec/node.md` defines the Node compatibility of release
+  0.1.6: `nurt` runs JavaScript and TypeScript under the names `node`, `npm`
+  and `npx` on Linux, macOS and Windows (x86_64 and aarch64) without an
+  installed Node.js. It fixes the engine (QuickJS-NG through `rquickjs` behind
+  the trait `JsEngine`, V8 as a later cargo feature), the target line (Node.js
+  26 "Lithium", v26.14.0), the options of `node`, the status of every module,
+  module resolution, the package manager (a built-in `nurt-npm` for
+  `run`, `exec`, `npx`, `install`, `ci` and related commands, the package
+  `npm` on the engine for the others), native add-ons through a Node-API layer
+  in Rust (new crate `nurt-napi`; `sharp`, `better-sqlite3`, `bcrypt`,
+  `@parcel/watcher`, and `esbuild` as a child process), TypeScript type
+  stripping (`node file.ts`, `.mts`, `.cts`, on by default, `--no-strip-types`
+  to turn it off) and the acceptance criteria and gates.
+- The procedure `spec/node-engine-benchmark.md` and the command
+  `nurt-bench suite` measure QuickJS-NG, Boa and `deno_core` with V8 against
+  Node.js 26.14.0: start time, compute time (`fib(30)`, sorting, JSON,
+  strings, `acorn` and `terser` on large files, `tsc --version`,
+  `npm run build`), installation time, test262, the growth of the executable
+  and the build time. The suites `js-startup`, `js-compute` and `npm-install`,
+  the gates Q-W16-1, C12, C17 and C18, and the program `deno-core-runner` are
+  in `bench/suites/` and `bench/engines/`.
 
 ## [0.1.5] - 2026-11-30
 
