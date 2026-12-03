@@ -183,6 +183,8 @@ pub(crate) struct RunOptions {
     pub(crate) background: bool,
     pub(crate) merge_stderr: bool,
     pub(crate) quiet: bool,
+    /// File of `2> F` and `2>> F` with the mode it is opened in.
+    pub(crate) stderr_file: Option<(Bound, &'static str)>,
     pub(crate) span: Option<Span>,
 }
 
@@ -193,6 +195,7 @@ impl RunOptions {
             && !self.background
             && !self.merge_stderr
             && !self.quiet
+            && self.stderr_file.is_none()
     }
 }
 
@@ -901,7 +904,7 @@ impl<'a> Session<'a> {
                 }
                 (Some(previous), _) => {
                     let kind = previous.primary().kind.clone();
-                    let stage = self.simple(simple, Some(&kind), &own)?;
+                    let stage = self.after_output(simple, &kind, &own)?;
                     self.record(
                         "B24",
                         CorrectionClass::Certain,
@@ -927,6 +930,28 @@ impl<'a> Session<'a> {
                 None => Ok(result),
             },
             _ => Ok(result),
+        }
+    }
+
+    /// Translates a command that reads what the previous command of a pipe
+    /// produced. The standard output of a program reaches a program on its
+    /// standard input (`input: stdin`) and a command of Nurt as lines
+    /// (`lines`); lines and content reach a program as lines of its standard
+    /// input as well, while entries and matches stay arguments.
+    fn after_output(
+        &self,
+        simple: &Simple,
+        kind: &str,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        match kind {
+            EXEC_KIND => Ok(self
+                .simple(simple, Some(LINE_KIND), options)?
+                .map(read_lines)),
+            LINE_KIND | CONTENT_KIND => {
+                Ok(self.simple(simple, Some(kind), options)?.map(read_stdin))
+            }
+            _ => self.simple(simple, Some(kind), options),
         }
     }
 
@@ -1891,7 +1916,8 @@ impl<'a> Session<'a> {
             && options.env.is_empty()
             && !options.background
             && !options.merge_stderr
-            && !options.quiet;
+            && !options.quiet
+            && options.stderr_file.is_none();
         let accepts_timeout = last_stage.is_some_and(|stage| {
             self.table
                 .params
@@ -1984,6 +2010,18 @@ impl<'a> Session<'a> {
                 "merge_stderr",
                 Expr::Bool {
                     v: true,
+                    span: None,
+                },
+            ));
+        }
+        if let Some((target, mode)) = &options.stderr_file
+            && let Ok(path) = self.convert(target, Conversion::Path)
+        {
+            args.push(named("stderr", path));
+            args.push(named(
+                "mode",
+                Expr::Ident {
+                    v: (*mode).to_owned(),
                     span: None,
                 },
             ));
@@ -2952,6 +2990,52 @@ pub(crate) fn join_path(directory: &str, relative: &str) -> String {
     }
 }
 
+/// Kind of the piece of a program that was started with `run`.
+const EXEC_KIND: &str = "exec";
+/// Kind of the pieces that produce lines of text.
+const LINE_KIND: &str = "line";
+/// Kind of the pieces that produce the text of a file.
+const CONTENT_KIND: &str = "content";
+
+/// The `run` at the start of a piece reads the standard input from the
+/// records or the program before it.
+fn read_stdin(mut piece: Piece) -> Piece {
+    if let Some(stage) = piece.stages.first_mut().filter(|stage| stage.name == "run") {
+        append_args(
+            stage,
+            vec![named(
+                "input",
+                Expr::Ident {
+                    v: "stdin".to_owned(),
+                    span: None,
+                },
+            )],
+        );
+    }
+    piece
+}
+
+/// A piece after a program: a program reads the standard input, a command
+/// of Nurt reads the lines of the output.
+fn read_lines(mut piece: Piece) -> Piece {
+    if piece
+        .stages
+        .first()
+        .is_some_and(|stage| stage.name == "run")
+    {
+        return read_stdin(piece);
+    }
+    piece.stages.insert(
+        0,
+        Stage {
+            name: "lines".to_owned(),
+            args: Vec::new(),
+            span: None,
+        },
+    );
+    piece
+}
+
 pub(crate) fn pipeline(stages: &[Stage]) -> Pipeline {
     let mut stages = stages.to_vec();
     let head = if stages.is_empty() {
@@ -3069,6 +3153,48 @@ mod tests {
             v: v.to_owned(),
             span: None,
         }
+    }
+
+    fn piece(name: &str) -> Piece {
+        Piece {
+            stages: vec![Stage {
+                name: name.to_owned(),
+                args: vec![positional(text("x"))],
+                span: None,
+            }],
+            kind: EXEC_KIND.to_owned(),
+            why: None,
+        }
+    }
+
+    #[test]
+    fn a_program_after_a_program_reads_standard_input() {
+        let read = read_lines(piece("run"));
+        assert_eq!(read.stages.len(), 1);
+        assert!(
+            read.stages[0]
+                .args
+                .iter()
+                .any(|arg| arg.name.as_deref() == Some("input"))
+        );
+    }
+
+    #[test]
+    fn a_command_of_nurt_after_a_program_reads_its_lines() {
+        let read = read_lines(piece("filter"));
+        let names: Vec<&str> = read
+            .stages
+            .iter()
+            .map(|stage| stage.name.as_str())
+            .collect();
+        assert_eq!(names, ["lines", "filter"]);
+    }
+
+    #[test]
+    fn a_command_of_nurt_after_lines_is_left_as_it_is() {
+        let read = read_stdin(piece("filter"));
+        assert_eq!(read.stages.len(), 1);
+        assert_eq!(read.stages[0].args.len(), 1);
     }
 
     #[test]
