@@ -63,6 +63,18 @@ Gdy odpowiedź pomija wiersze lub obcina wiersze, raport zawiera pole `continuat
 
 Parametr `shell` (`sh`, `bash`, `powershell` lub `cmd`; domyślnie `none`) jest trybem zgodności, który pozostaje dla wiersza powłoki bez postaci w Nurt; żadne tłumaczenie, błąd ani raport go nie proponuje. Jest przestarzały, podobnie jak wywołania `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` i `run ["cmd", "/C", …]`: uruchomienie działa jak dotąd, a raport zawiera notatkę `deprecated_shell` (waga `warning`), której `detail` ma postać `deprecated: shell; use: <program>` z programem Nurt, który korektor podaje dla wiersza, albo samo `deprecated: shell`, gdy wiersz nie ma tłumaczenia. Potok to `|>`, `2>&1` to `merge_stderr: true`, a lista połączona przez `&&` to `steps`. Z powłoką `command` jest jednym tekstem, wierszem powłoki, a program jest uruchamiany jako `sh -c "line"` (`bash -c`, `pwsh -NoProfile -NonInteractive -Command` albo `powershell`, gdy `pwsh` nie jest zainstalowane, `cmd /C`). Uruchomienie ma zadania, werdykt, limity, `cwd`, `env` i stan sesji jak każde inne `run`; rekord pokazuje wiersz poleceń, który został uruchomiony. Skutek jest klasyfikowany jak dla programu nieznanego poleceniu nurt: zmiany plików są wykrywane i zachowywane, inne skutki nie są znane. Niezainstalowana powłoka kończy się błędem `E_PROGRAM_NOT_FOUND` z `fix` wskazującym powłokę, która jest zainstalowana; `shell` z rekordami wejściowymi jest odrzucane z `E_INVALID_VALUE`.
 
+**Potoki i przekierowania bez powłoki.** Kilka programów tworzy potok: standardowe wyjście każdego jest standardowym wejściem następnego, programy działają jednocześnie, a bajty płyną kanałami o pojemności kilku porcji, więc wolny odbiorca zatrzymuje nadawcę, żaden plik nie przechowuje strumienia, a jego rozmiar nie ma ograniczenia. Potok zapisuje się jako łańcuch, `run ["a"] |> run ["b"] input: stdin`, albo jako listę poleceń, `run [["a"], ["b"]]`; w łańcuchu późniejsze `run` może podać `cwd`, `env`, `inherit_env`, `timeout`, `idle_timeout`, `max_cpu`, `max_memory`, `priority` i `merge_stderr`, a w liście każdy program przyjmuje parametry wywołania. Parametry wyniku (`show`, `head`, `tail`, `filter`, `watch`, `track_changes`, `stdout`, `stderr`, `tee`, `mode` i inne) należą do pierwszego `run`; zapisane w późniejszym `run` łańcucha przechodzą do pierwszego, więc `run [\"a\"] |> run [\"b\"] input: stdin stdout: \"/x/out.txt\"` zapisuje wyjście programu `b`. `merge_stderr` w programie, który nie jest ostatni, łączy jego standardowy błąd ze strumieniem płynącym dalej, tak jak `2>&1 |`; w liście poleceń łączy standardowy błąd każdego programu z przechwyconym wyjściem. Potok działa na pierwszym planie, aż jego programy się zakończą; `wait`, `background`, `retry`, `batch`, `shell`, `parallel` i `bail` są odrzucane.
+
+Wynikiem jest jeden rekord `exec` programu, którego zakończenie jest zakończeniem potoku. `stages` wymienia każdy program z `command`, `pid`, `exit_code`, `status`, czasem działania, bajtami obu strumieni oraz, dla programu, który przestał czytać przed zakończeniem poprzedniego, `input_closed_early`; `pipe_status` jest listą statusów w postaci, w jakiej powłoka podaje je w `PIPESTATUS` (kod zakończenia albo 128 plus numer sygnału). `exit_code` jest kodem ostatniego programu; z `pipefail: true` jest kodem ostatniego programu, który zawiódł. Program, który zawiódł i nie rozstrzyga, jest wskazany w uwadze `exit_nonzero`. Program, który przestaje czytać (`head`), kończy kanał: poprzedni program jest odcięty od swojego wyjścia i kończy się błędem zapisu, jak w powłoce.
+
+Rekordy wejściowe można zapisać na standardowe wejście zamiast przekazywać je jako argumenty: `input: stdin` zapisuje jeden wiersz na rekord (pole `text` lub `path` albo jedyne pole) na standardowe wejście pierwszego programu. `run` z `input: stdin` po innym `run` jest następnym programem potoku; po każdym innym poleceniu otrzymuje rekordy.
+
+`stdout` i `stderr` wskazują pliki, które otrzymują wyjście zamiast odpowiedzi: `mode: overwrite` (domyślnie) zastępuje plik, `append` dopisuje na jego końcu, a `create` kończy się błędem `E_EXISTS`, gdy plik istnieje. `stderr: stdout` kieruje standardowy błąd tam, dokąd idzie standardowe wyjście, w kolejności zdarzeń, gdy oba trafiają do tego samego pliku albo do odpowiedzi (do odpowiedzi to `merge_stderr: true`). `tee: ["a.log", "b.log"]` zapisuje kopię standardowego wyjścia ostatniego programu do plików, gdy płynie ono dalej. Ścieżki względne są liczone od `cwd`. Pliki są zmianami uruchomienia: ich poprzednia zawartość jest zachowywana przed startem programu, a wpis dziennika przywraca ją poleceniem `undo`; `exec.stdout_file` i `exec.stderr_file` je wskazują, więc `run ... stdout: "/tmp/out.txt" |> lines` odczytuje plik.
+
+`as_file` jest podstawieniem procesu znanym z powłoki: `as_file: {a: ["sort", "x.txt"]}` uruchamia najpierw `sort x.txt`, zapisuje jego standardowe wyjście do pliku tymczasowego i zastępuje `<a>` w argumentach `command` ścieżką tego pliku, więc `run ["diff", "<a>", "<b>"] as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}` jest odpowiednikiem `diff <(sort x.txt) <(sort y.txt)`. Pliki tymczasowe są zwykłymi plikami w katalogu tymczasowym hosta, w każdym systemie, i są usuwane po zakończeniu uruchomienia, także po niepowodzeniu. Programy z `as_file` działają w katalogu roboczym i środowisku wywołania, jeden po drugim, przed programem głównym; ich kody zakończenia nie wchodzą do werdyktu. Nazwa, której nie używa żaden argument, jest błędem `E_ARG`; `as_file` z potokiem, przekierowaniem w postaci potoku, rekordami wejściowymi lub plikiem wsadowym jest odrzucane.
+
+Etapy `lines`, `parse` i `split` mogą występować po `run`: `lines` czyta plik standardowego wyjścia zakończonego uruchomienia (`stdout_file`, a przy połączonych strumieniach `output_file`), więc `run ["git", "rev-parse", "HEAD"] |> lines |> first 1` daje wiersze wyjścia jako rekordy.
+
 Program, który działa dłużej niż `wait`, nie jest kończony: jest kontynuowany jako zadanie w tle. Bez `timeout` wywołania program nie ma limitu czasu (`run.timeout` wynosi `0s`, a `timeout: 0s` oznacza to samo); `timeout` kończy program błędem `E_TIMEOUT`, jak dotąd. Wynikiem przejścia w tło jest rekord `job` z identyfikatorem, początkiem i końcem dotychczasowego wyjścia w budżecie uruchomienia (`head`, `tail`, `max_bytes`) oraz plikami pełnego wyjścia (`output_file` albo `stdout_file` i `stderr_file`).
 
 Priorytet i limity programu. `priority` to `low`, `normal`, `high` albo wartość `nice` od -20 do 19, tak jak podaje ją `nice -n` (w systemach uniksowych `low` to 10, a `high` to -5; Windows odwzorowuje wartość na najbliższą klasę priorytetu). Wartość niższa od bieżącej wymaga uprawnień i bez nich program zachowuje odziedziczony priorytet. `io_priority` (`idle`, `low`, `normal`, `high`) jest priorytetem wejścia i wyjścia dysku, `ionice`; tylko Linux. `max_open_files` (`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`), `max_stack` (`ulimit -s`) i `core_dump: false` (`ulimit -c 0`) ustawiają limity systemu dla programu, razem z `max_cpu` (`ulimit -t`) i `max_memory` (`ulimit -v`); w systemie Windows istnieją tylko `max_processes`, `max_cpu` i `max_memory`, przez obiekt zadania, a pozostałe kończą się błędem `E_OS_ONLY`. `umask` jest maską tworzenia plików w cyfrach ósemkowych, zapisywaną `umask: "022"`; istnieje tylko w systemach uniksowych, ponieważ Windows tworzy pliki z domyślną listą kontroli dostępu ich katalogu (ustawia się ją przez `attributes acl:`). Limity dotyczą programu i wszystkiego, co uruchamia, tak jak po `ulimit` w powłoce, która go uruchamia. Sesja może przechowywać te same wartości dla każdego programu (zob. `session`); parametry wywołania mają pierwszeństwo. `limits` wypisuje to, co program dziedziczy.
@@ -99,7 +111,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `command` | `list<text>` | wymagany | Program i argumenty; pierwszy element to program. Z powłoką jeden tekst: wiersz powłoki. |
+| `command` | `list<text> \| list<list<text>>` | wymagany | Program i argumenty; pierwszy element to program. Lista takich list jest potokiem programów. Z powłoką jeden tekst: wiersz powłoki. |
 | `cwd` | `path` | parametr wywołania base, w przeciwnym razie bieżący katalog procesu | Katalog roboczy programu. |
 | `env` | `map<text>` | none | Zmienne środowiskowe do ustawienia. |
 | `inherit_env` | `enum(all\|none)` | `all` | Dziedziczy środowisko konsoli lub zaczyna od pustego. |
@@ -140,6 +152,15 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `parallel` | `int` | `1` | Liczba partii uruchamianych jednocześnie; wyniki zachowują kolejność partii. |
 | `bail` | `bool` | `false` | Przestaje uruchamiać partie po pierwszej nieudanej partii. |
 | `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Uruchamia command, jeden tekst, jako wiersz tej powłoki, z potokami i przekierowaniami; none uruchamia program bez powłoki. |
+| `stdin_file` | `path` | none | Plik, którego zawartość jest standardowym wejściem programu. |
+| `input` | `enum(args\|stdin)` | `args` | Sposób użycia rekordów wejściowych: args przekazuje ich ścieżki jako argumenty; stdin zapisuje jeden wiersz tekstu na rekord na standardowe wejście programu. |
+| `pipe` | `list<map>` | none | Programy po pierwszym w potoku, każdy jako mapa jego parametrów (command, cwd, env, timeout, merge_stderr); zapisywane jako `run [...] \|> run [...] input: stdin`. |
+| `pipefail` | `bool` | `false` | Kodem zakończenia potoku jest kod ostatniego programu, który zawiódł, a nie ostatniego programu. |
+| `as_file` | `map<list<text>>` | none | Programy, których standardowe wyjście jest zapisywane do plików tymczasowych; `<name>` w argumencie command jest zastępowane ścieżką pliku o danej nazwie, tak jak `<(...)` w powłoce. |
+| `stdout` | `path` | none | Plik, który otrzymuje standardowe wyjście; wyjście nie jest zwracane w wyniku. |
+| `stderr` | `path \| enum(stdout)` | none | Plik, który otrzymuje standardowy błąd; stdout kieruje go tam, dokąd idzie standardowe wyjście. |
+| `mode` | `enum(create\|overwrite\|append)` | `overwrite` | Sposób otwarcia plików stdout, stderr i tee: create kończy się błędem, gdy plik istnieje, overwrite go zastępuje, append dopisuje na jego końcu. |
+| `tee` | `list<path>` | none | Pliki, które otrzymują kopię standardowego wyjścia, gdy płynie ono dalej. |
 | `retry` | `int` | `0` | Liczba powtórzonych prób, od 0 do 3, po przejściowym niepowodzeniu; błędy kompilatora i nieudane testy nigdy nie są powtarzane. |
 | `retry_on` | `enum(transient\|codes)` | `transient` | Powtarzane niepowodzenie: wyjście ze znaną przyczyną przejściową albo kody zakończenia z retry_codes. |
 | `retry_codes` | `list<int>` | none | Kody zakończenia powtarzane z retry_on: codes. |
@@ -149,7 +170,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| default | `none`, `entry`, `match` | `exec`, `job` |
+| default | `none`, `any` | `exec`, `job` |
 
 ## Skutek {#effect}
 
@@ -221,6 +242,42 @@ Połączenie standardowego wyjścia błędów ze standardowym wyjściem i zachow
 run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
 ```
 
+Zliczenie plików archiwum bez pliku między programami; wynik wymienia status obu programów:
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+```
+
+Ten sam potok jako lista poleceń, z werdyktem ostatniego programu, który zawiódł:
+
+```nurt example
+run [["cat", "/var/log/app.log"], ["grep", "ERROR"], ["wc", "-l"]] cwd: "/srv" pipefail: true
+```
+
+Zapis wyjścia i błędu kompilacji do plików, z dopisywaniem do dziennika:
+
+```nurt example
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: "/srv/app/build.err" mode: append
+```
+
+Przekierowanie błędu tam, dokąd idzie wyjście, z zachowaniem kopii wyjścia:
+
+```nurt example
+run ["make"] cwd: "/srv/app" stderr: stdout tee: ["/srv/app/copy.log"]
+```
+
+Porównanie posortowanej zawartości dwóch plików, tak jak `diff <(sort x.txt) <(sort y.txt)`:
+
+```nurt example
+run ["diff", "<a>", "<b>"] cwd: "/srv/app" as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}
+```
+
+Odczyt wierszy wyjścia programu jako rekordów:
+
+```nurt example
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
+```
+
 Zakończenie niepowodzeniem, gdy program kończy się kodem innym niż zero:
 
 ```nurt example
@@ -249,6 +306,10 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_PROGRAM_NOT_FOUND` | Z `shell` nie jest zainstalowany żaden program powłoki; `fix` wskazuje zainstalowaną powłokę. | Wykonaj `fix`. |
 | `E_INVALID_VALUE` | `shell` użyto z rekordami wejściowymi albo `command` nie jest jednym tekstem. | Usuń `shell` albo podaj jeden tekst. |
 | `E_NOT_FOUND` | Plik `stdin` nie istnieje. | Podaj istniejący plik lub tekst. |
+| `E_ARG` | Podano listę poleceń razem z `pipe`, późniejszy program łańcucha podaje parametr całego potoku (`show`, `stdout`, `tee`, …) albo taki, którego nie ma, albo `stdin` podano razem z `input: stdin`. | Zapisz potok w jednej postaci; parametry wyniku podaj w pierwszym `run`. |
+| `E_TYPE` | `command` miesza teksty i listy albo rekord wejścia nie ma `text` ani `path` i ma więcej niż jedno pole. | Podaj listę tekstów dla jednego programu albo listę list dla potoku; wybierz pole do zapisu. |
+| `E_INVALID_VALUE` | `wait`, `background`, `retry`, `batch`, `shell`, `parallel` lub `bail` podano dla potoku albo uruchomienia z przekierowaniem, albo `mode` jest nieznane. | Usuń parametr. |
+| `E_EXISTS` | `mode: create`, a plik z `stdout`, `stderr` lub `tee` istnieje. | Użyj `mode: overwrite` albo `mode: append`. |
 | `E_INTERACTIVE` | Znany program interaktywny uruchomiono tam, gdzie nie ma terminala do przekazania, albo program na przechwyconym terminalu zadał pytanie, do którego nie pasuje żaden wpis `answers`; szczegóły podają `prompt`. | Użyj postaci niewymagającej terminala albo wykonaj `fix`: `terminal: true` z wpisem `answers`. |
 | `E_INVALID_VALUE` | `terminal: true` użyto z rekordami wejściowymi albo `prompt` w `answers` nie jest wyrażeniem regularnym. | Usuń `terminal` albo zapisz poprawne wyrażenie. |
 | `E_TIMEOUT` | Program osiągnął `timeout` lub `idle_timeout`; szczegóły podają `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` i rozmiary wyjścia, bez zagnieżdżonego rekordu. | Podnieś limit lub uruchom program z `background: true`. |

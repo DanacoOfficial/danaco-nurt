@@ -19,8 +19,10 @@
 //! Each part depends on the others only through the types in this module.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
@@ -46,6 +48,43 @@ pub(crate) enum StdinSource {
     Bytes(Vec<u8>),
     /// The content of a file, opened as the input handle.
     File(PathBuf),
+    /// Chunks that another thread sends while the program runs; the end of
+    /// the channel is the end of the input.
+    Feed(Feed),
+}
+
+/// Receiving end of the input of a program that is written while it runs.
+///
+/// The chunks come from a bounded channel, so a program that does not read
+/// its input stops the sender: the backpressure of a pipe.
+#[derive(Clone)]
+pub(crate) struct Feed(Arc<Mutex<Option<Receiver<Vec<u8>>>>>);
+
+impl Feed {
+    /// Feed that delivers the chunks of `receiver`.
+    pub(crate) fn new(receiver: Receiver<Vec<u8>>) -> Self {
+        Self(Arc::new(Mutex::new(Some(receiver))))
+    }
+
+    /// Takes the receiving end; the first caller gets it, later callers get
+    /// `None`.
+    pub(crate) fn take(&self) -> Option<Receiver<Vec<u8>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl PartialEq for Feed {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Feed {}
+
+impl fmt::Debug for Feed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Feed")
+    }
 }
 
 /// Answer to a prompt of a program on a captured terminal.
@@ -263,6 +302,15 @@ pub(crate) trait OutputSink: Send + Sync {
     /// Process control compares the value only with the previous one, so
     /// the clock of the sink does not have to be the clock of the caller.
     fn last_activity(&self) -> Option<Duration>;
+
+    /// Whether the receiver of the output ended before the program did, so
+    /// that a failed [`OutputSink::write`] is the end of a pipe and not an
+    /// error: process control then stops reading and closes the stream, and
+    /// the program is cut off from its output like a program whose pipe has
+    /// no reader.
+    fn consumer_gone(&self) -> bool {
+        false
+    }
 }
 
 /// Started program and its process tree.

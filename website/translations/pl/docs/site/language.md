@@ -213,6 +213,16 @@ each (find "/srv/app" glob: "**/*.log") as f {
 }
 ```
 
+## Programy wymieniające bajty {#programs-that-exchange-bytes}
+
+`run`, które następuje po `run` i podaje `input: stdin`, jest następnym programem potoku: bajty standardowego wyjścia pierwszego płyną na standardowe wejście drugiego, gdy oba działają, bez pliku i bez powłoki, a wynik wymienia kod zakończenia każdego programu w `pipe_status`. `run [["a"], ["b"]]` jest tym samym potokiem zapisanym jako lista. `stdout:`, `stderr:`, `mode:` i `tee:` kierują wyjście do plików, które dziennik potrafi przywrócić. Po `run` etap `lines` odczytuje wyjście programu jako rekordy.
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: stdout mode: append
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
+```
+
 ## Kilka zmian w jednym wywołaniu {#several-changes-in-one-call}
 
 `steps { … }` zawiera potoki, z których każdy coś zmienia; `let` przekazuje wyniki do dalszych kroków.

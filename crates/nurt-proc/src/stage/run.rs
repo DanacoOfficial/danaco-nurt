@@ -22,9 +22,11 @@
 //! yields one `exec` record with the batches.
 
 mod params;
+mod pipe;
 mod record;
 mod replace;
 mod retry;
+mod substitution;
 #[cfg(test)]
 mod tests;
 
@@ -108,6 +110,8 @@ struct RunPlan {
     parallel: usize,
     bail: bool,
     retry: retry::Policy,
+    /// Programs whose output files become arguments of the program.
+    files: Vec<substitution::Substitution>,
 }
 
 impl StageImpl for RunStage {
@@ -115,12 +119,16 @@ impl StageImpl for RunStage {
         StageDescriptor {
             command: "run".to_owned(),
             source: true,
-            input: InputKinds::Only(vec![RecordKind::Entry, RecordKind::Match]),
+            input: InputKinds::Any,
         }
     }
 
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
-        params::static_info(args, ctx)
+        let mut info = params::static_info(args, ctx)?;
+        if pipe::programs(args)?.is_some() {
+            pipe::static_programs(args, &mut info);
+        }
+        Ok(info)
     }
 
     fn as_effect(&self) -> Option<&dyn EffectStage> {
@@ -135,8 +143,26 @@ impl EffectStage for RunStage {
         input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
-        let settings = params::read(args, ctx)?;
+        let mut settings = params::read(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
+        let (input, stdin_text) = if pipe::records_to_stdin(args) && !input.is_none() {
+            (StageInput::none(), Some(pipe::input_text(input, ctx)?))
+        } else {
+            (input, None)
+        };
+        if let Some(programs) = pipe::programs(args)? {
+            return pipe::plan(&programs, stdin_text, &input, ctx);
+        }
+        if let Some(bytes) = stdin_text {
+            if args.is_given("stdin") {
+                return Err(Error::new(
+                    ErrorCode::Arg,
+                    "`stdin` and `input: stdin` both give the input of the program",
+                )
+                .with_fix("remove `stdin`, or remove `input: stdin`"));
+            }
+            settings.stdin = StdinSource::Bytes(bytes);
+        }
         let batched = !input.is_none();
         if batched && settings.retry.retries > 0 {
             return Err(Error::new(
@@ -188,6 +214,14 @@ impl EffectStage for RunStage {
                 batch_args,
             )?);
         }
+        let files = substitution::plan(args, ctx, &settings, &env, &classifier, launches.len())?;
+        if batched && !files.is_empty() {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                "`as_file` gives one set of files to one program; a run over input records cannot use it",
+            )
+            .with_fix("remove `as_file`, or give the command without input records"));
+        }
         let attached = launches
             .iter()
             .any(|launch| launch.request.spawn.terminal == TerminalUse::Attach);
@@ -205,6 +239,7 @@ impl EffectStage for RunStage {
             parallel: settings.parallel,
             bail: settings.bail,
             retry: settings.retry.clone(),
+            files,
         }))
     }
 
@@ -212,10 +247,13 @@ impl EffectStage for RunStage {
         &'a self,
         _args: &'a BoundArgs,
         mut plan: EffectPlan,
-        _tx: &mut dyn MutationTx,
+        tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
-        let state = plan.take_state::<RunPlan>().ok_or_else(|| {
+        if let Some(pipe) = plan.take_state::<pipe::PipePlan>() {
+            return pipe::apply(&pipe, ctx, tx);
+        }
+        let mut state = plan.take_state::<RunPlan>().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 "the plan of `run` holds no processes; plan the stage again",
@@ -225,6 +263,10 @@ impl EffectStage for RunStage {
         if state.batched {
             run_batches(host.as_ref(), ctx, &state)
         } else {
+            let _files = match state.launches.first_mut() {
+                Some(launch) => substitution::apply(ctx, &state.files, launch, tx)?,
+                None => substitution::Files::default(),
+            };
             run_single(host.as_ref(), ctx, state)
         }
     }
@@ -535,6 +577,7 @@ fn preview(launch: &PlannedLaunch, settings: &Settings, batched: bool) -> Record
         StdinSource::Null => "none",
         StdinSource::Bytes(_) => "text",
         StdinSource::File(_) => "file",
+        StdinSource::Feed(_) => "pipe",
     };
     let wait = match settings.wait {
         Some(wait) => Value::Duration(record::duration(wait)),

@@ -100,6 +100,28 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Bajty między programami i przekierowania {#bytes-between-programs-and-redirections}
+
+Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przekierowania ich wyjścia zapisuje się za pomocą `run` i nie wymagają one powłoki:
+
+| Bash | Nurt |
+|---|---|
+| `A \| B \| C` | `run ["A"] \|> run ["B"] input: stdin \|> run ["C"] input: stdin` albo `run [["A"], ["B"], ["C"]]` |
+| `set -o pipefail; A \| B` | to samo z `pipefail: true` |
+| `${PIPESTATUS[@]}` | pole `pipe_status` wyniku oraz `stages` z kodem zakończenia każdego programu |
+| `A 2>&1 \| B` | `run ["A"] merge_stderr: true \|> run ["B"] input: stdin` |
+| `A 2>&1` | `run ["A"] merge_stderr: true` albo `stderr: stdout` |
+| `A > F`, `A >> F` | `run ["A"] stdout: "F"`, `run ["A"] stdout: "F" mode: append` |
+| `A 2> F`, `A 2>> F` | `run ["A"] stderr: "F"`, `run ["A"] stderr: "F" mode: append` |
+| `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
+| `A < F` | `run ["A"] stdin_file: "F"` |
+| `A \| tee F` | `run ["A"] tee: ["F"]` |
+| `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
+| `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
+| `$(A)` dla wierszy wyjścia | `run ["A"] \|> lines` |
+| `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+
+Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
 ### Przypisania, tekst i arytmetyka {#assignments-text-and-arithmetic}
 
 `NAME=value` w osobnym wierszu staje się `let name = evaluate "value"`; nazwą jest zmienna zapisana małymi literami. Wartość złożona z samych cyfr jest liczbą (`i=0` staje się `let i = evaluate 0`), każda inna wartość jest tekstem. Inna zmienna wewnątrz wartości lub słowa jest miejscem na swoją wartość, zapisanym jako `"{@name}"`: `DIR="$BASE/app"` staje się `let dir = evaluate "{@base}/app"`. Wartość jest jednym kawałkiem tekstu, więc nie ma dzielenia na słowa ani rozwijania wzorców, tak jak w słowie powłoki z cudzysłowami. Zmienna, której nie definiuje żadne wcześniejsze `let` ani przypisanie, zachowuje swój błąd. `FOO=1 program` w jednym wierszu jest parametrem `env:` polecenia `run`.
