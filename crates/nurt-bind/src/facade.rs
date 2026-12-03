@@ -640,6 +640,17 @@ fn program_pipelines(statements: &[BoundStatement]) -> Vec<&BoundPipeline> {
             BoundStatement::Let(binding) => found.push(&binding.value),
             BoundStatement::Pipeline(pipeline) => found.push(pipeline),
             BoundStatement::Steps(steps) => found.extend(program_pipelines(&steps.body)),
+            BoundStatement::Chain(chain) => found.extend(program_pipelines(&chain.items)),
+            BoundStatement::With(block) => found.extend(program_pipelines(&block.body)),
+            BoundStatement::Try(construct) => {
+                found.extend(program_pipelines(&construct.body));
+                if let Some(handler) = &construct.on_error {
+                    found.extend(program_pipelines(&handler.body));
+                }
+                if let Some(body) = &construct.finally {
+                    found.extend(program_pipelines(body));
+                }
+            }
             _ => {}
         }
     }
@@ -783,6 +794,29 @@ impl Editor<'_> {
                 }
                 Statement::Steps(construct) => self.statements(&mut construct.body),
                 Statement::Define(construct) => self.statements(&mut construct.body),
+                Statement::Chain(construct) => self.statements(&mut construct.items),
+                Statement::Try(construct) => {
+                    self.statements(&mut construct.body);
+                    if let Some(handler) = &mut construct.on_error {
+                        self.statements(&mut handler.body);
+                    }
+                    if let Some(body) = &mut construct.finally {
+                        self.statements(body);
+                    }
+                }
+                Statement::OnExit(construct) => self.statements(&mut construct.body),
+                Statement::OnSignal(construct) => self.statements(&mut construct.body),
+                Statement::With(construct) => self.statements(&mut construct.body),
+                Statement::Return(construct) => {
+                    if let Some(value) = &mut construct.value {
+                        self.expr(value);
+                    }
+                }
+                Statement::Exit(construct) => {
+                    if let Some(code) = &mut construct.code {
+                        self.expr(code);
+                    }
+                }
                 _ => {}
             }
         }
