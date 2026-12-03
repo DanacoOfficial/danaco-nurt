@@ -21,6 +21,7 @@
 //! | 3 | delayed expansion `!x!`, when a command runs | [`expand`] |
 //! | 5-7 | display of echo, redirections, internal commands | [`interp`] |
 //! | 7 | programs, batch files, pipes between processes, `start` | [`launch`] |
+//! | 7 | `where`, `find`, `findstr`, `sort`, `more`, `timeout`, `choice`, `clip` run inside the process | `native` |
 //!
 //! The environment of the interpreter and its dynamic variables are in
 //! [`env`], the limits of `cmd.exe` in [`limits`] and the decoding of the
@@ -43,6 +44,7 @@ pub mod parse;
 pub mod reader;
 
 mod builtins;
+mod native;
 mod os;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
