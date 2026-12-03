@@ -21,10 +21,6 @@ pub const TAGLINE: &str = "Command shell and language where every change can be 
 /// Polish rendering of the canonical sentence that describes the product.
 pub const TAGLINE_PL: &str = "Powłoka poleceń i język, w którym każdą zmianę można cofnąć";
 
-/// Line that opens an answer that is available only in English, in Polish: it
-/// tells the reader that the answer below is in English.
-pub const ENGLISH_ONLY_NOTICE: &str = "Ten temat jest dostępny tylko po angielsku.";
-
 /// First line of the `help` output: the product name, the package version
 /// and the canonical sentence.
 #[must_use]
