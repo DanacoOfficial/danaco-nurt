@@ -29,7 +29,7 @@
 //! A counter that is zero and a byte total without any known size are
 //! absent from the summary.
 
-use nurt_contracts::report::{ChangeAction, Summary, Targets};
+use nurt_contracts::report::{Change, ChangeAction, Summary, Targets};
 use nurt_contracts::value::Size;
 
 use super::input::{EntryKind, TargetChange};
@@ -41,6 +41,9 @@ pub fn summarize_changes(changes: &[TargetChange]) -> Option<Summary> {
     let mut totals = Totals::default();
     for target in changes {
         totals.add(target);
+    }
+    for (first, last) in per_path(changes) {
+        totals.add_sizes(&first.change, &last.change);
     }
     let summary = totals.into_summary();
     (summary != Summary::default()).then_some(summary)
@@ -54,20 +57,25 @@ pub fn count_targets(changes: &[TargetChange]) -> Targets {
     let mut files = 0_u64;
     let mut directories = 0_u64;
     let mut bytes: Option<u64> = None;
-    for target in changes {
-        match target.entry {
+    let paths = per_path(changes);
+    for (first, last) in &paths {
+        match last.entry {
             EntryKind::Directory => {
-                directories += 1 + target.directories_inside.unwrap_or(0);
-                files += target.files_inside.unwrap_or(0);
+                directories += 1 + last.directories_inside.unwrap_or(0);
+                files += last.files_inside.unwrap_or(0);
             }
             entry if entry.is_file() => files += 1,
             _ => {}
         }
-        let size = target.change.size_after.or(target.change.size_before);
+        let size = last
+            .change
+            .size_after
+            .or(last.change.size_before)
+            .or(first.change.size_before);
         add_size(&mut bytes, size);
     }
     Targets {
-        count: changes.len() as u64,
+        count: paths.len() as u64,
         files: non_zero(files),
         directories: non_zero(directories),
         bytes,
@@ -103,11 +111,23 @@ impl Totals {
         self.lines_removed = self
             .lines_removed
             .saturating_add(change.removed.unwrap_or(0));
-        if change.action == ChangeAction::Delete {
-            add_size(&mut self.bytes_freed, change.size_before);
+    }
+
+    /// Adds the sizes of one path: its size before the first change and its
+    /// size after the last one, so that a path changed several times counts
+    /// once.
+    fn add_sizes(&mut self, first: &Change, last: &Change) {
+        if first.action == ChangeAction::Delete {
+            add_size(&mut self.bytes_freed, first.size_before);
         } else {
-            add_size(&mut self.bytes_before, change.size_before);
-            add_size(&mut self.bytes_after, change.size_after);
+            add_size(&mut self.bytes_before, first.size_before);
+        }
+        if last.action == ChangeAction::Delete {
+            if first.action != ChangeAction::Delete {
+                add_size(&mut self.bytes_freed, first.size_before);
+            }
+        } else {
+            add_size(&mut self.bytes_after, last.size_after);
         }
     }
 
@@ -165,6 +185,23 @@ impl Totals {
             syntax_edits: None,
         }
     }
+}
+
+/// The first and the last change of every path, in the order of the first
+/// appearance of the path.
+fn per_path(changes: &[TargetChange]) -> Vec<(&TargetChange, &TargetChange)> {
+    let mut order: Vec<(&TargetChange, &TargetChange)> = Vec::new();
+    let mut index: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for target in changes {
+        match index.get(target.change.path.as_str()) {
+            Some(&at) => order[at].1 = target,
+            None => {
+                index.insert(target.change.path.as_str(), order.len());
+                order.push((target, target));
+            }
+        }
+    }
+    order
 }
 
 fn add_size(total: &mut Option<u64>, size: Option<Size>) {

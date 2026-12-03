@@ -989,7 +989,7 @@ impl Engine {
         let prepared = self.prepare(request)?;
         let compiled = match request
             .input()
-            .map_err(|error| envelope_error(&error, request))?
+            .map_err(|error| envelope_error(&error, request, &self.inner.host.info().temp))?
         {
             RequestInput::Program { text, variant } => self.compile(text, variant, &prepared),
             RequestInput::Ast(document) => self.bind(document, &prepared),
@@ -1292,7 +1292,11 @@ impl Engine {
                 early.unwrap_or_else(|| self.bind(document, &prepared))
             }
             Ok(_) => Err(Error::new(ErrorCode::Arg, "unsupported request input")),
-            Err(error) => Err(envelope_error(&error, request)),
+            Err(error) => Err(envelope_error(
+                &error,
+                request,
+                &self.inner.host.info().temp,
+            )),
         };
         let reports = self.report_context(prepared.config.config());
         let compiled = match compiled {
@@ -2032,7 +2036,7 @@ impl Engine {
     pub(crate) fn prepare(&self, request: &Request) -> Result<Prepared, Error> {
         request
             .validate()
-            .map_err(|error| envelope_error(&error, request))?;
+            .map_err(|error| envelope_error(&error, request, &self.inner.host.info().temp))?;
         let mut config = self.config_for(request.options.base.as_deref())?;
         let session = self.session_for(&request.options, config.config())?;
         // A call without `base` takes the base directory of the state of its
