@@ -15,13 +15,16 @@
 use nurt_ps_runtime::value::{DateTimeKind, PsDateTime, PsTimeSpan, UNIX_EPOCH_TICKS};
 use rust_decimal::Decimal;
 
+use crate::crypto::{HashKind, hmac, pbkdf2};
 use crate::culture::{EN_US, INVARIANT, by_name, culture_compare, title_case};
 use crate::datefmt::{
     civil_from_days, days_from_civil, days_in_month, format_datetime, format_timespan, make_ticks,
     parse_flexible, parse_pattern, parse_timespan, parts_of,
 };
+use crate::diag::split_arguments;
 use crate::enums::{REGEX_OPTIONS, enum_text};
 use crate::files::pattern_matches;
+use crate::net::{html_decode, html_encode, url_decode, url_encode};
 use crate::numfmt::{Num, Style, format_num, group_digits, parse_number};
 use crate::path::{
     Rules, combine2, directory_name, extension, file_name, full_path, normalize, stem,
@@ -30,6 +33,8 @@ use crate::psmisc::wildcard_match;
 use crate::regex::{escape_pattern, translate};
 use crate::string::{compare_strings, find_units, rfind_units};
 use crate::util::u16s;
+use crate::xml::Tree;
+use crate::xpath;
 
 fn int(value: i128, bits: u32) -> Num {
     Num::Int { value, bits }
@@ -340,6 +345,130 @@ fn enum_text_of_flags() {
     assert_eq!(enum_text(REGEX_OPTIONS, true, 1), "IgnoreCase");
     assert_eq!(enum_text(REGEX_OPTIONS, true, 3), "IgnoreCase, Multiline");
     assert_eq!(enum_text(REGEX_OPTIONS, true, 4096), "4096");
+}
+
+#[test]
+fn command_line_splitting() {
+    assert_eq!(split_arguments("a b  c"), vec!["a", "b", "c"]);
+    assert_eq!(split_arguments("\"a b\" c"), vec!["a b", "c"]);
+    assert_eq!(split_arguments("a\\\"b"), vec!["a\"b"]);
+    assert_eq!(split_arguments("\"a\\\\\" b"), vec!["a\\", "b"]);
+    assert_eq!(split_arguments("x \"\""), vec!["x", ""]);
+    assert_eq!(split_arguments("  "), Vec::<String>::new());
+    assert_eq!(
+        split_arguments("C:\\dir\\file.exe"),
+        vec!["C:\\dir\\file.exe"]
+    );
+}
+
+#[test]
+fn percent_and_html_coding() {
+    assert_eq!(url_encode("a b~", true), "a+b%7E");
+    assert_eq!(url_encode("a b~", false), "a+b%7e");
+    assert_eq!(url_decode("100%25+%zz%"), "100% %zz%");
+    assert_eq!(url_decode("%E2%82%AC"), "\u{20ac}");
+    assert_eq!(html_encode("\u{e9}<"), "&#233;&lt;");
+    assert_eq!(
+        html_decode("&euro;&#8364;&amp;amp;"),
+        "\u{20ac}\u{20ac}&amp;"
+    );
+}
+
+#[test]
+fn rfc_hmac_and_pbkdf2_vectors() {
+    let hex = |bytes: Vec<u8>| -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() };
+    assert_eq!(
+        hex(hmac(HashKind::Md5, &[0x0b; 16], b"Hi There")),
+        "9294727a3638bb1c13f48ef8158bfc9d"
+    );
+    assert_eq!(
+        hex(hmac(HashKind::Sha1, &[0x0b; 20], b"Hi There")),
+        "b617318655057264e28bc0b6fb378c8ef146be00"
+    );
+    assert_eq!(
+        hex(hmac(HashKind::Sha256, &[0x0b; 20], b"Hi There")),
+        "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+    );
+    assert_eq!(
+        hex(hmac(HashKind::Sha512, &[0x0b; 20], b"Hi There")),
+        "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854"
+    );
+    assert_eq!(
+        hex(pbkdf2(
+            HashKind::Sha1,
+            b"passwordPASSWORDpassword",
+            b"saltSALTsaltSALTsaltSALTsaltSALTsalt",
+            4096,
+            25
+        )),
+        "3d2eec4fe41c849b80c8d83662c0e44a8b291a964cf2f07038"
+    );
+    assert_eq!(
+        hex(pbkdf2(HashKind::Sha256, b"password", b"salt", 1, 32)),
+        "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"
+    );
+}
+
+fn xml_fixture() -> Tree {
+    let mut tree = Tree::new();
+    tree.load("<r><a n=\"1\"><b/>t</a><a n=\"2\"/><c><a n=\"3\"/></c></r>")
+        .unwrap();
+    tree
+}
+
+fn names(tree: &Tree, ids: &[usize]) -> Vec<String> {
+    ids.iter()
+        .map(|id| {
+            let rec = tree.rec(*id);
+            format!("{}{}", rec.name, tree.string_value(*id))
+        })
+        .collect()
+}
+
+#[test]
+fn xpath_axes_and_functions() {
+    let tree = xml_fixture();
+    let select = |expression: &str| -> Vec<String> {
+        names(&tree, &xpath::select(&tree, 0, expression).unwrap())
+    };
+    assert_eq!(select("//a"), vec!["at", "a", "a"]);
+    assert_eq!(select("/r/a[2]"), vec!["a"]);
+    assert_eq!(select("//a[@n=3]/ancestor::*"), vec!["rt", "c"]);
+    assert_eq!(select("//a[@n=1]/b/following::a"), vec!["a", "a"]);
+    assert_eq!(select("//c/preceding::a"), vec!["at", "a"]);
+    assert_eq!(select("/r/a[position() < last()]"), vec!["at"]);
+    assert_eq!(select("//a[count(b)=1]"), vec!["at"]);
+    assert_eq!(select("//a[not(@n='1') and @n != 3]"), vec!["a"]);
+    assert_eq!(select("/r/*[2 + 1 = 3]").len(), 3);
+    assert_eq!(select("//a/@n"), vec!["n1", "n2", "n3"]);
+    assert_eq!(select("/descendant-or-self::node()[self::c]"), vec!["c"]);
+    assert!(xpath::select(&tree, 0, "//a[").is_err());
+    assert!(xpath::select(&tree, 0, "unknown()").is_err());
+    assert!(xpath::select(&tree, 0, "1 + 1").is_err());
+}
+
+#[test]
+fn xml_parser_reports_positions() {
+    let mut tree = Tree::new();
+    let error = tree.load("<a>\n  <b></a>").unwrap_err();
+    assert!(
+        error.message.contains("does not match the end tag of 'a'"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.ends_with("Line 2, position 6."),
+        "{}",
+        error.message
+    );
+    assert!(tree.load("<a>&nope;</a>").is_err());
+    assert!(tree.load("").is_err());
+    assert!(tree.load("text").is_err());
+    assert!(tree.load("<!-->").is_err());
+    assert!(tree.load("<a b=\"1\" b=\"2\"/>").is_err());
+    assert!(tree.load("<a>&#65;&#x42;<![CDATA[<c>]]></a>").is_ok());
+    assert_eq!(tree.string_value(0), "AB<c>");
+    assert_eq!(tree.outer_xml(0, false), "<a>AB<![CDATA[<c>]]></a>");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
