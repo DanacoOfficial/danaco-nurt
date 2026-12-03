@@ -170,6 +170,8 @@ A connection that is opened and never read from sends what was written to it and
 
 A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -delete` becomes `find "D" glob: "**/P" |> remove`. `xargs` and `find -exec` become a changing stage after `find`, or a `run` that receives `...@files.path`.
 
+A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `git tag v1 "$(git rev-parse HEAD)"` is `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. The output is one word without the line breaks at its end, as in `"$(…)"`, and it is never split at spaces; an inner program that fails stops the outer one, where bash would continue with an empty word. The translator does not write this form yet.
+
 A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one journal entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
 
 ```text

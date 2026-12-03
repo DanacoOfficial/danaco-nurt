@@ -70,6 +70,16 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The output of a program as a value, `$(…)` of a shell: a pipeline in
+  parentheses where an argument takes a text or a path is the value of that
+  argument (`run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`,
+  `lines (run ["git", "rev-parse", "--show-toplevel"])`,
+  `format("{}/bin", (run […]))`). The value of a `run` is its standard output
+  without the line breaks at its end, as one word that is never split; a
+  program that ends with a code other than 0 fails the substitution with
+  `E_STAGE_FAILED` before the outer stage starts. A pipeline that changes files
+  is refused when the program is bound. Golden files to refresh: `nurt-bind`
+  (`bind_golden`), `nurt-syntax` (`hash_golden`), `nurt-contracts` (BLESS).
 - `run` connects programs without a shell: `run ["a"] |> run ["b"] input:
   stdin` (or `run [["a"], ["b"]]`) passes the standard output of each program
   to the standard input of the next one while all of them run, through

@@ -170,6 +170,8 @@ Połączenie, które otwarto i z którego nigdy nie czytano, wysyła zapisany do
 
 Potok `A | B` staje się `A |> B`, gdy obie strony się tłumaczą. `find D -name P -delete` staje się `find "D" glob: "**/P" |> remove`. `xargs` i `find -exec` stają się etapem zmieniającym po `find` albo `run`, które otrzymuje `...@files.path`.
 
+Podstawienie polecenia `$(CMD)` w argumencie jest potokiem w nawiasach: `git tag v1 "$(git rev-parse HEAD)"` to `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. Wyjście jest jednym słowem bez znaków końca wiersza na końcu, jak w `"$(…)"`, i nigdy nie jest dzielone na spacjach; program wewnętrzny, który zawodzi, zatrzymuje zewnętrzny, podczas gdy bash kontynuowałby z pustym słowem. Tłumacz nie zapisuje jeszcze tej formy.
+
 Lista `A && B && C` lub `A ; B` z kilkoma poleceniami zmieniającymi staje się jednym blokiem `steps`: kroki są wykonywane po kolei, blok jest jednym wpisem dziennika, a niepowodzenie dowolnego kroku wycofuje wcześniejsze (krok `run` jest wymieniany jako nieodwracalny). W pojedynczym wywołaniu odpowiedzią jest `E_ONE_EFFECT`; `candidates` ma blok `steps` jako pierwszy program, a `next_steps` ma osobne wywołania.
 
 ```text
