@@ -479,8 +479,8 @@ template = "read $1"
 output = "line"
 option = [{ flags = ["-n", "--lines", "-#"], id = "n", value = "int", args = "lines: ..$value:int", absent = "lines: ..10" }]
 stage = [
-  { input = ["line", "match", "path_entry", "name_entry", "entry", "process", "port"], when = { options = ["n"] }, template = "first $n:int", options = false },
-  { input = ["line", "match", "path_entry", "name_entry", "entry", "process", "port"], template = "first 10", options = false },
+  { input = ["line", "match", "match_text", "counts", "path_entry", "name_entry", "entry", "process", "port"], when = { options = ["n"] }, template = "first $n:int", options = false },
+  { input = ["line", "match", "match_text", "counts", "path_entry", "name_entry", "entry", "process", "port"], template = "first 10", options = false },
 ]
 
 [[entry]]
@@ -586,7 +586,7 @@ option = [
   { flags = ["-l", "--files-with-matches"], args = "output: files" },
   { flags = ["-L", "--files-without-match"], args = "output: unmatched" },
   { flags = ["-c", "--count"], args = "output: counts" },
-  { flags = ["-o", "--only-matching"], stages = "|> select text" },
+  { flags = ["-o", "--only-matching"], args = "only_matching: true" },
   { flags = ["-E", "--extended-regexp"] },
   { flags = ["-F", "--fixed-strings"] },
   { flags = ["-P", "--perl-regexp"] },
@@ -603,6 +603,7 @@ form = [
   { when = { options = ["l"] }, template = "search $pattern $all", output = "path_entry" },
   { when = { options = ["L"] }, template = "search $pattern $all", output = "path_entry" },
   { when = { options = ["c"] }, template = "search $pattern $all", output = "other" },
+  { when = { options = ["o"] }, template = "search $pattern $all", output = "match_text" },
 ]
 stage = [
   { input = ["line", "content", "match"], when = { without = ["c"] }, template = "search $pattern" },
@@ -1018,7 +1019,33 @@ option = [
   { flags = ["-r", "--reverse"], args = "order: desc" },
   { flags = ["-u", "--unique"], stages = "|> distinct text" },
 ]
-stage = [{ input = ["line"], template = "sort text" }]
+stage = [{ input = ["line", "match_text"], template = "sort text" }]
+
+# `sort -n` and `sort -rn` order the counts of `uniq -c`; the first word of the
+# entry makes the longer name win over `sort`.
+[[entry]]
+name = "sort -n"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count" }]
+
+[[entry]]
+name = "sort -rn"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count order: desc" }]
+
+[[entry]]
+name = "sort -nr"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count order: desc" }]
 
 [[entry]]
 name = "uniq"
@@ -1030,10 +1057,10 @@ max = 1
 template = "lines $1 |> distinct text"
 output = "line"
 option = [{ flags = ["-c", "--count"] }]
-form = [{ when = { options = ["c"] }, template = "lines $1 |> group by: text", output = "other" }]
+form = [{ when = { options = ["c"] }, template = "lines $1 |> group by: text", output = "counts" }]
 stage = [
-  { input = ["line"], when = { without = ["c"] }, template = "distinct text" },
-  { input = ["line"], when = { options = ["c"] }, template = "group by: text", output = "other" },
+  { input = ["line", "match_text"], when = { without = ["c"] }, template = "distinct text" },
+  { input = ["line", "match_text"], when = { options = ["c"] }, template = "group by: text", output = "counts" },
 ]
 
 [[entry]]
