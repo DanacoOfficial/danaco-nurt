@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
+  `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
+  was written into a file. `Wait-Process -Name N` ends with the fix `while
+  (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }`;
+  `Get-Content -Wait`, `ForEach-Object -Parallel` (the form `each … parallel:
+  N`) and `Set-Acl` end with errors that name the Nurt form of each system.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of

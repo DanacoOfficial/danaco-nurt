@@ -39,7 +39,7 @@ words = [
   "Compare-Object", "compare",
   "Get-FileHash",
   "Get-Process", "gps", "ps", "Stop-Process", "spps", "kill",
-  "Start-Process", "saps", "Suspend-Process", "Resume-Process",
+  "Start-Process", "saps", "Wait-Process", "Suspend-Process", "Resume-Process",
   "Get-Job", "gjb", "Wait-Job", "wjb", "Receive-Job", "rcjb", "Stop-Job", "spjb", "Remove-Job", "rjb",
   "Start-Job", "sajb",
   "Get-Service", "gsv", "Start-Service", "sasv", "Stop-Service", "spsv", "Restart-Service", "Set-Service",

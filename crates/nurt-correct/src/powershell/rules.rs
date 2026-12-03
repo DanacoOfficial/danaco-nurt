@@ -2823,6 +2823,15 @@ impl<'a> Session<'a> {
             self.command_correction(cmdlet.rule, Class::Certain, range, to);
             return Ok(());
         }
+        if script_block::has_parallel(command) {
+            return Err(self.uncorrectable(
+                "parallel_loop",
+                "no loops; write each (RECORDS) as item { … } parallel: N, where N is the -ThrottleLimit and the block is the script block",
+                range.0,
+                range.1,
+                "help each",
+            ));
+        }
         let mut error = self.uncorrectable(
             "no_loops",
             "no loops; one pattern per step",
