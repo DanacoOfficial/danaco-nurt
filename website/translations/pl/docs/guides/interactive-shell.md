@@ -46,6 +46,8 @@ Funkcja zdefiniowana w pliku startowym albo wpisana w sesji jest dostępna w ka�
 | `edit_mode emacs`, `edit_mode vi` | Wybiera tryb edycji; bez argumentu wypisuje tryb. |
 | `bind "klawisz" akcja`, `bind normal "klawisz" akcja` | Przypisuje klawisz; `normal` oznacza stan normalny trybu vi; `bind` wypisuje przypisania i akcje. |
 | `source "plik"` | Wykonuje instrukcje pliku; plik inny niż `.nurt` jest tłumaczony. |
+| `export NAZWA=wartość ...`, `export`, `unset NAZWA ...` | Ustawia, wypisuje i usuwa zmienne, które otrzymują programy uruchamiane przez powłokę bez silnika. W wywołaniu `nurt -c` z nazwą sesji są zachowywane dla następnego wywołania. |
+| `cd [katalog]` | Ustawia katalog jako katalog bazowy sesji; bez katalogu wypisuje go. Wywołanie `nurt -c` z nazwą sesji zachowuje go dla następnego wywołania. |
 | `shell_history [liczba]` | Wypisuje wiersze sesji wraz z numerami. |
 | `fc [-e edytor] [-lnr] [pierwszy [ostatni]]`, `fc -s [stary=nowy] [wiersz]` | Wypisuje wiersze, edytuje je w edytorze i wykonuje wynik albo wykonuje wiersz ponownie. |
 | `complete ...` | Deklaruje, importuje, wypisuje albo usuwa uzupełnianie argumentów innych programów. |

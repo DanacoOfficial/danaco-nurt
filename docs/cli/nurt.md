@@ -77,6 +77,8 @@ The options can be grouped (`-lc`). The name under which the executable is start
 
 Exit code: the code of the program that ran; for a program of the language see `exit-codes.md`.
 
+`cd`, `export`, `unset`, `alias`, `unalias` and `source` change the state of a session. With a session name (`session.id`, the variable `NURT_SESSION`) the changes are kept between the calls of `-c`: the base directory, the variables, the aliases and the functions are written to a file of the account in the state directory (`shell-sessions/<name>.json`, readable by the account only) and read by the next call, which resolves its relative paths against the directory that `cd` set and starts the programs that it starts without the engine in that directory with those variables. A session that has not been used for `session.ttl` (24 hours) is forgotten. Without a session name a call ends with the note `the change lasts only for this call`.
+
 Example:
 
 ```
