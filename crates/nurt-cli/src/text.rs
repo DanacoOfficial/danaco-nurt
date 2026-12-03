@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the program: version lines, banner and help introduction.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the program: version lines, banner and help introduction.
@@ -65,7 +65,11 @@ pub fn usage() -> String {
          Commands:\n\
          \x20 exec, script, repl, check, fmt, ast, schema, catalog, help,\n\
          \x20 history, undo, redo, serve, mcp, lsp, migrate, service, journal,\n\
-         \x20 ext, doctor, version\n\n\
+         \x20 ext, sh, bash, cmd, pwsh, node, npm, npx, doctor, version\n\n\
+         Compatibility interpreters:\n\
+         \x20 nurt sh|bash|cmd|pwsh|node|npm|npx [ARGS]   run the interpreter of that name;\n\
+         \x20 the executable does the same when started under the name or with\n\
+         \x20 NURT_PERSONALITY set to the name\n\n\
          Program file:\n\
          \x20 nurt run <FILE.nurt> [name: value | flag ...]\n\n\
          Options of a program:\n\
@@ -196,10 +200,45 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
     (
         "service",
         "Manage the background service.",
-        &["install | uninstall | start | stop | status | run"],
+        &["install | uninstall | status | run"],
     ),
     ("journal", "Maintain the journal.", &["salvage <volume>"]),
     ("ext", "Manage extensions.", &["install | remove | list"]),
+    (
+        "sh",
+        "Run the POSIX sh interpreter of Nurt.",
+        &["[arguments of sh]"],
+    ),
+    (
+        "bash",
+        "Run the bash interpreter of Nurt.",
+        &["[arguments of bash]"],
+    ),
+    (
+        "cmd",
+        "Run the cmd.exe interpreter of Nurt.",
+        &["[arguments of cmd]"],
+    ),
+    (
+        "pwsh",
+        "Run the PowerShell interpreter of Nurt.",
+        &["[arguments of pwsh]"],
+    ),
+    (
+        "node",
+        "Run the Node.js interpreter of Nurt.",
+        &["[arguments of node]"],
+    ),
+    (
+        "npm",
+        "Run the npm package manager of Nurt.",
+        &["[arguments of npm]"],
+    ),
+    (
+        "npx",
+        "Run the npx package runner of Nurt.",
+        &["[arguments of npx]"],
+    ),
     ("doctor", "Check the installation.", &[]),
     (
         "version",
