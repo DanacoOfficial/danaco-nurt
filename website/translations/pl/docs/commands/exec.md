@@ -28,9 +28,9 @@ tak jak `run`, a następnie zachowuje żądanie. Zastąpienie następuje po
 zakończeniu programu, który zawiera `exec`, po zapisaniu jego wpisu dziennika i
 wypisaniu jego raportu, i tylko wtedy, gdy program zakończył się powodzeniem;
 po niepowodzeniu konsola informuje w strumieniu błędów, że zastąpienie
-pominięto, i kończy się kodem niepowodzenia. Zapisuj `exec` jako ostatnią
-instrukcję programu: instrukcje po nim wykonują się przed zastąpieniem, a drugie
-`exec` kończy się błędem `E_INVALID_VALUE`.
+pominięto, i kończy się kodem niepowodzenia. `exec` kończy też program, tak jak
+`exit 0`: żadna instrukcja zapisana po nim się nie wykonuje, wykonują się
+porządki `on_exit`, a drugie `exec` kończy się błędem `E_INVALID_VALUE`.
 
 **Systemy uniksowe.** Obraz procesu jest zastępowany (`execvp`): program zachowuje
 identyfikator procesu, rodzica, sesję, standardowe strumienie i dyspozycje
@@ -39,12 +39,12 @@ sygnałów konsoli, a kod zakończenia procesu jest kodem zakończenia programu.
 programu, tak jak `nice`, `ulimit` i `umask` przed `exec` w powłoce.
 
 **Windows.** Obrazu procesu nie można tam zastąpić, więc program rozpoczyna
-się w nowym procesie, konsola na niego czeka i kończy się jego kodem
-zakończenia; `priority` stosuje się jako klasa priorytetu. Limity czasu
-procesora, pamięci i procesów kończą się błędem `E_OS_ONLY`, ponieważ egzekwuje
-je tylko obiekt zadania; poprawką jest `run`, który uruchamia program w takim
-obiekcie. `umask`, `max_open_files`, `max_file_size` i `max_stack` kończą się
-tak samo, ponieważ Windows nie ma ich odpowiedników.
+się w nowym procesie z konsolą procesu, konsola na niego czeka i kończy się jego
+kodem zakończenia; `priority` stosuje się jako klasa priorytetu. Program z
+`max_cpu`, `max_memory` lub `max_processes` dołącza do obiektu zadania z tymi
+limitami, tak jak program `run`, a Ctrl-C trafia tylko do programu, dopóki
+konsola czeka. `umask`, `max_open_files`, `max_file_size` i `max_stack` kończą
+się błędem `E_OS_ONLY`, ponieważ Windows nie ma ich odpowiedników.
 
 **Dziennik i raport.** Wpis programu, który zawiera `exec`, jest kompletny przed
 zastąpieniem i zapisuje zastąpienie jako skutek nieodwracalny (`process
@@ -53,10 +53,13 @@ uruchomieniem programu, a program pisze potem do strumieni konsoli. Zmiany
 wykonane przez program nie są wykrywane ani zapisywane w dzienniku, ponieważ
 konsoli już nie ma, aby je wykryć: użyj `run`, gdy zmiany mają zostać zapisane.
 
-Zastąpić można tylko proces wiersza poleceń: program podany jako argumenty
-(`nurt exec ...`, `nurt <program>`), plik programu i skrypt. Sesja
-interaktywna, serwery (`nurt serve`, `nurt mcp`) i interfejs C obsługują wiele
-programów i kończą się błędem `E_UNSUPPORTED` z poprawką `run`.
+Zastąpić można tylko proces, który uruchamia jeden program: program podany jako
+argumenty (`nurt exec ...`, `nurt <program>`), plik programu, skrypt i wiersz
+`nurt -c`. W sesji
+interaktywnej wiersz z `exec` kończy sesję, a program zajmuje jej miejsce, tak
+jak `exec` w powłoce; wiersz zakończony niepowodzeniem tego nie robi. Serwery
+(`nurt serve`, `nurt mcp`) i interfejs C obsługują wiele programów i kończą się
+błędem `E_UNSUPPORTED` z poprawką `run`.
 
 ## Parametry {#parameters}
 
@@ -66,12 +69,12 @@ programów i kończą się błędem `E_UNSUPPORTED` z poprawką `run`.
 | `cwd` | `path` | parametr wywołania base, w przeciwnym razie bieżący katalog procesu | Katalog roboczy programu. |
 | `env` | `map<text>` | none | Zmienne środowiskowe do ustawienia. |
 | `inherit_env` | `enum(all\|none)` | `all` | Dziedziczy środowisko konsoli albo zaczyna od pustego. |
-| `max_cpu` | `duration` | none | Limit czasu procesora (ulimit -t); nie w systemie Windows. |
-| `max_memory` | `size` | none | Limit pamięci (ulimit -v); nie w systemie Windows. |
+| `max_cpu` | `duration` | none | Limit czasu procesora (ulimit -t); w systemie Windows egzekwuje go obiekt zadania. |
+| `max_memory` | `size` | none | Limit pamięci (ulimit -v); w systemie Windows egzekwuje go obiekt zadania. |
 | `priority` | `enum(low\|normal\|high) \| int` | `normal` | Priorytet szeregowania: low, normal, high albo wartość nice od -20 do 19, jak podaje ją nice -n. |
 | `umask` | `text \| int` | none | Maska tworzenia plików programu w cyfrach ósemkowych, 022 lub "022"; tylko systemy uniksowe. |
 | `max_open_files` | `int` | none | Limit otwartych plików programu (ulimit -n); tylko systemy uniksowe. |
-| `max_processes` | `int` | none | Limit procesów konta (ulimit -u); tylko systemy uniksowe. |
+| `max_processes` | `int` | none | Limit procesów: konta w systemach uniksowych (ulimit -u), całego drzewa w systemie Windows. |
 | `max_file_size` | `size` | none | Limit rozmiaru pliku zapisywanego przez program (ulimit -f); tylko systemy uniksowe. |
 | `max_stack` | `size` | none | Limit stosu programu (ulimit -s); tylko systemy uniksowe. |
 | `core_dump` | `bool` | none | false zabrania plików core (ulimit -c 0). |
@@ -121,9 +124,9 @@ exec ["/usr/bin/make", "test"] cwd: "/srv/app" max_open_files: 1024 core_dump: f
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_UNSUPPORTED` | Proces obsługuje inne programy i nie można go zastąpić. | Użyj `run`. |
+| `E_UNSUPPORTED` | Proces jest serwerem (`serve`, `mcp`) albo interfejsem C i nie można go zastąpić. | Użyj `run`. |
 | `E_PROGRAM_NOT_FOUND` | Programu nie ma w `PATH`. | Podaj program wraz z katalogiem. |
-| `E_OS_ONLY` | Limit, którego Windows nie ma. | Użyj `run` dla limitów czasu procesora, pamięci i procesów. |
+| `E_OS_ONLY` | Limit, którego Windows nie ma: `umask`, `max_open_files`, `max_file_size` lub `max_stack`. | Usuń limit w systemie Windows. |
 | `E_INVALID_VALUE` | Maska, limit lub wartość nice jest poza zakresem albo program już zastępuje proces. | Popraw wartość; zapisz jedno `exec`. |
 | `E_SPAWN` | Programu nie można uruchomić w chwili zastąpienia. | Sprawdź uprawnienia pliku. |
 

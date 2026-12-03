@@ -1,0 +1,87 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/ps/must-pass.toml
+# Responsibility:   Lists the tests of layer T1 that must pass (gate G3).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Format
+#
+# Every required test is a table in the array "must_pass":
+#
+#   [[must_pass]]
+#   file   = "Language/Operators/ComparisonOperator.Tests.ps1"
+#   name   = "*"
+#   reason = "comparison operators are used by every script of layer T3"
+#
+# file    path of the test file below test/powershell of the PowerShell
+#         repository, with forward slashes.
+# name    the names of the Describe, Context and It blocks joined with " > ";
+#         "*" selects every test of the file that is not excluded by a tag.
+# reason  the statistic or the scenario that makes the test required.
+#
+# The list holds about 400 tests when it is complete. The entries are chosen
+# by the usage statistics of tools/ps-usage/scan.ps1. A test must not be in
+# this file and in xfail.toml.
+#
+# The first entries select whole files; they are narrowed to single tests
+# after the first run of layer T1 against the interpreter. A file name that
+# does not exist at the tag is reported by the harness.
+
+[[must_pass]]
+file = "Language/Operators/ComparisonOperator.Tests.ps1"
+name = "*"
+reason = "comparison operators are used by every script of layer T3"
+
+[[must_pass]]
+file = "Language/Operators/ContainmentOperator.Tests.ps1"
+name = "*"
+reason = "-contains and -in are used in parameter validation"
+
+[[must_pass]]
+file = "Language/Operators/ReplaceOperator.Tests.ps1"
+name = "*"
+reason = "-replace is the most used string operator of layer T3"
+
+[[must_pass]]
+file = "Language/Operators/SplitOperator.Tests.ps1"
+name = "*"
+reason = "-split is used for parsing command output"
+
+[[must_pass]]
+file = "Language/Operators/TernaryOperator.Tests.ps1"
+name = "*"
+reason = "operator of PowerShell 7 used by current scripts"
+
+[[must_pass]]
+file = "Language/Operators/NullCoalescingOperations.Tests.ps1"
+name = "*"
+reason = "operators ?? and ??= of PowerShell 7"
+
+[[must_pass]]
+file = "Language/Operators/PipelineChainOperator.Tests.ps1"
+name = "*"
+reason = "operators && and || of PowerShell 7"
+
+[[must_pass]]
+file = "Language/Scripting/Switch.Tests.ps1"
+name = "*"
+reason = "switch is used in most scripts for argument dispatch"
+
+[[must_pass]]
+file = "Language/Scripting/TryCatch.Tests.ps1"
+name = "*"
+reason = "error handling is required by every script of layer T3"
+
+[[must_pass]]
+file = "Language/Parser/Parser.Tests.ps1"
+name = "*"
+reason = "the parser is the base of every other layer"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
