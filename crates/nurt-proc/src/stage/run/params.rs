@@ -505,6 +505,7 @@ fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Durat
     match given(args, ctx, "wait")? {
         Some(Value::Enum(word) | Value::Text(word)) if word == "forever" => Ok(None),
         Some(value) => std_duration("wait", &value).map(Some),
+        None if ctx.foreground() => Ok(None),
         None => Ok(Some(config.run.wait.as_std())),
     }
 }

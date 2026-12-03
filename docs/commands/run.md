@@ -173,7 +173,18 @@ stages after the effect are then skipped and the report notes
 that the program has 75 ms to show that it started: a program that ends within
 them, for example one that fails at its start, yields its `exec` record with
 the exit code, and its job is final in `jobs` when the call returns;
-`wait: forever` waits until `timeout`. Parameters the program does not give
+`wait: forever` waits until `timeout`. A `run` that other stages of the program
+depend on does not move to the background after the default `wait`: a `run` in
+`steps`, `each`, `when`, `repeat`, `while` or a function, the check of
+`verify`, a `run` followed by a stage of its own pipeline
+(`|> assert exit_code: 0`) and a `run` followed by another statement of the
+program are waited for until the program ends or the `timeout` of the call
+passes. A `wait` or `background` written in the call is kept. When the
+`timeout` of the call passes, the processes of the program are ended before the
+call goes on, the call fails with `E_TIMEOUT` and `steps` rolls its changes
+back. The files that the program changes inside `steps` or in a pipeline with
+further stages are recorded in the journal entry of that call, so one `undo`
+restores them with the other changes. Parameters the program does not give
 take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
@@ -299,7 +310,9 @@ them; when the change tracker saw such changes, the report carries the note
 
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
-`|> assert exit_code: 0` to fail on it. A program that the console ends
+`|> assert exit_code: 0` to fail on it; inside `steps` the same assertion fails
+the step and rolls the earlier steps back, and without it the block goes on.
+A program that the console ends
 because of `timeout` or `idle_timeout` fails with `E_TIMEOUT`, one ended by
 `max_cpu` or `max_memory` with `E_LIMIT`, and one ended by cancellation with
 `E_CANCELLED`. The error is short and structured: `effect_applied: true`,

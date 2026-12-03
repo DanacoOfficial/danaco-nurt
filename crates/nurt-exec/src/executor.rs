@@ -12,6 +12,7 @@
 //! Execution of plans.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -240,6 +241,27 @@ struct Execution<'e> {
     approvals: Arc<ApprovalTotals>,
     /// What the parts of the running construct have produced.
     state: Mutex<RunState>,
+    /// Number of control constructs and blocks that are running: a stage in
+    /// one is part of a sequence that depends on it.
+    nesting: AtomicU32,
+    /// Set while a statement of the program is followed by other statements.
+    followed: AtomicBool,
+}
+
+/// Marks a block or a construct as running for the life of the guard.
+struct Nested<'a>(&'a AtomicU32);
+
+impl<'a> Nested<'a> {
+    fn enter(counter: &'a AtomicU32) -> Self {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Self(counter)
+    }
+}
+
+impl Drop for Nested<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl<'e> Execution<'e> {
@@ -285,6 +307,8 @@ impl<'e> Execution<'e> {
             Arc::clone(&self.approvals),
         )?;
         fork.with_state_path(self);
+        fork.nesting
+            .store(self.nesting.load(Ordering::SeqCst), Ordering::SeqCst);
         Ok(fork)
     }
 
@@ -340,7 +364,18 @@ impl<'e> Execution<'e> {
             functions,
             approvals,
             state: Mutex::new(RunState::default()),
+            nesting: AtomicU32::new(0),
+            followed: AtomicBool::new(false),
         })
+    }
+
+    /// Returns `true` when the stage that runs now is part of a sequence that
+    /// depends on its end: a stage inside a construct or a block, or a
+    /// statement that other statements of the program follow. A program that
+    /// such a stage starts is waited for; it never moves to the background in
+    /// the middle of the sequence.
+    fn foreground(&self) -> bool {
+        self.nesting.load(Ordering::SeqCst) > 0 || self.followed.load(Ordering::SeqCst)
     }
 
     /// Runs the statements and, when the execution stops before the last
@@ -377,8 +412,10 @@ impl<'e> Execution<'e> {
     /// Runs the statements in program order until one ends with an error and
     /// returns the index of the first statement that did not run.
     fn execute_statements(&self, outcome: &mut Outcome) -> usize {
+        let count = self.plan.statements.len();
         for (position, statement) in self.plan.statements.iter().enumerate() {
             let next = position + 1;
+            self.followed.store(next < count, Ordering::SeqCst);
             if let Err(error) = self.ctx.checkpoint() {
                 outcome.fail(at_step(error, ExecStep::Read));
                 return position;
@@ -452,11 +489,20 @@ impl<'e> Execution<'e> {
                     .map_err(|error| at_step(error, stage.step))
             })
             .collect::<Result<Vec<_>>>()?;
+        let foreground = self.foreground()
+            || stages
+                .iter()
+                .position(PlannedStage::is_effect)
+                .is_some_and(|effect| effect + 1 < stages.len());
         Ok(Stages {
             args,
             ctxs: stages
                 .iter()
-                .map(|stage| self.ctx.for_stage(stage.frame()))
+                .map(|stage| {
+                    self.ctx
+                        .for_stage(stage.frame())
+                        .with_foreground(foreground)
+                })
                 .collect(),
             impls: stages.iter().map(|_| OnceLock::new()).collect(),
         })
