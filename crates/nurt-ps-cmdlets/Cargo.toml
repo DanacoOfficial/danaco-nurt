@@ -11,7 +11,7 @@
 
 [package]
 name = "nurt-ps-cmdlets"
-description = "Utility and management cmdlets of the PowerShell 7 interpreter of Danaco Nurt, executed through the Nurt engine."
+description = "Cmdlets and COM objects of the PowerShell 7 interpreter of Danaco Nurt, executed through the Nurt engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
