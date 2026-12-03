@@ -100,8 +100,10 @@ nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.5" }
 nurt = { path = "crates/nurt", version = "0.1.5" }
 nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.5" }
 nurt-ps-runtime = { path = "crates/nurt-ps-runtime", version = "0.1.5" }
+nurt-ps-cmdlets = { path = "crates/nurt-ps-cmdlets", version = "0.1.5" }
 nurt-ps-modules = { path = "crates/nurt-ps-modules", version = "0.1.5" }
 nurt-ps-pester = { path = "crates/nurt-ps-pester", version = "0.1.5" }
+nurt-ps-bcl = { path = "crates/nurt-ps-bcl", version = "0.1.5" }
 
 # Text, search and encodings.
 regex = "1.13.2"
@@ -325,6 +327,7 @@ security-framework = "3.7.0"
 hickory-resolver = "0.26.3"
 url = "2.5.9"
 percent-encoding = "2.3.2"
+x509-parser = "0.18.1"
 
 # Time and scheduling.
 jiff = "1.0.2"
@@ -338,6 +341,7 @@ md-5 = "0.11.0"
 blake3 = "1.8.7"
 crc32fast = "1.5.5"
 hmac = "0.13.0"
+aes = "0.9.4"
 siphasher = "1.0.4"
 base64 = "0.23.1"
 hex = "0.4.3"

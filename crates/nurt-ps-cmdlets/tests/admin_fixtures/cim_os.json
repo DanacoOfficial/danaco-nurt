@@ -1,0 +1,11 @@
+[
+  {
+    "class": "Win32_OperatingSystem",
+    "path": "\\\\WS01\\root\\cimv2:Win32_OperatingSystem=@",
+    "properties": {
+      "Caption": "Microsoft Windows 11 Pro",
+      "Version": "10.0.26100",
+      "BuildNumber": "26100"
+    }
+  }
+]
