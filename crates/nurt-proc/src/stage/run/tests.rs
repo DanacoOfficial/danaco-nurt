@@ -649,6 +649,65 @@ mod stage {
         assert_eq!(exec_of(&records).killed_by, Some(KilledBy::Stop));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn reads_a_niceness_the_mask_and_the_limits_of_the_system() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Background);
+        let args = run_args(
+            &["print-argv"],
+            dir.path(),
+            vec![
+                ("priority", Value::Int(7)),
+                ("umask", text("027")),
+                ("max_open_files", Value::Int(256)),
+                ("max_processes", Value::Int(64)),
+                (
+                    "max_file_size",
+                    Value::Size(value::Size::from_bytes(1 << 20)),
+                ),
+                ("max_stack", Value::Size(value::Size::from_bytes(1 << 22))),
+                ("core_dump", Value::Bool(false)),
+            ],
+        );
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        let (request, _) = &host.recorded()[0];
+        let limits = &request.spawn.limits;
+        assert_eq!(limits.priority, crate::iface::Priority::Nice(7));
+        assert_eq!(
+            limits.rlimits,
+            crate::iface::ResourceLimits {
+                umask: Some(0o027),
+                max_open_files: Some(256),
+                max_processes: Some(64),
+                max_file_size: Some(1 << 20),
+                max_stack: Some(1 << 22),
+                no_core_dump: true,
+                io_priority: None,
+            }
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_mask_a_niceness_and_a_limit_out_of_range() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Background);
+        for (name, value) in [
+            ("umask", text("999")),
+            ("umask", text("")),
+            ("priority", Value::Int(99)),
+            ("priority", Value::Enum("urgent".to_owned())),
+            ("max_open_files", Value::Int(0)),
+            ("max_processes", Value::Int(-1)),
+        ] {
+            let args = run_args(&["print-argv"], dir.path(), vec![(name, value)]);
+            let error = execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{name}");
+        }
+        assert!(host.recorded().is_empty());
+    }
+
     #[test]
     fn passes_limits_view_and_job_fields_to_the_run_host() {
         let dir = tempfile::tempdir().unwrap();
@@ -1201,6 +1260,7 @@ mod session_and_shell {
                 .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
                 .collect::<BTreeMap<_, _>>(),
             venv: venv.map(str::to_owned),
+            ..SessionState::default()
         }
     }
 

@@ -69,6 +69,14 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B35d | `printenv` | `environment` | corrected automatically |
 | B35e | `which git` | `program.find "git"` | corrected automatically |
 | B36 | `kill -9 4132` | `processes pid: 4132 \|> stop signal: kill` | corrected automatically |
+| B36b | `kill -USR1 4132` | `processes pid: 4132 \|> signal usr1` | corrected automatically: the program goes on after the signal; stop would end it after grace |
+| B36c | `kill -l` | `signals` | corrected automatically |
+| B36d | `killall -HUP nginx` | `processes name: "nginx" \|> stop signal: hangup` | corrected automatically |
+| B36e | `renice -n 10 -p 4132` | `processes pid: 4132 \|> renice 10` | corrected automatically |
+| B36f | `ulimit -n 4096` | `session max_open_files: 4096` | corrected automatically: the limit applies to every program of the session |
+| B36g | `umask 022` | `session umask: "022"` | corrected automatically |
+| B36h | `wait` | `jobs wait: 1h until: all_finished` | corrected automatically: the wait ends after the time given, at most run.max_wait |
+| B36i | `disown` | `jobs state: running \|> disown` | corrected automatically |
 
 ## Running programs
 
