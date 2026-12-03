@@ -780,8 +780,19 @@ impl<'a> Session<'a> {
                 RunOptions::default()
             };
             let name = simple.words.first().and_then(|word| word.value.literal());
+            // The parameters of `run` shorten the text of its output, not the
+            // input of a later program, so only the filters at the end of the
+            // pipe are folded into it.
+            let ends_the_pipe = pipe.commands[index..].iter().all(|later| match later {
+                Command::Simple(later) => later
+                    .words
+                    .first()
+                    .and_then(|word| word.value.literal())
+                    .is_some_and(|word| matches!(word.as_str(), "head" | "tail" | "grep")),
+                Command::Compound { .. } => false,
+            });
             let folded = match (result.as_mut(), name.as_deref()) {
-                (Some(previous), Some(word @ ("head" | "tail" | "grep"))) => {
+                (Some(previous), Some(word @ ("head" | "tail" | "grep"))) if ends_the_pipe => {
                     super::runfilter::fold(self, simple, word, previous)
                 }
                 _ => false,

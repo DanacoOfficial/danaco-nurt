@@ -20,6 +20,12 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `head`, `tail` and `grep` after a program are folded into the parameters of
+  `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
+  unfiltered output of `a`.
+
 ### Added
 
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is

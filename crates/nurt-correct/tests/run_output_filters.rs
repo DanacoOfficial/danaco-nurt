@@ -80,6 +80,17 @@ fn the_filters_of_one_program_add_up() {
 }
 
 #[test]
+fn a_filter_before_another_stage_is_not_folded() {
+    for input in [
+        "docker ps | grep web | wc -l",
+        "docker ps | tail -3 | sort",
+        "docker ps | head -3 | tail -1 | sort",
+    ] {
+        assert_eq!(outcome(input), Err(ErrorCode::Uncorrectable), "{input}");
+    }
+}
+
+#[test]
 fn other_forms_have_no_translation() {
     for input in [
         "make test | tail -n +5",
