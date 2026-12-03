@@ -31,6 +31,7 @@ num-bigint = { workspace = true }
 parking_lot = { workspace = true }
 rust_decimal = { workspace = true }
 serde_json = { workspace = true }
+fancy-regex = { workspace = true }
 
 [dev-dependencies]
 
