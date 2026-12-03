@@ -78,8 +78,10 @@ dozwolone bez pull requestu i bez kontroli.
    przez pull request: wersja w `Cargo.toml` i pozostałych polach wersji,
    nagłówki plików zmienionych plików oraz sekcja `[X.Y.Z]` pliku
    [CHANGELOG.md](../../CHANGELOG.md) utworzona z `[Unreleased]`.
-4. Pełna kontrola lokalna i ciągła integracja przechodzą dla czoła
-   `release-X.Y.Z`.
+4. Pełna kontrola i ciągła integracja przechodzą dla czoła `release-X.Y.Z`.
+   Pełna kontrola to
+   [tools/release/full-check.sh](../../tools/release/full-check.sh) (zob.
+   [Pełna kontrola](#the-full-check)); jej podsumowanie nie zawiera `FAIL`.
 5. Artefakty wydania są budowane z tej rewizji i podpisywane, jak opisuje
    [tools/release/README.md](../../tools/release/README.md), a następnie
    sprawdzane: sumy, podpisy, uruchomienie w każdym obsługiwanym systemie.
@@ -95,6 +97,47 @@ dozwolone bez pull requestu i bez kontroli.
 
 Nic nie jest scalane do `main` bez wydania, a żadne wydanie nie jest publikowane
 bez scalenia do `main`.
+
+## Pełna kontrola {#the-full-check}
+
+Kontrole pull requesta kończą się w kilka sekund. Budowanie, testy,
+dokumentacja, audyt zależności, skan higieny i workflow powiązań
+(`bindings-*.yml`, które działają dopiero po scaleniu do `main` albo do gałęzi
+wydania) wykonują się w pełni później, więc wada, którą wykryją tylko one,
+pojawiłaby się na `main` po scaleniu. Wydanie 0.1.5 zostało scalone z
+nieaktualnym `bindings/python/src/nurt/types.py`, przez co workflow
+`python-binding` zawiódł na `main`; zadanie higieny `Repository content` także
+przekroczyło tam limit czasu.
+
+Reguła: **wydanie jest scalane do `main` dopiero po zielonej pełnej kontroli na
+czole `release-X.Y.Z`.** Pełna kontrola to skrypt `tools/release/full-check.sh`
+uruchomiony na czystym drzewie tego czoła:
+
+```sh
+tools/release/full-check.sh --out /tmp/full-check-X.Y.Z
+```
+
+Skrypt wykonuje kroki `head`, `fmt`, `patterns` (odświeżenie wzorców kontraktów,
+golden, korpusu, skrótów i definicji narzędzi, które nie może niczego zmienić),
+`clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
+`hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
+`actionlint`, `release-tests`, następnie kontrole, które workflow powiązań
+wykonują po scaleniu (`bindings-python-types`, `bindings-python-test`,
+`bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
+`bindings-dotnet`, `bindings-java`) oraz `generated-files`, który kończy się
+błędem, gdy opcja `--check` generatora jest użyta w `tools`, w workflow albo w
+`bindings/*/tools` bez kroku, który ją uruchamia. Każdy krok zapisuje
+`<krok>.log` w katalogu wyjściowym; `summary.txt` ma jeden wiersz na krok
+(`PASS`, `FAIL` albo `SKIP`), a `exit-code.txt` zawiera kod wyjścia, który jest
+równy 0 tylko wtedy, gdy żaden krok nie zawiódł. Krok jest pomijany wyłącznie
+wtedy, gdy brakuje narzędzia, którego potrzebuje, a podsumowanie podaje to
+narzędzie; osoba scalająca akceptuje każde `SKIP` albo instaluje narzędzie i
+uruchamia krok ponownie.
+
+Nowy workflow uruchamiany po scaleniu, nowy plik generowany z opcją `--check` i
+nowy workflow powiązań są dodawane do skryptu w tym samym pull requeście; w
+przeciwnym razie zawodzi `packaging/tests/test_full_check.py`.
 
 ## Poprawka opublikowanego wydania {#fix-of-a-published-release}
 
