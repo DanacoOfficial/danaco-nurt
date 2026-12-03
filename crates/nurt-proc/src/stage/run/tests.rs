@@ -1176,6 +1176,7 @@ mod session_and_shell {
 
     /// Context whose environment holds the `PATH` of the test process, so
     /// that the shells are found.
+    #[cfg(unix)]
     fn with_path() -> ExecCtx {
         let path = std::env::var("PATH").unwrap_or_default();
         ctx(&[("PATH", path.as_str())])
