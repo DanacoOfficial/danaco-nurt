@@ -1331,6 +1331,30 @@ program = "du -sh /home/user/app"
 program = 'find "/home/user/app" |> summarize size'
 
 [[case]]
+id = "correction/bash/b63-tr-upper"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "tr a-z A-Z after a command that gives lines changes the case of the text."
+method = "correct"
+program = "cat /home/user/app/a.txt | tr a-z A-Z"
+
+[case.expect]
+program = 'lines "/home/user/app/a.txt" |> select text: upper(text)'
+
+[[case]]
+id = "correction/bash/b63-tr-lower"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "tr with the classes upper and lower changes the case of the text to lower."
+method = "correct"
+program = "cat /home/user/app/a.txt | tr '[:upper:]' '[:lower:]'"
+
+[case.expect]
+program = 'lines "/home/user/app/a.txt" |> select text: lower(text)'
+
+[[case]]
 id = "correction/bash/b37-file"
 kind = "correction"
 class = "mandatory"

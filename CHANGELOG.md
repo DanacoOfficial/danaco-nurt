@@ -67,8 +67,12 @@ their own version numbers, described in the specification.
   N`) and `Set-Acl` end with errors that name the Nurt form of each system.
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
   `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
-  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
-  newline have no translation and run as the program (`B61`).
+  `replace /:/ ","`. The change of case `tr a-z A-Z` (also
+  `'[:lower:]' '[:upper:]'`) is `select text: upper(text)` and `tr A-Z a-z` is
+  `select text: lower(text)`; the report names the assumption `case_unicode`,
+  because `upper` and `lower` also change letters outside `a-z`. Another range
+  in the second list, `-c` and a newline have no translation and run as the
+  program (`B61`).
 - `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
   sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
   `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
