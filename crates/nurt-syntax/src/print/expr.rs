@@ -316,7 +316,7 @@ impl Printer {
 
     fn scalar(&mut self, expr: &Expr, out: &mut Out) {
         match expr {
-            Expr::Text { v, .. } => out.push(&literal::text(v)),
+            Expr::Text { v, .. } => out.push(&literal::text_value(v)),
             Expr::Ident { v, span } => {
                 if !literal::is_identifier(v) {
                     self.unprintable("ident", IDENT_PROBLEM, *span);
