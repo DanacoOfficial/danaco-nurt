@@ -20,10 +20,14 @@
 //!
 //! The expanded text is not scanned again: a `%` that comes from a value
 //! stays a `%`.
+//!
+//! Phase 3, [`expand_delayed`], replaces `!name!` references when the command
+//! runs and does not need an [`ExpansionContext`].
 
 pub mod modifiers;
 pub mod paths;
 
+mod delayed;
 mod percent;
 mod substring;
 
@@ -32,6 +36,7 @@ use std::fmt;
 use crate::env::{DynamicVariables, Environment};
 use crate::limits::LINE_TOO_LONG;
 
+pub use delayed::expand_delayed;
 pub use percent::expand_percent;
 pub use substring::{substitute, substring};
 
