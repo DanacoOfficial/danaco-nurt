@@ -23,11 +23,13 @@
 #![forbid(unsafe_code)]
 
 pub mod error;
+pub mod lexer;
 pub mod literal;
 pub mod position;
 pub mod token;
 
 pub use crate::error::ParseError;
+pub use crate::lexer::{Checkpoint, Mode, Tokenizer, tokenize};
 pub use crate::literal::{Constant, ScopeQualifier, VariablePath};
 pub use crate::position::{Position, Span};
 pub use crate::token::{Redirection, RedirectionStream, Token, TokenFlags, TokenKind, TokenValue};
