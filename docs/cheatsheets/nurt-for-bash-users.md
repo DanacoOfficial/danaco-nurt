@@ -116,6 +116,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B62 | `jq -r .name /home/user/app/a.json` | `run ["jq", "-r", ".name", "/home/user/app/a.json"]` | corrected automatically: a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program |
 | B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | corrected automatically |
+| B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | corrected automatically: head, tail and grep after a program are the parameters head, tail and filter of run |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |

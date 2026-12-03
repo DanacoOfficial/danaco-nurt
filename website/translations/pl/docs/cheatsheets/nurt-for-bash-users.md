@@ -116,6 +116,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 |---|---|---|---|
 | B62 | `jq -r .name /home/user/app/a.json` | `run ["jq", "-r", ".name", "/home/user/app/a.json"]` | poprawiane automatycznie: program, dla którego Nurt nie ma polecenia, jest uruchamiany tak, jak zapisano, bez powłoki; każda flaga jest przekazywana programowi |
 | B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | poprawiane automatycznie |
+| B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | poprawiane automatycznie: head, tail i grep po programie to parametry head, tail i filter polecenia run |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | poprawiane automatycznie: program, który ma polecenie Nurt, jest przez nie zastępowany |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | poprawiane automatycznie |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | poprawiane automatycznie: xz usuwa plik źródłowy, jeśli nie podano -k |
