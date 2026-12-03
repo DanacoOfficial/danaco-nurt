@@ -224,6 +224,13 @@ pub trait CallContext {
     /// Whether the pipeline is being stopped (Ctrl+C, `Select-Object
     /// -First` satisfied); long operations return early when it is.
     fn stopping(&self) -> bool;
+
+    /// The interpreter behind the context, for code of the runtime crate
+    /// that needs more than this trait offers (script classes, the core
+    /// cmdlets); other implementations return `None`, which is the default.
+    fn runtime_any(&mut self) -> Option<&mut dyn std::any::Any> {
+        None
+    }
 }
 
 #[cfg(test)]
