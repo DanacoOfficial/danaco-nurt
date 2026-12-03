@@ -28,7 +28,7 @@ Zaporę wybiera `backend`. Z wartością `auto` polecenie wybiera pierwszą zain
 | `firewalld` | Linux | Reguła jest dodawana do konfiguracji uruchomieniowej i do trwałej. Zwykłe reguły zezwalające są portami; reguły z `source` i każda reguła blokująca są regułami rozszerzonymi (rich rules). `zone` domyślnie przyjmuje strefę domyślną firewalld; obsługiwany jest tylko ruch przychodzący. |
 | `ufw` | Linux | Reguły są dodawane i usuwane za pomocą `ufw`; `zone` nie jest dostępne. |
 | `pf` | macOS | Reguły znajdują się w kotwicy `nurt`, która zawiera wyłącznie reguły Nurt i jest ładowana w całości poleceniem `pfctl -a nurt -f -`. Kotwica zaczyna działać, gdy `pf.conf` odwołuje się do niej przez `anchor "nurt"`. `zone` nie jest dostępne. |
-| `windows` | Windows | Reguły są tworzone za pomocą `New-NetFirewallRule` pod nazwą wyświetlaną `nurt:<key>`; `zone` wskazuje profil `domain`, `private` lub `public`. |
+| `windows` | Windows | Reguły są tworzone za pomocą `netsh advfirewall firewall add rule` i usuwane za pomocą `delete rule` pod nazwą `nurt:<key>`, a odczytywane z zasad w rejestrze; `zone` wskazuje profil `domain`, `private` lub `public`. |
 
 ## Parametry {#parameters}
 
@@ -58,7 +58,7 @@ Zaporę wybiera `backend`. Z wartością `auto` polecenie wybiera pierwszą zain
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` dodaje usunięte reguły. |
-| External use | `system_program`: `nft`, `firewall-cmd`, `ufw`, `pfctl`, `powershell`; Reguły są odczytywane i zmieniane przez nft, firewall-cmd, ufw lub pfctl; w systemie Windows przez polecenia cmdlet NetSecurity programu PowerShell. |
+| External use | `system_program`: `nft`, `firewall-cmd`, `ufw`, `pfctl`, `reg`, `netsh`; Reguły są odczytywane i zmieniane przez nft, firewall-cmd, ufw lub pfctl; w systemie Windows reguły są odczytywane z zasad w rejestrze (reg) i zmieniane za pomocą netsh. |
 
 ## Przykłady {#examples}
 

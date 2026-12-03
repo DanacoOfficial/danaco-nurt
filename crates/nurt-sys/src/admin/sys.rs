@@ -31,11 +31,10 @@ const STDERR_TAIL: usize = 400;
 
 /// Texts of standard error that mean the account lacks rights, in lower case.
 ///
-/// `permissiondenied` and `windows system error 5,` are the error category and
-/// the error identifier that Windows PowerShell prints in every display
-/// language; `odmowa dost` is the start of the Polish text of the Windows
-/// error 5, cut before the first letter outside ASCII.
-const DENIED: [&str; 10] = [
+/// `odmowa dost` is the start of the Polish text of the Windows error 5, cut
+/// before the first letter outside ASCII; `reg`, `netsh`, `net` and `sc` print
+/// the text of the system language.
+const DENIED: [&str; 8] = [
     "permission denied",
     "operation not permitted",
     "must be root",
@@ -43,8 +42,6 @@ const DENIED: [&str; 10] = [
     "only root",
     "access is denied",
     "requires elevation",
-    "permissiondenied",
-    "windows system error 5,",
     "odmowa dost",
 ];
 
@@ -204,7 +201,10 @@ pub(crate) fn run_ok(sys: &dyn Sys, call: &Call) -> Result<Output> {
 /// `E_PERMISSION` when the interface refuses for lack of rights, otherwise
 /// the error of the operation.
 fn perform_native(sys: &dyn Sys, op: &NativeOp) -> Result<bool> {
-    if sys.os() != Os::Linux {
+    let applies = sys.os() == Os::Linux
+        || (sys.os() == Os::Windows
+            && matches!(op, NativeOp::ClockSet(_) | NativeOp::PasswordSet { .. }));
+    if !applies {
         return Ok(false);
     }
     let outcome = sys.native().perform(op);
@@ -229,7 +229,7 @@ pub(crate) fn attempt<T>(
     target: &str,
     ask: impl FnOnce(&dyn NativeAdmin) -> NativeResult<T>,
 ) -> Result<Option<T>> {
-    if sys.os() != Os::Linux {
+    if !matches!(sys.os(), Os::Linux | Os::Windows) {
         return Ok(None);
     }
     native::settle(

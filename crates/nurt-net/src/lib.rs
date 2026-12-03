@@ -6,15 +6,16 @@
 // Responsibility:   Network operations for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network operations for Danaco Nurt.
 //!
 //! The crate performs HTTP requests and downloads with TLS from the system
-//! certificate store, DNS resolution, network diagnostics and exchanges of
-//! bytes over TCP and UDP sockets. Unsafe code is
-//! limited to operating system interfaces for ICMP and network interfaces.
+//! certificate store, DNS resolution and network diagnostics, serves HTTP and
+//! WebSocket (`http.serve`), connects to WebSocket servers (`ws.connect`) and
+//! exchanges bytes over TCP and UDP sockets. Unsafe code is limited to operating
+//! system interfaces for ICMP and network interfaces.
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
@@ -28,6 +29,8 @@ pub mod html;
 pub mod http;
 pub mod interfaces;
 pub mod ping;
+pub mod serve;
+pub mod ws_client;
 pub mod socket;
 
 use std::sync::Arc;
@@ -62,6 +65,8 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         Arc::new(ping::Ping::new()),
         Arc::new(dns::Resolve::new()),
         Arc::new(interfaces::Interfaces::new()),
+        Arc::new(serve::HttpServe),
+        Arc::new(ws_client::WsConnect),
         Arc::new(socket::NetTcp),
         Arc::new(socket::NetUdp),
     ];

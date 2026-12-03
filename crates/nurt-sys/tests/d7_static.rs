@@ -131,7 +131,11 @@ const NETWORK_PROGRAMS: &[&str] = &[
     "systemsetup",
     "tzutil",
     "date",
-    "powershell",
+    "reg",
+    "netsh",
+    "sc",
+    "cmd",
+    "ipconfig",
 ];
 
 /// Commands that change the firewall, the routes, the DNS and the clock.
@@ -182,7 +186,6 @@ const ADMIN_PROGRAMS: &[&str] = &[
     "dscl",
     "userdel",
     "chpasswd",
-    "powershell",
     "groupadd",
     "dseditgroup",
     "groupdel",
@@ -199,6 +202,8 @@ const ADMIN_PROGRAMS: &[&str] = &[
     "lsblk",
     "diskutil",
     "mkfs",
+    "diskpart",
+    "format",
 ];
 
 /// Sites permitted to start programs.
@@ -1155,7 +1160,7 @@ fn static_admin_calls_name_approved_programs() {
         }
     }
     for program in NETWORK_PROGRAMS {
-        if !named.contains(*program) && *program != "powershell" {
+        if !named.contains(*program) {
             findings.push(format!("approved program `{program}` is not used"));
         }
     }
@@ -1938,7 +1943,7 @@ fn delegated_runs_require_specs_from_the_site_builder() {
 const SYSTEMS: [&str; 3] = ["linux", "windows", "macos"];
 
 /// Number of commands in the catalog groups of [`GROUPS`].
-const COMMAND_COUNT: usize = 64;
+const COMMAND_COUNT: usize = 68;
 
 /// Levels of a matrix case: a test on synthetic data or doubles, a test on
 /// the running system, a comparison with a system program, and the
@@ -2095,7 +2100,7 @@ fn coverage_findings(name: &str, command: &toml::Table, cases: &[&toml::Table]) 
 }
 
 #[test]
-fn matrix_covers_all_64_commands() {
+fn matrix_covers_all_68_commands() {
     let root = workspace_root();
     let commands = domain_commands(&root);
     assert_eq!(
