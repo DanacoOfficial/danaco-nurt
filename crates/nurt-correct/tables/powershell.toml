@@ -1581,6 +1581,72 @@ when_any = ["Id", "Name"]
 stages = ["processes", "stop"]
 
 [[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Suspend-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+arg = "pid"
+stage = "processes"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+arg = "name"
+stage = "processes"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["suspend"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id", "Name"]
+stages = ["processes", "suspend"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Resume-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+arg = "pid"
+stage = "processes"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+arg = "name"
+stage = "processes"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["resume"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id", "Name"]
+stages = ["processes", "resume"]
+
+[[entry]]
 rule = "P23"
 class = "C"
 kind = "cmdlet"
@@ -1627,6 +1693,12 @@ drop = "programs run without a window"
 name = "Verb"
 type = "text"
 error = "programs run with the rights of the console; start the console with the required rights"
+
+[[entry.param]]
+name = "Priority"
+type = "enum_text"
+arg = "priority"
+values = { Idle = "low", BelowNormal = "low", Normal = "normal", AboveNormal = "high", High = "high", RealTime = "high" }
 
 [[entry.variant]]
 rule = "P23"

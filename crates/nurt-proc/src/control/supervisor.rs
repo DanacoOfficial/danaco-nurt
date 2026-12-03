@@ -35,8 +35,11 @@ use nurt_contracts::record::{KilledBy, LimitHit, Signal};
 use nurt_contracts::stage::{CancelToken, OutputStream};
 
 use super::watchdog::{Verdict, Watchdog};
-use crate::iface::{OutputSink, ProcessEnd, ProcessLimits, ResourceUsage, RunningProcess};
+use crate::iface::{
+    IoPriority, OutputSink, Priority, ProcessEnd, ProcessLimits, ResourceUsage, RunningProcess,
+};
 use crate::os::{Exit, Finished, Streams, Tree};
+use crate::signals::SignalSpec;
 use crate::terminal::{self, Attachment, Device, Prompter, PumpParts, TreeControl};
 
 impl TreeControl for Tree {
@@ -549,6 +552,20 @@ impl RunningProcess for Supervised {
             killed_by: KilledBy::Stop,
             limit_hit: None,
         }))
+    }
+
+    fn send_signal(&mut self, signal: SignalSpec) -> Result<()> {
+        self.ensure_running()?;
+        self.tree.send_spec(signal)
+    }
+
+    fn set_priority(
+        &mut self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        self.ensure_running()?;
+        self.tree.set_priority(priority, io_priority)
     }
 
     fn suspend(&mut self) -> Result<()> {

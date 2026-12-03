@@ -26,7 +26,8 @@ words = [
   "du", "stat", "file", "sha256sum", "sha512sum", "sha1sum", "md5sum",
   "iconv", "dos2unix", "basename", "dirname", "git", "crontab", "at",
   "systemctl", "service", "apt", "apt-get", "brew", "date", "sleep", "time",
-  "timeout", "nohup", "fg", "bg", "wait",
+  "timeout", "nohup", "fg", "bg", "wait", "killall", "pkill", "ulimit", "umask", "nice",
+  "renice", "ionice", "disown", "exec",
   "cut", "tr", "seq", "ssh", "scp", "rsync", "jq", "yq", "watch", "yes", "nl", "column",
   "paste", "join", "comm", "split", "fold", "rev", "shuf", "tac", "base64", "xxd", "od",
   "hexdump", "bc", "expr", "realpath", "readlink", "mktemp", "install", "truncate", "sync",
@@ -43,6 +44,7 @@ words = [
 shell_only = [
   "cd", "export", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
   "test", "[", "xargs", "nohup", "timeout", "time", "crontab", "systemctl", "fg", "bg", "wait",
+  "killall", "pkill", "ulimit", "umask", "nice", "ionice",
   "service", "apt", "apt-get", "brew",
   "cut", "tr", "seq", "ssh", "scp", "rsync", "jq", "yq", "watch", "yes", "nl", "column",
   "paste", "join", "comm", "fold", "rev", "shuf", "tac", "base64", "xxd", "od", "hexdump",
