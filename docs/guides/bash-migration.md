@@ -183,6 +183,15 @@ responses, and returns a record with its counters.
 
 The command only reads and ends after `count` records or `duration`.
 
+## Standard input
+
+| Bash | Nurt |
+|---|---|
+| `cat` or `while read line` over a pipe | `stdin \|> filter text ~ /error/i` |
+| `jq '.[] \| select(.status != "ok")'` on a pipe | `stdin as: json \|> filter status != "ok"` |
+
+The command refuses a terminal unless `terminal: true` and reads at most `max_bytes`.
+
 ## Administration of accounts, mounts and the kernel
 
 | Bash | Nurt |

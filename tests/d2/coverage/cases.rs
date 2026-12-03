@@ -330,6 +330,7 @@ coverage_cases! {
     open_files_changes_nothing => Table(&[("open_files", None)]), Plain, procedure::round_trip;
     accounts_changes_nothing => Table(&[("accounts", None)]), Plain, procedure::round_trip;
     sleep_changes_nothing => Table(&[("sleep", None)]), Plain, procedure::round_trip;
+    stdin_changes_nothing => Table(&[("stdin", None)]), Plain, procedure::round_trip;
     watch_changes_nothing => Table(&[("watch", None)]), Plain, procedure::round_trip;
     suspend_is_marked_irreversible => Table(&[("suspend", None)]), Plain, procedure::round_trip;
     resume_is_marked_irreversible => Table(&[("resume", None)]), Plain, procedure::round_trip;

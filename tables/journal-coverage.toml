@@ -1520,6 +1520,13 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "stdin"
+group = "system"
+changes = "Nothing; the command only reads the standard input."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "watch"
 group = "system"
 changes = "Nothing; the command only reads the events of the file system."
