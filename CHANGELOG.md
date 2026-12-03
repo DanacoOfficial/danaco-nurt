@@ -46,6 +46,12 @@ their own version numbers, described in the specification.
 - Compound assignment `name += expression`, with `-=`, `*=` and `/=`, as the
   concise form of `let name = @name op expression`; a counter or a sum works in
   `while`, `each` and `repeat`.
+- The operators `%` (remainder) and `**` (power, right associative) and the
+  assignments `%=` and `**=`. The syntax tree has no node for them: `a % b` is
+  the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
+- Numeric functions `mod`, `pow`, `quotient` (integer division), `bit_and`,
+  `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`, `choose`
+  (the conditional `a ? b : c`), `to_int` and `to_number`.
 
 ## [0.1.5] - 2026-11-30
 
