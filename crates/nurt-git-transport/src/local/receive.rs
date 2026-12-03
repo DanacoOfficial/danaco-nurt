@@ -350,19 +350,35 @@ impl ReceivePack {
                 }
             }
         }
+        let mut failure: Option<Error> = None;
         if summary.unpack_error.is_none() {
             self.check_commands(&commands, &mut errors);
-            self.run_hooks_and_policies(&commands, &requested, &mut errors, hooks, &mut summary)?;
-            if requested.has("atomic") && errors.iter().any(Option::is_some) {
-                for error in &mut errors {
-                    error.get_or_insert_with(|| "atomic push failure".to_owned());
+            match self.run_hooks_and_policies(
+                &commands,
+                &requested,
+                &mut errors,
+                hooks,
+                &mut summary,
+            ) {
+                Err(error) => failure = Some(error),
+                Ok(()) => {
+                    if requested.has("atomic") && errors.iter().any(Option::is_some) {
+                        for error in &mut errors {
+                            error.get_or_insert_with(|| "atomic push failure".to_owned());
+                        }
+                    }
+                    self.update_refs(&commands, &mut errors, sink, &mut summary);
+                    failure = self
+                        .post_receive(&commands, &errors, &requested, hooks, &mut summary)
+                        .err();
                 }
             }
-            self.update_refs(&commands, &mut errors, sink, &mut summary);
-            self.post_receive(&commands, &errors, &requested, hooks, &mut summary)?;
         }
         if let Some(path) = keep {
             let _ = std::fs::remove_file(path);
+        }
+        if let Some(error) = failure {
+            return Err(error);
         }
         summary.commands = commands
             .into_iter()
@@ -1481,6 +1497,72 @@ mod tests {
         let mut advertisement = Vec::new();
         service.advertise(&mut advertisement).unwrap();
         assert!(!advertisement.contains_str("refs/hidden"));
+    }
+
+    struct UnstartableHooks;
+
+    impl HookRunner for UnstartableHooks {
+        fn run(
+            &self,
+            _hook: &Path,
+            _args: &[String],
+            _stdin: &[u8],
+            _git_dir: &Path,
+            _env: &[EnvVar],
+        ) -> Result<HookOutput> {
+            Err(Error::new(
+                ErrorCode::Io,
+                "the hook cannot be started in this test",
+            ))
+        }
+    }
+
+    #[test]
+    fn a_hook_that_cannot_start_leaves_no_keep_file_behind() {
+        let local = Fixture::new();
+        let tip = local.commit("main", &[("a.txt", "one\n")], &[]);
+        let remote = Fixture::bare();
+        remote.hook("pre-receive", "#!/bin/sh\nexit 0\n");
+        let mut tx = RecordingTx::new();
+        let mut sink = TxSink::new(&mut tx);
+        let mut service = ReceivePack::open(remote.root(), options()).unwrap();
+        let negotiated = crate::send_pack::Negotiated {
+            words: vec!["report-status".to_owned()],
+            report_status: true,
+            ..Default::default()
+        };
+        let mut request = Vec::new();
+        crate::send_pack::write_commands(
+            &mut request,
+            &[command(None, Some(tip), "refs/heads/main")],
+            &negotiated,
+            &[],
+        )
+        .unwrap();
+        crate::send_pack::write_pack(
+            &local.repo(),
+            crate::send_pack::objects_to_send(&local.repo(), &[tip], &[], &AtomicBool::new(false))
+                .unwrap(),
+            &mut request,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        let mut response = Vec::new();
+        let error = service
+            .serve(
+                &mut request.as_slice(),
+                &mut response,
+                Some(&UnstartableHooks),
+                &mut sink,
+            )
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Io);
+        let keep_files = std::fs::read_dir(remote.git_dir().join("objects").join("pack"))
+            .unwrap()
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "keep"))
+            .count();
+        assert_eq!(keep_files, 0);
     }
 
     #[test]
