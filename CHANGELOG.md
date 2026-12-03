@@ -20,6 +20,12 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
+  `accept: c1` and the command-line form run it; before, the block had no
+  reference and `accept` answered `E_EXPIRED_CANDIDATE`.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
