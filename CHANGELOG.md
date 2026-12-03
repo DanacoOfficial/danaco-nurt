@@ -306,6 +306,15 @@ their own version numbers, described in the specification.
   integration scenarios of `tests/shcompat/integration` (initramfs-tools,
   maintainer scripts of dpkg, `rustup-init.sh`, configure) and the acceptance
   scenario `debian-acceptance.sh` that removes bash and dash from Debian 13.
+- The entry point `nurt_shcompat::run(Invocation)` that the executable calls
+  when it runs as `sh`, `dash`, `ash` or `bash` or as `nurt sh` and
+  `nurt bash`, and `nurt_shcompat::compat_label` that gives the report note
+  `compat: sh` or `compat: bash`. The crate depends on `nurt-interp-host`.
+- The package `nurt-shell` (`packaging/deb/build-shell-deb.sh` and the
+  subpackage of `nurt.spec.in`): it links `/usr/bin/sh`, `/usr/bin/bash`,
+  `/usr/bin/rbash` and `/usr/bin/dash` to `nurt`, lists the shells in
+  `/etc/shells` and replaces the packages `bash` and `dash`. The guide
+  `login-shell` describes the replacement.
 - Specification of the control flow and error handling of release 0.1.6
   (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
   `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
