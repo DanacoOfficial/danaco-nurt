@@ -239,6 +239,16 @@ class ReferenceModel(unittest.TestCase):
         self.assertEqual([e["type"] for e in directory["entries"]], ["dir", "file"])
 
 
+    def test_patches_with_git_prefixes_strip_one_component(self) -> None:
+        for collection in parity_files.collections():
+            for case in collection.cases:
+                for step in case.get("step", [case]):
+                    program = step.get("program", "")
+                    if program.startswith("patch ") and "--- a/" in program:
+                        with self.subTest(case=case["id"]):
+                            self.assertIn("strip: 1", program)
+
+
 class NameModel(unittest.TestCase):
     """The model of the name correction that the generated corpus relies on."""
 
@@ -313,7 +323,7 @@ class CatalogConsistency(unittest.TestCase):
                         self.assertEqual(conditions & suite.OS_CONDITIONS[system], set(), system)
                 else:
                     for system in systems:
-                        self.assertIn(f"os:{system}", conditions)
+                        self.assertTrue(conditions & suite.OS_CONDITIONS[system], system)
 
     def test_codes_and_reasons_exist(self) -> None:
         for case in CASES:
