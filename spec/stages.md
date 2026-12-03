@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Stage interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Stage interface
@@ -305,6 +305,49 @@ The interface is synchronous. Every interface is safe to share between
 threads; record streams can be moved between threads. A stage may use up to
 `limits.threads` threads for parallel work and must produce its records in a
 deterministic order regardless of scheduling.
+
+## 13. Server stages
+
+A server stage is an effect stage that does not return until it is stopped:
+`http.serve` binds an address, accepts connections and answers requests, with
+`waits` set in its static information and an irreversible effect of kind
+`network` in its plan. It follows these rules.
+
+**Event model.** The stage runs a request-handling loop on the thread that
+applies it. The loop takes one unit of work at a time from a queue: an HTTP
+request, or a WebSocket event (`open`, `text`, `binary`, `close`). For each unit
+it runs the pipeline argument of the call that is named for it (`handler` for
+requests, `websocket` for the events of the WebSocket endpoint) with the unit as
+the only input record, through `ExecCtx::pipelines`, and turns the records that
+the pipeline returns into the answer. The pipelines of one call therefore never
+run at the same time and always see the context of the execution. `on_listen`
+runs once, before the first unit, with the record of the bound address.
+
+**Connections.** Reading, writing and file transfer happen on connection
+threads, which only parse and write bytes and hand work to the loop. The number
+of connection threads is bounded by the parameter `max_connections` and not by
+`limits.threads`, because they wait for the network and do not compute. A
+connection thread never runs a pipeline.
+
+**Limits.** Every wait and every size has a limit that the call can set: the
+head of a request (32 kilobytes and 100 headers), the body (`max_body`), a
+response held in memory (`max_response`), a WebSocket message (`max_message`),
+the connections served at once (`max_connections`), the requests of one address
+per minute (`rate_limit`), the time to read a request and write a response
+(`request_timeout`) and the time a pipeline may run for one unit
+(`handler_timeout`). A request over a limit is answered with the status of the
+limit (413, 429, 431, 503 or 504) and never reaches a pipeline.
+
+**Stop.** The stage stops when the execution is cancelled (it ends with the
+error of the cancellation), when `duration` has passed or when `max_requests`
+responses were written. It then refuses new connections, finishes the queued
+units for at most five seconds, closes the remaining connections and returns one
+`map` record with the counters of what it did and the reason of the stop. No
+thread outlives the call.
+
+**Failure of a pipeline.** A pipeline that fails answers its unit with the status
+500, or 504 when it ran out of time, and the message of the error goes to a log
+event of the call, never to the client. The server keeps serving.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
