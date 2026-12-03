@@ -13,14 +13,56 @@
 
 Scripts that build, check and verify a release. They run from any directory and locate the repository from their own path.
 
-The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after continuous integration passes for it.
+The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after continuous integration and the full check (`full-check.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
 
 | Script | Purpose |
 |---|---|
+| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration, of the hygiene workflow and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
 | `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
+
+## full-check.sh
+
+```sh
+tools/release/full-check.sh --out /tmp/full-check-0.1.6
+tools/release/full-check.sh --only fmt,commits --base origin/main
+tools/release/full-check.sh --list
+```
+
+The pull requests of a release are checked in seconds; the builds, the tests and the workflows of the bindings (`bindings-*.yml`) run in full only after a merge into `main` or a release branch. The full check runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
+
+The steps run in this order and all of them run even when one fails, so that one run lists every fault:
+
+| Step | What it runs |
+|---|---|
+| `head` | Commit, branch, versions of `rustc` and `cargo`; fails on a working tree with changes. |
+| `fmt` | `cargo fmt --all --check` |
+| `patterns` | Refreshes the patterns of the contracts (`NURT_BLESS=1 cargo test -p nurt-contracts`), of the bindings (`NURT_REGENERATE_GOLDEN=1`, test `bind_golden`), of the correction corpus (`NURT_REGENERATE_CORPUS=1`, `nurt-correct`), of the hashes (`NURT_BLESS=1`, test `hash_golden` of `nurt-syntax`) and of the tool definitions (`NURT_BLESS=1`, `nurt-tooldef`), and fails when any file changes. |
+| `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| `build` | `cargo build --workspace --all-targets --locked` |
+| `test` | `cargo test --workspace --locked --no-fail-fast`; `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
+| `doctest` | `cargo test --workspace --doc --locked` |
+| `differential` | The differential tests of `nurt-files` (Linux). |
+| `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
+| `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
+| `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
+| `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
+| `commits` | `tools/ci/check-commits.sh <base>..HEAD` (`--base`, default `origin/main`) |
+| `shell-scripts` | ShellCheck of every tracked `*.sh` file |
+| `actionlint` | `actionlint` on the workflow files |
+| `release-tests` | `python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'`: the release scripts, the Windows resources, the setup wizard, the manifests and this script |
+| `bindings-python-types`, `bindings-python-test`, `bindings-python-mypy`, `bindings-python-ruff` | `python3 tools/gen_types.py --check`, the unit tests, `mypy` and `ruff` of `bindings/python` (the checks of `bindings-python.yml`) |
+| `bindings-node` | Install, build, `npm test` and the conformance cases of `bindings/node` |
+| `bindings-go` | `gofmt`, `go vet`, the license files, the version, `go test -race` and the conformance cases of `bindings/go` |
+| `bindings-dotnet` | The version, `dotnet build` and `dotnet test` of `bindings/dotnet`, with the stub of `nurt-ffi` |
+| `bindings-java` | The version and `mvn verify` of `bindings/java`, with the stub of `nurt-ffi` |
+| `generated-files` | Fails when `--check` is used by a generator in `tools`, in `.github/workflows` or in `bindings/*/tools` and the script does not name that generator (`KNOWN_CHECK_SCRIPTS`), so that a new generated file cannot be left out of the full check. |
+
+Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
+
+A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. The environment of cargo (`CARGO_TARGET_DIR`, `RUSTUP_HOME`, `RUSTUP_TOOLCHAIN`) is taken from the caller.
 
 ## scenarios.sh
 
