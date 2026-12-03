@@ -27,12 +27,14 @@
 //! | [`manifest`] | manifest `nurt-ext.toml`, API version `nurt:ext@MAJOR.MINOR` |
 //! | [`locations`] | extension directory from `ext.dir` |
 //! | [`store`] | installation, removal and listing of extensions |
+//! | [`package`] | packages: sources, registry index, digests, signatures, archives, lock file |
 //! | [`policy`] | paths granted to an extension for one execution |
 //! | [`wire`] | JSON form of records and arguments |
 //! | [`stage`] | commands of extensions as stage implementations |
 //! | [`register`] | registration of extension commands in the registry |
 //! | `wasm` | WebAssembly host (feature `wasm`), interface `wit/nurt-ext.wit` |
 //! | `native` | native libraries (feature `native`) |
+//! | `native_call` | commands bound to functions of a library (feature `native`) |
 //!
 //! Loading the installed extensions into a registry:
 //!
@@ -62,6 +64,9 @@ pub mod locations;
 pub mod manifest;
 #[cfg(feature = "native")]
 pub mod native;
+#[cfg(feature = "native")]
+pub mod native_call;
+pub mod package;
 pub mod policy;
 pub mod register;
 pub mod stage;

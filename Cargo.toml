@@ -86,6 +86,8 @@ nurt-sys = { path = "crates/nurt-sys", version = "0.1.5" }
 nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.5" }
 nurt-net = { path = "crates/nurt-net", version = "0.1.5" }
 nurt-sched = { path = "crates/nurt-sched", version = "0.1.5" }
+nurt-directory = { path = "crates/nurt-directory", version = "0.1.5" }
+nurt-remote = { path = "crates/nurt-remote", version = "0.1.5" }
 nurt-programs = { path = "crates/nurt-programs", version = "0.1.5" }
 nurt-service = { path = "crates/nurt-service", version = "0.1.5" }
 nurt-mcp = { path = "crates/nurt-mcp", version = "0.1.5" }
@@ -93,6 +95,8 @@ nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.5" }
 nurt-bench = { path = "crates/nurt-bench", version = "0.1.5" }
 nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.5" }
 nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.5" }
+nurt-interp-host = { path = "crates/nurt-interp-host", version = "0.1.5" }
+nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.5" }
 nurt = { path = "crates/nurt", version = "0.1.5" }
 nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.5" }
 nurt-ps-runtime = { path = "crates/nurt-ps-runtime", version = "0.1.5" }
@@ -311,6 +315,9 @@ ssh-key = { version = "=0.7.0-rc.12", default-features = false, features = [
 
 # Network.
 ureq = "3.5.2"
+# LDAP client with Rustls (the system OpenSSL library is banned); Kerberos and
+# NTLM are enabled per crate.
+ldap3 = { version = "0.12.1", default-features = false, features = ["sync", "tls-rustls-aws-lc-rs"] }
 rustls = "0.23.46"
 rustls-native-certs = "0.8.5"
 socket2 = "0.6.5"
