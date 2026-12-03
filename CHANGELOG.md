@@ -22,6 +22,34 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `each` that only reads returns the records of all its iterations, not
+  only those of the last one.
+- The header of a loop that changes files counts every path once, with
+  its size before the first change and after the last one.
+- A here-document written to a file (`cat > FILE <<'EOF' … EOF`, `<<EOF`,
+  `<<-EOF`, `cat >> FILE`) is translated to `write` as the bash-migration guide
+  states; its lines no longer reach the parser as separate statements, which
+  answered `E_SYNTAX`. An unquoted delimiter whose text expands `$` is refused
+  with the advice to quote the delimiter.
+- `find … | xargs CMD` and `xargs -0 CMD` are translated to a named result and
+  a `run` with `...@name.path` without a working directory, because the paths
+  are given in full; a form without a translation names that form, and the
+  messages no longer advise `cd … &&`, which the language does not have.
+- `E_ONE_EFFECT` offers its `steps` block as a candidate with a reference, so
+  `accept: c1` and the command-line form run it; before, the block had no
+  reference and `accept` answered `E_EXPIRED_CANDIDATE`.
+- The time of the entries of the journal no longer runs ahead of the clock of
+  the system. The system clock of the engine gave its monotonic readings as
+  the time since the start of the process, and the journal compared them with
+  readings of other processes of the same boot, so a long-running process such
+  as `nurt serve` moved the time of its entries forward by its own age
+  whenever another process had written to the journal in between. The readings
+  now count from the boot of the computer.
+- `undo` and `redo` show the difference of the content they restore: every
+  restored text file carries its hunks and the numbers of added and removed
+  lines, and a binary or a large file carries the flag `binary` or
+  `too_large_to_compare`. A file that an undo brings back after a removal is
+  reported as `create`, not as `modify`.
 - The tests of the engine no longer depend on the place of the target directory
   of the build: a test that writes in a temporary directory declares it as its
   project, so that the zone rule for the home directory outside the project does
@@ -46,6 +74,25 @@ their own version numbers, described in the specification.
   `| head -N` after it, is translated to `search … only_matching: true`, `sort
   text`, `group by: text`, `sort count` and `first N`; `grep -o` now reports
   every match of a line, as `grep -o` does.
+- A call option `save_to` that starts with an unexpanded variable or `~`, such
+  as `$TMPDIR/out.json`, is refused with `E_PATH_RELATIVE` and a message that
+  says variables are not expanded and any absolute path is accepted; `fix`
+  names a file in the temporary directory of the host.
+- The documentation of `environment` now says which environment the command
+  lists under `nurt serve`: that of the server process, not of the client. The
+  `nurt-rpc/1` protocol carries no client variables.
+- A `.git` directory (any name of `run.track_ignore`) created by a program run
+  with `run`, for example by `git init`, is recorded in the journal and `undo`
+  removes it. Changes below such a name that existed before the run are still
+  not recorded; the `ignored` note now says that `undo` does not revert them.
+- The refusal `E_APPROVAL_REQUIRED` and its help no longer suggest a form that
+  ends in `E_UNKNOWN_PARAM`: `approve: true` is an option of the call (the
+  argument `approve` of the MCP tool, the request field, `--approve` in the
+  command line), not a parameter written inside a program. A program that
+  carries `approve` is refused with `E_UNKNOWN_PARAM` that names these forms and
+  offers no program without it. The same error now names the remaining options
+  of the call (`fields`, `budget_chars`, `timeout`, `session`, `script`,
+  `privilege`, `as_user`, `approve`) when they are written as parameters.
 
 ## [0.1.5] - 2026-11-30
 

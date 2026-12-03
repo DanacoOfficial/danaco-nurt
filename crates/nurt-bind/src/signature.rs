@@ -55,6 +55,9 @@ const MODE_PARAMETER: &str = "mode";
 /// parameter of a command that does not declare it.
 const CALL_LIMIT: &str = "limit";
 
+/// Option of the call that approves a change; a program cannot carry it.
+const CALL_APPROVE: &str = "approve";
+
 /// Parameter that holds the pattern of a search or a replacement.
 const PATTERN_PARAMETER: &str = "pattern";
 
@@ -69,11 +72,13 @@ const REGEX_MODE: &str = "regex";
 
 /// Options of the call (parameters of the request) that a program cannot
 /// carry as parameters of a command.
-const CALL_OPTIONS: [&str; 11] = [
+const CALL_OPTIONS: [&str; 19] = [
     "limit",
     "max_chars",
+    "budget_chars",
     "save_to",
     "cursor",
+    "fields",
     "format",
     "verbosity",
     "diff",
@@ -81,6 +86,12 @@ const CALL_OPTIONS: [&str; 11] = [
     "language",
     "base",
     "accept",
+    "approve",
+    "timeout",
+    "session",
+    "script",
+    "privilege",
+    "as_user",
 ];
 
 /// Largest length of a chain of parameters whose default is another
@@ -659,19 +670,28 @@ impl<'a> Binder<'a> {
             // `with_call_option_fix`; the name of the option is added here.
             return error.detail("call_option", serde_json::Value::from(name));
         }
-        let mut refused = BindError::new(
-            ErrorCode::UnknownParam,
+        let message = if name == CALL_APPROVE {
+            format!(
+                "`approve` is an option of the call, not a parameter of `{}`; the approval is given by the call and never by the program text: the argument `approve: true` of the MCP tool or the API request, `--approve` in the command line, or `NURT_APPROVE=1` in the environment of the host",
+                spec.name
+            )
+        } else {
             format!(
                 "`{name}` is an option of the call, not a parameter of `{}`; give it to the call and remove it from the program",
                 spec.name
-            ),
-        )
-        .at(arg.span)
-        .found(name.to_owned())
-        .expected(&expected_names(&error))
-        .detail("call_option", serde_json::Value::from(name))
-        .help(spec.name.clone());
-        if let Some(program) = self.program_without_arg(arg.span) {
+            )
+        };
+        let mut refused = BindError::new(ErrorCode::UnknownParam, message)
+            .at(arg.span)
+            .found(name.to_owned())
+            .expected(&expected_names(&error))
+            .detail("call_option", serde_json::Value::from(name))
+            .help(spec.name.clone());
+        // A program without `approve` would only be refused again for the
+        // missing approval, so the approval gets no corrected program.
+        if name != CALL_APPROVE
+            && let Some(program) = self.program_without_arg(arg.span)
+        {
             refused = refused.fix(program);
         }
         refused
