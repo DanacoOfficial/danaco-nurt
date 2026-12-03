@@ -97,6 +97,11 @@ class CompletionTests(unittest.TestCase):
         verdict = check(snap(BASE), snap(BASE), task(expect), {"answer": "C:\\work\\data\\report.txt"})
         self.assertTrue(verdict["passed"])
 
+    def test_answer_separators_are_normalized_for_regex(self) -> None:
+        expect = {"answer": {"regex": [r"data/report\.txt$"]}}
+        verdict = check(snap(BASE), snap(BASE), task(expect), {"answer": "C:\\work\\data\\report.txt"})
+        self.assertTrue(verdict["passed"], verdict["failures"])
+
     def test_answer_matchers(self) -> None:
         expect = {"answer": {"contains": ["ERROR"], "not_contains": ["warning"], "regex": [r"^\d+ lines$"],
                              "case_sensitive": False}}
