@@ -20,6 +20,27 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- The program `shell-replacement` of the crate `nurt-bench` has no default
+  corpus and no default command directory. Further command directories come
+  from the option `--commands DIR` (repeatable) and from the environment
+  variable `NURT_AGENT_COMMANDS`, so a user measures the transcripts of their
+  own agents. `docs/conventions/shell-replacement-measures.md` describes the
+  format of the command files and how to build them with
+  `tests/corpus/prepare/extract_transcripts.py`.
+- `tests/corpus/prepare/redact.py` contains no names of a particular server.
+  The names that it cannot know come from an optional names file with one
+  regular expression per line, the third argument of `extract_transcripts.py`.
+
+### Removed
+
+- The file `tests/corpus/agent-commands/transcripts.jsonl`, which held commands
+  from transcripts of agents on the development server, and the values of the
+  baseline of the release 0.1.5 that were weighted with it. The committed
+  corpus holds public sources only (tldr-pages, Terminal-Bench and the scripts
+  of this repository).
+
 ### Added
 
 - The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
