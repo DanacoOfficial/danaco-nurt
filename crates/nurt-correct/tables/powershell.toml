@@ -475,6 +475,18 @@ type = "enum_text"
 arg = "encoding"
 values = { UTF8 = "utf-8", UTF8BOM = "utf-8", UTF8NoBOM = "utf-8", ASCII = "ascii", Unicode = "utf-16le", BigEndianUnicode = "utf-16be", UTF32 = "utf-32le", BigEndianUTF32 = "utf-32be", Latin1 = "iso-8859-1" }
 
+[[entry.param]]
+name = "Wait"
+switch = true
+
+[[entry.variant]]
+rule = "P03"
+error = "E_UNCORRECTABLE"
+when = ["Wait"]
+problem = "follow_file"
+message = "no command follows a file; read the end again with read last: N, or run the program that writes it with run and its parameter tail"
+help = "help read"
+
 [[entry.variant]]
 rule = "P03"
 class = "C"
@@ -626,6 +638,58 @@ name = "Encoding"
 type = "enum_text"
 arg = "encoding"
 values = { UTF8 = "utf-8", UTF8BOM = "utf-8", UTF8NoBOM = "utf-8", ASCII = "ascii", Unicode = "utf-16le", BigEndianUnicode = "utf-16be", UTF32 = "utf-32le", BigEndianUTF32 = "utf-32be", Latin1 = "iso-8859-1" }
+
+[[entry.variant]]
+rule = "P04"
+class = "C"
+stages = ["write"]
+absent = [{ params = ["Append"], arg = "mode", ident = "overwrite" }]
+
+[[entry]]
+rule = "P04"
+class = "C"
+kind = "cmdlet"
+from = ["Tee-Object"]
+
+[[entry.param]]
+name = "FilePath"
+aliases = ["Path"]
+position = 0
+type = "path"
+role = "path"
+positional = true
+
+[[entry.param]]
+name = "LiteralPath"
+aliases = ["LP"]
+type = "path"
+role = "path"
+positional = true
+
+[[entry.param]]
+name = "InputObject"
+type = "line_text"
+from_pipeline = true
+positional = true
+
+[[entry.param]]
+name = "Append"
+switch = true
+arg = "mode"
+set = "append"
+
+[[entry.param]]
+name = "Variable"
+type = "text"
+error = "the output cannot be copied into a variable; bind the result with let"
+
+[[entry.variant]]
+rule = "P04"
+error = "E_UNCORRECTABLE"
+continued = true
+problem = "tee_without_pass_through"
+message = "write ends a pipeline and passes nothing on; write the pipeline twice, once with write and once without"
+help = "help write"
 
 [[entry.variant]]
 rule = "P04"
@@ -884,7 +948,6 @@ name = "Value"
 position = 1
 type = "text"
 positional = true
-stage = "write"
 
 [[entry.param]]
 name = "Target"
@@ -904,6 +967,26 @@ problem = "replaces_file"
 message = "-Force replaces an existing file; write the empty content explicitly"
 fix = ["write {Path} \"\" mode: overwrite"]
 help = "help write"
+
+[[entry.variant]]
+rule = "P09"
+class = "C"
+when_value = { ItemType = "SymbolicLink" }
+when = ["Value"]
+unless = ["Target"]
+stages = ["create"]
+args = { Value = "target" }
+drop = { Force = "an existing link is kept" }
+
+[[entry.variant]]
+rule = "P09"
+class = "C"
+when_value = { ItemType = "Junction" }
+when = ["Value"]
+unless = ["Target"]
+stages = ["create"]
+args = { Value = "target" }
+drop = { Force = "an existing junction is kept" }
 
 [[entry.variant]]
 rule = "P09"
@@ -1192,7 +1275,7 @@ raw_args = true
 rule = "P14"
 error = "E_UNCORRECTABLE"
 problem = "acl_object"
-message = "an access control object has no Nurt form; change the entries with attributes acl:"
+message = "an access control object has no Nurt form; on Linux change the entries with attributes acl: (a list of entries), on Windows protect a file with attributes readonly: true"
 help = "help attributes"
 
 [[entry]]
@@ -1593,6 +1676,43 @@ rule = "P22"
 class = "C"
 when_any = ["Id", "Name"]
 stages = ["processes", "resume"]
+
+[[entry]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+kind = "cmdlet"
+from = ["Wait-Process"]
+
+[[entry.param]]
+name = "Name"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "Id"
+aliases = ["ProcessId"]
+type = "int"
+
+[[entry.param]]
+name = "Timeout"
+type = "int"
+
+[[entry.variant]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+when = ["Name"]
+problem = "wait_for_process"
+message = "no command waits for a process; repeat a check of the process list until it is empty, with a limit"
+fix = ["while (processes name: {Name:text} |> count) > 0 limit: 1h { sleep 1s }"]
+help = "help while"
+
+[[entry.variant]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+problem = "wait_for_process"
+message = "no command waits for a process; write while (processes pid: N |> count) > 0 limit: 1h { sleep 1s }, with the process identifier for N"
+help = "help while"
 
 [[entry]]
 rule = "P23"
@@ -2489,7 +2609,7 @@ stages = ["disks"]
 rule = "P41"
 error = "E_UNCORRECTABLE"
 kind = "cmdlet"
-from = ["Register-ScheduledTask", "schtasks"]
+from = ["Register-ScheduledTask"]
 raw_args = true
 
 [[entry.variant]]
@@ -2498,6 +2618,13 @@ error = "E_UNCORRECTABLE"
 problem = "system_task"
 message = "tasks of the system scheduler are not created; schedule a console program with schedule.create"
 help = "help schedule.create"
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "program"
+from = ["schtasks"]
+handler = "schtasks"
 
 [[entry]]
 rule = "P41"
@@ -2519,22 +2646,91 @@ set = [{ stage = "windows.cim", text = "MSFT_ScheduledTask" }, { arg = "namespac
 
 [[entry]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
+class = "C"
 kind = "cmdlet"
-from = ["Start-ScheduledTask"]
+from = ["$1-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
 position = 0
 type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
 
 [[entry.variant]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
-problem = "system_task"
-message = "tasks of the system scheduler are started by the schtasks program; run it with run"
-fix = ["run [\"schtasks.exe\", \"/run\", \"/tn\", {TaskName:text}]"]
-help = "help run"
+class = "C"
+stages = ["schedule.run"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.remove"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.pause"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.resume"]
 
 [[entry]]
 rule = "P42"

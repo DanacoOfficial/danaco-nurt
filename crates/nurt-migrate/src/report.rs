@@ -6,7 +6,7 @@
 // Responsibility:   Migration report in text and JSON form.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration report in text and JSON form.
@@ -20,10 +20,10 @@
 //! |---|---|---|
 //! | `format` | text | `nurt-migrate-report/1` |
 //! | `language` | text | `bash` or `powershell` |
-//! | `script` | text | script path written into the fallback program |
+//! | `script` | text | script path, as written in the header of the program file |
 //! | `summary` | object | `statements`, `translated`, `assumption`, `impossible`, `error`: counts of items |
 //! | `items` | array | one object per statement, in source order |
-//! | `fallback` | text, optional | program that runs the whole script unchanged; present when a statement is not translated |
+//! | `untranslated` | text, optional | the places of the statements that have no translation, such as `lines 7, 12`; present when a statement is not translated |
 //! | `base` | text, optional | absolute directory proposed as the invocation parameter `base` |
 //!
 //! An item has the members `line` and `column` (1-based; the column counts
@@ -275,13 +275,14 @@ pub struct Summary {
 pub struct MigrationReport {
     /// Language of the script.
     pub language: ScriptLanguage,
-    /// Script path written into the fallback program.
+    /// Script path, as written in the header of the program file.
     pub script: String,
     /// Items in source order.
     pub items: Vec<Item>,
-    /// Program that runs the whole script unchanged, present when a statement
-    /// was not translated.
-    pub fallback: Option<String>,
+    /// The places in the script of the statements that were not translated,
+    /// such as `line 7` or `lines 7, 12`; absent when every statement was
+    /// translated. The items carry the statement, the problem and the fix.
+    pub untranslated: Option<String>,
     /// Absolute directory proposed as the invocation parameter `base`, taken
     /// from the only absolute target of the untranslated directory changes.
     pub base: Option<String>,
@@ -295,7 +296,7 @@ impl MigrationReport {
             language,
             script: script.to_owned(),
             items: Vec::new(),
-            fallback: None,
+            untranslated: None,
             base: None,
         }
     }
@@ -341,8 +342,8 @@ impl MigrationReport {
             "items".to_owned(),
             Value::Array(self.items.iter().map(Item::to_json).collect()),
         );
-        if let Some(fallback) = &self.fallback {
-            report.insert("fallback".to_owned(), json!(fallback));
+        if let Some(untranslated) = &self.untranslated {
+            report.insert("untranslated".to_owned(), json!(untranslated));
         }
         if let Some(base) = &self.base {
             report.insert("base".to_owned(), json!(base));
@@ -381,8 +382,8 @@ impl MigrationReport {
         for item in &self.items {
             item.write_text(&mut text);
         }
-        if let Some(fallback) = &self.fallback {
-            let _ = writeln!(text, "fallback: {fallback}");
+        if let Some(untranslated) = &self.untranslated {
+            let _ = writeln!(text, "untranslated: {untranslated}");
         }
         if let Some(base) = &self.base {
             let _ = writeln!(text, "base: {}", json!(base));

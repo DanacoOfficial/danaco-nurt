@@ -230,11 +230,17 @@ func (s *fakeServer) run(req fakeRequest, program string, stop <-chan struct{}) 
 	case "garbage":
 		_ = s.w.Write([]byte("this is not json"))
 	case "sleep":
+		stopped := response(report("rolled_back", "run"), "stopped")
 		select {
 		case <-stop:
+			s.send(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{
+				"code":    appErrorFirst - int(StatusCancelled),
+				"message": "the request was cancelled",
+				"data":    map[string]any{"status": StatusCancelled.String(), "response": stopped},
+			}})
 		case <-time.After(fakeSleepLimit):
+			s.reply(req.ID, response(report("rolled_back", "run"), "stopped"))
 		}
-		s.reply(req.ID, response(report("rolled_back", "run"), "stopped"))
 	case "events":
 		if s.events {
 			for i, t := range []string{"exec.started", "job.output", EventFinished} {

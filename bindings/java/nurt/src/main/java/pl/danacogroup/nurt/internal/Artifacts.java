@@ -229,9 +229,11 @@ public final class Artifacts {
                     "bundled " + resource + " has SHA-256 " + actual + ", expected " + expected
                             + "; the package is damaged");
         }
+        String fileName = resource.substring(resource.lastIndexOf('/') + 1);
+        Path directory = null;
         try {
-            Path directory = Files.createTempDirectory("nurt-");
-            Path target = directory.resolve(resource.substring(resource.lastIndexOf('/') + 1));
+            directory = Files.createTempDirectory("nurt-");
+            Path target = directory.resolve(fileName);
             Files.write(target, content);
             if (executable && !target.toFile().setExecutable(true, true)) {
                 throw new IOException("cannot mark " + target + " executable");
@@ -240,6 +242,9 @@ public final class Artifacts {
             EXTRACTED.put(resource, target);
             return Optional.of(target);
         } catch (IOException e) {
+            if (directory != null) {
+                discard(directory.resolve(fileName));
+            }
             throw new NurtCallException(NurtCallException.Kind.IO,
                     "cannot extract bundled " + resource + ": " + e.getMessage(), e);
         }
