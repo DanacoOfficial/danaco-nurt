@@ -28,6 +28,7 @@ pub mod console;
 pub mod disks;
 pub mod environment;
 pub mod hyperv;
+pub mod iis;
 pub mod error_mode;
 pub mod host;
 pub mod open_files;
@@ -91,6 +92,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         .chain(admin::stages())
         .chain([Arc::new(cim::WindowsCim::new()) as Arc<dyn StageImpl>])
         .chain(hyperv::stages())
+        .chain(iis::stages())
         .chain(package::stages(&packages))
         .try_for_each(|stage| registrar.register(stage))
 }

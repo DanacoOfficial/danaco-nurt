@@ -146,6 +146,10 @@ pub const GROUPS: &[(&str, &str)] = &[
         "Maszyny wirtualne, punkty kontrolne, wirtualne dyski twarde i przełączniki Hyper-V przez WMI.",
     ),
     (
+        "iis",
+        "Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne i ich stan.",
+    ),
+    (
         "journal",
         "Zarządzanie dziennikiem, jego miejscem, limitami, stanem i przypiętymi wpisami oraz zmiany, znaczniki i podsumowanie sesji.",
     ),
