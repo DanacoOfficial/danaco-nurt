@@ -56,7 +56,10 @@ pub(crate) struct StreamInner {
 pub(crate) struct StreamData(pub(crate) Mutex<StreamInner>);
 
 fn closed_error() -> RuntimeError {
-    RuntimeError::new("System.ObjectDisposedException", "Cannot access a closed file.")
+    RuntimeError::new(
+        "System.ObjectDisposedException",
+        "Cannot access a closed file.",
+    )
 }
 
 impl StreamInner {
@@ -355,7 +358,11 @@ impl Module for StreamModule {
             return Ok(None);
         };
         let check = |g: &StreamInner| -> Result<(), RuntimeError> {
-            if g.closed { Err(closed_error()) } else { Ok(()) }
+            if g.closed {
+                Err(closed_error())
+            } else {
+                Ok(())
+            }
         };
         match (name, args.len()) {
             ("read", 3) => {
@@ -381,7 +388,9 @@ impl Module for StreamModule {
                 let mut g = s.0.lock();
                 check(&g)?;
                 let data = g.read_into(1);
-                Ok(Some(Value::Int32(data.first().map_or(-1, |b| i32::from(*b)))))
+                Ok(Some(Value::Int32(
+                    data.first().map_or(-1, |b| i32::from(*b)),
+                )))
             }
             ("write", 3) => {
                 let (buffer, offset, count) = read_buffer_args(cx, args)?;
@@ -392,7 +401,8 @@ impl Module for StreamModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("writebyte", 1) => {
-                let b = u8::try_from(to_i64(cx, &args[0])?).map_err(|_| crate::util::overflow("Byte"))?;
+                let b = u8::try_from(to_i64(cx, &args[0])?)
+                    .map_err(|_| crate::util::overflow("Byte"))?;
                 let mut g = s.0.lock();
                 check(&g)?;
                 g.write_bytes(&[b])?;
@@ -506,7 +516,10 @@ impl Module for StreamModule {
                 ("GetBuffer", "byte[] GetBuffer()"),
                 ("Read", "int Read(byte[] buffer, int offset, int count)"),
                 ("ReadByte", "int ReadByte()"),
-                ("Seek", "long Seek(long offset, System.IO.SeekOrigin origin)"),
+                (
+                    "Seek",
+                    "long Seek(long offset, System.IO.SeekOrigin origin)",
+                ),
                 ("SetLength", "void SetLength(long value)"),
                 ("ToArray", "byte[] ToArray()"),
                 ("Write", "void Write(byte[] buffer, int offset, int count)"),
@@ -606,7 +619,12 @@ pub(crate) fn stream_reader(cx: &mut dyn CallContext, args: &[Value]) -> ValueRe
         }
     };
     let (found, skip) = strip_bom(&bytes, enc, detect);
-    reader_value("System.IO.StreamReader", &found.decode(&bytes[skip..]), found, stream)
+    reader_value(
+        "System.IO.StreamReader",
+        &found.decode(&bytes[skip..]),
+        found,
+        stream,
+    )
 }
 
 fn next_line(units: &[u16], pos: &mut usize) -> Option<String> {
@@ -641,7 +659,12 @@ impl Module for ReaderModule {
                     if text.is_null() {
                         return Err(arg_null("s"));
                     }
-                    reader_value("System.IO.StringReader", &text_arg(cx, text), EncData::UTF8, None)
+                    reader_value(
+                        "System.IO.StringReader",
+                        &text_arg(cx, text),
+                        EncData::UTF8,
+                        None,
+                    )
                 }
                 _ => Err(crate::util::no_ctor("System.IO.StringReader")),
             };
@@ -711,7 +734,9 @@ impl Module for ReaderModule {
             }
             ("peek", 0) => {
                 let g = r.units.lock();
-                Ok(Some(Value::Int32(g.0.get(g.1).map_or(-1, |u| i32::from(*u)))))
+                Ok(Some(Value::Int32(
+                    g.0.get(g.1).map_or(-1, |u| i32::from(*u)),
+                )))
             }
             ("read", 3) => {
                 let (buffer, offset, count) = read_buffer_args(cx, args)?;
@@ -749,12 +774,18 @@ impl Module for ReaderModule {
         defs(
             &[
                 ("BaseStream", "System.IO.Stream BaseStream {get;}"),
-                ("CurrentEncoding", "System.Text.Encoding CurrentEncoding {get;}"),
+                (
+                    "CurrentEncoding",
+                    "System.Text.Encoding CurrentEncoding {get;}",
+                ),
                 ("EndOfStream", "bool EndOfStream {get;}"),
                 ("Close", "void Close()"),
                 ("Dispose", "void Dispose()"),
                 ("Peek", "int Peek()"),
-                ("Read", "int Read(), int Read(char[] buffer, int index, int count)"),
+                (
+                    "Read",
+                    "int Read(), int Read(char[] buffer, int index, int count)",
+                ),
                 ("ReadLine", "string ReadLine()"),
                 ("ReadToEnd", "string ReadToEnd()"),
             ],
@@ -912,7 +943,11 @@ pub(crate) struct WriterModule;
 impl Module for WriterModule {
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         if ty.entry.name == "System.IO.StringWriter" {
-            return writer_value("System.IO.StringWriter", Sink::Text(String::new()), EncData::UTF8);
+            return writer_value(
+                "System.IO.StringWriter",
+                Sink::Text(String::new()),
+                EncData::UTF8,
+            );
         }
         let Some(target) = args.first() else {
             return Err(no_overload("StreamWriter", 0));
@@ -1062,7 +1097,10 @@ impl Module for WriterModule {
                 ("Close", "void Close()"),
                 ("Dispose", "void Dispose()"),
                 ("Flush", "void Flush()"),
-                ("GetStringBuilder", "System.Text.StringBuilder GetStringBuilder()"),
+                (
+                    "GetStringBuilder",
+                    "System.Text.StringBuilder GetStringBuilder()",
+                ),
                 (
                     "Write",
                     "void Write(string value), void Write(char value), void Write(System.Object value), void Write(string format, System.Object arg0)",
@@ -1089,7 +1127,9 @@ fn binary_stream(cx: &mut dyn CallContext, args: &[Value]) -> Result<BinaryData,
         return Err(no_overload("BinaryReader", 0));
     };
     if stream_of(first).is_none() {
-        return Err(RuntimeError::argument("Stream was not readable. (Parameter 'input')"));
+        return Err(RuntimeError::argument(
+            "Stream was not readable. (Parameter 'input')",
+        ));
     }
     let enc = match args.get(1) {
         Some(e @ Value::Instance(_)) | Some(e @ Value::String(_)) => encoding_arg(cx, e)?,
@@ -1130,7 +1170,9 @@ fn read_7bit(g: &mut StreamInner) -> Result<usize, RuntimeError> {
         }
         shift += 7;
         if shift > 35 {
-            return Err(format_error("Too many bytes in what should have been a 7-bit encoded Int32."));
+            return Err(format_error(
+                "Too many bytes in what should have been a 7-bit encoded Int32.",
+            ));
         }
     }
 }
@@ -1192,11 +1234,15 @@ impl Module for BinaryReaderModule {
             }
             ("readint64", 0) => {
                 let d = take_exact(&mut g, 8)?;
-                Value::Int64(i64::from_le_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]]))
+                Value::Int64(i64::from_le_bytes([
+                    d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+                ]))
             }
             ("readuint64", 0) => {
                 let d = take_exact(&mut g, 8)?;
-                Value::UInt64(u64::from_le_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]]))
+                Value::UInt64(u64::from_le_bytes([
+                    d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+                ]))
             }
             ("readsingle", 0) => {
                 let d = take_exact(&mut g, 4)?;
@@ -1204,7 +1250,9 @@ impl Module for BinaryReaderModule {
             }
             ("readdouble", 0) => {
                 let d = take_exact(&mut g, 8)?;
-                Value::Double(f64::from_le_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]]))
+                Value::Double(f64::from_le_bytes([
+                    d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+                ]))
             }
             ("readchar", 0) => {
                 let d = take_exact(&mut g, 2)?;

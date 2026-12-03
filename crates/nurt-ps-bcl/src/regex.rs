@@ -131,7 +131,12 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
                     let close = match chars.get(i) {
                         Some('<') => '>',
                         Some('\'') => '\'',
-                        _ => return Err(parse_error(pattern, "Malformed \\k<...> named back reference.")),
+                        _ => {
+                            return Err(parse_error(
+                                pattern,
+                                "Malformed \\k<...> named back reference.",
+                            ));
+                        }
                     };
                     let mut j = i + 1;
                     let mut name = String::new();
@@ -168,7 +173,10 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
                         out.push('\\');
                         out.push(other);
                     } else {
-                        return Err(parse_error(pattern, &format!("Unrecognized escape sequence \\{other}.")));
+                        return Err(parse_error(
+                            pattern,
+                            &format!("Unrecognized escape sequence \\{other}."),
+                        ));
                     }
                 }
                 other => {
@@ -322,8 +330,8 @@ fn compile(pattern: &str, options: i128) -> Result<Arc<RegexData>, RuntimeError>
         return Ok(found.clone());
     }
     let translated = translate(pattern, options)?;
-    let regex = fancy_regex::Regex::new(&translated)
-        .map_err(|e| parse_error(pattern, &e.to_string()))?;
+    let regex =
+        fancy_regex::Regex::new(&translated).map_err(|e| parse_error(pattern, &e.to_string()))?;
     let fancy_names: Vec<Option<String>> = regex
         .capture_names()
         .map(|n| n.map(str::to_owned))
@@ -384,7 +392,11 @@ fn byte_of_utf16(text: &str, index: usize) -> Option<usize> {
         }
         count += ch.len_utf16();
     }
-    if count >= index { Some(text.len()) } else { None }
+    if count >= index {
+        Some(text.len())
+    } else {
+        None
+    }
 }
 
 fn timeout() -> RuntimeError {
@@ -427,7 +439,10 @@ fn find_from(
             }),
         }
     }
-    let whole = caps.get(0).map(|m| (m.start(), m.end())).unwrap_or((start, start));
+    let whole = caps
+        .get(0)
+        .map(|m| (m.start(), m.end()))
+        .unwrap_or((start, start));
     let next_byte = if whole.0 == whole.1 {
         match input[whole.1..].chars().next() {
             Some(ch) => whole.1 + ch.len_utf8(),
@@ -453,7 +468,11 @@ fn match_value(data: MatchData) -> ValueResult {
 }
 
 fn failed_match(regex: &Arc<RegexData>, input: &Arc<str>) -> ValueResult {
-    let groups = regex.names.iter().map(|name| empty_group(name)).collect::<Vec<_>>();
+    let groups = regex
+        .names
+        .iter()
+        .map(|name| empty_group(name))
+        .collect::<Vec<_>>();
     match_value(MatchData {
         regex: regex.clone(),
         input: input.clone(),
@@ -524,7 +543,8 @@ fn expand(replacement: &str, m: &MatchData) -> String {
                 i += 2;
             }
             '\'' => {
-                let end = byte_of_utf16(&m.input, whole.index + whole.length).unwrap_or(m.input.len());
+                let end =
+                    byte_of_utf16(&m.input, whole.index + whole.length).unwrap_or(m.input.len());
                 out.push_str(&m.input[end..]);
                 i += 2;
             }
@@ -637,7 +657,8 @@ fn replace_in(
                     groups: m.groups.clone(),
                     next_byte: m.next_byte,
                 })?;
-                let results = cx.invoke_script_block(block, None, Some(value.clone()), vec![value])?;
+                let results =
+                    cx.invoke_script_block(block, None, Some(value.clone()), vec![value])?;
                 let text = match results.len() {
                     0 => String::new(),
                     1 => cx.to_text(&results[0]),
@@ -774,7 +795,11 @@ fn regex_value(data: Arc<RegexData>) -> ValueResult {
     make("System.Text.RegularExpressions.Regex", data)
 }
 
-fn start_byte(cx: &mut dyn CallContext, input: &Arc<str>, value: &Value) -> Result<usize, RuntimeError> {
+fn start_byte(
+    cx: &mut dyn CallContext,
+    input: &Arc<str>,
+    value: &Value,
+) -> Result<usize, RuntimeError> {
     let at = to_usize(cx, value, "startat")?;
     byte_of_utf16(input, at).ok_or_else(|| arg_range("startat"))
 }
@@ -797,7 +822,12 @@ impl Module for RegexModule {
         }
     }
 
-    fn convert_from(&self, _ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
+    fn convert_from(
+        &self,
+        _ty: &BclType,
+        value: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         match value {
             Value::String(text) => Ok(Some(regex_value(compile(text, 0)?)?)),
             _ => Ok(None),
@@ -822,7 +852,9 @@ impl Module for RegexModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("escape", 1) => Ok(Some(Value::string(escape_pattern(&text_arg(cx, &args[0]))))),
-            ("unescape", 1) => Ok(Some(Value::string(unescape_pattern(&text_arg(cx, &args[0]))))),
+            ("unescape", 1) => Ok(Some(Value::string(unescape_pattern(&text_arg(
+                cx, &args[0],
+            ))))),
             ("ismatch", 2..=4) => {
                 let input = input_arg(cx, &args[0])?;
                 let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[2..]))?;
@@ -845,7 +877,9 @@ impl Module for RegexModule {
                 let input = input_arg(cx, &args[0])?;
                 let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[3..]))?;
                 let replacer = replacer_of(cx, &args[2]);
-                Ok(Some(Value::string(replace_in(cx, &regex, &input, &replacer, -1, 0)?)))
+                Ok(Some(Value::string(replace_in(
+                    cx, &regex, &input, &replacer, -1, 0,
+                )?)))
             }
             ("split", 2..=4) => {
                 let input = input_arg(cx, &args[0])?;
@@ -862,9 +896,13 @@ impl Module for RegexModule {
             return Ok(None);
         };
         Ok(Some(match name {
-            "options" => crate::util::enum_value("System.Text.RegularExpressions.RegexOptions", r.options),
+            "options" => {
+                crate::util::enum_value("System.Text.RegularExpressions.RegexOptions", r.options)
+            }
             "righttoleft" => Value::Bool(false),
-            "matchtimeout" => Value::TimeSpan(nurt_ps_runtime::value::PsTimeSpan::from_ticks(-10_000)),
+            "matchtimeout" => {
+                Value::TimeSpan(nurt_ps_runtime::value::PsTimeSpan::from_ticks(-10_000))
+            }
             _ => {
                 let _ = cx;
                 return Ok(None);
@@ -885,12 +923,20 @@ impl Module for RegexModule {
         match (name, args.len()) {
             ("ismatch", 1 | 2) => {
                 let input = input_arg(cx, &args[0])?;
-                let start = if args.len() == 2 { start_byte(cx, &input, &args[1])? } else { 0 };
+                let start = if args.len() == 2 {
+                    start_byte(cx, &input, &args[1])?
+                } else {
+                    0
+                };
                 Ok(Some(Value::Bool(find_from(r, &input, start)?.is_some())))
             }
             ("match", 1..=3) => {
                 let input = input_arg(cx, &args[0])?;
-                let start = if args.len() >= 2 { start_byte(cx, &input, &args[1])? } else { 0 };
+                let start = if args.len() >= 2 {
+                    start_byte(cx, &input, &args[1])?
+                } else {
+                    0
+                };
                 let found = if args.len() == 3 {
                     let length = to_usize(cx, &args[2], "length")?;
                     let end = byte_of_utf16(&input, utf16_index(&input, start) + length)
@@ -907,19 +953,37 @@ impl Module for RegexModule {
             }
             ("matches", 1 | 2) => {
                 let input = input_arg(cx, &args[0])?;
-                let start = if args.len() == 2 { start_byte(cx, &input, &args[1])? } else { 0 };
+                let start = if args.len() == 2 {
+                    start_byte(cx, &input, &args[1])?
+                } else {
+                    0
+                };
                 Ok(Some(matches_value(r, &input, start)?))
             }
             ("replace", 2..=4) => {
                 let input = input_arg(cx, &args[0])?;
                 let replacer = replacer_of(cx, &args[1]);
-                let count = if args.len() >= 3 { to_i64(cx, &args[2])? } else { -1 };
-                let start = if args.len() == 4 { start_byte(cx, &input, &args[3])? } else { 0 };
-                Ok(Some(Value::string(replace_in(cx, r, &input, &replacer, count, start)?)))
+                let count = if args.len() >= 3 {
+                    to_i64(cx, &args[2])?
+                } else {
+                    -1
+                };
+                let start = if args.len() == 4 {
+                    start_byte(cx, &input, &args[3])?
+                } else {
+                    0
+                };
+                Ok(Some(Value::string(replace_in(
+                    cx, r, &input, &replacer, count, start,
+                )?)))
             }
             ("split", 1..=3) => {
                 let input = input_arg(cx, &args[0])?;
-                let count = if args.len() >= 2 { to_i64(cx, &args[1])? } else { -1 };
+                let count = if args.len() >= 2 {
+                    to_i64(cx, &args[1])?
+                } else {
+                    -1
+                };
                 let pieces = split_in(r, &input, count)?;
                 Ok(Some(crate::util::string_array(cx, &pieces)))
             }
@@ -930,12 +994,17 @@ impl Module for RegexModule {
             }
             ("groupnamefromnumber", 1) => {
                 let n = to_usize(cx, &args[0], "i")?;
-                Ok(Some(Value::string(r.names.get(n).cloned().unwrap_or_default())))
+                Ok(Some(Value::string(
+                    r.names.get(n).cloned().unwrap_or_default(),
+                )))
             }
             ("groupnumberfromname", 1) => {
                 let wanted = text_arg(cx, &args[0]);
                 Ok(Some(Value::Int32(
-                    r.names.iter().position(|n| *n == wanted).map_or(-1, |p| p as i32),
+                    r.names
+                        .iter()
+                        .position(|n| *n == wanted)
+                        .map_or(-1, |p| p as i32),
                 )))
             }
             _ => Ok(None),
@@ -979,12 +1048,18 @@ impl Module for RegexModule {
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Options", "System.Text.RegularExpressions.RegexOptions Options {get;}"),
+                (
+                    "Options",
+                    "System.Text.RegularExpressions.RegexOptions Options {get;}",
+                ),
                 ("RightToLeft", "bool RightToLeft {get;}"),
                 ("GetGroupNames", "string[] GetGroupNames()"),
                 ("GetGroupNumbers", "int[] GetGroupNumbers()"),
                 ("GroupNameFromNumber", "string GroupNameFromNumber(int i)"),
-                ("GroupNumberFromName", "int GroupNumberFromName(string name)"),
+                (
+                    "GroupNumberFromName",
+                    "int GroupNumberFromName(string name)",
+                ),
                 (
                     "IsMatch",
                     "bool IsMatch(string input), bool IsMatch(string input, int startat)",
@@ -1012,17 +1087,17 @@ impl Module for RegexModule {
     }
 }
 
-fn matches_value(
-    regex: &Arc<RegexData>,
-    input: &Arc<str>,
-    start: usize,
-) -> ValueResult {
+fn matches_value(regex: &Arc<RegexData>, input: &Arc<str>, start: usize) -> ValueResult {
     let found = all_matches(regex, input, start)?;
     let mut items = Vec::with_capacity(found.len());
     for m in found {
         items.push(match_value(m)?);
     }
-    list_value("System.Text.RegularExpressions.MatchCollection", items, Vec::new())
+    list_value(
+        "System.Text.RegularExpressions.MatchCollection",
+        items,
+        Vec::new(),
+    )
 }
 
 fn match_of(obj: &BclObject) -> Option<&MatchData> {
@@ -1032,9 +1107,9 @@ fn match_of(obj: &BclObject) -> Option<&MatchData> {
 fn group_for<'a>(m: &'a MatchData, key: &Value) -> Option<&'a GroupInfo> {
     match key {
         Value::String(name) => m.groups.iter().find(|g| g.name == **name),
-        other => plain_i128(other).and_then(|n| usize::try_from(n).ok()).and_then(|n| {
-            m.groups.get(n)
-        }),
+        other => plain_i128(other)
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(|n| m.groups.get(n)),
     }
 }
 
@@ -1070,11 +1145,19 @@ impl Module for MatchModule {
                     items.push(group_value(g, GROUP)?);
                     names.push(g.name.clone());
                 }
-                list_value("System.Text.RegularExpressions.GroupCollection", items, names)?
+                list_value(
+                    "System.Text.RegularExpressions.GroupCollection",
+                    items,
+                    names,
+                )?
             }
             "captures" => list_value(
                 "System.Text.RegularExpressions.CaptureCollection",
-                if whole.success { vec![group_value(whole, CAPTURE)?] } else { Vec::new() },
+                if whole.success {
+                    vec![group_value(whole, CAPTURE)?]
+                } else {
+                    Vec::new()
+                },
                 Vec::new(),
             )?,
             _ => return Ok(None),
@@ -1111,20 +1194,31 @@ impl Module for MatchModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        match_of(obj).map(|m| m.groups[0].value.clone()).unwrap_or_default()
+        match_of(obj)
+            .map(|m| m.groups[0].value.clone())
+            .unwrap_or_default()
     }
 
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Captures", "System.Text.RegularExpressions.CaptureCollection Captures {get;}"),
-                ("Groups", "System.Text.RegularExpressions.GroupCollection Groups {get;}"),
+                (
+                    "Captures",
+                    "System.Text.RegularExpressions.CaptureCollection Captures {get;}",
+                ),
+                (
+                    "Groups",
+                    "System.Text.RegularExpressions.GroupCollection Groups {get;}",
+                ),
                 ("Index", "int Index {get;}"),
                 ("Length", "int Length {get;}"),
                 ("Name", "string Name {get;}"),
                 ("Success", "bool Success {get;}"),
                 ("Value", "string Value {get;}"),
-                ("NextMatch", "System.Text.RegularExpressions.Match NextMatch()"),
+                (
+                    "NextMatch",
+                    "System.Text.RegularExpressions.Match NextMatch()",
+                ),
                 ("Result", "string Result(string replacement)"),
                 ("ToString", "string ToString()"),
             ],
@@ -1150,7 +1244,11 @@ impl Module for GroupModule {
             "name" => Value::string(info.name.as_str()),
             "captures" => list_value(
                 "System.Text.RegularExpressions.CaptureCollection",
-                if info.success { vec![group_value(info, CAPTURE)?] } else { Vec::new() },
+                if info.success {
+                    vec![group_value(info, CAPTURE)?]
+                } else {
+                    Vec::new()
+                },
                 Vec::new(),
             )?,
             _ => return Ok(None),
@@ -1158,13 +1256,18 @@ impl Module for GroupModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        obj.data::<GroupData>().map(|g| g.0.value.clone()).unwrap_or_default()
+        obj.data::<GroupData>()
+            .map(|g| g.0.value.clone())
+            .unwrap_or_default()
     }
 
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Captures", "System.Text.RegularExpressions.CaptureCollection Captures {get;}"),
+                (
+                    "Captures",
+                    "System.Text.RegularExpressions.CaptureCollection Captures {get;}",
+                ),
                 ("Index", "int Index {get;}"),
                 ("Length", "int Length {get;}"),
                 ("Name", "string Name {get;}"),
@@ -1189,14 +1292,18 @@ impl Module for CollectionModule {
             "count" => Ok(Some(Value::Int32(l.items.len() as i32))),
             "issynchronized" => Ok(Some(Value::Bool(false))),
             "isreadonly" => Ok(Some(Value::Bool(true))),
-            "keys" => Ok(Some(Value::array(l.names.iter().map(|n| Value::string(n.as_str())).collect()))),
+            "keys" => Ok(Some(Value::array(
+                l.names.iter().map(|n| Value::string(n.as_str())).collect(),
+            ))),
             "values" => Ok(Some(Value::array(l.items.clone()))),
             _ => {
                 if l.names.is_empty() {
                     return Ok(None);
                 }
                 match l.names.iter().position(|n| n.eq_ignore_ascii_case(name)) {
-                    Some(p) if !name.chars().all(|c| c.is_ascii_digit()) => Ok(Some(l.items[p].clone())),
+                    Some(p) if !name.chars().all(|c| c.is_ascii_digit()) => {
+                        Ok(Some(l.items[p].clone()))
+                    }
                     _ => Ok(None),
                 }
             }
@@ -1264,7 +1371,9 @@ impl Module for CollectionModule {
                 };
                 match usize::try_from(n).ok().and_then(|i| l.items.get(i)) {
                     Some(v) => Ok(Some(v.clone())),
-                    None if !l.names.is_empty() => Ok(Some(group_value(&empty_group(&n.to_string()), GROUP)?)),
+                    None if !l.names.is_empty() => {
+                        Ok(Some(group_value(&empty_group(&n.to_string()), GROUP)?))
+                    }
                     None => Err(arg_range("i")),
                 }
             }
@@ -1276,7 +1385,10 @@ impl Module for CollectionModule {
             &[
                 ("Count", "int Count {get;}"),
                 ("Item", "System.Object Item(int i) {get;}"),
-                ("GetEnumerator", "System.Collections.IEnumerator GetEnumerator()"),
+                (
+                    "GetEnumerator",
+                    "System.Collections.IEnumerator GetEnumerator()",
+                ),
                 ("CopyTo", "void CopyTo(array array, int arrayIndex)"),
             ],
             false,

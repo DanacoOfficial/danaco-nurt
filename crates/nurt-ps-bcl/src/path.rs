@@ -49,7 +49,11 @@ impl Rules {
         let chars: Vec<char> = path.chars().collect();
         if self.windows {
             if chars.len() >= 2 && chars[1] == ':' && chars[0].is_ascii_alphabetic() {
-                return if chars.len() >= 3 && self.is_sep(chars[2]) { 3 } else { 2 };
+                return if chars.len() >= 3 && self.is_sep(chars[2]) {
+                    3
+                } else {
+                    2
+                };
             }
             if chars.len() >= 2 && self.is_sep(chars[0]) && self.is_sep(chars[1]) {
                 let mut seen = 0;
@@ -140,7 +144,10 @@ pub(crate) fn combine2(rules: Rules, left: &str, right: &str) -> String {
     if left.is_empty() || rules.is_rooted(right) {
         return right.to_owned();
     }
-    let ends_sep = left.chars().last().is_some_and(|c| rules.is_sep(c) || (rules.windows && c == ':'));
+    let ends_sep = left
+        .chars()
+        .last()
+        .is_some_and(|c| rules.is_sep(c) || (rules.windows && c == ':'));
     if ends_sep {
         format!("{left}{right}")
     } else {
@@ -171,7 +178,10 @@ pub(crate) fn normalize(rules: Rules, path: &str) -> String {
     let sep = rules.sep().to_string();
     let joined = parts.join(&sep);
     let trailing = rest.chars().last().is_some_and(|c| rules.is_sep(c)) && !joined.is_empty();
-    format!("{root}{joined}{}", if trailing { sep } else { String::new() })
+    format!(
+        "{root}{joined}{}",
+        if trailing { sep } else { String::new() }
+    )
 }
 
 /// `Path.GetFullPath` against `base`.
@@ -193,7 +203,13 @@ fn relative(rules: Rules, from: &str, to: &str) -> String {
             .collect()
     };
     let (a, b) = (split(from), split(to));
-    let eq = |x: &String, y: &String| if rules.windows { x.eq_ignore_ascii_case(y) } else { x == y };
+    let eq = |x: &String, y: &String| {
+        if rules.windows {
+            x.eq_ignore_ascii_case(y)
+        } else {
+            x == y
+        }
+    };
     let mut common = 0;
     while common < a.len() && common < b.len() && eq(&a[common], &b[common]) {
         common += 1;
@@ -233,7 +249,10 @@ fn random_name() -> String {
     let mut bytes = [0u8; 11];
     random_fill(&mut bytes);
     let alphabet = b"abcdefghijklmnopqrstuvwxyz012345";
-    let mut text: String = bytes.iter().map(|b| char::from(alphabet[usize::from(b & 31)])).collect();
+    let mut text: String = bytes
+        .iter()
+        .map(|b| char::from(alphabet[usize::from(b & 31)]))
+        .collect();
     text.insert(8, '.');
     text
 }
@@ -242,7 +261,9 @@ fn random_name() -> String {
 pub(crate) fn temp_path(cx: &dyn CallContext) -> String {
     let rules = Rules::of(cx);
     let base = if rules.windows {
-        cx.env_var("TEMP").or_else(|| cx.env_var("TMP")).unwrap_or_else(|| "C:\\Windows\\Temp".to_owned())
+        cx.env_var("TEMP")
+            .or_else(|| cx.env_var("TMP"))
+            .unwrap_or_else(|| "C:\\Windows\\Temp".to_owned())
     } else {
         cx.env_var("TMPDIR").unwrap_or_else(|| "/tmp".to_owned())
     };
@@ -274,7 +295,9 @@ impl Module for PathModule {
             "directoryseparatorchar" => Value::Char(u16::from(rules.sep() as u8)),
             "altdirectoryseparatorchar" => Value::Char(u16::from(b'/')),
             "pathseparator" => Value::Char(u16::from(if rules.windows { b';' } else { b':' })),
-            "volumeseparatorchar" => Value::Char(u16::from(if rules.windows { b':' } else { b'/' })),
+            "volumeseparatorchar" => {
+                Value::Char(u16::from(if rules.windows { b':' } else { b'/' }))
+            }
             _ => return Ok(None),
         }))
     }
@@ -354,7 +377,9 @@ impl Module for PathModule {
             "getfullpath" => {
                 let path = one(cx)?;
                 if path.is_empty() {
-                    return Err(RuntimeError::argument("The path is empty. (Parameter 'path')"));
+                    return Err(RuntimeError::argument(
+                        "The path is empty. (Parameter 'path')",
+                    ));
                 }
                 let base = match args.get(1) {
                     Some(b) => path_arg(cx, b, "basePath")?,
@@ -369,10 +394,18 @@ impl Module for PathModule {
                 let path = one(cx)?;
                 let len = rules.root_len(&path);
                 if len == 0 {
-                    return Ok(Some(if path.is_empty() { Value::Null } else { Value::string("") }));
+                    return Ok(Some(if path.is_empty() {
+                        Value::Null
+                    } else {
+                        Value::string("")
+                    }));
                 }
                 let root: String = path.chars().take(len).collect();
-                Ok(Some(Value::string(if rules.windows { root.replace('/', "\\") } else { root })))
+                Ok(Some(Value::string(if rules.windows {
+                    root.replace('/', "\\")
+                } else {
+                    root
+                })))
             }
             "ispathrooted" => Ok(Some(Value::Bool(rules.is_rooted(&one(cx)?)))),
             "ispathfullyqualified" => Ok(Some(Value::Bool(rules.is_fully_qualified(&one(cx)?)))),
@@ -397,7 +430,11 @@ impl Module for PathModule {
                     return Ok(Some(Value::Null));
                 }
                 let path = path_arg(cx, &args[0], "path")?;
-                let ext = if args[1].is_null() { None } else { Some(text_arg(cx, &args[1])) };
+                let ext = if args[1].is_null() {
+                    None
+                } else {
+                    Some(text_arg(cx, &args[1]))
+                };
                 let file = file_name(rules, &path);
                 let cut = match file.rfind('.') {
                     Some(i) => path.len() - (file.len() - i),
@@ -427,14 +464,22 @@ impl Module for PathModule {
                 let mut tries = 0;
                 loop {
                     let candidate = format!("{dir}tmp{}.tmp", random_name().replace('.', ""));
-                    match std::fs::OpenOptions::new().write(true).create_new(true).open(&candidate) {
+                    match std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&candidate)
+                    {
                         Ok(_) => return Ok(Some(Value::string(candidate))),
-                        Err(e) if tries < 8 && e.kind() == std::io::ErrorKind::AlreadyExists => tries += 1,
+                        Err(e) if tries < 8 && e.kind() == std::io::ErrorKind::AlreadyExists => {
+                            tries += 1
+                        }
                         Err(e) => return Err(crate::util::io_error(&e, &candidate, false)),
                     }
                 }
             }
-            "getinvalidfilenamechars" => Ok(Some(char_array(cx, &invalid_chars(rules.windows, true)))),
+            "getinvalidfilenamechars" => {
+                Ok(Some(char_array(cx, &invalid_chars(rules.windows, true))))
+            }
             "getinvalidpathchars" => Ok(Some(char_array(cx, &invalid_chars(rules.windows, false)))),
             _ => Ok(None),
         }
@@ -443,8 +488,14 @@ impl Module for PathModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("AltDirectorySeparatorChar", "char AltDirectorySeparatorChar {get;}"),
-                ("DirectorySeparatorChar", "char DirectorySeparatorChar {get;}"),
+                (
+                    "AltDirectorySeparatorChar",
+                    "char AltDirectorySeparatorChar {get;}",
+                ),
+                (
+                    "DirectorySeparatorChar",
+                    "char DirectorySeparatorChar {get;}",
+                ),
                 ("PathSeparator", "char PathSeparator {get;}"),
                 ("VolumeSeparatorChar", "char VolumeSeparatorChar {get;}"),
                 (
@@ -455,7 +506,10 @@ impl Module for PathModule {
                     "Combine",
                     "string Combine(string path1, string path2), string Combine(string path1, string path2, string path3), string Combine(string[] paths)",
                 ),
-                ("EndsInDirectorySeparator", "bool EndsInDirectorySeparator(string path)"),
+                (
+                    "EndsInDirectorySeparator",
+                    "bool EndsInDirectorySeparator(string path)",
+                ),
                 ("GetDirectoryName", "string GetDirectoryName(string path)"),
                 ("GetExtension", "string GetExtension(string path)"),
                 ("GetFileName", "string GetFileName(string path)"),
@@ -467,7 +521,10 @@ impl Module for PathModule {
                     "GetFullPath",
                     "string GetFullPath(string path), string GetFullPath(string path, string basePath)",
                 ),
-                ("GetInvalidFileNameChars", "char[] GetInvalidFileNameChars()"),
+                (
+                    "GetInvalidFileNameChars",
+                    "char[] GetInvalidFileNameChars()",
+                ),
                 ("GetInvalidPathChars", "char[] GetInvalidPathChars()"),
                 ("GetPathRoot", "string GetPathRoot(string path)"),
                 ("GetRandomFileName", "string GetRandomFileName()"),
@@ -478,7 +535,10 @@ impl Module for PathModule {
                 ("GetTempFileName", "string GetTempFileName()"),
                 ("GetTempPath", "string GetTempPath()"),
                 ("HasExtension", "bool HasExtension(string path)"),
-                ("IsPathFullyQualified", "bool IsPathFullyQualified(string path)"),
+                (
+                    "IsPathFullyQualified",
+                    "bool IsPathFullyQualified(string path)",
+                ),
                 ("IsPathRooted", "bool IsPathRooted(string path)"),
                 (
                     "Join",

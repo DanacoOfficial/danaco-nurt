@@ -23,7 +23,9 @@ use nurt_ps_runtime::types::MemberInfo;
 use nurt_ps_runtime::value::{Value, fold_case};
 use parking_lot::RwLock;
 
-use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, as_obj, defs, make, state_of};
+use crate::base::{
+    BclObject, BclType, MemberResult, Module, ValueResult, as_obj, defs, make, state_of,
+};
 use crate::util::{string_array, text_arg};
 
 /// Data of one culture.
@@ -196,7 +198,18 @@ static PL_PL: Culture = Culture {
         "grudzie\u{144}",
     ],
     months_abbr: [
-        "sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "pa\u{17a}", "lis", "gru",
+        "sty",
+        "lut",
+        "mar",
+        "kwi",
+        "maj",
+        "cze",
+        "lip",
+        "sie",
+        "wrz",
+        "pa\u{17a}",
+        "lis",
+        "gru",
     ],
     months_gen: [
         "stycznia",
@@ -324,8 +337,18 @@ static FR_FR: Culture = Culture {
         "d\u{e9}cembre",
     ],
     months_abbr: [
-        "janv.", "f\u{e9}vr.", "mars", "avr.", "mai", "juin", "juil.", "ao\u{fb}t", "sept.",
-        "oct.", "nov.", "d\u{e9}c.",
+        "janv.",
+        "f\u{e9}vr.",
+        "mars",
+        "avr.",
+        "mai",
+        "juin",
+        "juil.",
+        "ao\u{fb}t",
+        "sept.",
+        "oct.",
+        "nov.",
+        "d\u{e9}c.",
     ],
     months_gen: [
         "janvier",
@@ -587,8 +610,14 @@ impl Module for CultureModule {
             &[
                 ("InvariantCulture", "cultureinfo InvariantCulture {get;}"),
                 ("CurrentCulture", "cultureinfo CurrentCulture {get;set;}"),
-                ("CurrentUICulture", "cultureinfo CurrentUICulture {get;set;}"),
-                ("InstalledUICulture", "cultureinfo InstalledUICulture {get;}"),
+                (
+                    "CurrentUICulture",
+                    "cultureinfo CurrentUICulture {get;set;}",
+                ),
+                (
+                    "InstalledUICulture",
+                    "cultureinfo InstalledUICulture {get;}",
+                ),
                 ("GetCultureInfo", "cultureinfo GetCultureInfo(string name)"),
                 (
                     "CreateSpecificCulture",
@@ -702,8 +731,14 @@ impl Module for TextInfoModule {
                 ("CultureName", "string CultureName {get;}"),
                 ("ListSeparator", "string ListSeparator {get;set;}"),
                 ("IsRightToLeft", "bool IsRightToLeft {get;}"),
-                ("ToLower", "string ToLower(string str), char ToLower(char c)"),
-                ("ToUpper", "string ToUpper(string str), char ToUpper(char c)"),
+                (
+                    "ToLower",
+                    "string ToLower(string str), char ToLower(char c)",
+                ),
+                (
+                    "ToUpper",
+                    "string ToUpper(string str), char ToUpper(char c)",
+                ),
                 ("ToTitleCase", "string ToTitleCase(string str)"),
             ],
             false,
@@ -780,18 +815,33 @@ impl Module for NumberFormatModule {
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("NumberDecimalSeparator", "string NumberDecimalSeparator {get;}"),
+                (
+                    "NumberDecimalSeparator",
+                    "string NumberDecimalSeparator {get;}",
+                ),
                 ("NumberGroupSeparator", "string NumberGroupSeparator {get;}"),
-                ("CurrencyDecimalSeparator", "string CurrencyDecimalSeparator {get;}"),
-                ("CurrencyGroupSeparator", "string CurrencyGroupSeparator {get;}"),
+                (
+                    "CurrencyDecimalSeparator",
+                    "string CurrencyDecimalSeparator {get;}",
+                ),
+                (
+                    "CurrencyGroupSeparator",
+                    "string CurrencyGroupSeparator {get;}",
+                ),
                 ("CurrencySymbol", "string CurrencySymbol {get;}"),
                 ("PercentSymbol", "string PercentSymbol {get;}"),
                 ("NegativeSign", "string NegativeSign {get;}"),
                 ("PositiveSign", "string PositiveSign {get;}"),
                 ("NumberDecimalDigits", "int NumberDecimalDigits {get;}"),
                 ("NaNSymbol", "string NaNSymbol {get;}"),
-                ("PositiveInfinitySymbol", "string PositiveInfinitySymbol {get;}"),
-                ("NegativeInfinitySymbol", "string NegativeInfinitySymbol {get;}"),
+                (
+                    "PositiveInfinitySymbol",
+                    "string PositiveInfinitySymbol {get;}",
+                ),
+                (
+                    "NegativeInfinitySymbol",
+                    "string NegativeInfinitySymbol {get;}",
+                ),
             ],
             false,
         )
@@ -845,7 +895,10 @@ impl Module for DateFormatModule {
         defs(
             &[
                 ("MonthNames", "string[] MonthNames {get;}"),
-                ("AbbreviatedMonthNames", "string[] AbbreviatedMonthNames {get;}"),
+                (
+                    "AbbreviatedMonthNames",
+                    "string[] AbbreviatedMonthNames {get;}",
+                ),
                 ("DayNames", "string[] DayNames {get;}"),
                 ("AbbreviatedDayNames", "string[] AbbreviatedDayNames {get;}"),
                 ("ShortDatePattern", "string ShortDatePattern {get;}"),
@@ -883,7 +936,10 @@ impl Module for DateFormatModule {
             "pmdesignator" => Some(Value::string(c.pm)),
             "dateseparator" => Some(Value::string(c.date_sep)),
             "timeseparator" => Some(Value::string(c.time_sep)),
-            "firstdayofweek" => Some(crate::util::enum_value("System.DayOfWeek", i128::from(c.first_day))),
+            "firstdayofweek" => Some(crate::util::enum_value(
+                "System.DayOfWeek",
+                i128::from(c.first_day),
+            )),
             _ => None,
         })
     }

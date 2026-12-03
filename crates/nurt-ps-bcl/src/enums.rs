@@ -255,8 +255,12 @@ pub(crate) const HTTP_STATUS: Table = &[
     ("ServiceUnavailable", 503),
     ("GatewayTimeout", 504),
 ];
-pub(crate) const WINDOW_STYLE: Table =
-    &[("Normal", 0), ("Hidden", 1), ("Minimized", 2), ("Maximized", 3)];
+pub(crate) const WINDOW_STYLE: Table = &[
+    ("Normal", 0),
+    ("Hidden", 1),
+    ("Minimized", 2),
+    ("Maximized", 3),
+];
 pub(crate) const GC_MODE: Table = &[("Default", 0), ("Forced", 1), ("Optimized", 2)];
 pub(crate) const NORMALIZATION_FORM: Table =
     &[("FormC", 1), ("FormD", 2), ("FormKC", 5), ("FormKD", 6)];
@@ -267,8 +271,12 @@ pub(crate) const IP_STATUS: Table = &[
     ("DestinationHostUnreachable", 11003),
     ("TimedOut", 11010),
 ];
-pub(crate) const WILDCARD_OPTIONS: Table =
-    &[("None", 0), ("Compiled", 1), ("IgnoreCase", 4), ("CultureInvariant", 8)];
+pub(crate) const WILDCARD_OPTIONS: Table = &[
+    ("None", 0),
+    ("Compiled", 1),
+    ("IgnoreCase", 4),
+    ("CultureInvariant", 8),
+];
 pub(crate) const DRIVE_TYPE: Table = &[
     ("Unknown", 0),
     ("NoRootDirectory", 1),
@@ -370,7 +378,11 @@ impl Module for EnumModule {
                 let flag = enum_arg(&args[0], self.values).unwrap_or(0);
                 Ok(Some(Value::Bool((*value & flag) == flag)))
             }
-            ("tostring", 0) => Ok(Some(Value::string(enum_text(self.values, self.flags, *value)))),
+            ("tostring", 0) => Ok(Some(Value::string(enum_text(
+                self.values,
+                self.flags,
+                *value,
+            )))),
             ("tostring", 1) => {
                 let fmt = text_arg(cx, &args[0]);
                 let text = match fmt.to_ascii_lowercase().as_str() {
@@ -408,12 +420,18 @@ impl Module for EnumModule {
         let mut members: Vec<MemberInfo> = self
             .values
             .iter()
-            .map(|(n, _)| MemberInfo::property(n, &format!("static enum {n} {{get;}}")).into_static())
+            .map(|(n, _)| {
+                MemberInfo::property(n, &format!("static enum {n} {{get;}}")).into_static()
+            })
             .collect();
-        members.push(MemberInfo::method("Parse", "System.Object Parse(string value)").into_static());
+        members
+            .push(MemberInfo::method("Parse", "System.Object Parse(string value)").into_static());
         members.push(
-            MemberInfo::method("TryParse", "bool TryParse(string value, [ref] System.Object result)")
-                .into_static(),
+            MemberInfo::method(
+                "TryParse",
+                "bool TryParse(string value, [ref] System.Object result)",
+            )
+            .into_static(),
         );
         members
     }
@@ -422,7 +440,10 @@ impl Module for EnumModule {
         defs(
             &[
                 ("HasFlag", "bool HasFlag(System.Enum flag)"),
-                ("ToString", "string ToString(), string ToString(string format)"),
+                (
+                    "ToString",
+                    "string ToString(), string ToString(string format)",
+                ),
                 ("CompareTo", "int CompareTo(System.Object target)"),
                 ("Equals", "bool Equals(System.Object obj)"),
             ],
@@ -512,19 +533,15 @@ impl Module for EnumBaseModule {
             ("getname", 2) => {
                 let (values, _) = table(0)?;
                 let number = plain_i128(&args[1]).unwrap_or(-1);
-                Ok(Some(
-                    match values.iter().find(|(_, v)| *v == number) {
-                        Some((n, _)) => Value::string(n.as_str()),
-                        None => Value::Null,
-                    },
-                ))
+                Ok(Some(match values.iter().find(|(_, v)| *v == number) {
+                    Some((n, _)) => Value::string(n.as_str()),
+                    None => Value::Null,
+                }))
             }
             ("isdefined", 2) => {
                 let (values, _) = table(0)?;
                 let found = match &args[1] {
-                    Value::String(text) => values
-                        .iter()
-                        .any(|(n, _)| n.as_str() == &**text),
+                    Value::String(text) => values.iter().any(|(n, _)| n.as_str() == &**text),
                     other => match plain_i128(other) {
                         Some(number) => values.iter().any(|(_, v)| *v == number),
                         None => false,
@@ -571,8 +588,14 @@ impl Module for EnumBaseModule {
             &[
                 ("GetNames", "string[] GetNames(type enumType)"),
                 ("GetValues", "array GetValues(type enumType)"),
-                ("GetName", "string GetName(type enumType, System.Object value)"),
-                ("IsDefined", "bool IsDefined(type enumType, System.Object value)"),
+                (
+                    "GetName",
+                    "string GetName(type enumType, System.Object value)",
+                ),
+                (
+                    "IsDefined",
+                    "bool IsDefined(type enumType, System.Object value)",
+                ),
                 (
                     "Parse",
                     "System.Object Parse(type enumType, string value), System.Object Parse(type enumType, string value, bool ignoreCase)",
@@ -581,7 +604,10 @@ impl Module for EnumBaseModule {
                     "TryParse",
                     "bool TryParse(type enumType, string value, [ref] System.Object result)",
                 ),
-                ("ToObject", "System.Object ToObject(type enumType, System.Object value)"),
+                (
+                    "ToObject",
+                    "System.Object ToObject(type enumType, System.Object value)",
+                ),
                 ("GetUnderlyingType", "type GetUnderlyingType(type enumType)"),
             ],
             true,

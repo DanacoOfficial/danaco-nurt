@@ -132,7 +132,8 @@ pub(crate) fn is_null(value: &Value) -> bool {
 
 fn f64_to_i64(number: f64) -> Result<i64, RuntimeError> {
     let rounded = number.round_ties_even();
-    if rounded.is_finite() && (-9.223_372_036_854_775_8e18..9.223_372_036_854_775_8e18).contains(&rounded)
+    if rounded.is_finite()
+        && (-9.223_372_036_854_775_8e18..9.223_372_036_854_775_8e18).contains(&rounded)
     {
         Ok(rounded as i64)
     } else {
@@ -253,7 +254,11 @@ pub(crate) fn to_char(cx: &mut dyn CallContext, value: &Value) -> Result<u16, Ru
             if units.len() == 1 {
                 Ok(units[0])
             } else {
-                Err(RuntimeError::invalid_cast(s, "System.String", "System.Char"))
+                Err(RuntimeError::invalid_cast(
+                    s,
+                    "System.String",
+                    "System.Char",
+                ))
             }
         }
         other => {

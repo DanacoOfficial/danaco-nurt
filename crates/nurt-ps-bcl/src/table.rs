@@ -14,10 +14,10 @@
 use nurt_ps_runtime::types::TypeKind;
 
 use crate::array::ArrayModule;
+use crate::base::{Entry, Module};
 use crate::collections::{
     CollectionModule, ComparerModule, DelegateModule, HashtableModule, NodeModule, PairModule,
 };
-use crate::base::{Entry, Module};
 use crate::culture::{CultureModule, DateFormatModule, NumberFormatModule, TextInfoModule};
 use crate::datetime::{DateTimeModule, DateTimeOffsetModule, TimeSpanModule};
 use crate::enums::{self as e, EnumBaseModule, EnumModule};
@@ -74,7 +74,13 @@ const fn value_type(
     interfaces: &'static [&'static str],
     module: &'static dyn Module,
 ) -> Entry {
-    row(name, TypeKind::ValueType, "System.ValueType", interfaces, module)
+    row(
+        name,
+        TypeKind::ValueType,
+        "System.ValueType",
+        interfaces,
+        module,
+    )
 }
 
 const fn interface(name: &'static str, module: &'static dyn Module) -> Entry {
@@ -85,7 +91,11 @@ const fn enumeration(name: &'static str, module: &'static dyn Module) -> Entry {
     row(name, TypeKind::Enum, "System.Enum", &[], module)
 }
 
-const NUMERIC: &[&str] = &["System.IComparable", "System.IFormattable", "System.IConvertible"];
+const NUMERIC: &[&str] = &[
+    "System.IComparable",
+    "System.IFormattable",
+    "System.IConvertible",
+];
 const LIST: &[&str] = &[
     "System.Collections.IEnumerable",
     "System.Collections.ICollection",
@@ -101,8 +111,20 @@ const STREAM: &[&str] = &["System.IDisposable"];
 /// Every emulated type.
 pub(crate) static TABLE: &[Entry] = &[
     class("System.Object", &ObjectModule),
-    row("System.ValueType", TypeKind::Class, "System.Object", &[], &DefaultModule),
-    row("System.Enum", TypeKind::Class, "System.ValueType", &[], &EnumBaseModule),
+    row(
+        "System.ValueType",
+        TypeKind::Class,
+        "System.Object",
+        &[],
+        &DefaultModule,
+    ),
+    row(
+        "System.Enum",
+        TypeKind::Class,
+        "System.ValueType",
+        &[],
+        &EnumBaseModule,
+    ),
     value_type("System.Void", &[], &DefaultModule),
     value_type("System.Boolean", &["System.IComparable"], &BoolModule),
     value_type("System.Byte", NUMERIC, &NumModule(NumKind::Byte)),
@@ -132,10 +154,26 @@ pub(crate) static TABLE: &[Entry] = &[
     class("System.Environment", &EnvironmentModule),
     class("System.OperatingSystem", &OperatingSystemModule),
     class("System.Console", &ConsoleModule),
-    value_type("System.DateTime", &["System.IComparable", "System.IFormattable"], &DateTimeModule),
-    value_type("System.DateTimeOffset", &["System.IComparable", "System.IFormattable"], &DateTimeOffsetModule),
-    value_type("System.TimeSpan", &["System.IComparable", "System.IFormattable"], &TimeSpanModule),
-    value_type("System.Guid", &["System.IComparable", "System.IFormattable"], &GuidModule),
+    value_type(
+        "System.DateTime",
+        &["System.IComparable", "System.IFormattable"],
+        &DateTimeModule,
+    ),
+    value_type(
+        "System.DateTimeOffset",
+        &["System.IComparable", "System.IFormattable"],
+        &DateTimeOffsetModule,
+    ),
+    value_type(
+        "System.TimeSpan",
+        &["System.IComparable", "System.IFormattable"],
+        &TimeSpanModule,
+    ),
+    value_type(
+        "System.Guid",
+        &["System.IComparable", "System.IFormattable"],
+        &GuidModule,
+    ),
     class_with("System.Version", &["System.IComparable"], &VersionModule),
     class_with(
         "System.Management.Automation.SemanticVersion",
@@ -147,14 +185,32 @@ pub(crate) static TABLE: &[Entry] = &[
     class("System.StringComparer", &ComparerModule),
     class("System.Text.StringBuilder", &StringBuilderModule),
     class("System.Text.Encoding", &EncodingModule),
-    row("System.Text.UTF8Encoding", TypeKind::Class, "System.Text.Encoding", &[], &Utf8EncodingModule),
+    row(
+        "System.Text.UTF8Encoding",
+        TypeKind::Class,
+        "System.Text.Encoding",
+        &[],
+        &Utf8EncodingModule,
+    ),
     class("System.Text.RegularExpressions.Regex", &RegexModule),
     class("System.Text.RegularExpressions.Match", &MatchModule),
     class("System.Text.RegularExpressions.Group", &GroupModule),
     class("System.Text.RegularExpressions.Capture", &GroupModule),
-    class_with("System.Text.RegularExpressions.MatchCollection", LIST, &RegexCollection),
-    class_with("System.Text.RegularExpressions.GroupCollection", LIST, &RegexCollection),
-    class_with("System.Text.RegularExpressions.CaptureCollection", LIST, &RegexCollection),
+    class_with(
+        "System.Text.RegularExpressions.MatchCollection",
+        LIST,
+        &RegexCollection,
+    ),
+    class_with(
+        "System.Text.RegularExpressions.GroupCollection",
+        LIST,
+        &RegexCollection,
+    ),
+    class_with(
+        "System.Text.RegularExpressions.CaptureCollection",
+        LIST,
+        &RegexCollection,
+    ),
     class("System.Globalization.CultureInfo", &CultureModule),
     class("System.Globalization.TextInfo", &TextInfoModule),
     class("System.Globalization.NumberFormatInfo", &NumberFormatModule),
@@ -166,18 +222,58 @@ pub(crate) static TABLE: &[Entry] = &[
     class("System.IO.DirectoryInfo", &InfoModule),
     class("System.IO.DriveInfo", &DriveModule),
     class_with("System.IO.Stream", STREAM, &StreamModule),
-    row("System.IO.FileStream", TypeKind::Class, "System.IO.Stream", STREAM, &StreamModule),
-    row("System.IO.MemoryStream", TypeKind::Class, "System.IO.Stream", STREAM, &StreamModule),
+    row(
+        "System.IO.FileStream",
+        TypeKind::Class,
+        "System.IO.Stream",
+        STREAM,
+        &StreamModule,
+    ),
+    row(
+        "System.IO.MemoryStream",
+        TypeKind::Class,
+        "System.IO.Stream",
+        STREAM,
+        &StreamModule,
+    ),
     class_with("System.IO.TextReader", STREAM, &ConsoleReaderModule),
-    row("System.IO.StreamReader", TypeKind::Class, "System.IO.TextReader", STREAM, &ReaderModule),
-    row("System.IO.StringReader", TypeKind::Class, "System.IO.TextReader", STREAM, &ReaderModule),
+    row(
+        "System.IO.StreamReader",
+        TypeKind::Class,
+        "System.IO.TextReader",
+        STREAM,
+        &ReaderModule,
+    ),
+    row(
+        "System.IO.StringReader",
+        TypeKind::Class,
+        "System.IO.TextReader",
+        STREAM,
+        &ReaderModule,
+    ),
     class_with("System.IO.TextWriter", STREAM, &WriterModule),
-    row("System.IO.StreamWriter", TypeKind::Class, "System.IO.TextWriter", STREAM, &WriterModule),
-    row("System.IO.StringWriter", TypeKind::Class, "System.IO.TextWriter", STREAM, &WriterModule),
+    row(
+        "System.IO.StreamWriter",
+        TypeKind::Class,
+        "System.IO.TextWriter",
+        STREAM,
+        &WriterModule,
+    ),
+    row(
+        "System.IO.StringWriter",
+        TypeKind::Class,
+        "System.IO.TextWriter",
+        STREAM,
+        &WriterModule,
+    ),
     class_with("System.IO.BinaryReader", STREAM, &BinaryReaderModule),
     class_with("System.IO.BinaryWriter", STREAM, &BinaryWriterModule),
     class_with("System.Collections.ArrayList", LIST, &CollectionModule),
-    class_with("System.Collections.Hashtable", DICT, &HashtableModule { ordered: false }),
+    class_with(
+        "System.Collections.Hashtable",
+        DICT,
+        &HashtableModule { ordered: false },
+    ),
     class_with(
         "System.Collections.Specialized.OrderedDictionary",
         DICT,
@@ -188,37 +284,109 @@ pub(crate) static TABLE: &[Entry] = &[
     class_with("System.Collections.SortedList", DICT, &CollectionModule),
     value_type("System.Collections.DictionaryEntry", &[], &PairModule),
     class_with("System.Collections.Generic.List`1", LIST, &CollectionModule),
-    class_with("System.Collections.Generic.Dictionary`2", DICT, &CollectionModule),
-    class_with("System.Collections.Generic.SortedDictionary`2", DICT, &CollectionModule),
-    class_with("System.Collections.Generic.SortedList`2", DICT, &CollectionModule),
-    class_with("System.Collections.Generic.HashSet`1", LIST, &CollectionModule),
-    class_with("System.Collections.Generic.Queue`1", LIST, &CollectionModule),
-    class_with("System.Collections.Generic.Stack`1", LIST, &CollectionModule),
-    class_with("System.Collections.Generic.LinkedList`1", LIST, &CollectionModule),
+    class_with(
+        "System.Collections.Generic.Dictionary`2",
+        DICT,
+        &CollectionModule,
+    ),
+    class_with(
+        "System.Collections.Generic.SortedDictionary`2",
+        DICT,
+        &CollectionModule,
+    ),
+    class_with(
+        "System.Collections.Generic.SortedList`2",
+        DICT,
+        &CollectionModule,
+    ),
+    class_with(
+        "System.Collections.Generic.HashSet`1",
+        LIST,
+        &CollectionModule,
+    ),
+    class_with(
+        "System.Collections.Generic.Queue`1",
+        LIST,
+        &CollectionModule,
+    ),
+    class_with(
+        "System.Collections.Generic.Stack`1",
+        LIST,
+        &CollectionModule,
+    ),
+    class_with(
+        "System.Collections.Generic.LinkedList`1",
+        LIST,
+        &CollectionModule,
+    ),
     class("System.Collections.Generic.LinkedListNode`1", &NodeModule),
-    value_type("System.Collections.Generic.KeyValuePair`2", &[], &PairModule),
-    class_with("System.Collections.ObjectModel.Collection`1", LIST, &CollectionModule),
+    value_type(
+        "System.Collections.Generic.KeyValuePair`2",
+        &[],
+        &PairModule,
+    ),
+    class_with(
+        "System.Collections.ObjectModel.Collection`1",
+        LIST,
+        &CollectionModule,
+    ),
     class("System.Linq.Enumerable", &EnumerableModule),
-    class("System.Management.Automation.PSCredential", &CredentialModule),
+    class(
+        "System.Management.Automation.PSCredential",
+        &CredentialModule,
+    ),
     class("System.Net.NetworkCredential", &NetworkCredentialModule),
     class_with("System.Security.SecureString", STREAM, &SecureStringModule),
-    class("System.Management.Automation.WildcardPattern", &WildcardModule),
-    class("System.Management.Automation.Language.Parser", &ParserModule),
-    class("System.Management.Automation.Language.ScriptBlockAst", &AstModule),
+    class(
+        "System.Management.Automation.WildcardPattern",
+        &WildcardModule,
+    ),
+    class(
+        "System.Management.Automation.Language.Parser",
+        &ParserModule,
+    ),
+    class(
+        "System.Management.Automation.Language.ScriptBlockAst",
+        &AstModule,
+    ),
     interface("System.IDisposable", &DefaultModule),
     interface("System.IComparable", &DefaultModule),
     interface("System.IConvertible", &DefaultModule),
     interface("System.IFormattable", &DefaultModule),
     interface("System.IFormatProvider", &DefaultModule),
     interface("System.Collections.IEnumerator", &DefaultModule),
-    interface("System.Collections.IEnumerable", &EnumerableInterface { dictionary: false }),
-    interface("System.Collections.ICollection", &EnumerableInterface { dictionary: false }),
-    interface("System.Collections.IList", &EnumerableInterface { dictionary: false }),
-    interface("System.Collections.IDictionary", &EnumerableInterface { dictionary: true }),
-    interface("System.Collections.Generic.IEnumerable`1", &EnumerableInterface { dictionary: false }),
-    interface("System.Collections.Generic.ICollection`1", &EnumerableInterface { dictionary: false }),
-    interface("System.Collections.Generic.IList`1", &EnumerableInterface { dictionary: false }),
-    interface("System.Collections.Generic.IDictionary`2", &EnumerableInterface { dictionary: true }),
+    interface(
+        "System.Collections.IEnumerable",
+        &EnumerableInterface { dictionary: false },
+    ),
+    interface(
+        "System.Collections.ICollection",
+        &EnumerableInterface { dictionary: false },
+    ),
+    interface(
+        "System.Collections.IList",
+        &EnumerableInterface { dictionary: false },
+    ),
+    interface(
+        "System.Collections.IDictionary",
+        &EnumerableInterface { dictionary: true },
+    ),
+    interface(
+        "System.Collections.Generic.IEnumerable`1",
+        &EnumerableInterface { dictionary: false },
+    ),
+    interface(
+        "System.Collections.Generic.ICollection`1",
+        &EnumerableInterface { dictionary: false },
+    ),
+    interface(
+        "System.Collections.Generic.IList`1",
+        &EnumerableInterface { dictionary: false },
+    ),
+    interface(
+        "System.Collections.Generic.IDictionary`2",
+        &EnumerableInterface { dictionary: true },
+    ),
     class("System.Action", &DelegateModule),
     class("System.Action`1", &DelegateModule),
     class("System.Action`2", &DelegateModule),
@@ -232,41 +400,191 @@ pub(crate) static TABLE: &[Entry] = &[
     class("System.Predicate`1", &DelegateModule),
     class("System.Comparison`1", &DelegateModule),
     class("System.Converter`2", &DelegateModule),
-    class("System.Text.RegularExpressions.MatchEvaluator", &DelegateModule),
-    enumeration("System.StringComparison", &EnumModule { values: e::STRING_COMPARISON, flags: false }),
-    enumeration("System.MidpointRounding", &EnumModule { values: e::MIDPOINT_ROUNDING, flags: false }),
-    enumeration("System.DayOfWeek", &EnumModule { values: e::DAY_OF_WEEK, flags: false }),
-    enumeration("System.DateTimeKind", &EnumModule { values: e::DATE_TIME_KIND, flags: false }),
-    enumeration("System.StringSplitOptions", &EnumModule { values: e::STRING_SPLIT_OPTIONS, flags: true }),
-    enumeration("System.ConsoleColor", &EnumModule { values: e::CONSOLE_COLOR, flags: false }),
-    enumeration("System.Environment+SpecialFolder", &EnumModule { values: e::SPECIAL_FOLDER, flags: false }),
+    class(
+        "System.Text.RegularExpressions.MatchEvaluator",
+        &DelegateModule,
+    ),
+    enumeration(
+        "System.StringComparison",
+        &EnumModule {
+            values: e::STRING_COMPARISON,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.MidpointRounding",
+        &EnumModule {
+            values: e::MIDPOINT_ROUNDING,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.DayOfWeek",
+        &EnumModule {
+            values: e::DAY_OF_WEEK,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.DateTimeKind",
+        &EnumModule {
+            values: e::DATE_TIME_KIND,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.StringSplitOptions",
+        &EnumModule {
+            values: e::STRING_SPLIT_OPTIONS,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.ConsoleColor",
+        &EnumModule {
+            values: e::CONSOLE_COLOR,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.Environment+SpecialFolder",
+        &EnumModule {
+            values: e::SPECIAL_FOLDER,
+            flags: false,
+        },
+    ),
     enumeration(
         "System.Environment+SpecialFolderOption",
-        &EnumModule { values: e::SPECIAL_FOLDER_OPTION, flags: false },
+        &EnumModule {
+            values: e::SPECIAL_FOLDER_OPTION,
+            flags: false,
+        },
     ),
-    enumeration("System.EnvironmentVariableTarget", &EnumModule { values: e::ENV_TARGET, flags: false }),
-    enumeration("System.IO.FileMode", &EnumModule { values: e::FILE_MODE, flags: false }),
-    enumeration("System.IO.FileAccess", &EnumModule { values: e::FILE_ACCESS, flags: true }),
-    enumeration("System.IO.FileShare", &EnumModule { values: e::FILE_SHARE, flags: true }),
-    enumeration("System.IO.SearchOption", &EnumModule { values: e::SEARCH_OPTION, flags: false }),
-    enumeration("System.IO.SeekOrigin", &EnumModule { values: e::SEEK_ORIGIN, flags: false }),
-    enumeration("System.IO.FileAttributes", &EnumModule { values: e::FILE_ATTRIBUTES, flags: true }),
-    enumeration("System.IO.DriveType", &EnumModule { values: e::DRIVE_TYPE, flags: false }),
+    enumeration(
+        "System.EnvironmentVariableTarget",
+        &EnumModule {
+            values: e::ENV_TARGET,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.IO.FileMode",
+        &EnumModule {
+            values: e::FILE_MODE,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.IO.FileAccess",
+        &EnumModule {
+            values: e::FILE_ACCESS,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.IO.FileShare",
+        &EnumModule {
+            values: e::FILE_SHARE,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.IO.SearchOption",
+        &EnumModule {
+            values: e::SEARCH_OPTION,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.IO.SeekOrigin",
+        &EnumModule {
+            values: e::SEEK_ORIGIN,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.IO.FileAttributes",
+        &EnumModule {
+            values: e::FILE_ATTRIBUTES,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.IO.DriveType",
+        &EnumModule {
+            values: e::DRIVE_TYPE,
+            flags: false,
+        },
+    ),
     enumeration(
         "System.Text.RegularExpressions.RegexOptions",
-        &EnumModule { values: e::REGEX_OPTIONS, flags: true },
+        &EnumModule {
+            values: e::REGEX_OPTIONS,
+            flags: true,
+        },
     ),
-    enumeration("System.Text.NormalizationForm", &EnumModule { values: e::NORMALIZATION_FORM, flags: false }),
-    enumeration("System.Globalization.NumberStyles", &EnumModule { values: e::NUMBER_STYLES, flags: true }),
-    enumeration("System.Globalization.DateTimeStyles", &EnumModule { values: e::DATE_TIME_STYLES, flags: true }),
-    enumeration("System.UriKind", &EnumModule { values: e::URI_KIND, flags: false }),
-    enumeration("System.UriPartial", &EnumModule { values: e::URI_PARTIAL, flags: false }),
-    enumeration("System.Base64FormattingOptions", &EnumModule { values: e::BASE64_OPTIONS, flags: true }),
-    enumeration("System.GCCollectionMode", &EnumModule { values: e::GC_MODE, flags: false }),
-    enumeration("System.PlatformID", &EnumModule { values: e::PLATFORM_ID, flags: false }),
+    enumeration(
+        "System.Text.NormalizationForm",
+        &EnumModule {
+            values: e::NORMALIZATION_FORM,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.Globalization.NumberStyles",
+        &EnumModule {
+            values: e::NUMBER_STYLES,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.Globalization.DateTimeStyles",
+        &EnumModule {
+            values: e::DATE_TIME_STYLES,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.UriKind",
+        &EnumModule {
+            values: e::URI_KIND,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.UriPartial",
+        &EnumModule {
+            values: e::URI_PARTIAL,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.Base64FormattingOptions",
+        &EnumModule {
+            values: e::BASE64_OPTIONS,
+            flags: true,
+        },
+    ),
+    enumeration(
+        "System.GCCollectionMode",
+        &EnumModule {
+            values: e::GC_MODE,
+            flags: false,
+        },
+    ),
+    enumeration(
+        "System.PlatformID",
+        &EnumModule {
+            values: e::PLATFORM_ID,
+            flags: false,
+        },
+    ),
     enumeration(
         "System.Management.Automation.WildcardOptions",
-        &EnumModule { values: e::WILDCARD_OPTIONS, flags: true },
+        &EnumModule {
+            values: e::WILDCARD_OPTIONS,
+            flags: true,
+        },
     ),
 ];
 

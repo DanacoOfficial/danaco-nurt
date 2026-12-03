@@ -272,8 +272,12 @@ fn default_text(num: &Num, c: &Culture) -> String {
                 return "NaN".to_owned();
             }
             if value.is_infinite() {
-                let text = if *value < 0.0 { "-Infinity" } else { "Infinity" };
-                                return text.to_owned();
+                let text = if *value < 0.0 {
+                    "-Infinity"
+                } else {
+                    "Infinity"
+                };
+                return text.to_owned();
             }
             let (digits, exponent) = shortest(*value, *single);
             let limit = if *single { 7 } else { 15 };
@@ -315,7 +319,9 @@ fn is_standard(fmt: &str) -> bool {
     match chars.next() {
         Some(first) if first.is_ascii_alphabetic() => {
             let rest: String = chars.collect();
-            rest.len() <= 2 && rest.bytes().all(|b| b.is_ascii_digit()) && "CDEFGNPRXBcdefgnprxb".contains(first)
+            rest.len() <= 2
+                && rest.bytes().all(|b| b.is_ascii_digit())
+                && "CDEFGNPRXBcdefgnprxb".contains(first)
         }
         _ => false,
     }
@@ -442,7 +448,11 @@ enum Tok {
     Group,
     Percent,
     Permille,
-    Exp { plus: bool, min_digits: usize, letter: char },
+    Exp {
+        plus: bool,
+        min_digits: usize,
+        letter: char,
+    },
 }
 
 fn tokenize(section: &str) -> Vec<Tok> {
@@ -634,7 +644,11 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
         Some((plus, min_digits, letter)) => {
             let nint = n_int.max(1);
             let (digits, e10) = exact.significant(nint + n_frac);
-            let shown = if exact.is_zero() { 0 } else { e10 - (nint as i32 - 1) };
+            let shown = if exact.is_zero() {
+                0
+            } else {
+                e10 - (nint as i32 - 1)
+            };
             exp_text.push(letter);
             if shown < 0 {
                 exp_text.push('-');
@@ -652,7 +666,11 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
         None => {
             let rounded = exact.round_frac(n_frac);
             let int_text = rounded.int_text();
-            let int_text = if int_text == "0" { String::new() } else { int_text };
+            let int_text = if int_text == "0" {
+                String::new()
+            } else {
+                int_text
+            };
             (int_text, rounded.frac_text())
         }
     };
@@ -681,7 +699,11 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     if has_group && !literal_inside {
         let joined = group_digits(&slot_texts.concat(), c.group);
         for (k, slot) in slot_texts.iter_mut().enumerate() {
-            *slot = if k == 0 { joined.clone() } else { String::new() };
+            *slot = if k == 0 {
+                joined.clone()
+            } else {
+                String::new()
+            };
         }
     }
 
@@ -724,11 +746,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
             Tok::Exp { .. } => out.push_str(&exp_text),
         }
     }
-    if sign_prefix {
-        format!("-{out}")
-    } else {
-        out
-    }
+    if sign_prefix { format!("-{out}") } else { out }
 }
 
 /// Flags of `System.Globalization.NumberStyles`.
@@ -824,7 +842,11 @@ impl Parsed {
 
     /// The value as `double`.
     pub(crate) fn to_f64(&self) -> Option<f64> {
-        let frac = if self.frac.is_empty() { "0" } else { &self.frac };
+        let frac = if self.frac.is_empty() {
+            "0"
+        } else {
+            &self.frac
+        };
         let text = format!(
             "{}{}.{}e{}",
             if self.neg { "-" } else { "" },
@@ -837,7 +859,11 @@ impl Parsed {
 
     /// The value as `decimal`.
     pub(crate) fn to_decimal(&self) -> Option<Decimal> {
-        let frac = if self.frac.is_empty() { "0" } else { &self.frac };
+        let frac = if self.frac.is_empty() {
+            "0"
+        } else {
+            &self.frac
+        };
         let text = format!(
             "{}{}.{}e{}",
             if self.neg { "-" } else { "" },
@@ -904,7 +930,10 @@ pub(crate) fn parse_number(text: &str, c: &Culture, style: &Style) -> Option<Par
         if ch.is_ascii_digit() {
             int.push(ch);
             rest = &rest[1..];
-        } else if style.thousands && !c.group.is_empty() && rest.starts_with(c.group) && !int.is_empty()
+        } else if style.thousands
+            && !c.group.is_empty()
+            && rest.starts_with(c.group)
+            && !int.is_empty()
         {
             rest = &rest[c.group.len()..];
         } else {

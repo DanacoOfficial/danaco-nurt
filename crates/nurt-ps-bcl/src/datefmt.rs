@@ -199,8 +199,14 @@ pub(crate) fn to_universal(dt: PsDateTime) -> PsDateTime {
 pub(crate) fn to_local(dt: PsDateTime) -> PsDateTime {
     match dt.kind() {
         DateTimeKind::Local => dt,
-        DateTimeKind::Utc => PsDateTime::new(utc_to_local(dt.ticks).clamp(0, MAX_TICKS), DateTimeKind::Local),
-        DateTimeKind::Unspecified => PsDateTime::new(utc_to_local(dt.ticks).clamp(0, MAX_TICKS), DateTimeKind::Local),
+        DateTimeKind::Utc => PsDateTime::new(
+            utc_to_local(dt.ticks).clamp(0, MAX_TICKS),
+            DateTimeKind::Local,
+        ),
+        DateTimeKind::Unspecified => PsDateTime::new(
+            utc_to_local(dt.ticks).clamp(0, MAX_TICKS),
+            DateTimeKind::Local,
+        ),
     }
 }
 
@@ -214,7 +220,11 @@ fn month_day_pattern(c: &Culture) -> &'static str {
 }
 
 fn year_month_pattern(c: &Culture) -> &'static str {
-    if c.name.is_empty() { "yyyy MMMM" } else { "MMMM yyyy" }
+    if c.name.is_empty() {
+        "yyyy MMMM"
+    } else {
+        "MMMM yyyy"
+    }
 }
 
 fn offset_text(minutes: i32, digits: usize) -> String {
@@ -259,10 +269,7 @@ pub(crate) fn format_datetime(
                 "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fffffffK".to_owned(),
                 &INVARIANT,
             ),
-            'r' | 'R' => (
-                "ddd, dd MMM yyyy HH':'mm':'ss 'GMT'".to_owned(),
-                &INVARIANT,
-            ),
+            'r' | 'R' => ("ddd, dd MMM yyyy HH':'mm':'ss 'GMT'".to_owned(), &INVARIANT),
             'u' => ("yyyy'-'MM'-'dd HH':'mm':'ss'Z'".to_owned(), &INVARIANT),
             'U' => {
                 let universal = to_universal(dt);
@@ -285,7 +292,12 @@ fn run_length(chars: &[char], at: usize) -> usize {
     chars[at..].iter().take_while(|c| **c == ch).count()
 }
 
-fn format_pattern(dt: PsDateTime, offset_minutes: Option<i32>, pattern: &str, c: &Culture) -> String {
+fn format_pattern(
+    dt: PsDateTime,
+    offset_minutes: Option<i32>,
+    pattern: &str,
+    c: &Culture,
+) -> String {
     let p = parts_of(dt.ticks);
     let chars: Vec<char> = pattern.chars().collect();
     let has_day = chars.contains(&'d');
@@ -456,7 +468,11 @@ fn format_pattern(dt: PsDateTime, offset_minutes: Option<i32>, pattern: &str, c:
 /// # Errors
 ///
 /// `System.FormatException` for an invalid format.
-pub(crate) fn format_timespan(ts: PsTimeSpan, spec: &str, c: &Culture) -> Result<String, RuntimeError> {
+pub(crate) fn format_timespan(
+    ts: PsTimeSpan,
+    spec: &str,
+    c: &Culture,
+) -> Result<String, RuntimeError> {
     let negative = ts.ticks < 0;
     let abs = ts.ticks.unsigned_abs();
     let ticks_per_second = TICKS_PER_SECOND as u64;
@@ -487,7 +503,10 @@ pub(crate) fn format_timespan(ts: PsTimeSpan, spec: &str, c: &Culture) -> Result
                 if days > 0 {
                     out.push_str(&format!("{days}{}", c.time_sep));
                 }
-                out.push_str(&format!("{hours}{}{minutes:02}{}{seconds:02}", c.time_sep, c.time_sep));
+                out.push_str(&format!(
+                    "{hours}{}{minutes:02}{}{seconds:02}",
+                    c.time_sep, c.time_sep
+                ));
                 if frac > 0 {
                     let digits = format!("{frac:07}");
                     out.push_str(c.decimal);
@@ -788,7 +807,12 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
             ':' => {
                 if t.get(pos).copied() == Some(':') {
                     pos += 1;
-                } else if t[pos.min(t.len())..].iter().collect::<String>().starts_with(c.time_sep) && !c.time_sep.is_empty() {
+                } else if t[pos.min(t.len())..]
+                    .iter()
+                    .collect::<String>()
+                    .starts_with(c.time_sep)
+                    && !c.time_sep.is_empty()
+                {
                     pos += c.time_sep.chars().count();
                 } else {
                     return None;
@@ -799,7 +823,10 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                 if t.get(pos).copied() == Some('/') {
                     pos += 1;
                 } else if !c.date_sep.is_empty()
-                    && t[pos.min(t.len())..].iter().collect::<String>().starts_with(c.date_sep)
+                    && t[pos.min(t.len())..]
+                        .iter()
+                        .collect::<String>()
+                        .starts_with(c.date_sep)
                 {
                     pos += c.date_sep.chars().count();
                 } else {
@@ -903,17 +930,26 @@ pub(crate) fn finish_parts(parts: &DateParts, styles: i128) -> Option<PsDateTime
         if adjust_universal || (roundtrip && parts.utc) {
             return Some(PsDateTime::new(utc, DateTimeKind::Utc));
         }
-        return Some(PsDateTime::new(utc_to_local(utc).clamp(0, MAX_TICKS), DateTimeKind::Local));
+        return Some(PsDateTime::new(
+            utc_to_local(utc).clamp(0, MAX_TICKS),
+            DateTimeKind::Local,
+        ));
     }
     if assume_universal {
         if adjust_universal {
             return Some(PsDateTime::new(ticks, DateTimeKind::Utc));
         }
-        return Some(PsDateTime::new(utc_to_local(ticks).clamp(0, MAX_TICKS), DateTimeKind::Local));
+        return Some(PsDateTime::new(
+            utc_to_local(ticks).clamp(0, MAX_TICKS),
+            DateTimeKind::Local,
+        ));
     }
     if assume_local {
         if adjust_universal {
-            return Some(PsDateTime::new(local_to_utc(ticks).clamp(0, MAX_TICKS), DateTimeKind::Utc));
+            return Some(PsDateTime::new(
+                local_to_utc(ticks).clamp(0, MAX_TICKS),
+                DateTimeKind::Utc,
+            ));
         }
         return Some(PsDateTime::new(ticks, DateTimeKind::Local));
     }
@@ -1014,7 +1050,14 @@ pub(crate) fn parse_flexible_parts(text: &str, c: &Culture) -> Option<DateParts>
             formats.push(format!("{date}{time}"));
         }
     }
-    for time in ["H:mm", "H:mm:ss", "H:mm:ss.FFFFFFF", "h:mm tt", "h:mm:ss tt", "h:mm:ss.FFFFFFF tt"] {
+    for time in [
+        "H:mm",
+        "H:mm:ss",
+        "H:mm:ss.FFFFFFF",
+        "h:mm tt",
+        "h:mm:ss tt",
+        "h:mm:ss.FFFFFFF tt",
+    ] {
         formats.push(time.to_owned());
     }
     let attempt = |culture: &Culture| -> Option<DateParts> {
@@ -1043,7 +1086,11 @@ pub(crate) fn parse_flexible_parts(text: &str, c: &Culture) -> Option<DateParts>
 /// `FormatException` for a malformed text, `OverflowException` for a field
 /// out of range.
 pub(crate) fn parse_timespan(text: &str, c: &Culture) -> Result<PsTimeSpan, RuntimeError> {
-    let bad = || format_error(&format!("String '{text}' was not recognized as a valid TimeSpan."));
+    let bad = || {
+        format_error(&format!(
+            "String '{text}' was not recognized as a valid TimeSpan."
+        ))
+    };
     let trimmed = text.trim();
     let (negative, body) = match trimmed.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -1052,7 +1099,11 @@ pub(crate) fn parse_timespan(text: &str, c: &Culture) -> Result<PsTimeSpan, Runt
     if body.is_empty() {
         return Err(bad());
     }
-    let sep = if c.time_sep.is_empty() { ":" } else { c.time_sep };
+    let sep = if c.time_sep.is_empty() {
+        ":"
+    } else {
+        c.time_sep
+    };
     let fields: Vec<&str> = body.split(sep).collect();
     let digits = |s: &str| -> Result<i64, RuntimeError> {
         if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
@@ -1068,7 +1119,10 @@ pub(crate) fn parse_timespan(text: &str, c: &Culture) -> Result<PsTimeSpan, Runt
     let parse_seconds = |s: &str| -> Result<(i64, i64), RuntimeError> {
         match s.split_once('.') {
             Some((whole, fraction)) => {
-                if fraction.is_empty() || fraction.len() > 7 || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+                if fraction.is_empty()
+                    || fraction.len() > 7
+                    || !fraction.bytes().all(|b| b.is_ascii_digit())
+                {
                     return Err(bad());
                 }
                 let value = fraction.parse::<i64>().map_err(|_| bad())?;

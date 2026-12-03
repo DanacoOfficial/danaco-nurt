@@ -64,14 +64,18 @@ fn guid_text(bytes: &[u8; 16], format: char) -> Option<String> {
 
 fn parse_guid(text: &str) -> Option<[u8; 16]> {
     let t = text.trim();
-    let inner = if (t.starts_with('{') && t.ends_with('}')) || (t.starts_with('(') && t.ends_with(')')) {
-        &t[1..t.len() - 1]
-    } else {
-        t
-    };
+    let inner =
+        if (t.starts_with('{') && t.ends_with('}')) || (t.starts_with('(') && t.ends_with(')')) {
+            &t[1..t.len() - 1]
+        } else {
+            t
+        };
     let digits: String = if inner.len() == 36 {
         let positions = [8usize, 13, 18, 23];
-        if !positions.iter().all(|p| inner.as_bytes().get(*p) == Some(&b'-')) {
+        if !positions
+            .iter()
+            .all(|p| inner.as_bytes().get(*p) == Some(&b'-'))
+        {
             return None;
         }
         inner.chars().filter(|c| *c != '-').collect()
@@ -135,11 +139,20 @@ impl Module for GuidModule {
         }
     }
 
-    fn convert_from(&self, _ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
+    fn convert_from(
+        &self,
+        _ty: &BclType,
+        value: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         match value {
             Value::String(text) => match parse_guid(text) {
                 Some(b) => Ok(Some(guid_value(b)?)),
-                None => Err(RuntimeError::invalid_cast(text, "System.String", "System.Guid")),
+                None => Err(RuntimeError::invalid_cast(
+                    text,
+                    "System.String",
+                    "System.Guid",
+                )),
             },
             _ => Ok(None),
         }
@@ -204,16 +217,22 @@ impl Module for GuidModule {
             return Ok(None);
         };
         match (name, args.len()) {
-            ("tostring", 0) => Ok(Some(Value::string(guid_text(&g.0, 'D').unwrap_or_default()))),
+            ("tostring", 0) => Ok(Some(Value::string(
+                guid_text(&g.0, 'D').unwrap_or_default(),
+            ))),
             ("tostring", 1 | 2) => {
                 let fmt = text_arg(cx, &args[0]);
                 let ch = fmt.chars().next().unwrap_or('D');
                 if fmt.chars().count() > 1 {
-                    return Err(format_error("Format String can be only \"D\", \"d\", \"N\", \"n\", \"P\", \"p\", \"B\", \"b\", \"X\" or \"x\"."));
+                    return Err(format_error(
+                        "Format String can be only \"D\", \"d\", \"N\", \"n\", \"P\", \"p\", \"B\", \"b\", \"X\" or \"x\".",
+                    ));
                 }
                 match guid_text(&g.0, ch) {
                     Some(t) => Ok(Some(Value::string(t))),
-                    None => Err(format_error("Format String can be only \"D\", \"d\", \"N\", \"n\", \"P\", \"p\", \"B\", \"b\", \"X\" or \"x\".")),
+                    None => Err(format_error(
+                        "Format String can be only \"D\", \"d\", \"N\", \"n\", \"P\", \"p\", \"B\", \"b\", \"X\" or \"x\".",
+                    )),
                 }
             }
             ("tobytearray", 0) => Ok(Some(byte_array(cx, &dotnet_order(&g.0)))),
@@ -235,7 +254,12 @@ impl Module for GuidModule {
         }
     }
 
-    fn obj_compare(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> Option<Ordering> {
+    fn obj_compare(
+        &self,
+        obj: &BclObject,
+        other: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> Option<Ordering> {
         match (obj.data::<GuidData>(), state_of::<GuidData>(other)) {
             (Some(a), Some(b)) => Some(a.0.cmp(&b.0)),
             _ => None,
@@ -243,7 +267,8 @@ impl Module for GuidModule {
     }
 
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
-        obj.data::<GuidData>().map(|g| format!("guid:{}", hex_lower(&g.0)))
+        obj.data::<GuidData>()
+            .map(|g| format!("guid:{}", hex_lower(&g.0)))
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
@@ -254,7 +279,10 @@ impl Module for GuidModule {
                 ("Parse", "guid Parse(string input)"),
                 ("ParseExact", "guid ParseExact(string input, string format)"),
                 ("TryParse", "bool TryParse(string input, [ref] guid result)"),
-                ("TryParseExact", "bool TryParseExact(string input, string format, [ref] guid result)"),
+                (
+                    "TryParseExact",
+                    "bool TryParseExact(string input, string format, [ref] guid result)",
+                ),
             ],
             true,
         )
@@ -263,11 +291,20 @@ impl Module for GuidModule {
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("CompareTo", "int CompareTo(guid value), int CompareTo(System.Object value)"),
-                ("Equals", "bool Equals(guid g), bool Equals(System.Object o)"),
+                (
+                    "CompareTo",
+                    "int CompareTo(guid value), int CompareTo(System.Object value)",
+                ),
+                (
+                    "Equals",
+                    "bool Equals(guid g), bool Equals(System.Object o)",
+                ),
                 ("GetHashCode", "int GetHashCode()"),
                 ("ToByteArray", "byte[] ToByteArray()"),
-                ("ToString", "string ToString(), string ToString(string format), string ToString(string format, System.IFormatProvider provider)"),
+                (
+                    "ToString",
+                    "string ToString(), string ToString(string format), string ToString(string format, System.IFormatProvider provider)",
+                ),
             ],
             false,
         )
@@ -280,11 +317,7 @@ pub(crate) struct VersionData {
 }
 
 fn version_text(parts: &[i32; 4], count: usize) -> String {
-    let used: Vec<String> = parts
-        .iter()
-        .take(count)
-        .map(|p| p.to_string())
-        .collect();
+    let used: Vec<String> = parts.iter().take(count).map(|p| p.to_string()).collect();
     used.join(".")
 }
 
@@ -304,7 +337,9 @@ fn parse_version(text: &str) -> Result<[i32; 4], RuntimeError> {
         if piece.is_empty() || !piece.bytes().all(|b| b.is_ascii_digit()) {
             return Err(format_error("Input string was not in a correct format."));
         }
-        parts[i] = piece.parse::<i32>().map_err(|_| crate::util::overflow("Int32"))?;
+        parts[i] = piece
+            .parse::<i32>()
+            .map_err(|_| crate::util::overflow("Int32"))?;
     }
     Ok(parts)
 }
@@ -353,11 +388,20 @@ impl Module for VersionModule {
         }
     }
 
-    fn convert_from(&self, _ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
+    fn convert_from(
+        &self,
+        _ty: &BclType,
+        value: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         match value {
             Value::String(text) => match parse_version(text) {
                 Ok(parts) => Ok(Some(version_value(parts)?)),
-                Err(_) => Err(RuntimeError::invalid_cast(text, "System.String", "System.Version")),
+                Err(_) => Err(RuntimeError::invalid_cast(
+                    text,
+                    "System.String",
+                    "System.Version",
+                )),
             },
             _ => Ok(None),
         }
@@ -447,7 +491,12 @@ impl Module for VersionModule {
         }
     }
 
-    fn obj_compare(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> Option<Ordering> {
+    fn obj_compare(
+        &self,
+        obj: &BclObject,
+        other: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> Option<Ordering> {
         match (obj.data::<VersionData>(), state_of::<VersionData>(other)) {
             (Some(a), Some(b)) => Some(a.parts.cmp(&b.parts)),
             _ => None,
@@ -463,7 +512,10 @@ impl Module for VersionModule {
         defs(
             &[
                 ("Parse", "version Parse(string input)"),
-                ("TryParse", "bool TryParse(string input, [ref] version result)"),
+                (
+                    "TryParse",
+                    "bool TryParse(string input, [ref] version result)",
+                ),
             ],
             true,
         )
@@ -478,10 +530,19 @@ impl Module for VersionModule {
                 ("Minor", "int Minor {get;}"),
                 ("MinorRevision", "short MinorRevision {get;}"),
                 ("Revision", "int Revision {get;}"),
-                ("CompareTo", "int CompareTo(version value), int CompareTo(System.Object version)"),
-                ("Equals", "bool Equals(version obj), bool Equals(System.Object obj)"),
+                (
+                    "CompareTo",
+                    "int CompareTo(version value), int CompareTo(System.Object version)",
+                ),
+                (
+                    "Equals",
+                    "bool Equals(version obj), bool Equals(System.Object obj)",
+                ),
                 ("GetHashCode", "int GetHashCode()"),
-                ("ToString", "string ToString(), string ToString(int fieldCount)"),
+                (
+                    "ToString",
+                    "string ToString(), string ToString(int fieldCount)",
+                ),
             ],
             false,
         )
@@ -508,11 +569,19 @@ fn parse_semver(text: &str) -> Option<SemVer> {
         None => (core_and_pre, String::new()),
     };
     let numbers: Vec<&str> = core.split('.').collect();
-    if numbers.is_empty() || numbers.len() > 3 || numbers.iter().any(|n| n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit())) {
+    if numbers.is_empty()
+        || numbers.len() > 3
+        || numbers
+            .iter()
+            .any(|n| n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()))
+    {
         return None;
     }
     let get = |i: usize| numbers.get(i).map_or(Some(0), |n| n.parse::<i32>().ok());
-    let valid_id = |s: &str| s.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
+    let valid_id = |s: &str| {
+        s.split('.')
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+    };
     if (!pre.is_empty() && !valid_id(&pre)) || (!build.is_empty() && !valid_id(&build)) {
         return None;
     }
@@ -605,11 +674,18 @@ impl Module for SemVerModule {
                     build,
                 })
             }
-            _ => Err(crate::util::no_ctor("System.Management.Automation.SemanticVersion")),
+            _ => Err(crate::util::no_ctor(
+                "System.Management.Automation.SemanticVersion",
+            )),
         }
     }
 
-    fn convert_from(&self, _ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
+    fn convert_from(
+        &self,
+        _ty: &BclType,
+        value: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         match value {
             Value::String(text) => match parse_semver(text) {
                 Some(v) => Ok(Some(semver_value(v)?)),
@@ -694,7 +770,12 @@ impl Module for SemVerModule {
         }
     }
 
-    fn obj_compare(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> Option<Ordering> {
+    fn obj_compare(
+        &self,
+        obj: &BclObject,
+        other: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> Option<Ordering> {
         match (obj.data::<SemVer>(), state_of::<SemVer>(other)) {
             (Some(a), Some(b)) => Some(semver_cmp(a, b)),
             _ => None,
@@ -702,14 +783,18 @@ impl Module for SemVerModule {
     }
 
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
-        obj.data::<SemVer>().map(|v| format!("semver:{}", semver_text(v)))
+        obj.data::<SemVer>()
+            .map(|v| format!("semver:{}", semver_text(v)))
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
                 ("Parse", "semver Parse(string version)"),
-                ("TryParse", "bool TryParse(string version, [ref] semver result)"),
+                (
+                    "TryParse",
+                    "bool TryParse(string version, [ref] semver result)",
+                ),
             ],
             true,
         )
@@ -771,8 +856,28 @@ fn escape_uri_text(text: &str) -> String {
         if byte.is_ascii_alphanumeric()
             || matches!(
                 byte,
-                b'-' | b'.' | b'_' | b'~' | b'!' | b'*' | b'\'' | b'(' | b')' | b';' | b':' | b'@'
-                    | b'&' | b'=' | b'+' | b'$' | b',' | b'/' | b'?' | b'#' | b'[' | b']' | b'%'
+                b'-' | b'.'
+                    | b'_'
+                    | b'~'
+                    | b'!'
+                    | b'*'
+                    | b'\''
+                    | b'('
+                    | b')'
+                    | b';'
+                    | b':'
+                    | b'@'
+                    | b'&'
+                    | b'='
+                    | b'+'
+                    | b'$'
+                    | b','
+                    | b'/'
+                    | b'?'
+                    | b'#'
+                    | b'['
+                    | b']'
+                    | b'%'
             )
         {
             out.push(char::from(byte));
@@ -837,7 +942,11 @@ pub(crate) fn parse_uri(text: &str, allow_relative: bool) -> Option<UriParts> {
         return None;
     }
     let bytes = t.as_bytes();
-    if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/') {
+    if bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/')
+    {
         let path = format!("/{}", t.replace('\\', "/"));
         return Some(UriParts {
             original,
@@ -882,7 +991,8 @@ pub(crate) fn parse_uri(text: &str, allow_relative: bool) -> Option<UriParts> {
         let s = &t[..i];
         let valid = !s.is_empty()
             && s.as_bytes()[0].is_ascii_alphabetic()
-            && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'));
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'));
         if valid { Some(s.to_lowercase()) } else { None }
     });
     let Some(scheme) = scheme else {
@@ -912,7 +1022,9 @@ pub(crate) fn parse_uri(text: &str, allow_relative: bool) -> Option<UriParts> {
             match stripped.split_once(']') {
                 Some((h, p)) => (
                     format!("[{h}]"),
-                    p.strip_prefix(':').and_then(|d| d.parse::<i32>().ok()).unwrap_or(-1),
+                    p.strip_prefix(':')
+                        .and_then(|d| d.parse::<i32>().ok())
+                        .unwrap_or(-1),
                 ),
                 None => return None,
             }
@@ -930,7 +1042,11 @@ pub(crate) fn parse_uri(text: &str, allow_relative: bool) -> Option<UriParts> {
             return None;
         }
         let (path, query, fragment) = split_rest(tail);
-        let port = if port < 0 { default_port(&scheme) } else { port };
+        let port = if port < 0 {
+            default_port(&scheme)
+        } else {
+            port
+        };
         return Some(UriParts {
             original,
             scheme,
@@ -1128,11 +1244,20 @@ impl Module for UriModule {
         }
     }
 
-    fn convert_from(&self, _ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
+    fn convert_from(
+        &self,
+        _ty: &BclType,
+        value: &Value,
+        _cx: &mut dyn CallContext,
+    ) -> MemberResult {
         match value {
             Value::String(text) => match parse_uri(text, true) {
                 Some(p) => Ok(Some(uri_value(p)?)),
-                None => Err(RuntimeError::invalid_cast(text, "System.String", "System.Uri")),
+                None => Err(RuntimeError::invalid_cast(
+                    text,
+                    "System.String",
+                    "System.Uri",
+                )),
             },
             _ => Ok(None),
         }
@@ -1172,7 +1297,9 @@ impl Module for UriModule {
                 }
                 Ok(Some(Value::string(unescape_data(&text_arg(cx, &args[0])))))
             }
-            ("escapeuristring", 1) => Ok(Some(Value::string(escape_uri_text(&text_arg(cx, &args[0]))))),
+            ("escapeuristring", 1) => Ok(Some(Value::string(escape_uri_text(&text_arg(
+                cx, &args[0],
+            ))))),
             ("iswellformeduristring", 2) => {
                 let text = text_arg(cx, &args[0]);
                 let kind = kind_of(args.get(1));
@@ -1217,7 +1344,9 @@ impl Module for UriModule {
                 let text = text_arg(cx, &args[0]);
                 let ok = !text.is_empty()
                     && text.as_bytes()[0].is_ascii_alphabetic()
-                    && text.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'));
+                    && text
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'));
                 Ok(Some(Value::Bool(ok)))
             }
             _ => Ok(None),
@@ -1258,7 +1387,11 @@ impl Module for UriModule {
                 if !u.absolute {
                     return Err(not_absolute());
                 }
-                let path = if u.path.is_empty() && u.scheme != "file" { "/".to_owned() } else { u.path.clone() };
+                let path = if u.path.is_empty() && u.scheme != "file" {
+                    "/".to_owned()
+                } else {
+                    u.path.clone()
+                };
                 if name == "localpath" {
                     Value::string(unescape_data(&path))
                 } else {
@@ -1271,7 +1404,11 @@ impl Module for UriModule {
                 if !u.absolute {
                     return Err(not_absolute());
                 }
-                let path = if u.path.is_empty() { "/".to_owned() } else { u.path.clone() };
+                let path = if u.path.is_empty() {
+                    "/".to_owned()
+                } else {
+                    u.path.clone()
+                };
                 Value::string(escape_uri_text(&format!("{path}{}", u.query)))
             }
             "absoluteuri" => {
@@ -1284,10 +1421,17 @@ impl Module for UriModule {
             "userinfo" => Value::string(u.user_info.as_str()),
             "isfile" => Value::Bool(u.scheme == "file"),
             "isunc" => Value::Bool(false),
-            "isloopback" => Value::Bool(matches!(u.host.as_str(), "localhost" | "127.0.0.1" | "[::1]")),
+            "isloopback" => Value::Bool(matches!(
+                u.host.as_str(),
+                "localhost" | "127.0.0.1" | "[::1]"
+            )),
             "userescaped" => Value::Bool(false),
             "segments" => {
-                let path = if u.path.is_empty() && u.has_authority { "/".to_owned() } else { u.path.clone() };
+                let path = if u.path.is_empty() && u.has_authority {
+                    "/".to_owned()
+                } else {
+                    u.path.clone()
+                };
                 let mut segments: Vec<String> = Vec::new();
                 let mut current = String::new();
                 for ch in path.chars() {
@@ -1325,19 +1469,34 @@ impl Module for UriModule {
                     0 => format!("{}:{}", u.scheme, if u.has_authority { "//" } else { "" }),
                     1 => format!("{}://{}", u.scheme, authority),
                     2 => format!("{}://{}{}", u.scheme, authority, escape_uri_text(&u.path)),
-                    _ => format!("{}://{}{}{}", u.scheme, authority, escape_uri_text(&u.path), escape_uri_text(&u.query)),
+                    _ => format!(
+                        "{}://{}{}{}",
+                        u.scheme,
+                        authority,
+                        escape_uri_text(&u.path),
+                        escape_uri_text(&u.query)
+                    ),
                 };
                 Ok(Some(Value::string(text)))
             }
             ("makerelativeuri", 1) => {
-                let other = parts_of_uri(&args[0]).ok_or_else(|| no_overload("MakeRelativeUri", 1))?;
+                let other =
+                    parts_of_uri(&args[0]).ok_or_else(|| no_overload("MakeRelativeUri", 1))?;
                 if other.scheme != u.scheme || other.host != u.host || other.port != u.port {
                     return Ok(Some(uri_value(other)?));
                 }
-                let base_dir: Vec<&str> = u.path.rsplit_once('/').map_or("", |(d, _)| d).split('/').collect();
+                let base_dir: Vec<&str> = u
+                    .path
+                    .rsplit_once('/')
+                    .map_or("", |(d, _)| d)
+                    .split('/')
+                    .collect();
                 let target: Vec<&str> = other.path.split('/').collect();
                 let mut common = 0;
-                while common < base_dir.len() && common + 1 < target.len() && base_dir[common] == target[common] {
+                while common < base_dir.len()
+                    && common + 1 < target.len()
+                    && base_dir[common] == target[common]
+                {
                     common += 1;
                 }
                 let ups = base_dir.len() - common;
@@ -1408,9 +1567,18 @@ impl Module for UriModule {
                 ("UriSchemeHttp", "string UriSchemeHttp {get;}"),
                 ("UriSchemeHttps", "string UriSchemeHttps {get;}"),
                 ("UriSchemeFile", "string UriSchemeFile {get;}"),
-                ("EscapeDataString", "string EscapeDataString(string stringToEscape)"),
-                ("UnescapeDataString", "string UnescapeDataString(string stringToUnescape)"),
-                ("EscapeUriString", "string EscapeUriString(string stringToEscape)"),
+                (
+                    "EscapeDataString",
+                    "string EscapeDataString(string stringToEscape)",
+                ),
+                (
+                    "UnescapeDataString",
+                    "string UnescapeDataString(string stringToUnescape)",
+                ),
+                (
+                    "EscapeUriString",
+                    "string EscapeUriString(string stringToEscape)",
+                ),
                 (
                     "IsWellFormedUriString",
                     "bool IsWellFormedUriString(string uriString, System.UriKind uriKind)",
@@ -1506,7 +1674,8 @@ impl Module for UriBuilderModule {
                 parts.scheme = text_arg(cx, scheme).to_lowercase();
                 parts.host = text_arg(cx, host);
                 if let Some(port) = rest.first() {
-                    parts.port = i32::try_from(to_i64(cx, port)?).map_err(|_| crate::util::arg_range("port"))?;
+                    parts.port = i32::try_from(to_i64(cx, port)?)
+                        .map_err(|_| crate::util::arg_range("port"))?;
                 }
                 if let Some(path) = rest.get(1) {
                     parts.path = text_arg(cx, path);
@@ -1565,25 +1734,48 @@ impl Module for UriBuilderModule {
             }
             "path" => {
                 let text = text_arg(cx, &value);
-                u.path = if text.starts_with('/') { text } else { format!("/{text}") };
+                u.path = if text.starts_with('/') {
+                    text
+                } else {
+                    format!("/{text}")
+                };
             }
             "query" => {
                 let text = text_arg(cx, &value);
-                u.query = if text.is_empty() || text.starts_with('?') { text } else { format!("?{text}") };
+                u.query = if text.is_empty() || text.starts_with('?') {
+                    text
+                } else {
+                    format!("?{text}")
+                };
             }
             "fragment" => {
                 let text = text_arg(cx, &value);
-                u.fragment = if text.is_empty() || text.starts_with('#') { text } else { format!("#{text}") };
+                u.fragment = if text.is_empty() || text.starts_with('#') {
+                    text
+                } else {
+                    format!("#{text}")
+                };
             }
             "username" => {
-                let password = u.user_info.split_once(':').map_or(String::new(), |(_, p)| p.to_owned());
+                let password = u
+                    .user_info
+                    .split_once(':')
+                    .map_or(String::new(), |(_, p)| p.to_owned());
                 let user = text_arg(cx, &value);
-                u.user_info = if password.is_empty() { user } else { format!("{user}:{password}") };
+                u.user_info = if password.is_empty() {
+                    user
+                } else {
+                    format!("{user}:{password}")
+                };
             }
             "password" => {
                 let user = u.user_info.split(':').next().unwrap_or("").to_owned();
                 let password = text_arg(cx, &value);
-                u.user_info = if password.is_empty() { user } else { format!("{user}:{password}") };
+                u.user_info = if password.is_empty() {
+                    user
+                } else {
+                    format!("{user}:{password}")
+                };
             }
             _ => return Ok(false),
         }

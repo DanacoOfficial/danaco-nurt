@@ -29,8 +29,8 @@ use std::sync::Arc;
 use nurt_ps_runtime::types::{PsType, TypeProvider, TypeRef};
 
 mod array;
-mod collections;
 mod base;
+mod collections;
 mod culture;
 mod datefmt;
 mod datetime;
@@ -69,7 +69,8 @@ impl TypeProvider for BclTypes {
     }
 
     fn resolve(&self, full_name: &str, arguments: &[TypeRef]) -> Option<TypeRef> {
-        let found: Option<Arc<crate::base::BclType>> = crate::base::resolve_bt(full_name, arguments);
+        let found: Option<Arc<crate::base::BclType>> =
+            crate::base::resolve_bt(full_name, arguments);
         found.map(|t| -> TypeRef { t })
     }
 

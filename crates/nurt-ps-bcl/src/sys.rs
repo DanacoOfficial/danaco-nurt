@@ -39,7 +39,11 @@ pub(crate) fn newline(cx: &dyn CallContext) -> &'static str {
 }
 
 fn home(cx: &dyn CallContext) -> String {
-    let key = if cx.platform() == Platform::Windows { "USERPROFILE" } else { "HOME" };
+    let key = if cx.platform() == Platform::Windows {
+        "USERPROFILE"
+    } else {
+        "HOME"
+    };
     cx.env_var(key).unwrap_or_default()
 }
 
@@ -47,7 +51,11 @@ fn join(base: &str, tail: &str) -> String {
     if base.is_empty() {
         return String::new();
     }
-    let sep = if base.contains('\\') && !base.contains('/') { '\\' } else { '/' };
+    let sep = if base.contains('\\') && !base.contains('/') {
+        '\\'
+    } else {
+        '/'
+    };
     format!("{}{sep}{}", base.trim_end_matches(['/', '\\']), tail)
 }
 
@@ -81,7 +89,10 @@ fn special_folder(cx: &dyn CallContext, number: i128) -> String {
             "Templates" => join(&var("APPDATA"), "Microsoft\\Windows\\Templates"),
             "StartMenu" => join(&var("APPDATA"), "Microsoft\\Windows\\Start Menu"),
             "Programs" => join(&var("APPDATA"), "Microsoft\\Windows\\Start Menu\\Programs"),
-            "Startup" => join(&var("APPDATA"), "Microsoft\\Windows\\Start Menu\\Programs\\Startup"),
+            "Startup" => join(
+                &var("APPDATA"),
+                "Microsoft\\Windows\\Start Menu\\Programs\\Startup",
+            ),
             "Recent" => join(&var("APPDATA"), "Microsoft\\Windows\\Recent"),
             "SendTo" => join(&var("APPDATA"), "Microsoft\\Windows\\SendTo"),
             "InternetCache" => join(&var("LOCALAPPDATA"), "Microsoft\\Windows\\INetCache"),
@@ -91,8 +102,12 @@ fn special_folder(cx: &dyn CallContext, number: i128) -> String {
             _ => String::new(),
         };
     }
-    let config = cx.env_var("XDG_CONFIG_HOME").unwrap_or_else(|| join(&home, ".config"));
-    let data = cx.env_var("XDG_DATA_HOME").unwrap_or_else(|| join(&home, ".local/share"));
+    let config = cx
+        .env_var("XDG_CONFIG_HOME")
+        .unwrap_or_else(|| join(&home, ".config"));
+    let data = cx
+        .env_var("XDG_DATA_HOME")
+        .unwrap_or_else(|| join(&home, ".local/share"));
     match name {
         "ApplicationData" => config,
         "LocalApplicationData" => data,
@@ -109,7 +124,12 @@ fn special_folder(cx: &dyn CallContext, number: i128) -> String {
         "Templates" => join(&home, "Templates"),
         "InternetCache" => join(&home, ".cache"),
         "Fonts" => join(&data, "fonts"),
-        "ProgramFiles" | "ProgramFilesX86" | "System" | "SystemX86" | "Windows" | "CommonProgramFiles"
+        "ProgramFiles"
+        | "ProgramFilesX86"
+        | "System"
+        | "SystemX86"
+        | "Windows"
+        | "CommonProgramFiles"
         | "CommonProgramFilesX86" => String::new(),
         _ => String::new(),
     }
@@ -178,7 +198,10 @@ fn os_version_parts(cx: &dyn CallContext) -> (String, String) {
     match cx.platform() {
         Platform::Windows => {
             let version = sysinfo::System::kernel_version().unwrap_or_else(|_| "10.0.0".to_owned());
-            (format!("{version}.0"), format!("Microsoft Windows NT {version}.0"))
+            (
+                format!("{version}.0"),
+                format!("Microsoft Windows NT {version}.0"),
+            )
         }
         Platform::Linux | Platform::MacOs => {
             let kernel = sysinfo::System::kernel_version().unwrap_or_else(|_| "0.0.0".to_owned());
@@ -220,9 +243,9 @@ impl Module for EnvironmentModule {
             "newline" => Value::string(newline(cx)),
             "machinename" => Value::string(machine_name(cx)),
             "username" => Value::string(user_name(cx)),
-            "userdomainname" => Value::string(
-                cx.env_var("USERDOMAIN").unwrap_or_else(|| machine_name(cx)),
-            ),
+            "userdomainname" => {
+                Value::string(cx.env_var("USERDOMAIN").unwrap_or_else(|| machine_name(cx)))
+            }
             "userinteractive" => Value::Bool(cx.host().is_interactive()),
             "osversion" => {
                 let (version, text) = os_version_parts(cx);
@@ -231,15 +254,28 @@ impl Module for EnvironmentModule {
                     Platform::Linux => 4,
                     Platform::MacOs => 6,
                 };
-                make("System.OperatingSystem", OsData { version, text, platform })?
+                make(
+                    "System.OperatingSystem",
+                    OsData {
+                        version,
+                        text,
+                        platform,
+                    },
+                )?
             }
             "processorcount" => Value::Int32(
                 std::thread::available_parallelism().map_or(1, std::num::NonZero::get) as i32,
             ),
-            "is64bitoperatingsystem" | "is64bitprocess" => Value::Bool(cfg!(target_pointer_width = "64")),
-            "currentdirectory" => Value::string(cx.process_directory().to_string_lossy().into_owned()),
+            "is64bitoperatingsystem" | "is64bitprocess" => {
+                Value::Bool(cfg!(target_pointer_width = "64"))
+            }
+            "currentdirectory" => {
+                Value::string(cx.process_directory().to_string_lossy().into_owned())
+            }
             "tickcount64" => Value::Int64((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000),
-            "tickcount" => Value::Int32(((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000) as i32),
+            "tickcount" => {
+                Value::Int32(((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000) as i32)
+            }
             "processid" => Value::Int32(std::process::id() as i32),
             "currentmanagedthreadid" => Value::Int32(1),
             "systempagesize" => Value::Int32(4096),
@@ -356,9 +392,15 @@ impl Module for EnvironmentModule {
             &[
                 ("CommandLine", "string CommandLine {get;}"),
                 ("CurrentDirectory", "string CurrentDirectory {get;set;}"),
-                ("CurrentManagedThreadId", "int CurrentManagedThreadId {get;}"),
+                (
+                    "CurrentManagedThreadId",
+                    "int CurrentManagedThreadId {get;}",
+                ),
                 ("ExitCode", "int ExitCode {get;set;}"),
-                ("Is64BitOperatingSystem", "bool Is64BitOperatingSystem {get;}"),
+                (
+                    "Is64BitOperatingSystem",
+                    "bool Is64BitOperatingSystem {get;}",
+                ),
                 ("Is64BitProcess", "bool Is64BitProcess {get;}"),
                 ("MachineName", "string MachineName {get;}"),
                 ("NewLine", "string NewLine {get;}"),
@@ -428,7 +470,9 @@ impl Module for OperatingSystemModule {
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
-        obj.data::<OsData>().map(|o| o.text.clone()).unwrap_or_default()
+        obj.data::<OsData>()
+            .map(|o| o.text.clone())
+            .unwrap_or_default()
     }
 
     fn instance_members(&self) -> Vec<MemberInfo> {
@@ -450,18 +494,23 @@ static BACKGROUND: Mutex<i128> = Mutex::new(0);
 static TITLE: Mutex<String> = Mutex::new(String::new());
 
 fn color_arg(value: &Value) -> Result<i128, RuntimeError> {
-    enum_arg(value, CONSOLE_COLOR).ok_or_else(|| {
-        RuntimeError::argument("The ConsoleColor enumeration value is not valid.")
-    })
+    enum_arg(value, CONSOLE_COLOR)
+        .ok_or_else(|| RuntimeError::argument("The ConsoleColor enumeration value is not valid."))
 }
 
-pub(crate) fn console_text(cx: &mut dyn CallContext, args: &[Value]) -> Result<String, RuntimeError> {
+pub(crate) fn console_text(
+    cx: &mut dyn CallContext,
+    args: &[Value],
+) -> Result<String, RuntimeError> {
     match args {
         [] => Ok(String::new()),
         [one] => Ok(match one {
             Value::Null | Value::AutomationNull => String::new(),
             Value::Array(array)
-                if array.element_type.as_ref().is_some_and(|t| t.full_name() == "System.Char") =>
+                if array
+                    .element_type
+                    .as_ref()
+                    .is_some_and(|t| t.full_name() == "System.Char") =>
             {
                 let units: Vec<u16> = array
                     .to_vec()
@@ -504,13 +553,17 @@ impl Module for ConsoleModule {
                 e.bom = false;
                 make("System.Text.Encoding", e)?
             }
-            "windowwidth" | "bufferwidth" | "largestwindowwidth" => Value::Int32(cx.host().width() as i32),
+            "windowwidth" | "bufferwidth" | "largestwindowwidth" => {
+                Value::Int32(cx.host().width() as i32)
+            }
             "windowheight" | "bufferheight" | "largestwindowheight" => Value::Int32(30),
             "cursorleft" | "cursortop" | "windowleft" | "windowtop" => Value::Int32(0),
             "foregroundcolor" => enum_value("System.ConsoleColor", *FOREGROUND.lock()),
             "backgroundcolor" => enum_value("System.ConsoleColor", *BACKGROUND.lock()),
             "title" => Value::string(TITLE.lock().clone()),
-            "keyavailable" | "capslock" | "numberlock" | "treatcontrolcasinput" => Value::Bool(false),
+            "keyavailable" | "capslock" | "numberlock" | "treatcontrolcasinput" => {
+                Value::Bool(false)
+            }
             "isoutputredirected" | "isinputredirected" | "iserrorredirected" => {
                 Value::Bool(!cx.host().is_interactive())
             }
@@ -541,8 +594,16 @@ impl Module for ConsoleModule {
                 *TITLE.lock() = text_arg(cx, &value);
                 Ok(true)
             }
-            "outputencoding" | "inputencoding" | "windowwidth" | "windowheight" | "bufferwidth"
-            | "bufferheight" | "cursorleft" | "cursortop" | "cursorvisible" | "cursorsize"
+            "outputencoding"
+            | "inputencoding"
+            | "windowwidth"
+            | "windowheight"
+            | "bufferwidth"
+            | "bufferheight"
+            | "cursorleft"
+            | "cursortop"
+            | "cursorvisible"
+            | "cursorsize"
             | "treatcontrolcasinput" => Ok(true),
             _ => Ok(false),
         }
@@ -589,9 +650,8 @@ impl Module for ConsoleModule {
                 }
                 Ok(Some(Value::AutomationNull))
             }
-            "beep" | "setcursorposition" | "setwindowsize" | "setbuffersize" | "openstandardoutput" => {
-                Ok(Some(Value::AutomationNull))
-            }
+            "beep" | "setcursorposition" | "setwindowsize" | "setbuffersize"
+            | "openstandardoutput" => Ok(Some(Value::AutomationNull)),
             "openstandardinput" | "openstandarderror" => Ok(Some(Value::AutomationNull)),
             "setout" | "seterror" | "setin" => Ok(Some(Value::AutomationNull)),
             _ => Ok(None),
@@ -601,20 +661,32 @@ impl Module for ConsoleModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("BackgroundColor", "System.ConsoleColor BackgroundColor {get;set;}"),
+                (
+                    "BackgroundColor",
+                    "System.ConsoleColor BackgroundColor {get;set;}",
+                ),
                 ("BufferHeight", "int BufferHeight {get;set;}"),
                 ("BufferWidth", "int BufferWidth {get;set;}"),
                 ("CursorVisible", "bool CursorVisible {get;set;}"),
                 ("Error", "System.IO.TextWriter Error {get;}"),
-                ("ForegroundColor", "System.ConsoleColor ForegroundColor {get;set;}"),
+                (
+                    "ForegroundColor",
+                    "System.ConsoleColor ForegroundColor {get;set;}",
+                ),
                 ("In", "System.IO.TextReader In {get;}"),
-                ("InputEncoding", "System.Text.Encoding InputEncoding {get;set;}"),
+                (
+                    "InputEncoding",
+                    "System.Text.Encoding InputEncoding {get;set;}",
+                ),
                 ("IsErrorRedirected", "bool IsErrorRedirected {get;}"),
                 ("IsInputRedirected", "bool IsInputRedirected {get;}"),
                 ("IsOutputRedirected", "bool IsOutputRedirected {get;}"),
                 ("KeyAvailable", "bool KeyAvailable {get;}"),
                 ("Out", "System.IO.TextWriter Out {get;}"),
-                ("OutputEncoding", "System.Text.Encoding OutputEncoding {get;set;}"),
+                (
+                    "OutputEncoding",
+                    "System.Text.Encoding OutputEncoding {get;set;}",
+                ),
                 ("Title", "string Title {get;set;}"),
                 ("WindowHeight", "int WindowHeight {get;set;}"),
                 ("WindowWidth", "int WindowWidth {get;set;}"),
@@ -656,10 +728,13 @@ impl Module for GcModule {
         _cx: &mut dyn CallContext,
     ) -> MemberResult {
         match name {
-            "collect" | "waitforpendingfinalizers" | "keepalive" | "suppressfinalize"
-            | "reregisterforfinalize" | "addmemorypressure" | "removememorypressure" => {
-                Ok(Some(Value::AutomationNull))
-            }
+            "collect"
+            | "waitforpendingfinalizers"
+            | "keepalive"
+            | "suppressfinalize"
+            | "reregisterforfinalize"
+            | "addmemorypressure"
+            | "removememorypressure" => Ok(Some(Value::AutomationNull)),
             "gettotalmemory" => Ok(Some(Value::Int64(0))),
             "gettotalallocatedbytes" => Ok(Some(Value::Int64(0))),
             "collectioncount" => Ok(Some(Value::Int32(0))),
@@ -672,13 +747,25 @@ impl Module for GcModule {
         defs(
             &[
                 ("MaxGeneration", "int MaxGeneration {get;}"),
-                ("Collect", "void Collect(), void Collect(int generation), void Collect(int generation, System.GCCollectionMode mode)"),
+                (
+                    "Collect",
+                    "void Collect(), void Collect(int generation), void Collect(int generation, System.GCCollectionMode mode)",
+                ),
                 ("CollectionCount", "int CollectionCount(int generation)"),
-                ("GetTotalMemory", "long GetTotalMemory(bool forceFullCollection)"),
+                (
+                    "GetTotalMemory",
+                    "long GetTotalMemory(bool forceFullCollection)",
+                ),
                 ("GetTotalAllocatedBytes", "long GetTotalAllocatedBytes()"),
                 ("KeepAlive", "void KeepAlive(System.Object obj)"),
-                ("SuppressFinalize", "void SuppressFinalize(System.Object obj)"),
-                ("WaitForPendingFinalizers", "void WaitForPendingFinalizers()"),
+                (
+                    "SuppressFinalize",
+                    "void SuppressFinalize(System.Object obj)",
+                ),
+                (
+                    "WaitForPendingFinalizers",
+                    "void WaitForPendingFinalizers()",
+                ),
             ],
             true,
         )

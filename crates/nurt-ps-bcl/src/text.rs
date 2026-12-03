@@ -47,7 +47,12 @@ fn append_text(cx: &mut dyn CallContext, value: &Value) -> Vec<u16> {
     match value {
         Value::Char(c) => vec![*c],
         Value::Null | Value::AutomationNull => Vec::new(),
-        Value::Array(array) if array.element_type.as_ref().is_some_and(|t| t.full_name() == "System.Char") => {
+        Value::Array(array)
+            if array
+                .element_type
+                .as_ref()
+                .is_some_and(|t| t.full_name() == "System.Char") =>
+        {
             array
                 .to_vec()
                 .iter()
@@ -215,7 +220,11 @@ impl Module for StringBuilderModule {
                 }
                 let at = to_usize(cx, &args[0], "index")?;
                 let piece = append_text(cx, &args[1]);
-                let times = if args.len() == 3 { to_usize(cx, &args[2], "count")? } else { 1 };
+                let times = if args.len() == 3 {
+                    to_usize(cx, &args[2], "count")?
+                } else {
+                    1
+                };
                 let mut guard = b.units.lock();
                 if at > guard.len() {
                     return Err(arg_range("index"));
@@ -319,7 +328,12 @@ impl Module for StringBuilderModule {
         }
     }
 
-    fn obj_index_get(&self, obj: &BclObject, index: &Value, cx: &mut dyn CallContext) -> MemberResult {
+    fn obj_index_get(
+        &self,
+        obj: &BclObject,
+        index: &Value,
+        cx: &mut dyn CallContext,
+    ) -> MemberResult {
         let Some(b) = obj.data::<Builder>() else {
             return Ok(None);
         };
@@ -395,12 +409,18 @@ impl Module for StringBuilderModule {
                     "Insert",
                     "System.Text.StringBuilder Insert(int index, string value), System.Text.StringBuilder Insert(int index, string value, int count)",
                 ),
-                ("Remove", "System.Text.StringBuilder Remove(int startIndex, int length)"),
+                (
+                    "Remove",
+                    "System.Text.StringBuilder Remove(int startIndex, int length)",
+                ),
                 (
                     "Replace",
                     "System.Text.StringBuilder Replace(string oldValue, string newValue), System.Text.StringBuilder Replace(string oldValue, string newValue, int startIndex, int count)",
                 ),
-                ("ToString", "string ToString(), string ToString(int startIndex, int length)"),
+                (
+                    "ToString",
+                    "string ToString(), string ToString(int startIndex, int length)",
+                ),
             ],
             false,
         )
@@ -502,13 +522,23 @@ impl EncData {
                 .collect(),
             EncKind::Utf16 { big } => text
                 .encode_utf16()
-                .flat_map(|u| if big { u.to_be_bytes() } else { u.to_le_bytes() })
+                .flat_map(|u| {
+                    if big {
+                        u.to_be_bytes()
+                    } else {
+                        u.to_le_bytes()
+                    }
+                })
                 .collect(),
             EncKind::Utf32 { big } => text
                 .chars()
                 .flat_map(|c| {
                     let n = c as u32;
-                    if big { n.to_be_bytes() } else { n.to_le_bytes() }
+                    if big {
+                        n.to_be_bytes()
+                    } else {
+                        n.to_le_bytes()
+                    }
                 })
                 .collect(),
             EncKind::Other(e) => e.encode(text).0.into_owned(),
@@ -527,7 +557,13 @@ impl EncData {
             EncKind::Utf16 { big } => {
                 let units: Vec<u16> = bytes
                     .chunks_exact(2)
-                    .map(|c| if big { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) })
+                    .map(|c| {
+                        if big {
+                            u16::from_be_bytes([c[0], c[1]])
+                        } else {
+                            u16::from_le_bytes([c[0], c[1]])
+                        }
+                    })
                     .collect();
                 let mut text = String::from_utf16_lossy(&units);
                 if bytes.len() % 2 == 1 {
@@ -574,7 +610,10 @@ fn enc_of(value: &Value) -> Option<EncData> {
 }
 
 /// The encoding of an argument that is an `Encoding` object or a name.
-pub(crate) fn encoding_arg(cx: &mut dyn CallContext, value: &Value) -> Result<EncData, RuntimeError> {
+pub(crate) fn encoding_arg(
+    cx: &mut dyn CallContext,
+    value: &Value,
+) -> Result<EncData, RuntimeError> {
     if let Some(data) = enc_of(value) {
         return Ok(data);
     }
@@ -610,19 +649,25 @@ fn by_code_page(page: i64) -> Option<EncData> {
                 936 => "gbk",
                 949 => "euc-kr",
                 950 => "big5",
-                1250..=1258 => return encoding_rs::Encoding::for_label(format!("windows-{page}").as_bytes()).map(|e| simple(EncKind::Other(e), false)),
+                1250..=1258 => {
+                    return encoding_rs::Encoding::for_label(format!("windows-{page}").as_bytes())
+                        .map(|e| simple(EncKind::Other(e), false));
+                }
                 20866 => "koi8-r",
                 21866 => "koi8-u",
                 28592..=28599 | 28603 | 28605 => {
-                    return encoding_rs::Encoding::for_label(format!("iso-8859-{}", page - 28590).as_bytes())
-                        .map(|e| simple(EncKind::Other(e), false));
+                    return encoding_rs::Encoding::for_label(
+                        format!("iso-8859-{}", page - 28590).as_bytes(),
+                    )
+                    .map(|e| simple(EncKind::Other(e), false));
                 }
                 51932 => "euc-jp",
                 54936 => "gb18030",
                 10000 => "macintosh",
                 _ => return None,
             };
-            encoding_rs::Encoding::for_label(label.as_bytes()).map(|e| simple(EncKind::Other(e), false))
+            encoding_rs::Encoding::for_label(label.as_bytes())
+                .map(|e| simple(EncKind::Other(e), false))
         }
     })
 }
@@ -714,7 +759,9 @@ impl Module for EncodingModule {
             "webname" | "headername" | "bodyname" => Value::string(e.body_name()),
             "encodingname" => Value::string(e.display()),
             "codepage" => Value::Int32(if e.code_page == 0 { 65001 } else { e.code_page }),
-            "isbrowserdisplay" | "isbrowsersave" | "ismailnewsdisplay" | "ismailnewssave" => Value::Bool(true),
+            "isbrowserdisplay" | "isbrowsersave" | "ismailnewsdisplay" | "ismailnewssave" => {
+                Value::Bool(true)
+            }
             "issinglebyte" => Value::Bool(matches!(e.kind, EncKind::Ascii | EncKind::Latin1)),
             "isreadonly" => Value::Bool(true),
             "preamble" => Value::Null,
@@ -736,10 +783,13 @@ impl Module for EncodingModule {
             ("getbytes", 1) => match &args[0] {
                 Value::Array(_) => {
                     let chars = value_list(cx, &args[0]);
-                    let units: Vec<u16> = chars.iter().filter_map(|c| match c {
-                        Value::Char(u) => Some(*u),
-                        _ => None,
-                    }).collect();
+                    let units: Vec<u16> = chars
+                        .iter()
+                        .filter_map(|c| match c {
+                            Value::Char(u) => Some(*u),
+                            _ => None,
+                        })
+                        .collect();
                     Ok(Some(byte_array(cx, &e.encode(&from_u16(&units)))))
                 }
                 Value::Null | Value::AutomationNull => Err(arg_null("s")),
@@ -756,7 +806,10 @@ impl Module for EncodingModule {
                 if start + count > units.len() {
                     return Err(arg_range("count"));
                 }
-                Ok(Some(byte_array(cx, &e.encode(&from_u16(&units[start..start + count])))))
+                Ok(Some(byte_array(
+                    cx,
+                    &e.encode(&from_u16(&units[start..start + count])),
+                )))
             }
             ("getstring", 1) => {
                 let bytes = to_bytes(cx, &args[0])?;
@@ -785,10 +838,13 @@ impl Module for EncodingModule {
                 let text = match &args[0] {
                     Value::Array(_) => {
                         let chars = value_list(cx, &args[0]);
-                        let units: Vec<u16> = chars.iter().filter_map(|c| match c {
-                            Value::Char(u) => Some(*u),
-                            _ => None,
-                        }).collect();
+                        let units: Vec<u16> = chars
+                            .iter()
+                            .filter_map(|c| match c {
+                                Value::Char(u) => Some(*u),
+                                _ => None,
+                            })
+                            .collect();
                         from_u16(&units)
                     }
                     other => text_arg(cx, other),
@@ -835,7 +891,8 @@ impl Module for EncodingModule {
     }
 
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
-        obj.data::<EncData>().map(|e| format!("enc:{}:{}", e.code_page, e.bom))
+        obj.data::<EncData>()
+            .map(|e| format!("enc:{}:{}", e.code_page, e.bom))
     }
 
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
@@ -847,7 +904,10 @@ impl Module for EncodingModule {
         defs(
             &[
                 ("ASCII", "System.Text.Encoding ASCII {get;}"),
-                ("BigEndianUnicode", "System.Text.Encoding BigEndianUnicode {get;}"),
+                (
+                    "BigEndianUnicode",
+                    "System.Text.Encoding BigEndianUnicode {get;}",
+                ),
                 ("Default", "System.Text.Encoding Default {get;}"),
                 ("Latin1", "System.Text.Encoding Latin1 {get;}"),
                 ("Unicode", "System.Text.Encoding Unicode {get;}"),

@@ -51,7 +51,11 @@ fn round_double(x: f64, digits: i64, mode: i128) -> f64 {
         4 => scaled.ceil(),
         _ => scaled.round_ties_even(),
     };
-    if digits == 0 { rounded } else { rounded / scale }
+    if digits == 0 {
+        rounded
+    } else {
+        rounded / scale
+    }
 }
 
 fn round_decimal(d: Decimal, digits: u32, mode: i128) -> Decimal {
@@ -97,7 +101,10 @@ fn pick_extreme(
     want_max: bool,
 ) -> Result<Value, RuntimeError> {
     let kind = promote(a, b);
-    let (x, y) = (cx.convert_to(a, kind.full())?, cx.convert_to(b, kind.full())?);
+    let (x, y) = (
+        cx.convert_to(a, kind.full())?,
+        cx.convert_to(b, kind.full())?,
+    );
     let fx = to_f64(cx, &x)?;
     let fy = to_f64(cx, &y)?;
     if fx.is_nan() || fy.is_nan() {
@@ -330,25 +337,43 @@ impl Module for MathModule {
                 ("PI", "double PI {get;}"),
                 ("E", "double E {get;}"),
                 ("Tau", "double Tau {get;}"),
-                ("Abs", "double Abs(double value), int Abs(int value), long Abs(long value), decimal Abs(decimal value)"),
+                (
+                    "Abs",
+                    "double Abs(double value), int Abs(int value), long Abs(long value), decimal Abs(decimal value)",
+                ),
                 ("Acos", "double Acos(double d)"),
                 ("Asin", "double Asin(double d)"),
                 ("Atan", "double Atan(double d)"),
                 ("Atan2", "double Atan2(double y, double x)"),
                 ("Cbrt", "double Cbrt(double d)"),
-                ("Ceiling", "double Ceiling(double a), decimal Ceiling(decimal d)"),
-                ("Clamp", "double Clamp(double value, double min, double max), int Clamp(int value, int min, int max)"),
+                (
+                    "Ceiling",
+                    "double Ceiling(double a), decimal Ceiling(decimal d)",
+                ),
+                (
+                    "Clamp",
+                    "double Clamp(double value, double min, double max), int Clamp(int value, int min, int max)",
+                ),
                 ("Cos", "double Cos(double d)"),
                 ("Cosh", "double Cosh(double value)"),
                 ("DivRem", "int DivRem(int a, int b, [ref] int result)"),
                 ("Exp", "double Exp(double d)"),
                 ("Floor", "double Floor(double d), decimal Floor(decimal d)"),
                 ("IEEERemainder", "double IEEERemainder(double x, double y)"),
-                ("Log", "double Log(double d), double Log(double a, double newBase)"),
+                (
+                    "Log",
+                    "double Log(double d), double Log(double a, double newBase)",
+                ),
                 ("Log10", "double Log10(double d)"),
                 ("Log2", "double Log2(double x)"),
-                ("Max", "double Max(double val1, double val2), int Max(int val1, int val2), long Max(long val1, long val2)"),
-                ("Min", "double Min(double val1, double val2), int Min(int val1, int val2), long Min(long val1, long val2)"),
+                (
+                    "Max",
+                    "double Max(double val1, double val2), int Max(int val1, int val2), long Max(long val1, long val2)",
+                ),
+                (
+                    "Min",
+                    "double Min(double val1, double val2), int Min(int val1, int val2), long Min(long val1, long val2)",
+                ),
                 ("Pow", "double Pow(double x, double y)"),
                 (
                     "Round",
@@ -360,10 +385,16 @@ impl Module for MathModule {
                 ("Sqrt", "double Sqrt(double d)"),
                 ("Tan", "double Tan(double a)"),
                 ("Tanh", "double Tanh(double value)"),
-                ("Truncate", "double Truncate(double d), decimal Truncate(decimal d)"),
+                (
+                    "Truncate",
+                    "double Truncate(double d), decimal Truncate(decimal d)",
+                ),
                 ("BigMul", "long BigMul(int a, int b)"),
                 ("CopySign", "double CopySign(double x, double y)"),
-                ("FusedMultiplyAdd", "double FusedMultiplyAdd(double x, double y, double z)"),
+                (
+                    "FusedMultiplyAdd",
+                    "double FusedMultiplyAdd(double x, double y, double z)",
+                ),
                 ("ScaleB", "double ScaleB(double x, int n)"),
             ],
             true,
@@ -415,7 +446,9 @@ fn parse_radix(text: &str, radix: u32, kind: NumKind) -> Result<Value, RuntimeEr
         _ => trimmed,
     };
     if digits.is_empty() {
-        return Err(RuntimeError::argument("Could not find any recognizable digits."));
+        return Err(RuntimeError::argument(
+            "Could not find any recognizable digits.",
+        ));
     }
     let raw = u64::from_str_radix(digits, radix).map_err(|e| match e.kind() {
         std::num::IntErrorKind::PosOverflow => overflow("Int64"),
@@ -445,7 +478,8 @@ fn convert_number(
     if let Some(second) = args.get(1) {
         match plain_i128(second) {
             Some(n) if !matches!(second, Value::Enum(_)) => {
-                radix = Some(u32::try_from(n).map_err(|_| RuntimeError::argument("Invalid Base."))?);
+                radix =
+                    Some(u32::try_from(n).map_err(|_| RuntimeError::argument("Invalid Base."))?);
             }
             _ => culture = culture_arg(cx, second)?,
         }
@@ -475,7 +509,9 @@ fn convert_number(
             }
         },
         Value::Bool(b) | Value::Switch(b) => {
-            if matches!(kind, NumKind::Single | NumKind::Double | NumKind::Decimal) || kind.is_integer() {
+            if matches!(kind, NumKind::Single | NumKind::Double | NumKind::Decimal)
+                || kind.is_integer()
+            {
                 Ok(kind.wrap(i128::from(*b)).unwrap_or_else(zero))
             } else {
                 Ok(zero())
@@ -520,7 +556,11 @@ fn radix_text(value: &Value, radix: u32) -> Option<String> {
         Value::Int32(_) | Value::UInt32(_) => 32,
         _ => 64,
     };
-    let masked: u128 = if bits >= 128 { n as u128 } else { (n as u128) & ((1u128 << bits) - 1) };
+    let masked: u128 = if bits >= 128 {
+        n as u128
+    } else {
+        (n as u128) & ((1u128 << bits) - 1)
+    };
     Some(match radix {
         2 => format!("{masked:b}"),
         8 => format!("{masked:o}"),
@@ -618,7 +658,9 @@ impl Module for ConvertModule {
                 Ok(Some(Value::string(text)))
             }
             ("tostring", 2) => {
-                if let Some(second) = plain_i128(&args[1]).filter(|_| !matches!(args[1], Value::Enum(_))) {
+                if let Some(second) =
+                    plain_i128(&args[1]).filter(|_| !matches!(args[1], Value::Enum(_)))
+                {
                     let radix = u32::try_from(second).unwrap_or(0);
                     if !matches!(radix, 2 | 8 | 10 | 16) {
                         return Err(RuntimeError::argument("Invalid Base."));
@@ -640,7 +682,10 @@ impl Module for ConvertModule {
                     return Err(arg_null("inArray"));
                 }
                 let bytes = to_bytes(cx, &args[0])?;
-                let (slice, rest): (&[u8], &[Value]) = if args.len() >= 3 && plain_i128(&args[1]).is_some() && !matches!(args[1], Value::Enum(_)) {
+                let (slice, rest): (&[u8], &[Value]) = if args.len() >= 3
+                    && plain_i128(&args[1]).is_some()
+                    && !matches!(args[1], Value::Enum(_))
+                {
                     let offset = to_usize(cx, &args[1], "offset")?;
                     let length = to_usize(cx, &args[2], "length")?;
                     if offset + length > bytes.len() {
@@ -741,13 +786,25 @@ impl Module for ConvertModule {
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("ToInt32", "int ToInt32(System.Object value), int ToInt32(string value, int fromBase)"),
-                ("ToInt64", "long ToInt64(System.Object value), long ToInt64(string value, int fromBase)"),
-                ("ToInt16", "short ToInt16(System.Object value), short ToInt16(string value, int fromBase)"),
+                (
+                    "ToInt32",
+                    "int ToInt32(System.Object value), int ToInt32(string value, int fromBase)",
+                ),
+                (
+                    "ToInt64",
+                    "long ToInt64(System.Object value), long ToInt64(string value, int fromBase)",
+                ),
+                (
+                    "ToInt16",
+                    "short ToInt16(System.Object value), short ToInt16(string value, int fromBase)",
+                ),
                 ("ToUInt16", "ushort ToUInt16(System.Object value)"),
                 ("ToUInt32", "uint ToUInt32(System.Object value)"),
                 ("ToUInt64", "ulong ToUInt64(System.Object value)"),
-                ("ToByte", "byte ToByte(System.Object value), byte ToByte(string value, int fromBase)"),
+                (
+                    "ToByte",
+                    "byte ToByte(System.Object value), byte ToByte(string value, int fromBase)",
+                ),
                 ("ToSByte", "sbyte ToSByte(System.Object value)"),
                 ("ToDouble", "double ToDouble(System.Object value)"),
                 ("ToSingle", "float ToSingle(System.Object value)"),
@@ -830,10 +887,17 @@ impl Module for BitConverterModule {
                 Some(bytes) => Ok(Some(byte_array(cx, &bytes))),
                 None => Err(no_overload("GetBytes", 1)),
             },
-            ("toint16" | "touint16" | "toint32" | "touint32" | "toint64" | "touint64" | "tosingle"
-            | "todouble" | "toboolean" | "tochar", 1 | 2) => {
+            (
+                "toint16" | "touint16" | "toint32" | "touint32" | "toint64" | "touint64"
+                | "tosingle" | "todouble" | "toboolean" | "tochar",
+                1 | 2,
+            ) => {
                 let bytes = to_bytes(cx, &args[0])?;
-                let start = if args.len() == 2 { to_usize(cx, &args[1], "startIndex")? } else { 0 };
+                let start = if args.len() == 2 {
+                    to_usize(cx, &args[1], "startIndex")?
+                } else {
+                    0
+                };
                 let value = match name {
                     "toint16" => Value::Int16(i16::from_le_bytes(take::<2>(&bytes, start)?)),
                     "touint16" => Value::UInt16(u16::from_le_bytes(take::<2>(&bytes, start)?)),
@@ -850,7 +914,11 @@ impl Module for BitConverterModule {
             }
             ("tostring", 1..=3) => {
                 let bytes = to_bytes(cx, &args[0])?;
-                let start = if args.len() >= 2 { to_usize(cx, &args[1], "startIndex")? } else { 0 };
+                let start = if args.len() >= 2 {
+                    to_usize(cx, &args[1], "startIndex")?
+                } else {
+                    0
+                };
                 let end = if args.len() == 3 {
                     start + to_usize(cx, &args[2], "length")?
                 } else {
@@ -859,13 +927,24 @@ impl Module for BitConverterModule {
                 if start > bytes.len() || end > bytes.len() {
                     return Err(arg_range("startIndex"));
                 }
-                let parts: Vec<String> = bytes[start..end].iter().map(|b| format!("{b:02X}")).collect();
+                let parts: Vec<String> = bytes[start..end]
+                    .iter()
+                    .map(|b| format!("{b:02X}"))
+                    .collect();
                 Ok(Some(Value::string(parts.join("-"))))
             }
-            ("doubletoint64bits", 1) => Ok(Some(Value::Int64(to_f64(cx, &args[0])?.to_bits() as i64))),
-            ("int64bitstodouble", 1) => Ok(Some(Value::Double(f64::from_bits(to_i64(cx, &args[0])? as u64)))),
-            ("singletoint32bits", 1) => Ok(Some(Value::Int32((to_f64(cx, &args[0])? as f32).to_bits() as i32))),
-            ("int32bitstosingle", 1) => Ok(Some(Value::Single(f32::from_bits(to_i64(cx, &args[0])? as u32)))),
+            ("doubletoint64bits", 1) => {
+                Ok(Some(Value::Int64(to_f64(cx, &args[0])?.to_bits() as i64)))
+            }
+            ("int64bitstodouble", 1) => Ok(Some(Value::Double(f64::from_bits(
+                to_i64(cx, &args[0])? as u64,
+            )))),
+            ("singletoint32bits", 1) => Ok(Some(Value::Int32(
+                (to_f64(cx, &args[0])? as f32).to_bits() as i32,
+            ))),
+            ("int32bitstosingle", 1) => Ok(Some(Value::Single(f32::from_bits(
+                to_i64(cx, &args[0])? as u32,
+            )))),
             _ => Ok(None),
         }
     }
@@ -874,7 +953,10 @@ impl Module for BitConverterModule {
         defs(
             &[
                 ("IsLittleEndian", "bool IsLittleEndian {get;}"),
-                ("GetBytes", "byte[] GetBytes(int value), byte[] GetBytes(long value), byte[] GetBytes(double value)"),
+                (
+                    "GetBytes",
+                    "byte[] GetBytes(int value), byte[] GetBytes(long value), byte[] GetBytes(double value)",
+                ),
                 ("ToInt16", "short ToInt16(byte[] value, int startIndex)"),
                 ("ToUInt16", "ushort ToUInt16(byte[] value, int startIndex)"),
                 ("ToInt32", "int ToInt32(byte[] value, int startIndex)"),
@@ -961,7 +1043,9 @@ impl Module for RandomModule {
             return Ok(None);
         };
         match (name, args.len()) {
-            ("next", 0) => Ok(Some(Value::Int32(bounded(state, 0, i64::from(i32::MAX)) as i32))),
+            ("next", 0) => Ok(Some(Value::Int32(
+                bounded(state, 0, i64::from(i32::MAX)) as i32
+            ))),
             ("next", 1) => {
                 let max = to_i64(cx, &args[0])?;
                 if max < 0 {
@@ -994,8 +1078,12 @@ impl Module for RandomModule {
                 }
                 Ok(Some(Value::Int64(bounded(state, min, max))))
             }
-            ("nextdouble", 0) => Ok(Some(Value::Double((next_u64(state) >> 11) as f64 / (1u64 << 53) as f64))),
-            ("nextsingle", 0) => Ok(Some(Value::Single((next_u64(state) >> 40) as f32 / (1u64 << 24) as f32))),
+            ("nextdouble", 0) => Ok(Some(Value::Double(
+                (next_u64(state) >> 11) as f64 / (1u64 << 53) as f64,
+            ))),
+            ("nextsingle", 0) => Ok(Some(Value::Single(
+                (next_u64(state) >> 40) as f32 / (1u64 << 24) as f32,
+            ))),
             ("nextbytes", 1) => match &args[0] {
                 Value::Array(array) => {
                     let mut items = array.items.write();
@@ -1017,10 +1105,16 @@ impl Module for RandomModule {
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
-                ("Next", "int Next(), int Next(int maxValue), int Next(int minValue, int maxValue)"),
+                (
+                    "Next",
+                    "int Next(), int Next(int maxValue), int Next(int minValue, int maxValue)",
+                ),
                 ("NextBytes", "void NextBytes(byte[] buffer)"),
                 ("NextDouble", "double NextDouble()"),
-                ("NextInt64", "long NextInt64(), long NextInt64(long maxValue), long NextInt64(long minValue, long maxValue)"),
+                (
+                    "NextInt64",
+                    "long NextInt64(), long NextInt64(long maxValue), long NextInt64(long minValue, long maxValue)",
+                ),
                 ("NextSingle", "float NextSingle()"),
             ],
             false,

@@ -20,9 +20,7 @@ use nurt_ps_runtime::value::{
     DateTimeKind, PsDateTime, PsTimeSpan, TICKS_PER_SECOND, UNIX_EPOCH_TICKS, Value,
 };
 
-use crate::base::{
-    BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of,
-};
+use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
 use crate::culture::{Culture, by_name, culture_arg, current};
 use crate::datefmt::{
     DateParts, MAX_TICKS, TICKS_PER_DAY, TICKS_PER_MS, days_from_civil, days_in_month,
@@ -32,8 +30,8 @@ use crate::datefmt::{
 };
 use crate::enums::DATE_TIME_STYLES;
 use crate::util::{
-    arg_range, enum_arg, enum_value, format_error, no_overload, plain_i128, set_ref,
-    text_arg, to_f64, to_i64, value_list,
+    arg_range, enum_arg, enum_value, format_error, no_overload, plain_i128, set_ref, text_arg,
+    to_f64, to_i64, value_list,
 };
 
 const FILETIME_EPOCH_TICKS: i64 = 504_911_232_000_000_000;
@@ -85,7 +83,11 @@ fn add_ticks(dt: PsDateTime, delta: i128) -> Result<PsDateTime, RuntimeError> {
     Ok(PsDateTime::new(total as i64, dt.kind()))
 }
 
-fn units_to_ticks(cx: &mut dyn CallContext, value: &Value, unit: f64) -> Result<i128, RuntimeError> {
+fn units_to_ticks(
+    cx: &mut dyn CallContext,
+    value: &Value,
+    unit: f64,
+) -> Result<i128, RuntimeError> {
     let number = to_f64(cx, value)?;
     let ticks = (number * unit).round();
     if !ticks.is_finite() || ticks.abs() > 9.3e18 {
@@ -104,7 +106,10 @@ fn add_months(dt: PsDateTime, months: i64) -> Result<PsDateTime, RuntimeError> {
     }
     let day = p.day.min(days_in_month(year, month));
     let date = make_ticks(year, month, day, 0, 0, 0, 0).ok_or_else(unrepresentable)?;
-    Ok(PsDateTime::new(date + dt.ticks.rem_euclid(TICKS_PER_DAY), dt.kind()))
+    Ok(PsDateTime::new(
+        date + dt.ticks.rem_euclid(TICKS_PER_DAY),
+        dt.kind(),
+    ))
 }
 
 fn oa_base() -> i64 {
@@ -216,8 +221,8 @@ impl Module for DateTimeModule {
             }
             3 | 6 | 7 => {
                 let g = |i: usize| ints.get(i).copied().unwrap_or(0);
-                let ticks =
-                    make_ticks(g(0), g(1), g(2), g(3), g(4), g(5), g(6) * TICKS_PER_MS).ok_or_else(bad)?;
+                let ticks = make_ticks(g(0), g(1), g(2), g(3), g(4), g(5), g(6) * TICKS_PER_MS)
+                    .ok_or_else(bad)?;
                 Ok(Value::DateTime(PsDateTime::new(ticks, kind)))
             }
             _ => Err(crate::util::no_ctor("System.DateTime")),
@@ -232,7 +237,11 @@ impl Module for DateTimeModule {
                     Some(dt) => Ok(Some(Value::DateTime(dt))),
                     None => {
                         let _ = cx;
-                        Err(RuntimeError::invalid_cast(text, "System.String", "System.DateTime"))
+                        Err(RuntimeError::invalid_cast(
+                            text,
+                            "System.String",
+                            "System.DateTime",
+                        ))
                     }
                 }
             }
@@ -293,7 +302,10 @@ impl Module for DateTimeModule {
                         Ok(Some(Value::Bool(true)))
                     }
                     None => {
-                        set_ref(&args[last], Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified)));
+                        set_ref(
+                            &args[last],
+                            Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified)),
+                        );
                         Ok(Some(Value::Bool(false)))
                     }
                 }
@@ -309,7 +321,10 @@ impl Module for DateTimeModule {
                         Ok(Some(Value::Bool(true)))
                     }
                     None => {
-                        set_ref(&args[last], Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified)));
+                        set_ref(
+                            &args[last],
+                            Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified)),
+                        );
                         Ok(Some(Value::Bool(false)))
                     }
                 }
@@ -340,7 +355,9 @@ impl Module for DateTimeModule {
                 _ => Err(no_overload("Compare", 2)),
             },
             ("specifykind", 2) => match (dt_of(&args[0]), kind_from(&args[1])) {
-                (Some(dt), Some(kind)) => Ok(Some(Value::DateTime(PsDateTime::new(dt.ticks, kind)))),
+                (Some(dt), Some(kind)) => {
+                    Ok(Some(Value::DateTime(PsDateTime::new(dt.ticks, kind))))
+                }
                 _ => Err(no_overload("SpecifyKind", 2)),
             },
             ("fromfiletime" | "fromfiletimeutc", 1) => {
@@ -361,11 +378,18 @@ impl Module for DateTimeModule {
                 if !(0..=MAX_TICKS).contains(&ticks) {
                     return Err(arg_range("d"));
                 }
-                Ok(Some(Value::DateTime(PsDateTime::new(ticks, DateTimeKind::Unspecified))))
+                Ok(Some(Value::DateTime(PsDateTime::new(
+                    ticks,
+                    DateTimeKind::Unspecified,
+                ))))
             }
             ("op_subtraction", 2) => match (dt_of(&args[0]), dt_of(&args[1]), ts_of(&args[1])) {
-                (Some(a), Some(b), _) => Ok(Some(Value::TimeSpan(PsTimeSpan::from_ticks(a.ticks - b.ticks)))),
-                (Some(a), None, Some(t)) => Ok(Some(Value::DateTime(add_ticks(a, -i128::from(t.ticks))?))),
+                (Some(a), Some(b), _) => Ok(Some(Value::TimeSpan(PsTimeSpan::from_ticks(
+                    a.ticks - b.ticks,
+                )))),
+                (Some(a), None, Some(t)) => {
+                    Ok(Some(Value::DateTime(add_ticks(a, -i128::from(t.ticks))?)))
+                }
                 _ => Err(no_overload("op_Subtraction", 2)),
             },
             ("op_addition", 2) => match (dt_of(&args[0]), ts_of(&args[1])) {
@@ -400,8 +424,13 @@ impl Module for DateTimeModule {
             "ticks" => Value::Int64(dt.ticks),
             "dayofweek" => enum_value("System.DayOfWeek", i128::from(p.dow)),
             "dayofyear" => Value::Int32(p.doy as i32),
-            "date" => Value::DateTime(PsDateTime::new(dt.ticks - dt.ticks.rem_euclid(TICKS_PER_DAY), dt.kind())),
-            "timeofday" => Value::TimeSpan(PsTimeSpan::from_ticks(dt.ticks.rem_euclid(TICKS_PER_DAY))),
+            "date" => Value::DateTime(PsDateTime::new(
+                dt.ticks - dt.ticks.rem_euclid(TICKS_PER_DAY),
+                dt.kind(),
+            )),
+            "timeofday" => {
+                Value::TimeSpan(PsTimeSpan::from_ticks(dt.ticks.rem_euclid(TICKS_PER_DAY)))
+            }
             "kind" => kind_value(dt.kind()),
             _ => return Ok(None),
         }))
@@ -526,7 +555,10 @@ impl Module for DateTimeModule {
                 ("DaysInMonth", "int DaysInMonth(int year, int month)"),
                 ("IsLeapYear", "bool IsLeapYear(int year)"),
                 ("Compare", "int Compare(datetime t1, datetime t2)"),
-                ("SpecifyKind", "datetime SpecifyKind(datetime value, System.DateTimeKind kind)"),
+                (
+                    "SpecifyKind",
+                    "datetime SpecifyKind(datetime value, System.DateTimeKind kind)",
+                ),
                 ("FromFileTime", "datetime FromFileTime(long fileTime)"),
                 ("FromFileTimeUtc", "datetime FromFileTimeUtc(long fileTime)"),
                 ("FromOADate", "datetime FromOADate(double d)"),
@@ -560,11 +592,20 @@ impl Module for DateTimeModule {
                 ("AddSeconds", "datetime AddSeconds(double value)"),
                 ("AddTicks", "datetime AddTicks(long value)"),
                 ("AddYears", "datetime AddYears(int value)"),
-                ("CompareTo", "int CompareTo(System.Object value), int CompareTo(datetime value)"),
-                ("Equals", "bool Equals(System.Object value), bool Equals(datetime value)"),
+                (
+                    "CompareTo",
+                    "int CompareTo(System.Object value), int CompareTo(datetime value)",
+                ),
+                (
+                    "Equals",
+                    "bool Equals(System.Object value), bool Equals(datetime value)",
+                ),
                 ("GetHashCode", "int GetHashCode()"),
                 ("IsDaylightSavingTime", "bool IsDaylightSavingTime()"),
-                ("Subtract", "timespan Subtract(datetime value), datetime Subtract(timespan value)"),
+                (
+                    "Subtract",
+                    "timespan Subtract(datetime value), datetime Subtract(timespan value)",
+                ),
                 ("ToFileTime", "long ToFileTime()"),
                 ("ToFileTimeUtc", "long ToFileTimeUtc()"),
                 ("ToLocalTime", "datetime ToLocalTime()"),
@@ -663,8 +704,9 @@ impl Module for DateTimeOffsetModule {
                     1 => dto_value(ints[0], off),
                     6 | 7 => {
                         let g = |i: usize| ints.get(i).copied().unwrap_or(0);
-                        let ticks = make_ticks(g(0), g(1), g(2), g(3), g(4), g(5), g(6) * TICKS_PER_MS)
-                            .ok_or_else(|| arg_range("year"))?;
+                        let ticks =
+                            make_ticks(g(0), g(1), g(2), g(3), g(4), g(5), g(6) * TICKS_PER_MS)
+                                .ok_or_else(|| arg_range("year"))?;
                         dto_value(ticks, off)
                     }
                     _ => Err(crate::util::no_ctor("System.DateTimeOffset")),
@@ -684,7 +726,11 @@ impl Module for DateTimeOffsetModule {
                     let _ = cx;
                     Ok(Some(dto_value(raw, off)?))
                 }
-                None => Err(RuntimeError::invalid_cast(text, "System.String", "System.DateTimeOffset")),
+                None => Err(RuntimeError::invalid_cast(
+                    text,
+                    "System.String",
+                    "System.DateTimeOffset",
+                )),
             },
             Value::DateTime(dt) => {
                 let off = match dt.kind() {
@@ -744,16 +790,22 @@ impl Module for DateTimeOffsetModule {
                 let (culture, _styles) = parse_options(cx, &args[1..])?;
                 let parts = parse_flexible_parts(&text, culture).ok_or_else(|| not_valid(&text))?;
                 let raw = raw_ticks(&parts).ok_or_else(|| not_valid(&text))?;
-                let off = parts.offset_minutes.unwrap_or_else(|| local_offset_minutes(raw));
+                let off = parts
+                    .offset_minutes
+                    .unwrap_or_else(|| local_offset_minutes(raw));
                 Ok(Some(dto_value(raw, off)?))
             }
             ("tryparse", 2..=4) => {
                 let last = args.len() - 1;
                 let text = text_arg(cx, &args[0]);
                 let (culture, _styles) = parse_options(cx, &args[1..last])?;
-                match parse_flexible_parts(&text, culture).and_then(|p| raw_ticks(&p).map(|r| (p, r))) {
+                match parse_flexible_parts(&text, culture)
+                    .and_then(|p| raw_ticks(&p).map(|r| (p, r)))
+                {
                     Some((parts, raw)) => {
-                        let off = parts.offset_minutes.unwrap_or_else(|| local_offset_minutes(raw));
+                        let off = parts
+                            .offset_minutes
+                            .unwrap_or_else(|| local_offset_minutes(raw));
                         set_ref(&args[last], dto_value(raw, off)?);
                         Ok(Some(Value::Bool(true)))
                     }
@@ -791,12 +843,16 @@ impl Module for DateTimeOffsetModule {
             "dayofyear" => Value::Int32(p.doy as i32),
             "datetime" => Value::DateTime(PsDateTime::new(d.local, DateTimeKind::Unspecified)),
             "utcdatetime" => Value::DateTime(PsDateTime::new(d.utc(), DateTimeKind::Utc)),
-            "localdatetime" => Value::DateTime(PsDateTime::new(utc_to_local(d.utc()), DateTimeKind::Local)),
+            "localdatetime" => {
+                Value::DateTime(PsDateTime::new(utc_to_local(d.utc()), DateTimeKind::Local))
+            }
             "date" => Value::DateTime(PsDateTime::new(
                 d.local - d.local.rem_euclid(TICKS_PER_DAY),
                 DateTimeKind::Unspecified,
             )),
-            "timeofday" => Value::TimeSpan(PsTimeSpan::from_ticks(d.local.rem_euclid(TICKS_PER_DAY))),
+            "timeofday" => {
+                Value::TimeSpan(PsTimeSpan::from_ticks(d.local.rem_euclid(TICKS_PER_DAY)))
+            }
             "offset" => Value::TimeSpan(PsTimeSpan::from_ticks(
                 i64::from(d.offset) * 60 * TICKS_PER_SECOND,
             )),
@@ -957,14 +1013,23 @@ impl Module for DateTimeOffsetModule {
                 ("UnixEpoch", "datetimeoffset UnixEpoch {get;}"),
                 ("MinValue", "datetimeoffset MinValue {get;}"),
                 ("MaxValue", "datetimeoffset MaxValue {get;}"),
-                ("FromUnixTimeSeconds", "datetimeoffset FromUnixTimeSeconds(long seconds)"),
+                (
+                    "FromUnixTimeSeconds",
+                    "datetimeoffset FromUnixTimeSeconds(long seconds)",
+                ),
                 (
                     "FromUnixTimeMilliseconds",
                     "datetimeoffset FromUnixTimeMilliseconds(long milliseconds)",
                 ),
                 ("Parse", "datetimeoffset Parse(string input)"),
-                ("TryParse", "bool TryParse(string input, [ref] datetimeoffset result)"),
-                ("Compare", "int Compare(datetimeoffset first, datetimeoffset second)"),
+                (
+                    "TryParse",
+                    "bool TryParse(string input, [ref] datetimeoffset result)",
+                ),
+                (
+                    "Compare",
+                    "int Compare(datetimeoffset first, datetimeoffset second)",
+                ),
             ],
             true,
         )
@@ -993,7 +1058,10 @@ impl Module for DateTimeOffsetModule {
                 ("Add", "datetimeoffset Add(timespan timeSpan)"),
                 ("AddDays", "datetimeoffset AddDays(double days)"),
                 ("AddHours", "datetimeoffset AddHours(double hours)"),
-                ("AddMilliseconds", "datetimeoffset AddMilliseconds(double milliseconds)"),
+                (
+                    "AddMilliseconds",
+                    "datetimeoffset AddMilliseconds(double milliseconds)",
+                ),
                 ("AddMinutes", "datetimeoffset AddMinutes(double minutes)"),
                 ("AddMonths", "datetimeoffset AddMonths(int months)"),
                 ("AddSeconds", "datetimeoffset AddSeconds(double seconds)"),
@@ -1020,7 +1088,11 @@ impl Module for DateTimeOffsetModule {
     }
 }
 
-fn span_from(cx: &mut dyn CallContext, value: &Value, unit: f64) -> Result<PsTimeSpan, RuntimeError> {
+fn span_from(
+    cx: &mut dyn CallContext,
+    value: &Value,
+    unit: f64,
+) -> Result<PsTimeSpan, RuntimeError> {
     let number = to_f64(cx, value)?;
     let ticks = (number * unit).round();
     if !ticks.is_finite() || ticks.abs() >= 9.223_372_036_854_775e18 {
@@ -1032,7 +1104,11 @@ fn span_from(cx: &mut dyn CallContext, value: &Value, unit: f64) -> Result<PsTim
     Ok(PsTimeSpan::from_ticks(ticks as i64))
 }
 
-fn span_total(cx: &mut dyn CallContext, args: &[Value], unit: i64) -> Result<PsTimeSpan, RuntimeError> {
+fn span_total(
+    cx: &mut dyn CallContext,
+    args: &[Value],
+    unit: i64,
+) -> Result<PsTimeSpan, RuntimeError> {
     let mut total: i128 = 0;
     for (i, arg) in args.iter().enumerate() {
         let n = i128::from(to_i64(cx, arg)?);
@@ -1046,12 +1122,14 @@ fn span_total(cx: &mut dyn CallContext, args: &[Value], unit: i64) -> Result<PsT
         };
         total += n * weight;
     }
-    i64::try_from(total).map(PsTimeSpan::from_ticks).map_err(|_| {
-        RuntimeError::new(
-            "System.ArgumentOutOfRangeException",
-            "TimeSpan overflowed because the duration is too long.",
-        )
-    })
+    i64::try_from(total)
+        .map(PsTimeSpan::from_ticks)
+        .map_err(|_| {
+            RuntimeError::new(
+                "System.ArgumentOutOfRangeException",
+                "TimeSpan overflowed because the duration is too long.",
+            )
+        })
 }
 
 /// `System.TimeSpan`.
@@ -1061,7 +1139,9 @@ impl Module for TimeSpanModule {
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
             0 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(0))),
-            1 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(to_i64(cx, &args[0])?))),
+            1 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(to_i64(
+                cx, &args[0],
+            )?))),
             3..=5 => Ok(Value::TimeSpan(span_total(cx, args, 1)?)),
             _ => Err(crate::util::no_ctor("System.TimeSpan")),
         }
@@ -1074,7 +1154,11 @@ impl Module for TimeSpanModule {
                 let _ = cx;
                 match parse_timespan(text, culture) {
                     Ok(ts) => Ok(Some(Value::TimeSpan(ts))),
-                    Err(_) => Err(RuntimeError::invalid_cast(text, "System.String", "System.TimeSpan")),
+                    Err(_) => Err(RuntimeError::invalid_cast(
+                        text,
+                        "System.String",
+                        "System.TimeSpan",
+                    )),
                 }
             }
             _ => Ok(None),
@@ -1135,7 +1219,11 @@ impl Module for TimeSpanModule {
             ("tryparse", 2..=3) => {
                 let last = args.len() - 1;
                 let text = text_arg(cx, &args[0]);
-                let culture = if last == 2 { culture_arg(cx, &args[1])? } else { current(cx) };
+                let culture = if last == 2 {
+                    culture_arg(cx, &args[1])?
+                } else {
+                    current(cx)
+                };
                 match parse_timespan(&text, culture) {
                     Ok(ts) => {
                         set_ref(&args[last], Value::TimeSpan(ts));
@@ -1272,16 +1360,16 @@ impl Module for TimeSpanModule {
                 ("FromHours", "timespan FromHours(double value)"),
                 ("FromMinutes", "timespan FromMinutes(double value)"),
                 ("FromSeconds", "timespan FromSeconds(double value)"),
-                ("FromMilliseconds", "timespan FromMilliseconds(double value)"),
+                (
+                    "FromMilliseconds",
+                    "timespan FromMilliseconds(double value)",
+                ),
                 ("FromTicks", "timespan FromTicks(long value)"),
                 (
                     "Parse",
                     "timespan Parse(string s), timespan Parse(string input, System.IFormatProvider formatProvider)",
                 ),
-                (
-                    "TryParse",
-                    "bool TryParse(string s, [ref] timespan result)",
-                ),
+                ("TryParse", "bool TryParse(string s, [ref] timespan result)"),
                 (
                     "ParseExact",
                     "timespan ParseExact(string input, string format, System.IFormatProvider formatProvider)",
@@ -1307,10 +1395,19 @@ impl Module for TimeSpanModule {
                 ("TotalMinutes", "double TotalMinutes {get;}"),
                 ("TotalSeconds", "double TotalSeconds {get;}"),
                 ("Add", "timespan Add(timespan ts)"),
-                ("CompareTo", "int CompareTo(System.Object value), int CompareTo(timespan value)"),
-                ("Divide", "timespan Divide(double divisor), double Divide(timespan ts)"),
+                (
+                    "CompareTo",
+                    "int CompareTo(System.Object value), int CompareTo(timespan value)",
+                ),
+                (
+                    "Divide",
+                    "timespan Divide(double divisor), double Divide(timespan ts)",
+                ),
                 ("Duration", "timespan Duration()"),
-                ("Equals", "bool Equals(System.Object value), bool Equals(timespan obj)"),
+                (
+                    "Equals",
+                    "bool Equals(System.Object value), bool Equals(timespan obj)",
+                ),
                 ("GetHashCode", "int GetHashCode()"),
                 ("Multiply", "timespan Multiply(double factor)"),
                 ("Negate", "timespan Negate()"),
