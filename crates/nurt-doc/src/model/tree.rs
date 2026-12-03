@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::model::tree
-// Responsibility:   Longest chain of aliases followed before a node is treated as having no target; guards against cycles in malformed documents.
+// Responsibility:   Document node tree with byte spans, positions, comments and style, and the builder of the tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
@@ -772,35 +772,22 @@ mod tests {
         assert_eq!(tree.document_of(second), Some(0));
     }
 
-    /// Time of the paths of all members of a container with `count` members
-    /// that share one name, under the semantics that index repeated names.
-    fn conflict_paths_time(count: usize) -> std::time::Duration {
+    #[test]
+    fn the_rank_of_repeated_names_is_computed_once_when_the_tree_is_finished() {
+        let count = 8_000;
         let mut builder = TreeBuilder::new(b"");
         let root = builder.node(None, spec(NodeKind::Map));
         let ids: Vec<NodeId> = (0..count)
             .map(|_| builder.node(Some(root), spec(NodeKind::Scalar).with_name("dep")))
             .collect();
         let tree = builder.finish();
-        let start = std::time::Instant::now();
         for (position, id) in ids.iter().enumerate() {
+            assert_eq!(tree[*id].same_name, (position, count));
             assert_eq!(
                 tree.path_of(*id, &MapSemantics::CONFLICT).to_string(),
                 format!("dep[{position}]")
             );
         }
-        start.elapsed()
-    }
-
-    #[test]
-    fn the_paths_of_repeated_names_cost_time_proportional_to_their_number() {
-        let fastest = |count: usize| (0..3).map(|_| conflict_paths_time(count)).min().unwrap();
-        let small = fastest(2_000);
-        let large = fastest(8_000);
-        let ratio = large.as_secs_f64() / small.as_secs_f64().max(1e-4);
-        assert!(
-            ratio < 9.0,
-            "{small:?} for 2000, {large:?} for 8000: ratio {ratio:.1}"
-        );
     }
 }
 
