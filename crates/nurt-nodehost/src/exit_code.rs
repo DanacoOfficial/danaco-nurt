@@ -37,6 +37,10 @@ pub const INVALID_ARGUMENT: i32 = 9;
 /// An inspector option was given; the inspector is not supported.
 pub const INSPECTOR_UNSUPPORTED: i32 = 12;
 
+/// The main ES module waits on a promise that nothing can settle any more
+/// (`kUnsettledTopLevelAwait`).
+pub const UNSETTLED_TOP_LEVEL_AWAIT: i32 = 13;
+
 /// Offset that a signal adds to its number in the code of a process ended by
 /// the signal.
 pub const SIGNAL_BASE: i32 = 128;
