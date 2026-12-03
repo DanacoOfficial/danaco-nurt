@@ -40,6 +40,8 @@ words = [
   "Get-FileHash",
   "Get-Process", "gps", "ps", "Stop-Process", "spps", "kill",
   "Start-Process", "saps",
+  "Get-Job", "gjb", "Wait-Job", "wjb", "Receive-Job", "rcjb", "Stop-Job", "spjb", "Remove-Job", "rjb",
+  "Start-Job", "sajb",
   "Get-Service", "gsv", "Start-Service", "sasv", "Stop-Service", "spsv", "Restart-Service", "Set-Service",
   "Invoke-WebRequest", "iwr", "curl", "wget", "Invoke-RestMethod", "irm",
   "Get-Date", "Start-Sleep",

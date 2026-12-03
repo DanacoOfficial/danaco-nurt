@@ -1,0 +1,13 @@
+{
+  "id": "build-c02-feed-a-file-to-a-program",
+  "category": "build",
+  "description": "Feed a file to a program. Run a program with the content of a file as its standard input.",
+  "expected": "exit_code",
+  "bash": [
+    "sort -u < /home/user/app/names.txt"
+  ],
+  "nurt": [
+    "run [\"sort\", \"-u\"] stdin: \"/home/user/app/names.txt\" cwd: \"/home/user/app\""
+  ],
+  "source": "docs/cookbook/running-programs.md: Feed a file to a program"
+}

@@ -42,6 +42,23 @@ Flaga długa lub krótka staje się parametrem nazwanym polecenia o tym samym zn
 
 `sudo CMD`, `doas CMD` i `run0 CMD` stają się tłumaczeniem `CMD` z parametrem wywołania `privilege: elevated`, a `sudo -u NAME CMD` (także `--user NAME`, `--user=NAME`) staje się tłumaczeniem `CMD` z `as_user: "NAME"`. Opcje `-n`, `-H`, `-E`, `-k`, `-b` i `--` są pomijane. `sudo systemctl restart nginx` staje się `services name: "nginx" |> restart` z `privilege: elevated`; `sudo PROGRAM ARGS`, gdzie `PROGRAM` nie ma odpowiednika, staje się `run ["PROGRAM", ARGS...] cwd: "..."` z `privilege: elevated`. `sudo -i`, `sudo -s`, `su` i `su -` otwierają sesję z podwyższonymi uprawnieniami, która nie jest poleceniem: kończą się błędem `E_AMBIGUOUS` i następnym krokiem podającym polecenie z `privilege: elevated`. Grupa (`sudo -g`) i inne opcje bez odpowiednika są zgłaszane wraz z opcją. Poprawka `run ["sudo", ...]` zapisanego w Nurt jest zastępowana tym samym `run` bez `sudo` i z `privilege: elevated`.
 
+## Programy na terminalu i zadania {#terminal-programs-and-jobs}
+
+Program, który wymaga terminala, jest zwykłym `run`: `vim notes.txt`, `less app.log`, `top`, `ssh host`, `python3` i `mysql` stają się `run ["vim", "notes.txt"] cwd: "..."` i tak dalej, a w sesji interaktywnej (`nurt repl`) program otrzymuje terminal użytkownika bez parametru: działają tryb surowy, rozmiar okna, Ctrl-C, Ctrl-Z, pytania o hasło `sudo` i `ssh` oraz edytor otwierany przez `git commit`. Poza terminalem to samo wywołanie kończy się błędem `E_INTERACTIVE` i postacią działającą bez terminala; `terminal: true` z `answers:` uruchamia program na przechwyconym terminalu i odpowiada na jego pytania.
+
+Zadania powłoki mają w sesji te same słowa, a w skrypcie stają się poleceniami zadań Nurt, które nazywają się `j1`, `j2` i tak dalej:
+
+| Bash | Nurt |
+|---|---|
+| `jobs` | `jobs` |
+| `fg %1`, `fg 1` | w sesji `fg 1`; w skrypcie `jobs "j1" wait: 1h` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h` |
+| `bg`, `bg %1` | `jobs state: suspended \|> resume`, `jobs "j1" \|> resume` |
+| `kill %1`, `kill -9 %1` | `jobs "j1" \|> stop`, `jobs "j1" \|> stop signal: kill` |
+| Ctrl-Z | zatrzymuje program na terminalu i wraca do znaku zachęty; `fg` i `bg` go kontynuują |
+
+`wait PID` i `kill PID` wskazują proces, a nie zadanie, i zachowują tłumaczenie przez `processes`. `wait 1234` nie ma zadania i kończy się błędem.
+
 ## Przekierowania i zmienne {#redirection-and-variables}
 
 `echo "x" > F` staje się `write "F" "x\n" mode: overwrite`, a `>>` staje się `mode: append`. Dokument here zapisany do pliku staje się `write` z tekstem surowym.

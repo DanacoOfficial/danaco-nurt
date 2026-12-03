@@ -172,6 +172,7 @@ mod tests {
             usage: crate::iface::ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 

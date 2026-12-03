@@ -62,6 +62,95 @@ their own version numbers, described in the specification.
 - The guides `login-shell` and `interactive-shell`, and the sections
   "Configuring the shell" of the guides `bash-migration` and
   `powershell-migration`.
+- The parameter `terminal` of `run` starts a program on a pseudoterminal
+  (Linux and macOS: `posix_openpt`; Windows: ConPTY). In an interactive session
+  (`nurt repl`, or a command line that runs from a terminal) the program gets
+  the terminal of the user: raw mode, the size of the window, Ctrl-C and the
+  other control keys, and the state of the terminal is restored when the
+  program ends or stops. Outside a terminal the pseudoterminal is captured, with
+  `stdin` as its input. The parameter `answers` replies to the questions of a
+  captured program with `{prompt: /regex/, text: "answer"}`.
+- The error `E_INTERACTIVE`: a known interactive program (editors, pagers,
+  `top`, `ssh` without a command, `git commit` without a message,
+  `git rebase -i`, interpreters and database clients without a script) started
+  where there is no terminal to give, or a question of a captured program that
+  no answer matches. The message names the form that works without a terminal.
+- Job control with a terminal in `nurt repl`: Ctrl-Z stops the program and
+  returns to the prompt, `fg` gives the terminal back and continues it, `bg`
+  continues it without the terminal, `jobs` lists the programs on a terminal,
+  `kill` ends one, and `wait` waits for the jobs of the session. A job can be
+  named `%1`. On Windows the session suspends the processes of the job object on
+  Ctrl-Z.
+- Translation of `fg`, `bg`, `wait` and `kill` with `%N` of bash into the
+  commands of the jobs of Nurt, and of `Get-Job`, `Wait-Job`, `Receive-Job`,
+  `Stop-Job`, `Remove-Job` and `Start-Job -FilePath` of PowerShell.
+- On Linux the administration commands use system calls, netlink and D-Bus
+  instead of starting programs: `sysctl.set` reads and writes the files below
+  `/proc/sys`; `mount` and `unmount` use `fsopen(2)`, `fsconfig(2)`,
+  `fsmount(2)`, `move_mount(2)`, `mount(2)` and `umount2(2)` and read
+  `/proc/self/mountinfo`; `modules.load` and `modules.unload` use
+  `finit_module(2)`, `init_module(2)` and `delete_module(2)` with `modules.dep`
+  and `/proc/modules`; `network.route_add` and `network.route_remove` use
+  rtnetlink; `network.dns_set` uses systemd-resolved, `clock.timezone_set` and
+  `clock.ntp` systemd-timedated and `power.restart`, `power.shutdown` and
+  `power.cancel` systemd-logind on the system bus; `clock.set` uses
+  `clock_settime(2)`. The interface is detected when the operation starts. A
+  system without it, a module or mount that needs the configuration or the
+  helpers of the program, runs the program as before, and the report carries
+  the new note `native_fallback` (severity `notice`) with the detail
+  `fallback: program` and the reason. A refusal of the interface itself ends
+  the command like the refusal of the program, with `E_PERMISSION` or
+  `E_PRIVILEGE`. The journal, `undo` and `preview: true` are unchanged.
+- A system program that is not installed ends an administration command with
+  `E_EXTERNAL_MISSING`, and its `fix` names the package of the distribution
+  (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
+  as the command line of `apk`; the error of a missing package manager has a
+  `fix` as well.
+
+### Changed
+
+- Accounts, groups, partitions, file systems, the firewall and the package
+  managers keep using the programs of the system (`useradd`, `usermod`,
+  `userdel`, `groupadd`, `groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`,
+  `nft`, `ufw`, `firewall-cmd`, `apt-get`, `dnf`, `pacman`, `zypper`). The
+  administration guide explains why `/etc/passwd`, `/etc/shadow` and
+  `/etc/group` are not edited directly.
+- The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
+### Changed
+
+- `next` gives a part of the lines that a long `run` left out of the size of
+  the `limit` of the call or, without it, of `output.first_chars` divided by
+  100 (1000 lines with the default), and never fewer lines than the first
+  response showed. The part was the size of the first response, so the output
+  of a `run` of 3000 lines was read 5 or 60 lines at a time. A part of records
+  or of text keeps the size of the first response.
+- A result of a call without `limit` that has up to a page and half of it (75
+  records or changes with the default page) is given whole, with no
+  `next_cursor` and no continuation: the cut left a few records for one more
+  call. A call with `limit` gets exactly that many.
+
+### Documentation
+
+- `docs/reference/serve-protocol.md`, `docs/integrators/tool-calls.md` and
+  `docs/commands/next.md` state where the size of a response is decided: the
+  servers `nurt serve` and `nurt mcp` do not divide a text, the engine does by
+  `output.first_chars` (default 100000 since 0.1.5, 500 before it), and a
+  response without `continuation` is complete. The server test
+  `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
+  that a text of 40000 characters, longer than any part of 500 characters,
+  reaches the client in one content block with `max_chars` unchanged.
+### Fixed
+
+- The process tests of `nurt-cli` that keep a private journal directory
+  (`.nurt-journal-test-*`) now remove it from every ancestor of their
+  temporary directories and from `$HOME` when the test ends for any reason,
+  including a failed assertion; before, the directory created above the
+  working directory of a volume stayed behind.
+- A cancellation request written while its job ends no longer stays behind
+  in the control directory of the job: the job removes the requests nobody
+  took when it records its end (a stop is answered with the final record, a
+  suspension or resumption is refused), and `cancel` withdraws a request that
+  it wrote after the job had ended.
 
 ## [0.1.5] - 2026-11-30
 

@@ -18,7 +18,7 @@ network.route_remove <destination> [name: value]...
 
 ## Opis {#description}
 
-`network.route_remove` usuwa trasy pasujące do `destination` oraz, gdy podano, do `gateway`, `interface` i `metric`: `ip route del` w systemie Linux, `route delete` w systemie macOS i `Remove-NetRoute` w systemie Windows. Wywołanie, które nie pasuje do żadnej trasy, kończy się błędem `E_NOT_FOUND`. Każda usunięta trasa jest zapisywana wraz z następnym przeskokiem, interfejsem i metryką, a `undo` dodaje ją ponownie poleceniem `network.route_add`.
+`network.route_remove` usuwa trasy pasujące do `destination` oraz, gdy podano, do `gateway`, `interface` i `metric`: `RTM_DELROUTE` rtnetlink w systemie Linux (`ip route del`, gdy netlink jest niedostępny, z notą `native_fallback`), `route delete` w systemie macOS i `Remove-NetRoute` w systemie Windows. Wywołanie, które nie pasuje do żadnej trasy, kończy się błędem `E_NOT_FOUND`. Każda usunięta trasa jest zapisywana wraz z następnym przeskokiem, interfejsem i metryką, a `undo` dodaje ją ponownie poleceniem `network.route_add`.
 
 Trasy i DNS są odczytywane przed zmianą. Raport zawiera stan przed zmianą i po niej (`via=<gateway> dev=<interface> metric=<n>` dla trasy, `servers=<list>;search=<list>` dla DNS), a `undo` go przywraca.
 
@@ -46,7 +46,7 @@ Trasy i DNS są odczytywane przed zmianą. Raport zawiera stan przed zmianą i p
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` dodaje trasy, które zostały usunięte. |
-| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `powershell`; Trasy i DNS są odczytywane i zmieniane za pomocą ip, route, netstat, resolvectl i networksetup oraz, w systemie Windows, za pomocą poleceń cmdlet NetTCPIP i DnsClient programu PowerShell. |
+| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `powershell`; W systemie Linux trasy obsługuje rtnetlink, a DNS usługa systemd-resolved na magistrali systemowej, z programami ip i resolvectl jako ścieżką zapasową; w pozostałych systemach trasy i DNS są odczytywane i zmieniane za pomocą route, netstat i networksetup oraz, w systemie Windows, za pomocą poleceń cmdlet NetTCPIP i DnsClient programu PowerShell. |
 
 ## Przykłady {#examples}
 
