@@ -329,12 +329,10 @@ mod tests {
             .into_iter()
             .chain("echo \u{105}".encode_utf16().flat_map(u16::to_le_bytes))
             .collect();
-        let dir = std::env::temp_dir().join(format!("nurt-migrate-utf16-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("a.ps1");
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.ps1");
         std::fs::write(&file, bytes).unwrap();
         assert_eq!(read_script(&file).unwrap(), "echo \u{105}");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
