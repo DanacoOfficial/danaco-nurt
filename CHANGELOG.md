@@ -20,6 +20,12 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `head`, `tail` and `grep` after a program are folded into the parameters of
+  `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
+  unfiltered output of `a`.
+
 ### Added
 
 - `run` connects programs without a shell: `run ["a"] |> run ["b"] input:
@@ -53,6 +59,29 @@ their own version numbers, described in the specification.
   here-document given to a program (`PROGRAM <<EOF`) becomes its `stdin`.
 - The guides for bash and PowerShell list the forms of pipes, `2>&1`, `>`,
   `>>`, `2>`, `&>`, `<`, `tee` and `$(…)` that `run` replaces.
+- `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
+  `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
+  was written into a file. `Wait-Process -Name N` ends with the fix `while
+  (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }`;
+  `Get-Content -Wait`, `ForEach-Object -Parallel` (the form `each … parallel:
+  N`) and `Set-Acl` end with errors that name the Nurt form of each system.
+- `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
+  `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
+  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
+  newline have no translation and run as the program (`B61`).
+- `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
+  sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
+  `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
+  `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`;
+  `-empty` without `-type f` runs as the program (`B61`).
+- `Tee-Object -FilePath F [-Append]` at the end of a pipeline becomes
+  `write "F"` (`mode: overwrite` or `append`), as `Out-File` does; in the
+  middle of a pipeline, or with `-Variable`, it ends with `E_UNCORRECTABLE`,
+  because `write` passes nothing on.
+- The fallback to the program (`B61`) also covers a form with a missing or an
+  extra operand (`du -h`, `date +%F`) and a `find` predicate that Nurt has no
+  counterpart of (`find . -type f -perm 600`): the program runs as
+  written, without a shell, when the system has it.
 - A line that starts with the name of a program of the system runs the program
   without a shell and without `run`: `make test -j4` is
   `run ["make", "test", "-j4"]`. The name is looked up in `PATH` (on Windows
@@ -63,6 +92,46 @@ their own version numbers, described in the specification.
   arguments of `run` may follow them. The prefix `^` forces the program when
   Nurt has a command of that name (`^sort -u`). The report names the
   correction `B60`. The precedence is in `spec/grammar.md`, section 8.
+- A command of the bash table with a flag that has no equivalent in Nurt no
+  longer ends with `E_UNCORRECTABLE` when the system has the program: the
+  program runs as written, without a shell (`run ["grep", "--null-data", …]`).
+  The report names the correction `B61` and the assumption `fallback: run:
+  external program, not translated`. The error stays when the program is not
+  in `PATH`, when the command is a stage after `|`, and for an unquoted
+  pattern.
+- The bash table knows 81 more programs. 72 of them run as written, without a
+  shell and without a working directory of their own (`B62`): `tee`,
+  `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
+  `npx`, `pnpm`, `yarn`, `node`, `python`, `pip`, `cargo`, `go`, `dotnet`,
+  `java`, `mvn`, `gradle`, `docker`, `kubectl`, `gh`, the text, system and
+  network utilities of the list in `docs/guides/bash-migration.md`; `nurt
+  migrate` translates them without a lookup in `PATH`. `ping -c`, `dig`,
+  `nslookup`, `journalctl -u -n`, and the compression programs `zstd`, `xz`
+  and `bzip2` are replaced by `network.ping`, `network.resolve`, `logs`,
+  `compress` and `decompress` (`B63`); a form that the translation does not
+  have runs as the program when the system has it (`B61`).
+- `cut -d C -f LIST` is translated to `split` and `select` (`B63`): `cut -d:
+  -f1,3 /etc/passwd` becomes `lines "/etc/passwd" |> split ":" names: ["f1",
+  "f2", "f3"] |> select cells.f1 cells.f3`. A list of columns is numbers, commas
+  and closed ranges; `-c`, `-b`, `-s`, an open range and a delimiter of more
+  than one character run as the program when the system has it (`B61`).
+- The PowerShell table translates the scheduled tasks to the commands of
+  `schedule` (`P41`): `Start-ScheduledTask`, `Unregister-ScheduledTask`,
+  `Disable-ScheduledTask` and `Enable-ScheduledTask` become `schedule.run`,
+  `schedule.remove`, `schedule.pause` and `schedule.resume`, and `schtasks`
+  with `/delete`, `/run`, `/change /enable|/disable`, `/query` and `/create`
+  with a daily, hourly or minute schedule becomes the same commands or
+  `schedule.create`. `Start-ScheduledTask` no longer ends with an error that
+  advises `schtasks.exe`.
+- `ForEach-Object { $_ -replace 'a', 'b' }` over the lines of `Get-Content`
+  becomes `replace /a/i "b"` (`-creplace` keeps the case).
+- `head`, `tail` and `grep` after a program become the parameters of `run`
+  (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `… |
+  head -n 5` is `head: 5` and `… | grep -i web` is `filter: /web/i`. Other
+  forms (`tail -f`, `tail -n +5`, `grep -v`, a file operand) stay errors.
+- `xargs -n N -P M CMD` after a command that lists files becomes
+  `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
+  assumption that `run` starts one process per record.
 - A number written without a unit where a `size` or a `duration` belongs is
   `E_TYPE` with the program in `fix`: `sleep 5` gives `sleep 5s` and
   `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
@@ -211,6 +280,15 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The note `deprecated_shell` (severity `warning`) of the report marks a
+  `run` that uses a shell: the parameter `shell`, or the calls
+  `run ["bash", "-c", …]`, `["sh", "-c", …]`, `["zsh", "-c", …]`,
+  `["pwsh", "-Command", …]` and `["cmd", "/C", …]`. The run works as before.
+  The `detail` of the note is `deprecated: shell; use: <program>` with the
+  program of Nurt that the correction gives for the line, or
+  `deprecated: shell` when the line has no translation, so that the caller
+  learns the native form in the same call. The code of the note is in the
+  report schema, the generated schemas and the Python binding.
 - The commands `signal` and `signals`: `signal` sends any signal of the system,
   by name (`usr1`, `SIGUSR1`) or by number, to a job (its whole process group)
   or to a process record, with `group: true` to the process group of a
@@ -349,6 +427,23 @@ their own version numbers, described in the specification.
   `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
   does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
   1000 words; `for i in {1..10}` is `each 1..10 as i`.
+
+### Changed
+
+- `docs/guides/powershell-migration.md` states the real state of the elevation
+  service: the backend `broker` is reported as `not_installed`; the page named
+  release 0.1.3.
+
+- `nurt migrate` and the messages of the corrections no longer propose a shell
+  for what they cannot translate. The header of the program file and the
+  report name the places of the untranslated statements (`untranslated`:
+  `line 7`, `lines 7, 12`) instead of the program `run ["bash", "script.sh"]`
+  (`run ["pwsh", "script.ps1"]`). The member `fallback` of the report and
+  `ScriptLanguage::interpreter` are removed. The error of a construct without
+  a translation (`for ((…))`, `select`, `eval`, subshells) names the forms of
+  Nurt that replace it and has no `fix` that runs `bash -c`. The parameter
+  `shell` of `run` stays as a mode of compatibility only; the documentation
+  of `run`, of the bash and PowerShell guides and of `nurt migrate` is updated.
 
 ## [0.1.5] - 2026-11-30
 
@@ -957,7 +1052,7 @@ their own version numbers, described in the specification.
   different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
   share one state directory, are not affected. The report of the affected
   operation names the loss, so a caller sees it. Fixed in 0.1.5; see
-  [Unreleased].
+  [0.1.5].
 
 ## [0.1.2] - 2026-11-28
 

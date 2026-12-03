@@ -2128,7 +2128,7 @@ impl Progress {
 /// A time as whole seconds, minutes and hours: `12s`, `1m 05s`, `2h 03m`.
 #[must_use]
 pub fn compact_duration(millis: i64) -> String {
-    let seconds = (millis.max(0) + 500) / 1000;
+    let seconds = millis.max(0).saturating_add(500) / 1000;
     if seconds < 60 {
         format!("{seconds}s")
     } else if seconds < 3600 {
@@ -5198,6 +5198,16 @@ mod tests {
             field: "x".to_owned(),
         });
         assert_eq!(missing.code(), ErrorCode::Type);
+    }
+
+    #[test]
+    fn compact_duration_rounds_and_does_not_overflow() {
+        assert_eq!(compact_duration(-5), "0s");
+        assert_eq!(compact_duration(499), "0s");
+        assert_eq!(compact_duration(500), "1s");
+        assert_eq!(compact_duration(65_000), "1m 05s");
+        assert_eq!(compact_duration(7_380_000), "2h 03m");
+        assert_eq!(compact_duration(i64::MAX), compact_duration(i64::MAX - 1));
     }
 
     #[test]
