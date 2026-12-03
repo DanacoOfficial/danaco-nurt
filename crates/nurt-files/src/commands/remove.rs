@@ -38,6 +38,7 @@ use super::conflict::{
     CHECK_REFERENCES, CHECKPOINT_INTERVAL, Source, Step, count, effect_output, flag,
     input_kind_error, missing_state, references_left, run_steps, walk_tree,
 };
+use crate::common::access::ensure_parents_writable;
 use crate::common::etag::{Observed, check_if_match, parse_etag, stale_error};
 use crate::common::params::{EncodingParam, OnMissing, on_missing_param};
 use crate::common::path::{PATH_FIELD, path_list_arg_for_change, record_path};
@@ -146,6 +147,7 @@ impl EffectStage for Remove {
         planner.plan_entries(entries)?;
         planner.plan_registry(&registered)?;
         planner.plan_edits(edits)?;
+        ensure_parents_writable(fs, planner.removed.iter())?;
         let mut notable = Vec::new();
         if check_references && let Some(entry) = references_left(ctx, &planner.removed)? {
             notable.push(entry);
@@ -659,6 +661,24 @@ mod tests {
             .with("column", Value::Int(column))
             .with("text", Value::Text(text.to_owned()))
             .with("etag", etag_of(test, path))
+    }
+
+    #[test]
+    fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
+        let test = TestContext::new();
+        let locked = file(&test, "/locked/a.txt", b"abc");
+        let open = file(&test, "/open/b.txt", b"abc");
+        test.fs().set_mode(&abs("/locked"), 0o555).unwrap();
+        let ctx = test.ctx();
+        let error = Remove
+            .plan(&args(&[&locked]), StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Permission);
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        assert!(test.fs().exists(&locked));
+        Remove
+            .plan(&args(&[&open]), StageInput::none(), &ctx)
+            .unwrap();
     }
 
     #[test]
