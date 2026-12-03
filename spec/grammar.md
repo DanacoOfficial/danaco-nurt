@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grammar
@@ -121,6 +121,39 @@ operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , "
 A pipeline in parentheses is a value: in a condition or a source it runs and
 yields the only field of its only record, the only record, or the list of
 records. A pipeline of the form `((a …) |> b)` is the pipeline `a … |> b`.
+
+## 8. Program lines
+
+```ebnf
+program-line = [ "^" ] , NAME , { word } , { IDENT , ":" , expression } ;
+NAME         = ( letter | digit ) , { letter | digit | "." | "_" | "+" | "-" } ;
+```
+
+A stage whose name is not a command is a program line when `NAME` is a program
+of the system: a file found in the entries of `PATH` (on Windows also with the
+extensions of `PATHEXT`) that can be started. The line is the call
+`run ["NAME", word, …]`; the named arguments after the words are the arguments
+of `run`. The words follow the quoting of POSIX shells (`"…"`, `'…'` and the
+escape `\`), and nothing else is done to them: a word is never split, never
+expanded and never matched against file names. An unquoted `*`, `?` or `[…]`
+is `E_UNCORRECTABLE`: quote the word to pass it as written, or select the
+files with `find`. A name followed by `(` is a call, not a program line.
+
+The prefix `^` forces the program: `^find /a -name x` is
+`run ["find", "/a", "-name", "x"]` whether or not Nurt has a command of that
+name. The order of precedence, from the first rule that applies:
+
+1. the prefix `^` (a program);
+2. a command of the catalog, its spelling variants and its synonyms (the
+   command);
+3. a word of a habit of another shell that the correction translates (the
+   translation);
+4. a program found in `PATH` (a program line);
+5. otherwise the correction of the name, or `E_UNKNOWN_COMMAND`.
+
+The words of the statement language (`let`, `when`, `each`, `repeat`, `while`,
+`steps`, `define`, `params`, `exists`, `as`, `and`, `or`, `not`, `in`) are never
+program names.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

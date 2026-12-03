@@ -78,6 +78,8 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | corrected automatically: only a change to an absolute directory in the same line is converted |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
+| B60 | `make test -j4` | `run ["make", "test", "-j4"]` | corrected automatically: a program of the system needs neither run nor a list; the words keep the quoting of the shell |
+| B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | corrected automatically: a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name |
 
 ## Network
 
@@ -106,7 +108,6 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: there are no variables in text; write the directory |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
-
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
