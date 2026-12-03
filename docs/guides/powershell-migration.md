@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Documents powershell-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # powershell-migration
@@ -155,6 +155,8 @@ The native commands of the administration group replace the modules of the syste
 
 `Invoke-Expression` is rejected: Nurt has no `eval`. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
 
+The rejections apply to a line typed as a Nurt program. A whole script that relies on these cmdlets runs unchanged in the PowerShell interpreter of Nurt, described in [Running existing scripts without PowerShell](#running-existing-scripts-without-powershell).
+
 ## Configuring the shell
 
 The statements of a profile (`$PROFILE`) that configure PowerShell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in PowerShell notation, and `source` of a file with the extension `.ps1` translates the profile statement by statement, keeps a `function prompt { … }` block whole and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
@@ -166,6 +168,57 @@ The statements of a profile (`$PROFILE`) that configure PowerShell have a word o
 | `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; a handler with `-ScriptBlock` is not translated |
 | `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` and `` `n `` are translated, a prompt that runs other commands is not |
 | `pwsh -Command "LINE"` | `nurt -c "LINE"`; the line is translated as any PowerShell line |
+
+## Running existing scripts without PowerShell
+
+Nurt contains an interpreter of the PowerShell 7.5 language. It runs `.ps1` scripts, modules and `pwsh` command lines without PowerShell and without .NET, on Linux, macOS and Windows (x86_64 and aarch64). PowerShell can be uninstalled after Nurt is installed. The interpreter starts when the executable is called under the name `pwsh`, `powershell` or `pwsh-preview`, when it is called as `nurt pwsh`, or when the variable `NURT_PERSONALITY` is `pwsh`. The installation creates the name `pwsh` next to `nurt` and associates `.ps1` files on Windows. The name `powershell` behaves as PowerShell 7.5, not as Windows PowerShell 5.1. A line given to `nurt -c` is still translated to a Nurt program; a line given to `pwsh -Command` runs in the interpreter.
+
+| Call | Effect |
+|---|---|
+| `pwsh -File script.ps1 -Name x -Count 3` | runs the script; the arguments are bound to its `param()` block |
+| `pwsh -Command "Get-ChildItem /tmp \| Measure-Object"`, `pwsh -c …` | runs the text; `-Command -` reads the text from standard input |
+| `pwsh -EncodedCommand <Base64 of UTF-16LE text>` | decodes and runs the text |
+| `pwsh script.ps1 args`, `#!/usr/bin/env pwsh` | the first argument that is not an option is the script |
+| `pwsh` | interactive session; the profile `~/.config/powershell/Microsoft.PowerShell_profile.ps1` (Windows: `Documents\PowerShell\Microsoft.PowerShell_profile.ps1`) is read unless `-NoProfile` is given |
+| `pwsh -NoProfile -NonInteractive -NoLogo -NoExit -WorkingDirectory D` | as in PowerShell |
+| `pwsh -ExecutionPolicy Bypass` | accepted and ignored; `Get-ExecutionPolicy` returns `Bypass` |
+| `pwsh -OutputFormat XML`, `-InputFormat XML` | objects are written and read as CLIXML |
+| `pwsh -Version` | prints `PowerShell 7.5.0` |
+
+The exit code is 0 on success, 1 after a terminating error or when the last statement of `-Command` sets `$?` to `$false`, N after `exit N`, and 64 for an invalid command line.
+
+### What the interpreter covers
+
+| Area | Coverage |
+|---|---|
+| language | variables and scopes, all operators (including `-f`, `-replace`, `-split`, `-like`, `-match`, `?:`, `??`, `?.`, `&&`, `\|\|`), `if`, `switch` with `-Regex -Wildcard -File`, loops with labels, `try`/`catch`/`finally`, `trap`, functions with `param()`, validation attributes, `[CmdletBinding()]`, common parameters, `begin`/`process`/`end`/`clean`, splatting, classes and enums, `using namespace` and `using module` |
+| pipeline | streaming objects with binding by value and by property name, six output streams and redirections (`2>&1`, `*>`, `3>`), `$ErrorActionPreference` and `-ErrorAction` |
+| cmdlets | `Microsoft.PowerShell.Utility`, `Management`, `Security` (subset), `Archive`, `LocalAccounts`, `ThreadJob`, providers `FileSystem`, `Env:`, `Variable:`, `Function:`, `Alias:`, `HKLM:`/`HKCU:` on Windows |
+| administration | `ScheduledTasks`, `NetSecurity`, `Storage`, `NetTCPIP`, `NetAdapter`, `DnsClient`, `CimCmdlets`, `Get-WinEvent`, `ActiveDirectory`, `Hyper-V`, `IISAdministration`, `WebAdministration`; each cmdlet calls the native Nurt command of the same task |
+| .NET types | an emulation of the frequently used types of `System`, `System.IO`, `System.Text`, `System.Collections`, `System.Net`, `System.Security.Cryptography`, `System.Xml`, `System.Diagnostics` and `System.Threading`, for example `[System.IO.File]::ReadAllText()`, `[Math]::Round()`, `[DateTime]::UtcNow`, `[Convert]::ToBase64String()` |
+| COM on Windows | `WScript.Shell`, `Scripting.FileSystemObject` and `Shell.Application` through `New-Object -ComObject` and `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))` |
+| modules | `Import-Module`, `.psd1` manifests, `.psm1` scripts, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` from the PowerShell Gallery |
+| jobs | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
+| remote execution | `Invoke-Command -ComputerName`, `New-PSSession` and `Enter-PSSession` through the native remote commands of Nurt over SSH |
+
+File, process and service cmdlets run through the Nurt engine. Every change of a script is recorded in the operation journal, so `nurt undo` restores, for example, a file removed by `pwsh -Command "Remove-Item /tmp/x.txt"`, and `-WhatIf` computes the effect with `preview` without changing anything.
+
+### Limits
+
+| Situation | Result |
+|---|---|
+| a .NET type or member outside the emulation, such as `[System.Windows.Forms.Form]::new()` | terminating error `E_DOTNET_UNAVAILABLE` that names the type |
+| a binary module (`.dll`) | `E_BINARY_MODULE` with the file name |
+| `Add-Type -TypeDefinition` with C# code, `Add-Type -AssemblyName` of a graphical library | `E_ADD_TYPE_UNSUPPORTED` |
+| the remoting protocol over WSMan, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
+| a COM class other than the three above | `E_COM_UNSUPPORTED` with the ProgID |
+| a Windows-only cmdlet or member on Linux or macOS | `E_PLATFORM` |
+| an administration cmdlet whose native command is missing in the build | `E_NOT_IMPLEMENTED` with the name of the Nurt command |
+| Windows PowerShell 5.1 workflows and `Configuration` | rejected, as in PowerShell 7 |
+
+### Moving a script to a Nurt program
+
+The interpreter makes migration optional. `nurt migrate script.ps1` still translates a script to a Nurt program, which gives the shorter Nurt output and the transactions of `steps`, as described in the sections above.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
