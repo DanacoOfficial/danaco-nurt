@@ -156,15 +156,21 @@ Na terminalu sesja oferuje historię przechowywaną w katalogu stanu, uzupełnia
 |---|---|
 | `help [topic]` | Pokaż wprowadzenie lub temat. |
 | `bg <program>` | Uruchom program w tle jako numerowane zadanie. |
-| `jobs` | Wymień zadania. |
-| `fg [id]` | Poczekaj na zadanie i pokaż jego wynik; najnowsze zadanie bez `id`. |
-| `kill [id]` | Anuluj zadanie; najnowsze zadanie bez `id`. |
+| `bg [id]` | Pozwól zatrzymanemu programowi na terminalu działać bez terminala; bez `id` bieżące zadanie. |
+| `jobs` | Wymień zadania: uruchomione przez `bg` i programy na terminalu, wraz z ich stanem (`running`, `stopped`, `done`). |
+| `fg [id]` | Poczekaj na zadanie i pokaż jego wynik; najnowsze zadanie bez `id`. Zatrzymany program na terminalu odzyskuje terminal i jest kontynuowany; bieżącym zadaniem jest najnowsze zatrzymane. |
+| `wait [id]` | Poczekaj na zadanie albo, bez `id`, na każde zadanie sesji i pokaż wyniki. |
+| `kill [id]` | Anuluj zadanie albo poproś program na terminalu o zakończenie; najnowsze zadanie bez `id`. |
+
+Zadanie jest wskazywane numerem, z poprzedzającym `%` lub bez niego: `fg %1` to `fg 1`.
 | `cd [directory]` | Ustaw katalog jako katalog bazowy sesji; bez katalogu wypisz katalog bazowy. |
 | `exit`, `quit` | Zakończ sesję. |
 
 Na terminalu sesja ma katalog bazowy: katalog, z którego uruchomiono program. Znak zachęty go pokazuje, `nurt /srv/app>`, a każdy program wpisany w sesji jest uruchamiany z nim jako parametrem wywołania `base`, więc ścieżka względna, taka jak `list "."` lub `read "src/main.rs"`, jest rozwiązywana względem niego. Tekst odpowiedzi nie wymienia tych rozwiązań jako poprawek; jego rekordy podają ścieżki bezwzględne. `cd` go zmienia; katalog względny jest brany poniżej bieżącego, a `.` i `..` są rozwiązywane. Katalog bazowy jest wyłącznie stanem sesji: język nie ma katalogu bieżącego, dziennik zapisuje ścieżki bezwzględne, a wywołanie poza sesją (`nurt 'list "."'`, skrypt, serwer MCP) nadal wymaga ścieżki bezwzględnej lub `base`. Wejście niebędące terminalem nie ma katalogu bazowego, dopóki `cd` go nie ustawi.
 
 Ctrl-C w trakcie działania programu anuluje go i wraca do znaku zachęty; program zgłasza `E_CANCELLED`, a sesja trwa dalej. Ctrl-C przy znaku zachęty odrzuca wiersz; Ctrl-D kończy sesję. Kodem wyjścia jest kod ostatnio uruchomionego programu.
+
+Program, który wymaga terminala (edytor, taki jak `vim`, pager, taki jak `less` lub `man`, `top`, `ssh` bez polecenia, `sudo` pytające o hasło, `git commit` bez komunikatu, `git rebase -i`, `python` lub `mysql` bez skryptu), otrzymuje terminal użytkownika, jak opisano w `run`, bez parametru. Dopóki działa, Ctrl-C i pozostałe klawisze trafiają do programu, a nie do sesji, a do programu dociera też zmiana rozmiaru okna. Ctrl-Z zatrzymuje program i wraca do znaku zachęty, który zgłasza `[1]+ Stopped  vim notes`; `jobs` wymienia go jako `stopped`, `fg` oddaje mu terminal i kontynuuje go, a `bg` kontynuuje go bez terminala. Terminal wraca do stanu sprzed programu, także po zatrzymaniu programu pełnoekranowego. W systemie Windows sesja wstrzymuje procesy programu po Ctrl-Z, co daje ten sam skutek. Program uruchomiony przez `bg <program>` nie ma terminala.
 
 Przykład:
 
