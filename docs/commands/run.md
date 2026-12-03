@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -50,6 +50,21 @@ for the command interpreter: arguments with spaces or metacharacters
 so that `%NAME%` is not expanded. The interpreter is never looked up in
 `PATH`. The static check lists the arguments with metacharacters in
 `metacharacter_arguments`.
+
+The names `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` and `npx`
+also name the compatibility interpreters of Nurt. When `PATH` has no program of
+that name, `run` starts the Nurt executable itself with the variable
+`NURT_PERSONALITY` set to `sh`, `bash`, `cmd`, `pwsh` (for `powershell` too),
+`node`, `npm` or `npx`, and the same arguments, so `run ["bash", "-c", "make"]`
+works on a machine without bash. With `NURT_PREFER_INTERNAL=1` in the
+environment the program receives, the order is reversed: the interpreter of
+Nurt starts even when `PATH` has the program. A name with a directory, such as
+`./sh`, always starts that file. On Windows a batch file starts in the
+interpreter `cmd` of Nurt when `%SystemRoot%\System32\cmd.exe` does not exist or
+`NURT_PREFER_INTERNAL=1` is set. The result names the Nurt executable as the
+program. A process that is not the Nurt executable, for example a library of
+the C interface loaded by another program, has no interpreter to start and
+ends with `E_PROGRAM_NOT_FOUND` as before.
 
 The environment is built in three layers, each overriding the earlier ones:
 the environment of the console (`inherit_env: all`), the table

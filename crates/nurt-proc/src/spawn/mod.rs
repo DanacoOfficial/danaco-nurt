@@ -4,9 +4,9 @@
 //
 // Module:           nurt-proc::spawn
 // Responsibility:   Resolution of programs, arguments, environment and input of a run.
-// Dependencies:     env, nurt_contracts, resolve, windows_cmd
+// Dependencies:     env, internal, nurt_contracts, resolve, windows_cmd
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of programs, arguments, environment and input of a run.
@@ -15,10 +15,14 @@
 //! looked up in the search path of the child environment, batch files on
 //! Windows are started through the command interpreter with every argument
 //! quoted, and the environment is built from the inherited variables, the
-//! configured defaults and the variables of the call, in this order.
+//! configured defaults and the variables of the call, in this order. A
+//! compatibility interpreter that `PATH` does not have (`sh`, `bash`, `cmd`,
+//! `pwsh`, `powershell`, `node`, `npm`, `npx`) is started from the Nurt
+//! executable itself, see [`internal`].
 
 pub(crate) mod batch;
 mod env;
+mod internal;
 mod resolve;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -86,6 +90,9 @@ pub(crate) struct Launch {
     pub(crate) args: Vec<OsString>,
     /// Complete command line of a batch file.
     pub(crate) command_line: Option<OsString>,
+    /// Canonical name of the interpreter of Nurt that the launch starts
+    /// through the Nurt executable; `None` for a program of the system.
+    pub(crate) personality: Option<&'static str>,
 }
 
 impl Launch {
@@ -104,6 +111,10 @@ impl Launch {
         terminal: TerminalUse,
         answers: Vec<Answer>,
     ) -> SpawnRequest {
+        let env = match self.personality {
+            Some(personality) => internal::with_personality(env, personality),
+            None => env,
+        };
         SpawnRequest {
             program: self.executable.clone(),
             args: self.args.clone(),
@@ -138,7 +149,21 @@ impl Launch {
 /// Fails with `E_ARG` for an empty command, a NUL character in an argument or
 /// an argument a batch file cannot receive, `E_PROGRAM_NOT_FOUND` when the
 /// program is not found and `E_SPAWN` when the program file cannot be run.
+///
+/// A bare compatibility interpreter name that `PATH` lacks, or that
+/// `NURT_PREFER_INTERNAL=1` prefers, is launched through the Nurt executable.
 pub(crate) fn prepare_launch(command: &[String], cwd: &Path, env: &ChildEnv) -> Result<Launch> {
+    prepare_launch_with(command, cwd, env, internal::executable)
+}
+
+/// [`prepare_launch`] with the Nurt executable given by `executable`, which is
+/// called only when a compatibility interpreter is started from it.
+pub(crate) fn prepare_launch_with(
+    command: &[String],
+    cwd: &Path,
+    env: &ChildEnv,
+    executable: impl FnOnce() -> Option<PathBuf>,
+) -> Result<Launch> {
     if command.is_empty() {
         return Err(Error::new(
             ErrorCode::Arg,
@@ -154,19 +179,46 @@ pub(crate) fn prepare_launch(command: &[String], cwd: &Path, env: &ChildEnv) -> 
             "contains a NUL character, which no program can receive",
         ));
     }
-    let resolved = resolve(command, cwd, env)?;
     let args = &command[1..];
+    let interpreter = internal::interpreter_of(&command[0], env.platform());
+    let mut executable = Some(executable);
+    if let Some(name) = interpreter
+        && internal::prefers_internal(env)
+        && let Some(path) = executable.take().and_then(|find| find())
+    {
+        return Ok(internal_launch(name, path, args));
+    }
+    let resolved = match resolve(command, cwd, env) {
+        Ok(resolved) => resolved,
+        Err(error) if error.code() == ErrorCode::ProgramNotFound => {
+            return match (interpreter, executable.and_then(|find| find())) {
+                (Some(name), Some(path)) => Ok(internal_launch(name, path, args)),
+                _ => Err(error),
+            };
+        }
+        Err(error) => return Err(error),
+    };
     if resolved.launcher == Launcher::Cmd {
         let script = resolved.path.to_string_lossy();
         let line = windows_cmd::command_line(&script, args).map_err(|problem| {
             unpassable(command, problem.index, problem.problem, problem.reason)
         })?;
+        // The batch file runs in the command interpreter of Windows; when the
+        // machine has none, or `NURT_PREFER_INTERNAL=1` asks for it, in the
+        // interpreter `cmd` of the Nurt executable. The command line starts with
+        // `cmd.exe`, so the executable selects the interpreter by that name.
+        let system = windows_cmd::interpreter(env.host_system_root());
+        let internal = (internal::prefers_internal(env) || !system.is_file())
+            .then(|| executable.take().and_then(|find| find()))
+            .flatten();
+        let personality = internal.is_some().then_some("cmd");
         return Ok(Launch {
-            executable: windows_cmd::interpreter(env.host_system_root()),
+            executable: internal.unwrap_or(system),
             program: resolved.path,
             launcher: Launcher::Cmd,
             args: Vec::new(),
             command_line: Some(OsString::from(line)),
+            personality,
         });
     }
     Ok(Launch {
@@ -175,7 +227,20 @@ pub(crate) fn prepare_launch(command: &[String], cwd: &Path, env: &ChildEnv) -> 
         launcher: Launcher::Direct,
         args: args.iter().map(OsString::from).collect(),
         command_line: None,
+        personality: None,
     })
+}
+
+/// Launch of the interpreter `personality` through the Nurt executable `path`.
+fn internal_launch(personality: &'static str, path: PathBuf, args: &[String]) -> Launch {
+    Launch {
+        executable: path.clone(),
+        program: path,
+        launcher: Launcher::Direct,
+        args: args.iter().map(OsString::from).collect(),
+        command_line: None,
+        personality: Some(personality),
+    }
 }
 
 /// Error for an argument that cannot be passed without changing its meaning.
