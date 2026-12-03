@@ -119,6 +119,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |
+| B63d | `cut -d, -f1,3 /home/user/app/a.csv` | `lines "/home/user/app/a.csv" \|> split "," names: ["f1", "f2", "f3"] \|> select cells.f1 cells.f3` | corrected automatically: cut with a delimiter of one character and a list of columns is split and select; characters, bytes and open ranges run as the program |
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

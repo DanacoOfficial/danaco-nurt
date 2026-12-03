@@ -119,6 +119,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | poprawiane automatycznie: program, który ma polecenie Nurt, jest przez nie zastępowany |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | poprawiane automatycznie |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | poprawiane automatycznie: xz usuwa plik źródłowy, jeśli nie podano -k |
+| B63d | `cut -d, -f1,3 /home/user/app/a.csv` | `lines "/home/user/app/a.csv" \|> split "," names: ["f1", "f2", "f3"] \|> select cells.f1 cells.f3` | poprawiane automatycznie: cut z ogranicznikiem jednego znaku i listą kolumn to split i select; znaki, bajty i zakresy otwarte są uruchamiane jako program |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

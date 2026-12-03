@@ -316,6 +316,9 @@ view_from = "lines $1 |> filter no < $lo"
 delete_last = "lines $1 |> last 1 |> remove"
 delete_match = "lines $1 |> filter text ~ $regex |> remove"
 
+[values.cut]
+source = "lines $1"
+
 [values.awk]
 source = "lines $1"
 match = "filter text ~ $regex"
@@ -1966,11 +1969,16 @@ output = "exec"
 
 [[entry]]
 name = "cut"
-rule = "B62"
-class = "C"
-help = "run"
-interpreter = "program"
-output = "exec"
+rule = "B63"
+class = "P"
+help = "split"
+interpreter = "cut"
+output = "other"
+option = [
+  { flags = ["-d", "--delimiter"], value = "text" },
+  { flags = ["-f", "--fields"], value = "text" },
+  { flags = ["-s", "--only-delimited"] },
+]
 
 [[entry]]
 name = "tr"
