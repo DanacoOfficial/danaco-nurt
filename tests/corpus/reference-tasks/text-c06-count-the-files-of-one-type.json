@@ -1,0 +1,13 @@
+{
+  "id": "text-c06-count-the-files-of-one-type",
+  "category": "text",
+  "description": "Count the files of one type. Count the TypeScript files of a project.",
+  "expected": "2",
+  "bash": [
+    "find /home/user/app -name '*.ts' | wc -l"
+  ],
+  "nurt": [
+    "find \"/home/user/app\" glob: \"**/*.ts\" |> count"
+  ],
+  "source": "docs/cookbook/search-and-read.md: Count the files of one type"
+}

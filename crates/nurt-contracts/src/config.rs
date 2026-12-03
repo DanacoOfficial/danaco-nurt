@@ -2429,6 +2429,11 @@ pub struct SessionConfig {
     /// Key `session.ttl`: time without calls after which session settings
     /// expire. Default `24h`.
     pub ttl: DurationSetting,
+    /// Key `session.prompt`: format of the left prompt of the interactive
+    /// session, text with placeholders in braces such as `{dir}`, `{git}`,
+    /// `{code}`, `{time}`, `{user}` and `{host}`. Default none: the prompt
+    /// of the product with the base directory.
+    pub prompt: Option<String>,
 }
 
 impl Default for SessionConfig {
@@ -2436,6 +2441,7 @@ impl Default for SessionConfig {
         Self {
             id: None,
             ttl: DurationSetting::from_secs(24 * 3600),
+            prompt: None,
         }
     }
 }

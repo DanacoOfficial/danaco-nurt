@@ -861,6 +861,57 @@ fn json_rows(home: &std::path::Path, program: &str) -> Vec<serde_json::Value> {
         .unwrap_or_default()
 }
 
+/// A journal directory name private to one test, removed on any exit of it.
+///
+/// The journal of a volume is created in the first writable ancestor of the
+/// directory of the state, which is above the temporary directories of the
+/// test, so the directory is removed from every ancestor of those directories
+/// and from `$HOME`. The removal is in `Drop`, so a failed assertion removes
+/// it as well. Declare the guard after the temporary directories, so that it
+/// is dropped before them.
+#[cfg(unix)]
+struct PrivateJournal {
+    name: String,
+    roots: Vec<std::path::PathBuf>,
+}
+
+#[cfg(unix)]
+impl PrivateJournal {
+    /// A new unique name; `roots` are the directories the test works in.
+    fn new(roots: &[&std::path::Path]) -> Self {
+        let name = format!(
+            ".nurt-journal-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_nanos())
+        );
+        Self {
+            name,
+            roots: roots.iter().map(|root| root.to_path_buf()).collect(),
+        }
+    }
+
+    /// The directory name to write in `[journal] dir_name`.
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+#[cfg(unix)]
+impl Drop for PrivateJournal {
+    fn drop(&mut self) {
+        for root in &self.roots {
+            for ancestor in root.ancestors() {
+                let _ = std::fs::remove_dir_all(ancestor.join(&self.name));
+            }
+        }
+        if let Some(user_home) = std::env::var_os("HOME") {
+            let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&self.name));
+        }
+    }
+}
+
 // APFS rejects a name that is not valid UTF-8, so the setup cannot be made there.
 #[cfg(all(unix, not(target_os = "macos")))]
 #[test]
@@ -875,13 +926,8 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
     // directory and removes it at the end. The space reserve is small, so that
     // a disk filled below the default 15 % by other work does not make the
     // journal skip the preservation of the file.
-    let journal_name = format!(
-        ".nurt-journal-test-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    );
+    let journal = PrivateJournal::new(&[work.path(), home.path()]);
+    let journal_name = journal.name();
     let config_dir = home.path().join("config").join("nurt");
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
@@ -927,9 +973,6 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
         .unwrap();
     assert_eq!(undone.status.code(), Some(0), "{}", stdout(&undone));
     assert_eq!(std::fs::read(&bad).unwrap(), b"raw", "{}", stdout(&undone));
-    if let Some(user_home) = std::env::var_os("HOME") {
-        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
-    }
 }
 
 #[cfg(unix)]
@@ -939,13 +982,8 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     // The journal keeps its own directory, removed at the end, and the space
     // reserve is small, as in the test of a name that is not valid UTF-8.
-    let journal_name = format!(
-        ".nurt-journal-test-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    );
+    let journal = PrivateJournal::new(&[work.path(), home.path()]);
+    let journal_name = journal.name();
     let config_dir = home.path().join("config").join("nurt");
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
@@ -988,9 +1026,6 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     assert_eq!(response["report"]["status"], "ok", "{}", stdout(&applied));
     for name in names {
         assert!(!work.path().join(name).exists(), "{name} was removed");
-    }
-    if let Some(user_home) = std::env::var_os("HOME") {
-        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
     }
 }
 
@@ -1057,13 +1092,8 @@ fn assert_task_undone(undone: &str, work: &std::path::Path) {
 fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let journal_name = format!(
-        ".nurt-journal-test-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    );
+    let journal = PrivateJournal::new(&[work.path(), home.path()]);
+    let journal_name = journal.name();
     let config_dir = home.path().join("config").join("nurt");
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
@@ -1106,9 +1136,6 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
 
     // The undo of the task names its entry and the call that brings it back.
     assert_task_undone(&run("undo since: \"m\""), work.path());
-    if let Some(user_home) = std::env::var_os("HOME") {
-        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
-    }
 }
 
 #[cfg(unix)]
@@ -1117,13 +1144,8 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     let project = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let journal_name = format!(
-        ".nurt-journal-test-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    );
+    let journal = PrivateJournal::new(&[project.path(), outside.path(), home.path()]);
+    let journal_name = journal.name();
     let config_dir = home.path().join("config").join("nurt");
     std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
@@ -1162,9 +1184,6 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     let response = run(&["--approve", "--format", "json", &far]);
     assert_eq!(response["report"]["status"], "ok", "{response}");
     assert!(!outside_file.exists());
-    if let Some(user_home) = std::env::var_os("HOME") {
-        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
-    }
 }
 
 #[cfg(unix)]
