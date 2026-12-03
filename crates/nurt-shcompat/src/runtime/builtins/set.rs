@@ -1,0 +1,432 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-shcompat::runtime::builtins::set
+// Responsibility:   The builtins `set` and `shopt` and the options of the shell.
+// Dependencies:     declare, shell, state
+// Author:           Danaco Official
+// Version:          0.1.6, 2026-12-03
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! The builtins `set` and `shopt` and the options of the shell.
+
+use super::declare::declaration_plain;
+use crate::flow::Flow;
+use crate::runtime::shell::Shell;
+use crate::state::Options;
+
+/// The options of `set -o` in alphabetical order, with the letter of the
+/// short form.
+const OPTIONS: &[(&str, Option<char>)] = &[
+    ("allexport", Some('a')),
+    ("braceexpand", Some('B')),
+    ("emacs", None),
+    ("errexit", Some('e')),
+    ("errtrace", Some('E')),
+    ("functrace", Some('T')),
+    ("hashall", Some('h')),
+    ("histexpand", Some('H')),
+    ("history", None),
+    ("ignoreeof", None),
+    ("interactive-comments", None),
+    ("keyword", Some('k')),
+    ("monitor", Some('m')),
+    ("noclobber", Some('C')),
+    ("noexec", Some('n')),
+    ("noglob", Some('f')),
+    ("nolog", None),
+    ("notify", Some('b')),
+    ("nounset", Some('u')),
+    ("onecmd", Some('t')),
+    ("physical", Some('P')),
+    ("pipefail", None),
+    ("posix", None),
+    ("privileged", Some('p')),
+    ("verbose", Some('v')),
+    ("vi", None),
+    ("xtrace", Some('x')),
+];
+
+/// The options of `shopt`.
+pub(crate) const SHOPT_NAMES: &[&str] = &[
+    "assoc_expand_once",
+    "autocd",
+    "cdable_vars",
+    "cdspell",
+    "checkhash",
+    "checkjobs",
+    "checkwinsize",
+    "cmdhist",
+    "compat31",
+    "compat32",
+    "compat40",
+    "compat41",
+    "compat42",
+    "compat43",
+    "compat44",
+    "compat50",
+    "compat51",
+    "compat52",
+    "complete_fullquote",
+    "direxpand",
+    "dirspell",
+    "dotglob",
+    "execfail",
+    "expand_aliases",
+    "extdebug",
+    "extglob",
+    "extquote",
+    "failglob",
+    "force_fignore",
+    "globasciiranges",
+    "globskipdots",
+    "globstar",
+    "gnu_errfmt",
+    "histappend",
+    "histreedit",
+    "histverify",
+    "hostcomplete",
+    "huponexit",
+    "inherit_errexit",
+    "interactive_comments",
+    "lastpipe",
+    "lithist",
+    "localvar_inherit",
+    "localvar_unset",
+    "login_shell",
+    "mailwarn",
+    "no_empty_cmd_completion",
+    "nocaseglob",
+    "nocasematch",
+    "noexpand_translation",
+    "nullglob",
+    "patsub_replacement",
+    "progcomp",
+    "progcomp_alias",
+    "promptvars",
+    "restricted_shell",
+    "shift_verbose",
+    "sourcepath",
+    "varredir_close",
+    "xpg_echo",
+];
+
+fn read_option(options: &Options, name: &str) -> Option<bool> {
+    Some(match name {
+        "allexport" => options.allexport,
+        "braceexpand" => options.braceexpand,
+        "errexit" => options.errexit,
+        "errtrace" => options.errtrace,
+        "functrace" => options.functrace,
+        "hashall" => options.hashall,
+        "ignoreeof" => options.ignoreeof,
+        "keyword" => options.keyword,
+        "monitor" => options.monitor,
+        "noclobber" => options.noclobber,
+        "noexec" => options.noexec,
+        "noglob" => options.noglob,
+        "nounset" => options.nounset,
+        "onecmd" => options.onecmd,
+        "physical" => options.physical,
+        "pipefail" => options.pipefail,
+        "posix" => options.posix,
+        "privileged" => options.privileged,
+        "verbose" => options.verbose,
+        "xtrace" => options.xtrace,
+        "emacs" | "histexpand" | "history" | "interactive-comments" | "nolog" | "notify" | "vi" => {
+            options.shopt(&format!("set:{name}"))
+        }
+        _ => return None,
+    })
+}
+
+fn write_option(options: &mut Options, name: &str, on: bool) -> bool {
+    match name {
+        "allexport" => options.allexport = on,
+        "braceexpand" => options.braceexpand = on,
+        "errexit" => options.errexit = on,
+        "errtrace" => options.errtrace = on,
+        "functrace" => options.functrace = on,
+        "hashall" => options.hashall = on,
+        "ignoreeof" => options.ignoreeof = on,
+        "keyword" => options.keyword = on,
+        "monitor" => options.monitor = on,
+        "noclobber" => options.noclobber = on,
+        "noexec" => options.noexec = on,
+        "noglob" => options.noglob = on,
+        "nounset" => options.nounset = on,
+        "onecmd" => options.onecmd = on,
+        "physical" => options.physical = on,
+        "pipefail" => options.pipefail = on,
+        "posix" => options.posix = on,
+        "privileged" => options.privileged = on,
+        "verbose" => options.verbose = on,
+        "xtrace" => options.xtrace = on,
+        "emacs" | "histexpand" | "history" | "interactive-comments" | "nolog" | "notify" | "vi" => {
+            options.set_shopt(&format!("set:{name}"), on);
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Returns whether the option `name` of `set -o` is on; `None` when there is no
+/// such option.
+pub(crate) fn option_enabled(shell: &Shell, name: &str) -> Option<bool> {
+    read_option(&shell.state.options, name)
+}
+
+fn option_for_letter(letter: char) -> Option<&'static str> {
+    OPTIONS
+        .iter()
+        .find(|(_, short)| *short == Some(letter))
+        .map(|(name, _)| *name)
+}
+
+fn print_options(shell: &Shell, reusable: bool) {
+    for (name, _) in OPTIONS {
+        let on = read_option(&shell.state.options, name).unwrap_or(false);
+        if reusable {
+            shell.out(&format!("set {}o {name}\n", if on { '-' } else { '+' }));
+        } else {
+            shell.out(&format!("{name:<15}\t{}\n", if on { "on" } else { "off" }));
+        }
+    }
+}
+
+/// The builtin `set`.
+pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    if args.is_empty() {
+        let mut names = shell.state.vars.names();
+        names.sort();
+        for variable_name in names {
+            if let Some(variable) = shell.state.vars.snapshot(&variable_name) {
+                if variable.value.is_some() {
+                    shell.out(&format!(
+                        "{}\n",
+                        declaration_plain(&variable_name, &variable)
+                    ));
+                }
+            }
+        }
+        return Ok(0);
+    }
+    let mut positional: Option<Vec<String>> = None;
+    let mut index = 0;
+    while index < args.len() {
+        let argument = &args[index];
+        if argument == "--" {
+            positional = Some(args[index + 1..].to_vec());
+            break;
+        }
+        if argument == "-" {
+            shell.state.options.xtrace = false;
+            shell.state.options.verbose = false;
+            if index + 1 < args.len() {
+                positional = Some(args[index + 1..].to_vec());
+            }
+            break;
+        }
+        let on = argument.starts_with('-');
+        if (on || argument.starts_with('+')) && argument.len() > 1 {
+            for letter in argument[1..].chars() {
+                if letter == 'o' {
+                    match args.get(index + 1) {
+                        Some(option) if !option.starts_with('-') && !option.starts_with('+') => {
+                            index += 1;
+                            if !write_option(&mut shell.state.options, option, on) {
+                                shell
+                                    .builtin_error(name, &format!("{option}: invalid option name"));
+                                return Ok(1);
+                            }
+                        }
+                        _ => print_options(shell, !on),
+                    }
+                } else {
+                    match option_for_letter(letter) {
+                        Some(option) => {
+                            write_option(&mut shell.state.options, option, on);
+                        }
+                        None => {
+                            shell.builtin_error(
+                                name,
+                                &format!("{}{letter}: invalid option", if on { '-' } else { '+' }),
+                            );
+                            return Ok(2);
+                        }
+                    }
+                }
+            }
+            index += 1;
+        } else {
+            positional = Some(args[index..].to_vec());
+            break;
+        }
+    }
+    if let Some(values) = positional {
+        shell.state.positional = values;
+    }
+    Ok(0)
+}
+
+/// The builtin `shopt`.
+pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    let mut set_on = false;
+    let mut set_off = false;
+    let mut quiet = false;
+    let mut reusable = false;
+    let mut option_mode = false;
+    let mut index = 0;
+    while let Some(argument) = args.get(index) {
+        if argument == "--" {
+            index += 1;
+            break;
+        }
+        let Some(letters) = argument.strip_prefix('-') else {
+            break;
+        };
+        if letters.is_empty() {
+            break;
+        }
+        for letter in letters.chars() {
+            match letter {
+                's' => set_on = true,
+                'u' => set_off = true,
+                'q' => quiet = true,
+                'p' => reusable = true,
+                'o' => option_mode = true,
+                other => {
+                    shell.builtin_error(name, &format!("-{other}: invalid option"));
+                    return Ok(2);
+                }
+            }
+        }
+        index += 1;
+    }
+    let names = &args[index..];
+    if set_on && set_off {
+        shell.builtin_error(name, "cannot set and unset shell options simultaneously");
+        return Ok(1);
+    }
+    let known = |option: &str| -> bool {
+        if option_mode {
+            OPTIONS.iter().any(|(candidate, _)| *candidate == option)
+        } else {
+            SHOPT_NAMES.contains(&option)
+        }
+    };
+    let state_of = |shell: &Shell, option: &str| -> bool {
+        if option_mode {
+            read_option(&shell.state.options, option).unwrap_or(false)
+        } else {
+            shell.state.options.shopt(option)
+        }
+    };
+    if names.is_empty() {
+        let table: Vec<&str> = if option_mode {
+            OPTIONS.iter().map(|(candidate, _)| *candidate).collect()
+        } else {
+            SHOPT_NAMES.to_vec()
+        };
+        let mut status = 0;
+        for option in table {
+            let on = state_of(shell, option);
+            if (set_on && !on) || (set_off && on) {
+                continue;
+            }
+            if !on {
+                status = 1;
+            }
+            if quiet {
+                continue;
+            }
+            if reusable {
+                let flag = if on { 's' } else { 'u' };
+                let prefix = if option_mode { "shopt -o" } else { "shopt" };
+                shell.out(&format!("{prefix} -{flag} {option}\n"));
+            } else {
+                shell.out(&format!(
+                    "{option:<15}\t{}\n",
+                    if on { "on" } else { "off" }
+                ));
+            }
+        }
+        return Ok(if set_on || set_off { 0 } else { status });
+    }
+    let mut status = 0;
+    for option in names {
+        if !known(option) {
+            shell.builtin_error(name, &format!("{option}: invalid shell option name"));
+            status = 1;
+            continue;
+        }
+        if set_on || set_off {
+            if option_mode {
+                write_option(&mut shell.state.options, option, set_on);
+            } else {
+                shell.state.options.set_shopt(option, set_on);
+            }
+            continue;
+        }
+        let on = state_of(shell, option);
+        if !on {
+            status = 1;
+        }
+        if quiet {
+            continue;
+        }
+        if reusable {
+            let flag = if on { 's' } else { 'u' };
+            shell.out(&format!("shopt -{flag} {option}\n"));
+        } else {
+            shell.out(&format!(
+                "{option:<15}\t{}\n",
+                if on { "on" } else { "off" }
+            ));
+        }
+    }
+    Ok(status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OPTIONS, SHOPT_NAMES, option_for_letter, read_option, write_option};
+    use crate::dialect::Dialect;
+    use crate::state::Options;
+
+    #[test]
+    fn maps_letters_to_option_names() {
+        assert_eq!(option_for_letter('e'), Some("errexit"));
+        assert_eq!(option_for_letter('x'), Some("xtrace"));
+        assert_eq!(option_for_letter('B'), Some("braceexpand"));
+        assert_eq!(option_for_letter('z'), None);
+    }
+
+    #[test]
+    fn reads_and_writes_options() {
+        let mut options = Options::new(Dialect::Bash);
+        assert_eq!(read_option(&options, "errexit"), Some(false));
+        assert!(write_option(&mut options, "errexit", true));
+        assert_eq!(read_option(&options, "errexit"), Some(true));
+        assert!(write_option(&mut options, "vi", true));
+        assert_eq!(read_option(&options, "vi"), Some(true));
+        assert!(!write_option(&mut options, "nonesuch", true));
+        assert_eq!(read_option(&options, "nonesuch"), None);
+    }
+
+    #[test]
+    fn every_listed_option_is_known() {
+        let options = Options::new(Dialect::Bash);
+        for (name, _) in OPTIONS {
+            assert!(read_option(&options, name).is_some(), "{name}");
+        }
+        let mut sorted = SHOPT_NAMES.to_vec();
+        sorted.sort_unstable();
+        assert_eq!(sorted, SHOPT_NAMES);
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

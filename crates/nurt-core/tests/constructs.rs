@@ -500,6 +500,36 @@ fn a_let_of_a_name_defined_outside_a_block_replaces_it_in_loops() {
 }
 
 #[test]
+fn each_visits_the_integers_of_a_range() {
+    let world = world();
+    let response = world.run(
+        "let total = evaluate 0\neach 1..4 as n {\n    let total = evaluate @total + @n\n}\n@total",
+    );
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(10)));
+}
+
+#[test]
+fn each_refuses_an_open_range_and_a_range_of_too_many_items() {
+    let world = world();
+    let response = world.run("each 1.. as n {\n    evaluate @n\n}");
+    assert_eq!(code(&response), Some(ErrorCode::InvalidValue));
+    let response = world.run("each 1..1000000 as n {\n    evaluate @n\n}");
+    assert_eq!(code(&response), Some(ErrorCode::InvalidValue));
+}
+
+#[test]
+fn the_facts_of_the_program_are_functions_of_an_expression() {
+    let world = world();
+    let response = world.run("evaluate pid()");
+    assert_ok(&response);
+    assert!(matches!(first_value(&response), Some(Value::Int(pid)) if pid > 0));
+    let response = world.run("evaluate default(env(\"NURT_NO_SUCH_VARIABLE\"), \"none\")");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Text("none".to_owned())));
+}
+
+#[test]
 fn a_while_without_options_is_the_construct_and_not_a_shell_loop() {
     let world = world();
     let response = world.run(&format!(

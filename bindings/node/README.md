@@ -87,7 +87,7 @@ thrown as `NurtError` with `status` set to a name from `nurt.h`
 | `library` | `string` | `NURT_LIBRARY`, then the platform package (`bin/nurt.node`) |
 | `executable` | `string` | `NURT_EXECUTABLE`, then the platform package, then `PATH` |
 | `args` | `string[]` | `["serve", "--stdio"]` |
-| `config` | `Config` (`nurt-config/1`); not supported by the `library` backend | none |
+| `config` | `Config` (`nurt-config/1`); neither backend applies it: a non-empty object is rejected with `NURT_E_ARG` | none |
 | `session` | `string` | none |
 | `language` | `"en" \| "pl"` | `"en"` |
 | `env` | `Record<string, string>` | added to the environment of the server |

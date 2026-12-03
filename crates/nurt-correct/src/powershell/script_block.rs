@@ -825,7 +825,7 @@ impl<'r> Parser<'_, 'r> {
                         pipeline.elements.as_slice(),
                         [Element::Command(command)] if command.name.eq_ignore_ascii_case(&dates.cmdlet) && command.args.is_empty()
                     ),
-                    StatementKind::Assign { .. } => false,
+                    StatementKind::Assign { .. } | StatementKind::AssignMember { .. } => false,
                 },
                 _ => false,
             },
@@ -881,6 +881,14 @@ impl<'r> Parser<'_, 'r> {
     }
 }
 
+/// Whether the command is `ForEach-Object -Parallel`, which runs the script
+/// block for several objects at the same time.
+pub(crate) fn has_parallel(command: &Command) -> bool {
+    command.args.iter().any(
+        |arg| matches!(arg, RawArg::Param { name, .. } if name.eq_ignore_ascii_case("Parallel")),
+    )
+}
+
 /// Properties selected by `ForEach-Object { $_.Name }` or
 /// `ForEach-Object Name`; `None` for any other block.
 pub(crate) fn selected_properties(command: &Command) -> Option<Vec<String>> {
@@ -921,6 +929,62 @@ pub(crate) fn selected_properties(command: &Command) -> Option<Vec<String>> {
         ] if name.eq_ignore_ascii_case("MemberName") => value.plain_text().map(|name| vec![name]),
         _ => None,
     }
+}
+
+/// Text replacement written as `ForEach-Object { $_ -replace 'pattern', 'text' }`.
+pub(crate) struct Replacement {
+    /// Regular expression to replace.
+    pub(crate) pattern: String,
+    /// Replacement text; empty when the operator has one operand.
+    pub(crate) with: String,
+    /// Whether the match ignores case, as `-replace` and `-ireplace` do.
+    pub(crate) ignore_case: bool,
+}
+
+/// The replacement of `ForEach-Object { $_ -replace 'pattern', 'text' }`
+/// (also `-ireplace` and `-creplace`); `None` for any other block, for a
+/// pattern with a slash, which the notation of a regular expression of Nurt
+/// cannot hold, and for operands that are not single-quoted texts.
+pub(crate) fn line_replacement(command: &Command) -> Option<Replacement> {
+    let [
+        RawArg::Value(Value {
+            kind: ValueKind::Block(tokens),
+            ..
+        }),
+    ] = command.args.as_slice()
+    else {
+        return None;
+    };
+    let significant: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != TokenKind::Newline)
+        .collect();
+    let kinds: Vec<&TokenKind> = significant.iter().map(|token| &token.kind).collect();
+    let (name, pattern, with) = match kinds.as_slice() {
+        [
+            TokenKind::Variable(var),
+            TokenKind::Parameter { name, colon: false },
+            TokenKind::Literal(pattern),
+        ] if var.is_pipeline_item() => (name, pattern, String::new()),
+        [
+            TokenKind::Variable(var),
+            TokenKind::Parameter { name, colon: false },
+            TokenKind::Literal(pattern),
+            TokenKind::Comma,
+            TokenKind::Literal(with),
+        ] if var.is_pipeline_item() => (name, pattern, with.clone()),
+        _ => return None,
+    };
+    let ignore_case = match name.to_ascii_lowercase().as_str() {
+        "replace" | "ireplace" => true,
+        "creplace" => false,
+        _ => return None,
+    };
+    (!pattern.is_empty() && !pattern.contains('/')).then(|| Replacement {
+        pattern: pattern.clone(),
+        with,
+        ignore_case,
+    })
 }
 
 /// The only command of a `ForEach-Object` block, for a proposal that
