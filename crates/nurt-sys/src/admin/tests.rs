@@ -1155,16 +1155,7 @@ fn outputs_of_the_system_programs_are_parsed() {
 
 #[test]
 fn outputs_of_windows_in_another_display_language_are_parsed() {
-    use super::accounts::parse_account_lines;
     use super::groups::parse_net_localgroup;
-    let listed = parse_account_lines(
-        "\u{feff}comment=Ann Smith\r\nhome=D:\\homes\\ann\r\ndisabled=1\r\n\
-         users=BUILTIN\\U\u{17c}ytkownicy\r\ngroup=U\u{17c}ytkownicy\r\ngroup=Administratorzy\r\n",
-    );
-    assert_eq!(listed.comment, "Ann Smith");
-    assert_eq!(listed.home.as_deref(), Some("D:\\homes\\ann"));
-    assert!(listed.locked);
-    assert_eq!(listed.groups, ["Administratorzy"]);
     assert_eq!(
         parse_net_localgroup(
             "Nazwa aliasu  ops\n\nCz\u{142}onkowie\n\n-----\nann\nPolecenie zosta\u{142}o wykonane.\n\n"

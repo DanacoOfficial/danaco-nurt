@@ -107,7 +107,9 @@ impl EffectStage for AdminCommand {
     }
 }
 
-fn effect_plan(command: &str, planned: &Plan) -> EffectPlan {
+/// The plan of an effect stage for `planned`: changes, preview records,
+/// notes and the marker of an irreversible change.
+pub(crate) fn effect_plan(command: &str, planned: &Plan) -> EffectPlan {
     let mut effect = EffectPlan::new();
     effect.bulk = planned.changes.len() + planned.files.len() > 1;
     if let Some(reason) = &planned.unchanged {
@@ -147,7 +149,14 @@ fn effect_plan(command: &str, planned: &Plan) -> EffectPlan {
     effect.with_state(planned.clone())
 }
 
-fn apply_plan<'a>(
+/// Applies `planned`: marks an irreversible change, preserves and edits the
+/// files, runs the programs and reports the changes.
+///
+/// # Errors
+///
+/// The error of the journal or of a program; a program that fails after
+/// another has run says that part of the change is applied.
+pub(crate) fn apply_plan<'a>(
     command: &str,
     system: &dyn Sys,
     planned: Plan,

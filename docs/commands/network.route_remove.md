@@ -25,7 +25,7 @@ network.route_remove <destination> [name: value]...
 
 ## Description
 
-`network.route_remove` removes the routes that match `destination` and, when given, `gateway`, `interface` and `metric`: `RTM_DELROUTE` of rtnetlink on Linux (`ip route del` when netlink is not available, with the note `native_fallback`), `route delete` on macOS and `Remove-NetRoute` on Windows. A call that matches no route fails with `E_NOT_FOUND`. Every removed route is recorded with its next hop, interface and metric, and `undo` adds it again with `network.route_add`.
+`network.route_remove` removes the routes that match `destination` and, when given, `gateway`, `interface` and `metric`: `RTM_DELROUTE` of rtnetlink on Linux (`ip route del` when netlink is not available, with the note `native_fallback`), `route delete` on macOS and `netsh interface ipv4|ipv6 delete route` on Windows. A call that matches no route fails with `E_NOT_FOUND`. Every removed route is recorded with its next hop, interface and metric, and `undo` adds it again with `network.route_add`.
 
 Routes and DNS are read before the change. The report holds the state before and after (`via=<gateway> dev=<interface> metric=<n>` for a route, `servers=<list>;search=<list>` for DNS), and `undo` restores it.
 
@@ -53,7 +53,7 @@ Routes and DNS are read before the change. The report holds the state before and
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` adds the routes that were removed. |
-| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `powershell`; On Linux routes go through rtnetlink and DNS through systemd-resolved on the system bus, with ip and resolvectl as the fallback; elsewhere routes and DNS are read and changed through route, netstat and networksetup, and through the NetTCPIP and DnsClient cmdlets of PowerShell on Windows. |
+| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `netsh`, `reg`, `ipconfig`; On Linux routes go through rtnetlink and DNS through systemd-resolved on the system bus, with ip and resolvectl as the fallback; elsewhere routes and DNS are read and changed through route, netstat and networksetup, and on Windows through netsh, with the search list of DNS in the registry (reg) and the resolver cache flushed by ipconfig. |
 
 ## Examples
 
