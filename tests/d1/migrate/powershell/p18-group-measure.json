@@ -51,5 +51,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p18-group-measure.ps1\"]"
+  "untranslated": "line 4"
 }

@@ -202,16 +202,21 @@ impl NativeExtension {
 
 fn decode(command: &str, status: i32, bytes: &[u8]) -> Result<Vec<String>> {
     let invalid = || stage_failed(command, "the library returned an invalid response");
-    let Ok(Json::Object(mut response)) = serde_json::from_slice::<Json>(bytes) else {
-        return Err(invalid());
-    };
+    let parsed = serde_json::from_slice::<Json>(bytes);
     if status != 0 {
-        let message = match response.remove("error") {
-            Some(Json::String(message)) => message,
-            _ => format!("the library returned status {status}"),
+        let reported = match parsed {
+            Ok(Json::Object(mut response)) => match response.remove("error") {
+                Some(Json::String(message)) => Some(message),
+                _ => None,
+            },
+            _ => None,
         };
+        let message = reported.unwrap_or_else(|| format!("the library returned status {status}"));
         return Err(stage_failed(command, message));
     }
+    let Ok(Json::Object(mut response)) = parsed else {
+        return Err(invalid());
+    };
     match response.remove("records") {
         Some(Json::Array(records)) => Ok(records.iter().map(Json::to_string).collect()),
         _ => Err(invalid()),
@@ -301,6 +306,8 @@ mod tests {
         assert!(failed.message.contains("bad input"));
         let status = decode("acme.lint", 2, b"{}").unwrap_err();
         assert!(status.message.contains("status 2"));
+        let silent = decode("acme.lint", 3, b"").unwrap_err();
+        assert!(silent.message.contains("status 3"), "{}", silent.message);
         assert!(decode("acme.lint", 0, b"[]").is_err());
         assert!(decode("acme.lint", 0, b"{}").is_err());
     }
