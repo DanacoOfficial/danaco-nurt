@@ -31,7 +31,7 @@ use nurt_contracts::journal::{
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{ExecStep, StageInput};
-use nurt_contracts::value::{Fields, Record, RecordKind, Value};
+use nurt_contracts::value::{Fields, RecordKind, Value};
 use nurt_plan::{
     ConstructPlan, ConstructShape, LetPlan, OperationPlan, PipelinePlan, PlanStatement,
 };
@@ -41,6 +41,7 @@ use super::{Execution, FunctionDef, RunState};
 use crate::effect::target_text;
 use crate::flow::{at_step, internal};
 use crate::outcome::{ConstructOutcome, EffectReport, OperationOutcome, Outcome, ResultData};
+use crate::substitute::scalar_of;
 
 /// State and outcome of one iteration that ran on its own thread.
 type Finished = (RunState, Result<()>);
@@ -1257,34 +1258,6 @@ fn handle_op(effect: &Option<EffectReport>) -> bool {
         .and_then(|effect| effect.handle.as_ref())
         .and_then(|handle| handle.op)
         .is_some()
-}
-
-/// Value of a reading pipeline inside an expression: the only field of the
-/// only record, the only record, or the list of records.
-fn scalar_of(data: &ResultData) -> Value {
-    if let Some(value) = &data.value {
-        return value.clone();
-    }
-    match data.records.as_slice() {
-        [record] => single_field(record),
-        _ => data.to_value(),
-    }
-}
-
-fn single_field(record: &Record) -> Value {
-    if record.kind == RecordKind::Value
-        && let Some(value) = record.get("value")
-    {
-        return value.clone();
-    }
-    let mut fields = record
-        .fields
-        .iter()
-        .filter(|(_, value)| !matches!(value, Value::Null));
-    match (fields.next(), fields.next()) {
-        (Some((_, value)), None) => value.clone(),
-        _ => Value::Record(record.clone()),
-    }
 }
 
 fn exit_code(result: &ResultData) -> Option<i64> {

@@ -56,6 +56,7 @@ mod preflight;
 mod runner;
 mod space;
 pub mod stages;
+mod substitute;
 mod zones;
 
 pub use approval::{APPROVAL_ENV, ApprovalPolicy};

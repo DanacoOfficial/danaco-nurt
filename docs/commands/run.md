@@ -381,6 +381,39 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `retry_codes` | `list<int>` | none | Exit codes that are repeated with retry_on: codes. |
 | `retry_delay` | `duration` | `2s` | Pause before the first repeated attempt; doubled for each further one, at most 30s. |
 
+## Output of a program as a value
+
+A pipeline in parentheses written where an argument takes a text or a path
+is the value of that argument, as `$(…)` is in a shell:
+
+```
+run ["git", "tag", "release", (run ["git", "rev-parse", "HEAD"])]
+run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]
+lines (run ["git", "rev-parse", "--show-toplevel"])
+```
+
+* The value of an inner `run` is its standard output as one text, without the
+  line breaks at its end. The text is one word of the outer command: it is
+  never split at spaces and never read as a pattern, which is the difference
+  from an unquoted `$(…)` of a shell.
+* An inner program that ends with a code other than 0 fails the substitution
+  with `E_STAGE_FAILED` and the outer stage does not start. Bash continues with
+  an empty word; Nurt stops, because a value taken from a failed program is not
+  the value the program was meant to give.
+* The output is taken from the file that holds the complete standard output of
+  the inner run, up to 16 MiB; a larger output fails with `E_LIMIT`.
+* The inner pipeline may be a `run` or a reading pipeline (`find`, `git.branch`,
+  `lines` …); its value is the only field of its only record. A pipeline that
+  changes files is refused when the program is bound: `E_TYPE`, "a pipeline in
+  parentheses where a text is taken only reads or runs a program".
+* The inner pipelines run before the outer stage is bound, in the order in
+  which they are written. In a preview the inner `run` is not started and its
+  value is an empty text.
+* The form is available for the parameters of type `text` and `path`, as an
+  element of a list of them (`command`), and as an argument of `format`.
+  Inside the condition of `when`, `while` and `verify` only reading pipelines
+  are values.
+
 ## Input and output
 
 | Form | Input | Output |

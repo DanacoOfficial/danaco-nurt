@@ -138,6 +138,11 @@ impl Binder<'_> {
         if let Some(error) = inserted_text_problem(expr, ty, place) {
             return Err(Cast::Failed(error));
         }
+        if let Expr::Sub { p, span } = expr
+            && takes_output(ty)
+        {
+            return Ok(self.output_pipeline(p, *span)?);
+        }
         if place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
         }
@@ -489,7 +494,13 @@ impl Binder<'_> {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());
                 for arg in args {
-                    bound.push(self.expression(arg)?);
+                    bound.push(match arg {
+                        // A value put into a text: `format("{}/x", (run [...]))`.
+                        Expr::Sub { p, span } if function == "format" && !self.allow_sub => {
+                            self.output_pipeline(p, *span)?
+                        }
+                        other => self.expression(other)?,
+                    });
                 }
                 self.check_call(&function, &bound, *span)?;
                 Ok(BoundExpr::Call {
@@ -723,6 +734,18 @@ fn inserted_text_problem(expr: &Expr, ty: &ParamType, place: Place<'_>) -> Optio
     )
 }
 
+/// Whether a place takes a text or a path, which the output of a pipeline in
+/// parentheses can fill: `run ["git", "checkout", (git.branch current: true
+/// |> select name)]`.
+fn takes_output(ty: &ParamType) -> bool {
+    ty.alternatives().iter().any(|alternative| {
+        matches!(
+            alternative,
+            ParamType::Scalar(ScalarType::Text | ScalarType::Path)
+        )
+    })
+}
+
 /// Whether an argument of `format` is a call of `regex_escape`.
 fn is_regex_escaped(arg: &Expr) -> bool {
     matches!(arg, Expr::Call { function, .. } if function == "regex_escape")
@@ -741,7 +764,8 @@ fn is_computed_from_names(expr: &Expr) -> bool {
 
 fn mentions_name(expr: &Expr) -> bool {
     match expr {
-        Expr::Ref(_) => true,
+        // The value of a pipeline in parentheses is computed like a name.
+        Expr::Ref(_) | Expr::Sub { .. } => true,
         Expr::Bin { l, r, .. } => mentions_name(l) || mentions_name(r),
         Expr::Un { x, .. } | Expr::Spread { x, .. } => mentions_name(x),
         Expr::Call { args, .. } => args.iter().any(mentions_name),

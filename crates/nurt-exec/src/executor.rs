@@ -408,7 +408,7 @@ impl<'e> Execution<'e> {
             .iter()
             .map(|stage| {
                 self.binding
-                    .bind(&stage.stage, self.ctx.clock())
+                    .bind_stage(&stage.stage, &self.ctx)
                     .map_err(|error| at_step(error, stage.step))
             })
             .collect::<Result<Vec<_>>>()?;

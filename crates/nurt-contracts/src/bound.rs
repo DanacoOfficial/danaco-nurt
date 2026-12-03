@@ -236,6 +236,18 @@ pub enum BoundHead {
     Call(BoundCall),
 }
 
+/// Name of the function that marks the value of a pipeline written in
+/// parentheses where an argument of a stage takes a text or a path
+/// (`run ["git", "checkout", (run ["git", "rev-parse", "HEAD"])]`).
+///
+/// The binder writes the call `output_of(<pipeline>)`; the executor runs the
+/// pipeline before the stage that holds the argument and replaces the call by
+/// its value: the standard output of a `run` without the trailing line
+/// breaks, or the only field of the only record of a reading pipeline. The
+/// name cannot be written in a program, because it is not a function of the
+/// language.
+pub const OUTPUT_OF: &str = "output_of";
+
 /// Names of the call parameters that can be written on a stage; they follow
 /// the parameters of the signature in [`BoundStage::args`].
 pub const STAGE_CALL_PARAMETERS: [&str; 2] = ["privilege", "as_user"];
