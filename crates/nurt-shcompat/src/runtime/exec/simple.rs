@@ -425,8 +425,14 @@ impl Shell {
             Ok(Fork::Parent(pid)) => {
                 if self.state.options.monitor {
                     let _ = sys::setpgid(pid, pid);
+                    self.give_terminal(pid);
+                    let text = words.join(" ");
+                    let waited = self.wait_foreground_job(pid, &[pid], &text);
+                    self.reclaim_terminal();
+                    Ok(waited?.first().copied().unwrap_or(0))
+                } else {
+                    self.wait_foreground(pid)
                 }
-                self.wait_foreground(pid)
             }
             Err(error) => {
                 self.error(&format!("fork: {error}"));
