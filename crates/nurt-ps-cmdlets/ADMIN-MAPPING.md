@@ -118,6 +118,84 @@ of the gateway.
 | `Install-Package`, `Uninstall-Package` | `package.install`, `package.remove` | gotowe | `-ProviderName` selects the `manager` when it names one |
 | `Get-HotFix` | `windows.cim "Win32_QuickFixEngineering"` | gotowe | Windows only |
 
+## ActiveDirectory (every system; LDAP client of P9)
+
+`-Filter` is translated to an LDAP filter by `src/admin/ad_filter.rs`
+(operators `-eq -ne -like -notlike -gt -ge -lt -le -and -or -not`, `-approx`,
+`-recursivematch`, `-band`, `-bor`, case-sensitive forms; variables `$x` and
+`$x.Prop`) and passed as `filter:`. `-LDAPFilter` is passed unchanged.
+`-Server` is `server:`, `-Credential` is `bind_user:` and `bind_password:`,
+`-SearchBase` is `context:`, `-SearchScope` is `search_scope:`.
+
+| Cmdlet | Command | State | Notes |
+|---|---|---|---|
+| `Get-ADUser`, `Get-ADGroup`, `Get-ADComputer`, `Get-ADOrganizationalUnit` | `directory.find kind: user \| group \| computer \| unit name: filter: properties:` | P9 | `-Properties` extends `properties:`; `*` returns every attribute |
+| `Get-ADGroupMember` | `directory.find kind: any members_of: recursive:` | P9 | |
+| `New-ADUser` | `directory.create kind: user name: container: attributes: password: enabled:` | P9 | |
+| `Set-ADUser` | `directory.modify set: add: remove:`, `directory.account` for `-Enabled` | P9 | `-Clear` sets the attribute to `null` |
+| `Remove-ADUser` | `directory.remove kind: user recursive:` | P9 | |
+| `Add-ADGroupMember`, `Remove-ADGroupMember` | `directory.member group: members: action: add \| remove` | P9 | |
+| `Set-ADAccountPassword` | `directory.password` | P9 | `-NewPassword` as text |
+| `Unlock-ADAccount`, `Enable-ADAccount`, `Disable-ADAccount` | `directory.account action: unlock \| enable \| disable` | P9 | |
+| `Search-ADAccount` | `directory.find state: disabled \| locked \| password_expired \| expired \| inactive` | P9 | one query per condition |
+| `Get-ADDomain` | `directory.domain` | czeka na polecenie | |
+| `Get-ADForest` | `directory.forest` | czeka na polecenie | |
+
+## Hyper-V (Windows; `crates/nurt-sys/src/hyperv` of P9)
+
+| Cmdlet | Command | State | Notes |
+|---|---|---|---|
+| `Get-VM` | `vm.list kind: machine name:` | P9 | |
+| `Start-VM`, `Stop-VM`, `Suspend-VM`, `Resume-VM` | `vm.power action: start \| stop \| pause \| resume` | P9 | `Stop-VM -TurnOff` is `force: true`, `-Save` is `action: save` |
+| `Restart-VM` | `vm.power action: stop` and `action: start` in one program | P9 | |
+| `New-VM` | `vm.create kind: machine name: generation: memory:` | P9 | |
+| `Set-VM`, `Set-VMProcessor`, `Set-VMMemory` | `vm.modify new_name: processors: memory:` | P9 | |
+| `Remove-VM` | `vm.remove` | P9 | |
+| `Checkpoint-VM`, `Restore-VMCheckpoint` | `vm.checkpoint action: create \| apply checkpoint:` | P9 | |
+| `Get-VMSnapshot` | `vm.list kind: checkpoint` | P9 | |
+| `Get-VMSwitch` | `vm.list kind: switch` | P9 | |
+| `Get-VMHardDiskDrive`, `Get-VHD` | `vm.list kind: disk name:` | P9 | for `Get-VHD` the name is the path of the disk; P9 may need a command that reads a file |
+| `New-VHD` | `vm.create kind: disk path: size: dynamic:` | P9 | |
+| `New-VMSwitch` | `vm.create kind: switch` | czeka na polecenie | `vm.create` has `machine` and `disk` only |
+| `Add-VMNetworkAdapter` | `vm.create kind: adapter` | czeka na polecenie | |
+| `Export-VM`, `Import-VM` | `vm.export`, `vm.import` | czeka na polecenie | |
+
+`-ComputerName` of a remote computer is `E_PSRP_UNSUPPORTED`.
+
+## IISAdministration and WebAdministration (Windows)
+
+The commands are those of the branch `feat/iis-config` of P9
+(`catalog/iis.toml`), not yet merged into `feat/windows-admin-native`.
+
+| Cmdlet | Command | State | Notes |
+|---|---|---|---|
+| `Get-IISSite`, `Get-Website` | `iis.list kind: site` | P9 | |
+| `Get-IISAppPool`, `Get-WebAppPool` | `iis.list kind: pool` | P9 | |
+| `Get-WebBinding` | `iis.list kind: binding site:` | P9 | |
+| `New-IISSite`, `New-Website` | `iis.site create <name> path: protocol: address: port: host: pool:` | P9 | `-BindingInformation address:port:host` is split |
+| `Remove-IISSite` | `iis.site remove <name>` | P9 | |
+| `Start-IISSite`, `Stop-IISSite` | `iis.state start \| stop <name> kind: site` | P9 | |
+| `Start-WebAppPool`, `Stop-WebAppPool`, `Restart-WebAppPool` | `iis.state start \| stop \| recycle <name> kind: pool` | P9 | |
+| `New-IISSiteBinding`, `New-WebBinding` | `iis.binding add <site> protocol: address: port: host:` | P9 | |
+| `Get-Item IIS:\Sites\…`, `Get-ChildItem IIS:\AppPools` | `iis::get_item` (`iis.list <name> kind: site \| pool`) | P9 | helper for the provider `IIS:` |
+| `Set-ItemProperty IIS:\Sites\… -Name -Value` | `iis::set_item_property` (`iis.config <kind>/<item>/<name> value:`) | czeka na polecenie | P9 has no command that sets one property |
+
+The provider `IIS:` itself is registered by the runtime (integration task):
+it calls `get_item` and `set_item_property`.
+
+## Remote execution over SSH (every system; P9)
+
+PSRP over WSMan is not implemented (`E_PSRP_UNSUPPORTED`). `-HostName` and
+`-ComputerName` both reach the computer over SSH.
+
+| Cmdlet | Command | State | Notes |
+|---|---|---|---|
+| `Invoke-Command -HostName \| -ComputerName \| -Session` | `remote.run <host> command: ["pwsh", "-NoProfile", "-NonInteractive", "-Command", <script>] user: key: port:` | czeka na polecenie | output comes back as text lines; without a remote parameter the block runs locally |
+| `New-PSSession` | `remote.run <host> command: ["true"]` (connection test) | czeka na polecenie | the session object keeps the connection parameters |
+| `Enter-PSSession` | `remote.shell <host>` | czeka na polecenie | |
+| `Remove-PSSession` | none | gotowe | asks `ShouldProcess`; sessions hold no connection |
+| `Copy-Item -ToSession \| -FromSession` | `remote.copy <from> to: <to> recursive:` | czeka na polecenie | `remote::copy_item_session` is called by the `Copy-Item` of the utility crate before its local copy |
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
