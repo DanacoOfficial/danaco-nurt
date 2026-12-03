@@ -30,7 +30,9 @@ modyfikacji, uprawnienia w zapisie ósemkowym, cel dowiązania, metodę
 kompresji, informację, czy zawartość jest zaszyfrowana, sumę kontrolną CRC-32,
 jeżeli format ją zapisuje, oraz format archiwum. Ścieżki i nazwy są w postaci
 NFC; nazwa zapisana bajtami, które nie są poprawnym UTF-8, jest pokazywana
-z U+FFFD w miejscu takich bajtów.
+z U+FFFD w miejscu takich bajtów. Widok tekstowy pokazuje ścieżkę każdego
+składnika w całości, tak jak zapisano ją w archiwum, także gdy wszystkie
+składniki leżą w jednym katalogu.
 
 `glob` wybiera składniki według ścieżki. Wzorzec bez `/` jest dopasowywany do
 ostatniego elementu ścieżki składnika, wzorzec z `/` do całej ścieżki; `*` i `?`
