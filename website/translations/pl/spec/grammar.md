@@ -128,6 +128,12 @@ call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
 
 Wywołanie jest zapisywane z nawiasami okrągłymi i przecinkami we wszystkich
 trzech wariantach składni, dla nazwy zdefiniowanej wcześniej za pomocą `define`.
+Wywołanie jest operandem wyrażenia wszędzie tam, gdzie stoi wyrażenie: w
+warunku, w wartości `return` i w argumencie etapu (`evaluate fact(5) + 1`,
+`write "/srv/out.txt" label(3)`). Wywołanie w argumencie etapu jest wykonywane
+raz, przed rozpoczęciem etapu, a jego wartość jest wartością argumentu;
+argumenty wywołania są obliczane w tym samym czasie, więc nie czytają pól
+rekordów, które przetwarza etap.
 
 ## 6. Parametry skryptu {#6-script-parameters}
 
