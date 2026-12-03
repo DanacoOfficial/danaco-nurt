@@ -22,6 +22,19 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The parameter `terminal` of `run` starts a program on a pseudoterminal
+  (Linux and macOS: `posix_openpt`; Windows: ConPTY). In an interactive session
+  (`nurt repl`, or a command line that runs from a terminal) the program gets
+  the terminal of the user: raw mode, the size of the window, Ctrl-C and the
+  other control keys, and the state of the terminal is restored when the
+  program ends or stops. Outside a terminal the pseudoterminal is captured, with
+  `stdin` as its input. The parameter `answers` replies to the questions of a
+  captured program with `{prompt: /regex/, text: "answer"}`.
+- The error `E_INTERACTIVE`: a known interactive program (editors, pagers,
+  `top`, `ssh` without a command, `git commit` without a message,
+  `git rebase -i`, interpreters and database clients without a script) started
+  where there is no terminal to give, or a question of a captured program that
+  no answer matches. The message names the form that works without a terminal.
 - On Linux the administration commands use system calls, netlink and D-Bus
   instead of starting programs: `sysctl.set` reads and writes the files below
   `/proc/sys`; `mount` and `unmount` use `fsopen(2)`, `fsconfig(2)`,

@@ -151,6 +151,9 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         ErrorCode::JournalCorrupt => "wpis dziennika nie przeszedł kontroli integralności",
         ErrorCode::UnknownJob => "zadanie w tle jest nieznane",
         ErrorCode::JobState => "czynność nie jest dozwolona w bieżącym stanie zadania",
+        ErrorCode::Interactive => {
+            "program wymaga terminala albo odpowiedzi, której wywołanie nie podało"
+        }
         ErrorCode::TestNoFramework => "nie rozpoznano środowiska testowego projektu",
         ErrorCode::UnknownRun => "przebieg testów jest nieznany",
         ErrorCode::UnknownAnalysis => "analiza jest nieznana",
