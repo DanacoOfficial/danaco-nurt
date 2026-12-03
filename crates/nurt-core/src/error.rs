@@ -182,14 +182,31 @@ pub(crate) fn unavailable(component: &str) -> Error {
 /// Language error for a request that breaks a rule of the envelope.
 ///
 /// A relative path option is `E_PATH_RELATIVE`; every other rule is `E_ARG`.
-/// When several inputs are given and one of them is program text, the fix is
-/// that program alone.
-pub(crate) fn envelope_error(error: &EnvelopeError, request: &Request) -> Error {
+/// A path option that starts with a variable (`$TMPDIR/x`, `%TEMP%\x`) or
+/// with `~` is not expanded; the message says so and the fix is a file in
+/// `temp`, the temporary directory of the host. When several inputs are given
+/// and one of them is program text, the fix is that program alone.
+pub(crate) fn envelope_error(error: &EnvelopeError, request: &Request, temp: &Path) -> Error {
     match error {
         EnvelopeError::RelativePath { option, path } => {
-            Error::new(ErrorCode::PathRelative, error.to_string())
+            let unexpanded = path.starts_with(['$', '~', '%']);
+            let message = if unexpanded {
+                format!(
+                    "{error}; variables and `~` are not expanded, and any absolute path is accepted"
+                )
+            } else {
+                error.to_string()
+            };
+            let mut failure = Error::new(ErrorCode::PathRelative, message)
                 .with_found(path.clone())
-                .with_detail("option", json!(option))
+                .with_detail("option", json!(option));
+            if unexpanded {
+                let name = Path::new(path)
+                    .file_name()
+                    .map_or_else(|| "result.json".into(), |name| name.to_string_lossy());
+                failure = failure.with_fix(temp.join(name.as_ref()).to_string_lossy().into_owned());
+            }
+            failure
         }
         EnvelopeError::ConflictingInputs { fields } => {
             let conflict =
@@ -255,7 +272,7 @@ mod tests {
         let Err(envelope) = request.validate() else {
             panic!("request with two inputs passed validation");
         };
-        let error = envelope_error(&envelope, &request);
+        let error = envelope_error(&envelope, &request, Path::new("/tmp"));
         assert_eq!(error.code, ErrorCode::Arg);
         assert_eq!(error.fix, vec!["find \"/srv/app\"".to_owned()]);
         assert_eq!(error.details["fields"], json!(["program", "cursor"]));
@@ -270,9 +287,25 @@ mod tests {
         let Err(envelope) = request.validate() else {
             panic!("relative save_to passed validation");
         };
-        let error = envelope_error(&envelope, &request);
+        let error = envelope_error(&envelope, &request, Path::new("/tmp"));
         assert_eq!(error.code, ErrorCode::PathRelative);
         assert_eq!(error.found.as_deref(), Some("out.json"));
+        assert!(error.fix.is_empty());
+    }
+
+    #[test]
+    fn unexpanded_variable_in_save_to_names_a_path_in_the_temp_directory() {
+        let request = Request::program("find").with_options(RequestOptions {
+            save_to: Some("$TMPDIR/out.json".to_owned()),
+            ..RequestOptions::default()
+        });
+        let Err(envelope) = request.validate() else {
+            panic!("save_to with a variable passed validation");
+        };
+        let error = envelope_error(&envelope, &request, Path::new("/var/tmp/host"));
+        assert_eq!(error.code, ErrorCode::PathRelative);
+        assert!(error.message.contains("not expanded"));
+        assert_eq!(error.fix, vec!["/var/tmp/host/out.json".to_owned()]);
     }
 
     #[test]
