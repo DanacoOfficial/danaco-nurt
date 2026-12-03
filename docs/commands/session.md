@@ -49,7 +49,10 @@ The parameters apply together and add to the state, so
 `session env: {"A": "1"}` followed by `session env: {"B": "2"}` keeps both
 variables. `reset: true` forgets the state first. A directory given in `base`
 or `venv` must exist; a relative one is taken against the call parameter
-`base`. Without parameters the command shows the state and changes nothing.
+`base`. Without parameters the command shows the state and changes nothing;
+with parameters it changes the settings of the session, which are kept outside
+the journal. The text view writes `base` and `venv` in full, also when `base`
+is the base directory of the call.
 
 The result is one record with the session, `base`, `venv`, `env_keys` (the
 names of the variables; a name with a leading `-` is a variable that is
