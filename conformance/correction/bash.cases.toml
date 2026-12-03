@@ -1187,6 +1187,18 @@ program = "df -h"
 program = "disks"
 
 [[case]]
+id = "correction/bash/b35-df-path"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "df -h PATH shows the volume that contains the path."
+method = "correct"
+program = "df -h /home/user"
+
+[case.expect]
+program = 'disks "/home/user"'
+
+[[case]]
 id = "correction/bash/b35-ss"
 kind = "correction"
 class = "mandatory"
