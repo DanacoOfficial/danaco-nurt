@@ -46,6 +46,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B17 | `sed -n '10,20p' /home/user/app/a.go` | `read "/home/user/app/a.go" lines: 10..20` | corrected automatically |
 | B37b | `sha256sum /home/user/app/a.tar.gz` | `hash "/home/user/app/a.tar.gz"` | corrected automatically |
 | B37c | `diff /home/user/a.txt /home/user/b.txt` | `diff "/home/user/a.txt" "/home/user/b.txt"` | corrected automatically |
+| B37d | `du -h /home/user/app` | `list "/home/user/app" depth: 1 type: directory view: sizes` | corrected automatically: the subdirectories of the first level with their totals |
 
 ## Writing text
 
@@ -66,6 +67,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B35a | `ps aux` | `processes` | corrected automatically |
 | B35b | `df -h` | `disks` | corrected automatically |
+| B35f | `df -h /home/user` | `disks "/home/user"` | corrected automatically |
 | B35c | `ss -ltnp` | `ports protocol: tcp` | corrected automatically |
 | B35d | `printenv` | `environment` | corrected automatically |
 | B35e | `which git` | `program.find "git"` | corrected automatically |
@@ -122,6 +124,10 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | corrected automatically: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` and, in a script, `$#` are `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` and `len(@args)` |
 | B31 | `export CI=1` | `session env: {"CI": "1"}` | corrected automatically: without a program after it, `export` sets the variable for the later runs of the session; `unset NAME` gives `null`; before a program the variable stays in the run (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
+| B50a | `for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done` | `each 1..9 as i step: 2 {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50b | `while read line; do mkdir -p /home/user/out; done < /home/user/list.txt` | `each (lines "/home/user/list.txt") as line {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50c | `read -p "Name: " name` | `let name = ask "Name: "` | corrected automatically: the answer is the record of the question; $name becomes @name.value |
+| B50d | `select c in red green; do mkdir -p /home/user/out; break; done` | `repeat until: false {     let c = ask "#? " choices: ["red", "green"]     create "/home/user/out" type: directory     break }` | corrected automatically |
 
 ## Programs of the system
 
@@ -131,8 +137,10 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | corrected automatically |
 | B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | corrected automatically: head, tail and grep after a program are the parameters head, tail and filter of run |
 | B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | corrected automatically: sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters |
+| B16b | `cat /home/user/app/a.log \| sed 's/foo/bar/g'` | `lines "/home/user/app/a.log" \|> replace /foo/ "bar"` | corrected automatically: without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line |
 | B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | corrected automatically: -empty is translated for files only |
 | B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | corrected automatically: tr after a command that gives lines is a stage: -d, -s and single characters are replace |
+| B63f | `cat /home/user/app/a.txt \| tr a-z A-Z` | `lines "/home/user/app/a.txt" \|> select text: upper(text)` | corrected automatically: tr a-z A-Z and tr [:lower:] [:upper:] are upper(text), and the reverse is lower(text); upper and lower also change letters outside a-z |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |
