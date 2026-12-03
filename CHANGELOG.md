@@ -61,6 +61,16 @@ their own version numbers, described in the specification.
   byte and leave the file untouched, `convert encoding: "utf-8"` no longer
   encodes its valid characters a second time, and a file is never written in
   two encodings.
+- Protected paths (critical): `remove`, `erase`, `move`, `rename` and `copy`
+  refuse the root of a file system, the home directory of every
+  account, the system directories (`/etc`, `/usr`, `/var`, `C:\Windows`, and the
+  others listed in the page "Effect report"), the state directory and the
+  journal directories with `E_INVALID_VALUE`, with `approve` and with
+  `privilege: elevated`. The refusal has no `fix`, so a `fix` never repeats the
+  call with `privilege: elevated` for such a path or for a directory tree that
+  cannot be read. The shell commands `rm -rf /`, `rm -rf /*`, `rm -rf ~`,
+  `rm -rf $HOME`, `rm -rf /etc` and `sudo rm -rf /` end with the same error
+  instead of a translation to `remove`.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
