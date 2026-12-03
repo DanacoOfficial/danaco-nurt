@@ -349,6 +349,17 @@ impl<'a> Tokenizer<'a> {
         &self.trivia
     }
 
+    /// Drops the errors recorded after the first `keep` ones.
+    pub fn discard_errors_after(&mut self, keep: usize) {
+        self.errors.truncate(keep);
+    }
+
+    /// Takes the skipped comments and line continuations, leaving the list
+    /// empty.
+    pub fn take_trivia(&mut self) -> Vec<Token> {
+        std::mem::take(&mut self.trivia)
+    }
+
     /// Records an error at the given byte range; used by the parser for
     /// problems it finds in a token.
     pub fn report(
@@ -991,6 +1002,16 @@ impl<'a> Tokenizer<'a> {
         let fl = flags(space, mode);
         match self.lex_variable(start, self.end, fl, false) {
             Some((token, end)) => {
+                if mode == Mode::Command && token.kind == TokenKind::Variable {
+                    let glued = self
+                        .char_at(end)
+                        .is_some_and(|n| !is_generic_end(n) && !matches!(n, '.' | '['));
+                    if glued {
+                        self.pos = start;
+                        let generic = self.scan_generic_body();
+                        return self.finish_generic(start, space, generic, false);
+                    }
+                }
                 self.pos = end;
                 token
             }
@@ -1268,7 +1289,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
-    /// Finds the `)` that closes a group opened just before `from`, taking
+    /// Finds the `)` that closes a group opened directly before `from`, taking
     /// nested groups, strings, here-strings and comments into account.
     /// Returns the offset after the `)`.
     fn find_group_end(&self, from: usize, limit: usize) -> Option<usize> {
