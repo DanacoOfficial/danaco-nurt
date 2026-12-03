@@ -26,7 +26,8 @@ words = [
   "du", "stat", "file", "sha256sum", "sha512sum", "sha1sum", "md5sum",
   "iconv", "dos2unix", "basename", "dirname", "git", "crontab", "at",
   "systemctl", "service", "apt", "apt-get", "brew", "date", "sleep", "time",
-  "timeout", "nohup", "fg", "bg", "wait",
+  "timeout", "nohup", "fg", "bg", "wait", "killall", "pkill", "ulimit", "umask", "nice",
+  "renice", "ionice", "disown", "exec",
   "useradd", "usermod", "userdel", "groupadd", "groupdel", "gpasswd", "passwd", "mount", "umount", "sysctl", "modprobe", "rmmod", "ufw", "firewall-cmd", "nft", "iptables", "ip", "resolvectl", "timedatectl", "shutdown", "reboot", "poweroff", "halt", "parted", "mknod", "mkfs", "mkfs.ext2", "mkfs.ext3", "mkfs.ext4", "mkfs.xfs", "mkfs.btrfs", "mkfs.vfat", "mkfs.fat", "mkfs.ntfs", "mkfs.f2fs", "mkfifo", "sqlite3",
 ]
 
@@ -35,6 +36,7 @@ words = [
 shell_only = [
   "cd", "export", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
   "test", "[", "xargs", "nohup", "timeout", "time", "crontab", "systemctl", "fg", "bg", "wait",
+  "killall", "pkill", "ulimit", "umask", "nice", "ionice",
   "service", "apt", "apt-get", "brew",
   "useradd", "usermod", "userdel", "groupadd", "groupdel", "gpasswd", "passwd", "umount", "sysctl", "modprobe", "rmmod", "ufw", "firewall-cmd", "nft", "iptables", "ip", "resolvectl", "timedatectl", "shutdown", "reboot", "poweroff", "halt", "parted", "mknod", "mkfs", "mkfs.ext2", "mkfs.ext3", "mkfs.ext4", "mkfs.xfs", "mkfs.btrfs", "mkfs.vfat", "mkfs.fat", "mkfs.ntfs", "mkfs.f2fs", "mkfifo", "sqlite3",
 ]
