@@ -22,6 +22,18 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
+  `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
+  place of a real program. `.deb` and `.rpm` hold links to `nurt` in
+  `/usr/lib/nurt/compat/bin` and run `nurt-compat register` after installation:
+  a name managed with `update-alternatives` or `alternatives` becomes an
+  alternative with priority 10, an absent name becomes a link, a real program
+  stays; the removal of the package removes the registration. The Homebrew
+  formula installs the links in `libexec/compat` and names the directory in its
+  caveats. Scoop, Chocolatey and `install.ps1` run `nurt-compat.ps1`, which makes
+  the names in the folder `compat` at the end of `PATH`
+  (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
+  `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
@@ -198,6 +210,27 @@ their own version numbers, described in the specification.
 - A `while` whose first line ends with `{` is read as the Nurt construct and
   no longer taken for the `while … do` of bash, which made
   `while @i < 3 { … }` without `limit:` end with `E_UNCORRECTABLE`.
+- The specification `spec/node.md` defines the Node compatibility of release
+  0.1.6: `nurt` runs JavaScript and TypeScript under the names `node`, `npm`
+  and `npx` on Linux, macOS and Windows (x86_64 and aarch64) without an
+  installed Node.js. It fixes the engine (QuickJS-NG through `rquickjs` behind
+  the trait `JsEngine`, V8 as a later cargo feature), the target line (Node.js
+  26 "Lithium", v26.14.0), the options of `node`, the status of every module,
+  module resolution, the package manager (a built-in `nurt-npm` for
+  `run`, `exec`, `npx`, `install`, `ci` and related commands, the package
+  `npm` on the engine for the others), native add-ons through a Node-API layer
+  in Rust (new crate `nurt-napi`; `sharp`, `better-sqlite3`, `bcrypt`,
+  `@parcel/watcher`, and `esbuild` as a child process), TypeScript type
+  stripping (`node file.ts`, `.mts`, `.cts`, on by default, `--no-strip-types`
+  to turn it off) and the acceptance criteria and gates.
+- The procedure `spec/node-engine-benchmark.md` and the command
+  `nurt-bench suite` measure QuickJS-NG, Boa and `deno_core` with V8 against
+  Node.js 26.14.0: start time, compute time (`fib(30)`, sorting, JSON,
+  strings, `acorn` and `terser` on large files, `tsc --version`,
+  `npm run build`), installation time, test262, the growth of the executable
+  and the build time. The suites `js-startup`, `js-compute` and `npm-install`,
+  the gates Q-W16-1, C12, C17 and C18, and the program `deno-core-runner` are
+  in `bench/suites/` and `bench/engines/`.
 
 ## [0.1.5] - 2026-11-30
 
