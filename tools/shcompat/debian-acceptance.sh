@@ -97,7 +97,9 @@ require_debian_13() {
   local id version
   id=$(. /etc/os-release && printf '%s' "$ID")
   version=$(. /etc/os-release && printf '%s' "${VERSION_ID:-}")
-  [ "$id" = debian ] && [ "$version" = 13 ] || die "this machine is not Debian 13 ($id $version)"
+  if [ "$id" != debian ] || [ "$version" != 13 ]; then
+    die "this machine is not Debian 13 ($id $version)"
+  fi
 }
 
 # ---------------------------------------------------------------- install
@@ -240,7 +242,7 @@ create_test_user() {
 
 check_login_su() {
   local out
-  out=$(su - "$TEST_USER" -c 'echo "$NURT_ACCEPT_PROFILE:$SHELL"') || return 1
+  out=$(su - "$TEST_USER" -c "echo \"\$NURT_ACCEPT_PROFILE:\$SHELL\"") || return 1
   [ "$out" = "loaded:/bin/bash" ] || { printf 'unexpected output: %s\n' "$out"; return 1; }
 }
 
@@ -278,7 +280,7 @@ check_systemctl_restart() {
 
 check_systemd_unit() {
   local out
-  out=$(systemd-run --wait --collect --pipe /bin/sh -c 'echo "unit:$((1 + 1))"') || return 1
+  out=$(systemd-run --wait --collect --pipe /bin/sh -c "echo \"unit:\$((1 + 1))\"") || return 1
   case $out in *unit:2*) return 0 ;; *) printf 'unexpected output: %s\n' "$out"; return 1 ;; esac
 }
 
@@ -308,7 +310,7 @@ one:
 two:
 	@echo two > two.txt
 EOF
-  printf 'all: bash\n\nbash:\n\t@arr=(a b c); echo $${#arr[@]} > bash.txt\n' >"$dir/Makefile.bash"
+  printf "all: bash\n\nbash:\n\t@arr=(a b c); echo \$\${#arr[@]} > bash.txt\n" >"$dir/Makefile.bash"
   (cd "$dir" && make >/dev/null && make -f Makefile.bash SHELL=/bin/bash >/dev/null) || return 1
   [ "$(cat "$dir/one.txt")" = one-2 ] && [ "$(cat "$dir/bash.txt")" = 3 ]
   local status=$?
@@ -324,8 +326,8 @@ check_git_hooks() {
     git init -q . || exit 1
     git config user.email test@example.org
     git config user.name Test
-    printf '#!/bin/sh\necho sh-hook > "$(git rev-parse --git-dir)/pre-commit.out"\n' >.git/hooks/pre-commit
-    printf '#!/bin/bash\n[[ "$(cat "$1")" == ok* ]] && echo bash-hook > "$(git rev-parse --git-dir)/commit-msg.out"\n' >.git/hooks/commit-msg
+    printf "#!/bin/sh\necho sh-hook > \"\$(git rev-parse --git-dir)/pre-commit.out\"\n" >.git/hooks/pre-commit
+    printf "#!/bin/bash\n[[ \"\$(cat \"\$1\")\" == ok* ]] && echo bash-hook > \"\$(git rev-parse --git-dir)/commit-msg.out\"\n" >.git/hooks/commit-msg
     chmod 755 .git/hooks/pre-commit .git/hooks/commit-msg
     echo data >file
     git add file
@@ -348,7 +350,7 @@ check_initramfs() {
 check_interactive() {
   local out
   command -v script >/dev/null 2>&1 || return 0
-  out=$(printf 'echo $((20 + 22))\nexit\n' | script -qec '/bin/bash -i' /dev/null) || return 1
+  out=$(printf "echo \$((20 + 22))\nexit\n" | script -qec '/bin/bash -i' /dev/null) || return 1
   case $out in *42*) return 0 ;; *) printf 'unexpected output: %s\n' "$out"; return 1 ;; esac
 }
 

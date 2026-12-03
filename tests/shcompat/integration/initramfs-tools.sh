@@ -34,7 +34,7 @@ if [ "$(id -u)" -ne 0 ] || [ ! -x /usr/sbin/mkinitramfs ] || ! command -v lsinit
   finish
 fi
 
-kernel=$(ls /lib/modules 2>/dev/null | sort -V | tail -n 1)
+kernel=$(find /lib/modules -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\n' 2>/dev/null | sort -V | tail -n 1)
 [ -n "$kernel" ] || { note "image build skipped (no kernel modules installed)"; finish; }
 
 reference=$(command -v dash || true)
