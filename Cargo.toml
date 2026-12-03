@@ -93,6 +93,7 @@ nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.5" }
 nurt-bench = { path = "crates/nurt-bench", version = "0.1.5" }
 nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.5" }
 nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.5" }
+nurt-interp-host = { path = "crates/nurt-interp-host", version = "0.1.5" }
 nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.5" }
 nurt = { path = "crates/nurt", version = "0.1.5" }
 

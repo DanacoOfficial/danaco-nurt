@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -203,6 +203,13 @@ layer = "library"
 area = "structured"
 summary = "Syntax analysis of source code: symbols, references, structural patterns."
 deps = ["nurt-contracts", "nurt-types"]
+
+[crate.nurt-interp-host]
+layer = "base"
+area = "process"
+shared = true
+summary = "Selection of the compatibility interpreter and the invocation record they share."
+deps = []
 
 [crate.nurt-proc]
 layer = "library"
@@ -425,6 +432,12 @@ deps = [
   "nurt-ext",
   "nurt-fs",
   "nurt-help",
+  "nurt-interp-host",
+  "nurt-shcompat",
+  "nurt-cmd",
+  "nurt-ps",
+  "nurt-nodehost",
+  "nurt-npm",
 ]
 
 [crate.nurt]
