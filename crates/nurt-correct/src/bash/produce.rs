@@ -789,6 +789,17 @@ fn substituted(session: &Session<'_>, body: &str, span: Span) -> Result<Piece, E
     Ok(piece.clone())
 }
 
+/// The refusal of a form of `xargs` that has no translation; it names the
+/// program that does the same.
+fn xargs_form(session: &Session<'_>, span: Span, reason: &str) -> Error {
+    session.error(
+        ErrorCode::Uncorrectable,
+        "xargs_form",
+        span,
+        &[("reason", reason)],
+    )
+}
+
 /// `A | xargs CMD`: the entries of `A` become the input of `CMD`.
 pub(crate) fn xargs(
     session: &Session<'_>,
@@ -802,17 +813,7 @@ pub(crate) fn xargs(
             "-0" | "--null" => null = true,
             "-r" | "--no-run-if-empty" => {}
             flag if flag.starts_with('-') => {
-                return Err(session.error(
-                    ErrorCode::Uncorrectable,
-                    "flag_without_equivalent",
-                    first.span,
-                    &[
-                        ("flag", flag),
-                        ("command", "xargs"),
-                        ("target", "run"),
-                        ("params", ""),
-                    ],
-                ));
+                return Err(xargs_form(session, first.span, &format!("flag `{flag}`")));
             }
             _ => break,
         }
@@ -826,11 +827,10 @@ pub(crate) fn xargs(
         .iter()
         .any(|word| word.value.raw == "-t" || word.value.raw.starts_with("--target-directory"));
     if appends_to_target && !has_target {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
+        return Err(xargs_form(
+            session,
             simple.span,
-            &[("command", "xargs")],
+            "of `mv` or `cp` without a target directory",
         ));
     }
     let delivery = if null {
@@ -854,11 +854,10 @@ pub(crate) fn apply_to_entries(
 ) -> Result<Variants, Error> {
     let kind = previous.primary().kind.clone();
     if kind != "path_entry" {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
+        return Err(xargs_form(
+            session,
             span,
-            &[("command", "xargs")],
+            "after a command whose result is not a list of paths",
         ));
     }
     if words.is_empty() {
@@ -900,7 +899,7 @@ pub(crate) fn apply_to_entries(
         return Ok(result);
     }
     let name = session.bind_let(pipeline(&previous.primary().stages));
-    let mut run = session.run_program(simple, words, None)?;
+    let mut run = session.run_program_in_place(simple, words)?;
     let reference = Expr::Spread {
         x: Box::new(Expr::Ref(Ref {
             name,
