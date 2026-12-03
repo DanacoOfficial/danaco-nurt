@@ -23,6 +23,8 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use super::system::same_start;
 use super::{Kind, ProcessControl};
+#[cfg(unix)]
+use super::{ProcessRenice, ProcessSignal};
 use crate::spawn::testing::{NullTx, TestHost, context};
 
 fn ctx() -> ExecCtx {
@@ -295,11 +297,120 @@ mod unix {
     }
 
     #[test]
-    fn a_signal_the_system_cannot_send_is_refused() {
+    fn a_signal_that_does_not_exist_is_refused() {
         let sleeper = Sleeper::start();
-        let extra = vec![("signal", word("quit"))];
+        let extra = vec![("signal", word("bogus"))];
         let error = execute(Kind::Stop, vec![sleeper.record()], extra).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Unsupported);
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn stop_sends_any_signal_of_the_system_by_name_or_number() {
+        let mut named = Sleeper::start();
+        let extra = vec![("signal", word("usr1"))];
+        execute(Kind::Stop, vec![named.record()], extra).unwrap();
+        assert_eq!(named.0.wait().unwrap().signal(), Some(libc::SIGUSR1));
+        let mut numbered = Sleeper::start();
+        let extra = vec![("signal", Value::Int(i64::from(libc::SIGUSR2)))];
+        execute(Kind::Stop, vec![numbered.record()], extra).unwrap();
+        assert_eq!(numbered.0.wait().unwrap().signal(), Some(libc::SIGUSR2));
+    }
+
+    /// Plans and applies a command on process records; returns its effects.
+    fn run_stage(
+        stage: &dyn EffectStage,
+        command: &str,
+        processes: Vec<Process>,
+        extra: Vec<(&str, Value)>,
+    ) -> Result<Vec<Effect>> {
+        let ctx = ctx();
+        let mut args = BoundArgs::new(command);
+        for (name, value) in extra {
+            args.insert(name, ArgValue::Value(value), false);
+        }
+        let plan = stage.plan(&args, input(processes), &ctx)?;
+        let mut tx = NullTx::default();
+        let outcome = stage.apply(&args, plan, &mut tx, &ctx)?;
+        Ok(match outcome.output.data {
+            StageData::Records(stream) => stream
+                .map(|record| Effect::try_from(record.unwrap()).unwrap())
+                .collect(),
+            _ => Vec::new(),
+        })
+    }
+
+    #[test]
+    fn signal_sends_the_signal_and_reports_the_state_before() {
+        let mut sleeper = Sleeper::start();
+        let extra = vec![("signal", word("usr1"))];
+        let effects = run_stage(&ProcessSignal, "signal", vec![sleeper.record()], extra).unwrap();
+        assert_eq!(effects[0].kind, "signal");
+        assert_eq!(effects[0].action.as_deref(), Some("signal USR1"));
+        assert_eq!(effects[0].before, Some(word("running")));
+        assert_eq!(effects[0].irreversible.as_ref().map(Vec::len), Some(1));
+        assert_eq!(sleeper.0.wait().unwrap().signal(), Some(libc::SIGUSR1));
+    }
+
+    #[test]
+    fn signal_zero_checks_the_target_and_sends_nothing() {
+        let mut sleeper = Sleeper::start();
+        let extra = vec![("signal", Value::Int(0))];
+        let effects = run_stage(&ProcessSignal, "signal", vec![sleeper.record()], extra).unwrap();
+        assert!(effects[0].irreversible.is_none());
+        assert!(sleeper.0.try_wait().unwrap().is_none());
+    }
+
+    #[test]
+    fn a_signal_that_the_program_survives_leaves_it_running() {
+        let mut sleeper = Sleeper::start();
+        let extra = vec![("signal", word("winch"))];
+        run_stage(&ProcessSignal, "signal", vec![sleeper.record()], extra).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(sleeper.0.try_wait().unwrap().is_none());
+    }
+
+    #[test]
+    fn signal_needs_a_signal_of_the_system() {
+        let sleeper = Sleeper::start();
+        let missing = run_stage(&ProcessSignal, "signal", vec![sleeper.record()], Vec::new());
+        assert_eq!(missing.unwrap_err().code(), ErrorCode::MissingParam);
+        let extra = vec![("signal", Value::Text("nonsense".to_owned()))];
+        let unknown = run_stage(&ProcessSignal, "signal", vec![sleeper.record()], extra);
+        assert_eq!(unknown.unwrap_err().code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn the_group_of_the_console_is_not_signalled_as_a_group() {
+        let mut sleeper = Sleeper::start();
+        let extra = vec![("signal", word("usr1")), ("group", Value::Bool(true))];
+        let error = run_stage(&ProcessSignal, "signal", vec![sleeper.record()], extra).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(sleeper.0.try_wait().unwrap().is_none());
+    }
+
+    /// Niceness of a process.
+    fn niceness(pid: u32) -> libc::c_int {
+        // SAFETY: `getpriority` takes the kind of the target and an identifier.
+        unsafe { libc::getpriority(libc::PRIO_PROCESS, pid) }
+    }
+
+    #[test]
+    fn renice_changes_the_niceness_of_a_process() {
+        let sleeper = Sleeper::start();
+        let extra = vec![("priority", Value::Int(19))];
+        let effects = run_stage(&ProcessRenice, "renice", vec![sleeper.record()], extra).unwrap();
+        assert_eq!(effects[0].kind, "renice");
+        assert_eq!(niceness(sleeper.pid()), 19);
+    }
+
+    #[test]
+    fn renice_needs_a_priority_in_range() {
+        let sleeper = Sleeper::start();
+        let missing = run_stage(&ProcessRenice, "renice", vec![sleeper.record()], Vec::new());
+        assert_eq!(missing.unwrap_err().code(), ErrorCode::MissingParam);
+        let extra = vec![("priority", Value::Int(20))];
+        let range = run_stage(&ProcessRenice, "renice", vec![sleeper.record()], extra);
+        assert_eq!(range.unwrap_err().code(), ErrorCode::InvalidValue);
     }
 }
 

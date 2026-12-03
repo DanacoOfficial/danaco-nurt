@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "branch/create-and-switch-at-commit"
 description = "Create old at the parent commit and check it out; the working tree and the index follow the older tree."
 corpus = "empty"

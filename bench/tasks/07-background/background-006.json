@@ -41,7 +41,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/build.py\", \"4\"] background: true save_to: \"logs/build-6.log\"\njobs \"j1\" wait: 60s |> select exit_code |> write \"logs/exit-6.txt\"",
+  "oracle_program": "run [\"python\", \"tools/build.py\", \"4\"] background: true save_to: \"logs/build-6.log\"\njobs \"j1\" wait: 60s |> select exit_code |> write \"logs/exit-6.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n$p = Start-Process $py -ArgumentList 'tools/build.py','4' -RedirectStandardOutput logs/build-6.log -PassThru -NoNewWindow\n$p.WaitForExit()\nSet-Content logs/exit-6.txt $p.ExitCode\n",
   "tags": [
     "background",

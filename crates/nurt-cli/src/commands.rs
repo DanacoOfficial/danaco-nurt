@@ -77,6 +77,7 @@ fn options_of(flags: &Flags) -> RequestOptions {
     RequestOptions {
         preview: flags.preview.then_some(true),
         approve: flags.approve.then_some(true),
+        trace: flags.trace.then_some(true),
         format: flags.format,
         limit: flags.limit,
         verbosity: flags.verbosity,
@@ -122,11 +123,29 @@ fn run_request(
     source: &dyn EngineSource,
 ) -> Result<u8, CliError> {
     let context = Context::open(io.terminal, source)?;
-    run_in(&context, request, format, io)
+    nurt_core::allow_replacement();
+    let code = run_in(&context, request, format, io)?;
+    match nurt_core::take_replacement() {
+        Some(replacement) if code == exit::SUCCESS => {
+            io.out.flush()?;
+            drop(context);
+            replace_process(replacement)
+        }
+        Some(replacement) => {
+            writeln!(
+                io.err,
+                "nurt: `exec` of {} is skipped because the program failed",
+                replacement.program().display()
+            )?;
+            Ok(code)
+        }
+        None => Ok(code),
+    }
 }
 
 /// Runs `request` on the engine of `context` and writes the result in the
-/// requested format; returns the exit code of the result.
+/// requested format; returns the exit code of the result. A program of this
+/// function cannot replace the process: `exec` fails there with the fix `run`.
 ///
 /// # Errors
 ///
@@ -153,6 +172,14 @@ pub(crate) fn run_in(
     let text = output::render(&response, format.unwrap_or_default(), context.out_style);
     writeln!(io.out, "{text}")?;
     Ok(exit::for_report(&response.report))
+}
+
+/// Replaces this process by the program of `exec`. Where the system replaces
+/// the process image the call does not return; on Windows it returns the exit
+/// code of the program.
+fn replace_process(replacement: nurt_core::Replacement) -> Result<u8, CliError> {
+    let code = replacement.run()?;
+    Ok(u8::try_from(code.rem_euclid(256)).unwrap_or(exit::FAILURE))
 }
 
 fn single(command: &str, what: &str, words: &[String]) -> Result<String, CliError> {

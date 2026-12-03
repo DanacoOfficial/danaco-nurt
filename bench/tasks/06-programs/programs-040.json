@@ -32,7 +32,7 @@
     "steps": 15,
     "seconds": 60
   },
-  "oracle_program": "run [\"python3\", \"tools/slow.py\", \"quick\"] timeout: 3s |> select status |> write \"status.txt\"",
+  "oracle_program": "run [\"python\", \"tools/slow.py\", \"quick\"] timeout: 3s |> select status |> write \"status.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n$p = Start-Process $py -ArgumentList 'tools/slow.py','quick' -PassThru -NoNewWindow\n$r = if ($p.WaitForExit(3000)) { 'finished' } else { $p.Kill(); 'timeout' }\nSet-Content status.txt $r\n",
   "tags": [
     "run",
