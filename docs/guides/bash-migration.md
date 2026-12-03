@@ -62,7 +62,7 @@ For some programs Nurt has a command, and the table translates their usual flags
 
 `tr` after a command that gives lines (`cat F | tr …`) is a stage (`B63`): `tr -d SET` is `replace /[SET]/ ""`, `tr -s C` for one character is `replace /C+/ "C"`, and `tr A B` for single characters, or two lists of the same length that share no character, is one `replace` per pair. A range in the first list is a character class of the pattern (`a-c_` is `[a-c_]`, `[:digit:]` is `[0-9]`); a range in the second list (`tr a-z A-Z`), `-c`, a set with a newline and `tr` at the head of a pipeline have no translation.
 
-`date` without a format is `evaluate now()`. A format (`date +%F`), `df -h PATH`, and `du -h` without a directory have no Nurt form, because the language has no function that formats an instant, `disks` does not take a path, and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `du -h DIR` without `-s` is `list "DIR" depth: 1 type: directory view: sizes`, the subdirectories of the first level with the total size of each; `du -sh DIR` is `find "DIR" |> summarize size`. `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
+`date` without a format is `evaluate now()`. `df -h PATH` is `disks "PATH"`, the volume that contains the path. A format (`date +%F`) and `du -h` without a directory have no Nurt form, because the language has no function that formats an instant and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `du -h DIR` without `-s` is `list "DIR" depth: 1 type: directory view: sizes`, the subdirectories of the first level with the total size of each; `du -sh DIR` is `find "DIR" |> summarize size`. `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
 
 `cut` translates a delimiter of one character (a tab without `-d`) and a list of numbers, commas and closed ranges (`-f1`, `-f1,3`, `-f2-4`). The forms with characters or bytes (`-c`, `-b`), an open range (`-f2-`), `-s` and a longer delimiter have no translation and run as the program when the system has it. A form with more operands or another flag than the translation has (`dig +short A HOST`, `ping -W 2 HOST`) runs as the program when the system has it (`B61`).
 
@@ -180,7 +180,7 @@ parameters.
 
 ## Conditions
 
-`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`.
+`if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`. The translation has two effects, the program run and the change in the branch, so it runs as one `steps` block or as a script (`nurt script`); a call that holds only the program run reads its code with `exit_code` in a condition.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi
@@ -194,7 +194,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `case` becomes the same chain: every pattern is `==` for a literal and `~` for a pattern with `*`, `?` or `[…]`, `a|b)` is `or`, `*)` is `otherwise`.
 
-`test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B` has no translation: the error lists `A` and `B` as separate programs. `[ … ] && CMD` is `when … { CMD }`.
+`test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B`, and a list that mixes `&&` and `||`, becomes a chain of the language, `A || B` or `A && B || C`, when every member translates to one line: `make || exit 2` is `run ["make"] cwd: "/srv/app" || exit 2`. A member that is a compound command has no translation: the error lists the members as separate programs. `[ … ] && CMD` is `when … { CMD }`.
 
 ## Loops
 
@@ -202,7 +202,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
 
-Not translated: the arithmetic `for ((…))`, `select`, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
+The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each A..B as i step: S { … }` (`i<B` ends at `B - 1`). `select v in a b; do … done` becomes `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, which a `break` in the body ends. `while read l; do … done < FILE` becomes `each (lines "FILE") as l { … }`. Not translated: an arithmetic `for` whose bounds are not whole numbers written out, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
 ## Functions and script parameters
 
@@ -263,9 +263,25 @@ remove @dir
 
 A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is run with `run ["iptables", …] cwd: "/"`, and with `privilege: elevated` when written with `sudo`. A form with an option that has no counterpart is an error that names the option. `sudo` before any of these commands adds `privilege: elevated`, as for every command.
 
+## Exit, return, source and trap
+
+`exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound. `trap 'CMD' EXIT` is `on_exit { CMD }`, and `trap 'CMD' INT`, `TERM` and `HUP` are `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` and `on_signal hangup { CMD }`; a trap on `ERR` is rejected, because the form of the language is `try { … } on_error { … }` around the commands. A group `{ …; }` with several changing commands is a `steps` block. `set -e`, `set -u` and `set -o pipefail` are the behaviour of the language: a program stops at the first error, an unknown name is an error before any effect, and a pipeline fails when one of its stages fails. `set -x` … `set +x` is the block `with trace: true { … }`, and `set -x` at the start of a script is the option `--trace`; the trace is the report member `trace`, one line for every statement, branch and iteration.
+
+```text
+trap 'rm -f /srv/app/.lock' EXIT
+make || exit 2
+```
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+run ["make"] cwd: "/srv/app" || exit 2
+```
+
 ## What is rejected
 
-Only forms that depend on the shell itself have no translation: `eval`, subshells `( … )` and groups `{ …; }`, the arithmetic `for ((…))`, `select`, interactive input (`read`) and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
+A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 

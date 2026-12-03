@@ -861,13 +861,14 @@ name = "df"
 rule = "B35"
 class = "C"
 help = "disks"
-max = 0
+max = 1
 template = "disks"
 output = "other"
 option = [
   { flags = ["-h", "--human-readable"] },
   { flags = ["-T", "--print-type"] },
 ]
+form = [{ when = { operands = 1 }, template = "disks $1" }]
 
 [[entry]]
 name = "ss"
