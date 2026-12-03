@@ -278,7 +278,7 @@ mod tests {
         assert_eq!(edit_distance("", "abc"), 3);
         assert_eq!(edit_distance("abc", ""), 3);
         assert_eq!(edit_distance("flaw", "lawn"), 2);
-        assert_eq!(edit_distance("zażółć", "zazolc"), 4);
+        assert_eq!(edit_distance("za\u{17c}\u{f3}\u{142}\u{107}", "zazolc"), 4);
     }
 }
 

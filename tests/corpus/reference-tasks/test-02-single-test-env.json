@@ -1,0 +1,13 @@
+{
+  "id": "test-02-single-test-env",
+  "category": "test",
+  "description": "Run one test with a debug environment variable and a time limit of two minutes.",
+  "expected": "The test runs with RUST_LOG=debug and is stopped after 120 seconds.",
+  "bash": [
+    "cd /home/user/app && RUST_LOG=debug timeout 120 cargo test parser::tests::roundtrip -- --nocapture 2>&1 | tail -40"
+  ],
+  "nurt": [
+    "run [\"cargo\", \"test\", \"parser::tests::roundtrip\", \"--\", \"--nocapture\"] cwd: \"/home/user/app\" env: {\"RUST_LOG\": \"debug\"} timeout: 120s merge_stderr: true tail: 40"
+  ],
+  "source": "handwritten"
+}

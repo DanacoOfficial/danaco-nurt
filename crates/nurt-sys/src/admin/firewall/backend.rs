@@ -153,10 +153,14 @@ fn auto(tool: &Tool<'_>, table: &str) -> Result<Box<dyn Backend>> {
 }
 
 fn missing(program: &str) -> Error {
-    Error::new(
+    let error = Error::new(
         ErrorCode::ExternalMissing,
         format!("no firewall program found ({program})"),
-    )
+    );
+    match crate::admin::native::hints::install_fix_here("nft") {
+        Some(fix) if program.contains("nft") => error.with_fix(fix),
+        _ => error,
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

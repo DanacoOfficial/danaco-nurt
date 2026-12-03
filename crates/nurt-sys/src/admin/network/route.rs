@@ -6,7 +6,7 @@
 // Responsibility:   Routes: `network.route_add` and `network.route_remove`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routes: `network.route_add` and `network.route_remove`.
@@ -26,6 +26,7 @@ use serde_json::Value as Json;
 use super::valid_interface;
 use crate::admin::effects::{effect_record, marker, state_change, unchanged};
 use crate::admin::firewall::valid_source;
+use crate::admin::native::NativeOp;
 use crate::admin::{Call, Tool};
 
 /// Prefix of the target of a route change.
@@ -261,7 +262,7 @@ pub(crate) fn add_call(os: System, route: &Route) -> Call {
                 route.destination.clone(),
             ]);
             args.extend(detail_args(route));
-            Call::owned("ip", args)
+            Call::owned("ip", args).with_native(NativeOp::RouteAdd(route.clone()))
         }
         System::Macos => {
             let mut args = vec!["-n".to_owned(), "add".to_owned()];
@@ -308,7 +309,7 @@ pub(crate) fn remove_call(os: System, route: &Route) -> Call {
                 route.destination.clone(),
             ]);
             args.extend(detail_args(route));
-            Call::owned("ip", args)
+            Call::owned("ip", args).with_native(NativeOp::RouteRemove(route.clone()))
         }
         System::Macos => {
             let mut args = vec!["-n".to_owned(), "delete".to_owned()];
@@ -381,6 +382,9 @@ fn list_call(os: System, v6: bool) -> Call {
 ///
 /// The error of the program that failed.
 pub(crate) fn read_routes(tool: &Tool<'_>, v6: bool) -> Result<Vec<Route>> {
+    if let Some(routes) = tool.attempt("route:table", |native| native.routes(v6))? {
+        return Ok(routes);
+    }
     let output = tool.ok(&list_call(tool.os(), v6))?;
     match tool.os() {
         System::Linux => parse_ip_json(&output.stdout),
@@ -590,7 +594,7 @@ impl EffectStage for RouteChange {
                     } else {
                         add_call(os, earlier)
                     };
-                    let _ = tool.run(&undo);
+                    let _ = tool.ok(&undo);
                 }
                 return Err(error.with_effect_applied(false));
             }

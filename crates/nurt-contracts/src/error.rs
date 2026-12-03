@@ -554,6 +554,12 @@ error_codes! {
     /// The action is not allowed in the current state of the job, for
     /// example resuming a job that is not suspended.
     JobState = "E_JOB_STATE", [Apply], Ok;
+    /// A program needs a terminal or an answer that the call did not give: a
+    /// known interactive program run without a terminal, or the question of a
+    /// program on a captured terminal that no `answers` entry matches. `fix`
+    /// holds the non-interactive form of the command or the call with the
+    /// answer.
+    Interactive = "E_INTERACTIVE", [Plan, Apply], Ok;
     /// The test framework of the project was not recognised.
     TestNoFramework = "E_TEST_NO_FRAMEWORK", [Read], Ok;
     /// An unknown test run.

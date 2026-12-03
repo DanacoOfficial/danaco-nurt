@@ -122,6 +122,9 @@ pub(crate) struct Streams {
     pub(crate) stdout: Box<dyn Read + Send>,
     /// Standard error when the streams are separate.
     pub(crate) stderr: Option<Box<dyn Read + Send>>,
+    /// Pseudoterminal of a program attached to the terminal of the user; its
+    /// pump replaces the threads that read the streams.
+    pub(crate) device: Option<crate::terminal::Device>,
 }
 
 /// Error of a start that failed before the program ran.

@@ -127,6 +127,13 @@ fn run_request(
     if let Some(note) = context.engine.volume_note() {
         writeln!(io.err, "nurt: {note}")?;
     }
+    // A command line that runs from a terminal lends it to the programs that
+    // need one, such as an editor or a password prompt; one program runs at a
+    // time, so a program that stops is continued at once.
+    let _terminal = io
+        .terminal
+        .is_interactive()
+        .then(|| nurt_core::terminal::enter_interactive_session(false));
     let response = context.engine.run(request);
     let text = output::render(&response, format.unwrap_or_default(), context.out_style);
     writeln!(io.out, "{text}")?;

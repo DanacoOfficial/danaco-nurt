@@ -25,7 +25,7 @@ session.summary [name: value]...
 
 ## Description
 
-`session.summary` composes, without a language model, a short markdown text
+`session.summary` composes, by fixed rules, a short markdown text
 about what a session changed. The text is ready to be pasted into a report. It
 is built from the data of `session.changes` and from nothing else: a part for
 which the journal has no data is left out, and no reason is ever guessed.

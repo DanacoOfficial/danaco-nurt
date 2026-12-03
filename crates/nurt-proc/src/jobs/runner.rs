@@ -377,6 +377,9 @@ impl JobRun {
                 Ok(None) => {
                     output.pump(&self.ctx, store, false);
                     self.keep_progress(job, output);
+                    if let Some(stopped) = process.terminal_stop() {
+                        self.follow_terminal(job, stopped, store, output);
+                    }
                 }
                 Err(error) => {
                     self.log(&format!(
@@ -421,6 +424,42 @@ impl JobRun {
                 .wait
                 .is_some_and(|wait| job.begun.elapsed() >= wait)
         {
+            return;
+        }
+        self.move_to_background(job, store, output);
+    }
+
+    /// A program on a terminal stopped itself (Ctrl-Z) or continues: the job
+    /// follows. A stop returns the terminal to the caller, as the end of the
+    /// waiting time does, and leaves the program as a suspended job.
+    fn follow_terminal(
+        &self,
+        job: &mut Supervised,
+        stopped: bool,
+        store: &dyn OutputStore,
+        output: &OutputEvents,
+    ) {
+        let state = if stopped {
+            JobState::Suspended
+        } else {
+            JobState::Running
+        };
+        if let Err(error) = self.set_state(job, state) {
+            self.log(&error.message);
+        }
+        if stopped {
+            self.move_to_background(job, store, output);
+        }
+    }
+
+    /// Settles the call with the job, which goes on in the background.
+    fn move_to_background(
+        &self,
+        job: &mut Supervised,
+        store: &dyn OutputStore,
+        output: &OutputEvents,
+    ) {
+        if job.file.detached {
             return;
         }
         job.file.detached = true;
@@ -501,6 +540,7 @@ impl JobRun {
             usage: ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 
@@ -567,6 +607,7 @@ impl JobRun {
         for name in stop_requests {
             control::reply(&self.table, &self.id, &name, Ok(file.record.clone()));
         }
+        settle_late_requests(&self.table, &self.id, &file.record);
         self.waiter.settle(Ok(RunWait::Finished(Box::new(result))));
     }
 
@@ -611,6 +652,24 @@ fn after_stop(table: &JobTable, id: &str, job: &mut Supervised, name: &str, acti
             let refused = check_action(id, JobState::Stopped, action.action())
                 .map(|()| job.file.record.clone());
             control::reply(table, id, name, refused);
+        }
+    }
+}
+
+/// Removes the requests that arrived after the last poll, once the end of the
+/// job is recorded: nobody supervises the job any more. A stop is answered with
+/// the final record, a suspension or resumption is refused, a cancellation has
+/// nothing left to cancel and is dropped.
+pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
+    for (name, action) in control::pending(table, id) {
+        match action {
+            ControlAction::Cancel => {}
+            ControlAction::Stop { .. } => control::reply(table, id, &name, Ok(record.clone())),
+            ControlAction::Suspend | ControlAction::Resume => {
+                let refused =
+                    check_action(id, record.state, action.action()).map(|()| record.clone());
+                control::reply(table, id, &name, refused);
+            }
         }
     }
 }

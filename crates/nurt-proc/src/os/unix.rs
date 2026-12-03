@@ -31,7 +31,11 @@ use nurt_contracts::error::Result;
 use nurt_contracts::record::{LimitHit, Signal};
 
 use super::{Exit, Finished, Streams, ceil_seconds, io_error, spawn_error, unsupported_signal};
-use crate::iface::{Priority, ProcessLimits, ResourceUsage, SpawnRequest, StdinSource};
+use crate::iface::{
+    Priority, ProcessLimits, ResourceUsage, SpawnRequest, StdinSource, TerminalUse,
+};
+use crate::terminal::unix::{Pty, UserTerminal};
+use crate::terminal::{CAPTURE_TERM, DEFAULT_TERM, TerminalSize};
 
 #[cfg(target_os = "linux")]
 use super::linux::Membership;
@@ -105,10 +109,13 @@ struct ChildSetup {
     cpu_seconds: Option<(rlim_t, rlim_t)>,
     address_space: Option<rlim_t>,
     cgroup_procs: Option<RawFd>,
+    /// The standard input is a pseudoterminal that becomes the controlling
+    /// terminal of the new session.
+    controlling_terminal: bool,
 }
 
 impl ChildSetup {
-    fn new(limits: &ProcessLimits, membership: &Membership) -> Self {
+    fn new(limits: &ProcessLimits, membership: &Membership, controlling_terminal: bool) -> Self {
         let niceness = match limits.priority {
             Priority::Low => Some(LOW_NICENESS),
             Priority::Normal => None,
@@ -133,6 +140,7 @@ impl ChildSetup {
             cpu_seconds,
             address_space,
             cgroup_procs: membership.join_descriptor(),
+            controlling_terminal,
         }
     }
 
@@ -142,6 +150,14 @@ impl ChildSetup {
         // the calling process.
         if unsafe { libc::setsid() } == -1 {
             return Err(io::Error::last_os_error());
+        }
+        if self.controlling_terminal {
+            // SAFETY: `TIOCSCTTY` on the standard input, which the start of
+            // the program made the slave side of a pseudoterminal; the call
+            // reads no memory and the session has no controlling terminal yet.
+            if unsafe { libc::ioctl(libc::STDIN_FILENO, libc::TIOCSCTTY as _, 0) } == -1 {
+                return Err(io::Error::last_os_error());
+            }
         }
         reset_signals();
         if let Some(descriptor) = self.cgroup_procs {
@@ -279,17 +295,31 @@ impl Tree {
             ));
         }
         let membership = Membership::prepare(&request.limits);
-        let setup = ChildSetup::new(&request.limits, &membership);
+        let on_terminal = request.terminal != TerminalUse::None;
+        let setup = ChildSetup::new(&request.limits, &membership, on_terminal);
         let mut command = Command::new(&request.program);
         command
             .args(&request.args)
             .current_dir(&request.cwd)
             .env_clear()
             .envs(request.env.iter().map(|(name, value)| (name, value)));
-        let piped_stdin = matches!(request.stdin, StdinSource::Bytes(_));
-        command.stdin(stdin(&request.stdin, &request.program)?);
-        let (stdout, stderr) = output_pipes(&mut command, request.merge_stderr)
-            .map_err(|error| spawn_error(&request.program, &error))?;
+        let piped_stdin = !on_terminal && matches!(request.stdin, StdinSource::Bytes(_));
+        let wiring = if on_terminal {
+            let pty = open_pty(request).map_err(|error| spawn_error(&request.program, &error))?;
+            let (input, output, errors) = pty
+                .slave_stdio()
+                .map_err(|error| spawn_error(&request.program, &error))?;
+            command.stdin(input).stdout(output).stderr(errors);
+            if let Some(name) = terminal_type(request) {
+                command.env("TERM", name);
+            }
+            Wiring::Terminal(pty)
+        } else {
+            command.stdin(stdin(&request.stdin, &request.program)?);
+            let (stdout, stderr) = output_pipes(&mut command, request.merge_stderr)
+                .map_err(|error| spawn_error(&request.program, &error))?;
+            Wiring::Pipes(stdout, stderr)
+        };
         // SAFETY: `ChildSetup::apply` makes only async-signal-safe calls and
         // does not allocate, as required between `fork` and `exec`.
         unsafe {
@@ -298,8 +328,9 @@ impl Tree {
         let mut child = command
             .spawn()
             .map_err(|error| spawn_error(&request.program, &error))?;
-        // The command holds the write ends of the output pipes; the program
-        // must be their only writer for the end of output to be seen.
+        // The command holds the write ends of the output pipes and the slave
+        // side of the terminal; the program must be their only holder for the
+        // end of output to be seen.
         drop(command);
         let stdin = if piped_stdin {
             child
@@ -316,12 +347,51 @@ impl Tree {
             membership,
             collected: AtomicBool::new(false),
         };
-        let streams = Streams {
-            stdin,
-            stdout: Box::new(stdout),
-            stderr: stderr.map(|reader| Box::new(reader) as Box<dyn io::Read + Send>),
+        let streams = match wiring {
+            Wiring::Terminal(mut pty) => {
+                pty.close_slave();
+                terminal_streams(pty, request.terminal)
+                    .map_err(|error| spawn_error(&request.program, &error))?
+            }
+            Wiring::Pipes(stdout, stderr) => Streams {
+                stdin,
+                stdout: Box::new(stdout),
+                stderr: stderr.map(|reader| Box::new(reader) as Box<dyn io::Read + Send>),
+                device: None,
+            },
         };
         Ok((tree, streams))
+    }
+
+    /// Whether the main process is stopped by a signal such as `SIGTSTP`
+    /// (Ctrl-Z on a terminal) or `SIGSTOP`.
+    pub(crate) fn has_stopped(&self) -> bool {
+        if self.collected.load(Ordering::Acquire) {
+            return false;
+        }
+        let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
+        // SAFETY: `info` is a valid, writable `siginfo_t`; `WNOHANG` returns
+        // at once and `WNOWAIT` leaves the state of the process unchanged.
+        let status = unsafe {
+            libc::waitid(
+                libc::P_PID,
+                self.pid.cast_unsigned(),
+                info.as_mut_ptr(),
+                libc::WSTOPPED | libc::WNOHANG | libc::WNOWAIT,
+            )
+        };
+        if status != 0 {
+            return false;
+        }
+        // SAFETY: `waitid` succeeded; the structure was zeroed first, so it
+        // reads as no change when nothing was reported.
+        let info = unsafe { info.assume_init() };
+        #[cfg(target_os = "linux")]
+        // SAFETY: `si_pid` is valid for every successful `waitid`.
+        let reported = unsafe { info.si_pid() };
+        #[cfg(not(target_os = "linux"))]
+        let reported = info.si_pid;
+        reported == self.pid && info.si_code == libc::CLD_STOPPED
     }
 
     /// Process identifier of the main process.
@@ -477,6 +547,72 @@ impl Tree {
         }
         Err(io_error("signal the program", &error))
     }
+}
+
+/// How the standard streams of a program are connected.
+enum Wiring {
+    /// The slave side of a pseudoterminal.
+    Terminal(Pty),
+    /// Pipes: standard output and, unless merged, standard error.
+    Pipes(PipeReader, Option<PipeReader>),
+}
+
+/// Value of `TERM` the program needs on its terminal, `None` when the
+/// environment of the call already has a usable one. A program on the
+/// terminal of the user gets the type of that terminal in place of `dumb`,
+/// which the defaults of `run` set for programs without one.
+fn terminal_type(request: &SpawnRequest) -> Option<std::ffi::OsString> {
+    let given = request
+        .env
+        .iter()
+        .find(|(name, _)| name == "TERM")
+        .map(|(_, value)| value);
+    match (request.terminal, given) {
+        (TerminalUse::Attach, Some(value)) if value != "dumb" => None,
+        (TerminalUse::Attach, _) => Some(
+            std::env::var_os("TERM")
+                .filter(|value| !value.is_empty() && value != "dumb")
+                .unwrap_or_else(|| DEFAULT_TERM.into()),
+        ),
+        (_, Some(_)) => None,
+        (_, None) => Some(CAPTURE_TERM.into()),
+    }
+}
+
+/// Opens the pseudoterminal of a program. An attached program starts with the
+/// size of the window of the user, a captured one with a fixed size.
+fn open_pty(request: &SpawnRequest) -> io::Result<Pty> {
+    let size = match request.terminal {
+        TerminalUse::Attach => UserTerminal::current()
+            .size()
+            .unwrap_or_else(TerminalSize::fallback),
+        TerminalUse::Capture | TerminalUse::None => TerminalSize::capture(),
+    };
+    let pty = Pty::open(size)?;
+    if request.terminal == TerminalUse::Capture {
+        pty.configure_capture()?;
+    }
+    Ok(pty)
+}
+
+/// Streams of a program on the pseudoterminal `pty`: for a captured run its
+/// output and its input, for an attached run the device itself, which the
+/// pump of the supervision reads and writes.
+fn terminal_streams(pty: Pty, mode: TerminalUse) -> io::Result<Streams> {
+    if mode == TerminalUse::Capture {
+        return Ok(Streams {
+            stdin: Some(Box::new(pty.input()?)),
+            stdout: Box::new(pty.reader()?),
+            stderr: None,
+            device: None,
+        });
+    }
+    Ok(Streams {
+        stdin: None,
+        stdout: Box::new(io::empty()),
+        stderr: None,
+        device: Some(pty),
+    })
 }
 
 fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
