@@ -28,6 +28,7 @@ use std::ops::Range;
 
 use nurt_contracts::ast::{BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, UnOp};
 
+use super::interpolate::interpolate;
 use super::{MAX_COMMAND_NAME_LEN, Node, Parsed, Parser, StageSyntax, Variant, error, join};
 use crate::error::SyntaxError;
 use crate::lex::{self, Glued, LexContext, Token, TokenKind};
@@ -790,6 +791,9 @@ fn parse_literal(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         _ => return Err(error::unexpected(p, &token, &["value"])),
     };
     let mut value = decoded.map_err(|lexical| error::literal(p, &token, lexical))?;
+    if token.kind == TokenKind::Text {
+        value = interpolate(p, &token, value)?;
+    }
     set_span(&mut value, token.span);
     Ok(leaf(value, &token))
 }

@@ -136,6 +136,17 @@ pub(crate) fn literal(p: &Parser<'_>, token: &Token, lexical: LexError) -> Synta
     error
 }
 
+/// Error for a `{@` in a text that is not followed by a reference and `}`.
+pub(crate) fn bad_interpolation(p: &Parser<'_>, token: &Token, content: &str) -> SyntaxError {
+    let message = format!(
+        "`{open}{content}` in a text is not a place for a value; write {open}name{close} to insert @name, or {escaped} for the characters {open} themselves",
+        open = "{@",
+        close = "}",
+        escaped = "{{@",
+    );
+    at_token(p, token, "bad_interpolation", message).with_expected(["{@name}", "{@name.field}"])
+}
+
 /// Error for nesting deeper than the maximum depth.
 pub(crate) fn too_deep_at(span: Span) -> SyntaxError {
     SyntaxError::syntax("nesting too deep; split the expression or the program")
