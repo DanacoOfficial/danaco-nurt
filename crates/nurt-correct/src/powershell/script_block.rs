@@ -931,6 +931,62 @@ pub(crate) fn selected_properties(command: &Command) -> Option<Vec<String>> {
     }
 }
 
+/// Text replacement written as `ForEach-Object { $_ -replace 'pattern', 'text' }`.
+pub(crate) struct Replacement {
+    /// Regular expression to replace.
+    pub(crate) pattern: String,
+    /// Replacement text; empty when the operator has one operand.
+    pub(crate) with: String,
+    /// Whether the match ignores case, as `-replace` and `-ireplace` do.
+    pub(crate) ignore_case: bool,
+}
+
+/// The replacement of `ForEach-Object { $_ -replace 'pattern', 'text' }`
+/// (also `-ireplace` and `-creplace`); `None` for any other block, for a
+/// pattern with a slash, which the notation of a regular expression of Nurt
+/// cannot hold, and for operands that are not single-quoted texts.
+pub(crate) fn line_replacement(command: &Command) -> Option<Replacement> {
+    let [
+        RawArg::Value(Value {
+            kind: ValueKind::Block(tokens),
+            ..
+        }),
+    ] = command.args.as_slice()
+    else {
+        return None;
+    };
+    let significant: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != TokenKind::Newline)
+        .collect();
+    let kinds: Vec<&TokenKind> = significant.iter().map(|token| &token.kind).collect();
+    let (name, pattern, with) = match kinds.as_slice() {
+        [
+            TokenKind::Variable(var),
+            TokenKind::Parameter { name, colon: false },
+            TokenKind::Literal(pattern),
+        ] if var.is_pipeline_item() => (name, pattern, String::new()),
+        [
+            TokenKind::Variable(var),
+            TokenKind::Parameter { name, colon: false },
+            TokenKind::Literal(pattern),
+            TokenKind::Comma,
+            TokenKind::Literal(with),
+        ] if var.is_pipeline_item() => (name, pattern, with.clone()),
+        _ => return None,
+    };
+    let ignore_case = match name.to_ascii_lowercase().as_str() {
+        "replace" | "ireplace" => true,
+        "creplace" => false,
+        _ => return None,
+    };
+    (!pattern.is_empty() && !pattern.contains('/')).then(|| Replacement {
+        pattern: pattern.clone(),
+        with,
+        ignore_case,
+    })
+}
+
 /// The only command of a `ForEach-Object` block, for a proposal that
 /// replaces the loop by a stage.
 pub(crate) fn single_command(command: &Command) -> Option<Command> {
