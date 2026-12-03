@@ -1,6 +1,6 @@
 ---
 group: system
-summary: Processes, ports, disks, host, environment, system logs and suspension of processes.
+summary: Processes, ports, disks, host, environment, system logs, signals, priorities, limits and suspension of processes.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -31,12 +31,13 @@ Commands that act on the state reported here belong to other groups:
 | Read and change files, including `registry:` paths | `read`, `write`, `list` | core |
 | Manage services | `services`, `start`, `restart` | administration |
 
-`suspend` and `resume` are listed at the end of the command table. Their
-pages are maintained with the commands that run and control programs.
+`suspend`, `resume`, `signal`, `renice`, `disown` and `exec` are listed at the
+end of the command table. Their pages are maintained with the commands that run
+and control programs.
 
 ## Commands
 
-Every source command takes no input and produces records of one kind.
+Every source command takes no input and produces records of one kind; `environment.set` and `environment.unset` change persistent variables and produce an `effect`.
 
 | Command | Category | Input and output | Reversibility | Page |
 |---|---|---|---|---|
@@ -45,10 +46,14 @@ Every source command takes no input and produces records of one kind.
 | `disks` | source | none to `disk` | read | [disks](../commands/disks.md) |
 | `host` | source | none to `host` | read | [host](../commands/host.md) |
 | `environment` | source | none to `environment_variable` | read | [environment](../commands/environment.md) |
+| `environment.set` | change | none to `effect` | reversible | [environment.set](../commands/environment.set.md) |
+| `environment.unset` | change | none to `effect` | reversible | [environment.unset](../commands/environment.unset.md) |
 | `open_files` | source | none to `process` | read | [open_files](../commands/open_files.md) |
 | `accounts` | source | none to `account` | read | [accounts](../commands/accounts.md) |
 | `sleep` | run | none to none | read | [sleep](../commands/sleep.md) |
 | `logs` | source | none to `log_event` | read | [logs](../commands/logs.md) |
+| `signals` | source | none to any | read | [signals](../commands/signals.md) |
+| `limits` | source | none to any | read | [limits](../commands/limits.md) |
 
 Commands of the group described by other pages:
 
@@ -56,6 +61,10 @@ Commands of the group described by other pages:
 |---|---|---|---|
 | `suspend` | run | `job` or `process` to `effect` | irreversible |
 | `resume` | run | `job` or `process` to `effect` | irreversible |
+| `signal` | run | `job` or `process` to `effect` | irreversible |
+| `renice` | run | `job` or `process` to `effect` | irreversible |
+| `disown` | run | `job` to `effect` | irreversible |
+| `exec` | run | none to `effect` | irreversible |
 
 ## Records
 

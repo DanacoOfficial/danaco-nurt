@@ -10,7 +10,7 @@ order: 5
 <!-- Responsibility:   Documents Command line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Wiersz poleceń {#command-line}
 
@@ -20,7 +20,7 @@ order: 5
 nurt -V | --version
 nurt -h | --help
 nurt <program>
-nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 nurt script <file.nurt> [--preview]
 nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
@@ -34,9 +34,10 @@ nurt serve --stdio
 nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
-nurt service install|uninstall|start|stop|status|run
+nurt service install|uninstall|status|run
 nurt journal salvage <volume>
 nurt ext install|remove|list
+nurt sh|bash|cmd|pwsh|node|npm|npx [arguments]
 nurt doctor
 nurt version
 ```
@@ -86,12 +87,15 @@ License: Apache-2.0
 | `service` | zarządza usługą dziennika działającą w tle |
 | `journal salvage` | naprawia wpisy oznaczone jako `corrupt` |
 | `ext` | zarządza rozszerzeniami |
+| `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm`, `npx` | uruchamiają interpreter zgodności o tej nazwie z argumentami, które po niej następują; kod wyjścia jest kodem wyjścia interpretera |
 | `doctor` | raportuje właściwości systemu plików, uprawnienia, usługę, wersje i serwery języka |
 | `version` | wypisuje wersję |
 
 ## Środowisko {#environment}
 
 Zmienne z przedrostkiem `NURT_` ustawiają klucze konfiguracji; zobacz [Konfiguracja](configuration.md). `NURT_CONFIG` wskazuje dodatkowy plik konfiguracji.
+
+`NURT_PERSONALITY` wybiera interpreter zgodności dla procesu: wartość równa `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx` uruchamia ten interpreter niezależnie od nazwy pliku wykonywalnego; wartość pusta lub nieznana jest pomijana. Plik wykonywalny działa jako interpreter także wtedy, gdy został uruchomiony pod jedną z tych nazw. Szczegóły opisuje dokumentacja polecenia `nurt`.
 
 ## Pliki {#files}
 
