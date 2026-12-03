@@ -119,6 +119,17 @@ class PublishedSetTests(unittest.TestCase):
                 self.assertNotIn("\n", program)
                 self.assertNotIn("(?!", program)
 
+    def test_cron_file_programs_write_the_file_they_are_checked_against(self) -> None:
+        tasks = [
+            task
+            for task in self.tasks
+            if any(path.startswith("etc/cron.d/") for path in task["expect"].get("files", {}))
+        ]
+        self.assertTrue(tasks)
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertNotIn("schedule.create", task["oracle_program"])
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])
