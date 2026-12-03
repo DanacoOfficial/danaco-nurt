@@ -755,6 +755,10 @@ impl JournalStore for Journal {
         session::session_changes(&self.ctx, query)
     }
 
+    fn entry_changes(&self, op: OpId, with_content: bool) -> Result<SessionChanges> {
+        session::entry_changes(&self.ctx, op, with_content)
+    }
+
     fn session_reasons(
         &self,
         session: &SessionId,
