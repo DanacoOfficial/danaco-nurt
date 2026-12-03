@@ -419,7 +419,8 @@ fn spawn_reaper(inner: Weak<PoolInner>) -> Option<Sender<()>> {
         .map(|_| stop)
 }
 
-/// Removes idle and ended servers from the pool and returns the slots to
+/// Removes idle servers, ended servers and servers whose project root no
+/// longer exists from the pool and returns the slots to
 /// stop outside the lock.
 fn reap(inner: &PoolInner, now: Duration) -> Vec<Arc<Slot>> {
     let idle = inner.settings.idle;
@@ -427,7 +428,11 @@ fn reap(inner: &PoolInner, now: Duration) -> Vec<Arc<Slot>> {
     let expired: Vec<PoolKey> = state
         .entries
         .iter()
-        .filter(|(_, slot)| slot.is_dead() || now.saturating_sub(*lock(&slot.last_used)) >= idle)
+        .filter(|(_, slot)| {
+            slot.is_dead()
+                || now.saturating_sub(*lock(&slot.last_used)) >= idle
+                || !slot.root.exists()
+        })
         .map(|(key, _)| key.clone())
         .collect();
     expired
