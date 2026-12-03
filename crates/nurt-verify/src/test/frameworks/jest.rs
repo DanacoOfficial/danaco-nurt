@@ -202,9 +202,31 @@ fn assertion_result(assertion: &Assertion, file: &str, dir: &Path) -> TestResult
     }
 }
 
+/// Project directory with `/` separators and without a final separator.
+fn root_of(dir: &Path) -> String {
+    let root = dir.to_string_lossy();
+    let root = if cfg!(windows) {
+        root.replace('\\', "/")
+    } else {
+        root.into_owned()
+    };
+    root.trim_end_matches('/').to_owned()
+}
+
+/// Name of a file of the report relative to the project directory, with `/`
+/// separators. Jest reports the names of files with the separators of the
+/// system, so on Windows both forms of the directory are compared.
 fn relative(name: &str, dir: &Path) -> String {
-    let prefix = format!("{}/", dir.to_string_lossy().trim_end_matches('/'));
-    name.strip_prefix(&prefix).unwrap_or(name).to_owned()
+    let name = if cfg!(windows) {
+        name.replace('\\', "/")
+    } else {
+        name.to_owned()
+    };
+    let prefix = format!("{}/", root_of(dir));
+    match name.strip_prefix(&prefix) {
+        Some(rest) => rest.to_owned(),
+        None => name,
+    }
 }
 
 /// Message without the frames of dependencies and with paths relative to the
@@ -215,8 +237,13 @@ fn clean(text: &str, dir: &Path) -> String {
         .lines()
         .filter(|line| !noise.is_some_and(|noise| noise.is_match(line)))
         .collect();
-    let prefix = format!("{}/", dir.to_string_lossy().trim_end_matches('/'));
-    kept.join("\n").replace(&prefix, "").trim().to_owned()
+    let root = root_of(dir);
+    let backslashed = root.replace('/', "\\");
+    kept.join("\n")
+        .replace(&format!("{root}/"), "")
+        .replace(&format!("{backslashed}\\"), "")
+        .trim()
+        .to_owned()
 }
 
 /// Splits a failure text into the message and the stack that starts at the
@@ -233,6 +260,39 @@ fn split_stack(text: &str) -> (String, Option<String>) {
             non_blank(&lines[index..].join("\n")),
         ),
         None => (text.trim().to_owned(), None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{clean, relative};
+
+    #[cfg(unix)]
+    #[test]
+    fn names_and_messages_are_relative_to_the_project_directory() {
+        let dir = Path::new("/srv/app/");
+        assert_eq!(relative("/srv/app/src/a.test.js", dir), "src/a.test.js");
+        assert_eq!(
+            relative("/srv/other/a.test.js", dir),
+            "/srv/other/a.test.js"
+        );
+        assert_eq!(
+            clean("Error at /srv/app/src/a.js:1", dir),
+            "Error at src/a.js:1"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_names_with_backslashes_are_relative_to_the_project_directory() {
+        let dir = Path::new(r"C:\app");
+        assert_eq!(relative(r"C:\app\src\a.test.js", dir), "src/a.test.js");
+        assert_eq!(
+            clean(r"Error at C:\app\src\a.js:1", dir),
+            r"Error at src\a.js:1"
+        );
     }
 }
 
