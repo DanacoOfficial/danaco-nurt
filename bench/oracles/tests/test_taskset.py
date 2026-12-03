@@ -79,6 +79,13 @@ class PublishedSetTests(unittest.TestCase):
         self.assertEqual({task["split"] for task in self.tasks}, {"public"})
         self.assertEqual(self.holdout["format"], "nurt-bench-holdout/1")
 
+    def test_reference_programs_do_not_escape_a_regex_group_twice(self) -> None:
+        for task in self.tasks:
+            program = task["oracle_program"]
+            for pair in ("\\\\(", "\\\\)"):
+                with self.subTest(task=task["id"], pair=pair):
+                    self.assertNotIn(pair, program)
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])
