@@ -167,6 +167,20 @@ canonical = 'processes pid: 8120 |> stop signal: kill'
 outcome = "corrected"
 
 [[entry]]
+id = "P22b"
+topic = "Processes and services"
+habit = "Suspend-Process -Id 8120"
+canonical = 'processes pid: 8120 |> suspend'
+outcome = "corrected"
+
+[[entry]]
+id = "P22c"
+topic = "Processes and services"
+habit = "Resume-Process -Id 8120"
+canonical = 'processes pid: 8120 |> resume'
+outcome = "corrected"
+
+[[entry]]
 id = "P23"
 topic = "Processes and services"
 habit = "Start-Process npm -ArgumentList 'test' -WorkingDirectory C:\\Users\\user\\app -Wait"
