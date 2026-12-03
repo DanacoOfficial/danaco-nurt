@@ -38,9 +38,9 @@ const TEST_BOUND: Duration = Duration::from_secs(30);
 const ENDED_EARLY: Duration = Duration::from_secs(12);
 
 #[cfg(unix)]
-mod limits;
-#[cfg(unix)]
 mod descriptors;
+#[cfg(unix)]
+mod limits;
 #[cfg(unix)]
 mod targets;
 mod tree;

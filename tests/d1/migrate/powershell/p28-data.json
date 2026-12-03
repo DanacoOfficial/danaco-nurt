@@ -70,5 +70,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p28-data.ps1\"]"
+  "untranslated": "line 5"
 }
