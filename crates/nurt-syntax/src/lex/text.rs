@@ -144,7 +144,7 @@ pub(crate) fn scan_text(text: &str, start: usize, keep_unknown: bool) -> Scanned
         first_bad.get_or_insert(bad);
     });
     let Some(end) = end else {
-        return Err(unterminated(text, start, "text"));
+        return Err(unterminated(text, start, &text_hint(text, start)));
     };
     match first_bad {
         None => Ok(Lexeme::new(end, TokenKind::Text)),
@@ -177,7 +177,14 @@ pub(crate) fn scan_raw(text: &str, start: usize) -> Scanned {
     let hashes = raw_hashes(text, start).unwrap_or_default();
     match raw_close(text, start + hashes + 2, hashes) {
         Some(close) => Ok(Lexeme::new(close + 1 + hashes, TokenKind::RawText)),
-        None => Err(unterminated(text, start, "raw text")),
+        None => Err(unterminated(
+            text,
+            start,
+            &format!(
+                "raw text is not closed; it ends at the first `\"` followed by {hashes} `#` (`\"{}`)",
+                "#".repeat(hashes)
+            ),
+        )),
     }
 }
 
@@ -195,12 +202,35 @@ fn raw_close(text: &str, from: usize, hashes: usize) -> Option<usize> {
     }
 }
 
-fn unterminated(text: &str, start: usize, what: &str) -> Box<scan::Rejected> {
+/// Message for a text `"…` that is not closed. When a raw text with `#`
+/// delimiters closed earlier on the same line, the content of that raw text
+/// probably holds a `"` followed by the `#` of its delimiter, which ended it
+/// early and left the rest of the line as code; the message names that cause
+/// and the remedy.
+fn text_hint(text: &str, start: usize) -> String {
+    let line_start = text.get(..start).map_or(0, |before| {
+        before.rfind('\n').map_or(0, |newline| newline + 1)
+    });
+    let earlier = (line_start..start)
+        .rev()
+        .find_map(|index| raw_hashes(text, index).filter(|&hashes| hashes > 0));
+    match earlier {
+        Some(hashes) => format!(
+            "text is not closed; if it is the rest of a raw text `r{h}\"…\"{h}` that closed \
+             earlier at a `\"{h}` in its content, write the raw text with more `#`, for example \
+             `r{h}#\"…\"{h}#`",
+            h = "#".repeat(hashes)
+        ),
+        None => "text is not closed; add the closing delimiter".to_owned(),
+    }
+}
+
+fn unterminated(text: &str, start: usize, message: &str) -> Box<scan::Rejected> {
     let first_line_end = line_end(text, start);
     let fault = Fault::lexical(
         start..first_line_end,
         "unterminated_text",
-        format!("{what} is not closed; add the closing delimiter"),
+        message.to_owned(),
         "text",
     )
     .resume_at(text.len());
