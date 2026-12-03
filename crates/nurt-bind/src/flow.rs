@@ -120,6 +120,7 @@ impl Binder<'_> {
                     name: construct.name.clone(),
                     parallel: options.parallel,
                     atomic: options.atomic.unwrap_or(true),
+                    step: None,
                     body,
                     span: construct.span,
                 }))
@@ -230,6 +231,7 @@ impl Binder<'_> {
                 Ok(BoundStatement::Define(BoundDefine {
                     name: construct.name.clone(),
                     params,
+                    returns: None,
                     body,
                     span: construct.span,
                 }))

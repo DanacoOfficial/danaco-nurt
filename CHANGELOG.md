@@ -254,6 +254,19 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- Specification of the control flow and error handling of release 0.1.6
+  (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
+  `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
+  `continue`, `return` and `exit`; `try { … } on_error as e { … } finally { … }`;
+  the cleanup declarations `on_exit { … }` and `on_signal interrupt { … }`;
+  `return` with a value and the result type of a function
+  (`define f(n: int): int { … }`); `exit N`; `import "lib.nurt"`; the block
+  `with cwd: … env: … { … }`; and the range source of `each` with the option
+  `step`. Syntax tree version 1.2 (`nurt-ast/1` and `nurt-bound/1`); documents
+  of version 1.1 are read unchanged.
+- The parser, the printer and the validator of the syntax tree read, print
+  and check the new statements; `&&` and `||` are tokens of the language and no
+  longer foreign tokens of the tolerant lexer.
 
 ### Changed
 

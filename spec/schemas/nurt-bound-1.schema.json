@@ -733,6 +733,27 @@
         },
         {
           "$ref": "#/$defs/params"
+        },
+        {
+          "$ref": "#/$defs/chain"
+        },
+        {
+          "$ref": "#/$defs/try"
+        },
+        {
+          "$ref": "#/$defs/on_exit"
+        },
+        {
+          "$ref": "#/$defs/on_signal"
+        },
+        {
+          "$ref": "#/$defs/return"
+        },
+        {
+          "$ref": "#/$defs/exit"
+        },
+        {
+          "$ref": "#/$defs/with"
         }
       ]
     },
@@ -948,6 +969,11 @@
           "type": "boolean",
           "default": true
         },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Distance between the integers of a range source."
+        },
         "body": {
           "$ref": "#/$defs/block"
         },
@@ -1040,6 +1066,214 @@
           "items": {
             "$ref": "#/$defs/param"
           }
+        },
+        "returns": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Canonical type of the value the function gives."
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "chain": {
+      "type": "object",
+      "description": "Statements joined with `&&` and `||`; version 1.2.",
+      "required": [
+        "t",
+        "items",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "chain"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/pipeline"
+              },
+              {
+                "$ref": "#/$defs/break"
+              },
+              {
+                "$ref": "#/$defs/continue"
+              },
+              {
+                "$ref": "#/$defs/return"
+              },
+              {
+                "$ref": "#/$defs/exit"
+              }
+            ]
+          }
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "and",
+              "or"
+            ]
+          }
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "handler": {
+      "type": "object",
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "try": {
+      "type": "object",
+      "description": "Error handling; version 1.2. At least one of `on_error` and `finally` is present.",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "try"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "on_error": {
+          "$ref": "#/$defs/handler"
+        },
+        "finally": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "on_exit": {
+      "type": "object",
+      "description": "Cleanup at the end of the program; version 1.2.",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "on_exit"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "on_signal": {
+      "type": "object",
+      "description": "Cleanup on a signal; version 1.2.",
+      "required": [
+        "t",
+        "signal",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "on_signal"
+        },
+        "signal": {
+          "$ref": "#/$defs/name"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "return": {
+      "type": "object",
+      "description": "Ends a function with a value; version 1.2.",
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "return"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "exit": {
+      "type": "object",
+      "description": "Ends the program with an exit code; version 1.2.",
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "exit"
+        },
+        "code": {
+          "$ref": "#/$defs/value"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "with": {
+      "type": "object",
+      "description": "Block with a directory and an environment; version 1.2. At least one of `cwd` and `env` is present.",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "with"
+        },
+        "cwd": {
+          "$ref": "#/$defs/value"
+        },
+        "env": {
+          "$ref": "#/$defs/value"
         },
         "body": {
           "$ref": "#/$defs/block"

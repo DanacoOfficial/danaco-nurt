@@ -21,8 +21,12 @@ line break that ends a statement, `IDENT` is `[a-z][a-z0-9_]*`.
 
 ```ebnf
 program     = { NL } , statement , { NL , { NL } , statement } , { NL } ;
-statement   = let | pipeline | when | each | repeat | while
-            | "break" | "continue" | steps | define | params ;
+statement   = chain | single ;
+single      = let | pipeline | when | each | repeat | while
+            | "break" | "continue" | steps | define | params
+            | try | on_exit | on_signal | return | exit | import | with ;
+chain       = operand , ( "&&" | "||" ) , operand , { ( "&&" | "||" ) , operand } ;
+operand     = pipeline | "break" | "continue" | return | exit ;
 let         = "let" , IDENT , "=" , pipeline ;
 pipeline    = head , { "|>" , stage } ;
 head        = stage | call | ref ;
@@ -57,10 +61,17 @@ while       = "while" , condition , { option } , block ;
 option      = IDENT , [ ":" , expression ] ;
 ```
 
-Options: `parallel` and `atomic` for `each`; `until`, `every`, `limit` and
-`atomic` for `repeat`, where `until` is required; `limit` and `atomic` for
+Options: `parallel`, `atomic` and `step` for `each`; `until`, `every`, `limit`
+and `atomic` for `repeat`, where `until` is required; `limit` and `atomic` for
 `while`. `limit` is a duration or a number of iterations. An option written
 without a value is `true`.
+
+The source of an `each` is a list or a range with both bounds written
+(`each 1..10 as n`). A range visits the integers from the first bound to the
+last bound, both included, in steps of the option `step`, a positive integer
+whose default is 1; a range whose first bound is greater than the last one
+visits nothing. The loop limit `loop.max_iterations` applies to a range as to
+any loop, and `step` is refused for a source that is not a range.
 
 ## 4. Several changes in one call
 
@@ -78,10 +89,37 @@ ends with such a `verify` is bound as one `steps` block, after its leading
 existing pipeline of one stage. A `verify` of this kind in a block inside
 another construct, and a block with only a `verify`, is `E_ARG`.
 
+## 4a. Chains, error handling, cleanup and blocks with a context
+
+```ebnf
+try         = "try" , block , [ "on_error" , [ "as" , IDENT ] , block ] ,
+              [ "finally" , block ] ;
+on_exit     = "on_exit" , block ;
+on_signal   = "on_signal" , IDENT , block ;
+return      = "return" , [ expression ] ;
+exit        = "exit" , [ expression ] ;
+import      = "import" , TEXT , [ "names" , ":" , list ] ;
+with        = "with" , { option } , block ;
+```
+
+`&&` and `||` join pipelines, calls, `break`, `continue`, `return` and `exit`
+in one statement; they have the same precedence and associate to the left, a
+line break after a connector continues the statement, and a connector never
+joins a construct with a block (write the construct on its own line).
+`on_error` and `finally` may follow the closing brace on the same line or
+after line breaks, as `otherwise` does; a `try` has at least one of them.
+`return` and `exit` have no value when the line, the block, a `&&` or a `||`
+ends after them. The words `try`, `on_exit`, `on_signal`, `return`, `exit`,
+`import` and `with` are reserved only where a statement starts. `with` takes
+the options `cwd` and `env`; the signals of `on_signal` are `interrupt`,
+`terminate` and `hangup`. The meaning is in
+[`syntax-tree.md`](syntax-tree.md), section 3.
+
 ## 5. Functions
 
 ```ebnf
-define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" , block ;
+define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" ,
+              [ ":" , type ] , block ;
 param       = IDENT , ":" , type , [ "=" , expression ] ;
 type        = IDENT , [ "<" , type , ">" | "(" , IDENT , { "," , IDENT } , ")" ] ;
 call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;

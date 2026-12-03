@@ -19,11 +19,27 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{BoundArg, BoundExpr, BoundStage, BoundStatement, Span, tagged};
+use super::{BoundArg, BoundExpr, BoundStage, BoundStatement, ChainOp, Span, tagged};
 
 /// Names of the node kinds this module adds to the bound tree.
-pub const FLOW_BOUND_KINDS: [&str; 10] = [
-    "when", "each", "repeat", "while", "break", "continue", "steps", "define", "params", "call",
+pub const FLOW_BOUND_KINDS: [&str; 17] = [
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "call",
+    "chain",
+    "try",
+    "on_exit",
+    "on_signal",
+    "return",
+    "exit",
+    "with",
 ];
 
 /// Largest number of iterations a loop without an explicit limit runs, the
@@ -100,6 +116,9 @@ pub struct BoundEach {
     /// Whether a failure rolls back the iterations already completed.
     #[serde(default = "default_atomic", skip_serializing_if = "is_true")]
     pub atomic: bool,
+    /// Distance between the integers of a range source; absent means 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<u64>,
     /// Statements of the body.
     pub body: Vec<BoundStatement>,
     /// Source range.
@@ -163,6 +182,130 @@ pub struct BoundJump {
     pub span: Option<Span>,
 }
 
+/// Bound chain of statements joined with `&&` and `||`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundChain {
+    /// The joined statements, at least two.
+    pub items: Vec<BoundStatement>,
+    /// The connectors between the statements; one fewer than `items`.
+    pub ops: Vec<ChainOp>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound handler of a `try`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BoundHandler {
+    /// Name bound to the error record: the fields `code`, `message` and
+    /// `step`, all of type `text`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Statements of the handler.
+    pub body: Vec<BoundStatement>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound `try`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundTry {
+    /// Statements of the guarded block.
+    pub body: Vec<BoundStatement>,
+    /// The handler, when written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_error: Option<BoundHandler>,
+    /// The block that always runs last, when written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finally: Option<Vec<BoundStatement>>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound cleanup at the end of the program.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundOnExit {
+    /// Statements of the cleanup.
+    pub body: Vec<BoundStatement>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound cleanup on a signal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundOnSignal {
+    /// Name of the signal: `interrupt`, `terminate` or `hangup`.
+    pub signal: String,
+    /// Statements of the cleanup.
+    pub body: Vec<BoundStatement>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound `return`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundReturn {
+    /// The value, when written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<BoundExpr>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound `exit`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundExit {
+    /// The exit code, an integer from 0 to 255 when evaluated; absent means 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<BoundExpr>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
+/// Bound block with a directory and an environment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// The enclosing tagged union adds the member `t`, so the struct schema stays open.
+#[schemars(extend("additionalProperties" = true))]
+pub struct BoundWith {
+    /// Directory of relative paths and of programs, of type `path`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<BoundExpr>,
+    /// Variables added to every program run in the block, a map of text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<BoundExpr>,
+    /// Statements of the block.
+    pub body: Vec<BoundStatement>,
+    /// Source range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+}
+
 /// Bound `steps` block.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -212,7 +355,12 @@ pub struct BoundDefine {
     /// Declared parameters in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub params: Vec<BoundParam>,
-    /// Statements of the body; the value of the last one is the result.
+    /// Canonical type of the value the function gives; absent for a function
+    /// whose value is the list of records of its last statement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returns: Option<String>,
+    /// Statements of the body; the value of the last one is the result
+    /// unless a `return` ends the function.
     pub body: Vec<BoundStatement>,
     /// Source range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
