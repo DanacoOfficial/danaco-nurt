@@ -130,6 +130,17 @@ class PublishedSetTests(unittest.TestCase):
             with self.subTest(task=task["id"]):
                 self.assertNotIn("schedule.create", task["oracle_program"])
 
+    def test_scheduled_task_programs_do_not_use_the_schedules_of_the_service(self) -> None:
+        tasks = [
+            task
+            for task in self.tasks
+            if any(probe["kind"] == "scheduled_task" for probe in task.get("probes", []))
+        ]
+        self.assertTrue(tasks)
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertNotIn("schedule.", task["oracle_program"])
+
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)
         held = collections.Counter(item["domain"] for item in self.holdout["tasks"])
