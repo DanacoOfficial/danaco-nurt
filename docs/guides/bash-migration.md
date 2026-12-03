@@ -89,6 +89,33 @@ steps {
 
 A list with one changing command stays that command. `cd D && make && make install` becomes a `steps` block of two `run` steps with `cwd: "D"`.
 
+## Processes, signals and limits
+
+Commands that control processes translate to Nurt commands, not to a shell:
+
+| Bash | Nurt |
+|---|---|
+| `kill -9 4132`, `kill -KILL 4132` | `processes pid: 4132 \|> stop signal: kill` |
+| `kill -USR1 4132`, `kill -s USR1 4132`, `kill -n 10 4132` | `processes pid: 4132 \|> signal usr1` (a number is read as `kill` reads it, on the running system) |
+| `kill -l` | `signals` |
+| `killall -HUP nginx`, `pkill -USR1 nginx` | `processes name: "nginx" \|> stop signal: hangup`, `processes name: "nginx" \|> signal usr1` (`pkill` matches the name, not the whole command line, and is a probable translation) |
+| `ulimit -n 4096`, `-u`, `-c 0`, `-t`, `-v`, `-s`, `-f` | `session max_open_files: 4096`, `max_processes:`, `core_dump: false`, `max_cpu:`, `max_memory:`, `max_stack:`, `max_file_size:` (kibibytes and seconds are converted); `ulimit -a` is `limits` |
+| `umask 022` | `session umask: "022"`; `umask` alone is `limits` |
+| `nice -n 10 CMD`, `nice -10 CMD` | `run [...] priority: 10` (the translation of `CMD` with the parameter `priority`; `CMD` must be a program) |
+| `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
+| `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
+| `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
+| `nohup CMD &` | `run [...] background: true`; the supervisor of the job is detached from the terminal and from the session, so no hang-up reaches the program |
+| `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; the records carry the exit codes |
+| `exec CMD ARGS` | `exec [...] cwd: "D"`: the process is replaced after the program ended (see `exec`) |
+
+`ulimit` and `umask` typed alone change the shell, so they become the state of
+the session; `limits` reads what the programs inherit. A limit in kibibytes is
+converted to a size, and `unlimited` has no translation. A flag that has no
+parameter, such as `ulimit -l`, ends with `E_UNCORRECTABLE` that lists the
+parameters.
+
 ## Conditions
 
 `if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `r.exit_code == 0` after `let r = run …`.
@@ -195,6 +222,25 @@ Only forms that depend on the shell itself have no translation: `eval`, subshell
 ## Scripts
 
 An existing shell script is run unchanged through `run ["bash", "script.sh"] cwd: "/srv/app"`. The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. A function defined in the script is a `define`, and the later calls of it are calls.
+
+## Configuring the shell
+
+The statements of `~/.bashrc` and `~/.inputrc` that configure an interactive shell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in bash notation, and `source ~/.bashrc` translates the whole file statement by statement, skips the compound commands and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
+
+| Bash | Nurt |
+|---|---|
+| `alias ll='ls -l'`, `unalias ll`, `unalias -a` | `alias ll = "ls -l"`, `unalias ll`, `unalias -a` |
+| `source F`, `. F` | `source "F"`; a leading `~` or `$HOME/` is the home directory |
+| `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, `\e[…m` colours and `$(__git_ps1 " (%s)")` are translated, any other substitution is dropped |
+| `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` and `\ex` are `alt-x` |
+| `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+| `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
+| `!!`, `!$`, `!n`, `!prefix`, `^old^new` | The same forms in an interactive session |
+| `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |
+| `compgen -W 'a b' -- x`, `compgen -f x` | `complete list words: "a b" prefix: "x"`, `complete list args: files prefix: "x"` |
+| `bash -c 'LINE'`, `sh -c 'LINE'` | `nurt -c 'LINE'`; the line is translated as above |
+
+A completion function (`complete -F`), a key bound to a shell command (`bind -x`) and a prompt that runs commands are not translated.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
