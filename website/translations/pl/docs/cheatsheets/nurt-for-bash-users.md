@@ -110,6 +110,16 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: w tekście nie ma zmiennych; należy zapisać katalog |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
 
+## Programy systemu {#programs-of-the-system}
+
+| Reguła | Bash | Nurt | Wynik |
+|---|---|---|---|
+| B62 | `jq -r .name /home/user/app/a.json` | `run ["jq", "-r", ".name", "/home/user/app/a.json"]` | poprawiane automatycznie: program, dla którego Nurt nie ma polecenia, jest uruchamiany tak, jak zapisano, bez powłoki; każda flaga jest przekazywana programowi |
+| B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | poprawiane automatycznie |
+| B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | poprawiane automatycznie: program, który ma polecenie Nurt, jest przez nie zastępowany |
+| B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | poprawiane automatycznie |
+| B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | poprawiane automatycznie: xz usuwa plik źródłowy, jeśli nie podano -k |
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

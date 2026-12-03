@@ -109,6 +109,16 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: there are no variables in text; write the directory |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
+
+## Programs of the system
+
+| Rule | Bash | Nurt | Result |
+|---|---|---|---|
+| B62 | `jq -r .name /home/user/app/a.json` | `run ["jq", "-r", ".name", "/home/user/app/a.json"]` | corrected automatically: a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program |
+| B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | corrected automatically |
+| B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
+| B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
+| B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

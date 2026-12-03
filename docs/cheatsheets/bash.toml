@@ -331,6 +331,44 @@ canonical = 'services name: "nginx" |> restart privilege: elevated'
 outcome = "corrected"
 note = "the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user"
 
+[[entry]]
+id = "B62"
+topic = "Programs of the system"
+habit = "jq -r .name /home/user/app/a.json"
+canonical = 'run ["jq", "-r", ".name", "/home/user/app/a.json"]'
+outcome = "corrected"
+note = "a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program"
+
+[[entry]]
+id = "B62b"
+topic = "Programs of the system"
+habit = "docker ps -a"
+canonical = 'run ["docker", "ps", "-a"]'
+outcome = "corrected"
+
+[[entry]]
+id = "B63"
+topic = "Programs of the system"
+habit = "ping -c 3 example.org"
+canonical = 'network.ping "example.org" count: 3'
+outcome = "corrected"
+note = "a program with a command of Nurt is replaced by it"
+
+[[entry]]
+id = "B63b"
+topic = "Programs of the system"
+habit = "journalctl -u nginx -n 50"
+canonical = 'logs unit: "nginx" limit: 50'
+outcome = "corrected"
+
+[[entry]]
+id = "B63c"
+topic = "Programs of the system"
+habit = "xz -d /home/user/app/a.log.xz"
+canonical = 'decompress "/home/user/app/a.log.xz" keep: false'
+outcome = "corrected"
+note = "xz removes the source file unless -k is given"
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

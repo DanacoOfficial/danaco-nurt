@@ -25,7 +25,7 @@ use crate::record::Correction;
 
 use super::lex::{RedirectOp, Word, WordPart, lex};
 use super::syntax::{self, Command, Connector, Item, Located, Pipe, Script, Separator, Simple};
-use super::table::BashTable;
+use super::table::{BashTable, CommandEntry};
 use super::template::{Bound, Conversion, Convert};
 use super::tree::{document, print_document, print_pipeline, print_program};
 use super::{
@@ -66,12 +66,16 @@ pub(crate) const FALLBACK_RULE: &str = "B61";
 /// itself can answer: a flag or a form that Nurt has no counterpart of.
 const FALLBACK_PROBLEMS: &[&str] = &[
     "flag_without_equivalent",
+    "too_many_operands",
     "no_translation",
     "unsupported_find_predicate",
     "several_patterns",
     "unsupported_sed_script",
     "unsupported_awk_program",
 ];
+
+/// Interpreter of a table entry for a program that Nurt has no command for.
+const PROGRAM_INTERPRETER: &str = "program";
 
 /// Deepest nesting of command prefixes and command substitutions; a deeper
 /// one is an error, so that crafted text cannot exhaust the stack.
@@ -907,6 +911,9 @@ impl<'a> Session<'a> {
             .collect();
         let attempt = match self.table.command(&names) {
             _ if name == "git" => Some(engine::git(self, simple, words, input)),
+            Some(entry) if entry.interpreter.as_deref() == Some(PROGRAM_INTERPRETER) => {
+                Some(self.table_program(entry, simple, words, input, options))
+            }
             Some(entry) => Some(engine::command(
                 self,
                 entry,
@@ -967,6 +974,30 @@ impl<'a> Session<'a> {
         let variants = self.run_program_as(simple, words, None, options, true, FALLBACK_RULE)?;
         self.assume(FALLBACK_RULE, "external_untranslated");
         Ok(variants)
+    }
+
+    /// A program that the table knows and Nurt has no command for: it runs
+    /// as written, without a shell and without a working directory of its
+    /// own (it runs where the call runs). After a pipe it has no
+    /// translation, because the records of the previous stage are not its
+    /// input.
+    fn table_program(
+        &self,
+        entry: &CommandEntry,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+    ) -> Result<Variants, Error> {
+        if input.is_some() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "unsupported_stage",
+                simple.span,
+                &[("command", &entry.words.join(" "))],
+            ));
+        }
+        self.run_program_as(simple, words, None, options, true, &entry.rule)
     }
 
     fn env_prefix(
