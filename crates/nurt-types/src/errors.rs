@@ -32,6 +32,26 @@ pub(crate) fn type_error(context: &str, expected: &[&str], found: &Value) -> Err
     .with_actual(json!(found.type_name()))
 }
 
+/// `E_TYPE` as [`type_error`], with `hint` appended to the message to show
+/// how to write the operand that has the accepted type.
+pub(crate) fn type_error_with_hint(
+    context: &str,
+    expected: &[&str],
+    found: &Value,
+    hint: &str,
+) -> Error {
+    Error::new(
+        ErrorCode::Type,
+        format!(
+            "{context} expects {}, found {}; {hint}",
+            type_list(expected),
+            found.type_name()
+        ),
+    )
+    .with_expected(json!(expected))
+    .with_actual(json!(found.type_name()))
+}
+
 fn type_list(types: &[&str]) -> String {
     match types {
         [] => "a value".to_owned(),

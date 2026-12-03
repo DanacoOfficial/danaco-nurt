@@ -118,7 +118,7 @@ pub fn add(left: &Value, right: &Value) -> Result<Value> {
     }
     let op = Op::Add;
     match (left, right) {
-        (Value::Int(a), Value::Int(b)) => checked(a.checked_add(*b).map(Value::Int), op, "int"),
+        (Value::Int(a), Value::Int(b)) => checked_int(a.checked_add(*b), op),
         (Value::Text(a), Value::Text(b)) => Ok(Value::Text(format!("{a}{b}"))),
         (Value::Size(a), Value::Size(b)) => checked(a.checked_add(*b).map(Value::Size), op, "size"),
         (Value::Duration(a), Value::Duration(b)) => {
@@ -144,7 +144,7 @@ pub fn sub(left: &Value, right: &Value) -> Result<Value> {
     }
     let op = Op::Sub;
     match (left, right) {
-        (Value::Int(a), Value::Int(b)) => checked(a.checked_sub(*b).map(Value::Int), op, "int"),
+        (Value::Int(a), Value::Int(b)) => checked_int(a.checked_sub(*b), op),
         (Value::Size(a), Value::Size(b)) => checked(a.checked_sub(*b).map(Value::Size), op, "size"),
         (Value::Duration(a), Value::Duration(b)) => {
             checked(a.checked_sub(*b).map(Value::Duration), op, "duration")
@@ -172,7 +172,7 @@ pub fn mul(left: &Value, right: &Value) -> Result<Value> {
     }
     let op = Op::Mul;
     match (left, right) {
-        (Value::Int(a), Value::Int(b)) => checked(a.checked_mul(*b).map(Value::Int), op, "int"),
+        (Value::Int(a), Value::Int(b)) => checked_int(a.checked_mul(*b), op),
         (Value::Size(size), Value::Int(factor)) | (Value::Int(factor), Value::Size(size)) => {
             let product = u64::try_from(*factor)
                 .ok()
@@ -294,6 +294,23 @@ fn negate_text(text: &str) -> String {
 
 fn checked(result: Option<Value>, op: Op, type_name: &str) -> Result<Value> {
     result.ok_or_else(|| overflow(op.symbol(), type_name))
+}
+
+/// Largest `int` of the language, 2^53 - 1: the range of an integer literal
+/// and the range that canonical JSON represents exactly.
+pub(crate) const MAX_INT: i64 = 9_007_199_254_740_991;
+
+/// An integer result of arithmetic: `E_INVALID_VALUE` with the problem
+/// `overflow` when it lies outside `-MAX_INT..=MAX_INT`, the range that a
+/// literal can write.
+fn checked_int(result: Option<i64>, op: Op) -> Result<Value> {
+    checked(
+        result
+            .filter(|int| (-MAX_INT..=MAX_INT).contains(int))
+            .map(Value::Int),
+        op,
+        "int",
+    )
 }
 
 fn divide_ints(dividend: i64, divisor: i64) -> Result<Value> {
