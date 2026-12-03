@@ -17,33 +17,47 @@
 //! without the banner, so that a script can be piped into the session.
 //!
 //! Besides programs the session understands `help`, `jobs`, `bg <program>`,
-//! `fg [id]`, `kill [id]` and `exit`.
+//! `fg [id]`, `kill [id]` and `exit`, and the words of the shell of
+//! [`crate::shell::command`]: `alias`, `unalias`, `prompt`, `edit_mode`,
+//! `bind`, `source`, `shell_history` and `fc`. An interactive session reads
+//! its startup files before the first prompt, expands the history references
+//! `!!`, `!$`, `!n`, `!prefix` and `^old^new`, and expands the aliases of the
+//! first word of every stage.
 //!
 //! Ctrl-C while a program runs cancels that program and returns to the
 //! prompt; the session continues. At the prompt Ctrl-C discards the line.
 
 use std::io::{self, BufRead, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
+use std::process::Command as Process;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use crossterm::cursor::SetCursorStyle;
 use nurt_contracts::envelope::{OutputFormat, Request, RequestOptions};
 use nurt_core::{DeliveredEvent, Engine, EventListener, ExecHandle};
+use nurt_correct::shellrc::{self, Dialect};
 use reedline::{
     Color, ColumnarMenu, CompletionResult, CursorConfig, DefaultPrompt, DefaultPromptSegment,
-    Emacs, FileBackedHistory, Highlighter, KeyCode, KeyModifiers, MenuBuilder, Prompt,
-    PromptEditMode, PromptHistorySearch, Reedline, ReedlineEvent, ReedlineMenu, Signal, Span,
-    StyledText, Suggestion, default_emacs_keybindings,
+    Emacs, FileBackedHistory, Highlighter, MenuBuilder, Prompt, PromptEditMode,
+    PromptHistorySearch, Reedline, ReedlineMenu, Signal, Span, StyledText, Suggestion,
+    ValidationResult, Validator, Vi,
 };
 
 use crate::EngineSource;
 use crate::app::{CliError, Context, Io, Terminal};
 use crate::banner;
-use crate::complete::{TokenKind, Vocabulary};
+use crate::complete::{TokenKind, Vocabulary, stage_context};
 use crate::exit;
 use crate::output::{self, Style as Palette};
+use crate::shell::command::{self, Command, CompleteCommand, FcArgs};
+use crate::shell::completion::{self, Candidate, ProcessHelp, Surroundings};
+use crate::shell::keys::{self, EditMode};
+use crate::shell::{
+    EditorSettings, PromptSource, Reply, ShellState, fish, history::History, persist, prompt, scan,
+    startup, trust,
+};
 use crate::text;
 use crate::theme::Theme;
 
@@ -54,7 +68,7 @@ const HISTORY_FILE: &str = "history.txt";
 /// Interval at which a running program is checked for an interrupt.
 const INTERRUPT_POLL: Duration = Duration::from_millis(50);
 /// Name of the completion menu of the line editor.
-const MENU_NAME: &str = "completion_menu";
+pub(crate) const MENU_NAME: &str = "completion_menu";
 /// Prompt of the session.
 const PROMPT: &str = "nurt";
 /// Notice written when the session goes on without the line editor.
@@ -87,6 +101,14 @@ pub trait LineSource {
     /// read. A line editor shows it in its prompt; a source without a prompt
     /// does nothing.
     fn show_base(&mut self, _base: Option<&str>) {}
+
+    /// Tells the source the texts of the prompt of the session before a line
+    /// is read; a source without a prompt does nothing.
+    fn show_prompt(&mut self, _prompt: &PromptView) {}
+
+    /// Tells the source the settings of the line editor when they change; a
+    /// source without a line editor does nothing.
+    fn configure(&mut self, _settings: &EditorSettings) {}
 }
 
 /// Lines read from a stream without editing.
@@ -154,15 +176,81 @@ impl Interrupt {
     }
 }
 
-struct Suggestions(Vocabulary);
+/// The completion of the line editor: the catalog for the commands of the
+/// language, the rules of the session for other programs and the files for
+/// the text of a program.
+struct Suggestions {
+    vocabulary: Vocabulary,
+    shared: completion::Shared,
+}
+
+impl Suggestions {
+    fn new(vocabulary: Vocabulary) -> Self {
+        Self {
+            vocabulary,
+            shared: completion::Shared::new(),
+        }
+    }
+
+    /// The candidates and the byte offset at which the word they replace
+    /// starts.
+    fn candidates(&self, line: &str, pos: usize) -> (usize, Vec<Candidate>) {
+        let mut pos = pos.min(line.len());
+        while !line.is_char_boundary(pos) {
+            pos -= 1;
+        }
+        let around = Surroundings::from_process(self.shared.base());
+        if let Some(text_start) = scan::open_text_start(&line[..pos]) {
+            let found = completion::files(&line[text_start..pos], false, &around)
+                .into_iter()
+                .filter(|candidate| !candidate.value.contains(['"', '\\']))
+                .collect();
+            return (text_start, found);
+        }
+        let (start, names) = self.vocabulary.complete(line, pos);
+        if !names.is_empty() {
+            let found = names
+                .into_iter()
+                .map(|value| Candidate {
+                    value,
+                    description: None,
+                })
+                .collect();
+            return (start, found);
+        }
+        let context = stage_context(line, pos);
+        match context.words.first() {
+            Some(first) if !self.vocabulary.owns(first) => {
+                let help = ProcessHelp {
+                    search: around.path.clone(),
+                };
+                let mut specs = self
+                    .shared
+                    .specs
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                let found = completion::candidates(
+                    &mut specs,
+                    &context.words,
+                    &context.prefix,
+                    &around,
+                    Some(&help),
+                );
+                (context.start, found)
+            }
+            _ => (start, Vec::new()),
+        }
+    }
+}
 
 impl reedline::Completer for Suggestions {
     fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
-        let (start, found) = self.0.complete(line, pos);
+        let (start, found) = self.candidates(line, pos);
         let suggestions: Vec<Suggestion> = found
             .into_iter()
-            .map(|value| Suggestion {
-                value,
+            .map(|candidate| Suggestion {
+                value: candidate.value,
+                description: candidate.description,
                 span: Span::new(start, pos),
                 append_whitespace: false,
                 ..Suggestion::default()
@@ -190,10 +278,69 @@ impl Highlighter for Coloured {
     }
 }
 
+/// The texts of the prompt that the session gives to the line editor. A text
+/// that is `None` is the default one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PromptView {
+    /// The left prompt, with its indicator.
+    pub left: Option<String>,
+    /// The right prompt.
+    pub right: Option<String>,
+}
+
+/// Decides whether the line editor takes the Enter key as the end of the
+/// statement or as a line break inside it.
+struct Completeness;
+
+impl Validator for Completeness {
+    fn validate(&self, line: &str) -> ValidationResult {
+        if scan::balance(line).is_incomplete() {
+            ValidationResult::Incomplete
+        } else {
+            ValidationResult::Complete
+        }
+    }
+}
+
+/// The edit mode of the line editor for `settings`.
+fn line_edit_mode(settings: &EditorSettings) -> Box<dyn reedline::EditMode> {
+    match settings.mode {
+        EditMode::Emacs => Box::new(Emacs::new(keys::emacs_keybindings(&settings.bindings))),
+        EditMode::Vi => {
+            let (insert, normal, visual) = keys::vi_keybindings(&settings.bindings);
+            Box::new(Vi::new(insert, normal, visual))
+        }
+    }
+}
+
+/// A blinking underscore while a line is typed in the emacs mode and in the
+/// insert state of the vi mode, a block in the normal state; the line editor
+/// restores the shape of the terminal when the line is read.
+fn cursor_config() -> CursorConfig {
+    CursorConfig {
+        emacs: Some(SetCursorStyle::BlinkingUnderScore),
+        vi_insert: Some(SetCursorStyle::BlinkingUnderScore),
+        vi_normal: Some(SetCursorStyle::SteadyBlock),
+        ..CursorConfig::default()
+    }
+}
+
+/// The program that edits a line on request: `VISUAL`, `EDITOR`, else `vi` on
+/// Linux and macOS and `notepad` on Windows.
+fn buffer_editor() -> Process {
+    let name = std::env::var("VISUAL")
+        .ok()
+        .filter(|name| !name.is_empty())
+        .or_else(|| std::env::var("EDITOR").ok().filter(|name| !name.is_empty()))
+        .unwrap_or_else(|| if cfg!(windows) { "notepad" } else { "vi" }.to_owned());
+    Process::new(name)
+}
+
 /// Lines read with the line editor.
 pub struct EditorLines {
     editor: Reedline,
-    prompt: BrandPrompt,
+    vocabulary: Vocabulary,
+    prompt: ShellPrompt,
     failure: Option<String>,
     /// Base directory that the prompt shows.
     shown_base: Option<String>,
@@ -225,6 +372,24 @@ impl EditorLines {
     pub fn with_colour(self, enabled: bool) -> Self {
         Self {
             editor: self.editor.with_ansi_colors(enabled),
+            vocabulary: self.vocabulary,
+            prompt: self.prompt,
+            failure: self.failure,
+            shown_base: self.shown_base,
+        }
+    }
+
+    /// Completes the arguments of other programs from the rules in `shared`,
+    /// which the session changes with the word `complete`.
+    #[must_use]
+    pub fn with_completion(self, shared: completion::Shared) -> Self {
+        let completer = Suggestions {
+            vocabulary: self.vocabulary.clone(),
+            shared,
+        };
+        Self {
+            editor: self.editor.with_completer(Box::new(completer)),
+            vocabulary: self.vocabulary,
             prompt: self.prompt,
             failure: self.failure,
             shown_base: self.shown_base,
@@ -232,39 +397,30 @@ impl EditorLines {
     }
 
     fn build(vocabulary: &Vocabulary, history: Option<Box<FileBackedHistory>>) -> Self {
-        let mut keybindings = default_emacs_keybindings();
-        keybindings.add_binding(
-            KeyModifiers::NONE,
-            KeyCode::Tab,
-            ReedlineEvent::UntilFound(vec![
-                ReedlineEvent::Menu(MENU_NAME.to_owned()),
-                ReedlineEvent::MenuNext,
-            ]),
-        );
         let theme = Theme::detect();
+        let edit_file = std::env::temp_dir().join(format!("nurt-edit-{}.nurt", std::process::id()));
         let mut editor = Reedline::create()
-            .with_completer(Box::new(Suggestions(vocabulary.clone())))
+            .with_completer(Box::new(Suggestions::new(vocabulary.clone())))
             .with_highlighter(Box::new(Coloured(vocabulary.clone(), theme)))
             .with_menu(ReedlineMenu::EngineCompleter(Box::new(
                 ColumnarMenu::default().with_name(MENU_NAME),
             )))
-            .with_edit_mode(Box::new(Emacs::new(keybindings)))
-            .with_cursor_config(CursorConfig {
-                // A blinking underscore while a line is typed; the line editor
-                // restores the shape of the terminal when the line is read.
-                emacs: Some(SetCursorStyle::BlinkingUnderScore),
-                ..CursorConfig::default()
-            });
+            .with_validator(Box::new(Completeness))
+            .with_buffer_editor(buffer_editor(), edit_file)
+            .with_edit_mode(line_edit_mode(&EditorSettings::default()))
+            .with_cursor_config(cursor_config());
         if let Some(history) = history {
             editor = editor.with_history(history);
         }
         Self {
             editor,
-            prompt: BrandPrompt {
+            vocabulary: vocabulary.clone(),
+            prompt: ShellPrompt {
                 inner: DefaultPrompt::new(
                     DefaultPromptSegment::Basic(prompt_text(None)),
                     DefaultPromptSegment::Empty,
                 ),
+                view: PromptView::default(),
                 theme,
             },
             failure: None,
@@ -300,6 +456,17 @@ impl LineSource for EditorLines {
             DefaultPromptSegment::Empty,
         );
     }
+
+    fn show_prompt(&mut self, view: &PromptView) {
+        self.prompt.view = view.clone();
+    }
+
+    fn configure(&mut self, settings: &EditorSettings) {
+        let editor = std::mem::replace(&mut self.editor, Reedline::create());
+        self.editor = editor
+            .with_edit_mode(line_edit_mode(settings))
+            .with_cursor_config(cursor_config());
+    }
 }
 
 /// Text of the prompt before its indicator: the name of the program and,
@@ -310,7 +477,6 @@ fn prompt_text(base: Option<&str>) -> String {
         None => PROMPT.to_owned(),
     }
 }
-
 struct Discard;
 
 impl EventListener for Discard {
@@ -339,6 +505,9 @@ pub struct Session<'a> {
     interrupt: Interrupt,
     id: String,
     base: Option<PathBuf>,
+    shell: ShellState,
+    interactive: bool,
+    colour: bool,
 }
 
 enum Flow {
@@ -391,6 +560,273 @@ fn split_word(line: &str) -> (&str, &str) {
     }
 }
 
+/// Does what a word `complete` asks on the rules `specs` and returns the text
+/// to write, or the reason it failed.
+fn run_complete(
+    specs: &mut completion::Specs,
+    command: CompleteCommand,
+    around: &Surroundings,
+    base: Option<&Path>,
+) -> Result<String, String> {
+    match command {
+        CompleteCommand::Summary => Ok(specs.summary()),
+        CompleteCommand::Show(program) => Ok(specs.listing_for(&program)),
+        CompleteCommand::Declare(declaration) => {
+            let rules = declaration.rules();
+            let lines: Vec<String> = rules.iter().map(completion::declaration).collect();
+            specs.add_all(rules);
+            if declaration.save {
+                save_declarations(&lines)
+            } else {
+                Ok(String::new())
+            }
+        }
+        CompleteCommand::Import(path) => import_completions(specs, &path, base),
+        CompleteCommand::Learn(program) => {
+            let help = ProcessHelp {
+                search: around.path.clone(),
+            };
+            let added = specs.learn(&program, &help);
+            Ok(format!(
+                "{added} flags of `{program}` were read from its --help"
+            ))
+        }
+        CompleteCommand::LearnSwitch(allowed) => {
+            specs.set_learning(allowed);
+            Ok(String::new())
+        }
+        CompleteCommand::Remove(program) => {
+            let removed = specs.remove_program(&program);
+            Ok(format!("{removed} rules of `{program}` were removed"))
+        }
+        CompleteCommand::List {
+            words,
+            sources,
+            prefix,
+        } => Ok(list_words(words, sources, &prefix, around)),
+    }
+}
+
+/// The words that the sources, and the fixed `words` when given, offer for
+/// `prefix`, one per line, each followed by its description after a tab.
+fn list_words(
+    words: Option<String>,
+    mut sources: Vec<completion::Source>,
+    prefix: &str,
+    around: &Surroundings,
+) -> String {
+    if let Some(words) = words {
+        sources.push(completion::Source::Words(
+            words.split_whitespace().map(str::to_owned).collect(),
+        ));
+    }
+    completion::list(&sources, prefix, around)
+        .iter()
+        .map(|candidate| match &candidate.description {
+            Some(description) => format!("{}\t{description}", candidate.value),
+            None => candidate.value.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Appends the declarations `lines` to the startup file of the account and
+/// returns the message that names the file.
+fn save_declarations(lines: &[String]) -> Result<String, String> {
+    let environment = |name: &str| std::env::var(name).ok();
+    let path = startup::append_user_init(&environment, &lines.join("\n"))?;
+    Ok(format!("saved in {}", path.display()))
+}
+
+/// Reads a completion file of fish, or every `.fish` file of a directory,
+/// into `specs` and returns the message that counts what was read.
+fn import_completions(
+    specs: &mut completion::Specs,
+    path: &str,
+    base: Option<&Path>,
+) -> Result<String, String> {
+    let expanded = expand_home(path);
+    let resolved = match base {
+        Some(base) if expanded.is_relative() => base.join(&expanded),
+        _ => expanded,
+    };
+    let files: Vec<PathBuf> = if resolved.is_dir() {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(&resolved)
+            .map_err(|error| format!("cannot read {}: {error}", resolved.display()))?
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|file| {
+                file.extension()
+                    .is_some_and(|extension| extension == "fish")
+            })
+            .collect();
+        found.sort();
+        found
+    } else {
+        vec![resolved.clone()]
+    };
+    let (mut added, mut skipped) = (0, 0);
+    for file in &files {
+        let text = std::fs::read_to_string(file)
+            .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+        let imported = fish::parse(&text);
+        skipped += imported.skipped;
+        added += specs.add_all(imported.rules);
+    }
+    Ok(format!(
+        "{added} rules were imported from {} files; {skipped} statements were not imported",
+        files.len()
+    ))
+}
+
+/// The statement that configures the shell, written in the notation of bash
+/// or PowerShell, translated into a word of the shell of `nurt`. `None` for
+/// any other line, for a line that is already a word of `nurt` and for
+/// `history`, which is a command of the language.
+pub(crate) fn habit(line: &str) -> Option<shellrc::SessionStatement> {
+    let found = shellrc::translate_bash(line).or_else(|| shellrc::translate_powershell(line))?;
+    (found.rule != "S07" && found.text != line.trim()).then_some(found)
+}
+
+/// The dialect in which the file `path` is translated, or `None` for a file
+/// of the language.
+fn source_dialect(path: &Path) -> Option<Dialect> {
+    let extension = path
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_ascii_lowercase());
+    match extension.as_deref() {
+        Some("nurt") => None,
+        Some("ps1") => Some(Dialect::PowerShell),
+        _ => Some(Dialect::Bash),
+    }
+}
+
+/// The path with a leading `~` replaced by the home directory of the
+/// account.
+fn expand_home(path: &str) -> PathBuf {
+    let home = std::env::var("HOME")
+        .ok()
+        .or_else(|| std::env::var("USERPROFILE").ok())
+        .filter(|home| !home.is_empty());
+    match (path.strip_prefix('~'), home) {
+        (Some(""), Some(home)) => PathBuf::from(home),
+        (Some(tail), Some(home)) if tail.starts_with(['/', '\\']) => {
+            PathBuf::from(home).join(tail.trim_start_matches(['/', '\\']))
+        }
+        _ => PathBuf::from(path),
+    }
+}
+
+/// The argument for the parameter `name` of the function `prompt`, written
+/// `name: value`; `None` for a parameter that the prompt does not know.
+fn prompt_argument(name: &str, facts: &prompt::PromptFacts) -> Option<String> {
+    Some(match name {
+        "code" => format!("code: {}", facts.code),
+        "jobs" => format!("jobs: {}", facts.jobs),
+        "dir" => format!("dir: {}", scan::quote(&facts.dir)),
+        "git" => format!(
+            "git: {}",
+            scan::quote(facts.branch.as_deref().unwrap_or_default())
+        ),
+        "time" => format!(
+            "time: {}",
+            scan::quote(&prompt::render("{time}", facts, false))
+        ),
+        "user" => format!("user: {}", scan::quote(&facts.user)),
+        "host" => format!("host: {}", scan::quote(&facts.host)),
+        _ => return None,
+    })
+}
+
+/// Resolves a line designator of `fc`: a number, a negative offset from the
+/// last line or the prefix of a line. Returns the index in `entries`.
+fn fc_designator(entries: &[String], text: &str) -> Result<usize, String> {
+    if let Ok(number) = text.parse::<isize>() {
+        let index = if number < 0 {
+            entries.len().checked_sub(number.unsigned_abs())
+        } else {
+            usize::try_from(number).ok().and_then(|n| n.checked_sub(1))
+        };
+        return index
+            .filter(|index| *index < entries.len())
+            .ok_or_else(|| format!("there is no line `{text}` in the history"));
+    }
+    entries
+        .iter()
+        .rposition(|entry| entry.starts_with(text))
+        .ok_or_else(|| format!("there is no line that starts with `{text}`"))
+}
+
+/// The first and the last index of the lines that `fc` works on. Without
+/// designators a listing shows the last 16 lines and the other forms the last
+/// line.
+fn fc_range(entries: &[String], args: &FcArgs) -> Result<(usize, usize), String> {
+    if entries.is_empty() {
+        return Err("the history is empty".to_owned());
+    }
+    let last = entries.len() - 1;
+    let from = match &args.first {
+        Some(text) => fc_designator(entries, text)?,
+        None if args.list => last.saturating_sub(15),
+        None => last,
+    };
+    let to = match &args.last {
+        Some(text) => fc_designator(entries, text)?,
+        None if args.list => last,
+        None => from,
+    };
+    Ok((from, to))
+}
+
+/// The listing of `fc -l`.
+fn fc_listing(entries: &[String], from: usize, to: usize, args: &FcArgs) -> String {
+    let mut numbered: Vec<(usize, &String)> = (from.min(to)..=from.max(to))
+        .map(|index| (index + 1, &entries[index]))
+        .collect();
+    if args.reverse || from > to {
+        numbered.reverse();
+    }
+    numbered
+        .iter()
+        .map(|(number, entry)| {
+            if args.no_numbers {
+                format!("\t{entry}")
+            } else {
+                format!("{number:>5}\t{entry}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Runs the editor of `fc` on `file` and waits for it. The editor is the one
+/// named by `-e`, else the first of `FCEDIT`, `VISUAL` and `EDITOR`, else `vi`
+/// (`notepad` on Windows).
+fn run_editor(editor: Option<&str>, file: &Path) -> Result<(), String> {
+    let name = editor
+        .map(str::to_owned)
+        .or_else(|| {
+            ["FCEDIT", "VISUAL", "EDITOR"]
+                .iter()
+                .find_map(|variable| std::env::var(variable).ok().filter(|name| !name.is_empty()))
+        })
+        .unwrap_or_else(|| if cfg!(windows) { "notepad" } else { "vi" }.to_owned());
+    let mut words = name.split_whitespace();
+    let program = words
+        .next()
+        .ok_or_else(|| "the editor has no name".to_owned())?;
+    let status = Process::new(program)
+        .args(words)
+        .arg(file)
+        .status()
+        .map_err(|error| format!("cannot start `{program}`: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("`{program}` ended with {status}"))
+    }
+}
+
 impl<'a> Session<'a> {
     /// Creates a session on `engine`; `style` colours the output.
     #[must_use]
@@ -412,7 +848,75 @@ impl<'a> Session<'a> {
             interrupt: Interrupt::new(),
             id,
             base: None,
+            shell: ShellState::new(),
+            interactive: false,
+            colour: false,
         }
+    }
+
+    /// Makes the session interactive: lines are checked for history
+    /// references, remembered in the history of the session, and the prompt is
+    /// computed before each line.
+    #[must_use]
+    pub fn with_interactive(mut self, interactive: bool) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    /// Lets the prompt of the session write colours.
+    #[must_use]
+    pub fn with_colour(mut self, colour: bool) -> Self {
+        self.colour = colour;
+        self
+    }
+
+    /// The shell state of the session: aliases, functions, history, prompt
+    /// and key bindings.
+    pub fn shell_mut(&mut self) -> &mut ShellState {
+        &mut self.shell
+    }
+
+    /// The shell state of the session.
+    #[must_use]
+    pub fn shell(&self) -> &ShellState {
+        &self.shell
+    }
+
+    /// Takes the state of a saved session: its base directory, when it still
+    /// exists, its variables, its aliases and its functions.
+    pub fn restore(&mut self, saved: &persist::Saved) {
+        let base = saved
+            .base
+            .as_deref()
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute() && path.is_dir());
+        if base.is_some() {
+            self.base = base;
+        }
+        self.shell.restore(saved);
+    }
+
+    /// The state of the session that outlives one call.
+    #[must_use]
+    pub fn snapshot(&self) -> persist::Saved {
+        self.shell
+            .snapshot(self.base.as_ref().map(|base| base.display().to_string()))
+    }
+
+    /// Runs one line, as `nurt -c` does, and returns its exit code.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of writing to the output.
+    pub fn run_once(
+        &mut self,
+        line: &str,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<u8> {
+        self.handle(line.trim(), out, err)?;
+        self.cancel_all();
+        Ok(self.last)
     }
 
     /// Starts the session with `base` as its base directory; a path that is
@@ -496,7 +1000,12 @@ impl<'a> Session<'a> {
     ) -> io::Result<()> {
         loop {
             let shown = self.base.as_ref().map(|base| base.display().to_string());
+            self.shell.completion.set_base(self.base.clone());
             lines.show_base(shown.as_deref());
+            if self.interactive {
+                let view = self.prompt_view(err);
+                lines.show_prompt(&view);
+            }
             let line = match lines.read_line() {
                 Input::Line(line) => line,
                 Input::Interrupted => continue,
@@ -511,14 +1020,65 @@ impl<'a> Session<'a> {
             if line.is_empty() {
                 continue;
             }
-            if matches!(self.handle(line, out, err)?, Flow::Exit) {
+            let flow = self.handle(line, out, err)?;
+            if self.shell.take_editor_change() {
+                lines.configure(&self.shell.editor_settings());
+            }
+            if matches!(flow, Flow::Exit) {
                 break;
             }
         }
         Ok(())
     }
 
+    /// Runs a line typed in the session: its history references are
+    /// expanded, then it is run, then it is remembered.
     fn handle(&mut self, line: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<Flow> {
+        let line = match self.expand_references(line, out, err)? {
+            Some(line) => line,
+            None => return Ok(Flow::Continue),
+        };
+        let flow = self.dispatch(&line, true, out, err)?;
+        if self.interactive {
+            self.shell.history.push(&line);
+        }
+        Ok(flow)
+    }
+
+    /// Expands the history references of an interactive line and writes the
+    /// expanded line. `None` when a reference failed.
+    fn expand_references(
+        &mut self,
+        line: &str,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Option<String>> {
+        if !self.interactive {
+            return Ok(Some(line.to_owned()));
+        }
+        match self.shell.history.expand(line) {
+            Ok(None) => Ok(Some(line.to_owned())),
+            Ok(Some(expanded)) => {
+                writeln!(out, "{expanded}")?;
+                Ok(Some(expanded))
+            }
+            Err(problem) => {
+                writeln!(err, "nurt: {problem}")?;
+                self.last = exit::FAILURE;
+                Ok(None)
+            }
+        }
+    }
+
+    /// Runs a line: a word of the session, a word of the shell or a program.
+    /// `aliases` tells whether the aliases of its first words are expanded.
+    fn dispatch(
+        &mut self,
+        line: &str,
+        aliases: bool,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Flow> {
         let (word, rest) = split_word(line);
         match word {
             "exit" | "quit" => return Ok(Flow::Exit),
@@ -530,10 +1090,100 @@ impl<'a> Session<'a> {
             "cd" if !rest.contains("&&") && !rest.contains(';') => {
                 self.change_base(rest, out, err)?;
             }
-            _ => {
-                let handle = self.start(line);
-                self.finish(&handle, out)?;
+            _ => return self.run_line(line, aliases, out, err),
+        }
+        Ok(Flow::Continue)
+    }
+
+    fn run_line(
+        &mut self,
+        line: &str,
+        aliases: bool,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Flow> {
+        if let Some(found) = habit(line) {
+            if self.interactive {
+                writeln!(out, "{}", found.text)?;
             }
+            for translated in found.text.lines() {
+                self.last = exit::SUCCESS;
+                if matches!(self.dispatch(translated, false, out, err)?, Flow::Exit) {
+                    return Ok(Flow::Exit);
+                }
+            }
+            return Ok(Flow::Continue);
+        }
+        if let Some(parsed) = command::parse(line) {
+            return match parsed {
+                Ok(command) => self.apply_word(command, out, err),
+                Err(problem) => {
+                    writeln!(err, "nurt: {problem}")?;
+                    self.last = exit::FAILURE;
+                    Ok(Flow::Continue)
+                }
+            };
+        }
+        if aliases {
+            let expanded = self.shell.aliases.expand(line);
+            if expanded != line {
+                return self.dispatch(&expanded, false, out, err);
+            }
+        }
+        if self.defines_function(line) {
+            return self.define_function(line, err);
+        }
+        let program = self.shell.functions.program(line);
+        let handle = self.start(&program);
+        self.finish(&handle, out)?;
+        Ok(Flow::Continue)
+    }
+
+    fn defines_function(&self, line: &str) -> bool {
+        line.trim_start()
+            .strip_prefix("define")
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+            && !scan::balance(line).is_incomplete()
+            && scan::raw_words(line).len() > 1
+            && !line.contains("|>")
+    }
+
+    /// Keeps the function that `line` defines for the rest of the session.
+    fn define_function(&mut self, line: &str, err: &mut dyn Write) -> io::Result<Flow> {
+        let checked = self
+            .engine
+            .parse(line, None)
+            .map_err(|error| error.to_string())
+            .and_then(|_| self.shell.functions.define(line));
+        match checked {
+            Ok(_) => self.last = exit::SUCCESS,
+            Err(problem) => {
+                writeln!(err, "nurt: {problem}")?;
+                self.last = exit::FAILURE;
+            }
+        }
+        Ok(Flow::Continue)
+    }
+
+    fn apply_word(
+        &mut self,
+        command: Command,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Flow> {
+        match self.shell.execute(command) {
+            Reply::Done => self.last = exit::SUCCESS,
+            Reply::Text(text) => {
+                writeln!(out, "{text}")?;
+                self.last = exit::SUCCESS;
+            }
+            Reply::Failed(problem) => {
+                writeln!(err, "nurt: {problem}")?;
+                self.last = exit::FAILURE;
+            }
+            Reply::Source(path) => return self.source(&path, out, err),
+            Reply::Fc(args) => return self.fc(&args, out, err),
+            Reply::Complete(command) => return self.complete_word(command, out, err),
         }
         Ok(Flow::Continue)
     }
@@ -583,6 +1233,278 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// The texts of the prompt for the next line.
+    fn prompt_view(&mut self, err: &mut dyn Write) -> PromptView {
+        let facts = self.prompt_facts();
+        let left = match self.shell.prompt_source() {
+            PromptSource::Default => None,
+            PromptSource::Format(format) => Some(prompt::render(&format, &facts, self.colour)),
+            PromptSource::Function => self.function_prompt(&facts, err),
+        };
+        let right = self
+            .shell
+            .right_format()
+            .map(|format| prompt::render(format, &facts, self.colour));
+        PromptView { left, right }
+    }
+
+    fn prompt_facts(&self) -> prompt::PromptFacts {
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(0));
+        prompt::collect(
+            self.base.as_deref(),
+            self.last,
+            self.jobs.len(),
+            seconds,
+            &|name| std::env::var(name).ok(),
+        )
+    }
+
+    /// The left prompt that the function `prompt` of the session returns. The
+    /// function gets the facts that it declares as parameters: `code`, `dir`,
+    /// `git`, `jobs`, `time`, `user` and `host`. When it fails, the default
+    /// prompt is used from then on.
+    fn function_prompt(
+        &mut self,
+        facts: &prompt::PromptFacts,
+        err: &mut dyn Write,
+    ) -> Option<String> {
+        let arguments: Vec<String> = self
+            .shell
+            .functions
+            .parameters("prompt")
+            .iter()
+            .filter_map(|name| prompt_argument(name, facts))
+            .collect();
+        let call = format!("prompt({})", arguments.join(", "));
+        let options = RequestOptions {
+            base: self.base.as_ref().map(|base| base.display().to_string()),
+            format: Some(OutputFormat::Compact),
+            ..RequestOptions::default()
+        };
+        let request = Request::program(self.shell.functions.program(&call)).with_options(options);
+        let response = self.engine.run(&request);
+        if exit::for_report(&response.report) != exit::SUCCESS {
+            let _ = writeln!(
+                err,
+                "nurt: the function `prompt` failed; the default prompt is used"
+            );
+            let _ = self
+                .shell
+                .execute(Command::Prompt(command::PromptCommand::Reset));
+            return None;
+        }
+        let text = output::render(&response, OutputFormat::Compact, Palette::plain());
+        Some(text.trim_end_matches(['\n', '\r']).to_owned())
+    }
+
+    /// Reads the startup files `files` into the session: each one that the
+    /// account may trust is run statement by statement. A file that is not
+    /// trusted is named on the error output and skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of writing to the output.
+    pub fn run_startup(
+        &mut self,
+        files: &[PathBuf],
+        owner: Option<u32>,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<()> {
+        for file in files {
+            if let Err(problem) = trust::check(file, owner) {
+                writeln!(err, "nurt: {}: not read: {problem}", file.display())?;
+                continue;
+            }
+            self.source(&file.display().to_string(), out, err)?;
+        }
+        self.last = exit::SUCCESS;
+        Ok(())
+    }
+
+    /// `source`: runs the statements of a file in this session. A file of
+    /// the language (`.nurt`) is run as it is; a PowerShell profile (`.ps1`)
+    /// and any other file, such as `~/.bashrc`, is translated statement by
+    /// statement by [`nurt_correct::shellrc`], and the statements that have
+    /// no translation are counted and named once.
+    fn source(&mut self, path: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<Flow> {
+        let expanded = expand_home(path);
+        let resolved = match &self.base {
+            Some(base) if expanded.is_relative() => base.join(&expanded),
+            _ => expanded,
+        };
+        let read = std::fs::read(&resolved)
+            .map_err(|error| error.to_string())
+            .and_then(|bytes| text::decode_file(&bytes));
+        match read {
+            Ok(content) => match source_dialect(&resolved) {
+                None => self.run_statements(&content, &resolved.display().to_string(), out, err),
+                Some(dialect) => self.run_translated(
+                    &content,
+                    dialect,
+                    &resolved.display().to_string(),
+                    out,
+                    err,
+                ),
+            },
+            Err(problem) => {
+                writeln!(
+                    err,
+                    "nurt: source: cannot read `{}`: {problem}",
+                    resolved.display()
+                )?;
+                self.last = exit::FAILURE;
+                Ok(Flow::Continue)
+            }
+        }
+    }
+
+    /// Runs the statements that [`shellrc::translate_rc`] makes of `content`.
+    fn run_translated(
+        &mut self,
+        content: &str,
+        dialect: Dialect,
+        name: &str,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Flow> {
+        let translation = shellrc::translate_rc(content, dialect);
+        for statement in &translation.statements {
+            for line in statement.lines() {
+                self.last = exit::SUCCESS;
+                if matches!(self.dispatch(line, false, out, err)?, Flow::Exit) {
+                    return Ok(Flow::Exit);
+                }
+            }
+        }
+        if let Some(first) = translation.skipped.first() {
+            let example = first.text.lines().next().unwrap_or_default();
+            writeln!(
+                err,
+                "nurt: source: {name}: {} statements have no translation, the first at line {}: {example}",
+                translation.skipped.len(),
+                first.line
+            )?;
+        }
+        self.last = exit::SUCCESS;
+        Ok(Flow::Continue)
+    }
+
+    /// Runs the statements of `content`, named `name` in the messages. A
+    /// statement that fails is named with its line; the run goes on.
+    fn run_statements(
+        &mut self,
+        content: &str,
+        name: &str,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Flow> {
+        for chunk in startup::chunks(content) {
+            self.last = exit::SUCCESS;
+            if matches!(self.dispatch(&chunk.text, true, out, err)?, Flow::Exit) {
+                return Ok(Flow::Exit);
+            }
+            if self.last != exit::SUCCESS {
+                writeln!(
+                    err,
+                    "nurt: {name}:{}: the statement ended with exit code {}",
+                    chunk.line, self.last
+                )?;
+            }
+        }
+        Ok(Flow::Continue)
+    }
+
+    /// `fc`: lists lines of the history, runs one again with a substitution
+    /// (`-s`) or edits lines in an editor and runs the result.
+    fn fc(&mut self, args: &FcArgs, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<Flow> {
+        let entries = self.shell.history.entries().to_vec();
+        let range = fc_range(&entries, args);
+        let (from, to) = match range {
+            Ok(range) => range,
+            Err(problem) => {
+                writeln!(err, "nurt: fc: {problem}")?;
+                self.last = exit::FAILURE;
+                return Ok(Flow::Continue);
+            }
+        };
+        if args.list {
+            writeln!(out, "{}", fc_listing(&entries, from, to, args))?;
+            self.last = exit::SUCCESS;
+            return Ok(Flow::Continue);
+        }
+        if args.rerun {
+            let mut line = entries[from].clone();
+            if let Some((old, new)) = &args.substitution {
+                line = line.replacen(old.as_str(), new, 1);
+            }
+            writeln!(out, "{line}")?;
+            return self.repeat(&line, out, err);
+        }
+        let lines = entries[from.min(to)..=from.max(to)].join("\n");
+        let file = std::env::temp_dir().join(format!("nurt-fc-{}.nurt", std::process::id()));
+        let edited = std::fs::write(&file, format!("{lines}\n"))
+            .map_err(|error| error.to_string())
+            .and_then(|()| run_editor(args.editor.as_deref(), &file))
+            .and_then(|()| std::fs::read_to_string(&file).map_err(|error| error.to_string()));
+        let _ = std::fs::remove_file(&file);
+        match edited {
+            Ok(text) => {
+                writeln!(out, "{}", text.trim_end())?;
+                self.repeat(&text, out, err)
+            }
+            Err(problem) => {
+                writeln!(err, "nurt: fc: {problem}")?;
+                self.last = exit::FAILURE;
+                Ok(Flow::Continue)
+            }
+        }
+    }
+
+    /// `complete`: declares, imports, lists or removes the rules of the
+    /// completion of the arguments of other programs.
+    fn complete_word(
+        &mut self,
+        command: CompleteCommand,
+        out: &mut dyn Write,
+        err: &mut dyn Write,
+    ) -> io::Result<Flow> {
+        let around = Surroundings::from_process(self.base.clone());
+        let shared = self.shell.completion.specs.clone();
+        let outcome = {
+            let mut specs = shared.lock().unwrap_or_else(PoisonError::into_inner);
+            run_complete(&mut specs, command, &around, self.base.as_deref())
+        };
+        match outcome {
+            Ok(text) => {
+                if !text.is_empty() {
+                    writeln!(out, "{text}")?;
+                }
+                self.last = exit::SUCCESS;
+            }
+            Err(problem) => {
+                writeln!(err, "nurt: complete: {problem}")?;
+                self.last = exit::FAILURE;
+            }
+        }
+        Ok(Flow::Continue)
+    }
+
+    /// Runs the statements of `text` as lines of the session and remembers
+    /// them in the history.
+    fn repeat(&mut self, text: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<Flow> {
+        for chunk in startup::chunks(text) {
+            let flow = self.dispatch(&chunk.text, true, out, err)?;
+            self.shell.history.push(&chunk.text);
+            if matches!(flow, Flow::Exit) {
+                return Ok(flow);
+            }
+        }
+        Ok(Flow::Continue)
+    }
+
     fn finish(&mut self, handle: &ExecHandle, out: &mut dyn Write) -> io::Result<()> {
         let response = loop {
             if self.interrupt.take() {
@@ -629,7 +1551,8 @@ impl<'a> Session<'a> {
         if program.is_empty() {
             return writeln!(err, "nurt: `bg` needs a program");
         }
-        let handle = self.start(program);
+        let expanded = self.shell.aliases.expand(program);
+        let handle = self.start(&self.shell.functions.program(&expanded));
         let id = self.next_job;
         self.next_job += 1;
         self.jobs.push(Job {
@@ -687,24 +1610,35 @@ impl<'a> Session<'a> {
     }
 }
 
-/// The prompt of the session: the default prompt with the colours of the
-/// identity, the name in gold and the indicator in silver.
-struct BrandPrompt {
+/// The prompt of the session. By default it is the default prompt with the
+/// colours of the identity, the name in gold and the indicator in silver; a
+/// prompt that the session configures brings its own texts and colours.
+struct ShellPrompt {
     inner: DefaultPrompt,
+    view: PromptView,
     theme: Theme,
 }
 
-impl Prompt for BrandPrompt {
+impl Prompt for ShellPrompt {
     fn render_prompt_left(&self) -> std::borrow::Cow<'_, str> {
-        self.inner.render_prompt_left()
+        match &self.view.left {
+            Some(left) => std::borrow::Cow::Borrowed(left),
+            None => self.inner.render_prompt_left(),
+        }
     }
 
     fn render_prompt_right(&self) -> std::borrow::Cow<'_, str> {
-        self.inner.render_prompt_right()
+        match &self.view.right {
+            Some(right) => std::borrow::Cow::Borrowed(right),
+            None => self.inner.render_prompt_right(),
+        }
     }
 
     fn render_prompt_indicator(&self, edit_mode: PromptEditMode) -> std::borrow::Cow<'_, str> {
-        self.inner.render_prompt_indicator(edit_mode)
+        match &self.view.left {
+            Some(_) => std::borrow::Cow::Borrowed(""),
+            None => self.inner.render_prompt_indicator(edit_mode),
+        }
     }
 
     fn render_prompt_multiline_indicator(&self) -> std::borrow::Cow<'_, str> {
@@ -720,7 +1654,10 @@ impl Prompt for BrandPrompt {
     }
 
     fn get_prompt_color(&self) -> Color {
-        self.theme.gold()
+        match self.view.left {
+            Some(_) => Color::Default,
+            None => self.theme.gold(),
+        }
     }
 
     fn get_indicator_color(&self) -> Color {
@@ -766,6 +1703,19 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     if !args.is_empty() {
         return Err(CliError::Usage("`repl` takes no arguments".to_owned()));
     }
+    run_shell(false, io, source)
+}
+
+/// Runs the interactive session as the shell of an account.
+///
+/// With `login` set, a session on a terminal reads the profile files before
+/// its startup files, as a login shell does.
+///
+/// # Errors
+///
+/// Returns the reason the engine cannot be opened or the output cannot be
+/// written.
+pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     let context = Context::open(io.terminal, source)?;
     let Io {
         out,
@@ -824,7 +1774,37 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
                 }),
             None => EditorLines::without_history(&vocabulary),
         };
-        let mut editor = editor.with_colour(context.out_style.is_enabled());
+        let mut editor = editor
+            .with_colour(context.out_style.is_enabled())
+            .with_completion(session.shell().completion.clone());
+        session = session
+            .with_interactive(true)
+            .with_colour(context.out_style.is_enabled());
+        session
+            .shell_mut()
+            .set_configured_prompt(context.engine.config().session.prompt.as_deref());
+        if let Some(state) = context.engine.state_dir()
+            && let Ok(saved) = std::fs::read_to_string(state.root().join(HISTORY_FILE))
+        {
+            session.shell_mut().history = History::from_file_text(&saved);
+        }
+        let state_root = context
+            .engine
+            .state_dir()
+            .map(|state| state.root().to_path_buf());
+        let home = source.host().info().home.clone();
+        let owner = trust::account_uid(&[state_root.as_deref(), Some(home.as_path())]);
+        let environment = |name: &str| std::env::var(name).ok();
+        let mut files = if login {
+            startup::profile_files(&environment)
+        } else {
+            Vec::new()
+        };
+        files.extend(startup::init_files(&environment));
+        session.run_startup(&files, owner, *out, *err)?;
+        if session.shell_mut().take_editor_change() {
+            editor.configure(&session.shell().editor_settings());
+        }
         session.run_with_plain_input(&mut editor, &mut PlainLines::new(*input), *out, *err)?;
     } else {
         session.run(&mut PlainLines::new(*input), *out, *err)?;
@@ -904,6 +1884,72 @@ mod tests {
     }
 
     #[test]
+    fn a_file_is_translated_by_its_extension() {
+        assert_eq!(source_dialect(Path::new("/a/init.nurt")), None);
+        assert_eq!(source_dialect(Path::new("/a/INIT.NURT")), None);
+        assert_eq!(
+            source_dialect(Path::new("/a/profile.ps1")),
+            Some(Dialect::PowerShell)
+        );
+        assert_eq!(source_dialect(Path::new("/a/.bashrc")), Some(Dialect::Bash));
+        assert_eq!(
+            source_dialect(Path::new("/a/setup.sh")),
+            Some(Dialect::Bash)
+        );
+    }
+
+    #[test]
+    fn a_habit_is_a_session_statement_that_changes_the_line() {
+        assert_eq!(
+            habit("set -o vi").map(|found| found.text),
+            Some("edit_mode vi".to_owned())
+        );
+        assert_eq!(habit("history 5"), None);
+        assert_eq!(habit("fc -l -n 1 1"), None);
+        assert_eq!(habit("edit_mode vi"), None);
+        assert_eq!(habit("list \"/srv\""), None);
+    }
+
+    #[test]
+    fn the_prompt_function_gets_the_facts_it_declares() {
+        let facts = prompt::PromptFacts {
+            dir: "/srv".to_owned(),
+            code: 3,
+            jobs: 2,
+            ..prompt::PromptFacts::default()
+        };
+        assert_eq!(prompt_argument("code", &facts).as_deref(), Some("code: 3"));
+        assert_eq!(
+            prompt_argument("dir", &facts).as_deref(),
+            Some("dir: \"/srv\"")
+        );
+        assert_eq!(prompt_argument("jobs", &facts).as_deref(), Some("jobs: 2"));
+        assert_eq!(prompt_argument("other", &facts), None);
+    }
+
+    #[test]
+    fn fc_designators_are_numbers_offsets_and_prefixes() {
+        let entries: Vec<String> = ["list \"/a\"", "git.status", "remove \"/b\""]
+            .iter()
+            .map(|entry| (*entry).to_owned())
+            .collect();
+        assert_eq!(fc_designator(&entries, "2"), Ok(1));
+        assert_eq!(fc_designator(&entries, "-1"), Ok(2));
+        assert_eq!(fc_designator(&entries, "git"), Ok(1));
+        assert!(fc_designator(&entries, "9").is_err());
+        assert!(fc_designator(&entries, "zzz").is_err());
+        let list = FcArgs {
+            list: true,
+            ..FcArgs::default()
+        };
+        assert_eq!(fc_range(&entries, &list), Ok((0, 2)));
+        assert_eq!(fc_range(&entries, &FcArgs::default()), Ok((2, 2)));
+        assert!(fc_range(&[], &list).is_err());
+        let listing = fc_listing(&entries, 0, 1, &FcArgs::default());
+        assert_eq!(listing, "    1\tlist \"/a\"\n    2\tgit.status");
+    }
+
+    #[test]
     fn a_line_is_split_at_its_first_white_space() {
         assert_eq!(split_word("find \"/srv\""), ("find", "\"/srv\""));
         assert_eq!(split_word("exit"), ("exit", ""));
@@ -942,7 +1988,7 @@ mod tests {
 
     #[test]
     fn completer_replaces_the_word_before_the_cursor() {
-        let mut completer = Suggestions(vocabulary());
+        let mut completer = Suggestions::new(vocabulary());
         let found = reedline::Completer::complete(&mut completer, "fi", 2);
         let values: Vec<String> = found
             .suggestions()
