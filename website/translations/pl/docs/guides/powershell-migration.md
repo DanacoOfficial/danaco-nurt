@@ -22,7 +22,7 @@ Wiersz, który zaczyna się od cmdletu w postaci `Verb-Noun` lub od jego aliasu 
 
 ## Pliki i tekst {#files-and-text}
 
-`Get-ChildItem -Path D` staje się `list "D"`. Z `-Recurse -Filter "*.go"` staje się `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` staje się `read "F" last: N`. `Set-Content`, `Add-Content` i `Out-File` stają się `write` z `mode: overwrite` lub `mode: append`. `Select-String` domyślnie ignoruje wielkość liter, więc tłumaczenie dodaje `case_sensitive: false`.
+`Get-ChildItem -Path D` staje się `list "D"`. Z `-Recurse -Filter "*.go"` staje się `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` staje się `read "F" last: N`. `Set-Content`, `Add-Content` i `Out-File` stają się `write` z `mode: overwrite` lub `mode: append`. `Tee-Object` na końcu potoku to `Out-File` (`-Append` to `mode: append`); w środku potoku albo z `-Variable` nie ma tłumaczenia, ponieważ `write` niczego nie przekazuje dalej. `Select-String` domyślnie ignoruje wielkość liter, więc tłumaczenie dodaje `case_sensitive: false`.
 
 `Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` i `New-Item` stają się `copy`, `move`, `remove`, `rename` i `create`. `Test-Path P` staje się `info "P"`, którego rekord ma pole `exists`.
 

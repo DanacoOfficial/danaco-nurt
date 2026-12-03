@@ -244,6 +244,14 @@ canonical = 'sleep 5s'
 outcome = "corrected"
 
 [[entry]]
+id = "P04b"
+topic = "Writing text"
+habit = "Get-Process | Tee-Object C:\\Users\\user\\p.txt -Append"
+canonical = 'processes |> write "C:/Users/user/p.txt" mode: append'
+outcome = "corrected"
+note = "Tee-Object at the end of a pipeline is Out-File; in the middle of one it has no translation"
+
+[[entry]]
 id = "P41"
 topic = "Other"
 habit = "Disable-ScheduledTask -TaskName Backup"
