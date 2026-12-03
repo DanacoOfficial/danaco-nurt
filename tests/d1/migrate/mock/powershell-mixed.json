@@ -178,6 +178,6 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"powershell-mixed.ps1\"]",
+  "untranslated": "lines 5, 6, 9, 10, 11, 12, 16, 17",
   "base": "C:\\proj"
 }

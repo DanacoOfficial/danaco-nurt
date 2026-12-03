@@ -30,8 +30,8 @@
 //! ```
 
 use nurt_contracts::ast::{
-    Arg, Branch, Define, Each, Expr, Jump, Param, Params, Repeat, Span, Statement, Steps, When,
-    While,
+    Arg, Branch, Define, Each, Exit, Expr, Handler, Import, Jump, OnExit, OnSignal, Param, Params,
+    Repeat, Return, Span, Statement, Steps, Try, When, While, With,
 };
 
 use super::expr::ExprParser;
@@ -40,13 +40,41 @@ use crate::error::SyntaxError;
 use crate::lex::{Glued, LexContext, Token, TokenKind};
 
 /// Words that start a construct at the beginning of a statement.
-const STARTERS: [&str; 9] = [
-    "when", "each", "repeat", "while", "break", "continue", "steps", "define", "params",
+const STARTERS: [&str; 16] = [
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "try",
+    "on_exit",
+    "on_signal",
+    "return",
+    "exit",
+    "import",
+    "with",
 ];
 
 /// Whether the current token starts a construct.
 pub(super) fn starts_construct(p: &Parser<'_>) -> bool {
     p.kind() == &TokenKind::Ident && STARTERS.contains(&p.slice(p.current()))
+}
+
+/// Whether a statement can be a member of a chain: a pipeline, which
+/// includes a call, or a `break`, `continue`, `return` or `exit`.
+pub(super) fn is_chain_operand(statement: &Statement) -> bool {
+    matches!(
+        statement,
+        Statement::Pipeline(_)
+            | Statement::Break(_)
+            | Statement::Continue(_)
+            | Statement::Return(_)
+            | Statement::Exit(_)
+    )
 }
 
 /// Whether the current token is the identifier `word`.
@@ -68,6 +96,13 @@ pub(super) fn parse_construct(
         "steps" => parse_steps(p, syntax),
         "define" => parse_define(p, syntax),
         "params" => parse_params(p),
+        "try" => parse_try(p, syntax),
+        "on_exit" => parse_on_exit(p, syntax),
+        "on_signal" => parse_on_signal(p, syntax),
+        "return" => parse_return(p, syntax),
+        "exit" => parse_exit(p, syntax),
+        "import" => parse_import(p, syntax),
+        "with" => parse_with(p, syntax),
         _ => {
             let keyword = p.bump(LexContext::Operator)?;
             let jump = Jump {
@@ -291,11 +326,190 @@ fn parse_define(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statemen
         }
     }
     p.expect(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
-    let (body, close) = parse_block(p, syntax)?;
+    let returns = if p.at(&TokenKind::Colon) {
+        p.bump(LexContext::Value)?;
+        Some(parse_type(p)?.0)
+    } else {
+        None
+    };
     p.functions.insert(name.clone());
+    let (body, close) = parse_block(p, syntax)?;
     Ok(Statement::Define(Define {
         name,
         params,
+        returns,
+        body,
+        span: Some(join(keyword.span, close.span)),
+    }))
+}
+
+/// Whether `word` follows, on the same line or after line breaks; the line
+/// breaks are consumed only when it does.
+fn at_word_after_breaks(p: &mut Parser<'_>, word: &str) -> Result<bool, SyntaxError> {
+    if at_word(p, word) {
+        return Ok(true);
+    }
+    if !p.at(&TokenKind::Nl) {
+        return Ok(false);
+    }
+    let checkpoint = p.checkpoint();
+    skip_line_breaks(p)?;
+    if at_word(p, word) {
+        return Ok(true);
+    }
+    p.rewind(checkpoint);
+    Ok(false)
+}
+
+/// Parses `try { … } [on_error [as name] { … }] [finally { … }]`.
+fn parse_try(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    let (body, mut close) = parse_block(p, syntax)?;
+    let mut on_error = None;
+    if at_word_after_breaks(p, "on_error")? {
+        let word = p.bump(LexContext::Value)?;
+        let mut name = None;
+        if at_word(p, "as") {
+            p.bump(LexContext::Value)?;
+            if p.kind() != &TokenKind::Ident {
+                return Err(p.unexpected(&["a name for the error"]));
+            }
+            let bound = p.bump(LexContext::Operator)?;
+            name = Some(p.slice(&bound).to_owned());
+        }
+        let (handler, end) = parse_block(p, syntax)?;
+        close = end;
+        on_error = Some(Handler {
+            name,
+            body: handler,
+            span: Some(join(word.span, close.span)),
+        });
+    }
+    let mut finally = None;
+    if at_word_after_breaks(p, "finally")? {
+        p.bump(LexContext::Value)?;
+        let (cleanup, end) = parse_block(p, syntax)?;
+        close = end;
+        finally = Some(cleanup);
+    }
+    if on_error.is_none() && finally.is_none() {
+        return Err(p.unexpected(&["`on_error`", "`finally`"]));
+    }
+    Ok(Statement::Try(Try {
+        body,
+        on_error,
+        finally,
+        span: Some(join(keyword.span, close.span)),
+    }))
+}
+
+fn parse_on_exit(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    let (body, close) = parse_block(p, syntax)?;
+    Ok(Statement::OnExit(OnExit {
+        body,
+        span: Some(join(keyword.span, close.span)),
+    }))
+}
+
+fn parse_on_signal(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    if p.kind() != &TokenKind::Ident {
+        return Err(p.unexpected(&["a signal name"]));
+    }
+    let signal = p.bump(LexContext::Operator)?;
+    let signal = p.slice(&signal).to_owned();
+    let (body, close) = parse_block(p, syntax)?;
+    Ok(Statement::OnSignal(OnSignal {
+        signal,
+        body,
+        span: Some(join(keyword.span, close.span)),
+    }))
+}
+
+/// Whether the current token ends a statement or a chain member, so that
+/// `return` and `exit` have no value.
+fn at_statement_end(p: &Parser<'_>) -> bool {
+    matches!(
+        p.kind(),
+        TokenKind::Nl | TokenKind::Eof | TokenKind::RBrace | TokenKind::AndAnd | TokenKind::OrOr
+    )
+}
+
+/// Parses the optional value of `return` and `exit`.
+fn parse_optional_value(
+    p: &mut Parser<'_>,
+    syntax: &dyn StageSyntax,
+) -> Result<Option<(Expr, Span)>, SyntaxError> {
+    if at_statement_end(p) {
+        return Ok(None);
+    }
+    let value = ExprParser::new(syntax).parse_expression(p)?;
+    Ok(Some((value.value, value.span)))
+}
+
+fn parse_return(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    let value = parse_optional_value(p, syntax)?;
+    let span = value
+        .as_ref()
+        .map_or(keyword.span, |(_, end)| join(keyword.span, *end));
+    Ok(Statement::Return(Return {
+        value: value.map(|(expr, _)| expr),
+        span: Some(span),
+    }))
+}
+
+fn parse_exit(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    let code = parse_optional_value(p, syntax)?;
+    let span = code
+        .as_ref()
+        .map_or(keyword.span, |(_, end)| join(keyword.span, *end));
+    Ok(Statement::Exit(Exit {
+        code: code.map(|(expr, _)| expr),
+        span: Some(span),
+    }))
+}
+
+/// Parses `import "path" [names: ["a", "b"]]`.
+fn parse_import(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    let source = ExprParser::new(syntax).parse_expression(p)?;
+    let Expr::Text { v: path, .. } = source.value else {
+        return Err(p.unexpected(&["the path of a file in quotes"]));
+    };
+    let mut span = join(keyword.span, source.span);
+    let mut names = Vec::new();
+    for option in parse_options(p, syntax)? {
+        let Some(Expr::List { items, .. }) =
+            (option.name.as_deref() == Some("names")).then_some(option.value)
+        else {
+            return Err(p.unexpected(&["`names: [\"function\", …]`"]));
+        };
+        for item in items {
+            let Expr::Text { v, .. } = item else {
+                return Err(p.unexpected(&["the name of a function in quotes"]));
+            };
+            names.push(v);
+        }
+        if let Some(end) = option.span {
+            span = join(span, end);
+        }
+    }
+    Ok(Statement::Import(Import {
+        path,
+        names,
+        span: Some(span),
+    }))
+}
+
+fn parse_with(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
+    let keyword = p.bump(LexContext::Value)?;
+    let options = parse_options(p, syntax)?;
+    let (body, close) = parse_block(p, syntax)?;
+    Ok(Statement::With(With {
+        options,
         body,
         span: Some(join(keyword.span, close.span)),
     }))

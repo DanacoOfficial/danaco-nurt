@@ -30,6 +30,8 @@
 //! | [`report`] | effect report `nurt-report/1` |
 //! | [`envelope`] | request envelope `nurt-request/1` and response |
 //! | [`journal`] | journal store, mutation transactions and admission |
+//! | [`continuation`] | continuation of shortened results: the field `continuation`, the sink of the stages and the resume interface |
+//! | [`sql_text`] | lexical reading of SQL text: statement boundaries and the kind of each statement |
 //! | [`fs`] | file system interface |
 //! | [`config`] | configuration schema |
 //! | [`keypath`] | key paths into structured documents |

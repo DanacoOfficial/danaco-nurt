@@ -1,0 +1,113 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           bench/suites/npm-install.toml
+# Responsibility:   Suite npm-install: installation of the model project with a cold and a warm cache, and the start of locally installed programs.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-bench-suite/1"
+id = "npm-install"
+description = "npm ci with a cold and a warm cache, npm install without a lock file, and npx of a locally installed program."
+
+# The preparation runs once, with the reference subject: it copies the model
+# project and lets the real npm write the lock file, so that every subject
+# installs the same tree. The scenarios need the network.
+
+[[prepare]]
+kind = "copy"
+from = "{suites}/projects/install-model"
+to = "{work}/install-model"
+skip_if_exists = "{work}/install-model/package.json"
+
+[[prepare]]
+kind = "run"
+argv = ["{reference_npm}", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", "{cache}"]
+cwd = "{work}/install-model"
+skip_if_exists = "{work}/install-model/package-lock.json"
+
+[[scenario]]
+id = "ci-cold"
+description = "npm ci with an empty package cache: metadata and tarballs are downloaded."
+layer = "node"
+argv = ["{npm}", "ci", "--no-audit", "--no-fund", "--cache", "{cache}"]
+cwd = "{dir}/project"
+repeats = 3
+timeout_seconds = 1800
+prepare = [
+  { kind = "copy", from = "{work}/install-model", to = "{dir}/project" },
+]
+each = [
+  { kind = "remove", path = "{dir}/project/node_modules" },
+  { kind = "remove", path = "{cache}" },
+]
+
+[[scenario]]
+id = "ci-warm"
+description = "npm ci with a full package cache: the tree is built from the cache."
+layer = "node"
+argv = ["{npm}", "ci", "--no-audit", "--no-fund", "--cache", "{cache}"]
+cwd = "{dir}/project"
+repeats = 5
+warmup = 1
+timeout_seconds = 1800
+prepare = [
+  { kind = "copy", from = "{work}/install-model", to = "{dir}/project" },
+]
+each = [
+  { kind = "remove", path = "{dir}/project/node_modules" },
+]
+
+[[scenario]]
+id = "install-resolve"
+description = "npm install without lock file and node_modules, with a full package cache: the dependency tree is resolved again."
+layer = "node"
+argv = ["{npm}", "install", "--no-audit", "--no-fund", "--cache", "{cache}"]
+cwd = "{dir}/project"
+repeats = 3
+warmup = 1
+timeout_seconds = 1800
+prepare = [
+  { kind = "copy", from = "{work}/install-model", to = "{dir}/project" },
+]
+each = [
+  { kind = "remove", path = "{dir}/project/node_modules" },
+  { kind = "remove", path = "{dir}/project/package-lock.json" },
+]
+
+[[scenario]]
+id = "npx-tsc-version"
+description = "npx of a program that is installed in the project: resolution in node_modules/.bin and start."
+layer = "node"
+argv = ["{npx}", "tsc", "--version"]
+cwd = "{dir}/project"
+expect_stdout = "Version 5.9.3"
+compare_output = true
+repeats = 10
+warmup = 2
+prepare = [
+  { kind = "copy", from = "{work}/install-model", to = "{dir}/project" },
+  { kind = "run", argv = ["{reference_npm}", "ci", "--no-audit", "--no-fund", "--cache", "{cache}"], cwd = "{dir}/project" },
+]
+
+[[scenario]]
+id = "npx-terser-version"
+description = "npx of a second locally installed program."
+layer = "node"
+argv = ["{npx}", "terser", "--version"]
+cwd = "{dir}/project"
+expect_stdout = "terser 5.51.4"
+compare_output = true
+repeats = 10
+warmup = 2
+prepare = [
+  { kind = "copy", from = "{work}/install-model", to = "{dir}/project" },
+  { kind = "run", argv = ["{reference_npm}", "ci", "--no-audit", "--no-fund", "--cache", "{cache}"], cwd = "{dir}/project" },
+]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

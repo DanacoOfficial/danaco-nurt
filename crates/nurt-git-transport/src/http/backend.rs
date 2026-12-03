@@ -916,7 +916,6 @@ mod tests {
     }
 
     /// Origin server that redirects the reference discovery to another server,
-    /// Origin server that redirects the reference discovery to another server,
     /// which answers every request with the `Authorization` header it received.
     fn redirecting_origin() -> (TestServer, TestServer) {
         let target = TestServer::start(|request: &Request| match request.path.as_str() {
