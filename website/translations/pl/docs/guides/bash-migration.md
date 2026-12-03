@@ -285,6 +285,16 @@ remove @dir
 Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
 odpowiedziach i zwraca rekord ze swoimi licznikami.
 
+## Zdarzenia plików {#file-events}
+
+| Bash | Nurt |
+|---|---|
+| `inotifywait -m -e modify,create /home/user/incoming` | `watch "/home/user/incoming" events: [modify, create]` |
+| `inotifywait -e create -t 600 /home/user/incoming` | `watch "/home/user/incoming" events: [create] count: 1 duration: 10m` |
+| `fswatch -r /home/user/app/src` | `watch "/home/user/app/src"` |
+
+Polecenie tylko odczytuje i kończy się po `count` rekordach albo po `duration`.
+
 ## Administracja kontami, montowaniami i jądrem {#administration-of-accounts-mounts-and-the-kernel}
 
 | Bash | Nurt |
