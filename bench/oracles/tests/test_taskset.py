@@ -94,6 +94,14 @@ class PublishedSetTests(unittest.TestCase):
                 with self.subTest(task=task["id"]):
                     self.assertEqual(found.group(1), "1")
 
+    def test_batch_files_do_not_put_a_digit_before_a_redirection(self) -> None:
+        digit_before_redirection = re.compile(r"[0-9]>")
+        for task in self.tasks:
+            for entry in task["fs_before"].get("entries", []):
+                if entry["path"].lower().endswith((".cmd", ".bat")):
+                    with self.subTest(task=task["id"], path=entry["path"]):
+                        self.assertIsNone(digit_before_redirection.search(entry.get("content_utf8", "")))
+
     def test_extract_constant_programs_edit_the_original_text_in_one_step(self) -> None:
         tasks = [task for task in self.tasks if "extract-constant" in task["tags"]]
         self.assertTrue(tasks)
