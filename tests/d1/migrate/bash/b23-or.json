@@ -37,5 +37,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b23-or.sh\"]"
+  "untranslated": "lines 5, 6"
 }

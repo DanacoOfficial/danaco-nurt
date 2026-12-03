@@ -22,7 +22,8 @@ dotnet add package Danaco.Nurt
 ```
 
 The package targets .NET 8 and .NET Standard 2.0 and contains `libnurt` and `nurt`
-for Linux (x64, Arm64, x64 with musl), macOS (x64, Arm64) and Windows (x64, Arm64).
+for Linux (x64, Arm64), macOS (x64, Arm64) and Windows (x64, Arm64), and `nurt`
+alone for Linux x64 with musl, where the client uses the `Process` backend.
 It has no dependencies on .NET 8; on .NET Standard 2.0 it depends on
 `System.Text.Json`.
 

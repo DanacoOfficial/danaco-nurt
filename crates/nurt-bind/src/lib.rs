@@ -4,9 +4,9 @@
 //
 // Module:           nurt-bind
 // Responsibility:   Binding of Danaco Nurt syntax trees to the command catalog.
-// Dependencies:     catalog, context, error, facade, nurt_contracts, params
+// Dependencies:     catalog, context, error, facade, nurt_contracts, params, programs
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of Danaco Nurt syntax trees to the command catalog.
@@ -43,13 +43,14 @@ mod params;
 mod path;
 mod phase;
 mod pipe;
+mod programs;
 mod signature;
 
 use nurt_contracts::ast::AstDocument;
 use nurt_contracts::bound::BoundDocument;
 
 pub use catalog::{Catalog, CatalogError, INDEX_FILE, REVISION_PREFIX};
-pub use context::{BindContext, UNCORRECTED_REV, host_os};
+pub use context::{BindContext, Programs, UNCORRECTED_REV, host_os};
 pub use error::BindError;
 pub use facade::{Outcome, bind_with_correction, offer_candidates};
 pub use params::{ParamDescription, bind_params, describe_params};
