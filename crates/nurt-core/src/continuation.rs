@@ -2376,7 +2376,9 @@ mod lock_tests {
     impl ResumeRunner for Gated {
         fn resume(&self, program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
             let _ = self.started.send(());
-            let _ = lock(&self.release).recv_timeout(Duration::from_secs(30));
+            lock(&self.release)
+                .recv_timeout(Duration::from_secs(30))
+                .expect("the test releases the query");
             Slow {
                 delay: Duration::ZERO,
             }

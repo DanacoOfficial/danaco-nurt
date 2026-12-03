@@ -35,6 +35,7 @@ pub mod context;
 pub mod error;
 pub mod gateway;
 pub mod instance;
+pub mod module;
 pub mod psobject;
 pub mod registry;
 pub mod types;

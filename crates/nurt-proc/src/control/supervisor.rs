@@ -25,6 +25,7 @@
 //! the run ends.
 
 use std::io::{ErrorKind, Read, Write};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -119,6 +120,14 @@ impl Shared {
     }
 }
 
+/// Input written to a started program.
+pub(crate) enum Input {
+    /// The bytes, then the end of the input.
+    Bytes(Vec<u8>),
+    /// The chunks received until the channel ends, then the end of the input.
+    Feed(Receiver<Vec<u8>>),
+}
+
 /// Why the console ended a tree.
 #[derive(Debug, Clone, Copy)]
 struct Reason {
@@ -170,7 +179,7 @@ impl Supervised {
         limits: &ProcessLimits,
         sink: Arc<dyn OutputSink>,
         cancel: CancelToken,
-        mut stdin: Option<Vec<u8>>,
+        mut stdin: Option<Input>,
         setup: TerminalSetup,
     ) -> Result<Self> {
         let TerminalSetup {
@@ -183,7 +192,7 @@ impl Supervised {
         if capture && let Some(input) = streams.stdin.take() {
             let has_answers = !answers.is_empty();
             let answering = Arc::new(Prompter::new(Arc::clone(&sink), answers, input));
-            if let Some(bytes) = stdin.take() {
+            if let Some(Input::Bytes(bytes)) = stdin.take() {
                 answering.send(&bytes);
                 if !has_answers {
                     answering.close_input();
@@ -230,17 +239,22 @@ impl Supervised {
         supervised.start_waiter()?;
         supervised.waiter_started = true;
         if let Some(device) = streams.device {
-            supervised.start_pump(device, stdin.unwrap_or_default(), title)?;
+            let input = match stdin {
+                Some(Input::Bytes(bytes)) => bytes,
+                _ => Vec::new(),
+            };
+            supervised.start_pump(device, input, title)?;
             return Ok(supervised);
         }
         supervised.start_reader(streams.stdout, OutputStream::Stdout)?;
         if let Some(stderr) = streams.stderr {
             supervised.start_reader(stderr, OutputStream::Stderr)?;
         }
-        if let (Some(writer), Some(bytes)) = (streams.stdin, stdin) {
+        if let (Some(writer), Some(input)) = (streams.stdin, stdin) {
             let shared = Arc::clone(&supervised.shared);
-            start_thread("nurt-proc-input", move || {
-                write_input(writer, &bytes, &shared);
+            start_thread("nurt-proc-input", move || match input {
+                Input::Bytes(bytes) => write_input(writer, &bytes, &shared),
+                Input::Feed(chunks) => write_feed(writer, &chunks, &shared),
             })?;
         }
         Ok(supervised)
@@ -683,6 +697,11 @@ fn copy_output(
             Ok(0) => break,
             Ok(count) => {
                 if accepting && let Err(error) = sink.write(stream, &buffer[..count]) {
+                    if sink.consumer_gone() {
+                        // The receiver ended: closing the stream cuts the
+                        // program off from its output, as a closed pipe does.
+                        break;
+                    }
                     accepting = false;
                     shared.record_error(error);
                 }
@@ -713,6 +732,22 @@ fn write_input(mut writer: Box<dyn Write + Send>, bytes: &[u8], shared: &Shared)
         .is_err()
     {
         shared.lock().stdin_closed_early = true;
+    }
+}
+
+/// Writes the chunks of a feed until its channel ends and closes the input.
+/// A program that closes its input first is reported like one that does so
+/// with given bytes; the receiver is dropped then, which ends the sender.
+fn write_feed(mut writer: Box<dyn Write + Send>, chunks: &Receiver<Vec<u8>>, shared: &Shared) {
+    while let Ok(chunk) = chunks.recv() {
+        if writer
+            .write_all(&chunk)
+            .and_then(|()| writer.flush())
+            .is_err()
+        {
+            shared.lock().stdin_closed_early = true;
+            return;
+        }
     }
 }
 

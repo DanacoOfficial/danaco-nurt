@@ -225,3 +225,7 @@ def min_distances(spec):
         for i in range(len(parts) - 1):
             out[word[i : i + 2]] = parts[i].distance(parts[i + 1])
     return out
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

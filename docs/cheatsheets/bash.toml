@@ -159,6 +159,13 @@ canonical = 'diff "/home/user/a.txt" "/home/user/b.txt"'
 outcome = "corrected"
 
 [[entry]]
+id = "B37d"
+topic = "Reading and searching text"
+habit = "du -h /home/user/app"
+canonical = 'list "/home/user/app" depth: 1 type: directory view: sizes'
+outcome = "corrected"
+
+[[entry]]
 id = "B34"
 topic = "Archives"
 habit = "tar -xzf /home/user/dl/data.tar.gz -C /home/user/data"
@@ -184,6 +191,13 @@ id = "B35b"
 topic = "Processes and system"
 habit = "df -h"
 canonical = 'disks'
+outcome = "corrected"
+
+[[entry]]
+id = "B35f"
+topic = "Processes and system"
+habit = "df -h /home/user"
+canonical = 'disks "/home/user"'
 outcome = "corrected"
 
 [[entry]]
@@ -291,6 +305,14 @@ outcome = "error"
 note = "there is no current directory; the fix passes the directory as cwd or base"
 
 [[entry]]
+id = "B30b"
+topic = "Running programs"
+habit = "nohup make test"
+canonical = 'run ["make", "test"] cwd: "/home/user/app" background: true'
+outcome = "error"
+note = "nohup becomes background: true, a job of a supervisor process that survives the console; there is no current directory, so the fix passes the directory as cwd or base"
+
+[[entry]]
 id = "B20"
 topic = "Running programs"
 habit = "cd /home/user/app && make"
@@ -391,6 +413,35 @@ outcome = "corrected"
 note = "the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user"
 
 [[entry]]
+id = "B50a"
+topic = "Control flow"
+habit = "for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done"
+canonical = "each 1..9 as i step: 2 {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50b"
+topic = "Control flow"
+habit = "while read line; do mkdir -p /home/user/out; done < /home/user/list.txt"
+canonical = "each (lines \"/home/user/list.txt\") as line {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50c"
+topic = "Control flow"
+habit = 'read -p "Name: " name'
+canonical = 'let name = ask "Name: "'
+outcome = "corrected"
+note = "the answer is the record of the question; $name becomes @name.value"
+
+[[entry]]
+id = "B50d"
+topic = "Control flow"
+habit = "select c in red green; do mkdir -p /home/user/out; break; done"
+canonical = "repeat until: false {\n    let c = ask \"#? \" choices: [\"red\", \"green\"]\n    create \"/home/user/out\" type: directory\n    break\n}"
+outcome = "corrected"
+
+[[entry]]
 id = "B62"
 topic = "Programs of the system"
 habit = "jq -r .name /home/user/app/a.json"
@@ -422,6 +473,14 @@ outcome = "corrected"
 note = "sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters"
 
 [[entry]]
+id = "B16b"
+topic = "Text"
+habit = "cat /home/user/app/a.log | sed 's/foo/bar/g'"
+canonical = 'lines "/home/user/app/a.log" |> replace /foo/ "bar"'
+outcome = "corrected"
+note = "without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line"
+
+[[entry]]
 id = "B14b"
 topic = "Files"
 habit = "find /home/user/app -type f -empty"
@@ -436,6 +495,14 @@ habit = "cat /home/user/app/a.txt | tr -d '\\r'"
 canonical = 'lines "/home/user/app/a.txt" |> replace /[\r]/ ""'
 outcome = "corrected"
 note = "tr after a command that gives lines is a stage: -d, -s and single characters are replace"
+
+[[entry]]
+id = "B63f"
+topic = "Text"
+habit = "cat /home/user/app/a.txt | tr a-z A-Z"
+canonical = 'lines "/home/user/app/a.txt" |> select text: upper(text)'
+outcome = "corrected"
+note = "tr a-z A-Z and tr [:lower:] [:upper:] are upper(text), and the reverse is lower(text); upper and lower also change letters outside a-z"
 
 [[entry]]
 id = "B63"
