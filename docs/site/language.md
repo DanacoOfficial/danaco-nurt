@@ -193,6 +193,14 @@ With `--trace` the result of this program ends with the lines `+ L1  each 1..2 a
 eval "evaluate 6 * 7"
 ```
 
+## Asking the user
+
+`ask "<question>"` reads one line from the user at a terminal and returns it as a `value` record, as `read -p` of a shell and `Read-Host` do; `choices: ["a", "b"]` makes the question a menu, as `select` does, and `default: "x"` is the answer of an empty line. A call without a terminal for the user (an agent, a script run from a pipe) ends with `E_INTERACTIVE`, whose `fix` is the form that works there: the answer is a parameter of the script, declared with `params` and given on the command line.
+
+```nurt
+let name = ask "Name: "
+```
+
 ## Importing functions
 
 `import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and journaled holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.

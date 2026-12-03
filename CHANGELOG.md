@@ -105,6 +105,10 @@ their own version numbers, described in the specification.
   text goes through the same front end, binder, planner and executor as any
   program; only a program that reads runs, and a text that changes the world or
   calls `eval` is refused with `E_ARG`.
+- The command `ask "<question>" [choices: […]] [default: "x"]` reads an answer
+  from the user at a terminal and returns it, the Nurt form of `read -p`,
+  `select` and `Read-Host`. A call without a terminal for the user ends with
+  `E_INTERACTIVE` and a `fix` that makes the answer a parameter of the script.
 
 ### Changed
 
