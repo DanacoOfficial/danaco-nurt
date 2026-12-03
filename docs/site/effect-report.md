@@ -55,6 +55,22 @@ The error says how to repeat the program with an approval: set the environment v
 
 The count includes the files and directories below a removed directory when the change reports them, and the size of a target is the larger of its size before and after. The check covers the changes that the journal records; it does not cover actions that `undo` cannot revert.
 
+## Protected paths
+
+Some paths are never removed, moved or overwritten as a whole, whatever the approval. The commands `remove`, `erase`, `move`, `rename` and `copy` refuse them in the plan with `E_INVALID_VALUE`; the `problem` names the check, `found` and `details.path` hold the path, and nothing changes. `approve: true` and `privilege: elevated` do not lift the refusal, and the error has no `fix`, because no program that repeats the target is accepted. A shell command that removes or moves such a path (`rm -rf /`, `rm -rf /*`, `rm -rf ~`, `rm -rf $HOME`, `rm -rf /etc`, `sudo rm -rf /`) is not translated and ends with the same error.
+
+| `problem` | Protected path |
+|---|---|
+| `root` | The root of a file system: `/`, and the root of every drive on Windows. |
+| `home` | The home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
+| `system_path` | A system directory and, for the directories that only hold other directories, its direct children. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS adds `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
+| `journal` | The state directory of the product and every parent of it, what lies in it, and a directory named `.nurt-journal`, `.nurt-journal.noindex` or `.nurt-rescue`. |
+| `mount_point` | The root of a mount. |
+
+The protection covers the directory itself, not the files in it: a file such as `/etc/hosts` follows the ordinary rules of the approval above. `erase`, which cannot be undone, also refuses everything that lies in a system directory.
+
+A refusal of the system while a directory tree is read for removal (`E_PERMISSION`) does not suggest `privilege: elevated` either: the `fix` of a removal is never an elevated removal of a tree.
+
 ## Space before a write
 
 Before the first change of an effect, Nurt adds up the bytes that its changes add on each volume and compares the sum with the free space of the volume, after the quota of the account when `space.quota_aware` is `true`. A write that does not fit ends with `E_NO_SPACE` before anything changes; the error names the volume and the first target and gives the numbers in `details`: `needed`, `available` and `missing`, in bytes.

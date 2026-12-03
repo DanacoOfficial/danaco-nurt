@@ -39,6 +39,7 @@ use super::conflict::{
 };
 use crate::common::mutation::{fs_target, planned_change};
 use crate::common::path::PATH_FIELD;
+use crate::common::protect;
 use crate::registry;
 
 const COMMAND: &str = "copy";
@@ -220,6 +221,7 @@ impl Planner<'_> {
     fn copy_root(&mut self, source: &Source, destination: &Destination) -> Result<()> {
         let meta = source.require(self.fs)?;
         let target = self.placer.place(&source.path, destination)?.path;
+        protect::check_target(self.ctx, &target)?;
         if meta.kind == FileKind::Directory && target.starts_with(&source.path) {
             return Err(into_itself_error(&source.path, &target));
         }

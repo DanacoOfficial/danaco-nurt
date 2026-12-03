@@ -55,6 +55,25 @@ Błąd mówi, jak powtórzyć program z zatwierdzeniem: ustaw dla wywołania zmi
 
 Liczba obejmuje pliki i katalogi pod usuwanym katalogiem, gdy zmiana je zgłasza, a rozmiar celu jest większą z wartości jego rozmiaru przed zmianą i po niej. Kontrola obejmuje zmiany, które zapisuje dziennik; nie obejmuje działań, których `undo` nie może odwrócić.
 
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+## Ścieżki chronione {#protected-paths}
+
+Niektóre ścieżki nigdy nie są usuwane, przenoszone ani nadpisywane w całości, niezależnie od zatwierdzenia. Polecenia `remove`, `erase`, `move`, `rename` i `copy` odmawiają ich w planie błędem `E_INVALID_VALUE`; `problem` nazywa kontrolę, `found` i `details.path` zawierają ścieżkę, a nic się nie zmienia. `approve: true` ani `privilege: elevated` nie znoszą odmowy, a błąd nie ma `fix`, bo żaden program powtarzający cel nie jest przyjmowany. Polecenie powłoki, które usuwa lub przenosi taką ścieżkę (`rm -rf /`, `rm -rf /*`, `rm -rf ~`, `rm -rf $HOME`, `rm -rf /etc`, `sudo rm -rf /`), nie jest tłumaczone i kończy się tym samym błędem.
+
+| `problem` | Ścieżka chroniona |
+|---|---|
+| `root` | Korzeń systemu plików: `/` oraz korzeń każdego dysku w Windows. |
+| `home` | Katalog domowy konta i każdy jego katalog nadrzędny; katalog domowy każdego konta (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
+| `system_path` | Katalog systemowy oraz, dla katalogów, które zawierają tylko inne katalogi, jego bezpośrednie dzieci. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS dodaje `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
+| `journal` | Katalog stanu produktu i każdy jego katalog nadrzędny, to, co w nim leży, oraz katalog o nazwie `.nurt-journal`, `.nurt-journal.noindex` lub `.nurt-rescue`. |
+| `mount_point` | Korzeń punktu montowania. |
+
+Ochrona obejmuje sam katalog, nie pliki w nim: plik taki jak `/etc/hosts` podlega zwykłym regułom zatwierdzenia opisanym wyżej. `erase`, którego nie można cofnąć, odmawia też wszystkiego, co leży w katalogu systemowym.
+
+Odmowa systemu przy odczycie drzewa katalogów do usunięcia (`E_PERMISSION`) również nie podpowiada `privilege: elevated`: `fix` usunięcia nigdy nie jest usunięciem drzewa z podniesionymi uprawnieniami.
+
 ## Miejsce przed zapisem {#space-before-a-write}
 
 Przed pierwszą zmianą skutku Nurt sumuje bajty, które jego zmiany dodają na każdym woluminie, i porównuje sumę z wolnym miejscem woluminu, po uwzględnieniu limitu konta, gdy `space.quota_aware` ma wartość `true`. Zapis, który się nie mieści, kończy się błędem `E_NO_SPACE`, zanim cokolwiek się zmieni; błąd wskazuje wolumin i pierwszy cel oraz podaje liczby w `details`: `needed`, `available` i `missing`, w bajtach.

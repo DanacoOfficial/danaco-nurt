@@ -62,6 +62,7 @@ use super::conflict::{
 use crate::common::mutation::{applied_change, planned_change};
 use crate::common::params::{OnMissing, on_missing_param};
 use crate::common::path::{PATH_FIELD, path_list_arg_for_change};
+use crate::common::protect;
 
 const COMMAND: &str = "erase";
 const PATH: &str = "path";
@@ -655,45 +656,16 @@ fn protected(path: &AbsPath, problem: &str, why: &str) -> Error {
     .with_detail(PATH_FIELD, Json::from(text))
 }
 
-/// Refuses the targets that must never be erased.
+/// Refuses the targets that must never be erased: the protected paths shared
+/// by every command that removes, and, because `erase` cannot be undone, also
+/// everything that lies in a system directory.
 fn check_protected(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
-    if path.parent().is_none() {
-        return Err(protected(path, "root", "is the root of a file system"));
-    }
-    if let Ok(home) = AbsPath::new(ctx.host().info().home.clone())
-        && home.starts_with(path)
-    {
-        return Err(protected(
-            path,
-            "home",
-            "is the home directory of the account or one of its parents",
-        ));
-    }
+    protect::lexical(ctx, path)?;
     if is_system_path(ctx.host().info().os, &path.to_language_string()) {
         return Err(protected(
             path,
             "system_path",
             "is a system path or lies in one",
-        ));
-    }
-    if let Some(state) = ctx.state_dir().and_then(|dir| AbsPath::new(dir).ok())
-        && (state.starts_with(path) || path.starts_with(&state))
-    {
-        return Err(protected(
-            path,
-            "journal",
-            "is, holds or lies in the state directory of the product",
-        ));
-    }
-    if path
-        .as_path()
-        .components()
-        .any(|component| is_journal_name(component.as_os_str()))
-    {
-        return Err(protected(
-            path,
-            "journal",
-            "is or lies in a journal directory",
         ));
     }
     Ok(())
@@ -1475,13 +1447,13 @@ mod tests {
     fn a_mount_point_is_refused() {
         let test = TestContext::new();
         test.fs()
-            .add_volume(&abs("/mnt/disk"), VolumeConfig::default())
+            .add_volume(&abs("/vol/disk"), VolumeConfig::default())
             .unwrap();
-        file(&test, "/mnt/disk/a.bin", b"a");
-        let error = run(&Erase, &test, &args(&[&abs("/mnt/disk")]), None).unwrap_err();
+        file(&test, "/vol/disk/a.bin", b"a");
+        let error = run(&Erase, &test, &args(&[&abs("/vol/disk")]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("mount_point"));
-        assert!(test.fs().exists(&abs("/mnt/disk/a.bin")));
+        assert!(test.fs().exists(&abs("/vol/disk/a.bin")));
     }
 
     fn meta_on(volume: u64, kind: FileKind) -> FileMeta {

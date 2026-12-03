@@ -2468,6 +2468,20 @@ mod tests {
     }
 
     #[test]
+    fn a_system_directory_is_never_overwritten_as_a_file() {
+        let test = data_dir();
+        test.fs().create_dir_all(&abs("/etc")).unwrap();
+        let ctx = test.ctx();
+        for path in ["/", "/etc"] {
+            let given = with_text(path, "overwrite", "x\n");
+            let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{path}");
+        }
+        let hosts = with_text("/etc/hosts", "create", "h\n");
+        Write.plan(&hosts, StageInput::none(), &ctx).unwrap();
+    }
+
+    #[test]
     fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
         let test = data_dir();
         test.fs().create_dir_all(&abs("/locked")).unwrap();
