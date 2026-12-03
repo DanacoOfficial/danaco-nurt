@@ -10,7 +10,8 @@
 # Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Lists /usr/bin/nurt in /etc/shells when the package is configured. chsh and
+# Registers the interpreter names of nurt and lists /usr/bin/nurt in
+# /etc/shells when the package is configured. chsh and
 # the services that check the shell of an account accept only a program that
 # is listed there. The line is added once and is removed with the package.
 
@@ -25,6 +26,10 @@ case $1 in
         elif ! grep -qx "$shell" /etc/shells 2>/dev/null; then
             printf '%s\n' "$shell" >>/etc/shells
         fi
+        # The names sh, bash, pwsh, node, npm and npx: an alternative with
+        # priority 10 where the distribution manages the name, a link where the
+        # name is absent, nothing where a real program holds it.
+        /usr/lib/nurt/nurt-compat register || true
         ;;
 esac
 

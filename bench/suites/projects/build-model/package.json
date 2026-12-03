@@ -1,0 +1,13 @@
+{
+  "name": "build-model",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Model project of the benchmark: compiles TypeScript with tsc and checks the result with node.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node check.cjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

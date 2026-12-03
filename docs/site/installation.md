@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Documents Installation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -114,6 +114,21 @@ The release signs `nurt.exe` and the setup files with Authenticode. The certific
 ### Administrator rights
 
 `nurt.exe` does not ask for elevation. Its manifest declares the execution level `asInvoker`, so the program runs with the rights of the terminal that starts it. Operations that need administrator rights, such as `nurt service install`, changes in the machine part of the registry and writes to system directories, work in a terminal that runs as administrator. The manifest also declares long path support and UTF-8 as the code page of the process.
+
+## Interpreter names in the packages
+
+The executable `nurt` runs as `sh`, `bash`, `pwsh` (`powershell`), `node`, `npm` and `npx`, and on Windows as `cmd`, when it is started under that name. The packages register the names in a way that never takes the place of a real program, so that they do not conflict with the packages `bash`, `nodejs` and `powershell`, and after those are removed the names reach Nurt.
+
+| Package | Where the names are | How they are registered |
+|---|---|---|
+| `.deb` | links to `/usr/bin/nurt` in `/usr/lib/nurt/compat/bin` | `postinst` runs `/usr/lib/nurt/nurt-compat register`: a name that the system manages with `update-alternatives` becomes an alternative with priority 10, a name that is absent becomes a link in `/usr/bin`, a real program is left as it is. `prerm` removes what was registered. |
+| `.rpm` | the same directory | `%post` and `%preun` run the same script, with `alternatives`. |
+| Homebrew | `$(brew --prefix)/opt/nurt/libexec/compat` | the formula installs the links; the caveats name the directory to add at the end of `PATH`. Removing the formula removes them. |
+| Scoop, Chocolatey | folder `compat` next to `nurt.exe` | `nurt-compat.ps1 register` makes `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` as hard links (copies where the volume cannot link) and appends the folder to the end of `PATH` (Chocolatey: of the machine; Scoop: of the user). Removing the package runs `nurt-compat.ps1 unregister`. |
+| `install.ps1` | the same folder | the same script; `NURT_NO_COMPAT=1` skips it. |
+| winget | none | the portable package installs `nurt.exe` only; run `nurt-compat.ps1 register` from the installation folder to make the names. |
+
+The folder is at the end of `PATH` on Windows, so `cmd.exe` of the system and an installed `node.exe` keep precedence; the names reach Nurt where no such program exists. On Linux the priority of the alternative is 10, below the priorities of the packages of the distribution. The names of the setup wizard (at the start of `PATH`, with `ComSpec`) are a separate, stronger registration. `/bin/sh` of a distribution is `dash` or `bash`, which no package of Nurt replaces.
 
 ## Contents of the archives
 
