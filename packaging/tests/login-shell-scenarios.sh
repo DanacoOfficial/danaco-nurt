@@ -51,11 +51,6 @@ check() {
     fi
 }
 
-as_account() {
-    ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        -o LogLevel=ERROR "$account@localhost" "$@"
-}
-
 grep -qx "$shell" /etc/shells || fail "shell listed in /etc/shells"
 
 id "$account" >/dev/null 2>&1 || useradd --create-home --shell "$shell" "$account"
