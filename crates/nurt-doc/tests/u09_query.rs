@@ -61,7 +61,14 @@ fn path_results_get_the_key_of_their_position() {
     assert_eq!(found[0].value_type, value_type(&Value::Int(80)));
     assert_eq!(found[0].format, "json");
     assert_eq!(found[0].path, Path::new(CONFIG));
-    assert_eq!(found[0].etag, etag(CONFIG_TEXT));
+    assert_file_etag(&found[0].etag);
+}
+
+/// The etag of a file read is the text form of its tag, which ends with the
+/// hash of the content.
+fn assert_file_etag(tag: &str) {
+    assert!(tag.ends_with(&format!("-{}", etag(CONFIG_TEXT))), "{tag}");
+    assert_eq!(tag.split('-').count(), 6, "{tag}");
 }
 
 #[test]
@@ -137,7 +144,7 @@ fn entry_records_read_their_files() {
     let found = stage_query(&fixture(), ".name", record).unwrap();
     assert_eq!(keys(&found), ["name"]);
     assert_eq!(found[0].value, text("web"));
-    assert_eq!(found[0].etag, etag(CONFIG_TEXT));
+    assert_file_etag(&found[0].etag);
 }
 
 #[test]

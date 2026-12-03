@@ -1594,6 +1594,11 @@ pub struct Report {
     /// Number of parts of the construct when [`Report::parts`] is shortened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts_total: Option<u64>,
+    /// Whether the program has a `select` stage, so the records hold exactly the
+    /// fields the program named and the text view shows all of them. It is a
+    /// hint for the text view and is not part of the serialized report.
+    #[serde(skip)]
+    pub projected: bool,
 }
 
 /// One part of a control construct in a report.
@@ -1705,6 +1710,7 @@ impl Report {
             timing: None,
             parts: Vec::new(),
             parts_total: None,
+            projected: false,
         }
     }
 

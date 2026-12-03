@@ -1066,6 +1066,20 @@ mod tests {
             b"\xef\xbb\xbfa\n"
         );
     }
+
+    #[test]
+    fn utf8_with_invalid_bytes_is_refused_and_not_encoded_a_second_time() {
+        let original: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";
+        let test = with_files(&[("/data/damaged.txt", original)]);
+        let given = args(&["/data/damaged.txt"], &[("encoding", text("utf-8"))]);
+        let error = run(&test, &given).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Encoding);
+        assert!(error.to_string().contains("`ff`"), "{error}");
+        assert_eq!(
+            test.fs().read_file(&abs("/data/damaged.txt")).unwrap(),
+            original
+        );
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

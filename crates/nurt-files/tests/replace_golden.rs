@@ -362,6 +362,22 @@ fn an_empty_replacement_deletes_the_match() {
 }
 
 #[test]
+fn a_regular_expression_with_a_line_break_replaces_across_lines_without_the_flag() {
+    let test = with_files(&[("/data/a.txt", "one\ntwo\nthree\n")]);
+    let path = abs("/data/a.txt");
+    source(
+        &test,
+        &[
+            ("pattern", regex(r"one\ntwo")),
+            ("with", text("joined")),
+            ("in", files(&[&path])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(content(&test, &path), "joined\nthree\n");
+}
+
+#[test]
 fn every_occurrence_is_replaced_by_default_and_whole_word_limits_matches() {
     let test = with_files(&[("/data/a.txt", "id idx id_2 id\n")]);
     let path = abs("/data/a.txt");
@@ -573,6 +589,26 @@ fn legacy_encodings_and_line_endings_survive_a_replacement() {
     let mut expected = vec![0xff, 0xfe];
     expected.extend("a\r\nc\r\n".encode_utf16().flat_map(u16::to_le_bytes));
     assert_eq!(test.fs().read_file(&wide).unwrap(), expected);
+}
+
+#[test]
+fn utf8_with_invalid_bytes_is_refused_and_left_untouched() {
+    let test = TestContext::new();
+    let path = abs("/data/damaged.txt");
+    let original: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";
+    test.fs().write_file(&path, original).unwrap();
+    let error = source(
+        &test,
+        &[
+            ("pattern", text("koniec")),
+            ("with", text("\u{17c}\u{f3}\u{142}w")),
+            ("in", files(&[&path])),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Encoding);
+    assert!(error.to_string().contains("`ff`"), "{error}");
+    assert_eq!(test.fs().read_file(&path).unwrap(), original);
 }
 
 #[test]

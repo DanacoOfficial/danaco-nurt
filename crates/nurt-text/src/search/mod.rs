@@ -84,7 +84,7 @@ use nurt_contracts::record::RegexEngine;
 
 pub use self::error::SearchError;
 pub use self::hit::{Captures, ContextLine, Group, Hit, Match, Summary};
-pub use self::pattern::{DEFAULT_BACKTRACK_LIMIT, Pattern};
+pub use self::pattern::{DEFAULT_BACKTRACK_LIMIT, Pattern, regex_crosses_lines};
 
 use self::pattern::{CompileSettings, PatternSet};
 use self::scan::{line_end, line_start};
