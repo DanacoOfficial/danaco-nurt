@@ -37,6 +37,7 @@
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub(crate) mod clipboard;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]

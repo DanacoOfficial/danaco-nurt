@@ -21,6 +21,7 @@
 //! a carriage return and a line feed.
 
 pub(crate) mod choice;
+pub(crate) mod clip;
 pub(crate) mod find;
 pub(crate) mod glob;
 pub(crate) mod more;
@@ -87,6 +88,7 @@ pub(crate) type NativeProgram =
 /// Native programs sorted by name (lower case, without extension).
 pub(crate) const NATIVE_PROGRAMS: &[(&str, NativeProgram)] = &[
     ("choice", choice::run),
+    ("clip", clip::run),
     ("find", find::run),
     ("more", more::run),
     ("sort", sort::run),
