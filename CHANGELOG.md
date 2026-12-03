@@ -28,6 +28,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Bash translation: `${v:=x}` becomes `let v = evaluate default(@v, "x")`
+  before the command that reads `@v`, `: ${v:=x}` and `: $((i += 1))` are
+  only the `let`, an assignment inside `$(( ))` (`=`, `+=`, `-=`, `*=`, `/=`,
+  `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `**=`, `++i`, `i++`, `--i`, `i--`)
+  binds the new value first, and `$SECONDS` is `to_int(elapsed() / 1s)` in
+  values, arithmetic and conditions; `$?` is `exit_code` in a condition.
 - `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
   `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
   was written into a file. `Wait-Process -Name N` ends with the fix `while
