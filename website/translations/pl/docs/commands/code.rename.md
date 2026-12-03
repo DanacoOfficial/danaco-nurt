@@ -35,7 +35,16 @@ tekstowych są zmieniane wyłącznie z `include_comments` i `include_strings`.
 
 Silnik jest podany w wyniku. Podgląd ma `source` (`lsp` lub `syntax`), `server` i
 `confidence` w rekordzie `map`, a rekord `effect` zlicza edycje w `lsp_edits` albo
-w `syntax_edits`. Zmiana nazwy, która poszła przez analizę składniową, chociaż
+w `syntax_edits`, a pierwszy wiersz wyniku zmiany nazwy podaje silnik, który
+wprowadził zmiany, z tych samych liczników `summary` raportu:
+
+```text
+OK code.rename · 7 repl · 3 files · engine lsp · undo 5
+OK code.rename · 7 repl · 3 files · engine syntax · undo 6
+```
+
+Gdy edycje wprowadziły oba silniki, wiersz podaje liczbę dla każdego z nich:
+`engine lsp 4 + syntax 3`. Zmiana nazwy, która poszła przez analizę składniową, chociaż
 `source: auto` dopuszcza serwer, zawiera uwagę `semantic_fallback` z przyczyną i
 wskazówką, co zrobić: serwera nie znaleziono w `PATH` silnika (zainstaluj go albo
 ustaw `code.servers.<language>.command` i sprawdź `code.servers_allow`), nie
