@@ -25,12 +25,14 @@ Programy zewnętrzne uruchamia bezpośrednio (`fork` i `execve` w systemach Unix
 
 | Dialekt | Nazwa w raportach | Wybierany przez |
 |---|---|---|
-| `Sh` | `sh` | `argv[0]` równe `sh` lub `dash`; opcja `nurt --sh`; wywołanie `Dialect::Sh` |
-| `Bash` | `bash` | `argv[0]` równe `bash`; opcja `nurt --bash`; wywołanie `Dialect::Bash` |
+| `Sh` | `sh` | osobowość `Sh` hosta interpreterów: `argv[0]` równe `sh`, `dash` lub `ash`, `NURT_PERSONALITY=sh` albo podpolecenie `nurt sh` |
+| `Bash` | `bash` | osobowość `Bash` hosta interpreterów: `argv[0]` równe `bash`, `NURT_PERSONALITY=bash` albo podpolecenie `nurt bash` |
 
-Nazwą programu jest ostatni człon `argv[0]` bez katalogu i bez przyrostka `.exe`.
-Nazwa zaczynająca się od `-` oznacza powłokę logowania: pliki profilu są czytane
-tak, jak przewiduje dialekt.
+Wybór osobowości należy do skrzynki `nurt-interp-host` i do `nurt-cli`. Skrzynka
+`nurt-shcompat` otrzymuje osobowość w wywołaniu (sekcja 2). Nazwą programu jest
+ostatni człon `argv[0]` bez katalogu i bez przyrostka `.exe`. Nazwa zaczynająca
+się od `-` oznacza powłokę logowania: pliki profilu są czytane tak, jak
+przewiduje dialekt.
 
 `Sh` implementuje język poleceń powłoki POSIX.1-2024 z rozszerzeniami, które
 zapewnia `dash`, między innymi `local` i `echo -n`. `Bash` implementuje język
@@ -71,16 +73,40 @@ od innych skrzynek obszaru roboczego.
 | `ShellOptions` | początkowy stan `set -e -u -x -f -C -o pipefail` i `shopt` |
 | `ParseError` | błąd składni z wierszem, kolumną i komunikatem dialektu |
 | `parse(source, dialect)` | parsuje kompletny tekst do drzewa składni bez wykonania; używane przez `-n` |
-| `run(request)` | wykonuje żądanie w rozwidlonym procesie, z katalogiem roboczym i środowiskiem żądania, i przechwytuje wyjście |
-| `run_in_process(request)` | wykonuje żądanie w bieżącym procesie na jego standardowych deskryptorach; zwraca status wyjścia |
-| `main_entry(argv)` | wiersz poleceń powłoki według sekcji 1.1; zwraca status wyjścia |
+| `execute(request)` | wykonuje żądanie w rozwidlonym procesie, z katalogiem roboczym i środowiskiem żądania, i przechwytuje wyjście |
+| `execute_in_process(request)` | wykonuje żądanie w bieżącym procesie na jego standardowych deskryptorach; zwraca status wyjścia |
+| `run(invocation)` | punkt wejścia kontraktu interpreterów: przyjmuje `nurt_interp_host::Invocation`, czyta wiersz poleceń powłoki z sekcji 1.1 z `invocation.args`, wybiera dialekt według `invocation.personality`, używa `invocation.program` dla `$0` i powłoki logowania i zwraca status wyjścia procesu |
 
-`run` izoluje wywołującego: katalog roboczy, środowisko, zmienne, pułapki i
+`execute` izoluje wywołującego: katalog roboczy, środowisko, zmienne, pułapki i
 `exit` skryptu nie docierają do procesu wywołującego. Wywołujący nie może
 trzymać blokady, której mógłby potrzebować proces potomny; wiersz poleceń Nurt
 wywołuje `run` w stanie jednowątkowym.
 
-### 2.1 Oznaczenie w raporcie {#21-report-marker}
+### 2.1 Parser i drzewo składni {#21-parser-and-syntax-tree}
+
+`parse(source, dialect)` czyta kompletny tekst. `Parser::new(source, dialect)`
+czyta przyrostowo: `next_line()` zwraca elementy jednego wiersza poleceń albo
+całego polecenia złożonego, które wiersz rozpoczyna, a na końcu tekstu zwraca
+`None`. Interpreter definiuje alias lub funkcję z jednego wiersza, zanim zażąda
+następnego, dzięki czemu definicja obowiązuje w kolejnych wierszach tak jak w
+bash. `Parser::set_aliases` podaje aliasy, które parser rozwija w miejscu nazwy
+polecenia; nazwa nie jest rozwijana ponownie wewnątrz własnego rozwinięcia.
+
+Drzewem składni jest publiczny moduł `ast`. Słowo jest listą części, z których
+każda jest tekstem niecytowanym, tekstem w apostrofach, znakiem poprzedzonym
+ukośnikiem, tekstem `$'...'`, częściami w cudzysłowach, rozwinięciem parametru,
+podstawieniem polecenia, rozwinięciem arytmetycznym, podstawieniem procesu albo
+przedrostkiem tyldy. Parser nie oblicza rozwinięć. Treść dokumentu wbudowanego
+jest przechowywana w przekierowaniu i uzupełniana po przeczytaniu wierszy
+następujących po wierszu polecenia. Głębokość zagnieżdżonych konstrukcji jest
+ograniczona do 256; głębszy tekst jest błędem składni.
+
+Błędem parsera jest `ParseError` z wierszem, kolumną i komunikatem bash
+(``syntax error near unexpected token `X'``, `syntax error: unexpected end of file`,
+``unexpected EOF while looking for matching `"'``). Pole `incomplete` ma wartość
+prawda, gdy dalszy tekst mógłby dokończyć konstrukcję.
+
+### 2.2 Oznaczenie w raporcie {#22-report-marker}
 
 Raport Nurt dla wykonania przez ten interpreter zawiera notatkę `compat: sh`
 lub `compat: bash` (`Dialect::compat_label`). Wykonanie przez tłumacza ze
@@ -241,10 +267,11 @@ UTF-8, w słowie, zmiennej lub nazwie pliku jest zastępowany przez `U+FFFD` w
 chwili wejścia do interpretera. Środowisko i argumenty programów zewnętrznych
 są przekazywane jako UTF-8.
 
-Interpreter jest zbudowany dla systemów Unix. W systemie Windows skrzynka
-udostępnia parser i `parse`; `run`, `run_in_process` i `main_entry` zwracają
-błąd `E_UNSUPPORTED`, a `nurt -c` nadal tłumaczy wiersze przez `nurt-correct`.
-Interpretery plików `.bat`, `.cmd` i `.ps1` są odrębnymi pakietami wydania.
+Interpreter działa w systemach Unix. W systemie Windows skrzynka udostępnia
+parser i `parse`; `execute`, `execute_in_process` i `run` zgłaszają, że
+interpreter wymaga systemu Unix, i zwracają status 1, a `nurt -c` nadal tłumaczy
+wiersze przez `nurt-correct`. Interpretery plików `.bat`, `.cmd` i `.ps1` są
+odrębnymi pakietami wydania.
 
 ## 5. Zgodność {#5-conformance}
 
