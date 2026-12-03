@@ -28,7 +28,9 @@ workspace = true
 nurt-interp-host = { path = "../nurt-interp-host" }
 nurt-js = { path = "../nurt-js", version = "0.1.5" }
 nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.5" }
+nurt-node-resolve = { path = "../nurt-node-resolve", version = "0.1.5" }
 libc = { workspace = true }
+url = { workspace = true }
 thiserror = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
