@@ -5119,6 +5119,7 @@ dependencies = [
  "nurt-catalog",
  "nurt-contracts",
  "nurt-core",
+ "nurt-correct",
  "nurt-ext",
  "nurt-ffi",
  "nurt-fs",

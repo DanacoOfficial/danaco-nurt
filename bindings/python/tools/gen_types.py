@@ -251,7 +251,8 @@ def render(spec_dir: Path) -> str:
         f"\n\n\nREQUEST_OPTIONS: Tuple[str, ...] = (\n{names}\n)\n"
         '"""Names of the options of ``nurt-request/1``."""\n'
     )
-    used = [name for name in TYPING_NAMES if re.search(rf"\b{name}\b", body)]
+    code = re.sub(r'"""[\s\S]*?"""', "", body)
+    used = [name for name in TYPING_NAMES if re.search(rf"\b{name}\b", code)]
     header = f"{MODULE_DOC}\n\nfrom __future__ import annotations\n\nfrom typing import {', '.join(used)}"
     return header + body
 
@@ -305,7 +306,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             sys.stderr.write(f"{arguments.output} is out of date; run tools/gen_types.py\n")
             return 1
         return 0
-    arguments.output.write_text(header + text + footer, encoding="utf-8")
+    with arguments.output.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(header + text + footer)
     return 0
 
 

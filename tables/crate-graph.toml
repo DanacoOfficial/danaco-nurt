@@ -406,6 +406,7 @@ summary = "Command line interface, interactive shell and subcommands."
 deps = [
   "nurt-contracts",
   "nurt-core",
+  "nurt-correct",
   "nurt-mcp",
   "nurt-tooldef",
   "nurt-langserver",

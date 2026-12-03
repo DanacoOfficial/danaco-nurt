@@ -12,13 +12,16 @@
 //! Command line of the measures M1 to M3 of the shell replacement.
 //!
 //! ```text
-//! shell-replacement --corpus tests/corpus [--nurt PATH] [--jobs N]
+//! shell-replacement --corpus DIR [--commands DIR]... [--nurt PATH] [--jobs N]
 //!                   [--json FILE] [--text FILE] [--check-tasks] [--limit N]
 //! ```
 //!
 //! Without `--json` and `--text` the text report goes to the standard output.
 //! `--nurt` defaults to the environment variable `NURT_BIN` and then to
-//! `nurt`.
+//! `nurt`. `--commands` names a directory of command files of the format of
+//! `agent-commands` and can be repeated; the environment variable
+//! `NURT_AGENT_COMMANDS` holds further directories separated like the entries
+//! of `PATH`. The program has no default corpus or command directory.
 
 #![forbid(unsafe_code)]
 
@@ -45,6 +48,10 @@ struct Cli {
     /// Corpus directory with agent-commands, scripts and reference-tasks.
     #[arg(long)]
     corpus: PathBuf,
+    /// Directory with command files of the format of agent-commands; can be
+    /// repeated and adds to the directories of NURT_AGENT_COMMANDS.
+    #[arg(long = "commands")]
+    commands: Vec<PathBuf>,
     /// The nurt executable; the environment variable NURT_BIN, then `nurt`.
     #[arg(long)]
     nurt: Option<PathBuf>,
@@ -73,8 +80,14 @@ fn execute(cli: Cli) -> Result<()> {
     let jobs = cli.jobs.unwrap_or_else(|| {
         std::thread::available_parallelism().map_or(DEFAULT_JOBS, NonZeroUsize::get)
     });
+    let mut extra_commands = cli.commands;
+    if let Some(value) = std::env::var_os("NURT_AGENT_COMMANDS") {
+        extra_commands
+            .extend(std::env::split_paths(&value).filter(|path| !path.as_os_str().is_empty()));
+    }
     let options = Options {
         corpus: cli.corpus,
+        extra_commands,
         nurt,
         jobs,
         check_tasks: cli.check_tasks,

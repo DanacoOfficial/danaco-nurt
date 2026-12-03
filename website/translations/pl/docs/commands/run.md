@@ -18,7 +18,9 @@ run <command> [name: value]...
 
 ## Opis {#description}
 
-`run` uruchamia program z argumentami z `command` jako listą. Powłoka nie bierze udziału: argumenty trafiają do programu dokładnie tak, jak zapisano, a składnia powłoki, taka jak `|`, `>`, `*` lub `$NAME`, nie ma znaczenia. Skrypt powłoki jest uruchamiany jako osobny program, na przykład `run ["bash", "-c", "make && make install"]`.
+`run` uruchamia program z argumentami z `command` jako listą. Powłoka nie bierze udziału: argumenty trafiają do programu dokładnie tak, jak zapisano, a składnia powłoki, taka jak `|`, `>`, `*` lub `$NAME`, nie ma znaczenia. To, co robi wiersz powłoki, ma postać w Nurt: potok to `|>`, `2>&1` to `merge_stderr: true`, `tail -20` to `tail: 20`, lista połączona przez `&&` to `steps`, a program systemu to wiersz `make test -j4`.
+
+Wiersz programu. Słowa `command` można zapisać jako słowa wiersza powłoki, bez `run` i bez listy: wiersz, który zaczyna się od nazwy programu znalezionego w `PATH` (w systemie Windows z rozszerzeniami z `PATHEXT`), a nie od nazwy polecenia, jest `run` tego programu. `make test -j4` to `run ["make", "test", "-j4"]`, a `make test cwd: "/srv/app" timeout: 10m` to `run ["make", "test"] cwd: "/srv/app" timeout: 10m`. Słowa zachowują cytowanie powłok POSIX (`"…"`, `'…'`, `\`); żadne słowo nie jest dzielone, rozwijane ani dopasowywane do nazw plików, a niecytowany wzorzec to `E_UNCORRECTABLE` (należy go ująć w cudzysłów, aby przekazać go bez zmian). Polecenie Nurt ma pierwszeństwo przed programem o tej samej nazwie (`find`, `sort`, `list`); przedrostek `^` uruchamia program: `^sort -u` to `run ["sort", "-u"]`. Raport podaje korektę `B60` i uruchomiony program, a wywołanie kosztuje jedno wywołanie, tak samo jak polecenie. Kolejność pierwszeństwa opisuje [gramatyka](../../spec/grammar.md).
 
 `cwd` jest katalogiem roboczym programu. Bez `cwd` program działa w katalogu z parametru wywołania `base`, a bez `base` w bieżącym katalogu procesu konsoli; niepowodzeniem, z `E_MISSING_PARAM`, kończy się tylko proces bez użytecznego bieżącego katalogu. Względny `cwd` jest traktowany względem `base`, a bez `base` kończy się błędem `E_PATH_RELATIVE`.
 
@@ -59,9 +61,11 @@ Gdy odpowiedź pomija wiersze lub obcina wiersze, raport zawiera pole `continuat
 
 `run` czeka na program do `wait`. Program, który kończy się w czasie `wait`, daje rekord `exec`. Program nadal działający po `wait` jest kontynuowany jako zadanie w tle, a wynikiem jest rekord `job` ze `state: running`; etapy po skutku są wtedy pomijane, a raport zawiera `post_stages_deferred`. `background: true` jest tym samym co `wait: 0s`, z tą różnicą, że program ma 75 ms na wykazanie, że wystartował: program, który kończy się w tym czasie, na przykład taki, który zawodzi przy starcie, daje swój rekord `exec` z kodem zakończenia, a jego zadanie jest końcowe w `jobs`, gdy wywołanie wraca; `wait: forever` czeka do `timeout`. Parametry, których program nie podaje, przyjmują wartości z kluczy konfiguracji `run.timeout`, `run.wait`, `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`, `output.tail` i `output.max_bytes`.
 
-`run` uruchamia program bez powłoki, więc wiersz z potokami, przekierowaniami lub `&&` wymaga parametru `shell` (`sh`, `bash`, `powershell` lub `cmd`; domyślnie `none`). Z powłoką `command` jest jednym tekstem, wierszem powłoki, a program jest uruchamiany jako `sh -c "line"` (`bash -c`, `pwsh -NoProfile -NonInteractive -Command` albo `powershell`, gdy `pwsh` nie jest zainstalowane, `cmd /C`). Uruchomienie ma zadania, werdykt, limity, `cwd`, `env` i stan sesji jak każde inne `run`; rekord pokazuje wiersz poleceń, który został uruchomiony. Skutek jest klasyfikowany jak dla programu nieznanego poleceniu nurt: zmiany plików są wykrywane i zachowywane, inne skutki nie są znane. Niezainstalowana powłoka kończy się błędem `E_PROGRAM_NOT_FOUND` z `fix` wskazującym powłokę, która jest zainstalowana; `shell` z rekordami wejściowymi jest odrzucane z `E_INVALID_VALUE`.
+Parametr `shell` (`sh`, `bash`, `powershell` lub `cmd`; domyślnie `none`) jest trybem zgodności, który pozostaje dla wiersza powłoki bez postaci w Nurt; żadne tłumaczenie, błąd ani raport go nie proponuje. Jest przestarzały, podobnie jak wywołania `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` i `run ["cmd", "/C", …]`: uruchomienie działa jak dotąd, a raport zawiera notatkę `deprecated_shell` (waga `warning`), której `detail` ma postać `deprecated: shell; use: <program>` z programem Nurt, który korektor podaje dla wiersza, albo samo `deprecated: shell`, gdy wiersz nie ma tłumaczenia. Potok to `|>`, `2>&1` to `merge_stderr: true`, a lista połączona przez `&&` to `steps`. Z powłoką `command` jest jednym tekstem, wierszem powłoki, a program jest uruchamiany jako `sh -c "line"` (`bash -c`, `pwsh -NoProfile -NonInteractive -Command` albo `powershell`, gdy `pwsh` nie jest zainstalowane, `cmd /C`). Uruchomienie ma zadania, werdykt, limity, `cwd`, `env` i stan sesji jak każde inne `run`; rekord pokazuje wiersz poleceń, który został uruchomiony. Skutek jest klasyfikowany jak dla programu nieznanego poleceniu nurt: zmiany plików są wykrywane i zachowywane, inne skutki nie są znane. Niezainstalowana powłoka kończy się błędem `E_PROGRAM_NOT_FOUND` z `fix` wskazującym powłokę, która jest zainstalowana; `shell` z rekordami wejściowymi jest odrzucane z `E_INVALID_VALUE`.
 
 Program, który działa dłużej niż `wait`, nie jest kończony: jest kontynuowany jako zadanie w tle. Bez `timeout` wywołania program nie ma limitu czasu (`run.timeout` wynosi `0s`, a `timeout: 0s` oznacza to samo); `timeout` kończy program błędem `E_TIMEOUT`, jak dotąd. Wynikiem przejścia w tło jest rekord `job` z identyfikatorem, początkiem i końcem dotychczasowego wyjścia w budżecie uruchomienia (`head`, `tail`, `max_bytes`) oraz plikami pełnego wyjścia (`output_file` albo `stdout_file` i `stderr_file`).
+
+Priorytet i limity programu. `priority` to `low`, `normal`, `high` albo wartość `nice` od -20 do 19, tak jak podaje ją `nice -n` (w systemach uniksowych `low` to 10, a `high` to -5; Windows odwzorowuje wartość na najbliższą klasę priorytetu). Wartość niższa od bieżącej wymaga uprawnień i bez nich program zachowuje odziedziczony priorytet. `io_priority` (`idle`, `low`, `normal`, `high`) jest priorytetem wejścia i wyjścia dysku, `ionice`; tylko Linux. `max_open_files` (`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`), `max_stack` (`ulimit -s`) i `core_dump: false` (`ulimit -c 0`) ustawiają limity systemu dla programu, razem z `max_cpu` (`ulimit -t`) i `max_memory` (`ulimit -v`); w systemie Windows istnieją tylko `max_processes`, `max_cpu` i `max_memory`, przez obiekt zadania, a pozostałe kończą się błędem `E_OS_ONLY`. `umask` jest maską tworzenia plików w cyfrach ósemkowych, zapisywaną `umask: "022"`; istnieje tylko w systemach uniksowych, ponieważ Windows tworzy pliki z domyślną listą kontroli dostępu ich katalogu (ustawia się ją przez `attributes acl:`). Limity dotyczą programu i wszystkiego, co uruchamia, tak jak po `ulimit` w powłoce, która go uruchamia. Sesja może przechowywać te same wartości dla każdego programu (zob. `session`); parametry wywołania mają pierwszeństwo. `limits` wypisuje to, co program dziedziczy.
 
 Sesja wywołania może ustawić katalog, zmienne i środowisko wirtualne każdego `run` (zob. `session`): kolejność pierwszeństwa katalogu roboczego to `cwd`, parametr wywołania `base`, `base` sesji, bieżący katalog procesu; zmienne sesji mają pierwszeństwo przed `env` wywołania, a wynik `run` ich nie powtarza.
 
@@ -120,7 +124,14 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Metoda wykrywania zmian wprowadzonych przez program. |
 | `max_cpu` | `duration` | none | Limit czasu procesora. |
 | `max_memory` | `size` | none | Limit pamięci. |
-| `priority` | `enum(low\|normal\|high)` | `normal` | Priorytet szeregowania. |
+| `priority` | `enum(low\|normal\|high) \| int` | `normal` | Priorytet szeregowania: low, normal, high albo wartość nice od -20 do 19, jak podaje ją nice -n; ujemna wartość wymaga uprawnień. |
+| `io_priority` | `enum(idle\|low\|normal\|high)` | none | Priorytet wejścia i wyjścia dysku programu (ionice); tylko Linux. |
+| `umask` | `text \| int` | none | Maska tworzenia plików programu w cyfrach ósemkowych, 022 lub "022"; tylko systemy uniksowe. |
+| `max_open_files` | `int` | none | Limit otwartych plików programu (ulimit -n); tylko systemy uniksowe. |
+| `max_processes` | `int` | none | Limit procesów: konta w systemach uniksowych (ulimit -u), całego drzewa w systemie Windows. |
+| `max_file_size` | `size` | none | Limit rozmiaru pliku zapisywanego przez program (ulimit -f); tylko systemy uniksowe. |
+| `max_stack` | `size` | none | Limit stosu programu (ulimit -s); tylko systemy uniksowe. |
+| `core_dump` | `bool` | none | false zabrania plików core (ulimit -c 0). |
 | `label` | `text` | none | Krótka nazwa zadania. |
 | `description` | `text` | none | Opis zadania. |
 | `progress` | `regex` | none | Wzorzec wierszy wyjścia zgłaszających postęp. |
@@ -204,10 +215,10 @@ Powtórzenie uruchomienia, które kończy się kodem 75, używanym przez program
 run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
 ```
 
-Uruchomienie potoku powłoki:
+Połączenie standardowego wyjścia błędów ze standardowym wyjściem i zachowanie ostatnich 20 wierszy, jak robi to wiersz powłoki `cargo test 2>&1 | tail -20`:
 
 ```nurt example
-run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
 ```
 
 Zakończenie niepowodzeniem, gdy program kończy się kodem innym niż zero:

@@ -41,6 +41,10 @@ pub(crate) enum Simple {
     Minus,
     #[token("*")]
     Star,
+    #[token("**")]
+    StarStar,
+    #[token("%")]
+    Percent,
     #[token("=")]
     Eq,
     #[token(":")]
@@ -127,6 +131,8 @@ impl Simple {
             Self::Plus => TokenKind::Plus,
             Self::Minus => TokenKind::Minus,
             Self::Star => TokenKind::Star,
+            Self::StarStar => TokenKind::StarStar,
+            Self::Percent => TokenKind::Percent,
             Self::Eq => TokenKind::Eq,
             Self::Colon => TokenKind::Colon,
             Self::Comma => TokenKind::Comma,
