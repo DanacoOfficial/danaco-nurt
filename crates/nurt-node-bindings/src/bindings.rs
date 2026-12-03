@@ -61,6 +61,10 @@ macro_rules! declare_bindings {
 }
 
 declare_bindings! {
+    builtins,
+    fs,
+    fs_dir,
+    fs_event_wrap,
     process_methods,
     timers,
     uv,

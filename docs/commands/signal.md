@@ -63,6 +63,23 @@ the fix is `stop`. Every other signal, such as `usr1`, `usr2`, `winch` or `alrm`
 has no equivalent and fails with `E_OS_ONLY` and the fix `signals`; the command
 does not pretend to send it.
 
+**Receiving.** A program of the command line receives the signals that end it
+and runs the handlers `on_signal interrupt`, `on_signal terminate` and
+`on_signal hangup`, then the cleanups of `on_exit`, and rolls back the entry
+that was running:
+
+| Unix | Windows | Handler |
+|---|---|---|
+| `SIGINT` | Ctrl-C, Ctrl-Break | `interrupt` |
+| `SIGTERM` | logoff, shutdown | `terminate` (also runs `hangup`) |
+| `SIGHUP` | closing of the console | `hangup` |
+
+A second signal ends the process at once, for a program that does not react to
+the first. On Windows the system ends a closing console after about five
+seconds, so the handlers have 4.5 seconds. The signals are received by the
+process of the command line (`nurt exec`, `nurt <program>`, a script and a
+program file); the servers answer many programs and end them by cancellation.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

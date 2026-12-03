@@ -18,7 +18,7 @@ disks.format <device> fs: <enum(ext4|xfs|btrfs|vfat|ntfs|exfat)> [name: value]..
 
 ## Opis {#description}
 
-`disks.format` tworzy system plików za pomocą `mkfs.<type>` w systemie Linux, `diskutil eraseVolume` w systemie macOS i `Format-Volume` w systemie Windows. Zmiana jest nieodwracalna. Podgląd i raport wymieniają urządzenie, jego partycje, systemy plików, punkty montowania oraz rozmiar danych, które zostaną utracone; urządzenie z zamontowaną partycją jest odrzucane z kodem `E_IN_USE`. `fs` przyjmuje wartości `ext4`, `xfs`, `btrfs`, `vfat`, `ntfs` lub `exfat` (macOS akceptuje `vfat` i `exfat`).
+`disks.format` tworzy system plików za pomocą `mkfs.<type>` w systemie Linux, `diskutil eraseVolume` w systemie macOS i `format` w systemie Windows. Zmiana jest nieodwracalna. Podgląd i raport wymieniają urządzenie, jego partycje, systemy plików, punkty montowania oraz rozmiar danych, które zostaną utracone; urządzenie z zamontowaną partycją jest odrzucane z kodem `E_IN_USE`. `fs` przyjmuje wartości `ext4`, `xfs`, `btrfs`, `vfat`, `ntfs` lub `exfat` (macOS akceptuje `vfat` i `exfat`).
 
 Uprawnienia: polecenie przyjmuje `privilege`; zapisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z powodu braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
@@ -47,7 +47,7 @@ Formatowanie jest nieodwracalne: jedynym zabezpieczeniem jest podgląd.
 | Odwracalność | `irreversible` |
 | Implementacja | `system_program` |
 | Warunki odwracalności | Nieodwracalne; podgląd wymienia urządzenie, jego partycje, systemy plików, punkty montowania oraz rozmiar danych, które zostaną utracone. |
-| External use | `system_program`: `mkfs`, `lsblk`, `diskutil`, `powershell`; Systemy plików są tworzone za pomocą mkfs w systemie Linux, diskutil w systemie macOS i Format-Volume w systemie Windows. |
+| External use | `system_program`: `mkfs`, `lsblk`, `diskutil`, `format`; Systemy plików są tworzone za pomocą mkfs w systemie Linux, diskutil w systemie macOS i format w systemie Windows. |
 
 ## Przykłady {#examples}
 

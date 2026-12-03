@@ -598,6 +598,102 @@ fn a_directory_is_rejected_as_standard_input() {
     assert_eq!(rejected(&args, &ctx(&[])), ErrorCode::NotFound);
 }
 
+fn descriptors(entries: &[(&str, &str)]) -> Value {
+    let mut fields = nurt_contracts::value::Fields::new();
+    for (key, text) in entries {
+        fields.insert((*key).to_owned(), Value::Text((*text).to_owned()));
+    }
+    Value::Map(fields)
+}
+
+#[test]
+fn fds_give_the_files_of_descriptors_above_two_in_the_order_of_their_numbers() {
+    use crate::iface::{DescriptorAccess, ExtraDescriptor};
+
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("in.txt"), "x").unwrap();
+    let args = run_args(
+        &["print-argv"],
+        dir.path(),
+        vec![(
+            "fds",
+            descriptors(&[
+                ("9", "<>both.txt"),
+                ("4", "<in.txt"),
+                ("3", ">out.txt"),
+                ("5", ">> log.txt"),
+            ]),
+        )],
+    );
+    let (request, _) = planned(&args, &ctx(&[]));
+    let numbers: Vec<u32> = request
+        .spawn
+        .descriptors
+        .iter()
+        .map(|descriptor| descriptor.number)
+        .collect();
+    assert_eq!(numbers, vec![3, 4, 5, 9]);
+    assert_eq!(
+        request.spawn.descriptors[0],
+        ExtraDescriptor {
+            number: 3,
+            path: dir.path().join("out.txt"),
+            access: DescriptorAccess::Write,
+        }
+    );
+    assert_eq!(request.spawn.descriptors[1].access, DescriptorAccess::Read);
+    assert_eq!(
+        request.spawn.descriptors[2].path,
+        dir.path().join("log.txt")
+    );
+    assert_eq!(
+        request.spawn.descriptors[3].access,
+        DescriptorAccess::ReadWrite
+    );
+}
+
+#[test]
+fn a_file_written_through_a_descriptor_is_a_target_of_change_detection() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("out.txt");
+    let written = format!(">{}", target.display());
+    let args = run_args(
+        &["print-argv"],
+        dir.path(),
+        vec![("fds", descriptors(&[("3", written.as_str())]))],
+    );
+    let (request, _) = planned(&args, &ctx(&[]));
+    assert!(request.track.preserve.contains(&target));
+    assert!(request.track.watch.contains(&target));
+}
+
+#[test]
+fn fds_with_a_bad_key_or_value_are_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    for (key, value, code) in [
+        ("2", ">out.txt", ErrorCode::InvalidValue),
+        ("x", ">out.txt", ErrorCode::InvalidValue),
+        ("256", ">out.txt", ErrorCode::InvalidValue),
+        ("3", "out.txt", ErrorCode::InvalidValue),
+        ("3", ">", ErrorCode::InvalidValue),
+        ("3", "<absent.txt", ErrorCode::NotFound),
+    ] {
+        let args = run_args(
+            &["print-argv"],
+            dir.path(),
+            vec![("fds", descriptors(&[(key, value)]))],
+        );
+        assert_eq!(rejected(&args, &ctx(&[])), code, "{key} {value}");
+    }
+    let not_a_map = run_args(
+        &["print-argv"],
+        dir.path(),
+        vec![("fds", Value::Text(">out.txt".to_owned()))],
+    );
+    assert_eq!(rejected(&not_a_map, &ctx(&[])), ErrorCode::Type);
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

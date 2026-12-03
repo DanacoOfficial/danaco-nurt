@@ -48,6 +48,7 @@ use super::{Execution, FunctionDef, RunState};
 use crate::effect::target_text;
 use crate::flow::{at_step, internal};
 use crate::outcome::{ConstructOutcome, EffectReport, OperationOutcome, Outcome, ResultData};
+use crate::substitute::scalar_of;
 
 /// State and outcome of one iteration that ran on its own thread.
 type Finished = (RunState, Result<()>);
@@ -1095,8 +1096,25 @@ impl<'e> Execution<'e> {
                 },
                 _ => return Err(internal("the plan holds a statement of an unknown kind")),
             }
+            if self.ended_by_stage() {
+                return Ok(Control::Exit);
+            }
         }
         Ok(Control::Next)
+    }
+
+    /// Whether a stage ended the program, as `exec` does when it replaces the
+    /// console process. The program then ends as with `exit 0`: nothing after
+    /// the statement runs, the cleanups do.
+    pub(super) fn ended_by_stage(&self) -> bool {
+        if !self.ctx.program_ended() {
+            return false;
+        }
+        self.exit
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert(0);
+        true
     }
 
     /// Whether an `exit` asked to end the program.
@@ -1124,6 +1142,7 @@ impl<'e> Execution<'e> {
         let raised = match self.ctx.cancel().reason() {
             Some(CancelReason::Requested) => Some("interrupt"),
             Some(CancelReason::Shutdown) => Some("terminate"),
+            Some(CancelReason::Hangup) => Some("hangup"),
             _ => None,
         };
         let cleaner = match self.for_cleanup() {
@@ -1876,34 +1895,6 @@ fn handle_op(effect: &Option<EffectReport>) -> bool {
         .is_some()
 }
 
-/// Value of a reading pipeline inside an expression: the only field of the
-/// only record, the only record, or the list of records.
-fn scalar_of(data: &ResultData) -> Value {
-    if let Some(value) = &data.value {
-        return value.clone();
-    }
-    match data.records.as_slice() {
-        [record] => single_field(record),
-        _ => data.to_value(),
-    }
-}
-
-fn single_field(record: &Record) -> Value {
-    if record.kind == RecordKind::Value
-        && let Some(value) = record.get("value")
-    {
-        return value.clone();
-    }
-    let mut fields = record
-        .fields
-        .iter()
-        .filter(|(_, value)| !matches!(value, Value::Null));
-    match (fields.next(), fields.next()) {
-        (Some((_, value)), None) => value.clone(),
-        _ => Value::Record(record.clone()),
-    }
-}
-
 /// The integers of a range that `each` visits, from its lower to its upper
 /// bound.
 fn range_items(range: nurt_contracts::value::Range) -> Result<Vec<Value>> {
@@ -1962,7 +1953,8 @@ fn is_fatal(error: &Error) -> bool {
 }
 
 /// Whether a handler for `wanted` runs when the program was ended by
-/// `raised`: `hangup` is handled by the same cancellation as `terminate`.
+/// `raised`: a handler of `hangup` also runs when the program is asked to
+/// `terminate`, which a console treats alike.
 fn signal_matches(wanted: &str, raised: &str) -> bool {
     wanted == raised || (wanted == "hangup" && raised == "terminate")
 }
