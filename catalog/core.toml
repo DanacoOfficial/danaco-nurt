@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "core"
-summary = "Core commands for files, text, records, programs, the journal and help."
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
 
 # Sources of files and content.
 
