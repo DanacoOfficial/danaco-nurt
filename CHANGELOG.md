@@ -289,6 +289,14 @@ their own version numbers, described in the specification.
   (`null` removes the variable) when no program follows them; before a program
   the variable stays in that `run` as `env:`. Consecutive `export` and `unset`
   lines are one call.
+- Facts of the running program in expressions: `pid()`, `parent_pid()` (Linux),
+  `hostname()`, `elapsed()` (a `duration`) and `env(name)` (the environment of
+  the engine process, `null` when unset). The names `getpid`, `getppid`,
+  `gethostname` and `getenv` are corrected to them. Translation of bash: `$$`,
+  `$PPID`, `$HOSTNAME`, `$RANDOM` (`random(0..32767)`) and `$#` (`len(@args)`);
+  of PowerShell: `$PID`, `$env:NAME` in an expression, `$env:COMPUTERNAME`,
+  `[Environment]::MachineName`, `::ProcessId`, `::GetEnvironmentVariable` and
+  `[Environment]::SetEnvironmentVariable` with the process scope.
 
 ## [0.1.5] - 2026-11-30
 

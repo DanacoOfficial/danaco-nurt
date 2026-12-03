@@ -96,6 +96,7 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | poprawiane automatycznie |
 | P32 | `$total = 2 * 21 + 1` | `let total = evaluate 2 * 21 + 1` | poprawiane automatycznie: wyrażenie jest czytane według kolejności działań PowerShell; `-f`, `-replace`, `-split`, `-join`, metody tekstu i `[math]::` opisuje przewodnik powershell-migration |
+| P32 | `$tag = "run-$PID"` | `let tag = evaluate format("run-{}", pid())` | poprawiane automatycznie: `$PID`, `$env:NAME` w wyrażeniu, `[Environment]::MachineName` i `GetEnvironmentVariable` to `pid()`, `env("NAME")`, `hostname()` i `env(name)` |
 | P31 | `$env:CI = '1'` | `session env: {"CI": "1"}` | poprawiane automatycznie: zmienna jest ustawiana dla późniejszych uruchomień sesji; `$env:NAME = $null` i `Remove-Item Env:NAME` dają `null` |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | błąd bez poprawki: nie ma katalogu bieżącego; należy przekazać katalog następnego programu jako cwd lub base |
 | P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |

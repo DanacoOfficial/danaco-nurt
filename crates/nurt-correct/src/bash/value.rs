@@ -30,6 +30,9 @@ use super::template::Bound;
 /// Deepest nesting of parentheses and operators in an arithmetic expression.
 const MAX_ARITHMETIC_DEPTH: usize = 64;
 
+/// Largest value of `$RANDOM` of bash.
+const RANDOM_LIMIT: i64 = 32_767;
+
 /// A part of a word: literal text, or the expression of an expansion.
 enum Piece {
     Text(String),
@@ -64,6 +67,9 @@ impl Session<'_> {
     pub(crate) fn names_known(&self, word: &Word) -> bool {
         word.parts.iter().all(|part| match part {
             WordPart::Variable { name, .. } => {
+                if is_special_variable(name) {
+                    return true;
+                }
                 let content = name.strip_prefix('#').unwrap_or(name);
                 let end = content
                     .find(|c: char| !(c == '_' || c.is_ascii_alphanumeric()))
@@ -250,6 +256,36 @@ impl Session<'_> {
         Ok(expr)
     }
 
+    /// The value of a variable that the shell sets itself and the running
+    /// program tells: `$$`, `$PPID`, `$HOSTNAME` and `$RANDOM`.
+    pub(crate) fn special_variable(&self, name: &str, span: Span) -> Option<Expr> {
+        let (expr, written) = match name {
+            "$" => (call("pid", Vec::new()), "pid()"),
+            "PPID" => (call("parent_pid", Vec::new()), "parent_pid()"),
+            "HOSTNAME" => (call("hostname", Vec::new()), "hostname()"),
+            "RANDOM" => (
+                call(
+                    "random",
+                    vec![Expr::Range {
+                        lo: Some(0),
+                        hi: Some(RANDOM_LIMIT),
+                        span: None,
+                    }],
+                ),
+                "random(0..32767)",
+            ),
+            _ => return None,
+        };
+        self.record(
+            "B25",
+            CorrectionClass::Certain,
+            span,
+            written.to_owned(),
+            "ref",
+        );
+        Some(expr)
+    }
+
     pub(crate) fn unsupported(&self, span: Span, reason: &str) -> Error {
         self.error(
             ErrorCode::Uncorrectable,
@@ -301,6 +337,11 @@ pub(crate) fn evaluate(expr: Expr) -> Pipeline {
         stages: Vec::new(),
         span: None,
     }
+}
+
+/// Whether `name` is a variable that [`Session::special_variable`] reads.
+fn is_special_variable(name: &str) -> bool {
+    matches!(name, "$" | "PPID" | "HOSTNAME" | "RANDOM")
 }
 
 fn call(function: &str, args: Vec<Expr>) -> Expr {
