@@ -1,0 +1,278 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           spec/shell-compat.md -->
+<!-- Responsibility:   Documents the POSIX sh and bash compatibility interpreter. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
+# Shell compatibility interpreter {#shell-compatibility-interpreter}
+
+The crate `nurt-shcompat` is an interpreter of the POSIX shell language and of
+the bash language that is part of Nurt. It runs scripts and command lines that
+the translator of the crate `nurt-correct` does not turn into Nurt programs,
+and every existing script written for `sh` or `bash`. When Nurt is installed
+as `/bin/sh` and `/bin/bash`, the programs `sh` and `bash` can be removed from
+the system and the scripts of the system, of packages and of tools still run.
+
+The interpreter executes every construct itself. It does not start another
+shell. It starts external programs directly (`fork` and `execve` on Unix).
+
+## 1. Dialects and invocation {#1-dialects-and-invocation}
+
+| Dialect | Name in reports | Selected by |
+|---|---|---|
+| `Sh` | `sh` | `argv[0]` is `sh` or `dash`; the option `nurt --sh`; the call `Dialect::Sh` |
+| `Bash` | `bash` | `argv[0]` is `bash`; the option `nurt --bash`; the call `Dialect::Bash` |
+
+The program name is the basename of `argv[0]` without a directory and without
+the suffix `.exe`. A name that begins with `-` is a login shell: the profile
+files are read as the dialect prescribes.
+
+`Sh` implements the POSIX.1-2024 shell command language with the extensions
+that `dash` provides, among them `local` and `echo -n`. `Bash` implements the language of bash 5.2 as documented
+in its reference manual. The behaviours that differ between `bash` and
+`bash --posix` follow the option `posix` of `set -o`; `Sh` starts with that
+option on.
+
+### 1.1 Command line {#11-command-line}
+
+The shell command line follows the shell it replaces:
+
+| Form | Meaning |
+|---|---|
+| `-c COMMAND [NAME [ARG...]]` | run `COMMAND`; `NAME` becomes `$0` and the `ARG` words become `$1`, `$2`, ... |
+| `-s [ARG...]` | read commands from standard input; the words are the positional parameters |
+| `SCRIPT [ARG...]` | read commands from the file `SCRIPT`; `$0` is `SCRIPT` |
+| `-i`, `-l`, `--login` | interactive shell, login shell |
+| `-e -u -x -n -f -v -C -a -b -h -m -o NAME +o NAME` | the options of `set` |
+| `-O SHOPT`, `+O SHOPT` | set and clear a `shopt` option |
+| `--norc`, `--noprofile`, `--posix`, `--rcfile FILE` | bash startup options |
+| `--version`, `--help` | print and exit with status 0 |
+| `--` | end of options |
+
+An unknown option ends the shell with status 2 and the message
+`NAME: -X: invalid option` followed by the usage line, where `NAME` is the
+program name of the dialect.
+
+## 2. Interface of the crate {#2-interface-of-the-crate}
+
+The interface is the only part of the crate that other crates use. It does not
+depend on other crates of the workspace.
+
+| Item | Purpose |
+|---|---|
+| `Dialect` | `Sh` or `Bash`; `as_str()` gives `sh` or `bash`; `from_program_name(&str)` selects the dialect from `argv[0]`; `compat_label()` gives `compat: sh` or `compat: bash` |
+| `Source` | the text to run: `Command(String)` for `-c`, `Script(PathBuf)` for a file, `Stdin` for `-s` |
+| `Request` | `dialect`, `source`, `arg0`, `args`, `cwd`, `env`, `stdin`, `options` |
+| `Outcome` | `status` (the exit status), `stdout`, `stderr` (captured bytes), `dialect` |
+| `ShellOptions` | the initial state of `set -e -u -x -f -C -o pipefail` and of `shopt` |
+| `ParseError` | a syntax error with the line, the column and the message of the dialect |
+| `parse(source, dialect)` | parses a complete text into a syntax tree without running it; used by `-n` |
+| `run(request)` | runs the request in a forked process, with the working directory and the environment of the request, and captures the output |
+| `run_in_process(request)` | runs the request in the current process on its standard descriptors; returns the exit status |
+| `main_entry(argv)` | the command line of the shell as in section 1.1; returns the exit status |
+
+`run` isolates the caller: the working directory, the environment, the
+variables, the traps and an `exit` of the script do not reach the calling
+process. The caller must not hold a lock that the child could need; the Nurt
+command line calls it from a single-threaded state.
+
+### 2.1 Report marker {#21-report-marker}
+
+A report of Nurt for a run by this interpreter carries the note
+`compat: sh` or `compat: bash` (`Dialect::compat_label`). A run by the
+translator of `nurt-correct` carries no such note.
+
+## 3. Language {#3-language}
+
+### 3.1 Lexical rules {#31-lexical-rules}
+
+Tokens, quoting (`\`, `'...'`, `"..."`, `$'...'` and `$"..."` in bash),
+comments, line continuation, operators and reserved words follow POSIX
+section 2.3 to 2.5. Here-documents (`<<`, `<<-`, quoted and unquoted
+delimiters) are read after the line that names them, also when several of
+them are on one line and inside `$( ... )`. Alias expansion is done at the time
+a command is read: a script is parsed and run one complete command at a time,
+so an alias, a function or `shopt -s extglob` defined on one line applies to
+the following lines.
+
+A syntax error is reported as bash and dash report it
+(`NAME: line N: syntax error near unexpected token `X'`) and ends a
+non-interactive shell with status 2; the commands that precede the error have
+already run.
+
+### 3.2 Commands {#32-commands}
+
+| Construct | Dialects |
+|---|---|
+| simple command with assignments and redirections | both |
+| pipeline `a \| b`, negation `! a`, `time` | both |
+| pipeline with standard error `a \|& b` | bash |
+| lists `;`, `&`, `&&`, `\|\|`, newlines | both |
+| group `{ ...; }`, subshell `( ... )` | both |
+| `if`, `elif`, `else`, `while`, `until`, `for ... in`, `case` | both |
+| `for (( ; ; ))`, `select`, `[[ ... ]]`, `(( ... ))` | bash |
+| `case` terminators `;;`, `;&`, `;;&` | `;;` in both, `;&` and `;;&` in bash |
+| function `name() compound` | both |
+| function `function name [()] compound` | bash |
+| `coproc [NAME] command` | bash |
+
+### 3.3 Words and expansions {#33-words-and-expansions}
+
+The order is the one of POSIX section 2.6 and of the bash manual: brace
+expansion (bash), tilde expansion, parameter expansion, command substitution,
+arithmetic expansion and process substitution (bash), word splitting with
+`IFS`, pathname expansion, quote removal.
+
+| Expansion | Forms |
+|---|---|
+| parameters | `$name`, `${name}`, `${#name}`, `${name:-w}`, `${name-w}`, `${name:=w}`, `${name=w}`, `${name:?w}`, `${name?w}`, `${name:+w}`, `${name+w}`, `${name#p}`, `${name##p}`, `${name%p}`, `${name%%p}` |
+| bash parameter forms | `${name/p/r}`, `${name//p/r}`, `${name/#p/r}`, `${name/%p/r}`, `${name:o}`, `${name:o:l}`, `${name^}`, `${name^^}`, `${name,}`, `${name,,}`, `${!name}`, `${!prefix*}`, `${!prefix@}`, `${!name[@]}`, `${name@Q}`, `${name@E}`, `${name@P}`, `${name@A}`, `${name@a}`, `${name@U}`, `${name@L}`, `${name@u}`, `${name@K}`, `${name@k}` |
+| arrays (bash) | indexed and associative arrays; `name=(...)`, `name+=(...)`, `name[i]=v`, `${name[i]}`, `${name[@]}`, `${name[*]}`, `${#name[@]}`, `${!name[@]}`, `${name[@]:o:l}` |
+| special parameters | `$@ $* $# $? $- $$ $! $0 $_` and positional parameters `$1`..`${N}` |
+| command substitution | `$( ... )` and `` `...` ``; trailing newlines removed |
+| arithmetic | `$(( ... ))` and `(( ... ))` with the C operators, `**`, the assignment operators, `?:`, `,`, pre and post `++` and `--`, constants `0x..`, `0..` and `base#digits`, variables by name with and without `$`, array elements; 64-bit signed integers with wrapping |
+| brace expansion | `{a,b}`, `{1..10}`, `{a..e}`, `{01..10}`, `{1..10..2}`, nesting and prefixes (bash) |
+| tilde | `~`, `~user`, `~+`, `~-`, and after `:` and `=` in assignments |
+| process substitution | `<( ... )` and `>( ... )` through a pipe and `/dev/fd/N` (bash) |
+| pathname expansion | `*`, `?`, `[...]` with classes, ranges, negation by `!` and `^`; with `shopt -s extglob`: `?(p)`, `*(p)`, `+(p)`, `@(p)`, `!(p)`; `nullglob`, `failglob`, `dotglob`, `nocaseglob`, `globstar`, `GLOBIGNORE` |
+| word splitting | `IFS` rules of POSIX section 2.6.5: whitespace characters in `IFS` collapse, other characters delimit one field each |
+
+### 3.4 Redirections {#34-redirections}
+
+`<`, `>`, `>|`, `>>`, `<>`, `n<&m`, `n>&m`, `n<&-`, `n>&-`, `n>&m-` (bash),
+`&>`, `&>>`, `>&` word (bash), `<<`, `<<-`, `<<<` (bash). A descriptor number
+before the operator, or `{name}` before the operator (bash) that allocates a
+descriptor of 10 or more. `/dev/stdin`, `/dev/stdout`, `/dev/stderr`,
+`/dev/fd/N` are real files; `/dev/tcp/HOST/PORT` and `/dev/udp/HOST/PORT` open
+a socket (bash). With `set -C` (`noclobber`) `>` refuses an existing regular
+file.
+
+### 3.5 Builtin commands {#35-builtin-commands}
+
+Special builtins of POSIX: `: . break continue eval exec exit export readonly
+return set shift times trap unset`.
+
+Regular builtins of both dialects: `alias bg cd command false fc fg getopts
+hash jobs kill pwd read true type ulimit umask unalias wait echo printf test [
+local`.
+
+Builtins of `Bash` only: `builtin caller compgen complete declare typeset dirs
+disown enable help history let logout mapfile readarray popd pushd shopt source
+suspend bind`.
+
+Each builtin reproduces the options, the output format, the diagnostics and the
+exit status of bash 5.2 (of dash for `Sh` where the two differ). A builtin
+that Nurt has natively as a command (`pwd`, `echo`, `test`, file operations)
+uses the engine of Nurt only where the result is identical.
+
+### 3.6 Variables {#36-variables}
+
+Scalar, indexed array and associative array variables with the attributes
+`export`, `readonly`, `integer` (`-i`), `lowercase` (`-l`), `uppercase` (`-u`),
+`capitalize` (`-c`), `nameref` (`-n`), `trace` (`-t`). Functions have dynamic
+scope for `local`. A prefix assignment (`VAR=value command`) is visible to the
+command only. The variables of bash that the interpreter maintains:
+`BASH`, `BASHPID`, `BASH_ALIASES`, `BASH_ARGC`, `BASH_ARGV`, `BASH_CMDS`,
+`BASH_COMMAND`, `BASH_LINENO`, `BASH_SOURCE`, `BASH_SUBSHELL`, `BASH_VERSINFO`,
+`BASH_VERSION`, `COMP_WORDS`, `DIRSTACK`, `EPOCHREALTIME`, `EPOCHSECONDS`,
+`EUID`, `FUNCNAME`, `GROUPS`, `HISTCMD`, `HOSTNAME`, `HOSTTYPE`, `LINENO`,
+`MACHTYPE`, `OLDPWD`, `OPTARG`, `OPTIND`, `OPTERR`, `OSTYPE`, `PIPESTATUS`,
+`PPID`, `PWD`, `RANDOM`, `SECONDS`, `SHELLOPTS`, `BASHOPTS`, `SHLVL`, `UID`,
+`REPLY`, `IFS`, `PATH`, `HOME`, `PS1`..`PS4`, `PROMPT_COMMAND`, `TIMEFORMAT`,
+`TMOUT`.
+
+### 3.7 Options {#37-options}
+
+`set -o`: `allexport`, `braceexpand`, `emacs`, `errexit`, `errtrace`,
+`functrace`, `hashall`, `histexpand`, `history`, `ignoreeof`, `interactive-comments`,
+`keyword`, `monitor`, `noclobber`, `noexec`, `noglob`, `nolog`, `notify`,
+`nounset`, `onecmd`, `physical`, `pipefail`, `posix`, `privileged`, `verbose`,
+`vi`, `xtrace`. `shopt`: `assoc_expand_once`, `autocd`, `cdable_vars`,
+`cdspell`, `checkhash`, `checkjobs`, `checkwinsize`, `cmdhist`, `compat31` to
+`compat52`, `dirspell`, `dotglob`, `execfail`, `expand_aliases`, `extdebug`,
+`extglob`, `extquote`, `failglob`, `force_fignore`, `globasciiranges`,
+`globskipdots`, `globstar`, `gnu_errfmt`, `histappend`, `histreedit`,
+`histverify`, `hostcomplete`, `huponexit`, `inherit_errexit`,
+`interactive_comments`, `lastpipe`, `lithist`, `localvar_inherit`,
+`localvar_unset`, `login_shell`, `mailwarn`, `no_empty_cmd_completion`,
+`nocaseglob`, `nocasematch`, `noexpand_translation`, `nullglob`, `patsub_replacement`,
+`progcomp`, `progcomp_alias`, `promptvars`, `restricted_shell`, `shift_verbose`,
+`sourcepath`, `varredir_close`, `xpg_echo`. An option that has no effect in a
+non-interactive interpreter is accepted, stored and reported by `shopt -p`.
+
+### 3.8 Exit statuses and traps {#38-exit-statuses-and-traps}
+
+`$?` follows POSIX: 0 success; 1 to 125 failure of the command; 126 a found
+file that cannot be executed; 127 command not found; 128+N termination by
+signal N; 2 for a syntax error and misuse of a builtin. `set -e` applies the
+rules of POSIX (and `inherit_errexit` in bash). `trap` handles `EXIT`,
+`ERR`, `DEBUG`, `RETURN` and every signal; a trap for a signal runs between
+two commands, and after a foreground command that was interrupted.
+
+### 3.9 Job control {#39-job-control}
+
+With `set -m` (the default of an interactive shell) every pipeline runs in its
+own process group, the terminal is given to the foreground group, `jobs`, `fg`,
+`bg`, `wait`, `kill %N`, `disown` and `suspend` work and the shell prints the
+status of finished jobs. Without it, a background command (`&`) runs in the
+process group of the shell, with standard input from `/dev/null`, and
+`wait` waits for it.
+
+## 4. Process model {#4-process-model}
+
+External programs are started with `fork` and `execve` on Unix after the
+redirections of the command have been set up in the child. The search of the
+program follows `PATH` with the hash table; a file without the `#!` line and
+rejected by `execve` with `ENOEXEC` is run by this interpreter in a subshell
+with the dialect of the caller. A subshell `( ... )`, a command substitution,
+a pipeline element, a process substitution and an asynchronous command run in
+a forked copy of the interpreter. Builtins run in the process of the shell
+unless they are a pipeline element.
+
+Strings are Unicode text (UTF-8). A byte sequence that is not valid UTF-8 in a
+word, a variable or a file name is replaced by `U+FFFD` when it enters the
+interpreter. The environment and the arguments of external programs are
+passed as UTF-8.
+
+The interpreter is built for Unix systems. On Windows the crate provides the
+parser and `parse`; `run`, `run_in_process` and `main_entry` return the error
+`E_UNSUPPORTED`, and `nurt -c` keeps translating lines with `nurt-correct`.
+The interpreters of `.bat`, `.cmd` and `.ps1` files are separate packages of
+the release.
+
+## 5. Conformance {#5-conformance}
+
+Conformance is measured with the spec tests of the project Oils
+(`oils-for-unix/oils`, directory `spec`, licensed under Apache-2.0) and with
+the own cases of the crate. The runner of each case executes the case with the
+reference shell on the machine (`bash` for `Bash`, `dash` for `Sh`) and with
+`nurt` as the same dialect, and compares standard output, standard error and
+the exit status. The result is the percentage of passing cases per dialect and
+per group, written to `tests/shcompat/REPORT.md`. The Oils sources are not
+copied into the repository: `tools/shcompat/fetch-oils.sh` downloads a pinned
+revision and verifies its SHA-256 sum. The case counts and the percentage of
+the last run are stated in the description of the pull request.
+
+The target is full agreement with `bash` for the constructs that the scripts
+of the system, the maintainer scripts of `dpkg` and `rpm`, `initramfs-tools`,
+`make`, `git` hooks, CI files and the installers `rustup-init.sh` and
+`nvm install.sh` use.
+
+## 6. Differences from bash {#6-differences-from-bash}
+
+| Area | Behaviour |
+|---|---|
+| non-UTF-8 bytes | replaced by `U+FFFD` (section 4) |
+| `bind`, `complete`, `compgen` | `compgen -W`, `-A`, `-f`, `-d`, `-c`, `-v`, `-b`, `-k`, `-u`, `-g`, `-j`, `-s`, `-a`, `-e`, `-S`, `-P` and `complete -p`, `-r`, `-F` store and report specifications; programmable completion in the interactive editor uses them |
+| `enable -f`, loadable builtins | not supported; the call returns status 1 with `cannot open shared object` |
+| restricted shell `rbash`, `-r` | the option sets `restricted_shell` and the restrictions of bash are enforced |
+| translations by `$"..."` | the string is used unchanged (no message catalogues) |
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
