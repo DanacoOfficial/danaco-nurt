@@ -22,6 +22,19 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `exists` works in every expression, as `evaluate`, `filter`, `select` and
+  `let` evaluate it, and not only in the condition of `when` and `while`; it
+  asks the file system of the execution.
+- The error for a text that is not closed names the cause when a raw text
+  `r#"…"#` ended early at a `"#` in its content, and advises more `#`
+  (`r##"…"##`); the error for an unclosed raw text names its closing
+  delimiter.
+- `archive.list` shows the path of every member as the archive stores it, also
+  when all members lie under one directory, instead of a path shortened under
+  an `under` line.
+- `session` shows `base` and `venv` as the stored directories, not as `.` when
+  `base` is the base directory of the call, and the help of `session` no
+  longer says that it only reads.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
