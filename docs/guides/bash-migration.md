@@ -173,6 +173,16 @@ remove @dir
 The server stops on cancellation, after `duration` or after `max_requests`
 responses, and returns a record with its counters.
 
+## File events
+
+| Bash | Nurt |
+|---|---|
+| `inotifywait -m -e modify,create /home/user/incoming` | `watch "/home/user/incoming" events: [modify, create]` |
+| `inotifywait -e create -t 600 /home/user/incoming` | `watch "/home/user/incoming" events: [create] count: 1 duration: 10m` |
+| `fswatch -r /home/user/app/src` | `watch "/home/user/app/src"` |
+
+The command only reads and ends after `count` records or `duration`.
+
 ## Administration of accounts, mounts and the kernel
 
 | Bash | Nurt |

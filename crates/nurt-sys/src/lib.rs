@@ -6,7 +6,7 @@
 // Responsibility:   System inspection and administration for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System inspection and administration for Danaco Nurt.
@@ -36,6 +36,7 @@ pub mod processes;
 pub mod registry;
 pub mod services;
 pub mod sleep;
+pub mod watch;
 
 use std::sync::Arc;
 
@@ -73,7 +74,7 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let system: [Arc<dyn StageImpl>; 8] = [
+    let system: [Arc<dyn StageImpl>; 9] = [
         Arc::new(processes::Processes::new()),
         Arc::new(ports::Ports::new()),
         Arc::new(disks::Disks::new()),
@@ -82,6 +83,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         Arc::new(open_files::OpenFilesStage::new()),
         Arc::new(accounts::AccountsStage::new()),
         Arc::new(sleep::Sleep::new()),
+        Arc::new(watch::Watch::new()),
     ];
     let packages = Arc::new(package::PackageEnv::system());
     system

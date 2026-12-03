@@ -16,7 +16,7 @@
 # [[scenario]] end-to-end scenario with the tests that implement it; `gap`
 #              describes the part that no test covers yet.
 #
-# The static test `matrix_covers_all_66_commands` checks that every command
+# The static test `matrix_covers_all_67_commands` checks that every command
 # has a case on every system that runs it and an `os_only` case on every
 # other system, and that every named test exists.
 
@@ -191,6 +191,22 @@ systems = ["linux", "windows", "macos"]
 crate = "nurt-sys"
 test = "it_accounts_contains_current_user"
 requires = "account database of the running system"
+
+# watch
+
+[[case]]
+command = "watch"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "a_created_file_is_reported_with_its_path_and_type"
+
+[[case]]
+command = "watch"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "a_glob_keeps_only_the_matching_names"
 
 # sleep
 

@@ -102,6 +102,15 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
 odpowiedziach i zwraca rekord ze swoimi licznikami.
 
+## Zdarzenia plików {#file-events}
+
+| PowerShell | Nurt |
+|---|---|
+| `New-Object System.IO.FileSystemWatcher` z `Register-ObjectEvent` | `watch "C:/Users/user/incoming" events: [create]` |
+| `Wait-Event` na pierwszą zmianę | `watch "C:/Users/user/incoming" count: 1 duration: 10m` |
+
+Polecenie tylko odczytuje i kończy się po `count` rekordach albo po `duration`.
+
 ## Administracja {#administration}
 
 Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lista, systemy i operacja odwrotna każdego polecenia znajdują się w [administracji](administration.md).

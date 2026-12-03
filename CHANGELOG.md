@@ -143,6 +143,15 @@ their own version numbers, described in the specification.
   exchange. Both commands are irreversible effects of the kind `network`; the
   guides `bash-migration` and `powershell-migration` state the equivalents of
   `python3 -m http.server`, `websocat`, `HttpListener` and `ClientWebSocket`.
+- `watch` reports the changes of files and directories as they happen, the
+  counterpart of `fs.watch`, `chokidar`, `inotifywait`, `fswatch` and
+  `System.IO.FileSystemWatcher`. It returns one record for each `create`,
+  `modify`, `remove` or `rename` (`event`, `path`, `type`, `at`, and `from` for a
+  rename), as a lazy stream that a stage after it sees at once; `events`,
+  `glob`, `recursive` and `debounce` select and merge the changes, and `count`
+  and `duration` end the command, which otherwise runs until the execution is
+  cancelled. The command only reads and opens no journal operation; its static
+  check reports the paths and the wait.
 
 ### Changed
 
