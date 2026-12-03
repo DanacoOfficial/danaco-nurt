@@ -161,6 +161,37 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The commands `signal` and `signals`: `signal` sends any signal of the system,
+  by name (`usr1`, `SIGUSR1`) or by number, to a job (its whole process group)
+  or to a process record, with `group: true` to the process group of a
+  process; `signals` lists the signals with their numbers, default actions
+  and Windows equivalents (`kill -l`). On Windows the names map to
+  `CTRL_C_EVENT`, `CTRL_BREAK_EVENT`, `TerminateProcess` and the suspension
+  and resumption of the threads; a signal without an equivalent fails with
+  `E_OS_ONLY`.
+- `stop signal:` accepts any signal by name or number; a signal other than
+  `terminate`, `kill`, `interrupt` and `hangup` is followed by a kill after
+  `grace` when the program goes on.
+- The command `exec` replaces the process of the command line by a program
+  after the program of the call ended, its journal entry was written and its
+  report was printed (`execvp` on Unix systems; on Windows the program runs and
+  the console ends with its exit code). The synonym `exec` of `run` of the
+  correction tables is removed.
+- The parameters `umask`, `max_open_files`, `max_processes`, `max_file_size`,
+  `max_stack`, `core_dump: false` and `io_priority` of `run` (`setrlimit` and
+  `umask` on Unix systems, `ioprio_set` on Linux, a job object on Windows for
+  `max_processes`); `priority` also takes a niceness from -20 to 19.
+- The command `renice` changes the scheduling and input and output priority of
+  a running job or process (`setpriority`, `ioprio_set`, `SetPriorityClass`).
+- The command `disown` detaches a job from its session, and `limits` lists the
+  limits and the mask that programs inherit (`ulimit -a`, `umask`).
+- `session` keeps `umask`, `max_open_files`, `max_processes`, `max_file_size`,
+  `max_stack`, `max_cpu`, `max_memory`, `core_dump` and `priority` for every
+  program of the session, as `ulimit`, `umask` and `nice` do in a shell.
+- Translations of `kill -SIG`, `kill -l`, `killall`, `pkill`, `ulimit`,
+  `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
+  and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
+  PowerShell, with entries in the cheat sheets.
 
 ## [0.1.5] - 2026-11-30
 
