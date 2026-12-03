@@ -20,6 +20,23 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The crate `nurt-ps` is the entry point of the `pwsh` and `powershell.exe`
+  personality: `nurt_ps::run(Invocation) -> i32`. It reads the options
+  `-Command`, `-File`, `-EncodedCommand`, `-NoProfile`, `-NoLogo`,
+  `-NonInteractive`, `-NoExit`, `-ExecutionPolicy` (accepted and ignored),
+  `-WorkingDirectory`, `-InputFormat`, `-OutputFormat`, `-Version` and `-?`,
+  assembles the session of the PowerShell 7 interpreter from its crates, reads
+  the profile of an interactive session, runs an interactive loop on
+  `reedline`, and writes and reads CLIXML for `-OutputFormat xml` and
+  `-InputFormat xml`. Exit codes: 0 success, 1 terminating error or failed
+  last statement of `-Command`, N for `exit N`, 64 an error of the command
+  line.
+- `Copy-Item -ToSession` and `-FromSession`, and the paths of the drive `IIS:`
+  in `Get-Item`, `Get-ChildItem` and `Set-ItemProperty`, reach the
+  administration cmdlets of `nurt-ps-cmdlets`.
+
 ### Changed
 
 - The program `shell-replacement` of the crate `nurt-bench` has no default
