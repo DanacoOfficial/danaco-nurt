@@ -1536,6 +1536,13 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "watch"
+group = "system"
+changes = "Nothing; the command only reads the events of the file system."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "sleep"
 group = "system"
 changes = "Nothing; the program waits."

@@ -10,7 +10,7 @@ summary: Processes, ports, disks, host, environment, system logs, signals, prior
 <!-- Responsibility:   Documents Group system. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group system
@@ -20,7 +20,9 @@ summary: Processes, ports, disks, host, environment, system logs, signals, prior
 The group reports the state of the computer: running processes, network ports,
 mounted volumes, facts about the host, environment variables, accounts, files
 held open by processes and the system log. `sleep` belongs to the group
-because it waits on the clock of the program and reads nothing.
+because it waits on the clock of the program and reads nothing, and `watch`
+because it reports the changes of the file system as they happen and changes
+nothing.
 
 Commands that act on the state reported here belong to other groups:
 
@@ -51,6 +53,7 @@ Every source command takes no input and produces records of one kind; `environme
 | `open_files` | source | none to `process` | read | [open_files](../commands/open_files.md) |
 | `accounts` | source | none to `account` | read | [accounts](../commands/accounts.md) |
 | `sleep` | run | none to none | read | [sleep](../commands/sleep.md) |
+| `watch` | source | none to `map` | read | [watch](../commands/watch.md) |
 | `logs` | source | none to `log_event` | read | [logs](../commands/logs.md) |
 | `signals` | source | none to any | read | [signals](../commands/signals.md) |
 | `limits` | source | none to any | read | [limits](../commands/limits.md) |

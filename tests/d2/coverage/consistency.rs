@@ -21,7 +21,7 @@ use crate::catalog::{self, Command};
 use crate::table::{self, Coverage, CoverageTable, FORMAT};
 
 /// Commands of the catalog.
-const COMMANDS: usize = 216;
+const COMMANDS: usize = 217;
 /// Commands with at least one row that changes data.
 const CHANGING_COMMANDS: usize = 115;
 /// Commands whose rows only read.
@@ -29,18 +29,18 @@ const READ_ONLY_COMMANDS: usize = 81;
 /// Rows of the table. A source row that lists several catalog actions is
 /// split into one row per action (`http.request` with the methods `post`,
 /// `put`, `patch`, `delete` and `options`).
-const ROWS: usize = 287;
+const ROWS: usize = 288;
 /// Rows per coverage value.
 const ROWS_FULL: usize = 125;
 const ROWS_PARTIAL: usize = 23;
 const ROWS_NONE: usize = 46;
-const ROWS_NO_EFFECT: usize = 93;
+const ROWS_NO_EFFECT: usize = 94;
 /// Distinct row sets exercised by the cases: one per source row of the
 /// table, and one per parameter common to every command.
-const SOURCE_ROWS: usize = 283;
+const SOURCE_ROWS: usize = 284;
 const COMMON_PARAMETERS: usize = 5;
 /// Coverage cases, one per test function.
-const CASE_COUNT: usize = 329;
+const CASE_COUNT: usize = 330;
 
 fn rows_by_command(table: &CoverageTable) -> BTreeMap<&str, Vec<&table::Row>> {
     let mut by_command: BTreeMap<&str, Vec<&table::Row>> = BTreeMap::new();
