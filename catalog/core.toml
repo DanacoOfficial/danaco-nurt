@@ -1726,7 +1726,7 @@ reversibility = "reversible_if_preserved"
 effect = "process"
 implementation = "user_program"
 input = ["none", "any"]
-output = ["exec", "job"]
+output = ["exec", "job", "map"]
 summary = "Run a program without a shell; after wait it continues as a background job."
 reversibility_note = "Changes of files under watch are reversible when their previous content was kept; effects outside the file system are irreversible."
 
@@ -2002,6 +2002,37 @@ summary = "The exit code of a pipe is the one of the last program that failed, n
 name = "as_file"
 type = "map<list<text>>"
 summary = "Programs whose standard output is written to temporary files; `<name>` in an argument of command is replaced by the path of the file of name, as `<(...)` is in a shell."
+
+[[command.param]]
+name = "as_sink"
+type = "map<any>"
+summary = "Programs that read a file the program writes, as `>(...)` does in a shell: `<name>` in an argument of command is replaced by the path of a temporary file, and after the program ended the program of name reads the file as its standard input. A value is a command, or a map of `command` and `stdout`, the file that receives the output of the sink."
+
+[[command.param]]
+name = "coproc"
+type = "text"
+summary = "Name of a program that stays running between calls, as `coproc` does in a shell: the first call with the name starts command, later calls with the name and the same command talk to it with send, receive, until and close. The result is one map record."
+
+[[command.param]]
+name = "send"
+type = "text | list<text>"
+summary = "With coproc: the lines written to the standard input of the program; the line break is added."
+
+[[command.param]]
+name = "receive"
+type = "int"
+summary = "With coproc: the number of lines read from the standard output of the program, until timeout."
+
+[[command.param]]
+name = "until"
+type = "regex"
+summary = "With coproc: read lines up to the first one that matches, that line included, until timeout."
+
+[[command.param]]
+name = "close"
+type = "bool"
+default = "false"
+summary = "With coproc: close the input, read what is left and wait for the program to end."
 
 [[command.param]]
 name = "stdout"

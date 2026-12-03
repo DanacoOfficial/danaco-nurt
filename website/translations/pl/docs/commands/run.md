@@ -158,6 +158,12 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `pipe` | `list<map>` | none | Programy po pierwszym w potoku, każdy jako mapa jego parametrów (command, cwd, env, timeout, merge_stderr); zapisywane jako `run [...] \|> run [...] input: stdin`. |
 | `pipefail` | `bool` | `false` | Kodem zakończenia potoku jest kod ostatniego programu, który zawiódł, a nie ostatniego programu. |
 | `as_file` | `map<list<text>>` | none | Programy, których standardowe wyjście jest zapisywane do plików tymczasowych; `<name>` w argumencie command jest zastępowane ścieżką pliku o danej nazwie, tak jak `<(...)` w powłoce. |
+| `as_sink` | `map<any>` | none | Programy, które czytają plik zapisywany przez program, tak jak `>(...)` w powłoce: `<name>` w argumencie command jest zastępowane ścieżką pliku tymczasowego, a po zakończeniu programu program o danej nazwie czyta ten plik jako swoje standardowe wejście. Wartością jest polecenie albo mapa `command` i `stdout`, czyli pliku, który otrzymuje wyjście odbiorcy. |
+| `coproc` | `text` | none | Nazwa programu, który działa między wywołaniami, tak jak `coproc` w powłoce: pierwsze wywołanie z tą nazwą uruchamia command, kolejne wywołania z tą nazwą i tym samym poleceniem rozmawiają z nim przez send, receive, until i close. Wynikiem jest jeden rekord map. |
+| `send` | `text \| list<text>` | none | Z coproc: wiersze zapisywane na standardowe wejście programu; znak końca wiersza jest dodawany. |
+| `receive` | `int` | none | Z coproc: liczba wierszy czytanych ze standardowego wyjścia programu, do timeout. |
+| `until` | `regex` | none | Z coproc: czyta wiersze do pierwszego pasującego, razem z nim, do timeout. |
+| `close` | `bool` | `false` | Z coproc: zamyka wejście, czyta resztę i czeka na zakończenie programu. |
 | `stdout` | `path` | none | Plik, który otrzymuje standardowe wyjście; wyjście nie jest zwracane w wyniku. |
 | `stderr` | `path \| enum(stdout)` | none | Plik, który otrzymuje standardowy błąd; stdout kieruje go tam, dokąd idzie standardowe wyjście. |
 | `mode` | `enum(create\|overwrite\|append)` | `overwrite` | Sposób otwarcia plików stdout, stderr i tee: create kończy się błędem, gdy plik istnieje, overwrite go zastępuje, append dopisuje na jego końcu. |
@@ -183,11 +189,43 @@ run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
 * W potoku programów `fds` należy do programu, dla którego jest zapisane: do pierwszego w `run [["a"], ["b"]]` i do programu własnego `run` w łańcuchu.
 * W Linuksie i macOS deskryptory są kopiowane przez `dup2` między `fork` a `exec`. W Windows są podawane w tablicy dziedziczonych deskryptorów biblioteki uruchomieniowej C (`lpReserved2` informacji o starcie) i na liście uchwytów `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); widzą je tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft, inne programy je pomijają.
 
+## Programy czytające plik zapisywany przez program {#programs-that-read-a-file-the-program-writes}
+
+`as_sink` to `>(...)` powłoki. Program otrzymuje ścieżkę pliku tymczasowego tam, gdzie stoi `<name>`, a program odbiorcy czyta ten plik jako swoje standardowe wejście:
+
+```
+run ["tool", "--log", "<log>"] as_sink: {log: ["gzip", "-c"]}
+run ["tool", "--log", "<log>"] as_sink: {log: {command: ["gzip", "-c"], stdout: "tool.log.gz"}}
+```
+
+* Powłoka uruchamia czytelnika od razu i przesyła mu dane strumieniem. Tutaj odbiorca startuje po zakończeniu programu i czyta cały plik, więc nie nadaje się program, który potrzebuje działającego czytelnika w czasie zapisu albo który zapisuje bez końca. Dla każdego innego programu wynik jest taki sam.
+* Na program czeka się do jego końca, jak przy `wait: forever`; `background` z `as_sink` jest odrzucane.
+* Wyjście odbiorcy jest odrzucane, chyba że odbiorca jest mapą z `stdout`: plik dostaje je wtedy, a `undo` przywraca jego poprzednią zawartość.
+* Odbiorca, który kończy się kodem innym niż 0, kończy wywołanie błędem `E_STAGE_FAILED`, już po zakończeniu programu głównego.
+* Nazwa, której nie używa żaden argument, to `E_ARG`. `as_sink` nie dotyczy potoku programów, uruchomienia na rekordach wejściowych ani pliku wsadowego.
+
+## Program, który działa między wywołaniami {#a-program-that-stays-running}
+
+`coproc` to koproces powłoki. Pierwsze wywołanie z nazwą uruchamia program; kolejne wywołania z tą samą nazwą i tym samym poleceniem rozmawiają z nim:
+
+```
+run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1
+run ["bc", "-l"] coproc: "calc" send: ["2+2", "3*3"] receive: 2
+run ["bc", "-l"] coproc: "calc" close: true
+```
+
+* `send` to wiersz albo lista wierszy; znak końca wiersza jest dodawany. `receive: N` czyta `N` wierszy; `until: /pattern/` czyta do pierwszego pasującego wiersza, razem z nim. Oba kończą się na `timeout`, a bez niego po 10 sekundach; tak zakończony odczyt nie jest błędem: `timed_out` ma wartość `true`, odczytane dotąd wiersze są zwracane, a następne wywołanie czyta resztę.
+* `close: true` zamyka wejście, czyta resztę wyjścia i czeka na zakończenie programu do `timeout`; program, który się nie kończy, jest kończony.
+* Wynikiem jest jeden rekord `map`: `coproc`, `pid`, `started` (wywołanie uruchomiło program), `sent`, `received`, `lines`, `matched`, `timed_out`, `exited` i `exit_code`.
+* Program żyje w procesie, który wykonuje program Nurt: w skrypcie, sesji, programie z kilku instrukcji. Wywołanie `nurt` z jedną instrukcją kończy się razem z nią i zabiera program ze sobą.
+* Standardowy strumień błędów programu jest odrzucany. Program nie jest zadaniem: nie ma innych ograniczeń niż `timeout` odczytu i nie jest wymieniany przez `jobs`.
+* Nazwa uruchomiona z innym poleceniem to `E_ARG`. Nazwa składa się z liter, cyfr, `_` i `-`. `coproc` nie łączy się z `pipe`, `as_file`, `as_sink`, `input`, `batch` i `shell`.
+
 ## Wejście i wyjście {#input-and-output}
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| default | `none`, `any` | `exec`, `job` |
+| default | `none`, `any` | `exec`, `job`, `map` |
 
 ## Skutek {#effect}
 

@@ -121,6 +121,8 @@ Potok między programami, których Nurt nie uruchamia jako poleceń, oraz przeki
 | `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
 | `$(A)` dla wierszy wyjścia | `run ["A"] \|> lines` |
 | `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+| `P >(A)` | `run ["P", "<a>"] as_sink: {a: ["A"]}`; odbiorca startuje po zakończeniu `P` |
+| `coproc C { A; }`, `echo x >&${C[1]}; read y <&${C[0]}` | `run ["A"] coproc: "C" send: "x" receive: 1`; `close: true` kończy program |
 
 Pliki przekierowania są zmianami uruchomienia: `undo` przywraca ich poprzednią zawartość.
 ### Przypisania, tekst i arytmetyka {#assignments-text-and-arithmetic}
