@@ -53,7 +53,7 @@ undo session: true preview: true
 
 Strony poleceń [`history`](/pl/docs/commands/history/), [`undo`](/pl/docs/commands/undo/) i [`redo`](/pl/docs/commands/redo/) opisują każdy parametr. `undo` bez argumentów odwraca najnowszą dostępną operację sesji, która sama nie jest cofnięciem. Od wersji 0.1.5 `undo session: true` cofa całą sesję, a `undo since: "<znacznik>"` zadanie rozpoczęte od znacznika, jako jeden wpis dziennika, który przywraca `redo`; operacje innych sesji nigdy nie są cofane.
 
-Zanim cokolwiek zostanie zapisane, `undo` porównuje każdy element ze stanem, który dziennik zapisał po operacji. Jeśli plik zmienił się od tego czasu, nic nie jest zmieniane, chyba że `on_conflict` stanowi inaczej: `report` (domyślnie) kończy się błędem `E_JOURNAL_CONFLICT` i wypisuje różnice, `abort` kończy się błędem, `force` cofa mimo to, `include_later` cofa także późniejsze operacje na tych samych elementach, a `partial` przywraca elementy, które są jeszcze przechowywane.
+Zanim cokolwiek zostanie zapisane, `undo` porównuje każdy element ze stanem, który dziennik zapisał po operacji. Jeśli plik zmienił się od tego czasu, nic nie jest zmieniane, chyba że `on_conflict` stanowi inaczej: `report` (domyślnie) kończy się błędem `E_JOURNAL_CONFLICT` i wypisuje różnice, `abort` kończy się błędem, `force` cofa tylko wiersze zmienione przez operację, `restore` przywraca cały plik, `include_later` cofa także późniejsze operacje na tych samych elementach, a `partial` przywraca elementy, które są jeszcze przechowywane.
 
 Cofnięcie jest wpisem z własnym numerem i zachowuje bieżący stan tego, co przywróciło, więc `redo` może je zastosować ponownie. Późniejsza zwykła operacja na tych samych plikach powoduje, że `redo` kończy się błędem `E_JOURNAL_CONFLICT`: ponowienie nigdy nie nadpisuje nowszej pracy.
 
@@ -94,7 +94,7 @@ W każdej chwili awarii poprzednia zawartość każdego celu istnieje w co najmn
 
 Katalog dziennika woluminu jest wspólny dla każdego konta, które na nim pracuje, a `history`, `undo` i `redo` pokazują wpisy konta wywołującego. Zakres wybrany przez `to` obejmuje operacje bieżącej sesji, a `all_sessions` rozszerza go na pozostałe.
 
-Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywane na woluminie przekroczą limit. Domyślnie zachowywanych jest ostatnich 30 operacji oraz operacje z ostatnich 30 minut. Od wersji 0.1.5 limity liczby kroków i wieku dotyczą sesji zakończonych: sesja kończy się po czasie `journal.session_idle` bez operacji (domyślnie 4 godziny), a do tego czasu wszystkie jej operacje pozostają odwracalne bez względu na ich liczbę i wiek. Budżet rozmiaru dotyczy każdej operacji.
+Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywane na woluminie przekroczą limit. Domyślnie zachowywanych jest ostatnich 30 operacji oraz operacje z ostatnich 30 minut. Od wersji 0.1.5 limity liczby kroków i wieku dotyczą sesji zakończonych: sesja kończy się po czasie `journal.session_idle` bez operacji (domyślnie 4 godziny), a do tego czasu wszystkie jej operacje pozostają odwracalne.
 
 | Polecenie | Funkcja |
 |---|---|

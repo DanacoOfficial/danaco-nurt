@@ -20,7 +20,7 @@ keywords: [instalacja, Linux, Windows, macOS, glibc, musl, pakiety, kontenery]
   <Fact id="platforms" />
 </Stats>
 
-Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w systemach Linux i macOS, `nurt.exe` w systemie Windows. Plik wykonywalny nie ma zależności w czasie działania poza samym systemem. Wydanie 0.1.5 dostarcza plik wykonywalny dla systemów Linux i Windows na architekturach x86-64 i aarch64, a dla Linuksa w postaci glibc i w postaci musl.
+Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w systemach Linux i macOS, `nurt.exe` w systemie Windows. Plik wykonywalny nie ma zależności w czasie działania poza samym systemem. Wydanie 0.1.6 dostarcza plik wykonywalny dla systemów Linux i Windows na architekturach x86-64 i aarch64, a dla Linuksa w postaci glibc i w postaci musl.
 
 | Kompilacja dla Linuksa | Łączenie |
 |---|---|
@@ -39,7 +39,7 @@ Obsługiwane są systemy Linux, macOS i Windows, każdy na architekturach x86_64
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `.tar.gz` |
 | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `.zip` oraz kreator instalacji `nurt-<version>-<target>-setup.exe` |
 
-Wydanie 0.1.5 publikuje archiwa dla Linuksa i Windows; w macOS program buduje się ze źródeł ([instalacja](/pl/docs/guide/installation/)).
+Wydanie 0.1.6 publikuje archiwa dla Linuksa i Windows; w macOS program buduje się ze źródeł ([instalacja](/pl/docs/guide/installation/)).
 
 Każde wydanie zawiera `checksums.txt` z sumami SHA-256 i podpis odłączony `checksums.txt.asc`. Archiwum programu dla Linuksa zawiera `nurt`, teksty licencji, strony podręcznika, skrypty uzupełniania dla Basha, Zsh, Fish, PowerShella i Elvisha oraz dokumentację jako witrynę działającą bez sieci; archiwum dla Windows zawiera `nurt.exe`, teksty licencji, skrypty uzupełniania i dokumentację.
 
@@ -55,7 +55,7 @@ Kandydat na wydanie 0.1.1 dał 12 archiwów dla sześciu celów; 12 z 12 sum si�
 | `PATH` | skrypt zgłasza, gdy katalog nie jest w `PATH` | katalog dodawany do `PATH` użytkownika, a dla `machine` — do `PATH` komputera; `NURT_NO_PATH_UPDATE=1` pozostawia go bez zmian |
 | Weryfikacja | SHA-256 archiwum względem `checksums.txt` | SHA-256 archiwum względem `checksums.txt` |
 
-`install.sh` w systemie Linux bierze statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc; maszyna z musl bierze archiwum musl. Z `--public-key` i `gpg` weryfikuje `checksums.txt.asc`. Oba skrypty czytają `NURT_VERSION` i `NURT_INSTALL_DIR`, a także `NURT_RELEASES_URL` dla innej lokalizacji wydań ([README pakietów](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/packaging/README.md)). `nurt.exe` nie żąda podniesienia uprawnień: jego manifest deklaruje poziom `asInvoker`, obsługę długich ścieżek i UTF-8 jako stronę kodową procesu. Polecenie `nurt version` wypisuje zainstalowaną wersję, a `nurt doctor` zgłasza właściwości systemu plików, uprawnienia, usługę i serwery języka.
+`install.sh` w systemie Linux bierze statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc; maszyna z musl bierze archiwum musl. Z `--public-key` i `gpg` weryfikuje `checksums.txt.asc`. Oba skrypty czytają `NURT_VERSION` i `NURT_INSTALL_DIR`, a także `NURT_RELEASES_URL` dla innej lokalizacji wydań ([README pakietów](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/packaging/README.md)). `nurt.exe` nie żąda podniesienia uprawnień: jego manifest deklaruje poziom `asInvoker`, obsługę długich ścieżek i UTF-8 jako stronę kodową procesu. Polecenie `nurt version` wypisuje zainstalowaną wersję, a `nurt doctor` zgłasza właściwości systemu plików, uprawnienia, usługę i serwery języka.
 
 Od wersji 0.1.2 Windows ma też kreator instalacji, jeden plik zawierający archiwum programu. Kreator prowadzi przez wymagania, licencję, zakres (bieżący użytkownik albo wszyscy użytkownicy) i integrację: `PATH`, skróty, profil Windows Terminal, uzupełnianie w PowerShellu i pierwszy `nurt.toml`. Każda zmiana trafia do dziennika `setup-journal.jsonl` w folderze instalacji; naprawa, aktualizacja i cofnięcie ją odwracają, a `/S` instaluje bez okna. Wydanie podpisuje `nurt.exe` i pliki kreatora podpisem Authenticode.
 

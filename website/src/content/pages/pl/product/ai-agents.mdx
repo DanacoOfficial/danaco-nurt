@@ -56,7 +56,7 @@ Serwer w `crates/nurt-mcp` udostępnia trzy narzędzia i zasoby tylko do odczytu
 | `nurt_help` | wbudowana pomoc w postaci tekstu |
 | zasoby | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` |
 
-Serwer negocjuje cztery wersje protokołu, od `2024-11-05` do `2025-11-25`. Postęp jest wysyłany jako `notifications/progress`, a `notifications/cancelled` zatrzymuje uruchomiony program. Transport HTTP domyślnie nasłuchuje na `127.0.0.1` i przyjmuje opcjonalny token okaziciela ([README skrzynki](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/crates/nurt-mcp/README.md)).
+Serwer negocjuje cztery wersje protokołu, od `2024-11-05` do `2025-11-25`. Postęp jest wysyłany jako `notifications/progress`, a `notifications/cancelled` zatrzymuje uruchomiony program. Transport HTTP domyślnie nasłuchuje na `127.0.0.1` i przyjmuje opcjonalny token okaziciela ([README skrzynki](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/crates/nurt-mcp/README.md)).
 
 ## Serwer JSON-RPC
 
@@ -81,7 +81,7 @@ response = nurt.run(program)
 
 Przykład pochodzi z [polityki](/pl/docs/integrators/policy/). Host, który przed zmianą pyta użytkownika, uruchamia `preview: true`, pokazuje wynik, a następnie uruchamia ten sam program bez tej opcji.
 
-Od wersji 0.1.5 konsola sama wstrzymuje ryzykowną zmianę. Zmiana, która osiąga `scope.approve_targets` albo `scope.approve_bytes` liczone dla całego programu, a według reguły stref ryzyka (`scope.zones`, domyślnie włączonej) także zapis, usunięcie albo przeniesienie poza projektem i katalogiem tymczasowym oraz skutek zewnętrzny albo nieodwracalny, taki jak `git.push`, kończy się błędem `E_APPROVAL_REQUIRED` i planem. Werdyktem wyniku jest `DECISION`, a `fix` powtarza ten sam program z opcją wywołania `approve: true`. [`erase`](/pl/docs/commands/erase/) zachowuje własne potwierdzenie tokenem (`E_CONFIRM`).
+Od wersji 0.1.5 konsola sama wstrzymuje ryzykowną zmianę. Zmiana, która osiąga `scope.approve_targets` albo `scope.approve_bytes` liczone dla całego programu, a według reguły stref ryzyka (`scope.zones`, domyślnie włączonej) także zapis, usunięcie albo przeniesienie poza projektem i katalogiem tymczasowym oraz skutek zewnętrzny albo nieodwracalny, taki jak `git.push`, kończy się błędem `E_APPROVAL_REQUIRED` i planem. `fix` dodaje opcję wywołania `approve: true`. Od wersji 0.1.6 zatwierdzenia wymaga połączenie z adresem lokalnym, a ścieżki chronionej, takiej jak `/`, żadne zatwierdzenie nie usunie ani nie przeniesie.
 
 ## Użycie zdalne i zdarzenia
 

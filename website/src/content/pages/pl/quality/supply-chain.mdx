@@ -28,7 +28,7 @@ Polityką jest plik `deny.toml`, sprawdzany przez `cargo deny --locked check`. W
 
 Zabronione skrzynki to m.in. `openssl` i `openssl-sys` (TLS używa rustls), `git2` i `libgit2-sys` (obsługą Git jest `gix`), `curl-sys`, `serde_yaml` (niepielęgnowana), `sequoia-openpgp` (LGPL; podpisy OpenPGP wykonuje GnuPG uruchamiany jako program) oraz `unrar` (jego licencja zabrania tworzenia kompresora RAR). Kod przestrzeni roboczej jest na licencji Apache-2.0; skrzynka `nurt-pdf-extract` jest kopią `pdf-extract` 0.12.1 na licencji MIT.
 
-W przepływie [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.5/.github/workflows/ci.yml) zadanie `deny` uruchamia `bans licenses sources` i `advisories` jako osobne kroki, a przepływ ma codzienny przebieg zaplanowany (04:17 UTC) dla nowych zaleceń bezpieczeństwa i regresji łańcucha narzędzi. `cargo audit` zakończył się kodem wyjścia 0, a `cargo deny` 0.20.2 zakończył się bez błędów (wersja 0.1.1, 27 listopada 2026).
+W przepływie [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/.github/workflows/ci.yml) zadanie `deny` uruchamia `bans licenses sources` i `advisories` jako osobne kroki, a przepływ ma codzienny przebieg zaplanowany (04:17 UTC) dla nowych zaleceń bezpieczeństwa i regresji łańcucha narzędzi. `cargo audit` zakończył się kodem wyjścia 0, a `cargo deny` 0.20.2 zakończył się bez błędów (wersja 0.1.1, 27 listopada 2026).
 
 ## Pliki blokad i cele fuzzingu
 

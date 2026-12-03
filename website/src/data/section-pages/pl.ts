@@ -302,18 +302,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.5',
-      version: '0.1.5',
-      date: '30 listopada 2026',
-      text: 'Trwałe usuwanie z potwierdzeniem, sesje, których zmiany można wymienić, podsumować i cofnąć w całości, receptury, kontrola całego projektu w jednym wywołaniu, verify obejmujące kilka kroków, zatwierdzanie dużych i ryzykownych zmian oraz pierwszy wiersz z werdyktem w każdym wyniku.',
+      title: 'Wersja 0.1.6',
+      version: '0.1.6',
+      date: '3 grudnia 2026',
+      text: 'Wydanie poprawek do 0.1.5: ścieżki chronione odrzucane także przez dowiązania i przy podniesionych uprawnieniach, żaden skutek nie omija zatwierdzenia, zatwierdzanie połączeń z adresami lokalnymi, błędy przy porównaniu różnych typów, cofnięcie zachowujące późniejsze zmiany innych wierszy oraz pomoc po polsku.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-12-03', title: 'Wersja 0.1.6', text: 'Poprawki: ścieżki chronione, zatwierdzanie, porównania typów, cofnięcie zmienionego pliku i pomoc po polsku.' },
         { label: '2026-11-30', title: 'Wersja 0.1.5', text: 'erase, session, recipe, project.check, verify obejmujące kilka kroków, zatwierdzanie ryzykownych zmian i werdykt w pierwszym wierszu.' },
         { label: '2026-11-29', title: 'Wersja 0.1.3', text: 'Odpowiedzi w częściach czytanych dalej poleceniem next, katalog bazowy sesji interaktywnej i krótsze wyniki read.' },
-        { label: '2026-11-28', title: 'Wersja 0.1.2', text: 'Kreator instalacji dla Windows, szybsze wyszukiwanie i zamiana, dziennik na woluminie danych macOS.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Z czego składa się projekt' },
@@ -322,7 +322,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Trzy systemy operacyjne, po jednym pliku wykonywalnym',
       lead: 'nurt w Linuksie i macOS, nurt.exe w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.5'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.6'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

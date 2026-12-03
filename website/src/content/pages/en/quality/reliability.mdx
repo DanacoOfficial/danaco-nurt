@@ -35,7 +35,7 @@ The crate `nurt-crashfs` is a test harness, not part of the shipped program. It 
 The journal suites in `tests/d2` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/journal-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
 
 <Stats>
-  <Stat value="278" label="rows of the coverage table" source="tables/journal-coverage.toml, version 0.1.5" />
+  <Stat value="278" label="rows of the coverage table" source="tables/journal-coverage.toml, version 0.1.6" />
   <Stat value="307" label="coverage cases, one per test function" source="tests/d2/coverage, version 0.1.2" />
 </Stats>
 
