@@ -82,6 +82,8 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 |---|---|---|---|
 | P25 | `Invoke-WebRequest https://example.com/a.zip -OutFile C:\Users\user\a.zip` | `http.download "https://example.com/a.zip" "C:/Users/user/a.zip"` | corrected automatically |
 | P38 | `Test-Connection example.com` | `network.ping "example.com"` | corrected automatically |
+| P09b | `New-Item -ItemType SymbolicLink -Path C:\Users\user\current -Value C:/Users/user/app/v2` | `create "C:/Users/user/current" type: link target: "C:/Users/user/app/v2"` | corrected automatically: the -Value of a link is its target |
+| P22b | `Wait-Process -Name nginx` | `while (processes name: "nginx" \|> count) > 0 limit: 1h { sleep 1s }` | error with fix: no command waits for a process; the fix is the loop that checks the process list |
 | P38b | `Resolve-DnsName example.com` | `network.resolve "example.com"` | corrected automatically |
 
 ## Archives
