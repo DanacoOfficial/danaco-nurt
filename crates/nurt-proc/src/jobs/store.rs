@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::record::{Job, Signal};
+use nurt_contracts::record::{Job, JobState, Signal};
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::Record;
 
@@ -47,6 +47,8 @@ pub(crate) enum Until {
     AnyFinished,
     /// Every one of the jobs ends.
     AllFinished,
+    /// One of the jobs ends without success, or every one of them ends.
+    AnyFailed,
     /// A line of the output of one of the jobs matches a pattern.
     Output,
 }
@@ -276,6 +278,14 @@ impl<'a> JobStore<'a> {
             let done = match until {
                 Until::AnyFinished => ended > 0 || present == 0,
                 Until::AllFinished => ended == present,
+                Until::AnyFailed => {
+                    ended == present
+                        || watches.iter().any(|watch| {
+                            watch.file.as_ref().is_some_and(|file| {
+                                !is_live(file.record.state) && file.record.state != JobState::Exited
+                            })
+                        })
+                }
                 Until::Output => {
                     watches.iter().any(|watch| watch.hit.is_some())
                         || watches

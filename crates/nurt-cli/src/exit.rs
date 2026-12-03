@@ -17,6 +17,7 @@
 
 use nurt_contracts::error::{AbiStatus, ErrorCode};
 use nurt_contracts::report::{Report, ReportStatus};
+use nurt_contracts::value::Value;
 
 /// The program finished (`ok`, `planned` or `running`).
 pub const SUCCESS: u8 = 0;
@@ -60,19 +61,63 @@ pub fn for_report(report: &Report) -> u8 {
         ReportStatus::Ok | ReportStatus::Planned | ReportStatus::Running => {
             if report.error.is_some() {
                 error(report)
+            } else if let Some(code) = report.exit {
+                code
             } else {
-                SUCCESS
+                program_code(report).unwrap_or(SUCCESS)
             }
         }
         _ => error(report),
     }
 }
 
+/// Exit code of the program that a report describes, when it ran one and it
+/// ended with a code other than 0: the code of the program, or 1 when the code
+/// does not fit the range of an exit code.
+fn program_code(report: &Report) -> Option<u8> {
+    let Some(Value::Int(code)) = report.exec.as_ref().and_then(|exec| exec.get("exit_code")) else {
+        return None;
+    };
+    if *code == 0 {
+        return None;
+    }
+    Some(
+        u8::try_from(*code)
+            .ok()
+            .filter(|code| *code != 0)
+            .unwrap_or(FAILURE),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use nurt_contracts::error::Error;
+    use nurt_contracts::value::{Record, RecordKind};
 
     use super::*;
+
+    fn ran(code: i64) -> Report {
+        let mut report = Report::new(ReportStatus::Ok, "run");
+        report.exec = Some(Record::new(RecordKind::Exec).with("exit_code", Value::Int(code)));
+        report
+    }
+
+    #[test]
+    fn a_program_that_ended_with_a_code_gives_that_code() {
+        assert_eq!(for_report(&ran(0)), SUCCESS);
+        assert_eq!(for_report(&ran(7)), 7);
+        assert_eq!(for_report(&ran(256)), FAILURE);
+        assert_eq!(for_report(&ran(-1)), FAILURE);
+    }
+
+    #[test]
+    fn the_code_of_an_exit_statement_is_the_code_of_the_process() {
+        let mut report = Report::new(ReportStatus::Ok, "remove");
+        report.exit = Some(3);
+        assert_eq!(for_report(&report), 3);
+        report.exit = Some(0);
+        assert_eq!(for_report(&report), SUCCESS);
+    }
 
     fn failed(code: ErrorCode) -> Report {
         let mut report = Report::new(ReportStatus::Failed, "remove");
