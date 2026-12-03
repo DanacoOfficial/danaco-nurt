@@ -126,7 +126,13 @@ call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
 ```
 
 A call is written with parentheses and commas in all three syntax variants,
-for a name defined earlier with `define`.
+for a name defined earlier with `define`. A call is an operand of an
+expression wherever an expression stands: in a condition, in a value of
+`return`, and in an argument of a stage (`evaluate fact(5) + 1`,
+`write "/srv/out.txt" label(3)`). A call in an argument of a stage runs once,
+before the stage starts, and its value is the value of the argument; the
+arguments of the call are evaluated at the same time, so they do not read the
+fields of the records that the stage processes.
 
 ## 6. Script parameters
 
