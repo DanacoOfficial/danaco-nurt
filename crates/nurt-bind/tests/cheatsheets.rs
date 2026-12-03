@@ -77,7 +77,7 @@ fn programs_of(error: &Error) -> Vec<String> {
 
 /// Programs of the system that the sheets assume. The list is fixed, so that
 /// a sheet reads the same on a machine that has other programs installed.
-const SHEET_PROGRAMS: [&str; 1] = ["make"];
+const SHEET_PROGRAMS: [&str; 2] = ["make", "grep"];
 
 fn context(os: Os, base: &str) -> BindContext {
     BindContext::new(os)

@@ -18,7 +18,7 @@
 //!
 //! Edits replace byte spans of the original text. Unchanged values keep
 //! their bytes, including number lexemes such as `1.10` or `1e400` and
-//! string escapes such as `é` or `\/`. New content copies the style of
+//! string escapes such as `\u00e9` or `\/`. New content copies the style of
 //! its neighbours: indentation, the separator after member names, spacing
 //! after commas, line endings and, in JSONC, trailing commas.
 //!

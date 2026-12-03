@@ -323,6 +323,14 @@ outcome = "corrected"
 note = "a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name"
 
 [[entry]]
+id = "B61"
+topic = "Running programs"
+habit = "grep --null-data error /home/user/app/a.log"
+canonical = 'run ["grep", "--null-data", "error", "/home/user/app/a.log"]'
+outcome = "corrected"
+note = "a flag that has no equivalent in Nurt does not stop the call: the program runs as written, without a shell, and the report says fallback: run"
+
+[[entry]]
 id = "B32"
 topic = "Network"
 habit = "curl -s https://example.com/health"
@@ -381,6 +389,113 @@ habit = "sudo systemctl restart nginx"
 canonical = 'services name: "nginx" |> restart privilege: elevated'
 outcome = "corrected"
 note = "the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user"
+
+[[entry]]
+id = "B50a"
+topic = "Control flow"
+habit = "for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done"
+canonical = "each 1..9 as i step: 2 {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50b"
+topic = "Control flow"
+habit = "while read line; do mkdir -p /home/user/out; done < /home/user/list.txt"
+canonical = "each (lines \"/home/user/list.txt\") as line {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50c"
+topic = "Control flow"
+habit = 'read -p "Name: " name'
+canonical = 'let name = ask "Name: "'
+outcome = "corrected"
+note = "the answer is the record of the question; $name becomes @name.value"
+
+[[entry]]
+id = "B50d"
+topic = "Control flow"
+habit = "select c in red green; do mkdir -p /home/user/out; break; done"
+canonical = "repeat until: false {\n    let c = ask \"#? \" choices: [\"red\", \"green\"]\n    create \"/home/user/out\" type: directory\n    break\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B62"
+topic = "Programs of the system"
+habit = "jq -r .name /home/user/app/a.json"
+canonical = 'run ["jq", "-r", ".name", "/home/user/app/a.json"]'
+outcome = "corrected"
+note = "a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program"
+
+[[entry]]
+id = "B62b"
+topic = "Programs of the system"
+habit = "docker ps -a"
+canonical = 'run ["docker", "ps", "-a"]'
+outcome = "corrected"
+
+[[entry]]
+id = "B24"
+topic = "Programs of the system"
+habit = "make test | tail -20"
+canonical = 'run ["make", "test"] tail: 20'
+outcome = "corrected"
+note = "head, tail and grep after a program are the parameters head, tail and filter of run"
+
+[[entry]]
+id = "B17b"
+topic = "Text"
+habit = "cat /home/user/app/a.log | sed -n '2,4p'"
+canonical = 'lines "/home/user/app/a.log" |> filter no >= 2 and no <= 4'
+outcome = "corrected"
+note = "sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters"
+
+[[entry]]
+id = "B14b"
+topic = "Files"
+habit = "find /home/user/app -type f -empty"
+canonical = 'find "/home/user/app" type: file |> filter size == 0'
+outcome = "corrected"
+note = "-empty is translated for files only"
+
+[[entry]]
+id = "B63e"
+topic = "Text"
+habit = "cat /home/user/app/a.txt | tr -d '\\r'"
+canonical = 'lines "/home/user/app/a.txt" |> replace /[\r]/ ""'
+outcome = "corrected"
+note = "tr after a command that gives lines is a stage: -d, -s and single characters are replace"
+
+[[entry]]
+id = "B63"
+topic = "Programs of the system"
+habit = "ping -c 3 example.org"
+canonical = 'network.ping "example.org" count: 3'
+outcome = "corrected"
+note = "a program with a command of Nurt is replaced by it"
+
+[[entry]]
+id = "B63b"
+topic = "Programs of the system"
+habit = "journalctl -u nginx -n 50"
+canonical = 'logs unit: "nginx" limit: 50'
+outcome = "corrected"
+
+[[entry]]
+id = "B63c"
+topic = "Programs of the system"
+habit = "xz -d /home/user/app/a.log.xz"
+canonical = 'decompress "/home/user/app/a.log.xz" keep: false'
+outcome = "corrected"
+note = "xz removes the source file unless -k is given"
+
+[[entry]]
+id = "B63d"
+topic = "Programs of the system"
+habit = "cut -d, -f1,3 /home/user/app/a.csv"
+canonical = 'lines "/home/user/app/a.csv" |> split "," names: ["f1", "f2", "f3"] |> select cells.f1 cells.f3'
+outcome = "corrected"
+note = "cut with a delimiter of one character and a list of columns is split and select; characters, bytes and open ranges run as the program"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
