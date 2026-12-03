@@ -159,6 +159,13 @@ canonical = 'diff "/home/user/a.txt" "/home/user/b.txt"'
 outcome = "corrected"
 
 [[entry]]
+id = "B37d"
+topic = "Reading and searching text"
+habit = "du -h /home/user/app"
+canonical = 'list "/home/user/app" depth: 1 type: directory view: sizes'
+outcome = "corrected"
+
+[[entry]]
 id = "B34"
 topic = "Archives"
 habit = "tar -xzf /home/user/dl/data.tar.gz -C /home/user/data"

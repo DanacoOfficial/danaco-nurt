@@ -46,6 +46,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B17 | `sed -n '10,20p' /home/user/app/a.go` | `read "/home/user/app/a.go" lines: 10..20` | corrected automatically |
 | B37b | `sha256sum /home/user/app/a.tar.gz` | `hash "/home/user/app/a.tar.gz"` | corrected automatically |
 | B37c | `diff /home/user/a.txt /home/user/b.txt` | `diff "/home/user/a.txt" "/home/user/b.txt"` | corrected automatically |
+| B37d | `du -h /home/user/app` | `list "/home/user/app" depth: 1 type: directory view: sizes` | corrected automatically: the subdirectories of the first level with their totals |
 
 ## Writing text
 

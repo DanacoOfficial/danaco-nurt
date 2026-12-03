@@ -46,6 +46,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B17 | `sed -n '10,20p' /home/user/app/a.go` | `read "/home/user/app/a.go" lines: 10..20` | poprawiane automatycznie |
 | B37b | `sha256sum /home/user/app/a.tar.gz` | `hash "/home/user/app/a.tar.gz"` | poprawiane automatycznie |
 | B37c | `diff /home/user/a.txt /home/user/b.txt` | `diff "/home/user/a.txt" "/home/user/b.txt"` | poprawiane automatycznie |
+| B37d | `du -h /home/user/app` | `list "/home/user/app" depth: 1 type: directory view: sizes` | poprawiane automatycznie: podkatalogi pierwszego poziomu z sumami rozmiarów |
 
 ## Zapis tekstu {#writing-text}
 
