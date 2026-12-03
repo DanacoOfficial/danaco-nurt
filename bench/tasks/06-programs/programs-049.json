@@ -11,7 +11,7 @@
       {
         "path": "scripts/build.cmd",
         "type": "file",
-        "content_utf8": "@echo off\r\nif not exist out mkdir out\r\necho build 10> out\\build-info.txt\r\n"
+        "content_utf8": "@echo off\r\nif not exist out mkdir out\r\n>out\\build-info.txt echo build 10\r\n"
       }
     ]
   },

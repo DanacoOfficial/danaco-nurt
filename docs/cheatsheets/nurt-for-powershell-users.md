@@ -82,6 +82,8 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 |---|---|---|---|
 | P25 | `Invoke-WebRequest https://example.com/a.zip -OutFile C:\Users\user\a.zip` | `http.download "https://example.com/a.zip" "C:/Users/user/a.zip"` | corrected automatically |
 | P38 | `Test-Connection example.com` | `network.ping "example.com"` | corrected automatically |
+| P09b | `New-Item -ItemType SymbolicLink -Path C:\Users\user\current -Value C:/Users/user/app/v2` | `create "C:/Users/user/current" type: link target: "C:/Users/user/app/v2"` | corrected automatically: the -Value of a link is its target |
+| P22b | `Wait-Process -Name nginx` | `while (processes name: "nginx" \|> count) > 0 limit: 1h { sleep 1s }` | error with fix: no command waits for a process; the fix is the loop that checks the process list |
 | P38b | `Resolve-DnsName example.com` | `network.resolve "example.com"` | corrected automatically |
 
 ## Archives
@@ -95,12 +97,15 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | Rule | PowerShell | Nurt | Result |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | corrected automatically |
+| P04b | `Get-Process \| Tee-Object C:\Users\user\p.txt -Append` | `processes \|> write "C:/Users/user/p.txt" mode: append` | corrected automatically: Tee-Object at the end of a pipeline is Out-File; in the middle of one it has no translation |
+| P41 | `Disable-ScheduledTask -TaskName Backup` | `schedule.pause "Backup"` | corrected automatically: a scheduled task is a schedule; Start, Unregister and Enable give schedule.run, schedule.remove and schedule.resume |
+| P41b | `schtasks /create /tn Backup /tr C:\Users\user\backup.cmd /sc daily /st 03:00` | `schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])` | corrected automatically: schtasks /create with a daily, hourly or minute schedule becomes schedule.create; the program of /tr is split at white space |
+| P19 | `Get-Content C:\Users\user\a.txt \| ForEach-Object { $_ -replace 'a', 'b' }` | `lines "C:/Users/user/a.txt" \|> replace /a/i "b"` | corrected automatically: -replace ignores case, as the flag i of the pattern does; -creplace keeps the case |
 | P32 | `$total = 2 * 21 + 1` | `let total = evaluate 2 * 21 + 1` | corrected automatically: the expression is read by the precedence of PowerShell; see the guide powershell-migration for `-f`, `-replace`, `-split`, `-join`, the methods of a string and `[math]::` |
 | P32 | `$tag = "run-$PID"` | `let tag = evaluate format("run-{}", pid())` | corrected automatically: `$PID`, `$env:NAME` in an expression, `[Environment]::MachineName` and `GetEnvironmentVariable` are `pid()`, `env("NAME")`, `hostname()` and `env(name)` |
 | P31 | `$env:CI = '1'` | `session env: {"CI": "1"}` | corrected automatically: the variable is set for the later runs of the session; `$env:NAME = $null` and `Remove-Item Env:NAME` give `null` |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | error without fix: there is no current directory; pass the directory of the next program as cwd or base |
-| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | error without fix: the language has no eval; run the program explicitly |
-
+| P42 | `Invoke-Expression $command` | `run ["git", "status"] cwd: "C:/Users/user"` | error without fix: the language has no eval; run the program explicitly |
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
