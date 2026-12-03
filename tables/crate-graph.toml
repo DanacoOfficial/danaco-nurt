@@ -215,7 +215,7 @@ deps = []
 layer = "library"
 area = "process"
 summary = "Running programs, jobs, limits, process groups, change detection, effect classifier."
-deps = ["nurt-contracts", "nurt-types"]
+deps = ["nurt-contracts", "nurt-types", "nurt-interp-host"]
 
 [crate.nurt-git-transport]
 layer = "library"

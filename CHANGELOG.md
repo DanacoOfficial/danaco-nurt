@@ -165,6 +165,14 @@ their own version numbers, described in the specification.
   one ends with `nurt: <name> is not available in this build` and exit code 3.
   The new crate `nurt-interp-host` holds the selection and the invocation
   record, with the raw command line of Windows (`GetCommandLineW`).
+- `run` falls back to the compatibility interpreters. When `PATH` has no
+  program named `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` or
+  `npx`, the Nurt executable starts with `NURT_PERSONALITY` set to that name
+  (`pwsh` for `powershell`) and the same arguments. `NURT_PREFER_INTERNAL=1`
+  in the environment of the program reverses the order. On Windows a batch
+  file starts in the interpreter `cmd` of Nurt when the system has no
+  `cmd.exe` or the variable is set. The warning `deprecated: shell` is
+  unchanged.
 
 ## [0.1.5] - 2026-11-30
 

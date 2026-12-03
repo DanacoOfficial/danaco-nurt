@@ -6,7 +6,7 @@
 // Responsibility:   Tests of program resolution, arguments and environment.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of program resolution, arguments and environment.
@@ -19,8 +19,8 @@ use nurt_contracts::record::Launcher;
 use nurt_contracts::services::EnvVar;
 
 use super::{
-    ChildEnv, InheritEnv, Platform, check_cwd, prepare_launch, program_text, record_path, resolve,
-    text_literal,
+    ChildEnv, InheritEnv, Platform, check_cwd, prepare_launch, prepare_launch_with, program_text,
+    record_path, resolve, text_literal,
 };
 
 fn command(items: &[&str]) -> Vec<String> {
@@ -473,6 +473,291 @@ mod arguments {
             r#"run ["printf", "a\"b", "c\\d", "tab\t", "\u{7}"]"#
         );
         assert_eq!(text_literal("line\r\n"), r#""line\r\n""#);
+    }
+}
+
+mod internal_interpreters {
+    use super::*;
+
+    const NURT: &str = "/opt/nurt/bin/nurt";
+
+    fn nurt() -> Option<PathBuf> {
+        Some(PathBuf::from(NURT))
+    }
+
+    fn no_executable() -> Option<PathBuf> {
+        None
+    }
+
+    fn personality_of(launch: &super::super::Launch) -> Option<&'static str> {
+        launch.personality
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_interpreter_runs_through_the_nurt_executable() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(Platform::Unix, bin.path(), &[]);
+        for (name, personality) in [
+            ("sh", "sh"),
+            ("bash", "bash"),
+            ("cmd", "cmd"),
+            ("pwsh", "pwsh"),
+            ("powershell", "pwsh"),
+            ("node", "node"),
+            ("npm", "npm"),
+            ("npx", "npx"),
+        ] {
+            let launch =
+                prepare_launch_with(&command(&[name, "-c", "exit 3"]), cwd.path(), &env, nurt)
+                    .unwrap();
+            assert_eq!(launch.executable, PathBuf::from(NURT), "{name}");
+            assert_eq!(launch.program, PathBuf::from(NURT), "{name}");
+            assert_eq!(launch.launcher, Launcher::Direct);
+            assert_eq!(
+                launch.args,
+                vec![OsString::from("-c"), OsString::from("exit 3")],
+                "{name}"
+            );
+            assert_eq!(personality_of(&launch), Some(personality), "{name}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_request_carries_the_personality_variable() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(
+            Platform::Unix,
+            bin.path(),
+            &[("NURT_PERSONALITY", "node"), ("KEEP", "1")],
+        );
+        let launch = prepare_launch_with(
+            &command(&["powershell", "-NoProfile"]),
+            cwd.path(),
+            &env,
+            nurt,
+        )
+        .unwrap();
+        let request = launch.request(
+            cwd.path(),
+            env.shared_vars(),
+            crate::iface::StdinSource::Null,
+            false,
+            crate::iface::ProcessLimits {
+                timeout: None,
+                idle_timeout: None,
+                kill_grace: std::time::Duration::from_secs(1),
+                max_cpu: None,
+                max_memory: None,
+                priority: crate::iface::Priority::Normal,
+            },
+            crate::iface::TerminalUse::None,
+            Vec::new(),
+        );
+        let personality: Vec<&OsString> = request
+            .env
+            .iter()
+            .filter(|(name, _)| name == "NURT_PERSONALITY")
+            .map(|(_, value)| value)
+            .collect();
+        assert_eq!(personality, [&OsString::from("pwsh")]);
+        assert!(request.env.iter().any(|(name, _)| name == "KEEP"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_of_the_system_wins_by_default() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("bash"), true);
+        let env = env_with_path(Platform::Unix, bin.path(), &[]);
+        let launch =
+            prepare_launch_with(&command(&["bash", "-c", "true"]), cwd.path(), &env, nurt).unwrap();
+        assert_eq!(launch.executable, bin.path().join("bash"));
+        assert_eq!(personality_of(&launch), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn prefer_internal_reverses_the_order() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("bash"), true);
+        let env = env_with_path(Platform::Unix, bin.path(), &[("NURT_PREFER_INTERNAL", "1")]);
+        let launch =
+            prepare_launch_with(&command(&["bash", "-c", "true"]), cwd.path(), &env, nurt).unwrap();
+        assert_eq!(launch.executable, PathBuf::from(NURT));
+        assert_eq!(personality_of(&launch), Some("bash"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn prefer_internal_needs_the_value_one() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("bash"), true);
+        for value in ["0", "", "true", "yes"] {
+            let env = env_with_path(
+                Platform::Unix,
+                bin.path(),
+                &[("NURT_PREFER_INTERNAL", value)],
+            );
+            let launch = prepare_launch_with(&command(&["bash"]), cwd.path(), &env, nurt).unwrap();
+            assert_eq!(launch.executable, bin.path().join("bash"), "{value:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn without_the_nurt_executable_the_program_is_not_found() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(Platform::Unix, bin.path(), &[]);
+        let error =
+            prepare_launch_with(&command(&["bash"]), cwd.path(), &env, no_executable).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::ProgramNotFound);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn prefer_internal_without_the_nurt_executable_uses_the_system() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("sh"), true);
+        let env = env_with_path(Platform::Unix, bin.path(), &[("NURT_PREFER_INTERNAL", "1")]);
+        let launch =
+            prepare_launch_with(&command(&["sh"]), cwd.path(), &env, no_executable).unwrap();
+        assert_eq!(launch.executable, bin.path().join("sh"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn other_names_are_not_interpreters() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(Platform::Unix, bin.path(), &[]);
+        for name in ["zsh", "dash", "nodejs", "nurt"] {
+            let error = prepare_launch_with(&command(&[name]), cwd.path(), &env, nurt).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::ProgramNotFound, "{name}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_with_a_directory_is_never_an_interpreter() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(Platform::Unix, bin.path(), &[("NURT_PREFER_INTERNAL", "1")]);
+        let error = prepare_launch_with(&command(&["./sh"]), cwd.path(), &env, nurt).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::ProgramNotFound);
+        let error =
+            prepare_launch_with(&command(&["/nowhere/bash"]), cwd.path(), &env, nurt).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::ProgramNotFound);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_without_execute_permission_is_not_replaced() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&cwd.path().join("sh"), false);
+        let env = env_with_path(Platform::Unix, bin.path(), &[]);
+        let error = prepare_launch_with(&command(&["./sh"]), cwd.path(), &env, nurt).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Spawn);
+    }
+
+    #[test]
+    fn on_windows_the_name_ignores_case_and_the_exe_extension() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(Platform::Windows, bin.path(), &[("PATHEXT", ".EXE;.CMD")]);
+        for name in ["CMD", "cmd.exe", "PowerShell.EXE", "Node"] {
+            let launch =
+                prepare_launch_with(&command(&[name, "/c", "ver"]), cwd.path(), &env, nurt)
+                    .unwrap();
+            assert_eq!(launch.executable, PathBuf::from(NURT), "{name}");
+            assert!(personality_of(&launch).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_batch_file_runs_in_the_interpreter_of_nurt_when_it_is_preferred() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("build.BAT"), true);
+        let env = env_with_path(
+            Platform::Windows,
+            bin.path(),
+            &[
+                ("PATHEXT", ".EXE;.BAT"),
+                ("SystemRoot", r"D:\Win"),
+                ("NURT_PREFER_INTERNAL", "1"),
+            ],
+        );
+        let launch =
+            prepare_launch_with(&command(&["build", "one"]), cwd.path(), &env, nurt).unwrap();
+        assert_eq!(launch.launcher, Launcher::Cmd);
+        assert_eq!(launch.executable, PathBuf::from(NURT));
+        assert_eq!(personality_of(&launch), Some("cmd"));
+        let script = bin.path().join("build.BAT");
+        assert_eq!(
+            launch.command_line,
+            Some(OsString::from(format!(
+                "cmd.exe /e:ON /v:OFF /d /c \"\"{}\" one\"",
+                script.display()
+            )))
+        );
+    }
+
+    #[test]
+    fn a_batch_file_runs_in_the_interpreter_of_nurt_when_the_system_has_none() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("build.BAT"), true);
+        let env = env_with_path(
+            Platform::Windows,
+            bin.path(),
+            &[
+                ("PATHEXT", ".EXE;.BAT"),
+                ("SystemRoot", r"D:\NoSuchWindows"),
+            ],
+        );
+        let launch = prepare_launch_with(&command(&["build"]), cwd.path(), &env, nurt).unwrap();
+        assert_eq!(launch.executable, PathBuf::from(NURT));
+        assert_eq!(personality_of(&launch), Some("cmd"));
+    }
+
+    #[test]
+    fn a_batch_file_keeps_the_system_interpreter_without_the_nurt_executable() {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        touch(&bin.path().join("build.BAT"), true);
+        let env = env_with_path(
+            Platform::Windows,
+            bin.path(),
+            &[
+                ("PATHEXT", ".EXE;.BAT"),
+                ("SystemRoot", r"D:\NoSuchWindows"),
+            ],
+        );
+        let launch =
+            prepare_launch_with(&command(&["build"]), cwd.path(), &env, no_executable).unwrap();
+        assert_eq!(
+            launch.executable,
+            PathBuf::from(r"D:\NoSuchWindows\System32\cmd.exe")
+        );
+        assert_eq!(personality_of(&launch), None);
+    }
+
+    #[test]
+    fn an_empty_command_is_still_rejected() {
+        let cwd = tempfile::tempdir().unwrap();
+        let env = env_with_path(Platform::Unix, cwd.path(), &[]);
+        let error = prepare_launch_with(&[], cwd.path(), &env, nurt).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Arg);
     }
 }
 
