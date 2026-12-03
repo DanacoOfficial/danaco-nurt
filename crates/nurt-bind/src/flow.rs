@@ -18,7 +18,7 @@
 //! arguments, and `break` and `continue` stay inside a loop.
 
 use nurt_contracts::ast::{
-    Arg, BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, With,
+    Arg, BinOp, Each, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, With,
     is_block_verify, verified_script_head,
 };
 use nurt_contracts::bound::{
@@ -77,6 +77,54 @@ fn statement_span(statement: &Statement) -> Option<Span> {
 }
 
 impl Binder<'_> {
+    /// Binds an `each` construct.
+    fn each_construct(
+        &mut self,
+        index: usize,
+        construct: &Each,
+    ) -> Result<BoundStatement, BindError> {
+        let options =
+            self.loop_options("each", &construct.options, &["parallel", "atomic", "step"])?;
+        self.last_flow = None;
+        let source = self.sequence(&construct.source)?;
+        let range = matches!(source, BoundExpr::Range { .. });
+        if let BoundExpr::Range { lo, hi } = &source
+            && (lo.is_none() || hi.is_none())
+        {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "a range that `each` visits has both bounds, as in `1..10`",
+            )
+            .at(crate::cast::expr_span(&construct.source)));
+        }
+        if options.step.is_some() && !range {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "`step` applies to a range source such as `1..10`",
+            )
+            .at(construct.span));
+        }
+        let flow = match &construct.source {
+            Expr::Ref(reference) => self.let_flow(&reference.name),
+            _ => self.last_flow.take(),
+        };
+        let types = flow.as_ref().map(crate::fields::flow_field_types);
+        self.var_types
+            .push((construct.name.clone(), types.unwrap_or_default()));
+        let body = self.block(index, &construct.body, &[&construct.name], true);
+        self.var_types.pop();
+        let body = body?;
+        Ok(BoundStatement::Each(BoundEach {
+            source,
+            name: construct.name.clone(),
+            parallel: options.parallel,
+            atomic: options.atomic.unwrap_or(true),
+            step: options.step,
+            body,
+            span: construct.span,
+        }))
+    }
+
     /// Binds a control construct at the top of a program or in a block.
     pub(crate) fn construct(
         &mut self,
@@ -105,51 +153,7 @@ impl Binder<'_> {
                     span: construct.span,
                 }))
             }
-            Statement::Each(construct) => {
-                let options = self.loop_options(
-                    "each",
-                    &construct.options,
-                    &["parallel", "atomic", "step"],
-                )?;
-                self.last_flow = None;
-                let source = self.sequence(&construct.source)?;
-                let range = matches!(source, BoundExpr::Range { .. });
-                if let BoundExpr::Range { lo, hi } = &source
-                    && (lo.is_none() || hi.is_none())
-                {
-                    return Err(BindError::new(
-                        ErrorCode::Arg,
-                        "a range that `each` visits has both bounds, as in `1..10`",
-                    )
-                    .at(crate::cast::expr_span(&construct.source)));
-                }
-                if options.step.is_some() && !range {
-                    return Err(BindError::new(
-                        ErrorCode::Arg,
-                        "`step` applies to a range source such as `1..10`",
-                    )
-                    .at(construct.span));
-                }
-                let flow = match &construct.source {
-                    Expr::Ref(reference) => self.let_flow(&reference.name),
-                    _ => self.last_flow.take(),
-                };
-                let types = flow.as_ref().map(crate::fields::flow_field_types);
-                self.var_types
-                    .push((construct.name.clone(), types.unwrap_or_default()));
-                let body = self.block(index, &construct.body, &[&construct.name], true);
-                self.var_types.pop();
-                let body = body?;
-                Ok(BoundStatement::Each(BoundEach {
-                    source,
-                    name: construct.name.clone(),
-                    parallel: options.parallel,
-                    atomic: options.atomic.unwrap_or(true),
-                    step: options.step,
-                    body,
-                    span: construct.span,
-                }))
-            }
+            Statement::Each(construct) => self.each_construct(index, construct),
             Statement::Repeat(construct) => {
                 let options = self.loop_options(
                     "repeat",

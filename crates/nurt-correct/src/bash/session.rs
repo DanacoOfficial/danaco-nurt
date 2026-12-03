@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell structure.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell structure: lists, `&&`, `||`, `;`, pipes, `cd`,
@@ -28,6 +28,7 @@ use super::syntax::{self, Command, Connector, Item, Located, Pipe, Script, Separ
 use super::table::BashTable;
 use super::template::{Bound, Conversion, Convert};
 use super::tree::{document, print_document, print_pipeline, print_program};
+use super::value::{is_plain_name, is_value_word};
 use super::{Assumption, Mode, TranslateContext, Translation, detect, engine, produce};
 
 /// Largest number of alternatives kept for one translation.
@@ -51,6 +52,34 @@ const ELEVATION_SESSION_FLAGS: &[&str] = &["-i", "--login", "-s", "--shell"];
 
 /// Flags that name the account to run as.
 const ELEVATION_USER_FLAGS: &[&str] = &["-u", "--user"];
+
+/// Rule of a line that starts with a program of the system and is run as
+/// written (`make test -j4`, `^find /a -name x`).
+pub(crate) const PROGRAM_LINE_RULE: &str = "B60";
+/// Adjustment of the niceness of `nice` without a flag.
+const DEFAULT_ADJUSTMENT: i64 = 10;
+
+/// Bytes in one kibibyte, the unit of the sizes of `ulimit`.
+const KIBIBYTE: u64 = 1024;
+
+/// Name of the `io_priority` that `ionice` gives with a class and a level;
+/// `None` for a class that does not exist. The class 0 is the default, the
+/// class 1 (real time) has no equivalent and gives the highest priority, the
+/// class 3 is idle; the levels 0 to 3 of the best-effort class are high, 4 is
+/// normal and 5 to 7 are low.
+fn io_priority_name(class: i64, level: Option<i64>) -> Option<&'static str> {
+    match class {
+        0 => Some("normal"),
+        1 => Some("high"),
+        2 => Some(match level.unwrap_or(4) {
+            0..=3 => "high",
+            4 => "normal",
+            _ => "low",
+        }),
+        3 => Some("idle"),
+        _ => None,
+    }
+}
 
 /// Deepest nesting of command prefixes and command substitutions; a deeper
 /// one is an error, so that crafted text cannot exhaust the stack.
@@ -155,6 +184,14 @@ pub(crate) struct Session<'a> {
     /// A `set` of the strict mode was the whole statement of a script line.
     strict_only: Cell<bool>,
     depth: Cell<usize>,
+    /// The text is a Nurt line that starts with a program of the system, not
+    /// a shell command: a program without a directory runs where the call
+    /// runs, because Nurt has no current directory to be wrong about.
+    bare_programs: Cell<bool>,
+    /// Position (line, column) of the first word written with the prefix
+    /// `^`, which runs the program of that name even when Nurt has a command
+    /// or a translation of the same name.
+    forced_program: Cell<Option<(u32, u32)>>,
 }
 
 pub(crate) fn translate(
@@ -199,6 +236,53 @@ pub(crate) fn translate_by_word(
     let tokens = lex(input).ok()?;
     detect::is_habit_by_word(table, &tokens)
         .then(|| translate_tokens(input, &tokens, context, table, true))
+}
+
+/// Translates a Nurt line that starts with a program of the system, written
+/// like a shell command: `make test -j4`, or `^find /a -name x` where the
+/// prefix `^` runs the program although Nurt has a command of that name.
+///
+/// The text is read with the quoting of the shell and translated by the
+/// table; a program without an entry runs as `run` in the directory of the
+/// call, without `cwd`. Constructs of the language are not translated here.
+pub(crate) fn translate_program(
+    input: &str,
+    context: &TranslateContext<'_>,
+    table: &BashTable,
+) -> Option<Result<Translation, Error>> {
+    let (text, forced) = without_force_prefix(input);
+    let tokens = lex(&text).ok()?;
+    let first = tokens.iter().find_map(|token| match token.kind {
+        super::lex::PosixTokenKind::Word(_) => Some((token.span.line, token.span.column)),
+        _ => None,
+    })?;
+    let session = Session::new(table, context, &text).for_programs(forced.then_some(first));
+    Some(match syntax::parse(&tokens) {
+        Ok(script) => session.script(&script),
+        Err(error) => Err(session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_syntax",
+            error.span,
+            &[("reason", error.message)],
+        )),
+    })
+}
+
+/// Replaces the prefix `^` of the first word with a space, so that every
+/// position of the text stays where it was written; the flag tells that the
+/// prefix was there.
+fn without_force_prefix(input: &str) -> (String, bool) {
+    let lead = input.len() - input.trim_start().len();
+    match input[lead..].strip_prefix('^') {
+        Some(rest) if !rest.is_empty() && !rest.starts_with(char::is_whitespace) => {
+            let mut text = String::with_capacity(input.len());
+            text.push_str(&input[..lead]);
+            text.push(' ');
+            text.push_str(rest);
+            (text, true)
+        }
+        _ => (input.to_owned(), false),
+    }
 }
 
 fn translate_tokens(
@@ -252,6 +336,7 @@ fn has_positional(tokens: &[super::lex::PosixToken]) -> bool {
             WordPart::Variable { name, .. } => {
                 name == "@"
                     || name == "*"
+                    || name == "#"
                     || name
                         .chars()
                         .next()
@@ -379,7 +464,17 @@ impl<'a> Session<'a> {
             followed: Cell::new(false),
             strict_only: Cell::new(false),
             depth: Cell::new(0),
+            bare_programs: Cell::new(false),
+            forced_program: Cell::new(None),
         }
+    }
+
+    /// Marks the text as a Nurt line that starts with a program of the
+    /// system; `forced` is the position of a first word written with `^`.
+    pub(crate) fn for_programs(self, forced: Option<(u32, u32)>) -> Self {
+        self.bare_programs.set(true);
+        self.forced_program.set(forced);
+        self
     }
 
     /// Enters one level of nesting: a command prefix or a command
@@ -449,14 +544,32 @@ impl<'a> Session<'a> {
                     index += 1;
                     continue;
                 }
+                if let Some(found) = produce::value_assignment_of(simple) {
+                    produce::value_assignment(self, simple, found)?;
+                    index += 1;
+                    continue;
+                }
                 match self.word(simple, 0).as_deref() {
                     Some("cd") => {
                         self.change_directory(simple, last)?;
                         index += 1;
                         continue;
                     }
-                    Some("export") => {
-                        env.extend(self.export(simple, last)?);
+                    Some("export" | "unset") => {
+                        if let Some(tail) = self.environment_tail(&steps[index..]) {
+                            let mut entries = std::mem::take(&mut env);
+                            for command in &tail {
+                                entries.extend(self.environment_entries(command)?);
+                            }
+                            let span = tail
+                                .iter()
+                                .map(|command| command.span)
+                                .reduce(syntax::join)
+                                .unwrap_or(simple.span);
+                            results.push((self.session_environment(entries, span), span));
+                            break;
+                        }
+                        env.extend(self.environment_entries(simple)?);
                         index += 1;
                         continue;
                     }
@@ -558,15 +671,73 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn export(&self, simple: &Simple, last: bool) -> Result<Vec<(String, Bound)>, Error> {
-        if last {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "environment_without_program",
-                simple.span,
-                &[],
-            ));
+    /// The statements from the first of `steps` to the end when each of them
+    /// is an `export` or `unset` and no program follows; the variables then
+    /// belong to the session and not to a program.
+    fn environment_tail<'s>(&self, steps: &[Step<'s>]) -> Option<Vec<&'s Simple>> {
+        steps
+            .iter()
+            .map(|step| {
+                single_simple(step.pipe).filter(|simple| {
+                    !step.background
+                        && matches!(self.word(simple, 0).as_deref(), Some("export" | "unset"))
+                })
+            })
+            .collect()
+    }
+
+    /// Variables named by an `export` or an `unset`: `null` marks a variable
+    /// that the programs no longer get.
+    fn environment_entries(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
+        if self.word(simple, 0).as_deref() == Some("unset") {
+            return self.unset(simple);
         }
+        self.export(simple)
+    }
+
+    fn unset(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
+        let mut entries = Vec::new();
+        for (index, word) in simple.words.iter().enumerate().skip(1) {
+            let text = word.value.literal().unwrap_or_default();
+            if index == 1 && text == "-v" {
+                continue;
+            }
+            if !is_plain_name(&text) {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_value",
+                    word.span,
+                    &[("value", &word.value.raw)],
+                ));
+            }
+            entries.push((text, Bound::Node(Expr::Null { span: None })));
+        }
+        if entries.is_empty() {
+            return Err(self.missing("name"));
+        }
+        Ok(entries)
+    }
+
+    /// The call `session env: {…}` that sets or removes the variables for the
+    /// programs of the later calls of the session.
+    fn session_environment(&self, entries: Vec<(String, Bound)>, span: Span) -> Variants {
+        let stage = Stage {
+            name: "session".to_owned(),
+            args: vec![named("env", self.env_map(&entries))],
+            span: Some(span),
+        };
+        let variants = Variants::one(vec![stage], "habit");
+        self.record(
+            "B31",
+            CorrectionClass::Certain,
+            span,
+            piece_text(variants.primary()),
+            "habit",
+        );
+        variants
+    }
+
+    fn export(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut env = Vec::new();
         for word in &simple.words[1..] {
             let Some((name, value)) = word.value.raw.split_once('=') else {
@@ -706,6 +877,43 @@ impl<'a> Session<'a> {
         produce::redirected(self, simple, input, &mut options)
     }
 
+    /// The words of a command after the brace expansion of the shell; a word
+    /// without braces stays as it is. More than
+    /// [`brace::MAX_WORDS`](super::brace::MAX_WORDS) words are an error.
+    pub(crate) fn expand_braces(
+        &self,
+        words: &[Located<Word>],
+    ) -> Result<Vec<Located<Word>>, Error> {
+        let mut expanded = Vec::with_capacity(words.len());
+        for word in words {
+            if !word.value.has_brace_expansion() {
+                expanded.push(word.clone());
+                continue;
+            }
+            let Some(each) = super::brace::expand(&word.value) else {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    word.span,
+                    &[("reason", "a brace expansion of too many words")],
+                ));
+            };
+            expanded.extend(each.into_iter().map(|value| Located {
+                value,
+                span: word.span,
+            }));
+            if expanded.len() > super::brace::MAX_WORDS {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "unsupported_syntax",
+                    word.span,
+                    &[("reason", "a brace expansion of too many words")],
+                ));
+            }
+        }
+        Ok(expanded)
+    }
+
     /// Translates the words of a simple command after redirections were
     /// handled.
     pub(crate) fn words(
@@ -715,6 +923,16 @@ impl<'a> Session<'a> {
         input: Option<&str>,
         options: &RunOptions,
     ) -> Result<Variants, Error> {
+        // The shell expands a brace expansion into several words before the
+        // command runs; read as one word it would name a path that does not
+        // exist, and a change would silently select nothing.
+        let expanded;
+        let words = if words.iter().any(|word| word.value.has_brace_expansion()) {
+            expanded = self.expand_braces(words)?;
+            expanded.as_slice()
+        } else {
+            words
+        };
         let Some(first) = words.first() else {
             return Err(self.error(
                 ErrorCode::Uncorrectable,
@@ -723,16 +941,9 @@ impl<'a> Session<'a> {
                 &[("reason", "no command")],
             ));
         };
-        // The shell expands a brace expansion into several words; read as one
-        // word it would name a path that does not exist, and a change would
-        // silently select nothing.
-        if let Some(word) = words.iter().find(|word| word.value.has_brace_expansion()) {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "unsupported_syntax",
-                word.span,
-                &[("reason", "brace expansion")],
-            ));
+        if self.forced_program.get() == Some((first.span.line, first.span.column)) {
+            let translated = self.run_program_with(simple, words, None, options)?;
+            return self.apply_run_options(translated, options, simple.span);
         }
         let name = first
             .value
@@ -779,6 +990,16 @@ impl<'a> Session<'a> {
             "env" if words.len() > 1 => {
                 return self.env_prefix(simple, &words[1..], input, options);
             }
+            "nice" if words.len() > 1 => {
+                return self.nice_prefix(simple, &words[1..], input, options, first.span);
+            }
+            "ionice" if words.len() > 1 => {
+                return self.ionice_command(simple, &words[1..], input, options, first.span);
+            }
+            "exec" if words.len() > 1 => {
+                return self.exec_command(simple, &words[1..], input, options, first.span);
+            }
+            "ulimit" => return self.ulimit(simple, &words[1..], first.span),
             "cd" | "export" => {
                 return Err(self.error(
                     ErrorCode::Uncorrectable,
@@ -1085,6 +1306,424 @@ impl<'a> Session<'a> {
         )
     }
 
+    /// `nice [-n N] CMD`, `nice -N CMD`, `nice --adjustment=N CMD`: the
+    /// translation of `CMD` with the parameter `priority: N` of `run`; the
+    /// adjustment is 10 without a flag.
+    fn nice_prefix(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let mut niceness: i64 = DEFAULT_ADJUSTMENT;
+        let mut inner = words;
+        while let Some((first, tail)) = inner.split_first() {
+            let flag = first.value.raw.as_str();
+            if flag == "--" {
+                inner = tail;
+                break;
+            }
+            if !flag.starts_with('-') || flag == "-" {
+                break;
+            }
+            if flag == "-n" || flag == "--adjustment" {
+                let Some((value, rest)) = tail.split_first() else {
+                    return Err(self.flag_without_value(first.span, flag));
+                };
+                niceness = self.niceness_word(value)?;
+                inner = rest;
+            } else if let Some(text) = flag.strip_prefix("--adjustment=") {
+                niceness = self.niceness_text(text, first.span)?;
+                inner = tail;
+            } else if let Some(text) = flag.strip_prefix("-n") {
+                niceness = self.niceness_text(text, first.span)?;
+                inner = tail;
+            } else if flag[1..].bytes().all(|byte| byte.is_ascii_digit()) {
+                niceness = self.niceness_text(&flag[1..], first.span)?;
+                inner = tail;
+            } else {
+                return Err(self.unsupported_flag(first.span, flag, "nice", "run", "priority"));
+            }
+        }
+        if inner.is_empty() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "no_translation",
+                simple.span,
+                &[("command", "nice")],
+            ));
+        }
+        let variants = self.nested_words(simple, inner, input, options)?;
+        let priority = named(
+            "priority",
+            Expr::Int {
+                v: niceness,
+                span: None,
+            },
+        );
+        self.with_run_argument(variants, priority, span)
+    }
+
+    /// `ionice [-c CLASS] [-n LEVEL] CMD`: the translation of `CMD` with the
+    /// parameter `io_priority` of `run`. `ionice -c CLASS [-n LEVEL] -p PID`
+    /// changes a running process: `renice io_priority: ...` on the process.
+    fn ionice_command(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        input: Option<&str>,
+        options: &RunOptions,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let mut class: Option<i64> = None;
+        let mut level: Option<i64> = None;
+        let mut pid: Option<Bound> = None;
+        let mut inner = words;
+        while let Some((first, tail)) = inner.split_first() {
+            let flag = first.value.raw.as_str();
+            if flag == "--" {
+                inner = tail;
+                break;
+            }
+            if !flag.starts_with('-') || flag == "-" {
+                break;
+            }
+            let (name, value, rest) = match flag {
+                "-c" | "--class" | "-n" | "--classdata" | "-p" | "--pid" => {
+                    let Some((value, rest)) = tail.split_first() else {
+                        return Err(self.flag_without_value(first.span, flag));
+                    };
+                    (flag, value, rest)
+                }
+                "-t" | "--ignore" => {
+                    inner = tail;
+                    continue;
+                }
+                other => {
+                    return Err(self.unsupported_flag(
+                        first.span,
+                        other,
+                        "ionice",
+                        "run",
+                        "io_priority",
+                    ));
+                }
+            };
+            match name {
+                "-c" | "--class" => class = Some(self.small_number(value)?),
+                "-n" | "--classdata" => level = Some(self.small_number(value)?),
+                _ => pid = Some(self.operand(value)?),
+            }
+            inner = rest;
+        }
+        let Some(name) = io_priority_name(class.unwrap_or(2), level) else {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "invalid_value",
+                span,
+                &[("value", "ionice class")],
+            ));
+        };
+        let priority = named(
+            "io_priority",
+            Expr::Ident {
+                v: name.to_owned(),
+                span: None,
+            },
+        );
+        if let Some(pid) = pid {
+            let target = self.convert(&pid, Conversion::Int).map_err(|_| {
+                self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_number",
+                    span,
+                    &[("value", "pid")],
+                )
+            })?;
+            let processes = Stage {
+                name: "processes".to_owned(),
+                args: vec![named("pid", target)],
+                span: Some(simple.span),
+            };
+            let renice = Stage {
+                name: "renice".to_owned(),
+                args: vec![priority],
+                span: Some(simple.span),
+            };
+            let stages = vec![processes, renice];
+            self.record(
+                "B36",
+                CorrectionClass::Certain,
+                span,
+                print_pipeline(&pipeline(&stages)),
+                "habit",
+            );
+            return Ok(Variants::one(stages, "effect"));
+        }
+        if inner.is_empty() {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "no_translation",
+                simple.span,
+                &[("command", "ionice")],
+            ));
+        }
+        let variants = self.nested_words(simple, inner, input, options)?;
+        self.with_run_argument(variants, priority, span)
+    }
+
+    /// `exec CMD ARGS`: the program `CMD` replaces the console process, the
+    /// command `exec`. The options of the line (`VAR=x exec CMD`) are kept
+    /// as `env`.
+    fn exec_command(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        _input: Option<&str>,
+        options: &RunOptions,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        if words[0].value.raw.starts_with('-') {
+            return Err(self.unsupported_flag(
+                words[0].span,
+                words[0].value.raw.as_str(),
+                "exec",
+                "exec",
+                "command, cwd, env, inherit_env",
+            ));
+        }
+        if options.timeout.is_some() || options.background {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "options_without_program",
+                options.span.unwrap_or(span),
+                &[],
+            ));
+        }
+        let translated = self.run_program_with(simple, words, None, options)?;
+        let translated = self.apply_run_options(translated, options, simple.span)?;
+        Ok(translated.map(|mut piece| {
+            if let Some(stage) = piece.stages.last_mut()
+                && stage.name == "run"
+            {
+                "exec".clone_into(&mut stage.name);
+            }
+            piece
+        }))
+    }
+
+    /// `ulimit` with flags that set a limit: the call `session` with the
+    /// parameters of the limits, which apply to every program of the session.
+    /// Without a value, or with `-a`, the limits are read: `limits`.
+    fn ulimit(
+        &self,
+        simple: &Simple,
+        words: &[Located<Word>],
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let mut args: Vec<Arg> = Vec::new();
+        let mut index = 0;
+        while index < words.len() {
+            let flag_word = &words[index];
+            let flag = flag_word.value.raw.as_str();
+            index += 1;
+            match flag {
+                "-a" | "--all" | "-S" | "-H" => {}
+                "-n" | "-u" | "-c" | "-t" | "-v" | "-s" | "-f" => {
+                    let Some(value) = words
+                        .get(index)
+                        .filter(|next| !next.value.raw.starts_with('-'))
+                    else {
+                        continue;
+                    };
+                    index += 1;
+                    args.push(self.limit_argument(flag, value)?);
+                }
+                other => {
+                    return Err(self.unsupported_flag(
+                        flag_word.span,
+                        other,
+                        "ulimit",
+                        "session",
+                        "max_open_files, max_processes, max_file_size, max_stack, max_cpu, max_memory, core_dump",
+                    ));
+                }
+            }
+        }
+        let stage = Stage {
+            name: (if args.is_empty() { "limits" } else { "session" }).to_owned(),
+            args,
+            span: Some(simple.span),
+        };
+        self.record(
+            "B36",
+            CorrectionClass::Certain,
+            span,
+            super::tree::print_stage(&stage),
+            "habit",
+        );
+        Ok(Variants::one(vec![stage], "other"))
+    }
+
+    /// Argument of `session` for the limit `flag` of `ulimit` with the value
+    /// in `word`: the units of `ulimit` are seconds for `-t`, kibibytes for
+    /// `-v`, `-s` and `-f`, and a count for `-n` and `-u`; `-c` has a
+    /// translation only for 0.
+    fn limit_argument(&self, flag: &str, word: &Located<Word>) -> Result<Arg, Error> {
+        let invalid = |value: &str| {
+            self.error(
+                ErrorCode::Uncorrectable,
+                "invalid_number",
+                word.span,
+                &[("value", value)],
+            )
+        };
+        let text = word.value.literal().unwrap_or_default();
+        let number: u64 = text.parse().map_err(|_| invalid(&text))?;
+        let kibibytes = |number: u64| {
+            number
+                .checked_mul(KIBIBYTE)
+                .map(|v| Expr::Size { v, span: None })
+                .ok_or_else(|| invalid(&text))
+        };
+        let count = |number: u64| {
+            i64::try_from(number)
+                .map(|v| Expr::Int { v, span: None })
+                .map_err(|_| invalid(&text))
+        };
+        Ok(match flag {
+            "-n" => named("max_open_files", count(number)?),
+            "-u" => named("max_processes", count(number)?),
+            "-t" => named(
+                "max_cpu",
+                Expr::Dur {
+                    v: number.checked_mul(1000).ok_or_else(|| invalid(&text))?,
+                    span: None,
+                },
+            ),
+            "-v" => named("max_memory", kibibytes(number)?),
+            "-s" => named("max_stack", kibibytes(number)?),
+            "-f" => named("max_file_size", kibibytes(number)?),
+            _ if number == 0 => named(
+                "core_dump",
+                Expr::Bool {
+                    v: false,
+                    span: None,
+                },
+            ),
+            _ => return Err(invalid(&text)),
+        })
+    }
+
+    /// Adds `argument` to the `run` of the translation of a prefix command
+    /// such as `nice`; any other translation cannot take it.
+    fn with_run_argument(
+        &self,
+        variants: Variants,
+        argument: Arg,
+        span: Span,
+    ) -> Result<Variants, Error> {
+        let is_run = variants
+            .primary()
+            .stages
+            .last()
+            .is_some_and(|stage| stage.name == "run");
+        if !is_run {
+            return Err(self.error(
+                ErrorCode::Uncorrectable,
+                "options_without_program",
+                span,
+                &[],
+            ));
+        }
+        let variants = variants.map(|mut piece| {
+            if let Some(stage) = piece.stages.last_mut() {
+                append_args(stage, vec![argument.clone()]);
+            }
+            piece
+        });
+        self.record(
+            "B30",
+            CorrectionClass::Certain,
+            span,
+            piece_text(variants.primary()),
+            "habit",
+        );
+        Ok(variants)
+    }
+
+    /// Niceness written in `word`.
+    fn niceness_word(&self, word: &Located<Word>) -> Result<i64, Error> {
+        let text = word.value.literal().unwrap_or_default();
+        self.niceness_text(&text, word.span)
+    }
+
+    /// Niceness from -20 to 19 written in `text`.
+    fn niceness_text(&self, text: &str, span: Span) -> Result<i64, Error> {
+        text.parse::<i64>()
+            .ok()
+            .filter(|niceness| (-20..=19).contains(niceness))
+            .ok_or_else(|| {
+                self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_value",
+                    span,
+                    &[("value", text)],
+                )
+            })
+    }
+
+    /// Small non-negative number written in `word`.
+    fn small_number(&self, word: &Located<Word>) -> Result<i64, Error> {
+        let text = word.value.literal().unwrap_or_default();
+        text.parse::<i64>()
+            .ok()
+            .filter(|number| (0..=7).contains(number))
+            .ok_or_else(|| {
+                self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_number",
+                    word.span,
+                    &[("value", text.as_str())],
+                )
+            })
+    }
+
+    /// `E_UNCORRECTABLE`: a flag of `command` that its translation into
+    /// `target` does not have; `params` lists the parameters of the target.
+    fn unsupported_flag(
+        &self,
+        span: Span,
+        flag: &str,
+        command: &str,
+        target: &str,
+        params: &str,
+    ) -> Error {
+        self.error(
+            ErrorCode::Uncorrectable,
+            "flag_without_equivalent",
+            span,
+            &[
+                ("flag", flag),
+                ("command", command),
+                ("target", target),
+                ("params", params),
+            ],
+        )
+    }
+
+    /// `E_UNCORRECTABLE`: a flag that needs a value has none.
+    fn flag_without_value(&self, span: Span, flag: &str) -> Error {
+        self.error(
+            ErrorCode::Uncorrectable,
+            "flag_without_value",
+            span,
+            &[("flag", flag)],
+        )
+    }
+
     /// `E_UNCORRECTABLE`: a flag of an elevating program that Nurt cannot
     /// keep.
     fn elevated_option(&self, span: Span, flag: &str) -> Error {
@@ -1162,29 +1801,30 @@ impl<'a> Session<'a> {
         Ok(variants)
     }
 
+    /// The map `{NAME: value, …}` of the variables of a call.
+    fn env_map(&self, variables: &[(String, Bound)]) -> Expr {
+        let entries = variables
+            .iter()
+            .filter_map(|(name, value)| {
+                self.convert(value, Conversion::Text)
+                    .ok()
+                    .map(|v| MapEntry {
+                        k: name.clone(),
+                        v,
+                        span: None,
+                    })
+            })
+            .collect();
+        Expr::Map {
+            entries,
+            span: None,
+        }
+    }
+
     fn run_args(&self, options: &RunOptions) -> Vec<Arg> {
         let mut args = Vec::new();
         if !options.env.is_empty() {
-            let entries = options
-                .env
-                .iter()
-                .filter_map(|(name, value)| {
-                    self.convert(value, Conversion::Text)
-                        .ok()
-                        .map(|v| MapEntry {
-                            k: name.clone(),
-                            v,
-                            span: None,
-                        })
-                })
-                .collect();
-            args.push(named(
-                "env",
-                Expr::Map {
-                    entries,
-                    span: None,
-                },
-            ));
+            args.push(named("env", self.env_map(&options.env)));
         }
         if let Some(timeout) = &options.timeout
             && let Ok(value) = self.convert(timeout, Conversion::Duration)
@@ -1255,25 +1895,30 @@ impl<'a> Session<'a> {
         }
         let command = Expr::List { items, span: None };
         let cwd = cwd.or_else(|| self.cwd.borrow().clone());
-        let Some(directory) = cwd else {
-            return Err(self.missing_directory(simple, command, words, options));
-        };
+        let mut args = vec![positional(command.clone())];
+        match cwd {
+            Some(directory) => args.push(named(
+                "cwd",
+                Expr::Text {
+                    v: directory,
+                    span: None,
+                },
+            )),
+            None if self.bare_programs.get() => {}
+            None => return Err(self.missing_directory(simple, command, words, options)),
+        }
         let stage = Stage {
             name: "run".to_owned(),
-            args: vec![
-                positional(command),
-                named(
-                    "cwd",
-                    Expr::Text {
-                        v: directory,
-                        span: None,
-                    },
-                ),
-            ],
+            args,
             span: Some(simple.span),
         };
+        let rule = if self.bare_programs.get() {
+            PROGRAM_LINE_RULE
+        } else {
+            "B38"
+        };
         self.record(
-            "B38",
+            rule,
             CorrectionClass::Certain,
             simple.span,
             super::tree::print_stage(&stage),
@@ -1384,7 +2029,7 @@ impl<'a> Session<'a> {
             .filter(|part| !matches!(part, WordPart::Literal { text, .. } if text.is_empty()))
             .collect();
         match parts.as_slice() {
-            [WordPart::Variable { name, .. }] => self.variable(name, word),
+            [WordPart::Variable { name, .. }] if is_plain_name(name) => self.variable(name, word),
             [
                 WordPart::Substitution {
                     body,
@@ -1392,11 +2037,14 @@ impl<'a> Session<'a> {
                     ..
                 },
             ] => produce::substitution(self, body, word),
+            _ if is_value_word(&word.value) && self.names_known(&word.value) => {
+                self.value_word(word).map(Bound::Node)
+            }
             _ => Err(self.expansion_error(word)),
         }
     }
 
-    fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
+    pub(crate) fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
         let lower = name.to_ascii_lowercase();
         if self.is_named(&lower) {
             let reference = Ref {
@@ -1413,12 +2061,15 @@ impl<'a> Session<'a> {
             );
             return Ok(Bound::Node(Expr::Ref(reference)));
         }
+        if let Some(expr) = self.special_variable(name, word.span) {
+            return Ok(Bound::Node(expr));
+        }
         Err(self.unknown_variable(name, word.span, "unknown_variable"))
     }
 
     /// Error for a variable that is not substituted; a variable of the host
     /// (`$HOME`, `$PWD`) points to `host` or `base`.
-    fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
+    pub(crate) fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
         match self.table.value_str("host_variables", name) {
             Some(hint) => self.error(
                 ErrorCode::Uncorrectable,

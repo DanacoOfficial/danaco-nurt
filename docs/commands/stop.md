@@ -35,8 +35,21 @@ handled by this implementation (the signal goes to the process of a `process`
 record); service records are handled by the implementations of the system
 commands, selected by the record kind of the input.
 
-On Windows `terminate`, `interrupt` and `hangup` request the end of the
-console program group; `kill` ends the job object.
+`signal` is any signal of the system, by name (`usr1`, `SIGUSR1`, `winch`) or by
+number (`10`); `signals` lists them. `terminate`, `kill`, `interrupt` and
+`hangup` end a program by default. Any other signal can be handled by the
+program, so `stop` waits `grace` for the end after it and then kills the
+program; `signal` sends a signal and leaves the program running. A suspended
+program that is stopped by `terminate` or by another signal than `stop` is
+resumed first, so that the signal reaches it.
+
+On Windows `terminate`, `interrupt`, `hangup` and `kill` end the program, as
+`TerminateProcess` does, and a console program group receives a console
+event first where the console is shared. `quit` and `break` are the console
+break, and `stop`, `tstp` and `cont` suspend and resume every thread of the
+process. Any other signal, such as `usr1` or `winch`, has no equivalent on
+Windows and fails with `E_OS_ONLY`; the fix is `signals`, which lists the
+signals with their Windows equivalents.
 
 **Privilege.** System units need the administrator: write `privilege: elevated` on the stage. `undo` of the entry starts the services that the command stopped; stopping a process or a job is irreversible.
 
@@ -48,7 +61,7 @@ services name: "nginx" |> stop privilege: elevated
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `signal` | `enum(terminate\|kill\|interrupt\|hangup)` | `terminate` | Signal sent first. |
+| `signal` | `enum(terminate\|kill\|interrupt\|hangup\|term\|int\|hup\|quit\|usr1\|usr2\|cont\|stop\|tstp\|winch\|alrm\|pipe\|chld\|abrt\|ill\|trap\|bus\|fpe\|segv\|ttin\|ttou\|urg\|xcpu\|xfsz\|vtalrm\|prof\|io\|pwr\|sys\|stkflt\|emt\|info\|break) \| int \| text` | `terminate` | Signal sent first: a name such as usr1 or SIGUSR1, or a number; a signal other than terminate, kill, interrupt and hangup is followed by kill after grace when the program goes on. |
 | `grace` | `duration` | `5s` | Time to wait before the process is killed. |
 
 ## Input and output
@@ -94,6 +107,12 @@ Interrupt job `j3` and kill it after ten seconds.
 jobs "j3" |> stop signal: interrupt grace: 10s
 ```
 
+Ask a worker to quit with `SIGQUIT` and kill it after two seconds.
+
+```nurt example
+processes pid: 4132 |> stop signal: quit grace: 2s
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |
@@ -101,10 +120,12 @@ jobs "j3" |> stop signal: interrupt grace: 10s
 | `E_JOB_STATE` | The job has already ended or lost its supervisor. | Read the job with `jobs "j7"`. |
 | `E_UNKNOWN_JOB` | No job has the identifier. | Use one of the identifiers in `candidates`. |
 | `E_TIMEOUT` | The supervisor of the job did not answer. | Read the state with `jobs "j7"`. |
+| `E_INVALID_VALUE` | `signal` is not a name or a number of a signal of the system. | List them with `signals`. |
+| `E_OS_ONLY` | The signal has no equivalent on Windows. | List the equivalents with `signals`. |
 
 ## Related
 
-`jobs`, `suspend`, `resume`, `remove`.
+`jobs`, `suspend`, `resume`, `remove`, `signal`, `signals`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
