@@ -32,18 +32,37 @@ fn printed(text: &str) -> String {
 
 #[test]
 fn a_reference_in_a_text_is_the_call_of_format() {
-    assert_eq!(
-        printed("evaluate \"{@dir}/file\""),
-        "evaluate format(\"{}/file\", @dir)"
-    );
-    assert_eq!(
-        printed("evaluate \"{@a}-{@b}\""),
-        "evaluate format(\"{}-{}\", @a, @b)"
-    );
-    assert_eq!(
-        printed("evaluate \"size {@f.size}\""),
-        "evaluate format(\"size {}\", @f.size)"
-    );
+    let document = parse_a("evaluate \"{@dir}/file\"").unwrap();
+    let json = serde_json::to_value(&document).unwrap();
+    let argument = &json["program"]["statements"][0]["head"]["args"][0]["value"];
+    assert_eq!(argument["t"], "call");
+    assert_eq!(argument["fn"], "format");
+    assert_eq!(argument["args"][0]["v"], "{}/file");
+    assert_eq!(argument["args"][1]["name"], "dir");
+}
+
+#[test]
+fn the_printer_writes_the_places_back() {
+    for text in [
+        "evaluate \"{@dir}/file\"",
+        "evaluate \"{@a}-{@b}\"",
+        "evaluate \"size {@f.size}\"",
+    ] {
+        assert_eq!(printed(text), text);
+    }
+}
+
+#[test]
+fn a_call_of_format_that_a_text_cannot_hold_stays_a_call() {
+    for text in [
+        "evaluate format(\"{:05}\", @n)",
+        "evaluate format(\"{}\", 1)",
+        "evaluate format(\"{0}{0}\", @n)",
+        "evaluate format(\"{{{}\", @n)",
+        "evaluate format(\"{} {}\", @n)",
+    ] {
+        assert_eq!(printed(text), text);
+    }
 }
 
 #[test]
@@ -57,15 +76,13 @@ fn a_text_without_a_place_is_unchanged() {
 #[test]
 fn a_doubled_brace_is_the_characters_of_the_place() {
     assert_eq!(printed("evaluate \"{{@a}\""), "evaluate \"{{@a}\"");
-    // The template is `{{@a}} {}`; the printer doubles the `{` of its own
-    // `{@` so that the printed text reads back as the same call.
     assert_eq!(
         printed("evaluate \"{{@a} {@b}\""),
-        "evaluate format(\"{{{@a}} {}\", @b)"
+        "evaluate \"{{@a} {@b}\""
     );
     assert_eq!(
         printed("evaluate format(\"{{{@a}} {}\", @b)"),
-        "evaluate format(\"{{{@a}} {}\", @b)"
+        "evaluate \"{{@a} {@b}\""
     );
 }
 
@@ -73,7 +90,7 @@ fn a_doubled_brace_is_the_characters_of_the_place() {
 fn other_braces_stay_literal_around_a_place() {
     assert_eq!(
         printed("evaluate \"{x} {@a} {y}\""),
-        "evaluate format(\"{{x}} {} {{y}}\", @a)"
+        "evaluate \"{x} {@a} {y}\""
     );
 }
 
@@ -101,7 +118,7 @@ fn a_place_that_is_not_a_reference_is_a_syntax_error() {
 fn a_text_with_places_works_as_an_argument_and_a_map_value() {
     assert_eq!(
         printed("let d = evaluate \"/home/user\"\nfind \"{@d}/app\""),
-        "let d = evaluate \"/home/user\"\nfind format(\"{}/app\", @d)"
+        "let d = evaluate \"/home/user\"\nfind \"{@d}/app\""
     );
 }
 
