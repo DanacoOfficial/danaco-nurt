@@ -611,6 +611,11 @@ their own version numbers, described in the specification.
   `[Environment]::SetEnvironmentVariable` with the process scope.
 - `each` visits the integers of a range with both bounds (`each 1..10 as n`);
   a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Functions of lists, time and URLs: `sum`, `sort` (ascending or `"desc"`),
+  `reverse` and `at(list, index)` for the lists of scalars that an expression
+  holds, `format_time(instant, layout[, zone])` and `time_parts(instant[,
+  zone])` (a map with the year, the month, the day, the time, the weekday and
+  the Unix seconds in a time zone), and `url_encode(text)`.
 - Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
   `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
   does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
