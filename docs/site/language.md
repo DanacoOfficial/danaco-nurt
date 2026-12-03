@@ -131,6 +131,7 @@ Positions count characters. A function that maps one text to one text keeps the 
 | `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | the case of the whole text or of the first letter (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
 | `default(value, fallback)` | the fallback for `null`, an empty text and an empty list (`${v:-x}`) |
 | `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
+| `regex_replace(text, pattern, replacement)` | every match of the regular expression replaced; `$1` and `${name}` in the replacement are groups of the match; a pattern given as a text has no flags |
 | `regex_escape(text)` | the text with the characters of the pattern syntax written as themselves, for a value inside a regular expression |
 | `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
 | `format(template, argument…)` | the template with its placeholders filled |

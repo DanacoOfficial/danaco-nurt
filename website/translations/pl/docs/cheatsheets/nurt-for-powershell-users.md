@@ -95,6 +95,7 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 | Reguła | PowerShell | Nurt | Wynik |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | poprawiane automatycznie |
+| P32 | `$total = 2 * 21 + 1` | `let total = evaluate 2 * 21 + 1` | poprawiane automatycznie: wyrażenie jest czytane według kolejności działań PowerShell; `-f`, `-replace`, `-split`, `-join`, metody tekstu i `[math]::` opisuje przewodnik powershell-migration |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | błąd bez poprawki: nie ma katalogu bieżącego; należy przekazać katalog następnego programu jako cwd lub base |
 | P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |
 
