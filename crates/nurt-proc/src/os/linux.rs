@@ -407,6 +407,7 @@ mod tests {
             max_cpu: None,
             max_memory: None,
             priority: crate::iface::Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         // SAFETY: `getpgrp` has no preconditions.
@@ -427,6 +428,7 @@ mod tests {
             max_cpu: None,
             max_memory: None,
             priority: crate::iface::Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         assert!(!membership.enforces_memory());
