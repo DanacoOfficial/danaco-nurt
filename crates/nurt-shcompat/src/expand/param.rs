@@ -642,8 +642,22 @@ fn slice_bounds(len: usize, offset: i64, length: Option<i64>) -> Bounds {
     }
 }
 
+/// Writes the elements of an array assignment as the text `name=(...)` that
+/// the parser reads back as the same assignment.
+pub(super) fn encode_array(name: &str, append: bool, pairs: &[(Option<String>, String)]) -> String {
+    let items: Vec<String> = pairs
+        .iter()
+        .map(|(key, value)| match key {
+            Some(key) => format!("[{}]={}", quote_key(key), quote_for_reuse(value)),
+            None => quote_for_reuse(value),
+        })
+        .collect();
+    let operator = if append { "+=" } else { "=" };
+    format!("{name}{operator}({})", items.join(" "))
+}
+
 /// Quotes `text` so that the shell reads it back as the same text.
-fn quote_for_reuse(text: &str) -> String {
+pub(crate) fn quote_for_reuse(text: &str) -> String {
     if text.chars().any(char::is_control) {
         let mut result = String::from("$'");
         for c in text.chars() {
