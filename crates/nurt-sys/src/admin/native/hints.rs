@@ -196,7 +196,7 @@ const TABLE: &[Row] = &[
         ],
     ),
     (
-        &["date"],
+        &["date", "id"],
         [
             "coreutils",
             "coreutils",
@@ -204,6 +204,10 @@ const TABLE: &[Row] = &[
             "coreutils",
             "coreutils",
         ],
+    ),
+    (
+        &["getent"],
+        ["libc-bin", "glibc-common", "glibc", "glibc", "musl-utils"],
     ),
 ];
 
