@@ -104,6 +104,18 @@ The native commands of the administration group replace the modules of the syste
 
 `Invoke-Expression` is rejected: Nurt has no `eval`. `Set-Location` and `Push-Location` are rejected with an explanation of the call parameter `base` and the parameter `cwd` of `run`. Output cmdlets such as `Write-Output X` become `evaluate "X"` and `Get-Date` becomes `evaluate now()`.
 
+## Configuring the shell
+
+The statements of a profile (`$PROFILE`) that configure PowerShell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in PowerShell notation, and `source` of a file with the extension `.ps1` translates the profile statement by statement, keeps a `function prompt { … }` block whole and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
+
+| PowerShell | Nurt |
+|---|---|
+| `Set-Alias ll Get-ChildItem`, `New-Alias -Name ll -Value Get-ChildItem`, `sal ll Get-ChildItem` | `alias ll = "Get-ChildItem"`; the alias is expanded in the first word of a stage, and the line is then corrected as any PowerShell line |
+| `Set-PSReadLineOption -EditMode Vi`, `-EditMode Emacs`, `-EditMode Windows` | `edit_mode vi`, `edit_mode emacs`, `edit_mode emacs` |
+| `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; a handler with `-ScriptBlock` is not translated |
+| `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` and `` `n `` are translated, a prompt that runs other commands is not |
+| `pwsh -Command "LINE"` | `nurt -c "LINE"`; the line is translated as any PowerShell line |
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
