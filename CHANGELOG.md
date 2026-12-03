@@ -34,6 +34,20 @@ their own version numbers, described in the specification.
   space service and the test of the protected targets of `erase` use the journal
   directory name and the home directory of the host system. The helper of the
   tests of `nurt-proc` that only the Unix tests use is built on Unix only.
+- `copy` and `move` refuse to put a directory inside itself also when the
+  destination is reached through a link to the directory, by comparing the
+  canonical paths, and report `E_INVALID_VALUE` in the plan instead of the
+  error of the operating system.
+- A program that the catalog marks as an external, irreversible effect
+  (`kill`, `pkill`, `killall`, `taskkill`, `Stop-Process`) needs an approval
+  like any other such command; the plan of `run` now announces the effect.
+- The corrections of `E_ASSERT` no longer raise `expect` to the number of
+  matches found, and `edit` no longer offers that fix; only a fix that
+  narrows the replacement is offered.
+- `cp a b` is translated like `cp -r a b`, with `preserve: false`.
+- A script that stops at an error names in that error the number of the
+  statements that did not run and the lines of the first five of them
+  (`skipped_statements`, `skipped_lines`).
 
 ## [0.1.5] - 2026-11-30
 

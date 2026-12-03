@@ -32,8 +32,8 @@ use serde_json::Value as Json;
 use super::conflict::{
     Destination, Occupant, OnConflict, Placer, Source, Step, TO, destination,
     directory_exists_error, effect_output, exists_error, into_itself_error, is_case_variant,
-    kind_mismatch_error, missing_state, on_conflict_param, require_shared_directory, run_steps,
-    same_entry_error, sources, walk_tree,
+    kind_mismatch_error, lies_inside, missing_state, on_conflict_param, require_shared_directory,
+    run_steps, same_entry_error, sources, walk_tree,
 };
 use crate::common::mutation::planned_change;
 use crate::common::path::PATH_FIELD;
@@ -212,7 +212,7 @@ impl Planner<'_> {
         if target == source.path {
             return Err(same_entry_error(&source.path));
         }
-        if meta.kind == FileKind::Directory && target.starts_with(&source.path) {
+        if meta.kind == FileKind::Directory && lies_inside(self.fs, &source.path, &target) {
             return Err(into_itself_error(&source.path, &target));
         }
         self.placer.claim(&target, &source.path)?;
@@ -690,6 +690,23 @@ mod tests {
             run(&Move, &test, &nested, None).unwrap_err().code(),
             ErrorCode::InvalidValue
         );
+        assert_untouched(&test);
+    }
+
+    #[test]
+    fn a_directory_cannot_be_moved_into_itself_through_a_link() {
+        let test = TestContext::new();
+        file(&test, "/data/tree/a.txt", b"a");
+        test.fs().symlink("tree", &abs("/data/alias")).unwrap();
+        let error = run(
+            &Move,
+            &test,
+            &to(args(&[&abs("/data/tree")]), &abs("/data/alias/moved")),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(error.message.contains("lies inside"));
         assert_untouched(&test);
     }
 

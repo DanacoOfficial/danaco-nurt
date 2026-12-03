@@ -34,7 +34,7 @@ use serde_json::Value as Json;
 use super::conflict::{
     CHECKPOINT_INTERVAL, Destination, NEW_DIR_MODE, Occupant, OnConflict, Placer, Source, Step, TO,
     choice, destination, directory_exists_error, effect_output, exists_error, flag,
-    into_itself_error, kind_mismatch_error, missing_state, on_conflict_param,
+    into_itself_error, kind_mismatch_error, lies_inside, missing_state, on_conflict_param,
     require_shared_directory, run_steps, same_entry_error, sources, unknown_value, walk_tree,
 };
 use crate::common::mutation::{fs_target, planned_change};
@@ -220,7 +220,7 @@ impl Planner<'_> {
     fn copy_root(&mut self, source: &Source, destination: &Destination) -> Result<()> {
         let meta = source.require(self.fs)?;
         let target = self.placer.place(&source.path, destination)?.path;
-        if meta.kind == FileKind::Directory && target.starts_with(&source.path) {
+        if meta.kind == FileKind::Directory && lies_inside(self.fs, &source.path, &target) {
             return Err(into_itself_error(&source.path, &target));
         }
         self.check_clone(&source.path, &target)?;
@@ -674,6 +674,22 @@ mod tests {
         let file_source = file(&test, "/src/a.txt", b"a");
         let error = run(&Copy, &test, &to(args(&[&file_source]), &file_source), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn a_directory_cannot_be_copied_into_itself_through_a_link() {
+        let test = TestContext::new();
+        let source = dir(&test, "/src/tree");
+        test.fs().symlink("tree", &abs("/src/alias")).unwrap();
+        let error = run(
+            &Copy,
+            &test,
+            &to(args(&[&source]), &abs("/src/alias/copy")),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(error.message.contains("lies inside"));
     }
 
     #[test]

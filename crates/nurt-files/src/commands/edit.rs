@@ -764,9 +764,10 @@ fn with_count_fixes(
         quoted(&path.to_language_string()),
         quoted(&replace.with)
     );
-    error
-        .with_fix(format!("{head}, expect: {found}}}]"))
-        .with_fix(format!("{head}, occurrence: 1}}]"))
+    // Only a fix that narrows the replacement is offered. Raising `expect` to
+    // the number found would accept every match, the unintended ones too;
+    // `actual` and `sample` of the error list them for the decision.
+    error.with_fix(format!("{head}, occurrence: 1}}]"))
 }
 
 /// Text as a literal of the language.
@@ -1221,9 +1222,9 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Assert);
         assert_eq!(error.actual, Some(Json::from(2)));
         assert_eq!(error.sample.len(), 2);
-        assert_eq!(error.fix.len(), 2);
-        assert!(error.fix[0].ends_with(r#"with: "x", expect: 2}]"#));
-        assert!(error.fix[1].ends_with(r#"with: "x", occurrence: 1}]"#));
+        assert_eq!(error.fix.len(), 1);
+        assert!(error.fix[0].ends_with(r#"with: "x", occurrence: 1}]"#));
+        assert!(error.fix.iter().all(|fix| !fix.contains("expect:")));
         assert!(
             error.fix[0].starts_with(r#"edit "/data/a.txt" changes: [{replace: "a""#),
             "{}",
