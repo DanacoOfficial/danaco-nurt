@@ -1,0 +1,13 @@
+{
+  "id": "text-c01-replace-an-identifier-in-all-go-files",
+  "category": "text",
+  "description": "Replace an identifier in all Go files. Replace a function name in every Go file under a directory.",
+  "expected": "/home/user/app/src/a.go",
+  "bash": [
+    "grep -rl 'oldName(' --include='*.go' /home/user/app/src | xargs sed -i 's/oldName(/newName(/g'"
+  ],
+  "nurt": [
+    "replace /oldName\\(/ \"newName(\" in: [\"/home/user/app/src\"] glob: \"**/*.go\""
+  ],
+  "source": "docs/cookbook/edit-many-files.md: Replace an identifier in all Go files"
+}

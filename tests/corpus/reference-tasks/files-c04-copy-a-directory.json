@@ -1,0 +1,13 @@
+{
+  "id": "files-c04-copy-a-directory",
+  "category": "files",
+  "description": "Copy a directory. Copy a directory and keep the attributes.",
+  "expected": "/home/user/backup",
+  "bash": [
+    "cp -a /home/user/app /home/user/backup"
+  ],
+  "nurt": [
+    "copy \"/home/user/app\" to: \"/home/user/backup\" preserve: true"
+  ],
+  "source": "docs/cookbook/files-and-directories.md: Copy a directory"
+}

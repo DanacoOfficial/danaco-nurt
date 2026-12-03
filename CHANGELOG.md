@@ -20,6 +20,9 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
 ### Changed
 
 - `next` gives a part of the lines that a long `run` left out of the size of
