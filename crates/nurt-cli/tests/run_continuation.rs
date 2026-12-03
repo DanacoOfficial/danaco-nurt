@@ -234,7 +234,7 @@ fn run_sh(home: &Path, script: &str) -> Value {
     )
 }
 
-/// A directory with `count` empty files `f1`, `f2`, …
+/// A directory with `count` files `f1`, `f2`, … holding the lines `n1`, `n2`, …
 fn files(home: &Path, count: u32) -> String {
     let dir = home.join("files");
     std::fs::create_dir_all(&dir).unwrap();
@@ -744,6 +744,8 @@ fn a_program_with_two_runs_continues_the_first_cut_one() {
     );
     let first = nurt(home.path(), &program);
     let again = nurt(home.path(), &program);
+    let kept = continuation(&first).expect("the first cut run continues");
+    assert_eq!(kept["unit"], "lines");
     assert_eq!(
         continuation(&first).map(|c| c["unit"].clone()),
         continuation(&again).map(|c| c["unit"].clone())
@@ -767,7 +769,7 @@ fn next_full_returns_the_text_of_the_response_even_when_the_file_changed() {
 fn next_full_of_a_utf16_file_returns_the_decoded_text() {
     let home = tempfile::tempdir().unwrap();
     let file = home.path().join("wide.txt");
-    let long = format!("zażółć{}", "ć".repeat(300));
+    let long = format!("za\u{17c}\u{f3}\u{142}\u{107}{}", "\u{107}".repeat(300));
     let mut bytes = vec![0xff, 0xfe];
     for unit in format!("short\n{long}\nend\n").encode_utf16() {
         bytes.extend_from_slice(&unit.to_le_bytes());
