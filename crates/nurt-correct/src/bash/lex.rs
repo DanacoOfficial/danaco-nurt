@@ -412,6 +412,11 @@ impl Lexer {
                     self.bump();
                     self.bump();
                 }
+                '\\' if self.peek(1) == Some('\r') && self.peek(2) == Some('\n') => {
+                    self.bump();
+                    self.bump();
+                    self.bump();
+                }
                 '\n' => self.newline()?,
                 '#' => self.comment(),
                 '<' | '>' if self.peek(1) == Some('(') => self.process_substitution()?,
@@ -698,6 +703,11 @@ impl Lexer {
 
     fn double_quoted_escape(&mut self, builder: &mut WordBuilder) {
         self.bump();
+        if self.peek(0) == Some('\r') && self.peek(1) == Some('\n') {
+            self.bump();
+            self.bump();
+            return;
+        }
         match self.peek(0) {
             Some('\n') => {
                 self.bump();
@@ -712,6 +722,11 @@ impl Lexer {
 
     fn escaped(&mut self, builder: &mut WordBuilder) {
         self.bump();
+        if self.peek(0) == Some('\r') && self.peek(1) == Some('\n') {
+            self.bump();
+            self.bump();
+            return;
+        }
         match self.bump() {
             Some('\n') | None => {}
             Some(c) => builder.literal(c, Quoting::Escaped),
@@ -1057,6 +1072,17 @@ mod tests {
         let all = words("rm \\\n/a");
         assert_eq!(all.len(), 2);
         assert_eq!(all[1].literal().as_deref(), Some("/a"));
+    }
+
+    #[test]
+    fn line_continuation_with_carriage_return_joins_words() {
+        let all = words("rm \\\r\n/a");
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[1].literal().as_deref(), Some("/a"));
+        let glued = words("rm /a\\\r\nb");
+        assert_eq!(glued[1].literal().as_deref(), Some("/ab"));
+        let quoted = words("echo \"a\\\r\nb\"");
+        assert_eq!(quoted[1].literal().as_deref(), Some("ab"));
     }
 
     #[test]
