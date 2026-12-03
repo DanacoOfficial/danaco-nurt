@@ -503,12 +503,12 @@ impl<'a> Lexer<'a> {
 
     fn type_name(&mut self, start: usize) -> Result<(), LexError> {
         let rest = self.input.get(self.pos + 1..).unwrap_or_default();
-        let close = rest.find(']');
+        let close = closing_bracket(rest);
         let name = close.and_then(|end| rest.get(..end)).filter(|name| {
             !name.is_empty()
                 && name
                     .chars()
-                    .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '[' | ','))
+                    .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '[' | ']' | ','))
         });
         match name {
             Some(name) => {
@@ -880,6 +880,25 @@ fn split_scope(raw: &str) -> VarRef {
             name: raw.to_owned(),
         },
     }
+}
+
+/// Offset of the `]` that closes a type literal whose `[` precedes `text`.
+/// Brackets inside the name nest: `string[]` and `List[int]` are names.
+fn closing_bracket(text: &str) -> Option<usize> {
+    let mut depth = 1_usize;
+    for (offset, c) in text.char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn is_name_char(c: char) -> bool {
@@ -1315,6 +1334,28 @@ mod tests {
         assert_eq!(
             kinds("0x-5 0x+5 0xZZ 0x"),
             vec![word("0x-5"), word("0x+5"), word("0xZZ"), word("0x")]
+        );
+    }
+
+    #[test]
+    fn type_literal_of_an_array_or_a_generic_type() {
+        assert_eq!(
+            kinds("[string[]]$x"),
+            vec![
+                TokenKind::TypeName("string[]".to_owned()),
+                TokenKind::Variable(VarRef {
+                    scope: None,
+                    name: "x".to_owned()
+                }),
+            ]
+        );
+        assert_eq!(
+            kinds("[Dictionary[string,int]]::new"),
+            vec![
+                TokenKind::TypeName("Dictionary[string,int]".to_owned()),
+                TokenKind::Operator("::".to_owned()),
+                word("new"),
+            ]
         );
     }
 
