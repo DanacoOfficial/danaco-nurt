@@ -303,6 +303,14 @@ each 1..2 as n {
 
 Przy `--trace` wynik tego programu kończy się wierszami `+ L1  each 1..2 as n {`, `+ L1  iteration 1`, `++ L2  write "/srv/app/out.txt" "x" mode: overwrite`, `+ L1  iteration 2` oraz wierszem drugiego zapisu.
 
+## Uruchamianie tekstu jako programu {#running-text-as-a-program}
+
+`eval "<program>"` uruchamia tekst jako program Nurt i zwraca jego rekordy, tak jak `eval` powłoki i `Invoke-Expression` dla tekstu polecenia; tekst przechodzi przez ten sam parser, binder, planer i wykonawcę co każdy program, więc ma te same kontrole i limity. `eval` uruchamia tylko program, który czyta: tekst zmieniający świat oraz tekst wywołujący `eval` jest odrzucany błędem `E_ARG`, a zmianę wykonuje się osobnym wywołaniem, z własnym wpisem w dzienniku. Tekst nie widzi nazw programu wokół siebie; wartość trafia do niego przez dołączenie jej znakiem `+`.
+
+```nurt
+eval "evaluate 6 * 7"
+```
+
 ## Import funkcji {#importing-functions}
 
 `import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w dzienniku, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.

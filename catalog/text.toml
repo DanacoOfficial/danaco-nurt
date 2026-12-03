@@ -206,6 +206,23 @@ required = true
 summary = "Expression to evaluate."
 
 [[command]]
+name = "eval"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "Run text as a Nurt program that only reads and return its records."
+
+[[command.param]]
+name = "program"
+type = "text"
+position = 1
+required = true
+summary = "Text of the program to run."
+
+[[command]]
 name = "group"
 category = "transform"
 reversibility = "read"
