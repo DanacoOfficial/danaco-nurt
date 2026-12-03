@@ -91,6 +91,17 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 
 `nurt run cleanup.nurt dir: "D:/logs" days: 7 dry` passes the values, as `.\cleanup.ps1 -Dir D:\logs -Days 7 -Dry` does. `-WhatIf` of a script is the parameter `preview` of every stage.
 
+## HTTP server and WebSocket
+
+| PowerShell | Nurt |
+|---|---|
+| `[System.Net.HttpListener]` with a prefix and a loop that answers | `http.serve 8080 handler: (…)` |
+| `python -m http.server 8080` | `http.serve 8080 root: "C:/Users/user/www"` |
+| `ClientWebSocket` that connects, sends and receives once | `ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1` |
+
+The server stops on cancellation, after `duration` or after `max_requests`
+responses, and returns a record with its counters.
+
 ## Administration
 
 The native commands of the administration group replace the modules of the system. The full list, the systems and the inverse operation of each command are in [administration](administration.md).

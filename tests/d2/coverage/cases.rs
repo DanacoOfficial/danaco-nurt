@@ -354,6 +354,8 @@ coverage_cases! {
     network_ping_changes_nothing => Table(&[("network.ping", None)]), Plain, procedure::round_trip;
     network_resolve_changes_nothing => Table(&[("network.resolve", None)]), Plain, procedure::round_trip;
     network_interfaces_changes_nothing => Table(&[("network.interfaces", None)]), Plain, procedure::round_trip;
+    http_serve_is_marked_irreversible => Table(&[("http.serve", None)]), Plain, procedure::round_trip;
+    ws_connect_is_marked_irreversible => Table(&[("ws.connect", None)]), Plain, procedure::round_trip;
     schedule_create_is_undone_and_redone => Table(&[("schedule.create", None)]), Plain, procedure::round_trip;
     schedule_create_run_now_is_undone_and_redone => Table(&[("schedule.create", Some("run_now"))]), Plain, procedure::round_trip;
     schedule_list_changes_nothing => Table(&[("schedule.list", None)]), Plain, procedure::round_trip;

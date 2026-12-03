@@ -118,6 +118,31 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- `http.serve` serves HTTP/1.1, HTTPS and WebSocket from a program, the server
+  that Node.js builds with `http.createServer` and the `ws` package. It serves
+  the static files of `root` (types by extension, `ETag` and `304`, no `..`,
+  links out of the root or hidden files), hands every other request to the
+  pipeline `handler` as a `map` record and turns the records it returns into
+  the response (`status`, `body`, `json`, `file`, `headers`, `content_type`,
+  `location`), so `filter` on `path` and `method` is the route table. The
+  pipeline `websocket` answers the events `open`, `text`, `binary` and `close`
+  of the endpoint `ws_path`, and `on_listen` runs once with the bound address,
+  which gives the port picked by `port: 0`. `cert` and `key` switch the server
+  to TLS 1.2 and 1.3 from PEM files. Every size, wait and number is limited
+  (`max_body`, `max_response`, `max_message`, `max_connections`, `rate_limit`,
+  `request_timeout`, `handler_timeout`); a request over a limit is answered
+  with 400, 408, 413, 429, 431, 503 or 504 and never reaches a pipeline, and
+  the message of a failed pipeline is logged and not sent to the client. The
+  server stops on cancellation, after `duration` or after `max_requests`
+  responses and returns one record with its counters. It is a server stage:
+  the pipelines of one call run one at a time on the thread of the command,
+  and `spec/stages.md` states the event model and the limits (section 13).
+- `ws.connect` is a WebSocket client (`ws://`, `wss://`): it sends the messages
+  of `send`, waits for `receive` messages and returns each as a record, with
+  `headers`, `protocol`, `ca`, `max_message` and a `timeout` for the whole
+  exchange. Both commands are irreversible effects of the kind `network`; the
+  guides `bash-migration` and `powershell-migration` state the equivalents of
+  `python3 -m http.server`, `websocat`, `HttpListener` and `ClientWebSocket`.
 
 ### Changed
 

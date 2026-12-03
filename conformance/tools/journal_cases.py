@@ -88,6 +88,11 @@ PENDING_ROWS = {
                      "does not yet pass to a case of the journal, and the file of the account lies outside the "
                      "directory of the case",
     "recipe-run": "the effects are those of the program of the recipe, which the rows of its own commands cover",
+    "http.serve": "the command listens on a port of the host until it is stopped and its effects are the answers "
+                  "to clients, which the suite cannot establish or restore; the unit tests of the command run "
+                  "clients against the server",
+    "ws.connect": "the command needs a WebSocket server and the suite has the fixture of an HTTP server only; the "
+                  "unit tests of the command run a WebSocket server",
 }
 """Coverage rows without a case, with the precondition the suite cannot yet establish."""
 

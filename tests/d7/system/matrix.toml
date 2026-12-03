@@ -16,7 +16,7 @@
 # [[scenario]] end-to-end scenario with the tests that implement it; `gap`
 #              describes the part that no test covers yet.
 #
-# The static test `matrix_covers_all_54_commands` checks that every command
+# The static test `matrix_covers_all_66_commands` checks that every command
 # has a case on every system that runs it and an `os_only` case on every
 # other system, and that every named test exists.
 
@@ -583,6 +583,34 @@ level = "native"
 systems = ["linux", "windows", "macos"]
 crate = "nurt-net"
 test = "td_02_hash_mismatch_keeps_previous_file"
+
+[[case]]
+command = "http.serve"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "the_pipelines_answer_requests_files_and_websocket_messages"
+
+[[case]]
+command = "http.serve"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "requests_over_the_rate_limit_get_429_with_retry_after"
+
+[[case]]
+command = "ws.connect"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "messages_are_sent_and_the_answers_are_returned_in_order"
+
+[[case]]
+command = "ws.connect"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "a_silent_server_ends_with_a_timeout_that_counts_the_messages"
 
 # network.*
 

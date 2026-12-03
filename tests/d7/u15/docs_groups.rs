@@ -35,7 +35,7 @@ const GROUPS: [&str; 6] = [
 
 const COMMANDS_DOCUMENTED_ELSEWHERE: [&str; 2] = ["suspend", "resume"];
 
-const EXPECTED_COMMANDS: usize = 64;
+const EXPECTED_COMMANDS: usize = 66;
 
 const MIN_EXAMPLES: usize = 3;
 
