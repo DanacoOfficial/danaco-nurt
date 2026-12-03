@@ -309,6 +309,10 @@ pub struct RequestOptions {
     /// implies elevation for the switch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub as_user: Option<String>,
+    /// Write the trace of the execution into the report member `trace`.
+    /// Default `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace: Option<bool>,
 }
 
 impl RequestOptions {
@@ -378,6 +382,12 @@ impl RequestOptions {
     #[must_use]
     pub fn script(&self) -> bool {
         self.script.unwrap_or(false)
+    }
+
+    /// Effective `trace`.
+    #[must_use]
+    pub fn trace(&self) -> bool {
+        self.trace.unwrap_or(false)
     }
 
     /// Effective `privilege`; `account` when absent.

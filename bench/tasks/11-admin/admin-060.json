@@ -37,7 +37,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "schedule.pause \"NurtBench-Backup-3\"",
+  "oracle_program": "run [\"schtasks\", \"/Change\", \"/TN\", \"\\\\NurtBench\\\\NurtBench-Backup-3\", \"/DISABLE\"]",
   "reference_pwsh": "Disable-ScheduledTask -TaskPath '\\NurtBench\\' -TaskName 'NurtBench-Backup-3' | Out-Null\n",
   "tags": [
     "schedule",

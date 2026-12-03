@@ -238,7 +238,7 @@ fn every_known_difference_still_differs_from_the_recorded_jq_result() {
 fn installed_jq() -> Option<PathBuf> {
     let search = std::env::var_os("PATH")?;
     std::env::split_paths(&search)
-        .map(|dir| dir.join("jq"))
+        .flat_map(|dir| [dir.join("jq"), dir.join("jq.exe")])
         .find(|candidate| candidate.is_file())
 }
 
