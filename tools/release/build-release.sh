@@ -13,10 +13,9 @@
 #
 # Release build.
 #
-# Builds the executable and the C library nurt-lib for Linux x86_64 (glibc, and
-# musl when the target is installed), Linux aarch64 (glibc and musl, when the
-# targets are installed and zig is available) and Windows (x86_64 and aarch64
-# MSVC, cross-built with cargo-xwin), generates the manual pages, the shell
+# Builds the executable and the C library nurt-lib for Linux x86_64 and aarch64
+# (glibc and musl) and Windows (x86_64 and aarch64 MSVC, cross-built with
+# cargo-xwin), generates the manual pages, the shell
 # completions and the documentation site, assembles the program archive and the
 # archive of nurt-lib of every target with packaging/release/pack.py (the
 # library of a musl target is the static library libnurt.a without the debug
@@ -32,6 +31,26 @@
 # rejects. The script sets CC_<target>, AR_<target>, CFLAGS_<target>=
 # -fno-sanitize=undefined and, for aarch64, CARGO_TARGET_<TARGET>_LINKER, unless
 # the caller has set them.
+#
+# Release mode and build mode. A run with --sign or --codesign is a release and
+# builds the full set of targets: Linux gnu and musl for x86_64 and aarch64, and
+# Windows for x86_64 and aarch64. Before anything is built, the script checks
+# that the Rust standard library of every target is installed
+# (rustup target list --installed), that zig, cargo-xwin, the resource compiler
+# and clang of the Windows targets and llvm-objcopy are available, and stops at
+# once, listing everything that is missing together with the commands that fix
+# it (rustup target add ..., the RUSTUP_HOME that was searched). A release never
+# skips a target silently, and --no-windows, NURT_RELEASE_MUSL=0 and
+# NURT_RELEASE_AARCH64=0 are errors in a release. A run without --sign and
+# --codesign is a build: the musl and aarch64 Linux targets are built when the
+# environment allows it (auto) and are logged as skipped otherwise, and the
+# targets that are built are checked before the first one is built.
+#
+# The archive for macOS is not built by this script. The workflow release.yml
+# builds it on a macOS runner (nurt-<version>-<target>.tar.gz and
+# nurt-lib-<version>-<target>.tar.gz for x86_64-apple-darwin and
+# aarch64-apple-darwin); tools/release/README.md describes how these archives
+# join the output directory of this script and checksums.txt.
 #
 # The setup wizard (packaging/windows-installer, its own Cargo.lock, outside the
 # workspace) embeds the program archive of its target. The script passes the
@@ -52,16 +71,21 @@
 #                  after it is built with Authenticode (osslsigncode), using
 #                  the PKCS#12 file <p12-file> and the password that the file
 #                  <password-file> holds
-#   --no-windows   skip the Windows targets (and so the setup wizards)
+#   --no-windows   skip the Windows targets (and so the setup wizards); not
+#                  allowed with --sign or --codesign
 #   --no-setup     build the Windows archives but not the setup wizards
 #
 # Environment (all optional):
 #
 #   NURT_RELEASE_MUSL   auto (default), 1 or 0: build the musl target of x86_64
-#                       (auto: when the target is installed)
+#                       (build mode, auto: when the target is installed; a
+#                       release always builds it and rejects 0)
 #   NURT_RELEASE_AARCH64  auto (default), 1 or 0: build the aarch64 Linux
-#                       targets (glibc and musl); auto needs both installed
-#                       targets and zig
+#                       targets (glibc and musl); build mode, auto: needs both
+#                       installed targets and zig; a release always builds
+#                       them and rejects 0
+#   RUSTUP_HOME, RUSTUP_TOOLCHAIN  select the toolchain whose installed targets
+#                       are checked and used (as for rustup)
 #   ZIG                 the zig executable of the zig cc wrappers; zig when unset
 #   NURT_MSVC_CLANG     the clang executable of the MSVC wrappers of
 #                       packaging/release/msvc-clang; /usr/bin/clang when unset
@@ -192,6 +216,165 @@ if [ "$windows" -eq 1 ] && [ "$setup" -eq 1 ]; then
     || die "the version of the package nurt-setup is $setup_version, not $version (packaging/windows-installer/Cargo.toml)"
 fi
 
+# Targets of the run. A release (--sign or --codesign) builds the full set; a
+# build builds the targets that the environment allows and names the others.
+release=0
+if [ "$sign" -eq 1 ] || [ "$codesign" -eq 1 ]; then release=1; fi
+
+host="$(rustc -vV | sed -n 's/^host: //p')"
+zig_command="${ZIG:-zig}"
+rustup_available=0
+installed_targets=""
+if command -v rustup >/dev/null 2>&1; then
+  rustup_available=1
+  installed_targets="$(rustup target list --installed 2>/dev/null || true)"
+fi
+
+target_installed() { printf '%s\n' "$installed_targets" | grep -qx "$1"; }
+
+zig_available() { command -v "$zig_command" >/dev/null 2>&1; }
+
+musl_mode="${NURT_RELEASE_MUSL:-auto}"
+aarch64_mode="${NURT_RELEASE_AARCH64:-auto}"
+case "$musl_mode" in auto | 1 | 0) ;; *) die "NURT_RELEASE_MUSL must be auto, 1 or 0" ;; esac
+case "$aarch64_mode" in auto | 1 | 0) ;; *) die "NURT_RELEASE_AARCH64 must be auto, 1 or 0" ;; esac
+if [ "$release" -eq 1 ]; then
+  [ "$windows" -eq 1 ] \
+    || die "a release (--sign or --codesign) builds the Windows targets; remove --no-windows"
+  [ "$musl_mode" != 0 ] \
+    || die "a release (--sign or --codesign) builds the musl target; remove NURT_RELEASE_MUSL=0"
+  [ "$aarch64_mode" != 0 ] \
+    || die "a release (--sign or --codesign) builds the aarch64 Linux targets; remove NURT_RELEASE_AARCH64=0"
+  musl_mode=1
+  aarch64_mode=1
+fi
+
+targets=("$LINUX_GNU")
+skipped=()
+case "$musl_mode" in
+  1) targets+=("$LINUX_MUSL") ;;
+  0) skipped+=("$LINUX_MUSL (NURT_RELEASE_MUSL=0)") ;;
+  auto)
+    if target_installed "$LINUX_MUSL"; then
+      targets+=("$LINUX_MUSL")
+    else
+      skipped+=("$LINUX_MUSL (the Rust target is not installed)")
+    fi
+    ;;
+esac
+case "$aarch64_mode" in
+  1) targets+=("$LINUX_AARCH64_GNU" "$LINUX_AARCH64_MUSL") ;;
+  0) skipped+=("$LINUX_AARCH64_GNU and $LINUX_AARCH64_MUSL (NURT_RELEASE_AARCH64=0)") ;;
+  auto)
+    if target_installed "$LINUX_AARCH64_GNU" && target_installed "$LINUX_AARCH64_MUSL" && zig_available; then
+      targets+=("$LINUX_AARCH64_GNU" "$LINUX_AARCH64_MUSL")
+    else
+      skipped+=("$LINUX_AARCH64_GNU and $LINUX_AARCH64_MUSL (both Rust targets and zig are needed)")
+    fi
+    ;;
+esac
+if [ "$windows" -eq 1 ]; then
+  targets+=("$WINDOWS" "$WINDOWS_ARM")
+else
+  skipped+=("$WINDOWS and $WINDOWS_ARM (--no-windows)")
+fi
+
+# Prints the objcopy of LLVM, which reads the archives of every target:
+# LLVM_OBJCOPY, llvm-objcopy in PATH, or rust-objcopy of the component
+# llvm-tools of the toolchain.
+llvm_objcopy() {
+  local tool
+  if [ -n "${LLVM_OBJCOPY:-}" ]; then echo "$LLVM_OBJCOPY"; return 0; fi
+  if command -v llvm-objcopy >/dev/null 2>&1; then command -v llvm-objcopy; return 0; fi
+  tool="$(rustc --print sysroot)/lib/rustlib/$host/bin/rust-objcopy"
+  if [ -x "$tool" ]; then echo "$tool"; return 0; fi
+  return 1
+}
+
+# Makes a resource compiler available to the build script of the setup wizard:
+# NURT_RC, or llvm-rc or rc in PATH, or the llvm-rc next to the clang of the MSVC
+# wrappers. Returns 1 when there is none.
+resource_compiler_environment() {
+  local clang_dir
+  if [ -n "${NURT_RC:-}" ] || command -v llvm-rc >/dev/null 2>&1 || command -v rc >/dev/null 2>&1; then
+    return 0
+  fi
+  clang_dir="$(dirname "${NURT_MSVC_CLANG:-/usr/bin/clang}")"
+  if [ -x "$clang_dir/llvm-rc" ]; then
+    export NURT_RC="$clang_dir/llvm-rc"
+    return 0
+  fi
+  return 1
+}
+
+# Stops before anything is built when the toolchain cannot build every target of
+# the run. It lists everything that is missing, with the commands that fix it,
+# so that one run shows all the faults: the build of a target that lacks its
+# Rust standard library otherwise fails after minutes, and a target that the
+# environment cannot build would be left out without a word.
+preflight() {
+  local target missing=() needs_zig=0 problems=() fixes=() entry active
+  if [ "$rustup_available" -eq 0 ]; then
+    problems+=("rustup is not installed or is not in PATH, so the installed Rust targets cannot be checked")
+    fixes+=("install rustup (https://rustup.rs), or put the rustup that holds the toolchain of the release in PATH")
+  else
+    for target in "${targets[@]}"; do
+      target_installed "$target" || missing+=("$target")
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+      active="$(rustup show active-toolchain 2>/dev/null | head -n 1 | cut -d ' ' -f 1 || true)"
+      problems+=("the Rust standard library of these targets is not installed: ${missing[*]}")
+      fixes+=("rustup target add ${missing[*]}")
+      fixes+=("the targets are looked up in RUSTUP_HOME=${RUSTUP_HOME:-${HOME:-~}/.rustup}, toolchain ${active:-unknown}; when the toolchain of the release is in another home, set RUSTUP_HOME (and RUSTUP_TOOLCHAIN) to it and run the script again")
+    fi
+  fi
+  for target in "${targets[@]}"; do
+    case "$target" in "$LINUX_AARCH64_GNU" | "$LINUX_AARCH64_MUSL") needs_zig=1 ;; esac
+  done
+  if [ "$release" -eq 1 ]; then needs_zig=1; fi
+  if [ "$needs_zig" -eq 1 ] && ! zig_available; then
+    problems+=("zig is not installed (ZIG=$zig_command): it builds the musl and aarch64 Linux targets")
+    fixes+=("install zig (https://ziglang.org/download/) or set ZIG to its executable")
+  fi
+  if [ "$windows" -eq 1 ]; then
+    if ! command -v cargo-xwin >/dev/null 2>&1; then
+      problems+=("cargo-xwin is not installed: it builds the Windows targets")
+      fixes+=("cargo install cargo-xwin --locked")
+    fi
+    if [ ! -x "${NURT_MSVC_CLANG:-/usr/bin/clang}" ]; then
+      problems+=("clang for the Windows targets is not found at ${NURT_MSVC_CLANG:-/usr/bin/clang}")
+      fixes+=("install clang and lld (for example apt-get install clang lld llvm) or set NURT_MSVC_CLANG to the clang executable")
+    fi
+    if ! resource_compiler_environment; then
+      problems+=("no resource compiler for the Windows targets (NURT_RC, llvm-rc or rc)")
+      fixes+=("install llvm (for example apt-get install llvm) or set NURT_RC to llvm-rc")
+    fi
+  fi
+  for target in "${targets[@]}"; do
+    case "$target" in
+      *-linux-musl)
+        if ! llvm_objcopy >/dev/null; then
+          problems+=("llvm-objcopy is not found: it shrinks the static libraries of the musl targets")
+          fixes+=("install llvm (for example apt-get install llvm), run rustup component add llvm-tools, or set LLVM_OBJCOPY")
+        fi
+        break
+        ;;
+    esac
+  done
+  if [ "$sign" -eq 1 ] && ! command -v gpg >/dev/null 2>&1; then
+    problems+=("gpg is not installed: it signs checksums.txt (--sign)")
+    fixes+=("install gnupg")
+  fi
+  if [ "${#problems[@]}" -gt 0 ]; then
+    log "error: the build cannot start; ${#problems[@]} problem(s):"
+    for entry in "${problems[@]}"; do log "  - $entry"; done
+    log "fix:"
+    for entry in "${fixes[@]}"; do log "  $entry"; done
+    exit 1
+  fi
+}
+preflight
+
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 work="$output/.work"
@@ -207,33 +390,8 @@ date_text="$(date -u -d "@$epoch" +%Y-%m-%d)"
 target_dir="${CARGO_TARGET_DIR:-$(cargo metadata --no-deps --format-version 1 \
   | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')}"
 
-host="$(rustc -vV | sed -n 's/^host: //p')"
-zig_command="${ZIG:-zig}"
-installed_targets="$(rustup target list --installed 2>/dev/null || true)"
-
-target_installed() { printf '%s\n' "$installed_targets" | grep -qx "$1"; }
-
-zig_available() { command -v "$zig_command" >/dev/null 2>&1; }
-
-targets=("$LINUX_GNU")
-case "${NURT_RELEASE_MUSL:-auto}" in
-  1) targets+=("$LINUX_MUSL") ;;
-  0) ;;
-  auto) if target_installed "$LINUX_MUSL"; then targets+=("$LINUX_MUSL"); fi ;;
-  *) die "NURT_RELEASE_MUSL must be auto, 1 or 0" ;;
-esac
-case "${NURT_RELEASE_AARCH64:-auto}" in
-  1) targets+=("$LINUX_AARCH64_GNU" "$LINUX_AARCH64_MUSL") ;;
-  0) ;;
-  auto)
-    if target_installed "$LINUX_AARCH64_GNU" && target_installed "$LINUX_AARCH64_MUSL" && zig_available; then
-      targets+=("$LINUX_AARCH64_GNU" "$LINUX_AARCH64_MUSL")
-    fi
-    ;;
-  *) die "NURT_RELEASE_AARCH64 must be auto, 1 or 0" ;;
-esac
-if [ "$windows" -eq 1 ]; then targets+=("$WINDOWS" "$WINDOWS_ARM"); fi
 log "version $version, targets: ${targets[*]}"
+for entry in ${skipped[@]+"${skipped[@]}"}; do log "skipped target: $entry"; done
 
 # Sets the variable $1 to $2 unless the caller has set it.
 export_default() {
@@ -291,18 +449,6 @@ library_file() {
     *-linux-musl) echo "$dir/libnurt_ffi.a" ;;
     *) echo "$dir/libnurt_ffi.so" ;;
   esac
-}
-
-# Prints the objcopy of LLVM, which reads the archives of every target:
-# LLVM_OBJCOPY, llvm-objcopy in PATH, or rust-objcopy of the component
-# llvm-tools of the toolchain.
-llvm_objcopy() {
-  local tool
-  if [ -n "${LLVM_OBJCOPY:-}" ]; then echo "$LLVM_OBJCOPY"; return 0; fi
-  if command -v llvm-objcopy >/dev/null 2>&1; then command -v llvm-objcopy; return 0; fi
-  tool="$(rustc --print sysroot)/lib/rustlib/$host/bin/rust-objcopy"
-  if [ -x "$tool" ]; then echo "$tool"; return 0; fi
-  return 1
 }
 
 # Copies the static library $1 of a musl target to $2 without what a link does
@@ -395,20 +541,6 @@ sign_file() {
   fi
   mv -f "$signed" "$file"
   verify_signature "$file"
-}
-
-# Makes a resource compiler available to the build script of the setup wizard:
-# NURT_RC, or llvm-rc or rc in PATH, or the llvm-rc next to the clang of the MSVC
-# wrappers.
-resource_compiler_environment() {
-  local clang_dir
-  if [ -n "${NURT_RC:-}" ] || command -v llvm-rc >/dev/null 2>&1 || command -v rc >/dev/null 2>&1; then
-    return 0
-  fi
-  clang_dir="$(dirname "${NURT_MSVC_CLANG:-/usr/bin/clang}")"
-  if [ -x "$clang_dir/llvm-rc" ]; then
-    export NURT_RC="$clang_dir/llvm-rc"
-  fi
 }
 
 # Builds the setup wizard of a Windows target around the program archive of the
