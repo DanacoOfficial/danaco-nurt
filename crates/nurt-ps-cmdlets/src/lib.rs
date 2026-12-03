@@ -28,8 +28,10 @@
 //! [`admin`] holds the cmdlets of the administration modules
 //! (`ScheduledTasks`, `NetSecurity`, `Storage`, `NetTCPIP`, `NetAdapter`,
 //! `DnsClient`, `Microsoft.PowerShell.LocalAccounts`,
-//! `Microsoft.PowerShell.Archive`, `CimCmdlets`, `PackageManagement`); each
-//! turns its parameters into a program of the native Nurt commands.
+//! `Microsoft.PowerShell.Archive`, `CimCmdlets`, `PackageManagement`,
+//! `ActiveDirectory`, `Hyper-V`, `IISAdministration`, `WebAdministration`)
+//! and of remote execution over SSH; each turns its parameters into a
+//! program of the native Nurt commands.
 //!
 //! [`register`] and [`register_admin`] add the cmdlets of the crate to a
 //! [`nurt_ps_runtime::CommandRegistry`].
