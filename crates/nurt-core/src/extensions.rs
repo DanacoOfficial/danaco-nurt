@@ -43,7 +43,9 @@ pub(crate) fn locations(
     ExtLocations::from_config(config, config_dir).map(Some)
 }
 
-/// Registers the WebAssembly extensions installed in `locations`.
+/// Registers the extensions installed in `locations`: the WebAssembly
+/// extensions, and with the feature `native` the native extensions that the
+/// configuration allows.
 ///
 /// An extension that cannot be loaded or registered is left out. The same holds
 /// when the extension directory cannot be listed or the WebAssembly host cannot
@@ -65,22 +67,40 @@ pub(crate) fn register_installed(
     let Ok(listed) = store.installed() else {
         return Ok(());
     };
-    let installed: Vec<_> = listed
-        .into_iter()
+    let wasm: Vec<_> = listed
+        .iter()
         .filter(|extension| extension.manifest.ext.kind == ExtKind::Wasm)
         .collect();
-    if installed.is_empty() {
-        return Ok(());
-    }
-    let Ok(host) = WasmHost::new() else {
-        return Ok(());
-    };
-    for extension in installed {
-        if let Ok(runtime) = host.load(&extension) {
-            let _ = register(registry, &extension, Arc::new(runtime));
+    if !wasm.is_empty()
+        && let Ok(host) = WasmHost::new()
+    {
+        for extension in wasm {
+            if let Ok(runtime) = host.load(extension) {
+                let _ = register(registry, extension, Arc::new(runtime));
+            }
         }
     }
+    #[cfg(feature = "native")]
+    register_native(registry, &store, &listed);
     Ok(())
+}
+
+/// Registers the installed native extensions. The store lists a native
+/// extension only when the configuration allows native libraries.
+#[cfg(feature = "native")]
+fn register_native(
+    registry: &mut Registry,
+    store: &ExtStore,
+    installed: &[nurt_ext::store::InstalledExt],
+) {
+    for extension in installed
+        .iter()
+        .filter(|extension| extension.manifest.ext.kind == ExtKind::Native)
+    {
+        if let Ok(runtime) = nurt_ext::native::load_runtime(extension, store.locations()) {
+            let _ = register(registry, extension, runtime);
+        }
+    }
 }
 
 #[cfg(test)]

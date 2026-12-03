@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-net/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -43,6 +43,8 @@ serde_json = { workspace = true }
 indexmap = { workspace = true }
 ciborium = { workspace = true }
 sha2 = { workspace = true }
+sha1 = { workspace = true }
+getrandom = { workspace = true }
 blake3 = { workspace = true }
 hex = { workspace = true }
 base64 = { workspace = true }
@@ -68,6 +70,7 @@ nurt-testkit = { workspace = true }
 tempfile = { workspace = true }
 proptest = { workspace = true }
 toml = { workspace = true }
+rcgen = { workspace = true }
 
 # The NEON C code of blake3 does not compile against the arm64 intrinsics
 # headers of MSVC with clang-cl; the Rust implementation is used there.

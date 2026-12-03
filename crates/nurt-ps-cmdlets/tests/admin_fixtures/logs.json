@@ -1,0 +1,26 @@
+[
+  {
+    "time": "2026-12-03T10:00:00Z",
+    "source": "Service Control Manager",
+    "unit": "System",
+    "level": "error",
+    "id": 7034,
+    "message": "The Spooler service terminated unexpectedly."
+  },
+  {
+    "time": "2026-12-03T09:00:00Z",
+    "source": "Microsoft-Windows-Kernel-General",
+    "unit": "System",
+    "level": "info",
+    "id": 1,
+    "message": "The system time has changed."
+  },
+  {
+    "time": "2026-12-03T08:00:00Z",
+    "source": "Application Error",
+    "unit": "Application",
+    "level": "warning",
+    "id": 1000,
+    "message": "Faulting application name: test.exe"
+  }
+]

@@ -81,7 +81,11 @@ pub(crate) fn read_packet(input: &mut dyn Read) -> io::Result<Option<Packet>> {
     let mut prefix = [0_u8; PREFIX];
     let mut filled = 0;
     while filled < PREFIX {
-        let read = input.read(&mut prefix[filled..])?;
+        let read = match input.read(&mut prefix[filled..]) {
+            Ok(read) => read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
         if read == 0 {
             if filled == 0 {
                 return Ok(None);
@@ -175,6 +179,34 @@ mod tests {
         };
         assert_eq!(first.len(), MAX_DATA);
         assert_eq!(first[0], BAND_DATA);
+    }
+
+    /// Reader whose first read is interrupted, as by a signal.
+    struct InterruptedOnce {
+        fired: bool,
+        rest: &'static [u8],
+    }
+
+    impl Read for InterruptedOnce {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if !self.fired {
+                self.fired = true;
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            self.rest.read(buf)
+        }
+    }
+
+    #[test]
+    fn an_interrupted_read_of_the_length_prefix_is_retried() {
+        let mut input = InterruptedOnce {
+            fired: false,
+            rest: b"0009hello",
+        };
+        assert_eq!(
+            read_packet(&mut input).unwrap(),
+            Some(Packet::Data(b"hello".to_vec()))
+        );
     }
 
     #[test]
