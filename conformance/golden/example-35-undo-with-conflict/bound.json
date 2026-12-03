@@ -35,6 +35,14 @@
               "default": true
             },
             {
+              "name": "session",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
               "name": "since",
               "value": {
                 "t": "null"

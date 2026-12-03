@@ -106,6 +106,10 @@ public final class NurtClientOptions {
 
     /**
      * Configuration {@code nurt-config/1} applied over the configuration files.
+     * Only the library backend applies it: {@code nurt serve} accepts no
+     * configuration overrides, so the process backend fails with
+     * {@link NurtCallException.Kind#INVALID_ARGUMENT} when the configuration
+     * is not empty.
      *
      * @param config the configuration as parsed JSON
      * @return these options
