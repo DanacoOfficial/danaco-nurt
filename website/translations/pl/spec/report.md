@@ -145,7 +145,7 @@ dwie spacje i treść:
 | instrukcja | pierwszy wiersz instrukcji tak, jak został zapisany, bez wcięcia |
 | `when` | `when: branch N`, `when: otherwise` albo `when: no branch holds`, po instrukcji |
 | pętla | `iteration N`, przed instrukcjami iteracji |
-| `let` | `let NAME = TEXT`, po instrukcji; `TEXT` to wartość skrócona do 80 znaków |
+| `let` | `let NAME = TEXT`, po instrukcji; `TEXT` to skalar jako tekst, `list of N` dla listy i nazwa typu dla każdej innej wartości, skrócone do 80 znaków |
 
 Ślad pokazuje, co się wykonało, a nie co zawiodło: błąd jest w składniku `error`.
 Sonda, która planuje iteracje `parallel` przed ich uruchomieniem, nie jest

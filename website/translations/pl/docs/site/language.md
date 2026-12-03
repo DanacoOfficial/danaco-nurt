@@ -173,6 +173,18 @@ with cwd: "/srv/app" env: {"CI": "1"} {
 }
 ```
 
+## Ślad wykonania {#trace-of-the-execution}
+
+`nurt --trace <program>` (opcja wywołania `trace: true`) oraz blok `with trace: true { … }` zapisują ślad wykonania w składniku raportu `trace`; jest to odpowiednik `set -x` powłoki i `Set-PSDebug -Trace 1`. Wiersz składa się z `+`, jeszcze jednego `+` dla każdego obejmującego bloku, `L` i numeru wiersza instrukcji w programie oraz instrukcji tak, jak została zapisana; decyzja `when` (`when: branch 2`, `when: otherwise`) i każda iteracja pętli (`iteration 3`) mają własny wiersz, a `let` zapisuje wartość, którą nadał. Blok `with trace: false { … }` wyłącza ślad wewnątrz bloku. Ślad pokazuje, co się wykonało; błąd pozostaje w składniku `error`.
+
+```nurt
+each 1..2 as n {
+    write "/srv/app/out.txt" "x" mode: overwrite
+}
+```
+
+Przy `--trace` wynik tego programu kończy się wierszami `+ L1  each 1..2 as n {`, `+ L1  iteration 1`, `++ L2  write "/srv/app/out.txt" "x" mode: overwrite`, `+ L1  iteration 2` oraz wierszem drugiego zapisu.
+
 ## Import funkcji {#importing-functions}
 
 `import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w dzienniku, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.
