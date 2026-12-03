@@ -59,8 +59,8 @@ pub struct Arguments {
     /// File that receives the translated program; the standard output when
     /// absent.
     pub output: Option<PathBuf>,
-    /// Script path written into the fallback program; the absolute path of
-    /// the script when absent.
+    /// Script path written in the header of the program and in the report;
+    /// the absolute path of the script when absent.
     pub script: Option<String>,
     /// Language of the script; detected from the file when absent.
     pub language: Option<ScriptLanguage>,
