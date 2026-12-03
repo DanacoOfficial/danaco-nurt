@@ -66,7 +66,7 @@ use super::network::{DnsState, Route};
 
 /// Why a native operation did not complete.
 #[derive(Debug)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
 pub(crate) enum NativeError {
     /// The interface is not there; the program of the system takes over.
     Unavailable(String),
@@ -76,7 +76,7 @@ pub(crate) enum NativeError {
     Failed(Error),
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
 impl NativeError {
     /// The interface is not there.
     pub(crate) fn unavailable(reason: impl Into<String>) -> Self {
@@ -99,7 +99,7 @@ pub(crate) type NativeResult<T> = std::result::Result<T, NativeError>;
 
 /// A mount as `mount(8)` takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
 pub(crate) struct MountRequest {
     /// Device, `UUID=`, `LABEL=` or a directory to bind.
     pub source: String,
@@ -113,7 +113,7 @@ pub(crate) struct MountRequest {
 
 /// A restart or a shutdown.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
 pub(crate) struct PowerRequest {
     /// Restart instead of power off.
     pub reboot: bool,
@@ -125,7 +125,7 @@ pub(crate) struct PowerRequest {
 
 /// An operation that a native interface performs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
 pub(crate) enum NativeOp {
     /// Writes a kernel parameter.
     SysctlWrite {
