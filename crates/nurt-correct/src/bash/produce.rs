@@ -19,7 +19,7 @@ use nurt_contracts::report::CorrectionClass;
 
 use super::lex::{HereDoc, RedirectOp, Word, WordPart, lex};
 use super::session::{
-    Piece, RunOptions, Session, Variants, named, piece_text, pipeline, positional,
+    Piece, RunOptions, Session, Variants, append_args, named, piece_text, pipeline, positional,
 };
 use super::syntax::{self, Assignment, Command, Located, Redirection, Simple};
 use super::table::CommandEntry;
@@ -32,6 +32,8 @@ pub(crate) struct Output {
     pub(crate) mode: &'static str,
     pub(crate) target: Located<Word>,
     pub(crate) span: Span,
+    /// The redirection (`&>`) takes the standard error as well.
+    pub(crate) both: bool,
 }
 
 /// How the entries of the previous command reach a program.
@@ -59,7 +61,22 @@ pub(crate) fn redirected(
             Redirect::Quiet => options.quiet = true,
             Redirect::Merge => options.merge_stderr = true,
             Redirect::Ignore | Redirect::Output => {}
+            Redirect::ErrorFile(target, mode) => {
+                options.stderr_file = Some((session.operand(&target)?, mode));
+            }
             Redirect::Input(target) => stdin = Some(target),
+            Redirect::Descriptor(number, operator, target) => {
+                let path = session.convert(&session.operand(&target)?, Conversion::Path)?;
+                let Expr::Text { v, .. } = path else {
+                    return Err(session.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_redirection",
+                        redirection.span,
+                        &[("operator", operator)],
+                    ));
+                };
+                options.descriptors.push((number, operator, v));
+            }
             Redirect::HereDoc(doc) => here_doc = Some(doc),
             Redirect::Unsupported => {
                 let op = redirection.redirect.op.as_str();
@@ -73,7 +90,7 @@ pub(crate) fn redirected(
         }
     }
     if let Some(doc) = here_doc {
-        return here_document(session, simple, doc);
+        return here_document(session, simple, doc, input, options);
     }
     if is_content(simple) {
         return content(session, simple);
@@ -87,6 +104,20 @@ pub(crate) fn redirected(
         )),
         Some(target) => {
             let path = session.convert(&session.operand(&target)?, Conversion::Path)?;
+            let stage = session.words(simple, &simple.words, Some("line"), options)?;
+            let program = stage
+                .primary()
+                .stages
+                .first()
+                .is_some_and(|first| first.name == "run");
+            if program {
+                return Ok(stage.map(|mut piece| {
+                    if let Some(first) = piece.stages.first_mut() {
+                        append_args(first, vec![named("stdin_file", path.clone())]);
+                    }
+                    piece
+                }));
+            }
             let head = Variants::one(
                 vec![Stage {
                     name: "lines".to_owned(),
@@ -95,7 +126,6 @@ pub(crate) fn redirected(
                 }],
                 "line",
             );
-            let stage = session.words(simple, &simple.words, Some("line"), options)?;
             Ok(head.then(stage))
         }
         None => session.words(simple, &simple.words, input, options),
@@ -107,7 +137,12 @@ enum Redirect {
     Merge,
     Ignore,
     Output,
+    /// `2> F` and `2>> F` with the mode of the file.
+    ErrorFile(Located<Word>, &'static str),
     Input(Located<Word>),
+    /// `3> F`, `3>> F`, `3< F` and `3<> F`: the number, the operator of
+    /// `fds` and the file.
+    Descriptor(u32, &'static str, Located<Word>),
     HereDoc(HereDoc),
     Unsupported,
 }
@@ -126,6 +161,13 @@ fn classify(redirection: &Redirection) -> Redirect {
         (None, RedirectOp::OutErr | RedirectOp::AppendOutErr) if null => Redirect::Quiet,
         (None, RedirectOp::OutErr | RedirectOp::AppendOutErr) => Redirect::Output,
         (Some(2), RedirectOp::Out | RedirectOp::Append) if null => Redirect::Ignore,
+        (Some(2), RedirectOp::Out | RedirectOp::Append) => redirection
+            .target
+            .clone()
+            .zip(Session::redirect_kind(redirect.op))
+            .map_or(Redirect::Unsupported, |(target, mode)| {
+                Redirect::ErrorFile(target, mode)
+            }),
         (Some(2), RedirectOp::DupOut) if target.as_deref() == Some("1") => Redirect::Merge,
         (None | Some(0), RedirectOp::In) => redirection
             .target
@@ -135,6 +177,26 @@ fn classify(redirection: &Redirection) -> Redirect {
             .here_doc
             .clone()
             .map_or(Redirect::Unsupported, Redirect::HereDoc),
+        (Some(number), RedirectOp::Out | RedirectOp::Append | RedirectOp::Clobber)
+            if number >= 3 && null =>
+        {
+            Redirect::Ignore
+        }
+        (Some(number), op) if number >= 3 => {
+            let operator = match op {
+                RedirectOp::Out | RedirectOp::Clobber => ">",
+                RedirectOp::Append => ">>",
+                RedirectOp::In => "<",
+                RedirectOp::ReadWrite => "<>",
+                _ => return Redirect::Unsupported,
+            };
+            redirection
+                .target
+                .clone()
+                .map_or(Redirect::Unsupported, |target| {
+                    Redirect::Descriptor(number, operator, target)
+                })
+        }
         _ => Redirect::Unsupported,
     }
 }
@@ -159,6 +221,10 @@ pub(crate) fn output_target(simple: &Simple) -> Option<Output> {
             mode,
             target: redirection.target.clone()?,
             span: redirection.span,
+            both: matches!(
+                redirection.redirect.op,
+                RedirectOp::OutErr | RedirectOp::AppendOutErr
+            ),
         })
     })
 }
@@ -178,12 +244,7 @@ pub(crate) fn write_from(
     previous: Variants,
 ) -> Result<Variants, Error> {
     if session.has_effect(previous.primary()) {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "output_redirection",
-            output.span,
-            &[],
-        ));
+        return redirect_run(session, output, previous);
     }
     let path = session.convert(&session.operand(&output.target)?, Conversion::Path)?;
     let mode = output.mode;
@@ -223,6 +284,62 @@ pub(crate) fn write_from(
     Ok(variants)
 }
 
+/// `A > F` where `A` is a program: the file is the parameter `stdout` of the
+/// `run`, and `&>` adds `stderr: stdout`.
+fn redirect_run(
+    session: &Session<'_>,
+    output: &Output,
+    previous: Variants,
+) -> Result<Variants, Error> {
+    let runs = previous
+        .primary()
+        .stages
+        .iter()
+        .any(|stage| stage.name == "run");
+    if !runs {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "output_redirection",
+            output.span,
+            &[],
+        ));
+    }
+    let path = session.convert(&session.operand(&output.target)?, Conversion::Path)?;
+    let mut args = vec![
+        named("stdout", path),
+        named(
+            "mode",
+            Expr::Ident {
+                v: output.mode.to_owned(),
+                span: None,
+            },
+        ),
+    ];
+    if output.both {
+        args.push(named(
+            "stderr",
+            Expr::Ident {
+                v: "stdout".to_owned(),
+                span: None,
+            },
+        ));
+    }
+    let variants = previous.map(|mut piece| {
+        if let Some(stage) = piece.stages.iter_mut().find(|stage| stage.name == "run") {
+            append_args(stage, args.clone());
+        }
+        piece
+    });
+    session.record(
+        "B19",
+        CorrectionClass::Certain,
+        output.span,
+        piece_text(variants.primary()),
+        "habit",
+    );
+    Ok(variants)
+}
+
 fn write_text(
     session: &Session<'_>,
     rule: &str,
@@ -242,6 +359,7 @@ fn file_output(simple: &Simple) -> Option<Output> {
             mode: Session::redirect_kind(redirection.redirect.op)?,
             target: redirection.target.clone()?,
             span: redirection.span,
+            both: false,
         })
     })
 }
@@ -502,16 +620,25 @@ fn printf(
     Ok(out)
 }
 
-fn here_document(session: &Session<'_>, simple: &Simple, doc: HereDoc) -> Result<Variants, Error> {
+fn here_document(
+    session: &Session<'_>,
+    simple: &Simple,
+    doc: HereDoc,
+    input: Option<&str>,
+    options: &RunOptions,
+) -> Result<Variants, Error> {
     let is_cat = simple.words.len() == 1 && simple.words[0].value.raw == "cat";
+    let body = here_text(session, doc)?;
     if !is_cat {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "loop",
-            simple.span,
-            &[("keyword", "<<")],
-        ));
+        return here_input(session, simple, body, input, options);
     }
+    write_text(session, "B39", simple, body)
+}
+
+/// The text of a here-document: a document that expands variables or
+/// commands has no translation, and the escaped backslashes of an unquoted
+/// document are one backslash.
+fn here_text(session: &Session<'_>, doc: HereDoc) -> Result<String, Error> {
     if !doc.quoted && doc.body.contains(['$', '`']) {
         return Err(session.error(
             ErrorCode::Uncorrectable,
@@ -520,12 +647,46 @@ fn here_document(session: &Session<'_>, simple: &Simple, doc: HereDoc) -> Result
             &[],
         ));
     }
-    let body = if doc.quoted {
+    Ok(if doc.quoted {
         doc.body
     } else {
         doc.body.replace("\\\\", "\\")
+    })
+}
+
+/// `PROGRAM <<EOF`: the text of the document is the parameter `stdin` of the
+/// `run` of the program.
+fn here_input(
+    session: &Session<'_>,
+    simple: &Simple,
+    body: String,
+    input: Option<&str>,
+    options: &RunOptions,
+) -> Result<Variants, Error> {
+    let stage = session.words(simple, &simple.words, input, options)?;
+    let program = stage
+        .primary()
+        .stages
+        .first()
+        .is_some_and(|first| first.name == "run");
+    if !program {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "loop",
+            simple.span,
+            &[("keyword", "<<")],
+        ));
+    }
+    let text = Expr::Text {
+        v: body,
+        span: None,
     };
-    write_text(session, "B39", simple, body)
+    Ok(stage.map(|mut piece| {
+        if let Some(first) = piece.stages.first_mut() {
+            append_args(first, vec![named("stdin", text.clone())]);
+        }
+        piece
+    }))
 }
 
 /// `test EXPR` and `[ EXPR ]`: an assertion on the entry.
@@ -1115,11 +1276,77 @@ pub(crate) fn tee(
     simple: &Simple,
     previous: Variants,
 ) -> Result<Variants, Error> {
-    let output = tee_output(session, simple)?;
+    let (mode, files) = tee_files(session, simple)?;
+    if session.has_effect(previous.primary()) {
+        return tee_run(session, simple, mode, &files, previous);
+    }
+    let output = tee_output(session, simple, mode, &files)?;
     write_from(session, &output, previous)
 }
 
-fn tee_output(session: &Session<'_>, simple: &Simple) -> Result<Output, Error> {
+/// `A | tee [-a] F1 F2` where `A` is a program: the files are the parameter
+/// `tee` of the `run`, so that the output still flows on.
+fn tee_run(
+    session: &Session<'_>,
+    simple: &Simple,
+    mode: &'static str,
+    files: &[Located<Word>],
+    previous: Variants,
+) -> Result<Variants, Error> {
+    let runs = previous
+        .primary()
+        .stages
+        .iter()
+        .any(|stage| stage.name == "run");
+    if !runs {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "output_redirection",
+            simple.span,
+            &[],
+        ));
+    }
+    let mut paths = Vec::with_capacity(files.len());
+    for file in files {
+        paths.push(session.convert(&session.operand(file)?, Conversion::Path)?);
+    }
+    let args = vec![
+        named(
+            "tee",
+            Expr::List {
+                items: paths,
+                span: None,
+            },
+        ),
+        named(
+            "mode",
+            Expr::Ident {
+                v: mode.to_owned(),
+                span: None,
+            },
+        ),
+    ];
+    let variants = previous.map(|mut piece| {
+        if let Some(stage) = piece.stages.iter_mut().find(|stage| stage.name == "run") {
+            append_args(stage, args.clone());
+        }
+        piece
+    });
+    session.record(
+        "B19",
+        CorrectionClass::Certain,
+        simple.span,
+        piece_text(variants.primary()),
+        "habit",
+    );
+    Ok(variants)
+}
+
+/// The mode and the files of the words of a `tee`.
+fn tee_files(
+    session: &Session<'_>,
+    simple: &Simple,
+) -> Result<(&'static str, Vec<Located<Word>>), Error> {
     let mut mode = "overwrite";
     let mut files = Vec::new();
     for word in &simple.words[1..] {
@@ -1141,18 +1368,36 @@ fn tee_output(session: &Session<'_>, simple: &Simple) -> Result<Output, Error> {
             _ => files.push(word.clone()),
         }
     }
-    let [target] = files.as_slice() else {
+    if files.is_empty() {
         return Err(session.error(
             ErrorCode::Uncorrectable,
             "missing_operand",
             simple.span,
             &[("slot", "file"), ("command", "tee")],
         ));
+    }
+    Ok((mode, files))
+}
+
+fn tee_output(
+    session: &Session<'_>,
+    simple: &Simple,
+    mode: &'static str,
+    files: &[Located<Word>],
+) -> Result<Output, Error> {
+    let [target] = files else {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "missing_operand",
+            simple.span,
+            &[("slot", "single file"), ("command", "tee")],
+        ));
     };
     Ok(Output {
         mode,
         target: target.clone(),
         span: simple.span,
+        both: false,
     })
 }
 

@@ -202,6 +202,8 @@ pub(crate) fn exec_record(request: &RunRequest, result: &RunResult, platform: Pl
         attempts: None,
         retried: None,
         retry_of: request.retry_of.clone(),
+        stages: None,
+        pipe_status: None,
     }
 }
 
