@@ -15,6 +15,12 @@
 //! and recorded as the targets `clock:timezone` and `clock:ntp`, so `undo`
 //! restores them. Setting the time itself is irreversible: the previous
 //! reading is lost the moment the clock moves.
+//!
+//! On Windows the time zone is read and set with `tzutil`, the state of network
+//! time is read from the value `Start` of the key of the Windows Time service
+//! (`reg query`) and switched with `sc config` and `net start` or `net stop`
+//! run by `cmd`, and the clock is set through `SetSystemTime`, with `date` and
+//! `time` of `cmd` as the fallback. No PowerShell is run.
 
 use crate::admin::System;
 use std::sync::Arc;
@@ -200,6 +206,23 @@ pub fn read_timezone(tool: &Tool<'_>) -> Result<String> {
     }
 }
 
+/// Registry key of the service of network time.
+const W32TIME_KEY: &str = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\W32Time";
+
+/// Value of `Start` that keeps a service from starting.
+const W32TIME_DISABLED: u32 = 4;
+
+/// The number of the `REG_DWORD` value in the output of `reg query`, as the
+/// program prints it (`0x4`).
+fn registry_dword(text: &str) -> Option<u32> {
+    let line = text.lines().find(|line| line.contains("REG_DWORD"))?;
+    let word = line.split_whitespace().last()?;
+    match word.strip_prefix("0x") {
+        Some(hex) => u32::from_str_radix(hex, 16).ok(),
+        None => word.parse().ok(),
+    }
+}
+
 /// State of network time: `on` or `off`.
 ///
 /// # Errors
@@ -224,10 +247,8 @@ pub fn read_ntp(tool: &Tool<'_>) -> Result<String> {
         )
         .ends_with("On"),
         System::Windows => {
-            let output = tool.ok(&Call::powershell(
-                "(Get-Service w32time).StartType.ToString()",
-            ))?;
-            single_line(&output.stdout) != "Disabled"
+            let output = tool.ok(&Call::new("reg", &["query", W32TIME_KEY, "/v", "Start"]))?;
+            registry_dword(&output.stdout) != Some(W32TIME_DISABLED)
         }
     };
     Ok(if on { ON } else { OFF }.to_owned())
@@ -259,11 +280,14 @@ pub fn ntp_calls(os: System, on: bool) -> Vec<Call> {
             "systemsetup",
             &["-setusingnetworktime", if on { ON } else { OFF }],
         )],
-        System::Windows => vec![Call::powershell(if on {
-            "Set-Service w32time -StartupType Automatic; Start-Service w32time"
-        } else {
-            "Stop-Service w32time; Set-Service w32time -StartupType Disabled"
-        })],
+        System::Windows if on => vec![
+            Call::new("sc", &["config", "w32time", "start=", "auto"]),
+            Call::new("cmd", &["/c", "net start w32time || ver >nul"]),
+        ],
+        System::Windows => vec![
+            Call::new("cmd", &["/c", "net stop w32time || ver >nul"]),
+            Call::new("sc", &["config", "w32time", "start=", "disabled"]),
+        ],
     }
 }
 
@@ -294,9 +318,19 @@ pub fn set_calls(os: System, instant: &str) -> Vec<Call> {
                 ),
             ],
         ),
-        System::Windows => Call::powershell(&format!(
-            "Set-Date -Date ([DateTimeOffset]::Parse('{instant}').LocalDateTime) | Out-Null"
-        )),
+        System::Windows => Call::owned(
+            "cmd",
+            vec![
+                "/c".to_owned(),
+                format!(
+                    "date {}-{}-{} & time {time}",
+                    &date[5..7],
+                    &date[8..10],
+                    &date[0..4]
+                ),
+            ],
+        )
+        .with_native(NativeOp::ClockSet(instant.to_owned())),
     }]
 }
 
@@ -323,7 +357,8 @@ impl StageImpl for ClockCommand {
             (System::Macos, Verb::Set) => "date",
             (System::Macos, _) => "systemsetup",
             (System::Windows, Verb::Timezone) => "tzutil",
-            (System::Windows, _) => "powershell",
+            (System::Windows, Verb::Ntp) => "sc",
+            (System::Windows, Verb::Set) => "cmd",
         };
         info.programs.push(ExternalProgram {
             program: program.to_owned(),
@@ -464,11 +499,25 @@ mod tests {
             set_calls(System::Macos, at)[0].line(),
             "date -u 202611210912.05"
         );
-        assert!(
-            set_calls(System::Windows, at)[0]
-                .line()
-                .contains("Parse('2026-11-21T09:12:05Z')")
-        );
+        let windows = set_calls(System::Windows, at);
+        assert_eq!(windows[0].line(), "cmd /c date 11-21-2026 & time 09:12:05");
+    }
+
+    #[test]
+    fn the_start_type_of_the_time_service_is_read_from_the_registry() {
+        let disabled = "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\W32Time\r\n    Start    REG_DWORD    0x4\r\n";
+        assert_eq!(registry_dword(disabled), Some(4));
+        assert_eq!(registry_dword("    Start    REG_DWORD    0x2\n"), Some(2));
+        assert_eq!(registry_dword("nothing"), None);
+    }
+
+    #[test]
+    fn ntp_calls_on_windows_use_the_service_programs() {
+        let on = ntp_calls(System::Windows, true);
+        assert_eq!(on[0].line(), "sc config w32time start= auto");
+        assert_eq!(on[1].line(), "cmd /c net start w32time || ver >nul");
+        let off = ntp_calls(System::Windows, false);
+        assert_eq!(off[1].line(), "sc config w32time start= disabled");
     }
 
     #[test]
