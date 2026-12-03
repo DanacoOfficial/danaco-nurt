@@ -1,0 +1,550 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-shcompat::state
+// Responsibility:   State of a shell: variables, options, parameters and special variables.
+// Dependencies:     dialect, vars
+// Author:           Danaco Official
+// Version:          0.1.6, 2026-12-03
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! State of a shell: variables, options, parameters and special variables.
+
+use std::collections::BTreeSet;
+use std::io::Write;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use crate::dialect::Dialect;
+use crate::vars::{Value, Variable, Variables};
+
+/// Default value of `IFS`.
+pub(crate) const DEFAULT_IFS: &str = " \t\n";
+
+/// Value of `PATH` when the environment has none.
+const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// Version of bash that the interpreter reports in `BASH_VERSION`.
+const BASH_VERSION: &str = "5.2.37(1)-release";
+
+/// The `BASH_VERSINFO` fields that do not depend on the machine.
+const BASH_VERSINFO: [&str; 5] = ["5", "2", "37", "1", "release"];
+
+/// The largest value of `RANDOM`.
+const RANDOM_LIMIT: u64 = 32768;
+
+/// Options of `set -o` and the letters of `$-`, and the options of `shopt`.
+#[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each field is one independent option of the shell"
+)]
+pub(crate) struct Options {
+    pub(crate) errexit: bool,
+    pub(crate) nounset: bool,
+    pub(crate) xtrace: bool,
+    pub(crate) noglob: bool,
+    pub(crate) noclobber: bool,
+    pub(crate) noexec: bool,
+    pub(crate) verbose: bool,
+    pub(crate) allexport: bool,
+    pub(crate) pipefail: bool,
+    pub(crate) posix: bool,
+    pub(crate) monitor: bool,
+    pub(crate) interactive: bool,
+    pub(crate) login: bool,
+    pub(crate) hashall: bool,
+    pub(crate) braceexpand: bool,
+    pub(crate) errtrace: bool,
+    pub(crate) functrace: bool,
+    pub(crate) physical: bool,
+    pub(crate) keyword: bool,
+    pub(crate) onecmd: bool,
+    pub(crate) privileged: bool,
+    pub(crate) ignoreeof: bool,
+    pub(crate) command_string: bool,
+    shopts: BTreeSet<String>,
+}
+
+impl Options {
+    /// Creates the options of a non-interactive shell of `dialect`.
+    pub(crate) fn new(dialect: Dialect) -> Self {
+        let bash = dialect == Dialect::Bash;
+        let mut shopts = BTreeSet::new();
+        if bash {
+            for name in [
+                "checkwinsize",
+                "cmdhist",
+                "complete_fullquote",
+                "extquote",
+                "force_fignore",
+                "globasciiranges",
+                "globskipdots",
+                "hostcomplete",
+                "interactive_comments",
+                "progcomp",
+                "promptvars",
+                "sourcepath",
+            ] {
+                shopts.insert(name.to_owned());
+            }
+        }
+        Self {
+            errexit: false,
+            nounset: false,
+            xtrace: false,
+            noglob: false,
+            noclobber: false,
+            noexec: false,
+            verbose: false,
+            allexport: false,
+            pipefail: false,
+            posix: !bash,
+            monitor: false,
+            interactive: false,
+            login: false,
+            hashall: true,
+            braceexpand: bash,
+            errtrace: false,
+            functrace: false,
+            physical: false,
+            keyword: false,
+            onecmd: false,
+            privileged: false,
+            ignoreeof: false,
+            command_string: false,
+            shopts,
+        }
+    }
+
+    /// Returns whether the `shopt` option `name` is on.
+    pub(crate) fn shopt(&self, name: &str) -> bool {
+        self.shopts.contains(name)
+    }
+
+    /// Sets or clears the `shopt` option `name`.
+    pub(crate) fn set_shopt(&mut self, name: &str, on: bool) {
+        if on {
+            self.shopts.insert(name.to_owned());
+        } else {
+            self.shopts.remove(name);
+        }
+    }
+
+    /// Returns the names of the `shopt` options that are on.
+    pub(crate) fn enabled_shopts(&self) -> Vec<String> {
+        self.shopts.iter().cloned().collect()
+    }
+
+    /// Returns the value of `$-`.
+    pub(crate) fn flags(&self) -> String {
+        let table = [
+            ('a', self.allexport),
+            ('e', self.errexit),
+            ('f', self.noglob),
+            ('h', self.hashall),
+            ('i', self.interactive),
+            ('k', self.keyword),
+            ('m', self.monitor),
+            ('n', self.noexec),
+            ('p', self.privileged),
+            ('t', self.onecmd),
+            ('u', self.nounset),
+            ('v', self.verbose),
+            ('x', self.xtrace),
+            ('B', self.braceexpand),
+            ('C', self.noclobber),
+            ('E', self.errtrace),
+            ('T', self.functrace),
+            ('P', self.physical),
+            ('c', self.command_string),
+        ];
+        table
+            .iter()
+            .filter(|(_, on)| *on)
+            .map(|(letter, _)| *letter)
+            .collect()
+    }
+}
+
+/// The state of one shell process.
+#[derive(Debug)]
+pub(crate) struct State {
+    pub(crate) dialect: Dialect,
+    pub(crate) vars: Variables,
+    pub(crate) positional: Vec<String>,
+    pub(crate) arg0: String,
+    pub(crate) options: Options,
+    /// `$?`
+    pub(crate) status: i32,
+    /// `$!`
+    pub(crate) background_pid: Option<u32>,
+    /// `$$`: the process of the top-level shell, also inside subshells.
+    pub(crate) shell_pid: u32,
+    /// `$_`
+    pub(crate) last_argument: String,
+    /// `LINENO`
+    pub(crate) line: u32,
+    /// Number of jobs for the prompt escape `\j`.
+    pub(crate) job_count: usize,
+    /// Number of the next history entry for the prompt escape `\!`.
+    pub(crate) history_number: usize,
+    /// Number of the next command for the prompt escape `\#`.
+    pub(crate) command_number: usize,
+    started: Instant,
+    seconds_offset: i64,
+    random: u64,
+}
+
+impl State {
+    /// Creates the state of a shell with the environment of the process.
+    pub(crate) fn new(dialect: Dialect, arg0: &str) -> Self {
+        let mut vars = Variables::new();
+        vars.import_environment(std::env::vars_os().map(|(name, value)| {
+            (
+                name.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        }));
+        let pid = std::process::id();
+        let mut state = Self {
+            dialect,
+            vars,
+            positional: Vec::new(),
+            arg0: arg0.to_owned(),
+            options: Options::new(dialect),
+            status: 0,
+            background_pid: None,
+            shell_pid: pid,
+            last_argument: String::new(),
+            line: 0,
+            job_count: 0,
+            history_number: 1,
+            command_number: 1,
+            started: Instant::now(),
+            seconds_offset: 0,
+            random: (u64::from(pid) ^ now_nanos()) | 1,
+        };
+        state.initialize_variables();
+        state
+    }
+
+    fn set_plain(&mut self, name: &str, value: &str) {
+        self.vars.insert_raw(name, Variable::scalar(value, false));
+    }
+
+    fn initialize_variables(&mut self) {
+        let bash = self.dialect == Dialect::Bash;
+        self.set_plain("IFS", DEFAULT_IFS);
+        if !self.vars.is_set("PATH") {
+            self.set_plain("PATH", DEFAULT_PATH);
+        }
+        if !self.vars.is_set("PS4") {
+            self.set_plain("PS4", "+ ");
+        }
+        if !self.vars.is_set("PS2") {
+            self.set_plain("PS2", "> ");
+        }
+        if !self.vars.is_set("PS1") {
+            self.set_plain("PS1", if bash { "\\s-\\v\\$ " } else { "$ " });
+        }
+        self.set_plain("OPTIND", "1");
+        let cwd = std::env::current_dir()
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let inherited = self.vars.get_scalar("PWD");
+        let pwd = match inherited {
+            Some(candidate) if same_directory(&candidate, &cwd) => candidate,
+            _ => cwd,
+        };
+        self.vars.insert_raw("PWD", Variable::scalar(pwd, true));
+        let level = self
+            .vars
+            .get_scalar("SHLVL")
+            .and_then(|text| text.trim().parse::<i64>().ok())
+            .unwrap_or(0);
+        self.vars.insert_raw(
+            "SHLVL",
+            Variable::scalar((level + 1).max(1).to_string(), true),
+        );
+        self.set_plain("PPID", &parent_pid().to_string());
+        self.vars.attributes_mut("PPID").readonly = true;
+        self.set_plain("UID", &user_id(false).to_string());
+        self.vars.attributes_mut("UID").readonly = true;
+        self.set_plain("EUID", &user_id(true).to_string());
+        self.vars.attributes_mut("EUID").readonly = true;
+        if !self.vars.is_set("HOSTNAME") {
+            self.set_plain("HOSTNAME", &host_name());
+        }
+        if bash {
+            self.set_plain("BASH_VERSION", BASH_VERSION);
+            let mut info: std::collections::BTreeMap<i64, String> = BASH_VERSINFO
+                .iter()
+                .enumerate()
+                .map(|(index, text)| (i64::try_from(index).unwrap_or(0), (*text).to_owned()))
+                .collect();
+            info.insert(5, machine_type());
+            self.vars.insert_raw(
+                "BASH_VERSINFO",
+                Variable {
+                    value: Some(Value::Indexed(info)),
+                    readonly: true,
+                    ..Variable::default()
+                },
+            );
+            self.set_plain("HOSTTYPE", std::env::consts::ARCH);
+            self.set_plain("OSTYPE", os_type());
+            self.set_plain("MACHTYPE", &machine_type());
+            self.set_plain(
+                "BASH",
+                &std::env::current_exe()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_else(|_| "/bin/bash".to_owned()),
+            );
+        }
+    }
+
+    /// Returns the value of `IFS`, or the default when it is unset.
+    pub(crate) fn ifs(&self) -> String {
+        self.vars
+            .get_scalar("IFS")
+            .unwrap_or_else(|| DEFAULT_IFS.to_owned())
+    }
+
+    /// Returns the first character of `IFS` that joins the words of `$*`.
+    pub(crate) fn ifs_joiner(&self) -> String {
+        match self.vars.get_scalar("IFS") {
+            None => " ".to_owned(),
+            Some(ifs) => ifs.chars().next().map(String::from).unwrap_or_default(),
+        }
+    }
+
+    /// Formats an error message as the shell prints it, with the name and the line.
+    pub(crate) fn format_error(&self, message: &str) -> String {
+        if self.options.interactive {
+            format!("{}: {message}\n", self.arg0)
+        } else {
+            format!("{}: line {}: {message}\n", self.arg0, self.line)
+        }
+    }
+
+    /// Writes an error message to standard error.
+    pub(crate) fn report(&self, message: &str) {
+        let text = self.format_error(message);
+        let _ = std::io::stderr().write_all(text.as_bytes());
+    }
+
+    /// Returns the value of a variable that the shell computes, or `None` when
+    /// `name` is not one of them.
+    pub(crate) fn dynamic_variable(&mut self, name: &str) -> Option<String> {
+        match name {
+            "RANDOM" => Some(self.next_random().to_string()),
+            "SRANDOM" => Some(self.next_random_wide().to_string()),
+            "SECONDS" => {
+                let elapsed = i64::try_from(self.started.elapsed().as_secs()).unwrap_or(i64::MAX);
+                Some(elapsed.saturating_add(self.seconds_offset).to_string())
+            }
+            "LINENO" => Some(self.line.to_string()),
+            "EPOCHSECONDS" => Some(epoch().as_secs().to_string()),
+            "EPOCHREALTIME" => {
+                let now = epoch();
+                Some(format!("{}.{:06}", now.as_secs(), now.subsec_micros()))
+            }
+            "BASHPID" => Some(std::process::id().to_string()),
+            _ => None,
+        }
+    }
+
+    /// Returns the value of `$name`, including the variables that are computed.
+    pub(crate) fn get_var(&mut self, name: &str) -> Option<String> {
+        if let Some(value) = self.dynamic_variable(name) {
+            return Some(value);
+        }
+        self.vars.get_scalar(name)
+    }
+
+    /// Sets `SECONDS` so that it reads `value` now.
+    pub(crate) fn set_seconds(&mut self, value: i64) {
+        let elapsed = i64::try_from(self.started.elapsed().as_secs()).unwrap_or(i64::MAX);
+        self.seconds_offset = value.saturating_sub(elapsed);
+    }
+
+    /// Reseeds `RANDOM`.
+    pub(crate) fn seed_random(&mut self, seed: u64) {
+        self.random = seed | 1;
+    }
+
+    fn next_random_wide(&mut self) -> u64 {
+        let mut x = self.random;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.random = x;
+        x.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 32
+    }
+
+    fn next_random(&mut self) -> u64 {
+        self.next_random_wide() % RANDOM_LIMIT
+    }
+}
+
+fn epoch() -> std::time::Duration {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+}
+
+fn now_nanos() -> u64 {
+    u64::from(epoch().subsec_nanos())
+}
+
+fn same_directory(candidate: &str, actual: &str) -> bool {
+    if candidate.is_empty() || !candidate.starts_with('/') {
+        return false;
+    }
+    match (
+        std::fs::canonicalize(candidate),
+        std::fs::canonicalize(actual),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn os_type() -> &'static str {
+    match std::env::consts::OS {
+        "macos" => "darwin23",
+        "windows" => "msys",
+        "linux" => "linux-gnu",
+        other => other,
+    }
+}
+
+fn machine_type() -> String {
+    let arch = std::env::consts::ARCH;
+    match std::env::consts::OS {
+        "macos" => format!("{arch}-apple-darwin23"),
+        "windows" => format!("{arch}-pc-msys"),
+        _ => format!("{arch}-pc-linux-gnu"),
+    }
+}
+
+fn host_name() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .map(|text| text.trim().to_owned())
+        .ok()
+        .filter(|name| !name.is_empty())
+        .or_else(|| std::env::var("HOSTNAME").ok())
+        .unwrap_or_else(|| "localhost".to_owned())
+}
+
+#[cfg(unix)]
+fn parent_pid() -> u32 {
+    u32::try_from(nix::unistd::getppid().as_raw()).unwrap_or(0)
+}
+
+#[cfg(not(unix))]
+fn parent_pid() -> u32 {
+    0
+}
+
+/// Returns the effective user number of the process; 0 where there is none.
+pub(crate) fn effective_uid() -> u32 {
+    user_id(true)
+}
+
+#[cfg(unix)]
+fn user_id(effective: bool) -> u32 {
+    if effective {
+        nix::unistd::geteuid().as_raw()
+    } else {
+        nix::unistd::getuid().as_raw()
+    }
+}
+
+#[cfg(not(unix))]
+fn user_id(_effective: bool) -> u32 {
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DEFAULT_IFS, Options, State};
+    use crate::dialect::Dialect;
+
+    #[test]
+    fn creates_bash_variables_only_for_bash() {
+        let bash = State::new(Dialect::Bash, "bash");
+        assert!(bash.vars.is_set("BASH_VERSION"));
+        assert!(bash.vars.is_set("BASH_VERSINFO"));
+        let sh = State::new(Dialect::Sh, "sh");
+        assert!(!sh.vars.is_set("BASH_VERSION"));
+        assert!(sh.options.posix);
+    }
+
+    #[test]
+    fn defines_the_standard_variables() {
+        let state = State::new(Dialect::Sh, "sh");
+        assert_eq!(state.ifs(), DEFAULT_IFS);
+        assert_eq!(state.vars.get_scalar("OPTIND").as_deref(), Some("1"));
+        assert!(state.vars.is_set("PWD"));
+        assert!(state.vars.is_set("PATH"));
+        assert!(
+            state
+                .vars
+                .get("PPID")
+                .is_some_and(|variable| variable.readonly)
+        );
+    }
+
+    #[test]
+    fn computes_dynamic_variables() {
+        let mut state = State::new(Dialect::Bash, "bash");
+        state.line = 7;
+        assert_eq!(state.get_var("LINENO").as_deref(), Some("7"));
+        let random: u64 = state.get_var("RANDOM").unwrap().parse().unwrap();
+        assert!(random < 32768);
+        state.set_seconds(100);
+        let seconds: i64 = state.get_var("SECONDS").unwrap().parse().unwrap();
+        assert!((100..103).contains(&seconds));
+    }
+
+    #[test]
+    fn formats_option_flags() {
+        let mut options = Options::new(Dialect::Bash);
+        assert_eq!(options.flags(), "hB");
+        options.errexit = true;
+        options.nounset = true;
+        assert_eq!(options.flags(), "ehuB");
+        assert_eq!(Options::new(Dialect::Sh).flags(), "h");
+    }
+
+    #[test]
+    fn formats_errors_with_the_script_name_and_line() {
+        let mut state = State::new(Dialect::Bash, "./run.sh");
+        state.line = 12;
+        assert_eq!(
+            state.format_error("x: unbound variable"),
+            "./run.sh: line 12: x: unbound variable\n"
+        );
+        state.options.interactive = true;
+        assert_eq!(state.format_error("oops"), "./run.sh: oops\n");
+    }
+
+    #[test]
+    fn joins_star_parameters_with_the_first_character_of_ifs() {
+        let mut state = State::new(Dialect::Sh, "sh");
+        assert_eq!(state.ifs_joiner(), " ");
+        state.vars.set_scalar("IFS", ":;".to_owned()).unwrap();
+        assert_eq!(state.ifs_joiner(), ":");
+        state.vars.set_scalar("IFS", String::new()).unwrap();
+        assert_eq!(state.ifs_joiner(), "");
+        state.vars.unset("IFS").unwrap();
+        assert_eq!(state.ifs_joiner(), " ");
+        assert_eq!(state.ifs(), DEFAULT_IFS);
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

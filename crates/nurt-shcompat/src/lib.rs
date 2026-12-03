@@ -4,7 +4,7 @@
 //
 // Module:           nurt-shcompat
 // Responsibility:   POSIX sh and bash compatible interpreter built into Danaco Nurt.
-// Dependencies:     ansic, ast, dialect, error, parser, request
+// Dependencies:     ansic, arith, ast, brace, dialect, error, expand, flow, glob, parser, pattern, prompt, request, state, vars
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -20,17 +20,31 @@
 //! The crate holds the types of the interface (the [`Dialect`], the
 //! [`Request`] to run text, the [`Outcome`] of a run and the [`ParseError`])
 //! and the parser, which turns text into the syntax tree of the [`ast`]
-//! module.
+//! module. The expansion of words, the variables and the pattern matching are
+//! internal.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
+#![allow(
+    dead_code,
+    reason = "the interpreter that uses the expansion and the variables is added by the next change"
+)]
 
 mod ansic;
+mod arith;
 pub mod ast;
+mod brace;
 mod dialect;
 mod error;
+mod expand;
+mod flow;
+mod glob;
 mod parser;
+mod pattern;
+mod prompt;
 mod request;
+mod state;
+mod vars;
 
 pub use dialect::Dialect;
 pub use error::ParseError;
