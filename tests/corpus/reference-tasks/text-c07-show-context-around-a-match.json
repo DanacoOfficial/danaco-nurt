@@ -1,0 +1,13 @@
+{
+  "id": "text-c07-show-context-around-a-match",
+  "category": "text",
+  "description": "Show context around a match. Show three lines before and after each match of a pattern.",
+  "expected": "panic: boom",
+  "bash": [
+    "grep -C 3 'panic' /home/user/app/app.log"
+  ],
+  "nurt": [
+    "search /panic/ \"/home/user/app/app.log\" context: 3"
+  ],
+  "source": "docs/cookbook/search-and-read.md: Show context around a match"
+}
