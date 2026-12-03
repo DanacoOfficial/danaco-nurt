@@ -46,6 +46,7 @@
     <NurtNativeDir>$([MSBuild]::EnsureTrailingSlash('$(NurtNativeDir)'))</NurtNativeDir>
     <NurtRequireNative Condition="'$(NurtRequireNative)' == ''">false</NurtRequireNative>
     <NurtRuntimeIdentifiers>linux-x64;linux-arm64;linux-musl-x64;osx-x64;osx-arm64;win-x64;win-arm64</NurtRuntimeIdentifiers>
+    <NurtLibraryRuntimeIdentifiers>linux-x64;linux-arm64;osx-x64;osx-arm64;win-x64;win-arm64</NurtLibraryRuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
@@ -76,7 +77,8 @@
     <ItemGroup>
       <_NurtRid Include="$(NurtRuntimeIdentifiers)" />
       <_NurtMissing Include="@(_NurtRid)" Condition="!Exists('$(NurtNativeDir)%(Identity)/nurt') And !Exists('$(NurtNativeDir)%(Identity)/nurt.exe')" />
-      <_NurtMissing Include="@(_NurtRid)" Condition="!Exists('$(NurtNativeDir)%(Identity)/libnurt.so') And !Exists('$(NurtNativeDir)%(Identity)/libnurt.dylib') And !Exists('$(NurtNativeDir)%(Identity)/nurt.dll')" />
+      <_NurtLibraryRid Include="$(NurtLibraryRuntimeIdentifiers)" />
+      <_NurtMissing Include="@(_NurtLibraryRid)" Condition="!Exists('$(NurtNativeDir)%(Identity)/libnurt.so') And !Exists('$(NurtNativeDir)%(Identity)/libnurt.dylib') And !Exists('$(NurtNativeDir)%(Identity)/nurt.dll')" />
     </ItemGroup>
     <Error Condition="'@(_NurtMissing)' != ''" Text="native assets missing for runtime identifiers: @(_NurtMissing->Distinct()); place nurt and libnurt under $(NurtNativeDir)&lt;rid&gt;/" />
   </Target>

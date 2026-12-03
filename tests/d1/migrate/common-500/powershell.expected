@@ -1,4 +1,4 @@
-translated without error: 218 of 250
+translated without error: 219 of 250
 translated	Get-ChildItem C:\proj	list "C:/proj" hidden: false
 translated	Get-ChildItem -Path C:\Users\dev\Documents	list "C:/Users/dev/Documents" hidden: false
 translated	gci C:\Windows\Temp	list "C:/Windows/Temp" hidden: false
@@ -243,7 +243,7 @@ translated	Get-Volume	disks
 translated	Get-Disk	disks
 translated	Get-ScheduledTask	windows.cim "MSFT_ScheduledTask" namespace: "Root/Microsoft/Windows/TaskScheduler"
 translated	Get-ScheduledTask -TaskName Backup	windows.cim "MSFT_ScheduledTask" where: "TaskName = 'Backup'" namespace: "Root/Microsoft/Windows/TaskScheduler"
-failed	Start-ScheduledTask -TaskName Backup	E_UNCORRECTABLE: tasks of the system scheduler are started by the schtasks program; run it with run (system_task)
+translated	Start-ScheduledTask -TaskName Backup	schedule.run "Backup"
 failed	Invoke-Expression "Get-Process"	E_UNCORRECTABLE: evaluation of text as code has no equivalent
 failed	& C:\tools\app.exe --version	E_UNCORRECTABLE: the working directory of the program is not given; write `Start-Process -WorkingDirectory <absolute path>` or give the call parameter base (working_directory)
 failed	Invoke-Command -ScriptBlock { Get-Process }	E_UNCORRECTABLE: remote execution belongs to the host that sends the program to the other device; write the program itself (remote_execution)

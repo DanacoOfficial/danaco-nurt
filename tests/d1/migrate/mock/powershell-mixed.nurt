@@ -1,7 +1,7 @@
 # Source: powershell-mixed.ps1 (powershell)
 # Statements run in order; the first error stops the script.
 # Statements: 13; translated: 3; with assumptions: 2; impossible: 8; errors: 0.
-# Untranslated statements run unchanged with: run ["pwsh", "powershell-mixed.ps1"]
+# Untranslated statements: lines 5, 6, 9, 10, 11, 12, 16, 17; each is described below with its problem.
 # Relative paths require the invocation parameter base: "C:\\proj"
 
 # Removes large Go sources and copies the result.

@@ -22,9 +22,11 @@ Wiersz, który zaczyna się od cmdletu w postaci `Verb-Noun` lub od jego aliasu 
 
 ## Pliki i tekst {#files-and-text}
 
-`Get-ChildItem -Path D` staje się `list "D"`. Z `-Recurse -Filter "*.go"` staje się `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` staje się `read "F" last: N`. `Set-Content`, `Add-Content` i `Out-File` stają się `write` z `mode: overwrite` lub `mode: append`. `Select-String` domyślnie ignoruje wielkość liter, więc tłumaczenie dodaje `case_sensitive: false`.
+`Get-ChildItem -Path D` staje się `list "D"`. Z `-Recurse -Filter "*.go"` staje się `find "D" glob: "**/*.go"`. `Get-Content F -Tail N` staje się `read "F" last: N`. `Set-Content`, `Add-Content` i `Out-File` stają się `write` z `mode: overwrite` lub `mode: append`. `Tee-Object` na końcu potoku to `Out-File` (`-Append` to `mode: append`); w środku potoku albo z `-Variable` nie ma tłumaczenia, ponieważ `write` niczego nie przekazuje dalej. `Select-String` domyślnie ignoruje wielkość liter, więc tłumaczenie dodaje `case_sensitive: false`.
 
-`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` i `New-Item` stają się `copy`, `move`, `remove`, `rename` i `create`. `Test-Path P` staje się `info "P"`, którego rekord ma pole `exists`.
+`Copy-Item`, `Move-Item`, `Remove-Item`, `Rename-Item` i `New-Item` stają się `copy`, `move`, `remove`, `rename` i `create`. `Test-Path P` staje się `info "P"`, którego rekord ma pole `exists`. `New-Item -ItemType SymbolicLink -Path L -Value T` (oraz `Junction`) staje się `create "L" type: link target: "T"`, ponieważ `-Value` dowiązania jest jego celem, a nie tekstem do zapisu.
+
+`Get-Content F -Wait` nie ma tłumaczenia, ponieważ żadne polecenie nie śledzi pliku: należy ponownie odczytać koniec pliku przez `read "F" last: N`. `Set-Acl` przyjmuje obiekt kontroli dostępu, który nie ma postaci w Nurt; w systemie Linux wpisy zapisuje się przez `attributes acl:`, a w systemie Windows plik chroni się przez `attributes readonly: true`.
 
 ```nurt
 find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: desc |> first 5
@@ -34,7 +36,7 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Where-Object { $_.Length -gt 1MB }` staje się `filter size > 1mb`. Tłumaczone są tylko porównania pól, `-and`, `-or` i `-not`, z polami `Length`, `LastWriteTime`, `Name`, `FullName` i `Extension` odwzorowanymi na `size`, `modified`, `name`, `path` i `extension`.
 
-`ForEach-Object { … }` nie ma odpowiednika. Wyjątkiem są bloki odczytujące jedną właściwość, takie jak `{ $_.Name }`, które stają się `select name`. Pętlę po rekordach, które coś zmieniają, zapisuje się przez `each` (zob. niżej); wartość obliczaną zapisuje się jako `select total: size * 2`.
+`ForEach-Object { … }` nie ma odpowiednika. Wyjątkiem są bloki odczytujące jedną właściwość, takie jak `{ $_.Name }`, które stają się `select name`, oraz `{ $_ -replace 'a', 'b' }` nad wierszami `Get-Content`, które staje się `replace /a/i "b"` (`-creplace` zachowuje wielkość liter). Pętlę po rekordach, które coś zmieniają, zapisuje się przez `each` (zob. niżej); wartość obliczaną zapisuje się jako `select total: size * 2`.
 
 `Group-Object` i `Measure-Object` stają się `group by:` i `summarize`. `X | Get-Member` staje się `X |> describe`.
 
@@ -42,13 +44,21 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 Ścieżka rejestru, taka jak `HKLM:\Software\X`, staje się ścieżką `"registry:/HKLM/Software/X"` i działa w `list`, `read` i `write`. `Get-Service`, `Start-Service` i `Stop-Service` stają się `services name: "N"` z następującym po nim `|> start` lub `|> stop`. `Get-Process` i `Stop-Process` stają się `processes` i `|> stop`.
 
+`Wait-Process -Name N` nie ma własnego polecenia; błąd podaje pętlę, która robi to samo: `while (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }` (dla `-Id` jest to `processes pid: N`). `ForEach-Object -Parallel { … } -ThrottleLimit N` to `each (REKORDY) as item { … } parallel: N`; blok należy napisać ręcznie, a błąd podaje tę postać.
+
+`Suspend-Process` i `Resume-Process` stają się `processes pid: N |> suspend` oraz `|> resume`. `Start-Process -Priority Idle` staje się `run [...] priority: low`: `Idle` i `BelowNormal` to `low`, a `AboveNormal`, `High` i `RealTime` to `high`. Przypisanie `$p.PriorityClass = 'Idle'` dla procesu, który już działa, nie ma tłumaczenia tekstowego; zapisz `processes pid: N |> renice low`. `[Environment]::Exit(N)` kończy proces konsoli, co nie jest poleceniem, i nie ma tłumaczenia; `exec` zastępuje proces programem. Sygnał nie ma znaczenia w systemie Windows, a `signal` odwzorowuje nazwy, które mają odpowiednik: `int` na `CTRL_C_EVENT`, `quit` i `break` na `CTRL_BREAK_EVENT`, `term`, `hup` i `kill` na `TerminateProcess`, `stop` i `cont` na wstrzymanie i wznowienie wątków; `signals` je wypisuje, a każdy inny sygnał kończy się błędem `E_OS_ONLY` z poprawką `signals`. Limity procesu w systemie Windows są limitami obiektu zadania: `run` przyjmuje `max_processes`, `max_cpu` i `max_memory`, a `limits` je odczytuje.
+
 ## Zadania i programy na terminalu {#jobs-and-programs-on-a-terminal}
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` i `Remove-Job` stają się `jobs`, `jobs id: "jN" wait: 1h` (z `-Timeout` podany czas), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` i `jobs id: "jN" |> remove`; numer z `-Id N` jest identyfikatorem `jN`. `Start-Job -FilePath P -ArgumentList A` staje się `run ["P", "A"] background: true`; blok skryptu (`Start-Job { … }`) nie ma tłumaczenia, zapisz sam program jako `run [...] background: true`. Program, który wymaga terminala (`vim`, `less`, `ssh`, `python`), jest `run`, który w sesji interaktywnej otrzymuje terminal użytkownika, a poza nią kończy się błędem `E_INTERACTIVE`; `terminal: true` i `answers:` uruchamiają go na przechwyconym terminalu. Klawisz `Ctrl-Z` sesji wstrzymuje w systemie Windows procesy programu tak, jak `SIGTSTP` w systemach Unix, a `fg` i `bg` sesji go kontynuują.
 
+## Zadania harmonogramu {#scheduled-tasks}
+
+Zadanie harmonogramu jest harmonogramem Nurt (polecenia `schedule`). `Start-ScheduledTask -TaskName N` staje się `schedule.run "N"`, `Unregister-ScheduledTask` staje się `schedule.remove`, `Disable-ScheduledTask` staje się `schedule.pause`, a `Enable-ScheduledTask` staje się `schedule.resume`; parametr `-TaskPath` jest pomijany, a nazwa zadania jest nazwą harmonogramu. `schtasks` jest tłumaczony tak samo: `/delete /tn N` to `schedule.remove "N"`, `/run /tn N` to `schedule.run "N"`, `/change /tn N /disable` i `/enable` to `schedule.pause` i `schedule.resume`, `/query [/tn N]` to `schedule.list`, a `/create /tn N /tr PROGRAM /sc daily|hourly|minute [/st HH:MM] [/mo N]` to `schedule.create "N" cron: … action: (run [PROGRAM])` (`every: Nm` dla `minute`). Program z `/tr` jest dzielony na białych znakach, a ścieżka systemu Windows jest zapisywana ze ukośnikami. `Register-ScheduledTask` przyjmuje akcję i wyzwalacz jako obiekty i nie ma tłumaczenia; należy napisać `schedule.create`. `Get-ScheduledTask` wypisuje zadania systemu przez `windows.cim`.
+
 ## Podwyższanie uprawnień {#elevation}
 
-`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie wchodzi w skład wydania 0.1.3, więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
+`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie jest zaimplementowana w tym wydaniu: kod zgłasza ten backend jako `not_installed` (tak jak `nurt service status`), więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
 
 ## Parametry wspólne {#common-parameters}
 
@@ -76,6 +86,43 @@ Poprawki tłumaczą pojedyncze cmdlety. Konstrukcje skryptu zapisuje się w Nurt
 | `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
 | `Push-Location D; …; Pop-Location`, `$env:CI = "1"` dla bloku | `with cwd: "D" env: {"CI": "1"} { … }` |
 | `Set-PSDebug -Trace 1` … `Set-PSDebug -Off` | `with trace: true { … }`; dla całego programu opcja `--trace` |
+
+## Zmienne i wyrażenia {#variables-and-expressions}
+
+`$name = value` staje się `let name = evaluate value`, a późniejsze `$name` staje się `@name`. Wyrażenie po prawej stronie jest tłumaczone według kolejności działań PowerShell, a nie kolejności zapisu: `$i = $i + 1` staje się `let i = evaluate @i + 1`, a `$x = 1 + 2 * 3` zachowuje iloczyn jako pierwszy.
+
+| PowerShell | Nurt |
+|---|---|
+| `+ - * /`, `%` | `+ - * /`, `mod(a, b)` |
+| `-eq -ne -lt -le -gt -ge`, `-and -or` | `== != < <= > >=`, `and or` |
+| `-band -bor -bxor -shl -shr` | `bit_and bit_or bit_xor shift_left shift_right` |
+| `-match 're'`, `-notmatch` | `~ /re/i`, `!~ /re/i` (PowerShell nie rozróżnia wielkości liter) |
+| `-contains`, `-in` | `in` (lista jest po prawej stronie) |
+| `"$dir/app"` | `"{@dir}/app"` |
+| `'{0}/{1}' -f $a, $b` | `"{@a}/{@b}"`; pozostałe miejsca zostają wywołaniem `format` |
+| `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
+| `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
+| `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
+| `.Substring(a, b)`, `.Replace(a, b)`, `.IndexOf(x)` | `substring(@s, a, b)`, `replace_text(@s, a, b)`, `index_of(@s, x)` |
+| `.StartsWith(x)`, `.EndsWith(x)`, `.Contains(x)` | `starts_with(@s, x)`, `ends_with(@s, x)`, `contains(@s, x)` |
+| `.PadLeft(w, c)`, `.PadRight(w, c)`, `.Split(c)`, `.ToString()` | `pad_left(@s, w, c)`, `pad_right(@s, w, c)`, `split(@s, c)`, `to_text(@s)` |
+| `[math]::Pow`, `Abs`, `Min`, `Max`, `Round` | `pow`, `abs`, `min`, `max`, `round` |
+| `[string]::Join(sep, list)`, `[regex]::Escape(x)` | `join(list, sep)`, `regex_escape(x)` |
+| `1..10` | `1..10` |
+
+`$env:X = 'v'` to `session env: {"X": "v"}`: sesja zachowuje zmienną, a każde późniejsze `run` sesji ją dostaje. `$env:X = $null` i `Remove-Item Env:X` dają `null` i usuwają zmienną. Trwałe zmienne konta lub maszyny (`setx`, `[Environment]::SetEnvironmentVariable`) nie są tłumaczone; w Windows zapisuje się je przez `write "registry:/HKCU/Environment/X"`.
+
+W wyrażeniu `$env:X` to `env("X")`, `$env:COMPUTERNAME` i `[Environment]::MachineName` to `hostname()`, `$PID` i `[Environment]::ProcessId` to `pid()`, a `[Environment]::GetEnvironmentVariable('X')` to `env("X")`. `$LASTEXITCODE` jest nazwą `exit_code`, którą czyta warunek.
+
+`$_` i zmienne innych zakresów nie są wartościami wyrażenia. `$x`, którego nie definiuje żadne wcześniejsze przypisanie, zachowuje swój błąd. Metoda lub typ bez funkcji (`[math]::Sqrt`, `.TrimStart()`) jest odrzucany z nazwą składowej.
+
+```nurt example
+let dir = "/home/user/app"
+let log = "{@dir}/build.log"
+let i = 0
+let i = @i + 1
+let words = evaluate split("a,b,c", ",")
+```
 
 ## Parametry skryptu {#script-parameters}
 
@@ -116,6 +163,18 @@ Natywne polecenia grupy administracyjnej zastępują moduły systemu. Pełna lis
 ## Co jest odrzucane {#what-is-rejected}
 
 `Invoke-Expression` jest odrzucane: Nurt nie ma `eval`. `Set-Location` i `Push-Location` są odrzucane z wyjaśnieniem parametru wywołania `base` i parametru `cwd` polecenia `run`. Cmdlety wyjścia, takie jak `Write-Output X`, stają się `evaluate "X"`, a `Get-Date` staje się `evaluate now()`.
+
+## Konfiguracja powłoki {#configuring-the-shell}
+
+Instrukcje profilu (`$PROFILE`), które konfigurują PowerShell, mają odpowiednie słowo powłoki `nurt`. W sesji albo w `init.nurt` są tłumaczone, gdy są zapisane w notacji PowerShell, a `source` pliku z rozszerzeniem `.ps1` tłumaczy profil instrukcja po instrukcji, zachowuje blok `function prompt { … }` w całości i podaje liczbę instrukcji, których nie udało się przetłumaczyć. Zob. [interactive-shell](interactive-shell.md).
+
+| PowerShell | Nurt |
+|---|---|
+| `Set-Alias ll Get-ChildItem`, `New-Alias -Name ll -Value Get-ChildItem`, `sal ll Get-ChildItem` | `alias ll = "Get-ChildItem"`; alias jest rozwijany w pierwszym słowie etapu, a wiersz jest następnie poprawiany jak każdy wiersz PowerShell |
+| `Set-PSReadLineOption -EditMode Vi`, `-EditMode Emacs`, `-EditMode Windows` | `edit_mode vi`, `edit_mode emacs`, `edit_mode emacs` |
+| `Set-PSReadLineKeyHandler -Key Ctrl+x -Function ClearScreen`, `-Chord UpArrow -Function PreviousHistory` | `bind "ctrl-x" clear-screen`, `bind "up" history-previous`; procedura z `-ScriptBlock` nie jest tłumaczona |
+| `function prompt { "PS $PWD> " }` | `prompt "PS {dir}> "`; `$PWD`, `$(Get-Location)`, `$env:USERNAME`, `$env:COMPUTERNAME` i `` `n `` są tłumaczone, znak zachęty uruchamiający inne polecenia nie jest |
+| `pwsh -Command "LINE"` | `nurt -c "LINE"`; wiersz jest tłumaczony jak każdy wiersz PowerShell |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

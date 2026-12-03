@@ -375,7 +375,7 @@ impl Lexer {
             self.push(Kind::Operator(two), space);
             return true;
         }
-        if matches!(c, '<' | '>' | '~' | '+' | '-' | '*' | '/' | '=') {
+        if matches!(c, '<' | '>' | '~' | '+' | '-' | '*' | '/' | '%' | '=') {
             self.pos += 1;
             self.push(Kind::Operator(c.to_string()), space);
             return true;

@@ -1,0 +1,15 @@
+{
+  "name": "install-model",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Model project of the benchmark: a dependency tree without native modules.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "express": "4.21.2",
+    "lodash": "4.17.21"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "terser": "5.51.4"
+  }
+}

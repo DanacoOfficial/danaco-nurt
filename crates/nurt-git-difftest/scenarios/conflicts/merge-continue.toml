@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "conflicts/merge-continue"
 description = "Continue the merge after resolving shared.txt: the merge commit takes MERGE_MSG and the state files go. COMMIT_EDITMSG is not compared: git writes its editor template there, git.merge leaves the file unchanged."
 corpus = "merge-in-progress"

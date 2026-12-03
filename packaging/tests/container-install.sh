@@ -59,6 +59,10 @@ pkg-config --exists nurt || {
     exit 1
 }
 test -f /usr/include/nurt.h
+grep -qx /usr/bin/nurt /etc/shells || {
+    echo "/usr/bin/nurt is not listed in /etc/shells" >&2
+    exit 1
+}
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

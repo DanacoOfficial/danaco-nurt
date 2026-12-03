@@ -42,13 +42,13 @@ use windows_sys::Win32::Foundation::{
     SetHandleInformation, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::System::Console::{
-    CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList, HPCON,
+    CTRL_BREAK_EVENT, CTRL_C_EVENT, GenerateConsoleCtrlEvent, GetConsoleProcessList, HPCON,
 };
 use windows_sys::Win32::System::IO::{
     CreateIoCompletionPort, GetQueuedCompletionStatus, OVERLAPPED,
 };
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
     JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_JOB_MEMORY,
     JOB_OBJECT_LIMIT_JOB_TIME, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     JOBOBJECT_ASSOCIATE_COMPLETION_PORT, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
@@ -62,11 +62,12 @@ use windows_sys::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, CREATE_NEW_PROCESS_GROUP,
     CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
     DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess,
-    GetProcessTimes, IDLE_PRIORITY_CLASS, INFINITE, InitializeProcThreadAttributeList,
-    NORMAL_PRIORITY_CLASS, OpenProcess, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-    PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_SYNCHRONIZE,
-    PROCESS_TERMINATE, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess,
+    GetProcessTimes, HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, INFINITE,
+    InitializeProcThreadAttributeList, NORMAL_PRIORITY_CLASS, OpenProcess,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_CREATION_FLAGS,
+    PROCESS_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
+    PROCESS_SUSPEND_RESUME, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, ResumeThread,
+    STARTF_USESTDHANDLES, STARTUPINFOEXW, SetPriorityClass, TerminateProcess,
     UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
@@ -74,7 +75,8 @@ use super::{
     Exit, Finished, Streams, ended_by_supervisor, io_error, process_denied, process_gone,
     process_replaced, same_start, spawn_error, unsupported_signal,
 };
-use crate::iface::{Priority, ResourceUsage, SpawnRequest, StdinSource, TerminalUse};
+use crate::iface::{IoPriority, Priority, ResourceUsage, SpawnRequest, StdinSource, TerminalUse};
+use crate::signals::{Delivery, SignalSpec};
 use crate::terminal::windows::{Console, PseudoConsole};
 use crate::terminal::{self, TerminalSize};
 
@@ -102,9 +104,13 @@ const ERROR_ACCESS_DENIED_CODE: i32 = 5;
 /// Initial capacity of the process list of a job; doubled while too small.
 const PROCESS_LIST_CAPACITY: usize = 64;
 /// Niceness from which [`Priority::Nice`] maps to the idle class.
-const IDLE_NICENESS: u8 = 15;
+const IDLE_NICENESS: i8 = 15;
 /// Niceness from which [`Priority::Nice`] maps to the below normal class.
-const BELOW_NORMAL_NICENESS: u8 = 1;
+const BELOW_NORMAL_NICENESS: i8 = 1;
+/// Niceness up to which [`Priority::Nice`] maps to the high class.
+const HIGH_NICENESS: i8 = -15;
+/// Niceness up to which [`Priority::Nice`] maps to the above normal class.
+const ABOVE_NORMAL_NICENESS: i8 = -1;
 
 /// Program in a job object.
 pub(crate) struct Tree {
@@ -297,6 +303,55 @@ impl Tree {
         }
     }
 
+    /// Sends the signal `spec` in the form Windows has for it: the console
+    /// events `CTRL_C_EVENT` and `CTRL_BREAK_EVENT` to the process group of the
+    /// main process, the end of the job, or the suspension or continuation of
+    /// every process of the job. The number 0 only checks that the tree runs.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED` for a signal without an equivalent and for a
+    /// console event when the tree has a console of its own, and with `E_IO`
+    /// when the system refuses the request.
+    pub(crate) fn send_spec(&self, spec: SignalSpec) -> Result<()> {
+        if spec.is_probe() {
+            return Ok(());
+        }
+        let delivery = spec.delivery().ok_or_else(|| spec.no_equivalent())?;
+        match delivery {
+            Delivery::Terminate => self.kill(),
+            Delivery::Suspend => self.suspend(),
+            Delivery::Resume => self.resume(),
+            Delivery::CtrlC | Delivery::CtrlBreak => {
+                if !self.shares_console() {
+                    return Err(Error::new(
+                        ErrorCode::Unsupported,
+                        format!(
+                            "the signal {} is a console event and the program has a console of its own",
+                            spec.name()
+                        ),
+                    )
+                    .with_fix("jobs |> stop"));
+                }
+                let event = if delivery == Delivery::CtrlC {
+                    CTRL_C_EVENT
+                } else {
+                    CTRL_BREAK_EVENT
+                };
+                // SAFETY: plain call; the group identifier is the identifier
+                // of the main process, created with `CREATE_NEW_PROCESS_GROUP`.
+                if unsafe { GenerateConsoleCtrlEvent(event, self.pid) } != 0 {
+                    Ok(())
+                } else {
+                    Err(io_error(
+                        "send the console event",
+                        &io::Error::last_os_error(),
+                    ))
+                }
+            }
+        }
+    }
+
     /// Ends every process of the job.
     ///
     /// The tree records that the supervisor ended it only when the main
@@ -344,6 +399,32 @@ impl Tree {
             // SAFETY: `NtResumeProcess` receives an open handle with
             // `PROCESS_SUSPEND_RESUME` access.
             with_process(&self.job, pid, |handle| unsafe { NtResumeProcess(handle) })?;
+        }
+        Ok(())
+    }
+
+    /// Changes the priority class of every process of the job; `Priority`
+    /// maps to the nearest class. The input and output priority has no
+    /// equivalent of a process on Windows.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_OS_ONLY` for an input and output priority and with `E_IO`
+    /// when the system refuses the class.
+    pub(crate) fn set_priority(
+        &self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        if io_priority.is_some() {
+            return Err(io_priority_unavailable());
+        }
+        let Some(priority) = priority else {
+            return Ok(());
+        };
+        let class = priority_class(priority);
+        for pid in self.process_ids()? {
+            set_class_in_job(&self.job, pid, class)?;
         }
         Ok(())
     }
@@ -830,6 +911,10 @@ fn create_job(request: &SpawnRequest) -> io::Result<OwnedHandle> {
         let units = cpu.as_nanos() / u128::from(TIME_UNIT_NANOS);
         info.BasicLimitInformation.PerJobUserTimeLimit = i64::try_from(units).unwrap_or(i64::MAX);
     }
+    if let Some(count) = request.limits.rlimits.max_processes {
+        info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+        info.BasicLimitInformation.ActiveProcessLimit = u32::try_from(count).unwrap_or(u32::MAX);
+    }
     new_job(&info)
 }
 
@@ -1146,13 +1231,59 @@ fn create_on_console(
     }
 }
 
-fn priority_class(priority: Priority) -> PROCESS_CREATION_FLAGS {
+/// Error of an input and output priority, which Windows does not have for a
+/// process.
+pub(crate) fn io_priority_unavailable() -> Error {
+    Error::new(
+        ErrorCode::OsOnly,
+        "the input and output priority is available on Linux only",
+    )
+    .with_problem(
+        "Windows lowers the input and output priority together with the priority class idle",
+    )
+}
+
+/// Sets the priority class of process `pid` when it belongs to `job`.
+fn set_class_in_job(job: &OwnedHandle, pid: u32, class: PROCESS_CREATION_FLAGS) -> Result<()> {
+    // SAFETY: plain call; a null result is checked below.
+    let handle = unsafe {
+        OpenProcess(
+            PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        )
+    };
+    if handle.is_null() {
+        // The process ended after the listing.
+        return Ok(());
+    }
+    // SAFETY: `OpenProcess` returned an open handle owned by the caller.
+    let process = unsafe { OwnedHandle::from_raw_handle(handle) };
+    let mut member = 0;
+    // SAFETY: both handles are open and `member` is writable.
+    if unsafe { IsProcessInJob(raw(&process), raw(job), &raw mut member) } == 0 || member == 0 {
+        return Ok(());
+    }
+    // SAFETY: the handle is open with `PROCESS_SET_INFORMATION` access.
+    if unsafe { SetPriorityClass(raw(&process), class) } == 0 {
+        return Err(io_error(
+            "change the priority class",
+            &io::Error::last_os_error(),
+        ));
+    }
+    Ok(())
+}
+
+/// Priority class of `priority`.
+pub(crate) fn priority_class(priority: Priority) -> PROCESS_CREATION_FLAGS {
     match priority {
         Priority::Low => BELOW_NORMAL_PRIORITY_CLASS,
         Priority::Normal => NORMAL_PRIORITY_CLASS,
         Priority::High => ABOVE_NORMAL_PRIORITY_CLASS,
         Priority::Nice(value) if value >= IDLE_NICENESS => IDLE_PRIORITY_CLASS,
         Priority::Nice(value) if value >= BELOW_NORMAL_NICENESS => BELOW_NORMAL_PRIORITY_CLASS,
+        Priority::Nice(value) if value <= HIGH_NICENESS => HIGH_PRIORITY_CLASS,
+        Priority::Nice(value) if value <= ABOVE_NORMAL_NICENESS => ABOVE_NORMAL_PRIORITY_CLASS,
         Priority::Nice(_) => NORMAL_PRIORITY_CLASS,
     }
 }
