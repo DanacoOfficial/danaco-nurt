@@ -407,6 +407,7 @@ cover only what Git does not define.
 | `log.level` | `error`, `warn`, `info`, `debug`, `trace` | `warn` | level of diagnostic logs |
 | `session.id` | text | none | session identifier recorded in the journal |
 | `session.ttl` | duration | `24h` | time without calls after which session settings (for example limits set by `journal.limits` for a session) expire |
+| `session.prompt` | text | none: the prompt of the product with the base directory | format of the left prompt of the interactive session; placeholders in braces: `{dir}`, `{dirname}`, `{git}`, `{code}`, `{time}`, `{user}`, `{host}`, `{jobs}`, `{sigil}`, `{shell}`, `{nl}` and colours; `prompt "<format>"` in the session or in `init.nurt` overrides it |
 
 ### 7.15 `[privilege]`
 
