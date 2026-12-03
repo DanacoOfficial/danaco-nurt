@@ -26,7 +26,7 @@ use crate::tables::Tables;
 
 /// Functions of the expression language, used when the caller has no other
 /// list.
-pub const FUNCTIONS: [&str; 62] = [
+pub const FUNCTIONS: [&str; 69] = [
     "lower",
     "upper",
     "trim",
@@ -89,6 +89,13 @@ pub const FUNCTIONS: [&str; 62] = [
     "hostname",
     "elapsed",
     "env",
+    "sum",
+    "sort",
+    "reverse",
+    "at",
+    "format_time",
+    "time_parts",
+    "url_encode",
 ];
 
 /// A name correction found by [`resolve`].
