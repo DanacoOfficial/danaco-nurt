@@ -225,6 +225,30 @@ class RenderTreeTest(unittest.TestCase):
         self.assertEqual(code, 0, errors)
         self.assertEqual(listing.split(), ["2.0.0/file.txt"])
 
+    def test_templates_of_a_build_are_not_rendered(self):
+        templates = self.root / "templates"
+        (templates / "windows-installer").mkdir(parents=True)
+        (templates / "windows-installer" / "setup.rc.in").write_text("FILEVERSION @VERSION_COMMA@\n", encoding="utf-8")
+        (templates / "scoop").mkdir()
+        (templates / "scoop" / "nurt.json.in").write_text("@VERSION@\n", encoding="utf-8")
+        checksums = self.write_checksums("2.0.0")
+        code, listing, errors = self.run_main(
+            "--checksums", str(checksums), "--output", str(self.root / "out"), "--source", str(templates)
+        )
+        self.assertEqual(code, 0, errors)
+        self.assertEqual(listing.split(), ["scoop/nurt.json"])
+        self.assertFalse((self.root / "out" / "windows-installer").exists())
+
+    def test_every_template_of_the_packaging_tree_is_rendered_or_a_build_template(self):
+        for template in support.PACKAGING.rglob("*.in"):
+            relative = template.relative_to(support.PACKAGING)
+            if relative.parts[0] in render.BUILD_TEMPLATE_DIRECTORIES:
+                continue
+            text = template.read_text(encoding="utf-8")
+            for name in set(re.findall(r"@([A-Z][A-Z0-9_]*)(?::[A-Za-z0-9_.-]+)?@", text)):
+                with self.subTest(template=str(relative), placeholder=name):
+                    self.assertIn(name, {"VERSION", "DEB_VERSION", "RPM_VERSION", "RPM_RELEASE", "CHOCO_VERSION", "DATE", "RPM_DATE", "DESCRIPTION", "SHA256"})
+
 
 if __name__ == "__main__":
     unittest.main()

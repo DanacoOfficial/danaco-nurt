@@ -26,7 +26,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "schedule.create \"reports\" cron: \"0 6 * * 1\" action: (run [\"/opt/reports/bin/generate\", \"--weekly\"])",
+  "oracle_program": "write \"etc/cron.d/reports\" \"SHELL=/bin/sh\\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\\n0 6 * * 1 orders /opt/reports/bin/generate --weekly\\n\"",
   "reference_bash": "mkdir -p 'etc/cron.d'\nprintf '%s' 'SHELL=/bin/sh\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\n0 6 * * 1 orders /opt/reports/bin/generate --weekly\n' > 'etc/cron.d/reports'\n",
   "tags": [
     "cron",

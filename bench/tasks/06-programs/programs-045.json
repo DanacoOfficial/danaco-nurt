@@ -50,7 +50,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/lint.py\", \"src\"] |> select stderr |> write \"lint-5.log\"",
+  "oracle_program": "run [\"python\", \"tools/lint.py\", \"src\"] |> select stderr |> write \"lint-5.log\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n& $py tools/lint.py src 2> lint-5.log | Out-Null\n",
   "tags": [
     "redirect",
