@@ -64,9 +64,26 @@ fn single_characters_are_replaced_one_pair_at_a_time() {
 }
 
 #[test]
+fn a_change_of_case_is_a_select_with_a_function() {
+    assert_eq!(stages_of("a-z A-Z"), "select text: upper(text)");
+    assert_eq!(stages_of("A-Z a-z"), "select text: lower(text)");
+    assert_eq!(
+        stages_of("'[:lower:]' '[:upper:]'"),
+        "select text: upper(text)"
+    );
+    assert_eq!(
+        stages_of("'[:upper:]' '[:lower:]'"),
+        "select text: lower(text)"
+    );
+}
+
+#[test]
 fn forms_without_a_translation_are_uncorrectable() {
     for input in [
-        "cat /srv/app/a.txt | tr a-z A-Z",
+        "cat /srv/app/a.txt | tr a-z B-Z",
+        "cat /srv/app/a.txt | tr '[:alpha:]' '[:upper:]'",
+        "cat /srv/app/a.txt | tr -d a-z A-Z",
+        "tr a-z A-Z",
         "cat /srv/app/a.txt | tr ab ba",
         "cat /srv/app/a.txt | tr -c a-z ' '",
         "cat /srv/app/a.txt | tr -d '\\n'",
