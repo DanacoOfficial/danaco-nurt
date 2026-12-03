@@ -605,6 +605,24 @@ their own version numbers, described in the specification.
   the password come from the parameters or from `NURT_DIRECTORY_SERVER`,
   `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. The catalog has 206
   commands in 15 optional groups.
+- The group `hyperv` with six commands for Hyper-V on Windows (decision D4 of
+  the release 0.1.6): `vm.list` (machines, switches, checkpoints, memory,
+  processors, disks and network adapters), `vm.power` (start, stop, save,
+  pause, resume, reset, with the wait for the new state), `vm.checkpoint`
+  (create, apply, remove), `vm.create` (a machine or a virtual hard disk),
+  `vm.modify` (name, memory, processors) and `vm.remove`. They replace the
+  `Get-VM`, `Start-VM`, `Stop-VM`, `Save-VM`, `Suspend-VM`, `Resume-VM`,
+  `Checkpoint-VM`, `Restore-VMSnapshot`, `Remove-VMSnapshot`, `New-VM`,
+  `New-VHD`, `Set-VMMemory`, `Set-VMProcessor`, `Rename-VM` and `Remove-VM`
+  cmdlets of PowerShell and work through the CIM provider
+  `root\virtualization\v2`, so that the Hyper-V module is not needed. The
+  layer of `windows.cim` waits for the jobs that a method starts and passes
+  arrays of texts. Power changes, a checkpoint that was taken, a machine or a
+  disk that was created and a change of name, memory or processors are undone
+  by `undo`; a reset, the application and the removal of a checkpoint and the
+  removal of a machine are named irreversible in the preview. The commands end
+  with `E_OS_ONLY` on other systems. The catalog has 212 commands in 16
+  optional groups.
 - The executable `nurt` is the host of the compatibility interpreters `sh`,
   `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. It selects the interpreter by
   the file name of argv[0] (stem without the extension, lower case; `sh`, `dash`
