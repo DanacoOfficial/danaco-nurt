@@ -27,7 +27,16 @@ use nurt_core::config::{ConfigSources, toml_table};
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
+/// The engine over `dir`, which is declared as the project, so that a write there
+/// is not a write in the home directory outside the project, wherever the
+/// temporary directory of the host is.
 fn engine(dir: &Path, overrides: &str) -> Engine {
+    let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    let overrides = format!(
+        "{overrides}\n[scope]\nproject_roots = [{:?}]\n",
+        root.to_string_lossy()
+    );
+    let overrides = overrides.as_str();
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
         .with_fs(nurt_fs::system_fs())
         .with_sources(
