@@ -27,6 +27,16 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 `let name = pipeline` stores the result under a name and `@name` uses it. There are no variables in text and no substitution of `$` in values.
 
+A `let` that holds one record with one value (`let i = evaluate 0`) is that value inside an expression: `@i + 1`, `(@i) < 3`, `@i == 0` and `-@i` use the number, while `@i |> …`, `each @i as r` and `@i.0.value` use the records. A `let` that holds several records is a list and is not a number: `@files < 3` is `E_TYPE`. A name defined by `let` inside a block is gone after the block, except a name that was already defined outside it: that `let` replaces the outer name, so a counter works in a loop.
+
+```nurt example
+let i = evaluate 0
+while @i < 3 {
+    let i = evaluate @i + 1
+}
+@i
+```
+
 ## Values
 
 | Kind | Written as | Example |

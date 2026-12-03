@@ -561,7 +561,7 @@ impl<'e> Execution<'e> {
             self.enter_path(format!("each.iteration[{count}]"));
             let control = self.iteration(atomic, count, body);
             self.leave_path();
-            self.binding.restore_names(outer);
+            self.binding.restore_scope(outer, Some(name));
             if control? == Control::Break {
                 break;
             }
@@ -859,7 +859,7 @@ impl<'e> Execution<'e> {
     pub(super) fn run_block(&self, body: &'e [PlanStatement]) -> Result<Control> {
         let outer = self.binding.names();
         let control = self.run_statements(body);
-        self.binding.restore_names(outer);
+        self.binding.restore_scope(outer, None);
         control
     }
 
@@ -1272,6 +1272,11 @@ fn scalar_of(data: &ResultData) -> Value {
 }
 
 fn single_field(record: &Record) -> Value {
+    if record.kind == RecordKind::Value
+        && let Some(value) = record.get("value")
+    {
+        return value.clone();
+    }
     let mut fields = record
         .fields
         .iter()
