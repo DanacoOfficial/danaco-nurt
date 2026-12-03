@@ -46,6 +46,8 @@ A function defined in the startup file, or typed in the session, is available in
 | `edit_mode emacs`, `edit_mode vi` | Choose the edit mode; without an argument it writes the mode. |
 | `bind "key" action`, `bind normal "key" action` | Bind a key; `normal` is the normal state of the vi mode; `bind` lists the bindings and the actions. |
 | `source "file"` | Run the statements of a file; a file that is not `.nurt` is translated. |
+| `export NAME=value ...`, `export`, `unset NAME ...` | Set, list and remove the variables that the programs started by the shell without the engine receive. In a call of `nurt -c` with a session name they are kept for the next call. |
+| `cd [directory]` | Make a directory the base directory of the session; without a directory, write it. A call of `nurt -c` with a session name keeps it for the next call. |
 | `shell_history [count]` | List the lines of the session with their numbers. |
 | `fc [-e editor] [-lnr] [first [last]]`, `fc -s [old=new] [line]` | List lines, edit them in an editor and run the result, or run a line again. |
 | `complete ...` | Declare, import, list or remove the completion of the arguments of other programs. |

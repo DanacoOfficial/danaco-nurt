@@ -54,6 +54,11 @@ their own version numbers, described in the specification.
   `New-Alias`, `Set-PSReadLineOption`, `Set-PSReadLineKeyHandler` and
   `function prompt` into the words of the shell of `nurt`, and translates whole
   `.bashrc` and PowerShell profile files.
+- The session state that outlives a call: with `session.id` (`NURT_SESSION`),
+  `nurt -c` keeps `cd`, `export`, `unset`, `alias` and the functions between
+  calls in `shell-sessions/<name>.json` of the state directory until
+  `session.ttl` passes without a call, so an agent that calls the shell once
+  per command sees the directory and the variables of the earlier calls.
 - The guides `login-shell` and `interactive-shell`, and the sections
   "Configuring the shell" of the guides `bash-migration` and
   `powershell-migration`.

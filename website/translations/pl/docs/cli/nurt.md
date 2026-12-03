@@ -77,6 +77,8 @@ Opcje można grupować (`-lc`). Nazwa, pod którą uruchomiono plik wykonywalny,
 
 Kod wyjścia: kod programu, który się wykonał; dla programu języka zob. `exit-codes.md`.
 
+`cd`, `export`, `unset`, `alias`, `unalias` i `source` zmieniają stan sesji. Z nazwą sesji (`session.id`, zmienna `NURT_SESSION`) zmiany są zachowywane między wywołaniami `-c`: katalog bazowy, zmienne, aliasy i funkcje są zapisywane w pliku konta w katalogu stanu (`shell-sessions/<nazwa>.json`, odczyt tylko dla konta) i wczytywane przez następne wywołanie, które rozwiązuje ścieżki względne względem katalogu ustawionego przez `cd` oraz uruchamia programy startowane bez silnika w tym katalogu i z tymi zmiennymi. Sesja nieużywana przez `session.ttl` (24 godziny) jest zapominana. Bez nazwy sesji wywołanie kończy się uwagą `the change lasts only for this call`.
+
 Przykład:
 
 ```
