@@ -27,6 +27,7 @@
 //! | [`manifest`] | manifest `nurt-ext.toml`, API version `nurt:ext@MAJOR.MINOR` |
 //! | [`locations`] | extension directory from `ext.dir` |
 //! | [`store`] | installation, removal and listing of extensions |
+//! | [`package`] | packages: sources, registry index, digests, signatures, archives, lock file |
 //! | [`policy`] | paths granted to an extension for one execution |
 //! | [`wire`] | JSON form of records and arguments |
 //! | [`stage`] | commands of extensions as stage implementations |
@@ -62,6 +63,7 @@ pub mod locations;
 pub mod manifest;
 #[cfg(feature = "native")]
 pub mod native;
+pub mod package;
 pub mod policy;
 pub mod register;
 pub mod stage;

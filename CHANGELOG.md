@@ -118,6 +118,24 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- `nurt ext` is a package manager for extensions, at the level of `npm
+  install`. `ext install SOURCE` takes a directory, an archive (`.tar.gz`,
+  `.tgz`, `.tar`), an `https` address with `--sha256`, a Git repository
+  (`git+https://host/repo.git#REV`) or a registry entry (`NAME`,
+  `NAME@REQUIREMENT`, with `--registry URL` or `NURT_EXT_REGISTRY`). The
+  digest of every package is checked; the SSH signature (namespace
+  `nurt-ext`) of an archive is checked against the keys of the file
+  `trusted-keys` of the extension directory, which `ext trust KEY` extends
+  and `ext trust --list` shows. The installed package is recorded in the lock
+  file `.nurt.ext.lock` (`format = "nurt-ext-lock/1"`), `ext install` without
+  a source installs the packages of the lock file exactly, `ext update [NAME]`
+  installs the newer versions that the requirements allow, and `ext remove`
+  deletes the entry. An archive is unpacked as regular files and directories
+  only, within limits of size and number of entries. The registry is a
+  directory of static files `NAME/index.toml` (`format =
+  "nurt-ext-index/1"`). The specification is in
+  `docs/reference/extensions.md`; the package logic is in the module
+  `nurt_ext::package`.
 
 ### Changed
 

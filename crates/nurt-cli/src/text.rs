@@ -199,7 +199,11 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
         &["install | uninstall | start | stop | status | run"],
     ),
     ("journal", "Maintain the journal.", &["salvage <volume>"]),
-    ("ext", "Manage extensions.", &["install | remove | list"]),
+    (
+        "ext",
+        "Manage extensions.",
+        &["install | update | remove | list | trust"],
+    ),
     ("doctor", "Check the installation.", &[]),
     (
         "version",

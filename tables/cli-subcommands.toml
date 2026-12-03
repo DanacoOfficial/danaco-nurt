@@ -124,7 +124,7 @@ arguments = ["salvage <volume>"]
 [[subcommand]]
 name = "ext"
 description = "Manage extensions."
-arguments = ["install | remove | list"]
+arguments = ["install | update | remove | list | trust"]
 
 [[subcommand]]
 name = "doctor"
