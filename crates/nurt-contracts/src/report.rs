@@ -624,6 +624,11 @@ pub enum Notable {
     /// `space.warn_below` after the write; `path` names the first target on
     /// the volume and `detail` the numbers.
     LowSpace,
+    /// An administration command ran the program of the system because the
+    /// native interface (system call, netlink or D-Bus) is not available on
+    /// this system; `path` names the target and `detail` is
+    /// `fallback: program` with the reason.
+    NativeFallback,
 }
 
 impl Notable {
@@ -728,6 +733,7 @@ impl Notable {
         Self::InteractiveProgram,
         Self::OpaqueScript,
         Self::LowSpace,
+        Self::NativeFallback,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -833,6 +839,7 @@ impl Notable {
             Self::InteractiveProgram => "interactive_program",
             Self::OpaqueScript => "opaque_script",
             Self::LowSpace => "low_space",
+            Self::NativeFallback => "native_fallback",
         }
     }
 
@@ -919,6 +926,7 @@ impl Notable {
             | Self::MatchExecIgnored
             | Self::SigningProgramIgnored
             | Self::InteractiveProgram
+            | Self::NativeFallback
             | Self::OpaqueScript => Severity::Notice,
             Self::Unchanged
             | Self::HardlinkSetPreserved

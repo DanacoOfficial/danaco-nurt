@@ -18,7 +18,7 @@ clock.timezone_set <zone>
 
 ## Opis {#description}
 
-`clock.timezone_set` ustawia strefę czasową systemu: `timedatectl set-timezone` w systemie Linux, `systemsetup -settimezone` w systemie macOS i `tzutil /s` w systemie Windows, gdzie `zone` jest identyfikatorem systemu Windows, takim jak `W. Europe Standard Time`. Strefa, którą system już ma, niczego nie zmienia. `undo` ustawia poprzednią strefę.
+`clock.timezone_set` ustawia strefę czasową systemu: `SetTimezone` usługi `org.freedesktop.timedate1` w systemie Linux (`timedatectl set-timezone`, gdy magistrala nie odpowiada, z notą `native_fallback`), `systemsetup -settimezone` w systemie macOS i `tzutil /s` w systemie Windows, gdzie `zone` jest identyfikatorem systemu Windows, takim jak `W. Europe Standard Time`. Strefa, którą system już ma, niczego nie zmienia. `undo` ustawia poprzednią strefę.
 
 Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock:timezone`.
 
@@ -43,7 +43,7 @@ Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` ustawia poprzednią strefę czasową. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; Zegar jest odczytywany i ustawiany za pomocą timedatectl, systemsetup, tzutil, date oraz, w systemie Windows, PowerShell dla usługi czasu. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; W systemie Linux strefę czasową i czas sieciowy obsługuje usługa systemd-timedated na magistrali systemowej, a zegar wywołanie clock_settime(2), z programami timedatectl i date jako ścieżką zapasową; w pozostałych systemach zegar jest odczytywany i ustawiany za pomocą systemsetup, tzutil oraz, w systemie Windows, PowerShell dla usługi czasu. |
 
 ## Przykłady {#examples}
 
