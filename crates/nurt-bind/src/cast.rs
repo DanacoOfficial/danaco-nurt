@@ -519,7 +519,7 @@ impl Binder<'_> {
                 function,
                 args,
                 span,
-            } if self.allow_sub && self.functions.iter().any(|known| &known.name == function) => {
+            } if self.functions.iter().any(|known| &known.name == function) => {
                 self.function_call(function, args, *span)
             }
             Expr::Call {

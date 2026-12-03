@@ -36,8 +36,8 @@ use nurt_contracts::ast::{
     Arg, AstDocument, Expr, Head, KeySeg, Meta, Param, Pipeline, Ref, Span, Stage, Statement,
 };
 use nurt_contracts::bound::{
-    BoundArg, BoundDocument, BoundExpr, BoundHead, BoundParam, BoundPipeline, BoundRef, BoundStage,
-    BoundStatement, Phase,
+    BoundArg, BoundDocument, BoundEach, BoundExpr, BoundHead, BoundParam, BoundPipeline, BoundRef,
+    BoundStage, BoundStatement, Phase,
 };
 use nurt_contracts::kinds::EffectKind;
 use serde_json::Value;
@@ -617,6 +617,24 @@ fn bound_statement(place: &Place, statement: &BoundStatement) -> Checked {
     bound_statement_in(place, statement, false)
 }
 
+/// Checks an `each` construct.
+fn bound_each(place: &Place, construct: &BoundEach) -> Checked {
+    place.object(construct.span.as_ref())?;
+    name(&place.member("name"), &construct.name)?;
+    bound_expr(&place.member("source"), &construct.source, false)?;
+    if let Some(parallel) = construct.parallel {
+        place
+            .member("parallel")
+            .ensure(parallel >= 1, "`parallel` is at least 1")?;
+    }
+    if let Some(step) = construct.step {
+        place
+            .member("step")
+            .ensure(step >= 1, "`step` is at least 1")?;
+    }
+    bound_block(&place.member("body"), &construct.body)
+}
+
 /// Checks a statement; `nested` is set inside the block of a construct, where
 /// a `let` may hold a change.
 fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -> Checked {
@@ -650,22 +668,7 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
                 None => Ok(()),
             }
         }
-        BoundStatement::Each(construct) => {
-            place.object(construct.span.as_ref())?;
-            name(&place.member("name"), &construct.name)?;
-            bound_expr(&place.member("source"), &construct.source, false)?;
-            if let Some(parallel) = construct.parallel {
-                place
-                    .member("parallel")
-                    .ensure(parallel >= 1, "`parallel` is at least 1")?;
-            }
-            if let Some(step) = construct.step {
-                place
-                    .member("step")
-                    .ensure(step >= 1, "`step` is at least 1")?;
-            }
-            bound_block(&place.member("body"), &construct.body)
-        }
+        BoundStatement::Each(construct) => bound_each(place, construct),
         BoundStatement::Repeat(construct) => {
             place.object(construct.span.as_ref())?;
             bound_expr(&place.member("until"), &construct.until, false)?;
