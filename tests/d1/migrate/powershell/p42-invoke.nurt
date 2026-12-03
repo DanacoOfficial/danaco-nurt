@@ -1,7 +1,7 @@
 # Source: p42-invoke.ps1 (powershell)
 # Statements run in order; the first error stops the script.
 # Statements: 4; translated: 0; with assumptions: 0; impossible: 4; errors: 0.
-# Untranslated statements run unchanged with: run ["pwsh", "p42-invoke.ps1"]
+# Untranslated statements: lines 2, 3, 4, 5; each is described below with its problem.
 
 # P42: call operator, Invoke-Expression and Invoke-Command.
 # untranslated: E_UNCORRECTABLE: & git status
