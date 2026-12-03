@@ -31,6 +31,20 @@ their own version numbers, described in the specification.
   the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
   the execution, the version, the exit codes and the loop.
 
+- Node.js programs: the bootstrap bindings of `nurt-node-bindings` that the
+  vendored `lib/` of Node reads and no other binding owns: `async_context_frame`,
+  `async_wrap`, `blob`, `config`, `constants`, `contextify`, `credentials`,
+  `diagnostics_channel`, `errors`, `icu` (a subset: string width, transcoding and
+  the converters of `TextDecoder` for UTF-8, UTF-16LE and Latin-1),
+  `inspector` (as in Node built without the inspector), `messaging`
+  (`structuredClone` and `DOMException`, no message ports), `mksnapshot`,
+  `module_wrap` (constants and loader callbacks), `modules` (the reader of
+  `package.json`), `options` (the table of command line options), `performance`,
+  `permission`, `profiler`, `sea`, `signal_wrap`, `symbols`, `task_queue`,
+  `trace_events`, `types`, `util`, `wasm_web_api` and `worker`. `vm` contexts,
+  `worker_threads`, message ports and histograms report
+  `ERR_METHOD_NOT_IMPLEMENTED`.
+
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
