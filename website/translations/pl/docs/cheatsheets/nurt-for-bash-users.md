@@ -89,6 +89,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | poprawiane automatycznie: program systemu nie wymaga ani run, ani listy; słowa zachowują cytowanie powłoki |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | poprawiane automatycznie: program systemu jest uruchamiany tak, jak zapisano, w tym samym wywołaniu; przedrostek ^ uruchamia program, chociaż Nurt ma polecenie o tej nazwie |
+| B61 | `grep --null-data error /home/user/app/a.log` | `run ["grep", "--null-data", "error", "/home/user/app/a.log"]` | poprawiane automatycznie: flaga bez odpowiednika w Nurt nie przerywa wywołania: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport podaje fallback: run |
 
 ## Sieć {#network}
 
@@ -121,6 +122,21 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | poprawiane automatycznie: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` i w skrypcie `$#` to `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` i `len(@args)` |
 | B31 | `export CI=1` | `session env: {"CI": "1"}` | poprawiane automatycznie: bez programu po sobie `export` ustawia zmienną dla późniejszych uruchomień sesji; `unset NAME` daje `null`; przed programem zmienna zostaje w uruchomieniu (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
+
+## Programy systemu {#programs-of-the-system}
+
+| Reguła | Bash | Nurt | Wynik |
+|---|---|---|---|
+| B62 | `jq -r .name /home/user/app/a.json` | `run ["jq", "-r", ".name", "/home/user/app/a.json"]` | poprawiane automatycznie: program, dla którego Nurt nie ma polecenia, jest uruchamiany tak, jak zapisano, bez powłoki; każda flaga jest przekazywana programowi |
+| B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | poprawiane automatycznie |
+| B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | poprawiane automatycznie: head, tail i grep po programie to parametry head, tail i filter polecenia run |
+| B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | poprawiane automatycznie: sed po poleceniu, które daje wiersze, jest etapem; s/a/b/g to replace, a d i p z adresami to filtry |
+| B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | poprawiane automatycznie: -empty jest tłumaczone tylko dla plików |
+| B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | poprawiane automatycznie: tr po poleceniu, które daje wiersze, jest etapem: -d, -s i pojedyncze znaki to replace |
+| B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | poprawiane automatycznie: program, który ma polecenie Nurt, jest przez nie zastępowany |
+| B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | poprawiane automatycznie |
+| B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | poprawiane automatycznie: xz usuwa plik źródłowy, jeśli nie podano -k |
+| B63d | `cut -d, -f1,3 /home/user/app/a.csv` | `lines "/home/user/app/a.csv" \|> split "," names: ["f1", "f2", "f3"] \|> select cells.f1 cells.f3` | poprawiane automatycznie: cut z ogranicznikiem jednego znaku i listą kolumn to split i select; znaki, bajty i zakresy otwarte są uruchamiane jako program |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

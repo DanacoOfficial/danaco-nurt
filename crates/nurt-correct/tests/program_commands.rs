@@ -86,7 +86,16 @@ fn program_of_the_search_path_runs_as_a_list_of_arguments() {
         corrected("make test -j4").unwrap(),
         "run [\"make\", \"test\", \"-j4\"]"
     );
-    assert_eq!(rules("make test -j4"), ["B60"]);
+    assert_eq!(rules("make test -j4"), ["B62"]);
+}
+
+#[test]
+fn a_program_that_the_table_does_not_know_is_a_program_line() {
+    assert_eq!(
+        corrected("tool test -j4").unwrap(),
+        "run [\"tool\", \"test\", \"-j4\"]"
+    );
+    assert_eq!(rules("tool test -j4"), ["B60"]);
 }
 
 #[test]

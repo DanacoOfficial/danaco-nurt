@@ -27,8 +27,10 @@ run <command> [name: value]...
 
 `run` starts a program with the arguments of `command` as a list. No shell
 takes part: the arguments reach the program exactly as written, and shell
-syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
-a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+syntax such as `|`, `>`, `*` or `$NAME` has no meaning. What a shell line does
+has a form in Nurt: a pipe is `|>`, `2>&1` is `merge_stderr: true`, `tail -20`
+is `tail: 20`, a list joined with `&&` is `steps`, and a program of the system
+is the line `make test -j4`.
 
 Program line. The words of `command` can be written as the words of a shell
 line, without `run` and without the list: a line that starts with the name of
@@ -252,9 +254,16 @@ take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
 
-`run` starts the program without a shell, so a line with pipes, redirections
-or `&&` needs the parameter `shell` (`sh`, `bash`, `powershell` or `cmd`;
-default `none`). With a shell, `command` is one text, the line of the shell,
+The parameter `shell` (`sh`, `bash`, `powershell` or `cmd`; default `none`) is a
+mode of compatibility that remains for a line of a shell that has no form in
+Nurt; no translation, error or report proposes it. It is deprecated, as are the
+calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command",
+…]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
+the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
+shell; use: <program>` with the program of Nurt that the correction gives for
+the line, or `deprecated: shell` alone when the line has no translation. A pipe
+is `|>`, `2>&1` is `merge_stderr: true`, a list joined with `&&` is `steps`.
+With a shell, `command` is one text, the line of the shell,
 and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
 -NonInteractive -Command` or `powershell` where `pwsh` is not installed,
 `cmd /C`). The run has the jobs, the verdict, the limits, `cwd`, `env` and the
@@ -628,10 +637,11 @@ resource:
 run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
 ```
 
-Run a pipeline of the shell:
+Merge standard error into standard output and keep the last 20 lines, as the
+shell line `cargo test 2>&1 | tail -20` does:
 
 ```nurt example
-run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
 ```
 
 Count the files of an archive without a file between the programs; the result

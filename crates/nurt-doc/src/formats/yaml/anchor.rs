@@ -92,8 +92,9 @@ impl Anchors {
         self.targets.get(&alias).copied()
     }
 
-    /// The node itself, or the node an alias refers to; `None` for an alias
-    /// without an anchor.
+    /// The node an alias refers to, or the node itself when it is not an
+    /// alias or when its alias has no preceding anchor; the result is always
+    /// `Some`.
     pub fn resolve(&self, node: NodeId) -> Option<NodeId> {
         match self.targets.get(&node) {
             Some(target) => Some(*target),
@@ -299,7 +300,8 @@ fn segment_in(
 /// An alias used as the value of a merge key `<<` makes the change visible
 /// as a key of the merging mapping, unless that mapping writes the key
 /// itself. Aliases inside aliased nodes are followed; no more than
-/// [`MAX_SHARED_PATHS`] paths are returned, in source order of the aliases.
+/// [`MAX_SHARED_PATHS`] paths are returned, without repetitions and sorted by
+/// their text.
 pub fn shared_by(model: &YamlModel, node: NodeId) -> Vec<KeyPath> {
     let anchors = model.anchors();
     if anchors.is_empty() {
