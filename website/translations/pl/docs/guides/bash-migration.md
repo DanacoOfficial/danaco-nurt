@@ -272,6 +272,38 @@ params {
 remove @dir
 ```
 
+## Serwer HTTP i WebSocket {#http-server-and-websocket}
+
+| Bash | Nurt |
+|---|---|
+| `python3 -m http.server 8080` | `http.serve 8080 root: "/home/user/www"` |
+| `python3 -m http.server 8080 --bind 0.0.0.0` | `http.serve 8080 host: "0.0.0.0" root: "/home/user/www"` |
+| serwer odpowiadający `ok` na `/health` | `http.serve 8080 handler: (filter path == "/health" \|> select status: 200 body: "ok")` |
+| `websocat ws://localhost:8080/ws` z jedną wiadomością | `ws.connect "ws://localhost:8080/ws" send: "hello"` |
+| `websocat -n1 wss://host/ws` | `ws.connect "wss://host/ws" receive: 1` |
+
+Serwer zatrzymuje się po anulowaniu, po `duration` albo po `max_requests`
+odpowiedziach i zwraca rekord ze swoimi licznikami.
+
+## Zdarzenia plików {#file-events}
+
+| Bash | Nurt |
+|---|---|
+| `inotifywait -m -e modify,create /home/user/incoming` | `watch "/home/user/incoming" events: [modify, create]` |
+| `inotifywait -e create -t 600 /home/user/incoming` | `watch "/home/user/incoming" events: [create] count: 1 duration: 10m` |
+| `fswatch -r /home/user/app/src` | `watch "/home/user/app/src"` |
+
+Polecenie tylko odczytuje i kończy się po `count` rekordach albo po `duration`.
+
+## Standardowe wejście {#standard-input}
+
+| Bash | Nurt |
+|---|---|
+| `cat` albo `while read line` nad potokiem | `stdin \|> filter text ~ /error/i` |
+| `jq '.[] \| select(.status != "ok")'` na potoku | `stdin as: json \|> filter status != "ok"` |
+
+Polecenie odrzuca terminal, chyba że `terminal: true`, i odczytuje najwyżej `max_bytes`.
+
 ## Administracja kontami, montowaniami i jądrem {#administration-of-accounts-mounts-and-the-kernel}
 
 | Bash | Nurt |
@@ -310,6 +342,20 @@ remove @dir
 | `sqlite3 DB "SQL"` | `sql "DB" "SQL"` |
 
 Reguła wykraczająca poza regułę portu (`iptables -t nat …`, reguła z modułem dopasowania) jest uruchamiana przez `run ["iptables", …] cwd: "/"`, a z `privilege: elevated`, gdy została zapisana z `sudo`. Postać z opcją, która nie ma odpowiednika, jest błędem wskazującym tę opcję. `sudo` przed którymkolwiek z tych poleceń dodaje `privilege: elevated`, jak przy każdym poleceniu.
+
+## Zadania w tle i oczekiwanie {#background-jobs-and-waiting}
+
+| Bash | Nurt |
+|---|---|
+| `CMD &` | `run ["CMD"] background: true`, co zwraca zadanie z identyfikatorem |
+| `wait` | `jobs until: all_finished wait: 10m` |
+| `wait PID1 PID2` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `wait -n` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `wait` zatrzymujące się przy pierwszym niepowodzeniu | `jobs ["j1", "j2"] until: any_failed wait: 10m` |
+| `kill %1 %2` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `xargs -P4 -n8 CMD` | `find … \|> run ["CMD"] batch: 8 parallel: 4` |
+
+Zobacz [parallel-tasks](parallel-tasks.md).
 
 ## Exit, return, source i trap {#exit-return-source-and-trap}
 

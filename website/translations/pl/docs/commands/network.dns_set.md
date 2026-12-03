@@ -52,7 +52,7 @@ Gdy serwery i domeny już mają te wartości, nic nie jest zmieniane. Cofnięcie
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` ustawia poprzednie serwery i domeny; zmiany /etc/resolv.conf są przywracane przez dziennik. |
-| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `powershell`; W systemie Linux trasy obsługuje rtnetlink, a DNS usługa systemd-resolved na magistrali systemowej, z programami ip i resolvectl jako ścieżką zapasową; w pozostałych systemach trasy i DNS są odczytywane i zmieniane za pomocą route, netstat i networksetup oraz, w systemie Windows, za pomocą poleceń cmdlet NetTCPIP i DnsClient programu PowerShell. |
+| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `netsh`, `reg`, `ipconfig`; W systemie Linux trasy obsługuje rtnetlink, a DNS usługa systemd-resolved na magistrali systemowej, z programami ip i resolvectl jako ścieżką zapasową; w pozostałych systemach trasy i DNS są odczytywane i zmieniane za pomocą route, netstat i networksetup, a w systemie Windows za pomocą netsh, z listą domen wyszukiwania DNS w rejestrze (reg) i pamięcią podręczną resolwera opróżnianą przez ipconfig. |
 
 ## Przykłady {#examples}
 

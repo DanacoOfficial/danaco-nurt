@@ -1,0 +1,7 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 0
+stdout = "\r\n\r\n\r\nx\r\ny\r\n  z\r\n"
+stderr = ""
+cwd = "{CASE_DIR}"

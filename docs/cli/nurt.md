@@ -78,6 +78,7 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` and the compati
 | `pwsh` | `nurt-ps` | `pwsh` |
 | `node` | `nurt-nodehost`, `nurt-npm` | `node`, `npm`, `npx` |
 | `stub` | `nurt-ffi` with recorded answers | `serve` (testing only) |
+| `native` | the loading of native extension libraries, off by default | none; the commands of the extensions installed with `ext.native = true` |
 
 ## Shell entry
 
@@ -192,6 +193,38 @@ Example:
 
 ```
 nurt script clean.nurt --preview
+```
+
+## `test`
+
+Runs the tests of Nurt scripts and reports them: the counterpart of `node --test`, Pester and bats. Every function `define test_NAME() { … }` without parameters in a file is a test. A file without such a function is one test that passes when the program ends without an error.
+
+Syntax:
+
+```
+nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json | --format F] [--verbosity V] [PATH...]
+```
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `PATH` | file or directory | `.` | A file is taken as it is. A directory is searched at any depth for files named `*.test.nurt`, in the order of their names; directories that start with `.` and the directories `node_modules` and `target` are skipped. |
+| `--filter` | text | none | Run only the tests whose name `FILE::test_NAME` contains the text. |
+| `--timeout` | duration | `120s` | Time limit of one test, as the call option `timeout`. |
+| `--bail` | flag | off | Stop after the first failed test. |
+| `--list` | flag | off | List the names of the tests and run none. |
+| `--json`, `--format` | | `text` | `json` writes one document with the counts and every test. |
+| `--verbosity` | `quiet`, `normal`, `detailed` | `normal` | `detailed` lists the tests that passed too. |
+
+A test runs as the program of its file followed by the call of the function, the way `nurt run` runs a file, so a body that changes more than one thing is a `steps` block. Each test has a sandbox: a fresh directory is the call option `base`, so a relative path of the test leads into it; the session of the test is undone with `undo session: true` and the directory is removed when the test ends, whether it passed or not. The assertions are the stages `assert` and `verify`: a test fails with the error of the first one that does not hold, and the report gives its code and message.
+
+Result: the text lists each failed test with its error and ends with the line `tests: P passed, F failed (N total, T ms)`; the format `json` has `passed`, `failed`, `total`, `elapsed_ms` and `tests`, a list of `name`, `status` (`passed` or `failed`), `elapsed_ms` and, for a failed test, `error`.
+
+Exit codes: 0 when every test passed, 1 when a test failed or no test was found, 2 for an invalid option.
+
+Example:
+
+```
+nurt test tests --filter rotate
 ```
 
 ## `repl`
@@ -533,20 +566,33 @@ nurt journal salvage /
 
 ## `ext`
 
-Manages extensions.
+Manages extensions: the installation of a directory, an archive, an address, a Git repository or a registry entry, the update of the packages of the lock file, removal, listing and the keys that may sign extensions. The forms, the lock file `.nurt.ext.lock` and the verification of packages are described in [Extensions](../reference/extensions.md).
 
 Syntax:
 
 ```
-nurt ext install | remove | list
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
 ```
 
-Without the component in the build the command ends with exit code 3.
+| Operation | Result |
+|---|---|
+| `install SOURCE` | Fetches, verifies and installs the package and records it in `.nurt.ext.lock` of the current directory. |
+| `install` | Installs the packages of the lock file; each archive must have the digest that the lock file names. |
+| `update [NAME]` | Installs the newer versions that the requirements of the registry packages of the lock file allow. |
+| `remove NAME` | Removes the extension and its entry in the lock file. |
+| `list` | One line per extension: name, version, interface version and commands. |
+| `trust` | Adds a public key, given as text or as a file of keys, to `trusted-keys`, or lists the keys with their fingerprints. |
+
+The registry is `--registry URL` or the environment variable `NURT_EXT_REGISTRY`. Exit codes are those of `exec`.
 
 Example:
 
 ```
-nurt ext list
+nurt ext install acme@^1.2 --registry https://example.org/ext
 ```
 
 ## `sh`
