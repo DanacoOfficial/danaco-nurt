@@ -68,6 +68,65 @@ absolute paths; the call option `base` is the location of the session.
 | `ConvertTo-SecureString`, `ConvertFrom-SecureString` | interpreter | `-AsPlainText`, `-Force`, `-Key` (16, 24 or 32 bytes), `-SecureKey` | DPAPI; AES: the text is a keyed stream cipher on SHA-256 prefixed `nurt-ss1\|`, not portable to Windows PowerShell |
 | `Get-ExecutionPolicy`, `Set-ExecutionPolicy` | interpreter | `Bypass`, `-List`; the setter accepts the names and does nothing | |
 
+## Providers and management cmdlets (pull request W15.11)
+
+Paths: `-Path` accepts the wildcards `*`, `?`, `[a-z]` and the backtick
+escape; the engine expands them with `list` and `info` (one `list` per
+directory level with a wildcard, one `info` per match). `-LiteralPath`
+sends the path as it is. `~` is expanded by the session. Paths of a
+provider can be written `Microsoft.PowerShell.Core\FileSystem::/tmp`; on
+Windows both separators are accepted and the path is sent as written.
+
+| Provider | Drives | Backend |
+|---|---|---|
+| `FileSystem` | `/`, `C:` | `list`, `find`, `info`, `read`, `write`, `copy`, `move`, `remove`, `rename`, `create`, `attributes` |
+| `Environment` | `Env:` | the environment of the session |
+| `Variable` | `Variable:` | the variables of the session |
+| `Function` | `Function:` | the functions of the session |
+| `Alias` | `Alias:` | the aliases of the session |
+| `Registry` | `HKLM:`, `HKCU:` (also `HKCR:`, `HKU:`, `HKCC:` as paths) | `registry:/HKLM/…` paths in `list`, `info`, `read`, `write`, `remove`, `rename`, `create`; outside Windows the error `E_PLATFORM` |
+| `Certificate` | `Cert:` | not available: the error `E_NOT_IMPLEMENTED` |
+
+| Cmdlet (aliases) | Nurt command | Handled | Missing |
+|---|---|---|---|
+| `Get-ChildItem` (`gci`, `dir`; `ls` on Windows) | `info` then `list "dir" hidden: B`; with `-Recurse` `find "dir" glob: "**" type: any hidden: B [depth: N+1] [follow_links: true]` | `-Path`, `-LiteralPath`, `-Filter` (`glob: "**/pattern"` with `-Recurse`), `-Include`, `-Exclude`, `-Recurse`, `-Depth`, `-Force` (`hidden`), `-Name`, `-File`, `-Directory`, `-Hidden`, `-ReadOnly`, `-FollowSymlink`; registry keys, `Env:`, `Variable:`, `Function:`, `Alias:` | `-Attributes`, `-System` |
+| `Get-Item` | `info` | `-Path`, `-LiteralPath`, `-Filter`, `-Include`, `-Exclude`; objects `FileInfo`, `DirectoryInfo` (properties of the task: `Name FullName Length LastWriteTime Mode Attributes BaseName Extension Directory DirectoryName Parent Exists CreationTime LastAccessTime PSPath PSParentPath PSChildName PSDrive PSProvider PSIsContainer`, also the UTC times, `IsReadOnly`, `LinkTarget`, `LinkType`, and on Unix `UnixMode`, `User`, `Group`) | `-Stream` |
+| `Test-Path` | `info` | `-Path`, `-LiteralPath`, `-PathType`, `-IsValid`, `-NewerThan`, `-OlderThan`, `-Include`, `-Exclude`; providers of the session and the registry | |
+| `Get-ItemProperty`, `Get-ItemPropertyValue` | `info`, `list "registry:/…"`, `read "registry:/…/Name"` | files (properties of the object), registry values, flat providers; `-Name` | |
+| `Set-ItemProperty` | `attributes` (`IsReadOnly`, `Attributes` ReadOnly and Hidden, `LastWriteTime`, `CreationTime`, `LastAccessTime`); `write "registry:/…/Name" "v" value_type: T mode: overwrite` | `-Type` String, ExpandString, MultiString, DWord, QWord, Binary, None; type inferred from the value | other properties of a file; `-PassThru` of the registry |
+| `New-ItemProperty` | `write … mode: create` (`overwrite` with `-Force`) | `-PropertyType`, `-Value` | other providers |
+| `Remove-ItemProperty` | `remove "registry:/…/Name"` | `-Name` (several) | other providers |
+| `Copy-Item` (`copy`, `cp`, `cpi`) | `copy "src" to: "dst"`; a list for several sources | `-Path`, `-LiteralPath`, `-Destination`, `-Filter`, `-Include`, `-Exclude`, `-PassThru`; `-Recurse`, `-Force`, `-Container` are accepted (the engine copies directories whole and overwrites) | other providers |
+| `Move-Item` (`move`, `mv`, `mi`) | `move "src" to: "dst"` | as `Copy-Item` | other providers |
+| `Remove-Item` (`del`, `erase`, `rd`, `ri`; `rm`, `rmdir` on Windows) | `remove "p"`; a list for several paths | `-Path`, `-LiteralPath`, `-Filter`, `-Include`, `-Exclude`, `-Recurse`, `-Force`; `Env:`, `Variable:`, `Function:`, `Alias:`, registry keys; the error `PathNotFound` when the engine removed nothing | `-Stream` |
+| `Rename-Item` (`ren`, `rni`) | `rename path: "p" to: "name"` | `-Path`, `-LiteralPath`, `-NewName`, `-PassThru`; registry keys; flat providers | |
+| `New-Item` (`ni`) | `create "p" type: directory\|file\|link\|junction [hard: true] [target: "t"] [on_exists: error]`; `write "p" "v" mode: create` for `-Value` | `-Path`, `-Name`, `-ItemType` Directory, File, SymbolicLink, Junction, HardLink, `-Value`, `-Force`; registry keys; flat providers | |
+| `Clear-Item` (`cli`) | session | `Env:`, `Variable:`, `Function:`, `Alias:` | file system and registry (PowerShell does not support them either) |
+| `Invoke-Item` (`ii`) | `run ["xdg-open"\|"open"\|"cmd" …] background: true` | `-Path`, `-LiteralPath` | |
+| `Resolve-Path` (`rvpa`), `Convert-Path` (`cvpa`) | `info` (existence), `list` for wildcards | `-Path`, `-LiteralPath`, `-Relative`, `-RelativeBasePath` | |
+| `Split-Path` | interpreter | `-Path`, `-LiteralPath`, `-Parent`, `-Leaf`, `-LeafBase`, `-Extension`, `-Qualifier`, `-NoQualifier`, `-IsAbsolute`, `-Resolve` | |
+| `Join-Path` | interpreter | `-Path`, `-ChildPath`, `-AdditionalChildPath`, `-Resolve` | |
+| `Get-PSProvider` | session | `-PSProvider` | |
+| `Get-Process` (`gps`; `ps` on Windows) | `processes [name: "n"] [pid: N]` | `-Name` (wildcards filtered in the interpreter), `-Id`, `-InputObject`; the object `System.Diagnostics.Process` with `Id ProcessName Name CommandLine WorkingSet64 PM WS StartTime Path UserName ParentProcessId Threads …` | `-IncludeUserName` (always filled), `-FileVersionInfo`, `-Module`; `CPU`, `Handles`, `NPM`, `VM` are not available |
+| `Stop-Process` (`spps`; `kill` on Windows) | `processes pid: N \|> stop signal: kill` | `-Id`, `-Name`, `-InputObject`, `-PassThru`, `-Force` | |
+| `Wait-Process` | `processes pid: N` polled every 250 ms | `-Id`, `-Name`, `-InputObject`, `-Timeout` | |
+| `Start-Process` (`saps`; `start` on Windows) | `run [file, args…] [cwd: "d"] [env: {…}] [inherit_env: none] [stdin: "f"] (wait: forever \| background: true) [privilege: elevated]`; `write` for the redirected output | `-FilePath`, `-ArgumentList` (a list, or one string split on blanks and quotes), `-WorkingDirectory`, `-Wait`, `-PassThru`, `-NoNewWindow`, `-RedirectStandardOutput`, `-RedirectStandardError`, `-RedirectStandardInput`, `-Environment`, `-UseNewEnvironment`, `-Verb RunAs` | `-Credential`, `-WindowStyle`, `-LoadUserProfile`; the cmdlet has no `-WhatIf` |
+| `Get-Service` (`gsv`) | `services [name: "n"]` | `-Name`, `-DisplayName`, `-Include`, `-Exclude`, `-InputObject`; the object `ServiceController` | `-DependentServices`, `-RequiredServices` |
+| `Start-Service` (`sasv`), `Stop-Service` (`spsv`), `Restart-Service` | `services name: "n" \|> start\|stop\|restart` | `-Name`, `-DisplayName`, `-InputObject`, `-Include`, `-Exclude`, `-PassThru` | |
+| `Set-Service` | `services name: "n" \|> enable\|disable\|start\|stop` | `-StartupType` Automatic and Disabled, `-Status` Running and Stopped, `-PassThru` | `-StartupType Manual`, `-Status Paused`, `-DisplayName`, `-Description`: the engine has no command for them |
+| `Suspend-Service`, `Resume-Service`, `New-Service`, `Remove-Service` | none | | the engine has no command; the cmdlets report `E_NOT_IMPLEMENTED` |
+| `Get-ComputerInfo` | `host` | `-Property`; `CsName`, `CsUserName`, `CsNumberOfLogicalProcessors`, `CsTotalPhysicalMemory`, `OsName`, `OsVersion`, `OsArchitecture`, `OsLocale`, `OsFreePhysicalMemory`, `OsUptime`, `TimeZone`, `OsKernel` | the other (Windows) properties |
+| `Restart-Computer`, `Stop-Computer` | `power.restart`, `power.shutdown` | `-Delay` (`delay: Ns`), `-WhatIf`, `-Force` | `-ComputerName`, `-Credential`, `-Wait`, `-Timeout` |
+| `Get-TimeZone`, `Set-TimeZone` | `host`, `clock.timezone_set "id"` | `-Id`, `-Name`, `-PassThru` | `-ListAvailable`; names of Windows zones on Unix |
+| `Get-Clipboard`, `Set-Clipboard` | none | | the engine has no clipboard command; the cmdlets report `E_NOT_IMPLEMENTED` |
+| `Test-Connection` | `network.ping "h" count: N timeout: Ts` | `-TargetName`, `-Count`, `-TimeoutSeconds`, `-Quiet`; one `PingStatus` per request | `-IPv4`, `-IPv6`, `-TraceRoute` |
+| `Resolve-DnsName` | `network.resolve "n" type: t [server: "s"]` | `-Name`, `-Type` A, AAAA, MX, TXT, NS, CNAME, `-Server` | other record types, `-DnsOnly`, `-NoHostsFile` |
+| `Test-NetConnection` (`tnc`) | `network.ping "h" count: 1` | `-ComputerName`, `-InformationLevel Quiet` | `-Port`, `-CommonTCPPort`, `-TraceRoute`: the engine has no command for a TCP test |
+
+Commands that need elevated rights are sent without `privilege`; the script
+runs with the rights of the account, and `Start-Process -Verb RunAs` is the
+only cmdlet that asks for `privilege: elevated`.
+
 ## Encodings
 
 `-Encoding` becomes the options `encoding` and (for `write`) `bom`: `utf8`
