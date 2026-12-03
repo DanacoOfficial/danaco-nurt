@@ -8,7 +8,6 @@ The corpus is frozen when the work package W0 of the release 0.1.6 ends. Forms f
 
 | Path | Content |
 |---|---|
-| `agent-commands/transcripts.jsonl` | Commands of the Bash tool in the transcripts of Danaco Code CLI of the development of Danaco Nurt. |
 | `agent-commands/tldr.jsonl` | Example commands of the pages of tldr-pages for the platforms `common`, `linux`, `osx` and `windows`. |
 | `agent-commands/terminal-bench.jsonl` | Commands of the solutions of Terminal-Bench. |
 | `scripts/repository` | Frozen copy of the 37 scripts of `tools/`, `packaging/`, `integrations/` and `website/scripts/`, with their paths. |
@@ -23,7 +22,6 @@ A record of `agent-commands` is a JSON object on one line: `command` (text), `sh
 
 | Source | Origin | Revision | License | In the repository |
 |---|---|---|---|---|
-| Transcripts of Danaco Code CLI | Sessions of Danaco Official on one server | State of 2026-12-03 | Property of Danaco Holding Group Sp. z o.o., Apache License 2.0 as part of this repository | Cleaned commands up to 1200 characters |
 | tldr-pages | https://github.com/tldr-pages/tldr | main, 496a699374fe | CC BY 4.0, Copyright the tldr-pages team and contributors; the text is in `licenses/tldr-pages-LICENSE.md` | Examples of the English pages; the placeholders `{{...}}` are replaced by their content |
 | Terminal-Bench | https://github.com/laude-institute/terminal-bench | main, d28711d0da26 | Apache License 2.0; the text is in `licenses/terminal-bench-LICENSE` | `solution.yaml` commands and `solution.sh` scripts of `original-tasks` |
 | Installation scripts | The repositories listed in `scripts/external/SOURCES.tsv` | The commit of each row | The permissive license of each row; each directory holds the license file of its repository | The scripts with line ends normalized to LF |
@@ -49,16 +47,18 @@ python3 -I tests/corpus/prepare/fetch_external.py /srv/nurt-corpus-external
 shell-replacement --corpus /srv/nurt-corpus-external --nurt target/debug/nurt
 ```
 
+The committed corpus holds public sources only. The private commands of agents are not committed: `docs/conventions/shell-replacement-measures.md` describes how to build a corpus of your own agents and how to pass it with `--commands`.
+
 ## Removal of secrets and personal data
 
-`prepare/redact.py` cleans every command of the transcripts and of the public sources. The program
+`prepare/redact.py` cleans every command of the public sources and of the transcripts that you extract yourself. The program
 
 - drops a command that contains a private key block or is longer than 1200 characters;
 - replaces tokens, passwords, API keys, `Authorization` headers, URLs with credentials, long base64 strings with `<SECRET>`, and hexadecimal strings of 32 or more characters with a fixed hash;
-- replaces e-mail addresses with `user@example.com` and the account part of `account@IPv4` with `user`, and names of secret directories with `secrets`;
-- replaces the home directories, the paths of the data volume, the names of accounts and hosts with `/home/user`, `user` and `host.example.com`;
+- replaces e-mail addresses with `user@example.com` and the account part of `account@IPv4` with `user`;
+- replaces the home directories and the names of accounts with `/home/user` and `user`;
 - replaces every IPv4 address except the loopback and the unspecified address with `192.0.2.1`;
-- replaces the names of internal projects that start with `danaco-` with `project`.
+- replaces every match of the regular expressions of an optional names file with `example`; the file lists the private names of the user, such as hosts, projects and directories, and the program has no such names built in.
 
 Polish text of commit messages and file names stays in the commands as data.
 
@@ -66,7 +66,7 @@ Polish text of commit messages and file names stays in the commands as data.
 
 | Program | Result |
 |---|---|
-| `prepare/extract_transcripts.py TRANSCRIPT_ROOT OUTPUT.jsonl` | `agent-commands/transcripts.jsonl` |
+| `prepare/extract_transcripts.py TRANSCRIPT_ROOT OUTPUT.jsonl [NAMES_FILE]` | A command file of your own agents for `--commands`; not part of the committed corpus |
 | `prepare/build_public.py TLDR_DIR TERMINAL_BENCH_DIR COMMANDS_DIR SCRIPTS_DIR` | `agent-commands/tldr.jsonl`, `agent-commands/terminal-bench.jsonl` and `scripts/external/terminal-bench` |
 | `prepare/fetch_external_scripts.py scripts/external` | The other directories of `scripts/external` and `SOURCES.tsv` |
 

@@ -144,3 +144,7 @@ def write(path, text):
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
     return path
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
