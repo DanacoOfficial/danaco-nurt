@@ -28,6 +28,9 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `disks` takes an optional path (`disks "/home/user"`) and lists only the
+  volume that contains it, the one with the longest mount point; the path must
+  be absolute and must exist. `df -h PATH` is translated to it (`B35`).
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
   `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
   `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a

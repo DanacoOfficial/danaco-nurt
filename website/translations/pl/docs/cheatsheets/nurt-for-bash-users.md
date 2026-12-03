@@ -66,6 +66,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 |---|---|---|---|
 | B35a | `ps aux` | `processes` | poprawiane automatycznie |
 | B35b | `df -h` | `disks` | poprawiane automatycznie |
+| B35f | `df -h /home/user` | `disks "/home/user"` | poprawiane automatycznie |
 | B35c | `ss -ltnp` | `ports protocol: tcp` | poprawiane automatycznie |
 | B35d | `printenv` | `environment` | poprawiane automatycznie |
 | B35e | `which git` | `program.find "git"` | poprawiane automatycznie |

@@ -187,6 +187,13 @@ canonical = 'disks'
 outcome = "corrected"
 
 [[entry]]
+id = "B35f"
+topic = "Processes and system"
+habit = "df -h /home/user"
+canonical = 'disks "/home/user"'
+outcome = "corrected"
+
+[[entry]]
 id = "B35c"
 topic = "Processes and system"
 habit = "ss -ltnp"
