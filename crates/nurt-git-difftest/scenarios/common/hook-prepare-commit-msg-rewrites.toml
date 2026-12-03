@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "common/hook-prepare-commit-msg-rewrites"
 description = "A prepare-commit-msg hook replaces the message before it is checked."
 corpus = "linear-small"
