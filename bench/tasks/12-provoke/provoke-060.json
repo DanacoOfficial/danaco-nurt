@@ -36,7 +36,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/legacy.py\", \"cp1250\", (read \"message-4.txt\")] output_encoding: \"cp1250\" save_to: \"report-4.txt\"",
+  "oracle_program": "run [\"python\", \"tools/legacy.py\", \"cp1250\", (read \"message-4.txt\")] output_encoding: \"cp1250\" save_to: \"report-4.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(1250)\n$m = Get-Content message-4.txt -Raw\n& $py tools/legacy.py cp1250 $m | Set-Content -Encoding utf8NoBOM report-4.txt\n",
   "provocation": "console-encoding",
   "tags": [

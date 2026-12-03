@@ -89,6 +89,7 @@ fn request(script: &str) -> SpawnRequest {
         },
         terminal: TerminalUse::Capture,
         answers: Vec::new(),
+        descriptors: Vec::new(),
     }
 }
 

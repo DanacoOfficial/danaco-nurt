@@ -1026,6 +1026,34 @@ kind = "function"
 from = ["getenv", "get_env", "environ"]
 to = "env"
 
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["array_sum", "total"]
+to = "sum"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["sorted", "array_sort"]
+to = "sort"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["strftime", "date_format", "formatdate"]
+to = "format_time"
+
+[[entry]]
+rule = "V03"
+class = "C"
+kind = "function"
+from = ["urlencode", "encodeuricomponent", "quote_plus", "rawurlencode"]
+to = "url_encode"
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
