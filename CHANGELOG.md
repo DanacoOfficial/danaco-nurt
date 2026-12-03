@@ -146,6 +146,15 @@ their own version numbers, described in the specification.
   records or changes with the default page) is given whole, with no
   `next_cursor` and no continuation: the cut left a few records for one more
   call. A call with `limit` gets exactly that many.
+- `packaging/release/danaco-nurt-codesign.pem` is the certificate of the signer
+  issued by the Danaco authority `packaging/release/danaco-root-ca.pem`
+  (SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`).
+  The self-signed certificate of the releases 0.1.1 to 0.1.5 is kept as
+  `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`. `SECURITY.md`, the
+  installation guide, the README files of the setup wizard and of the release
+  scripts and the page on the supply chain describe the authority, its
+  fingerprint, its installation on Windows (`certutil -addstore Root`) and the
+  verification with `Get-AuthenticodeSignature` and `osslsigncode`.
 
 ### Documentation
 
@@ -308,6 +317,15 @@ their own version numbers, described in the specification.
   `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
   does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
   1000 words; `for i in {1..10}` is `each 1..10 as i`.
+- The Authenticode signature of the release no longer rests on a self-signed
+  certificate: Windows reported an untrusted root, the signer "Danaco Nurt" and
+  no address. `nurt.exe` and the setup files are signed as
+  `CN=Danaco Holding Group Sp. z o.o.` with a certificate issued by the
+  certification authority `CN=Danaco Holding Group Root CA`, and
+  `tools/release/build-release.sh` stops the release when
+  `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` fails or
+  when the signer or the chain is not the Danaco one; an untrusted chain was
+  only a warning before.
 
 ## [0.1.5] - 2026-11-30
 
