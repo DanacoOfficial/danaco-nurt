@@ -18,13 +18,18 @@
 
 use nurt_ps_runtime::{CommandRegistry, Platform};
 
+pub mod active_directory;
+pub mod ad_filter;
 pub mod archive;
 pub mod cim;
 pub mod events;
+pub mod hyperv;
+pub mod iis;
 pub mod local_accounts;
 pub mod net_security;
 pub mod network;
 pub mod packages;
+pub mod remote;
 pub mod scheduled_tasks;
 pub mod storage;
 pub(crate) mod support;
@@ -40,6 +45,10 @@ pub fn register(registry: &mut CommandRegistry, platform: Platform) {
     cim::register(registry, platform);
     events::register(registry, platform);
     packages::register(registry, platform);
+    active_directory::register(registry, platform);
+    hyperv::register(registry, platform);
+    iis::register(registry, platform);
+    remote::register(registry, platform);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
