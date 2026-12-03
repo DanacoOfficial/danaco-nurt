@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -26,6 +26,8 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` stores the result under a name and `@name` uses it. There are no variables in text and no substitution of `$` in values.
+
+A line that starts with the name of a program of the system (a file in `PATH`, on Windows with the extensions of `PATHEXT`) and not with the name of a command runs the program without a shell: `make test -j4` is `run ["make", "test", "-j4"]`. The words follow the quoting of the shell and are never split, expanded or matched against file names, and the arguments of `run` follow them (`make test cwd: "/srv/app" timeout: 10m`). A command of Nurt has precedence over a program of the same name; the prefix `^` runs the program instead: `^sort -u` is `run ["sort", "-u"]`. The precedence is in the [grammar](../../spec/grammar.md). The report shows the correction `B60` and the program that ran, so the line costs one call, the same as a command.
 
 A `let` that holds one record with one value (`let i = evaluate 0`) is that value inside an expression: `@i + 1`, `(@i) < 3`, `@i == 0` and `-@i` use the number, while `@i |> …`, `each @i as r` and `@i.0.value` use the records. A `let` that holds several records is a list and is not a number: `@files < 3` is `E_TYPE`. A name defined by `let` inside a block is gone after the block, except a name that was already defined outside it: that `let` replaces the outer name, so a counter works in a loop.
 
@@ -268,6 +270,8 @@ A parameter of type `bool` written without a value is `true`: `remove "/tmp/x" p
 ## Corrections
 
 Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of the program and never its meaning. Corrections that touch a target of a change are reported with ranked candidates instead of being applied. The habits of bash and PowerShell and the form of each in Nurt are listed on the cheat sheets for [bash](../cheatsheets/nurt-for-bash-users.md) and [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
+
+A habit of another shell with a flag that has no equivalent in Nurt is not an error when the system has the program: the program runs as written, without a shell, and the report marks the correction `B61` and the assumption `fallback: run` (external program, not translated). The error stays for a program that is not installed.
 
 A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
 
