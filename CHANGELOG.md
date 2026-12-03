@@ -20,6 +20,40 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- On Linux the administration commands use system calls, netlink and D-Bus
+  instead of starting programs: `sysctl.set` reads and writes the files below
+  `/proc/sys`; `mount` and `unmount` use `fsopen(2)`, `fsconfig(2)`,
+  `fsmount(2)`, `move_mount(2)`, `mount(2)` and `umount2(2)` and read
+  `/proc/self/mountinfo`; `modules.load` and `modules.unload` use
+  `finit_module(2)`, `init_module(2)` and `delete_module(2)` with `modules.dep`
+  and `/proc/modules`; `network.route_add` and `network.route_remove` use
+  rtnetlink; `network.dns_set` uses systemd-resolved, `clock.timezone_set` and
+  `clock.ntp` systemd-timedated and `power.restart`, `power.shutdown` and
+  `power.cancel` systemd-logind on the system bus; `clock.set` uses
+  `clock_settime(2)`. The interface is detected when the operation starts. A
+  system without it, a module or mount that needs the configuration or the
+  helpers of the program, runs the program as before, and the report carries
+  the new note `native_fallback` (severity `notice`) with the detail
+  `fallback: program` and the reason. A refusal of the interface itself ends
+  the command like the refusal of the program, with `E_PERMISSION` or
+  `E_PRIVILEGE`. The journal, `undo` and `preview: true` are unchanged.
+- A system program that is not installed ends an administration command with
+  `E_EXTERNAL_MISSING`, and its `fix` names the package of the distribution
+  (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
+  as the command line of `apk`; the error of a missing package manager has a
+  `fix` as well.
+
+### Changed
+
+- Accounts, groups, partitions, file systems, the firewall and the package
+  managers keep using the programs of the system (`useradd`, `usermod`,
+  `userdel`, `groupadd`, `groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`,
+  `nft`, `ufw`, `firewall-cmd`, `apt-get`, `dnf`, `pacman`, `zypper`). The
+  administration guide explains why `/etc/passwd`, `/etc/shadow` and
+  `/etc/group` are not edited directly.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
