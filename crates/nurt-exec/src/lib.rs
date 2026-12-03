@@ -63,7 +63,9 @@ pub use env::ExecEnv;
 pub use eval::{ExprBinding, is_per_record};
 pub use events::SequencedEvents;
 pub use executor::Executor;
-pub use outcome::{ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming};
+pub use outcome::{
+    ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming, TraceEntry,
+};
 pub use parallel::{BATCH_PER_THREAD, ordered_filter_map};
 pub use runner::SubpipelineRunner;
 pub use zones::ProjectRoots;
