@@ -152,6 +152,7 @@ polish-text crates/nurt-tooldef/src/options.rs
 
 # Addresses of private networks used as test input and in documentation examples.
 private-address crates/nurt-net/src/check.rs
+private-address crates/nurt-net/src/client/local.rs
 private-address crates/nurt-net/tests/*
 private-address crates/nurt-sys/src/ports/tests.rs
 private-address docs/commands/network.ping.md
@@ -289,6 +290,7 @@ allow-attribute crates/nurt-code/src/commands/hover.rs
 # directories of other accounts as input; the tests depend on the paths
 # differing from the placeholder account.
 user-path crates/nurt-bench/src/probe.rs
+user-path crates/nurt-contracts/src/protect.rs
 user-path crates/nurt-contracts/tests/fs_paths.rs
 user-path crates/nurt-correct/src/policy.rs
 user-path crates/nurt-doc/src/registry/mod.rs
@@ -374,3 +376,8 @@ promotional-word branding/guidelines/book_production.py
 # The convention of branches names the ruleset of this repository, whose name
 # is Polish.
 polish-text docs/conventions/branches-and-releases.md
+
+# The effect report documents the protected home directories of every account
+# and names them with the placeholders NAME of the form of the paths.
+user-path docs/site/effect-report.md
+user-path website/translations/pl/docs/site/effect-report.md
