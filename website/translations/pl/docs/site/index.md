@@ -35,6 +35,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 | [Polecenia](../commands/README.md) | Jedna strona dla każdego ze 197 poleceń |
 | [Receptury](../cookbook/README.md) | Programy do typowych zadań |
 | [Ściągawki](../cheatsheets/nurt-for-bash-users.md) | Nawyki bash i PowerShell oraz ich postać w Nurt |
+| [Node.js do Nurt](../guides/nodejs-to-nurt.md) | Co robi skrypt Node.js i forma Nurt, która robi to samo |
 | [Specyfikacja](../../spec/catalog.md) | Język, katalog, raport, dziennik i konfiguracja |
 | [Zgodność](compatibility.md) | Nazwy i program Danaco Nurt Compatible |
 | [Wersjonowanie i wsparcie](versioning.md) | Wersje, wycofywanie i obsługiwane systemy |
