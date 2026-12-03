@@ -72,3 +72,7 @@ def over(img, background):
     bg = Image.new("RGBA", img.size, ImageColor.getrgb(background) + (255,))
     bg.alpha_composite(img)
     return bg
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

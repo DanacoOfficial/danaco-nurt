@@ -455,7 +455,7 @@ fn summary_result_lists_groups_with_counts() {
     let registry = Registry::load_embedded().unwrap();
     let result = registry.catalog_json(&CatalogQuery::Summary).unwrap();
     assert_eq!(result["format"], CATALOG_RESULT_FORMAT);
-    assert_eq!(result["total"], 193);
+    assert_eq!(result["total"], 224);
     assert_eq!(result["groups"][0]["name"], "core");
     assert_eq!(result["groups"][0]["commands"], 37);
     assert_eq!(result["groups"][0]["origin"], "core");
@@ -535,16 +535,20 @@ fn rejects_an_unlisted_toml_file_whose_name_is_not_utf8() {
 #[test]
 fn rejects_an_unlisted_toml_file_with_a_multi_byte_name() {
     let (index_text, mut files) = core_catalog(&["count"]);
-    files.push(("żółw.toml".to_owned(), String::new()));
-    assert_rejected(&index_text, &files, "żółw.toml is not listed in the index");
+    files.push(("\u{17c}\u{f3}\u{142}w.toml".to_owned(), String::new()));
+    assert_rejected(
+        &index_text,
+        &files,
+        "\u{17c}\u{f3}\u{142}w.toml is not listed in the index",
+    );
 }
 
 #[test]
 fn rejects_an_extension_prefix_written_with_multi_byte_letters() {
     let mut registry = small_registry();
-    let spec = extension_command(&registry, "ünï.count");
+    let spec = extension_command(&registry, "\u{fc}n\u{ef}.count");
     let error = registry
-        .register_extension("ünï", "Unicode commands.", vec![spec])
+        .register_extension("\u{fc}n\u{ef}", "Unicode commands.", vec![spec])
         .unwrap_err();
     assert!(
         issues_of(&error)
@@ -552,7 +556,7 @@ fn rejects_an_extension_prefix_written_with_multi_byte_letters() {
             .any(|issue| issue.contains("is not an identifier")),
         "{error}"
     );
-    assert!(registry.group("ünï").is_none());
+    assert!(registry.group("\u{fc}n\u{ef}").is_none());
     assert_eq!(registry.len(), 2);
 }
 

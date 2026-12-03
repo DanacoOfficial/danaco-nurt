@@ -6,7 +6,7 @@
 // Responsibility:   Front part of correction: from program text to a surface tree.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front part of correction: from program text to a surface tree.
@@ -321,8 +321,24 @@ impl<'a> Work<'a> {
             if parses(&rewrite(statement, context).text, variant) && kind.is_none() {
                 continue;
             }
+            if kind == Some(HabitKind::Program) {
+                if let Some(stage) = program_stage(&self.text, &range, variant, base)? {
+                    let start = locator.at(stage.range.start..stage.range.start);
+                    self.corrections.extend(
+                        stage
+                            .habit
+                            .rules
+                            .into_iter()
+                            .map(|correction| shift(correction, start)),
+                    );
+                    self.assumptions.extend(stage.habit.assumptions);
+                    edits.push(Edit::new(stage.range, stage.printed));
+                }
+                continue;
+            }
             let by_word = kind == Some(HabitKind::Word);
-            let Some(habit) = translate_statement(statement, by_word, base)? else {
+            let Some(habit) = translate_statement(statement, by_word, base, context.catalog)?
+            else {
                 continue;
             };
             let Ok(printed) = try_print(&habit.tree, variant) else {
@@ -545,6 +561,86 @@ enum HabitKind {
     /// The first word alone, because Nurt has no command or synonym of that
     /// name (`touch /srv/app/a.txt`).
     Word,
+    /// A program of the system that Nurt has no command of the name of
+    /// (`make test -j4`), or a program forced with the prefix `^`
+    /// (`^find /a -name x`).
+    Program,
+}
+
+/// Words that start a statement of the language, which are never programs.
+const KEYWORDS: [&str; 20] = [
+    "let",
+    "when",
+    "otherwise",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "exists",
+    "as",
+    "and",
+    "or",
+    "not",
+    "in",
+    "true",
+    "false",
+    "null",
+];
+
+/// Whether a word has the form of a program name: letters, digits and the
+/// characters `. _ + -`, starting with a letter or a digit.
+fn is_program_word(word: &str) -> bool {
+    word.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+}
+
+/// Whether a statement starts with a program of the system and not with a
+/// command of Nurt or a word that Nurt corrects to one.
+///
+/// The precedence is: the prefix `^` (a program, always); a command of the
+/// catalog, its case-folded name or a synonym of it (the command); a habit
+/// word of another shell (its translation by the bash table, which also runs
+/// the programs the table knows); a program found in the search path (a
+/// program run). A word followed by `(` is a call, not a program.
+///
+/// A habit word that the table translates only when the statement shows the
+/// notation of the shell is a program line when the statement shows Nurt
+/// notation instead (`make test cwd: "/srv/app"`, `make test |> lines`): the
+/// table knows the program, so no lookup in the search path is needed.
+fn program_statement(
+    statement: &str,
+    first: &str,
+    context: &TokenContext<'_>,
+    tables: &Tables,
+) -> bool {
+    if let Some(name) = first.strip_prefix('^') {
+        return is_program_word(name);
+    }
+    if !is_program_word(first) || KEYWORDS.contains(&first) {
+        return false;
+    }
+    if statement[first.len()..].starts_with('(') {
+        return false;
+    }
+    let folded = first.to_ascii_lowercase();
+    let is_nurt = [first, folded.as_str()].into_iter().any(|name| {
+        context.catalog.is_command(name) || tables.synonym_entry(NameKind::Command, name).is_some()
+    });
+    if is_nurt {
+        return false;
+    }
+    if (context.is_habit)(first) {
+        let shows_nurt_notation =
+            !bash::split_run_options(statement).1.is_empty() || statement.contains("|>");
+        return shows_nurt_notation && !bash::detect(statement) && !bash::detect_by_word(statement);
+    }
+    context.catalog.is_program(first)
 }
 
 /// Whether a statement is a habit of another shell that the strict parser
@@ -569,6 +665,9 @@ fn habit_statement(
         .unwrap_or_default();
     if is_assignment(first) {
         return bash::detect(statement).then_some(HabitKind::Notation);
+    }
+    if program_statement(statement, first, context, tables) {
+        return Some(HabitKind::Program);
     }
     if !(context.is_habit)(first) {
         return None;
@@ -742,21 +841,111 @@ fn names_a_command_as_value(document: &AstDocument, catalog: &dyn CatalogView) -
         })
 }
 
+/// The programs of the system, as the catalog view answers for them.
+struct ViewPrograms<'a>(&'a dyn CatalogView);
+
+impl std::fmt::Debug for ViewPrograms<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ViewPrograms")
+    }
+}
+
+impl bash::ProgramFinder for ViewPrograms<'_> {
+    fn is_program(&self, name: &str) -> bool {
+        self.0.is_program(name)
+    }
+}
+
+/// A program line translated to `run`: the stage it replaces and the text
+/// that replaces it.
+struct ProgramStage {
+    range: Range<usize>,
+    printed: String,
+    habit: Habit,
+}
+
+/// Translates the first stage of a statement that starts with a program of
+/// the system. The words of the program follow the quoting of the shell; the
+/// named parameters of `run` after them (`cwd:`, `timeout:`) are kept as
+/// written, so that the line is one program run with its options. A statement
+/// with a Nurt pipe changes only its first stage (`make test |> lines`); a
+/// statement without one is read as a whole, with the structure of the shell
+/// (`make test 2>&1`, `npm run build &`).
+fn program_stage(
+    text: &str,
+    statement: &Range<usize>,
+    variant: Variant,
+    base: Option<&str>,
+) -> Result<Option<ProgramStage>, Error> {
+    let whole = text.get(statement.clone()).unwrap_or_default();
+    let range = if whole.contains("|>") {
+        stage_ranges(text, statement).into_iter().next()
+    } else {
+        Some(statement.clone())
+    };
+    let Some(range) = range else {
+        return Ok(None);
+    };
+    let source = text.get(range.clone()).unwrap_or_default();
+    let (words, options) = bash::split_run_options(source);
+    let context = TranslateContext {
+        base,
+        ..TranslateContext::default()
+    };
+    let Some(translated) = bash::translate_program(words, &context) else {
+        return Ok(None);
+    };
+    let translation = translated?;
+    let Ok(printed) = try_print(&translation.tree, variant) else {
+        return Ok(None);
+    };
+    let mut printed = printed.trim_end().to_owned();
+    if !options.is_empty() {
+        if !is_single_run(&translation.tree) {
+            return Ok(None);
+        }
+        printed.push(' ');
+        printed.push_str(options);
+    }
+    Ok(Some(ProgramStage {
+        range,
+        printed,
+        habit: Habit {
+            tree: translation.tree,
+            rules: translation.rules,
+            assumptions: translation.assumptions,
+        },
+    }))
+}
+
+/// Whether the tree is one statement that is a single `run` stage, to which
+/// the options of `run` can be appended.
+fn is_single_run(document: &AstDocument) -> bool {
+    matches!(
+        document.program.statements.as_slice(),
+        [Statement::Pipeline(pipeline)]
+            if pipeline.stages.is_empty()
+                && matches!(&pipeline.head, Head::Stage(stage) if stage.name == "run")
+    )
+}
+
 /// Translates a statement of another shell; `by_word` says that its first
 /// word alone shows the habit.
 fn translate_statement(
     statement: &str,
     by_word: bool,
     base: Option<&str>,
+    catalog: &dyn CatalogView,
 ) -> Result<Option<Habit>, Error> {
     let context = TranslateContext {
         base,
         ..TranslateContext::default()
     };
+    let programs = ViewPrograms(catalog);
     let bash = if bash::detect(statement) {
-        bash::translate_with(statement, &context)
+        bash::translate_with_programs(statement, &context, &programs)
     } else if by_word {
-        bash::translate_by_word(statement, &context)
+        bash::translate_by_word_with_programs(statement, &context, &programs)
     } else {
         None
     };
