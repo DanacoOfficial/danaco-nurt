@@ -113,7 +113,8 @@ and         = not , { "and" , not } ;
 not         = [ "not" ] , comparison ;
 comparison  = sum , [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "~" | "!~" | "in" ) , sum ] ;
 sum         = product , { ( "+" | "-" ) , product } ;
-product     = unary , { ( "*" | "/" ) , unary } ;
+product     = power , { ( "*" | "/" | "%" ) , power } ;
+power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
 postfix     = operand , { "." , IDENT } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
@@ -123,7 +124,60 @@ Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daj
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci
 `((a …) |> b)` jest potokiem `a … |> b`.
 
-## 8. Programy zapisane jako tekst {#programs-written-as-text}
+## 8. Wartości i przypisanie {#8-values-and-assignment}
+
+```ebnf
+let         = "let" , IDENT , "=" , ( pipeline | value_expression ) ;
+statement   = … | assignment ;
+assignment  = IDENT , ( "+=" | "-=" | "*=" | "/=" ) , expression ;
+value_expression = literal | "-" , postfix | "not" , comparison
+                 | "(" , expression , ")" | list | map
+                 | ref , binary_operator , expression ;
+```
+
+Prawa strona `let` jest wyrażeniem, gdy zaczyna się od literału, `-`, `not`, `(`,
+`[`, `{` lub `..` albo od odwołania, po którym następuje operator dwuargumentowy.
+Każda inna prawa strona jest potokiem, więc `let b = @a`, `let b = @a |> count`
+i `let n = f(1)` zachowują dotychczasowe znaczenie. Drzewo powierzchniowe nie ma
+węzła dla postaci wyrażenia: `let i = @i + 1` jest instrukcją `let` potoku
+`evaluate @i + 1`, a drukarka zapisuje tę długą postać.
+
+`name op= expression` jest instrukcją `let` o tej samej nazwie, której wartością
+jest `@name op expression`: `i += 1` oznacza `let i = evaluate @i + 1`. Operator
+i znak równości zapisuje się razem; instrukcja jest przypisaniem złożonym tylko
+wtedy, gdy po identyfikatorze na początku instrukcji następuje jeden z czterech
+operatorów i `=` bez odstępu między nimi.
+
+Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje
+nową wartość po bloku, więc licznik lub suma działają w `while`, `each` i
+`repeat`. Nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
+`%` i `**` wiążą tak, jak zapisano w sekcji 7: `%` razem z `*` i `/`, `**` silniej
+i prawostronnie łącznie, jednoargumentowy `-` silniej niż `**`. Nie mają węzła w
+drzewie: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`.
+`name %= expression` i `name **= expression` są przypisaniami takimi jak cztery z
+produkcji `assignment`.
+
+## 9. Wartości w tekście {#9-values-in-text}
+
+```ebnf
+text        = '"' , { character | place | "{{@" } , '"' ;
+place       = "{@" , IDENT , { "." , IDENT } , "}" ;
+```
+
+Miejsce wstawia wartość odwołania do tekstu w cudzysłowach. Parser czyta tekst
+`"a{@x}b"` jako wywołanie `format("a{}b", @x)`, więc drzewo nie ma węzła dla
+miejsca; pozostałe `{` i każde `}` tekstu są w szablonie podwojone. Miejsce
+otwiera wyłącznie `{@`: `{` z innym znakiem po nim jest sobą samym, a `{{@` to dwa
+znaki `{@`. `{@`, po którym nie następuje nazwa, opcjonalne pola i `}`, jest
+błędem `E_SYNTAX`. Tekst surowy nie zawiera miejsc. Drukarka zapisuje wywołanie
+`format` i zapisuje `{@` w tekście jako `{{@`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
+
+## 10. Programy zapisane jako tekst {#programs-written-as-text}
 
 Parametr `line` polecenia `run` jest tekstem, który Nurt czyta jako programy, potoki i przekierowania, bez powłoki. Jego gramatyka, na znakach tekstu:
 
@@ -140,7 +194,3 @@ char        = any - ws - "|" - ">" - "<" - "$" - "`" - ";" - "&" - "(" - ")"
 ```
 
 `#` na początku słowa również nie jest `char`. Przekierowania opisują cały potok: `>`, `>>` i `2>` to `stdout`, `stderr` i `mode`, `2>&1` to `merge_stderr`, a `<` to `stdin_file` pierwszego programu; przekierowanie wejścia po `|` jest błędem. Wiersz jest tekstem parametru, a nie składnią języka: drzewo powierzchniowe zawiera `run` z argumentem `line: "…"`, a wykonawca zamienia go na `command` i przekierowania przed zaplanowaniem programu. Wiersz jest najkrótszą formą potoku programów; zmierzone rozmiary są w `docs/commands/run.md`.
-
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
-<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
-<!-- Support: support@danaco-group.pl -->

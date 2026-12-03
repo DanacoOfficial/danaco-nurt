@@ -82,6 +82,25 @@ accounts kind: group
 host
 ```
 
+## System calls instead of programs
+
+On Linux the commands for kernel parameters, mounts, kernel modules, routes, DNS, the clock and power talk to the kernel and to systemd instead of starting programs:
+
+| Command | Interface | Fallback program |
+|---|---|---|
+| `sysctl.set` | the files below `/proc/sys` | `sysctl` |
+| `mount`, `unmount` | `fsopen(2)`, `fsconfig(2)`, `fsmount(2)`, `move_mount(2)`, `mount(2)`, `umount2(2)`; the mount table is `/proc/self/mountinfo` | `mount`, `umount`, `findmnt` |
+| `modules.load`, `modules.unload` | `finit_module(2)`, `init_module(2)`, `delete_module(2)`; the list is `/proc/modules` and the dependencies are `modules.dep` | `modprobe`, `lsmod` |
+| `network.route_add`, `network.route_remove` | rtnetlink | `ip` |
+| `network.dns_set` | `org.freedesktop.resolve1` on the system bus | `resolvectl` |
+| `clock.timezone_set`, `clock.ntp` | `org.freedesktop.timedate1` on the system bus | `timedatectl` |
+| `clock.set` | `clock_settime(2)` | `date` |
+| `power.restart`, `power.shutdown`, `power.cancel` | `org.freedesktop.login1` on the system bus | `shutdown` |
+
+The interface is detected when the operation starts. A system without it (no `/proc/sys`, no system bus, a kernel without `fsopen(2)`) is not an error: the command runs the program, and the report carries the note `native_fallback` with the detail `fallback: program` and the reason. A module that the configuration of `modprobe` names, a mount that needs a mount helper (`mount.nfs`, `mount.cifs`, `mount.fuse`), a loop device, a propagation option or the detection of the file system type always go to the program, because only the program applies that configuration. A refusal of the interface itself (no rights, a value that the kernel does not accept) ends the command as the refusal of the program would, with `E_PERMISSION` or `E_PRIVILEGE`; the program is not tried a second time. The journal, `undo` and `preview: true` work as before: the recorded states and the inverse operations do not depend on the way the change is made.
+
+Accounts, groups, partitions, file systems, the firewall and the package managers stay with the programs of the system (`useradd`, `usermod`, `userdel`, `groupadd`, `groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`, `nft`, `ufw`, `firewall-cmd`, `apt-get`, `dnf`, `pacman`, `zypper`). Accounts and groups are not edited in `/etc/passwd`, `/etc/shadow` and `/etc/group` directly, because the programs also apply `login.defs`, the ranges of identifiers, the files `/etc/subuid` and `/etc/subgid`, the mail spool and the cache of `nscd` or `sssd`, and take the locks (`lckpwdf`, `/etc/passwd.lock`) that every other tool of the system respects; a second implementation of that behaviour would drift from the programs. A program that is not installed ends the command with `E_EXTERNAL_MISSING`, and `fix` names the way to install it: `package.install "passwd" manager: apt` on Debian and Ubuntu, the package of the matching manager on Fedora, Arch and openSUSE, and the command line of `apk` on Alpine.
+
 ## Disks
 
 `disks` lists mounted volumes with their capacity and free space. The `journal.space` command reports how much of that space the journal holds.
