@@ -77,6 +77,7 @@ można go cofnąć, a usuwa go `reset: true`. Wywołanie bez sesji kończy się 
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
+| Warunki odwracalności | Z parametrami zmienia ustawienia sesji w katalogu stanu, poza dziennikiem; reset: true albo nowe wartości je przywracają. |
 
 ## Przykłady {#examples}
 
