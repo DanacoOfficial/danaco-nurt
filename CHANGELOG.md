@@ -283,6 +283,12 @@ their own version numbers, described in the specification.
   `ToUpper`, `ToLower`, `Trim`, `StartsWith`, `EndsWith`, `Contains`,
   `IndexOf`, `PadLeft`, `PadRight`, `Split` and `ToString`, and
   `[math]::Pow`, `Abs`, `Min`, `Max` and `Round`.
+- Translation of the environment of a session: `export NAME=value` and
+  `unset NAME` of bash, and `$env:NAME = value`, `$env:NAME = $null` and
+  `Remove-Item Env:NAME` of PowerShell, are `session env: {"NAME": "value"}`
+  (`null` removes the variable) when no program follows them; before a program
+  the variable stays in that `run` as `env:`. Consecutive `export` and `unset`
+  lines are one call.
 
 ## [0.1.5] - 2026-11-30
 

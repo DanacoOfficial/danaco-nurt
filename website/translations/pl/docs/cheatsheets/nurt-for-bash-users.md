@@ -115,6 +115,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: zmienna BUILD nie jest zdefiniowana; należy ją wcześniej przypisać (`BUILD=/home/user/app/build`) albo zapisać katalog |
 | B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | poprawiane automatycznie: `NAME=value` w osobnym wierszu jest instrukcją `let` z nazwą małymi literami; `$DIR` staje się wtedy `@dir`, a w tekście `"{@dir}/src"` |
 | B25 | `i=$((i + 1))` | `let i = evaluate @i + 1` | poprawiane automatycznie, gdy `i` było wcześniej przypisane; `${v#p}`, `${v%p}`, `${v/a/b}`, `${v:0:5}`, `${#v}`, `${v^^}` i `${v:-x}` stają się funkcjami, zob. przewodnik bash-migration |
+| B31 | `export CI=1` | `session env: {"CI": "1"}` | poprawiane automatycznie: bez programu po sobie `export` ustawia zmienną dla późniejszych uruchomień sesji; `unset NAME` daje `null`; przed programem zmienna zostaje w uruchomieniu (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

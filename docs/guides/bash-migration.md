@@ -74,6 +74,8 @@ run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 
 `NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
 
+`export NAME=value` and `unset NAME` with no program after them are `session env: {"NAME": "value"}` and `session env: {"NAME": null}`: the session keeps the variable, and every later `run` of the session gets it. Before a program the variable stays in that run (`env:`), as with `FOO=1 program`. `export NAME` without a value has no translation. Persistent variables of the account or of the machine are not changed by `session`; on Windows they are written with `write "registry:/HKCU/Environment/NAME"`.
+
 `$(( … ))` is an expression: `+ - * % **`, the comparisons, `&& || !`, `<< >> & | ^ ~` and `a ? b : c` are translated, and the integer division `/` is `quotient(a, b)` because `/` of Nurt gives a number. `i=$((i + 1))` is `let i = evaluate @i + 1`. Octal and hexadecimal literals, assignments inside the expression and `$1` are not translated.
 
 The parameter expansions are translated to the functions of the expression language:

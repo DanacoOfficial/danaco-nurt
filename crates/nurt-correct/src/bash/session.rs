@@ -486,8 +486,21 @@ impl<'a> Session<'a> {
                         index += 1;
                         continue;
                     }
-                    Some("export") => {
-                        env.extend(self.export(simple, last)?);
+                    Some("export" | "unset") => {
+                        if let Some(tail) = self.environment_tail(&steps[index..]) {
+                            let mut entries = std::mem::take(&mut env);
+                            for command in &tail {
+                                entries.extend(self.environment_entries(command)?);
+                            }
+                            let span = tail
+                                .iter()
+                                .map(|command| command.span)
+                                .reduce(syntax::join)
+                                .unwrap_or(simple.span);
+                            results.push((self.session_environment(entries, span), span));
+                            break;
+                        }
+                        env.extend(self.environment_entries(simple)?);
                         index += 1;
                         continue;
                     }
@@ -589,15 +602,73 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn export(&self, simple: &Simple, last: bool) -> Result<Vec<(String, Bound)>, Error> {
-        if last {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "environment_without_program",
-                simple.span,
-                &[],
-            ));
+    /// The statements from the first of `steps` to the end when each of them
+    /// is an `export` or `unset` and no program follows; the variables then
+    /// belong to the session and not to a program.
+    fn environment_tail<'s>(&self, steps: &[Step<'s>]) -> Option<Vec<&'s Simple>> {
+        steps
+            .iter()
+            .map(|step| {
+                single_simple(step.pipe).filter(|simple| {
+                    !step.background
+                        && matches!(self.word(simple, 0).as_deref(), Some("export" | "unset"))
+                })
+            })
+            .collect()
+    }
+
+    /// Variables named by an `export` or an `unset`: `null` marks a variable
+    /// that the programs no longer get.
+    fn environment_entries(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
+        if self.word(simple, 0).as_deref() == Some("unset") {
+            return self.unset(simple);
         }
+        self.export(simple)
+    }
+
+    fn unset(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
+        let mut entries = Vec::new();
+        for (index, word) in simple.words.iter().enumerate().skip(1) {
+            let text = word.value.literal().unwrap_or_default();
+            if index == 1 && text == "-v" {
+                continue;
+            }
+            if !is_plain_name(&text) {
+                return Err(self.error(
+                    ErrorCode::Uncorrectable,
+                    "invalid_value",
+                    word.span,
+                    &[("value", &word.value.raw)],
+                ));
+            }
+            entries.push((text, Bound::Node(Expr::Null { span: None })));
+        }
+        if entries.is_empty() {
+            return Err(self.missing("name"));
+        }
+        Ok(entries)
+    }
+
+    /// The call `session env: {…}` that sets or removes the variables for the
+    /// programs of the later calls of the session.
+    fn session_environment(&self, entries: Vec<(String, Bound)>, span: Span) -> Variants {
+        let stage = Stage {
+            name: "session".to_owned(),
+            args: vec![named("env", self.env_map(&entries))],
+            span: Some(span),
+        };
+        let variants = Variants::one(vec![stage], "habit");
+        self.record(
+            "B31",
+            CorrectionClass::Certain,
+            span,
+            piece_text(variants.primary()),
+            "habit",
+        );
+        variants
+    }
+
+    fn export(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut env = Vec::new();
         for word in &simple.words[1..] {
             let Some((name, value)) = word.value.raw.split_once('=') else {
@@ -1621,29 +1692,30 @@ impl<'a> Session<'a> {
         Ok(variants)
     }
 
+    /// The map `{NAME: value, …}` of the variables of a call.
+    fn env_map(&self, variables: &[(String, Bound)]) -> Expr {
+        let entries = variables
+            .iter()
+            .filter_map(|(name, value)| {
+                self.convert(value, Conversion::Text)
+                    .ok()
+                    .map(|v| MapEntry {
+                        k: name.clone(),
+                        v,
+                        span: None,
+                    })
+            })
+            .collect();
+        Expr::Map {
+            entries,
+            span: None,
+        }
+    }
+
     fn run_args(&self, options: &RunOptions) -> Vec<Arg> {
         let mut args = Vec::new();
         if !options.env.is_empty() {
-            let entries = options
-                .env
-                .iter()
-                .filter_map(|(name, value)| {
-                    self.convert(value, Conversion::Text)
-                        .ok()
-                        .map(|v| MapEntry {
-                            k: name.clone(),
-                            v,
-                            span: None,
-                        })
-                })
-                .collect();
-            args.push(named(
-                "env",
-                Expr::Map {
-                    entries,
-                    span: None,
-                },
-            ));
+            args.push(named("env", self.env_map(&options.env)));
         }
         if let Some(timeout) = &options.timeout
             && let Ok(value) = self.convert(timeout, Conversion::Duration)
