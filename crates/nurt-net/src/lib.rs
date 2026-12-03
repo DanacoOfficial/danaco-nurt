@@ -13,9 +13,9 @@
 //!
 //! The crate performs HTTP requests and downloads with TLS from the system
 //! certificate store, DNS resolution and network diagnostics, serves HTTP and
-//! WebSocket (`http.serve`) and connects to WebSocket servers (`ws.connect`).
-//! Unsafe code is limited to operating system interfaces for ICMP and
-//! network interfaces.
+//! WebSocket (`http.serve`), connects to WebSocket servers (`ws.connect`) and
+//! exchanges bytes over TCP and UDP sockets. Unsafe code is limited to operating
+//! system interfaces for ICMP and network interfaces.
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
@@ -31,6 +31,7 @@ pub mod interfaces;
 pub mod ping;
 pub mod serve;
 pub mod ws_client;
+pub mod socket;
 
 use std::sync::Arc;
 
@@ -66,6 +67,8 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         Arc::new(interfaces::Interfaces::new()),
         Arc::new(serve::HttpServe),
         Arc::new(ws_client::WsConnect),
+        Arc::new(socket::NetTcp),
+        Arc::new(socket::NetUdp),
     ];
     stages
         .into_iter()
