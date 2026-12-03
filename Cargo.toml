@@ -95,6 +95,7 @@ nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.5" }
 nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.5" }
 nurt = { path = "crates/nurt", version = "0.1.5" }
 nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.5" }
+nurt-ps-runtime = { path = "crates/nurt-ps-runtime", version = "0.1.5" }
 
 # Text, search and encodings.
 regex = "1.13.2"
@@ -344,6 +345,9 @@ libloading = "0.9.1"
 rayon = "1.12.0"
 crossbeam-channel = "0.5.17"
 parking_lot = "0.12.5"
+# Numbers of the PowerShell interpreter: [decimal] and [bigint].
+rust_decimal = "1.36.0"
+num-bigint = "0.4.8"
 indexmap = { version = "2.14.2", features = ["serde"] }
 smallvec = "1.16.6"
 bytes = "1.12.2"
