@@ -35,7 +35,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/upper.py\"] stdin: (read \"input-5.txt\") save_to: \"output-5.txt\"",
+  "oracle_program": "run [\"python\", \"tools/upper.py\"] stdin: (read \"input-5.txt\") save_to: \"output-5.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\nGet-Content input-5.txt | & $py tools/upper.py | Set-Content output-5.txt\n",
   "tags": [
     "run",

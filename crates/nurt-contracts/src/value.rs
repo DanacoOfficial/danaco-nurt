@@ -1068,7 +1068,8 @@ impl Instant {
     }
 
     /// Time elapsed from `earlier` to this instant, truncated to whole
-    /// milliseconds; negative when `earlier` is later.
+    /// milliseconds; negative when `earlier` is later, `None` when the
+    /// difference in nanoseconds overflows.
     #[must_use]
     pub fn duration_since(self, earlier: Self) -> Option<Duration> {
         self.0
