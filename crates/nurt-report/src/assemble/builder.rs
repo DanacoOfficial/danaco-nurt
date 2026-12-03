@@ -335,6 +335,20 @@ impl<'c> ReportBuilder<'c> {
         self
     }
 
+    /// Sets the exit code of the process that an `exit` statement asked for.
+    #[must_use]
+    pub fn exit(mut self, code: u8) -> Self {
+        self.report.exit = Some(code);
+        self
+    }
+
+    /// Sets the lines of the trace of the execution.
+    #[must_use]
+    pub fn trace(mut self, lines: Vec<String>) -> Self {
+        self.report.trace = lines;
+        self
+    }
+
     /// Sets the durations of the processing steps.
     #[must_use]
     pub fn timing(mut self, timing: Timing) -> Self {

@@ -1,6 +1,6 @@
 ---
 group: network
-summary: Żądania HTTP, pobieranie, rozwiązywanie nazw, ping i interfejsy sieciowe.
+summary: Żądania HTTP i serwer HTTP, WebSocket, pobieranie, rozwiązywanie nazw, ping, interfejsy sieciowe i gniazda.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -10,9 +10,11 @@ summary: Żądania HTTP, pobieranie, rozwiązywanie nazw, ping i interfejsy siec
 
 ## Zakres {#scope}
 
-Grupa wysyła żądania HTTP, pobiera pliki, rozwiązuje nazwy DNS, mierzy czasy
-odpowiedzi i wylicza interfejsy sieciowe hosta. Wszystkie polecenia są częścią
-Danaco Nurt; żadne z nich nie uruchamia programu.
+Grupa wysyła żądania HTTP, obsługuje HTTP, HTTPS i WebSocket jako serwer, łączy
+się z serwerami WebSocket, pobiera pliki, rozwiązuje nazwy DNS, mierzy czasy
+odpowiedzi, wylicza interfejsy sieciowe hosta i wymienia bajty przez gniazda TCP
+i UDP. Wszystkie polecenia są częścią Danaco Nurt; żadne z nich nie uruchamia
+programu.
 
 | Zadanie | Polecenie | Grupa |
 |---|---|---|
@@ -21,9 +23,9 @@ Danaco Nurt; żadne z nich nie uruchamia programu.
 | Cofnięcie pobrania | `undo` | core |
 | Sprawdzenie, z którymi hostami łączy się program | `nurt_check` | wszystkie grupy |
 
-Sprawdzenie programu (`nurt_check`) wylicza cele sieciowe `http.request` i
-`http.download` przed uruchomieniem programu, więc aplikacja osadzająca może
-zastosować własne reguły.
+Sprawdzenie programu (`nurt_check`) wylicza cele sieciowe `http.request`,
+`http.download`, `http.serve`, `ws.connect`, `net.tcp` i `net.udp` przed
+uruchomieniem programu, więc aplikacja osadzająca może zastosować własne reguły.
 
 ## Polecenia {#commands}
 
@@ -34,6 +36,10 @@ zastosować własne reguły.
 | `network.ping` | source | brak do `ping_result` | read | [network.ping](../commands/network.ping.md) |
 | `network.resolve` | source | brak do `dns_record` | read | [network.resolve](../commands/network.resolve.md) |
 | `network.interfaces` | source | brak do `network_interface` | read | [network.interfaces](../commands/network.interfaces.md) |
+| `http.serve` | change | brak do `map` | irreversible | [http.serve](../commands/http.serve.md) |
+| `ws.connect` | change | brak do `map` | irreversible | [ws.connect](../commands/ws.connect.md) |
+| `net.tcp` | change | brak do `map` | external, irreversible | [net.tcp](../commands/net.tcp.md) |
+| `net.udp` | change | brak do `map` | external, irreversible | [net.udp](../commands/net.udp.md) |
 
 ## Rekordy {#records}
 
@@ -44,6 +50,7 @@ zastosować własne reguły.
 | `dns_record` | `name`, `type`, `value`, `ttl` |
 | `network_interface` | `name`, `addresses`, `up` |
 | `effect` | `status`, `kind` |
+| `map` poleceń `net.tcp` i `net.udp` | `protocol`, `peer`, `local`, `sent`, `received`, `data`, `utf8`, `truncated`, `timed_out`, `elapsed` |
 
 Czasy odpowiedzi `ping_result` (`rtt_min`, `rtt_avg`, `rtt_max`,
 `rtt_stddev`) są podawane w milisekundach. `loss` jest wartością procentową.
@@ -79,20 +86,42 @@ a po nim skrót. Plik z innym skrótem nie jest zachowywany, a polecenie kończy
 się błędem `E_HASH_MISMATCH`. Zapis pliku przechodzi przez dziennik operacji,
 więc `undo` usuwa pobrany plik albo przywraca plik, który został zastąpiony.
 
+## Serwer HTTP i WebSocket {#http-server-and-websocket}
+
+`http.serve` odpowiada na żądania plikami z katalogu `root` i potokami wywołania:
+potok `handler` dostaje każde żądanie jako rekord `map` (`method`, `path`,
+`query`, `headers`, `body`, `json`, `remote`) i zwraca odpowiedź jako rekord z
+polem `status`, `body`, `json`, `file`, `headers`, `content_type` lub
+`location`. Żądanie, na które nie odpowiada żaden potok, dostaje `404`, a
+`filter` po `path` i `method` jest tablicą tras. Potok `websocket` obsługuje
+zdarzenia jednej ścieżki WebSocket, a `cert` i `key` przełączają serwer na
+HTTPS. Rozmiary, połączenia, żądania z jednego adresu na minutę oraz czas
+żądania i handlera są ograniczone, a serwer kończy pracę czysto po anulowaniu
+wykonania, po `duration` albo po `max_requests` odpowiedziach.
+
+`ws.connect` jest klientem: łączy się z adresem `ws://` lub `wss://`, wysyła
+wiadomości z `send`, czeka na `receive` wiadomości i zwraca każdą jako rekord.
+
+Oba polecenia są wymienione wśród skutków nieodwracalnych, ponieważ tego, co
+wysyłają, nie można cofnąć.
+
 ## Różnice między platformami {#platform-differences}
 
 | Polecenie | Linux | macOS | Windows |
 |---|---|---|---|
 | `http.request`, `http.download` | identyczne zachowanie | identyczne zachowanie | identyczne zachowanie |
+| `http.serve`, `ws.connect` | identyczne zachowanie | identyczne zachowanie | identyczne zachowanie |
 | `network.ping` | echo ICMP przez system | echo ICMP przez system | echo ICMP przez API systemu |
 | `network.resolve` | resolver systemu albo host w `server` | tak samo | tak samo |
 | `network.interfaces` | interfejsy systemu | interfejsy systemu | adaptery systemu |
+| `net.tcp`, `net.udp` | identyczne zachowanie | identyczne zachowanie | identyczne zachowanie |
 
 Polecenia zgłaszają następujące błędy:
 
 | Kod | Znaczenie |
 |---|---|
-| `E_NETWORK` | Niepowodzenie rozwiązywania nazwy, połączenia, TLS, proxy, przekierowania lub protokołu. |
+| `E_NETWORK` | Niepowodzenie rozwiązywania nazwy, połączenia, TLS, proxy, przekierowania, uzgadniania WebSocket lub protokołu. |
+| `E_IN_USE` | Adres `http.serve` jest używany przez inny program. |
 | `E_HASH_MISMATCH` | Skrót pobranego pliku różni się od `hash`. |
 | `E_TIMEOUT` | Upłynął `timeout` polecenia lub programu. |
 | `E_CANCELLED` | Wykonanie zostało anulowane. |
@@ -155,6 +184,18 @@ Wylistowanie interfejsów, które są włączone:
 
 ```nurt example
 network.interfaces |> filter up |> select name addresses
+```
+
+Udostępnienie katalogu na adresie pętli zwrotnej przez dziesięć minut:
+
+```nurt example
+http.serve 8080 root: "/home/user/www" duration: 10m
+```
+
+Wysłanie wiadomości do serwera WebSocket i oczekiwanie na jedną odpowiedź:
+
+```nurt example
+ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1
 ```
 
 ## Powiązane {#related}

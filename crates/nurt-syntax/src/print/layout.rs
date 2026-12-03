@@ -11,7 +11,9 @@
 
 //! Layout of statements, pipelines and stages in the three variants.
 
-use nurt_contracts::ast::{Arg, Expr, Head, Param, Pipeline, Program, Stage, Statement};
+use nurt_contracts::ast::{
+    Arg, Chain, ChainOp, Expr, Head, Param, Pipeline, Program, Stage, Statement,
+};
 
 use super::PrintError;
 use super::expr::{Ctx, Lead, Out, PREC_ANY, Printer, ends_open, fits, leading};
@@ -136,7 +138,68 @@ impl Printer {
                     .iter()
                     .map(|param| self.declaration(param))
                     .collect();
-                let head = format!("define {}({}) {{", construct.name, params.join(", "));
+                let returns = construct
+                    .returns
+                    .as_ref()
+                    .map_or_else(String::new, |ty| format!(": {ty}"));
+                let head = format!(
+                    "define {}({}){returns} {{",
+                    construct.name,
+                    params.join(", ")
+                );
+                self.closed(head, &construct.body)
+            }
+            Statement::Try(construct) => {
+                let mut lines = vec![line("try {".to_owned())];
+                lines.extend(self.block(&construct.body));
+                if let Some(handler) = &construct.on_error {
+                    let head = match &handler.name {
+                        Some(name) => format!("}} on_error as {name} {{"),
+                        None => "} on_error {".to_owned(),
+                    };
+                    lines.push(line(head));
+                    lines.extend(self.block(&handler.body));
+                }
+                if let Some(body) = &construct.finally {
+                    lines.push(line("} finally {".to_owned()));
+                    lines.extend(self.block(body));
+                }
+                lines.push(line("}".to_owned()));
+                lines
+            }
+            Statement::OnExit(construct) => self.closed("on_exit {".to_owned(), &construct.body),
+            Statement::OnSignal(construct) => {
+                let head = format!("on_signal {} {{", construct.signal);
+                self.closed(head, &construct.body)
+            }
+            Statement::Return(construct) => {
+                let text = match &construct.value {
+                    Some(value) => format!("return {}", self.inline(value)),
+                    None => "return".to_owned(),
+                };
+                vec![line(text)]
+            }
+            Statement::Exit(construct) => {
+                let text = match &construct.code {
+                    Some(code) => format!("exit {}", self.inline(code)),
+                    None => "exit".to_owned(),
+                };
+                vec![line(text)]
+            }
+            Statement::Import(construct) => {
+                let mut text = format!("import {}", literal::text(&construct.path));
+                if !construct.names.is_empty() {
+                    let names: Vec<String> = construct
+                        .names
+                        .iter()
+                        .map(|name| literal::text(name))
+                        .collect();
+                    text.push_str(&format!(" names: [{}]", names.join(", ")));
+                }
+                vec![line(text)]
+            }
+            Statement::With(construct) => {
+                let head = format!("with{} {{", self.options(&construct.options));
                 self.closed(head, &construct.body)
             }
             Statement::Params(construct) => {
@@ -147,6 +210,7 @@ impl Printer {
                 lines.push(line("}".to_owned()));
                 lines
             }
+            Statement::Chain(chain) => self.chain(chain),
             _ => {
                 self.unprintable(
                     "statement",
@@ -156,6 +220,40 @@ impl Printer {
                 Vec::new()
             }
         }
+    }
+
+    /// Prints the statements of a chain joined with `&&` and `||`; the
+    /// connector stays on the last line of the statement before it.
+    fn chain(&mut self, chain: &Chain) -> Vec<Segment> {
+        if chain.items.len() < 2 || chain.ops.len() + 1 != chain.items.len() {
+            self.unprintable(
+                "chain",
+                "has fewer than two statements or a connector count that does not match",
+                chain.span,
+            );
+        }
+        let mut lines: Vec<Segment> = Vec::new();
+        for (index, item) in chain.items.iter().enumerate() {
+            let mut part = self.statement(item);
+            if index == 0 {
+                lines = part;
+                continue;
+            }
+            let connector = match chain.ops.get(index - 1) {
+                Some(ChainOp::Or) => "||",
+                _ => "&&",
+            };
+            if part.is_empty() {
+                continue;
+            }
+            let first = part.remove(0);
+            match lines.last_mut() {
+                Some(last) => last.text = format!("{} {connector} {}", last.text, first.text),
+                None => lines.push(first),
+            }
+            lines.extend(part);
+        }
+        lines
     }
 
     /// A pipeline whose head is a stage with arguments and which has further

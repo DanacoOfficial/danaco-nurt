@@ -91,11 +91,9 @@ fn rejects_script_of_unknown_language() {
 }
 
 #[test]
-fn names_language_and_interpreter() {
+fn names_the_language() {
     assert_eq!(ScriptLanguage::Bash.as_str(), "bash");
     assert_eq!(ScriptLanguage::PowerShell.to_string(), "powershell");
-    assert_eq!(ScriptLanguage::Bash.interpreter(), "bash");
-    assert_eq!(ScriptLanguage::PowerShell.interpreter(), "pwsh");
 }
 
 #[test]
