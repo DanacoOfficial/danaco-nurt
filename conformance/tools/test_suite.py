@@ -397,6 +397,25 @@ class NameRules(unittest.TestCase):
     def test_generated_corpus_is_up_to_date(self) -> None:
         self.assertEqual(generate_correction.main(["--check"]), 0)
 
+    def test_every_command_has_a_seed_of_the_generator(self) -> None:
+        self.assertEqual(sorted(set(CATALOG) - set(generate_correction.SEEDS)), [])
+
+    def test_generated_files_start_with_the_producer_header(self) -> None:
+        text = generate_correction.Writer("sample", "Sample.").render()
+        self.assertTrue(text.startswith("# Copyright (c) 2026 Danaco Official"))
+        self.assertIn("\nformat = ", text)
+
+    def test_one_condition_names_the_systems_of_a_command(self) -> None:
+        def command(*systems: str) -> suite.Command:
+            return suite.Command("sample", "files", "change", "reversible", "change", {}, systems)
+
+        self.assertEqual(generate_correction.requires_for(command("linux", "macos")), ("os:unix",))
+        self.assertEqual(generate_correction.requires_for(command("linux")), ("os:linux",))
+        self.assertEqual(generate_correction.requires_for(command("windows")), ("os:windows",))
+        self.assertEqual(generate_correction.requires_for(command()), ())
+        with self.assertRaises(ValueError):
+            generate_correction.requires_for(command("linux", "windows"))
+
     def test_cached_resolution_follows_the_content_of_the_catalog_and_not_its_identity(self) -> None:
         def catalog(category: str) -> dict[str, suite.Command]:
             command = suite.Command("rename_entries", "files", category, "reversible", category, {}, ())
