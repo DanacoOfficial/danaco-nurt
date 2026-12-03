@@ -180,7 +180,7 @@ parametrów.
 
 ## Warunki {#conditions}
 
-`if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `r.exit_code == 0` po `let r = run …`.
+`if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `r.exit_code == 0` po `let r = run …`. Tłumaczenie ma dwa skutki, uruchomienie programu i zmianę w gałęzi, więc działa jako jeden blok `steps` albo jako skrypt (`nurt script`); wywołanie, które zawiera tylko uruchomienie programu, odczytuje jego kod przez `exit_code` w warunku.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi
