@@ -370,7 +370,7 @@ impl Interp {
     pub(crate) fn frame(&self) -> &Frame {
         match self.frames.last() {
             Some(frame) => frame,
-            None => &FALLBACK_FRAME_HOLDER,
+            None => &*FALLBACK_FRAME_HOLDER,
         }
     }
 
