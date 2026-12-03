@@ -92,7 +92,15 @@ The version of the package `nurt-setup` in `packaging/windows-installer/Cargo.to
 | 4 | build the wizard around that archive |
 | 5 | sign the wizard |
 
-The signature uses SHA-256, the name "Danaco Nurt" and the address of the project. The time stamp is requested from the first of `http://timestamp.digicert.com`, `http://time.certum.pl` and `http://timestamp.sectigo.com` that accepts a connection (`curl -m 8`); when none does, the files are signed without a time stamp and the script logs a warning. After each signature `osslsigncode verify -CAfile packaging/release/danaco-nurt-codesign.pem` runs: a missing signature stops the script, and a signature whose chain is not trusted is logged as a warning. The password file is read by `osslsigncode` only; the password is not an argument of any command, and no command line with it is logged. The key, the password file and the certificate of the release are not part of the repository; only the public certificate `packaging/release/danaco-nurt-codesign.pem` is.
+The signature uses SHA-256, the name "Danaco Nurt" and the address of the project. The time stamp is requested from the first of `http://timestamp.digicert.com`, `http://time.certum.pl` and `http://timestamp.sectigo.com` that accepts a connection (`curl -m 8`); when none does, the files are signed without a time stamp and the script logs a warning. Before the build, `--codesign` checks with `openssl` that `packaging/release/danaco-nurt-codesign.pem` is issued by `packaging/release/danaco-root-ca.pem`, has not expired and has the subject `CN=Danaco Holding Group Sp. z o.o.`. After each signature `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` runs and the script stops the release when the verification fails (no signature, or a chain that does not end at the authority), when the signer in the report is not `CN=Danaco Holding Group Sp. z o.o.` or when the issuer is not `CN=Danaco Holding Group Root CA`; an untrusted chain is not a warning. The password file is read by `osslsigncode` only; the password is not an argument of any command, and no command line with it is logged. The key, the password file and the PKCS#12 file of the release are not part of the repository; the public files are:
+
+| File | Content |
+|---|---|
+| `packaging/release/danaco-root-ca.pem` | Certification authority `CN=Danaco Holding Group Root CA`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`. |
+| `packaging/release/danaco-nurt-codesign.pem` | Signer `CN=Danaco Holding Group Sp. z o.o.`, extended key usage Code Signing, valid to 2029-12-03. |
+| `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem` | Self-signed certificate `CN=Danaco Nurt` of the releases 0.1.1 to 0.1.5, kept to verify them; the script does not use it. |
+
+To trust the signature on Windows, install the authority as administrator: `copy danaco-root-ca.pem danaco-root-ca.cer`, `certutil -addstore Root danaco-root-ca.cer` (or import it into "Trusted Root Certification Authorities"). Verification: `Get-AuthenticodeSignature .\nurt.exe` (status `Valid`) or `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe`. The releases 0.1.1 to 0.1.5 verify with `-CAfile packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
 
 ## clean-linux-check.sh
 
