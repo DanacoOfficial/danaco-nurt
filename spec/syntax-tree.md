@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Syntax trees: `nurt-ast/1` and `nurt-bound/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Syntax trees: `nurt-ast/1` and `nurt-bound/1`
@@ -30,7 +30,7 @@ serialize to exactly these documents.
 | Item | Surface tree | Bound tree |
 |---|---|---|
 | Format name | `nurt-ast/1` | `nurt-bound/1` |
-| Version member | `"nurt": "1.1"` | `"nurt": "1.1"` and `"bound": "1.1"` |
+| Version member | `"nurt": "1.2"` | `"nurt": "1.2"` and `"bound": "1.2"` |
 | Media type | `application/vnd.nurt.ast+json; v=1`, `application/vnd.nurt.ast+cbor; v=1` | `application/vnd.nurt.bound+json; v=1`, `application/vnd.nurt.bound+cbor; v=1` |
 | File extension | `.nurt.json` (tree), `.nurt` (program text, UTF-8) | — |
 | Schema | `nurt-ast-1.schema.json` | `nurt-bound-1.schema.json` |
@@ -146,7 +146,83 @@ admissible as parameter names and map keys.
 | `define` | `name`, `params?: [{name, type, default?}]`, `body` | `define rotate(dir: path, keep: int = 7) { … }` |
 | `params` | `params: [{name, type, default?}]` | `params { dir: path  days: int = 30 }` |
 
+### Error handling, cleanup and chains (version 1.2)
+
+Version 1.2 adds the statements below and the member `returns` of `define`.
+A reader of version 1.1 rejects a document that holds one of them with
+`E_AST_VERSION`, naming the node kinds it does not know. A document of
+version 1.1 is read unchanged.
+
+| `t` | Members | Text form |
+|---|---|---|
+| `try` | `body`, `on_error?: {name?, body, span?}`, `finally?: block` (at least one of `on_error` and `finally`) | `try { … } on_error as e { … } finally { … }` |
+| `on_exit` | `body` | `on_exit { remove "/srv/app/.lock" on_missing: skip }` |
+| `on_signal` | `signal` (`interrupt`, `terminate`, `hangup`), `body` | `on_signal interrupt { … }` |
+| `return` | `value?: expr` | `return @n * 2` |
+| `exit` | `code?: expr` (integer 0 to 255, default 0) | `exit 3` |
+| `import` | `path`, `names?: [text]` | `import "/srv/lib/deploy.nurt" names: ["rotate"]` |
+| `with` | `options: [{name, value}]` (`cwd`, `env`, `trace`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }`, `with trace: true { … }` |
+| `chain` | `items: [statement]` (at least two), `ops: ["and" \| "or"]` (one fewer than `items`) | `run ["make"] && run ["make", "test"] \|\| exit 1` |
+| `define` | adds `returns?: text` | `define fact(n: int): int { … }` |
+
 Rules of the constructs:
+
+1. A member of a `chain` is a pipeline, `break`, `continue`, `return` or
+   `exit`. The connectors have the same precedence and are applied from left
+   to right: `a && b || c` is `(a && b) || c`.
+2. A statement of a chain succeeds when it ends without an error and, for a
+   program run, with the exit code 0; it fails otherwise. `&&` runs the next
+   statement after a success and `||` after a failure; a skipped statement
+   neither runs nor fails. A statement that fails with an error is rolled back
+   before the next one runs, and the failure is not an error of the chain
+   while a later `||` handles it; cancellation and the time limit end the
+   chain. A chain that ends on a statement that failed with an error ends
+   with that error, and, as every construct is one journal entry, the whole
+   chain is then rolled back. A program that ends with a code other than 0
+   leaves its exit code to the report and no error.
+3. A `try` block is all or nothing: when a statement of the block fails, the
+   reversible changes of the block are rolled back, then `on_error` runs with
+   `name` bound to a record `{code, message, step}` of texts, then
+   `finally` runs. An error of `on_error` is the error of the construct after
+   `finally` ran. `return`, `exit`, `break` and `continue` pass through a
+   `try` after its `finally` ran.
+4. `on_exit` and `on_signal` are declarations at the top of the program, not
+   inside a block or a function. The statement registers a cleanup and runs
+   nothing. The cleanups run
+   after the last statement, after an error, after `exit` and, for
+   `on_signal`, when the signal arrives; they run in the reverse order of the
+   registration, each as a journal entry of its own, after the cancellation
+   of the program was lifted for them. A cleanup is not rolled back by the
+   failure it follows, and its failure does not replace the error of the
+   program. Two cleanups of the same signal are allowed; one cleanup does not
+   run twice. A program that ends by cancellation runs the cleanups of
+   `on_signal interrupt` after a request to cancel and those of
+   `on_signal terminate` and `on_signal hangup` after a shutdown.
+5. `return` ends the function that holds it and gives its value; `return`
+   without a value gives no value. The value of a function with a `returns`
+   type is checked against it. A function without `returns` gives the list of
+   records of its last statement, as before. `return` outside a function is
+   refused when the program is bound.
+6. `exit N` ends the program with the exit code `N` of the process `nurt`; the
+   report has the member `exit` with the code. The cleanups of `on_exit` run
+   before the process ends. `exit` is refused inside a function when the
+   program is bound; a function ends with `return` and the caller decides
+   whether the program ends.
+7. `import` names a script file whose statements are only `define` and
+   `import`; the engine replaces the statement with the `define` statements of
+   the file before binding. A relative path is relative to the directory of the
+   importing file. A cycle, a file that holds another statement and a file
+   that the account does not own or that others can write are refused.
+8. `with` has the options `cwd`, `env` and `trace`; the block is a scope: when the
+   program is bound, `cwd` is added to every stage of the block that takes a
+   parameter `cwd` and does not give it, and `env` to every stage that takes
+   `env`, merged with the map the stage gives, whose entries win; neither is
+   visible after the block. Relative paths of other parameters are resolved
+   against the call parameter `base`, not against `cwd`. `trace` is `true` or
+   `false` written out: inside the block the trace of the execution is on or
+   off (`spec/report.md`, section 2.3), whatever the call option says.
+
+Rules of the version 1.1 constructs:
 
 1. A call of a function is a `stage` whose name is the function; the parser
    reads `name(…)` as the notation of a call for every name defined earlier in
@@ -154,11 +230,16 @@ Rules of the constructs:
 2. `type` is written as in the catalog: `path`, `int`, `list<text>`,
    `enum(a, b)`. A parameter name is declared once.
 3. Options are named; a bare option name is `true` (`atomic`). The options of
-   `each` are `parallel` and `atomic`, of `repeat` `until`, `every`, `limit`
-   and `atomic`, of `while` `limit` and `atomic`.
+   `each` are `parallel`, `atomic` and `step` (version 1.2), of `repeat`
+   `until`, `every`, `limit` and `atomic`, of `while` `limit` and `atomic`.
 4. In a condition `exists <operand>` is a `call` of `exists`.
 5. The spans of a construct cover it from its first word to the closing brace.
    The formatter keeps the comments of a construct before it.
+5a. (version 1.2) A `define` may be a statement of the body of a function; the
+   binder then keeps the names of the enclosing function visible in its body.
+   `call(name, …)` is a `call` expression of the built-in function `call`
+   whose first argument is the text with the name of a function of the
+   program.
 
 Rules of the surface tree:
 
@@ -196,7 +277,7 @@ Rules of the surface tree:
 Example: `ports state: listen |> filter port == 8080`
 
 ```json
-{"nurt": "1.1", "program": {"statements": [{"t": "pipeline",
+{"nurt": "1.2", "program": {"statements": [{"t": "pipeline",
   "head": {"t": "stage", "name": "ports", "args": [
     {"name": "state", "value": {"t": "ident", "v": "listen", "span": [1, 14, 1, 20]}, "span": [1, 7, 1, 20]}],
     "span": [1, 1, 1, 20]},
@@ -283,23 +364,42 @@ Binding rules:
    the phases `source`, `transform`, `check`, `after` and `verify` have the
    effect `read`.
 
-### Control constructs of the bound tree (version 1.1)
+### Control constructs of the bound tree (version 1.1 and 1.2)
 
 The statements `when`, `each`, `repeat`, `while`, `break`, `continue`,
-`steps`, `define` and `params` have the same names and blocks as in the
-surface tree, with these differences: a condition and a source are bound
+`steps`, `define`, `params`, `try`, `on_exit`, `on_signal`, `return`, `exit`,
+`with` and `chain` have the same names and blocks as in the surface tree
+(`import` does not exist in the bound tree: the engine has replaced it), with
+these differences: the members `cwd` and `env` of `with` are bound
+expressions, `trace` of `with` is a boolean that is omitted when absent, and `returns` of `define` is a canonical type; the handler of
+`try` has the same members as in the surface tree; a condition and a source are bound
 expressions of type `bool` and of a list; the options of a loop are members
-(`parallel`, `atomic` (omitted when `true`), `every_ms`, `limit`); a limit is
+(`parallel`, `atomic` (omitted when `true`), `step`, `every_ms`, `limit`); a limit is
 `{"kind": "iterations", "n": N}` or `{"kind": "time", "ms": N}`; a parameter
 has a canonical `type` and a bound `default`. A function call is a pipeline
 head `{"t": "call", "name", "args"}` whose `args` list every parameter by name,
 with `default: true` on the values that come from the declaration. A reading
-pipeline inside an expression is a `sub` value and `exists` is a `call`.
+pipeline inside an expression is a `sub` value and `exists` is a `call`. A
+pipeline in parentheses where a parameter takes a `text` or a `path` is the
+`call` `output_of` with the `sub` value as its only argument: the executor
+runs the pipeline before the stage is bound and replaces the call by the
+output of a `run` without its trailing line breaks, or by the only field of the
+only record of a reading pipeline. `output_of` is not a function of the
+language and cannot be written in a program.
 Binding checks, before any effect: conditions are not statically another type
 than `bool`; options have their names and types; `break` and `continue` stand
 inside a loop; `params` is the first statement; functions are defined before
-their first call, the body of a function sees only its parameters, and a call
-names every required parameter with a value of its type.
+their first call (a function may call itself), the body of a function sees only
+its parameters, and a call names every required parameter with a value of its
+type; `return` stands inside a function and `exit` outside of one; the signal
+of `on_signal` is `interrupt`, `terminate` or `hangup`; the value of `exit` is
+an integer expression; `with` sets `cwd`, `env`, `trace` or several of them,
+`cwd` of type `path`, `env` a map of text and `trace` a written `true` or
+`false`; the source of an `each` is a list or a range with both
+bounds, and the option `step` is a positive integer allowed for a range only;
+the value a function with `returns` gives is checked against that type when
+the function ends, and a function that ends without a `return` of that type
+fails with `E_TYPE`.
 
 ## 5. Phases
 
@@ -310,7 +410,7 @@ names every required parameter with a value of its type.
 | `check` | `assert` before the effect; failure changes nothing | none |
 | `mutate` | the single change stage | change, journaled |
 | `run` | the single program-running stage | program effects, tracked |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
 | `verify` | `verify (…)`; failure rolls the effect back | rollback |
 
 A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase
@@ -318,6 +418,15 @@ A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase
 Any other stage after the effect is rejected with `E_ONE_EFFECT`. The pipeline
 of a `let` has no stage of phase `mutate` or `run`. A decoded bound tree that
 breaks these rules is rejected with `E_AST_SCHEMA`.
+
+A chain of programs is one effect. Before the phases are assigned the binder
+moves every `run` that gives `input: stdin` and stands directly after a `run`
+into the `pipe` parameter of that `run`, as a map of its parameters (the first
+positional argument is `command`; `input` is dropped): `run ["a"] |> run ["b"]
+cwd: "/x" input: stdin` is bound as `run ["a"] pipe: [{command: ["b"], cwd:
+"/x"}]`. The surface tree keeps the stages as written; only the bound tree
+holds the merged `run`. A `run` with `input: stdin` after any other command
+stays a stage of its own and receives the records on its standard input.
 
 ## 6. `ast_hash`
 

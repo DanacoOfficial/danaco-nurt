@@ -25,10 +25,12 @@ use crate::pattern::RegexCache;
 use crate::units::parse_instant;
 use crate::{idna, path};
 
+mod collection;
 mod format;
 mod number;
 mod process;
 mod text;
+mod time;
 
 /// Names of the built-in functions, in the order of the language
 /// reference.
@@ -95,6 +97,13 @@ pub const FUNCTIONS: &[&str] = &[
     "hostname",
     "elapsed",
     "env",
+    "sum",
+    "sort",
+    "reverse",
+    "at",
+    "format_time",
+    "time_parts",
+    "url_encode",
 ];
 
 /// Largest number of fraction digits accepted by `round`.
@@ -216,6 +225,8 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
             .or_else(|| format::call(name, args))
             .or_else(|| text::call(name, args, ctx))
             .or_else(|| process::call(name, args, ctx))
+            .or_else(|| collection::call(name, args))
+            .or_else(|| time::call(name, args, ctx))
             .unwrap_or_else(|| Err(unknown_function(name))),
     }
 }
