@@ -25,7 +25,12 @@
 //!   runtime and the host user interface;
 //! - [`gateway::SystemGateway`]: system operations executed through the
 //!   Nurt engine, with the operation journal and undo;
-//! - [`error::RuntimeError`]: exceptions and error records.
+//! - [`error::RuntimeError`]: exceptions and error records;
+//! - [`module::ModuleLoader`]: the interface to the module loader.
+//!
+//! It also contains the interpreter: [`Session`] runs parsed scripts with
+//! the conversions, operators, statements, functions, pipelines, formatting,
+//! classes and jobs of PowerShell 7.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -35,21 +40,52 @@ pub mod context;
 pub mod error;
 pub mod gateway;
 pub mod instance;
+pub mod module;
 pub mod psobject;
 pub mod registry;
 pub mod types;
 pub mod value;
+
+mod binder;
+mod callctx;
+mod calls;
+mod classes;
+mod cmdlet_obj;
+mod convert;
+mod core_more;
+mod corelib;
+mod errors;
+mod eval;
+mod exec;
+mod format;
+mod interp;
+mod jobs;
+mod lang_types;
+mod members;
+mod modules;
+mod native;
+mod numfmt;
+mod operators;
+mod parse;
+mod scope;
+mod session;
+mod streams;
 
 pub use crate::cmdlet::{
     BoundParameters, Cmdlet, CmdletContext, CmdletInfo, CmdletInstance, ParameterSpec, Platforms,
     SessionAccess,
 };
 pub use crate::context::{CallContext, HostStream, Platform, PsHost};
+pub use crate::corelib::register_core;
 pub use crate::error::{ErrorCategory, RuntimeError};
 pub use crate::gateway::{GatewayOptions, GatewayResult, SystemGateway};
 pub use crate::instance::NetInstance;
+pub use crate::jobs::JobSerializer;
+pub use crate::lang_types::LanguageTypes;
+pub use crate::module::{ModuleInfo, ModuleLoader, ModulePlan, ModuleSpec};
 pub use crate::psobject::{PsMember, PsObject};
 pub use crate::registry::CommandRegistry;
+pub use crate::session::{BufferHost, Session, SessionOptions};
 pub use crate::types::{
     MemberInfo, MemberKind, PsType, TypeKind, TypeProvider, TypeRef, TypeRegistry,
 };

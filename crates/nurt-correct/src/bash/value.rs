@@ -33,6 +33,9 @@ const MAX_ARITHMETIC_DEPTH: usize = 64;
 /// Largest value of `$RANDOM` of bash.
 const RANDOM_LIMIT: i64 = 32_767;
 
+/// Milliseconds in a second, the unit of a duration literal.
+const MILLIS_PER_SECOND: u64 = 1_000;
+
 /// A part of a word: literal text, or the expression of an expansion.
 enum Piece {
     Text(String),
@@ -75,6 +78,9 @@ impl Session<'_> {
                     .find(|c: char| !(c == '_' || c.is_ascii_alphanumeric()))
                     .unwrap_or(content.len());
                 let base = &content[..end];
+                if content[end..].starts_with(":=") {
+                    return is_plain_name(base);
+                }
                 is_plain_name(base) && self.is_named(&base.to_ascii_lowercase())
             }
             _ => true,
@@ -100,6 +106,9 @@ impl Session<'_> {
         let (variable, operator) = name.split_at(end);
         if variable.is_empty() || !is_plain_name(variable) {
             return Err(self.unsupported(span, "this parameter expansion"));
+        }
+        if let Some(fallback) = operator.strip_prefix(":=") {
+            return Ok(self.assign_default(variable, fallback, span));
         }
         let subject = self.reference(variable, word)?;
         self.apply_operator(subject, operator, span)
@@ -140,12 +149,6 @@ impl Session<'_> {
                     "choose",
                     vec![present, operand(&operator[2..]), text_of(String::new())],
                 )
-            }
-            _ if operator.starts_with(":=") => {
-                return Err(self.unsupported(
-                    span,
-                    "`${v:=x}` assigns while it reads; write `let v = default(@v, \"x\")` and use `@v`",
-                ));
             }
             _ if operator.starts_with("##") => {
                 self.strip("strip_prefix", subject, &operator[2..], true, span)?
@@ -232,8 +235,66 @@ impl Session<'_> {
         Ok(call("substring", args))
     }
 
-    /// The expression of the body of `$(( … ))`.
-    pub(crate) fn arithmetic(&self, body: &str, span: Span) -> Result<Expr, Error> {
+    /// `${v:=x}`: the named value `let v = default(@v, "x")`, which the
+    /// expansion then reads. A variable that no earlier statement set is
+    /// unset, so the value is the fallback alone.
+    fn assign_default(&self, variable: &str, fallback: &str, span: Span) -> Expr {
+        let name = variable.to_ascii_lowercase();
+        let fallback = text_of(unquote(fallback));
+        let value = if self.is_named(&name) {
+            call("default", vec![named(&name), fallback])
+        } else {
+            fallback
+        };
+        let written = self.bind_named_let(&name, evaluate(value));
+        self.record("B26", CorrectionClass::Certain, span, written, "ref");
+        named(&name)
+    }
+
+    /// An assignment inside `$(( … ))`: the named value that the assignment
+    /// sets, then the value that the arithmetic expression has.
+    fn change(&self, found: Assigned<'_>, span: Span) -> Result<Expr, Error> {
+        let (name, value, result) = match found {
+            Assigned::Operation {
+                name,
+                operator,
+                operand,
+            } => {
+                let operand = self.parse_arithmetic(operand, span)?;
+                let value = match compound(operator) {
+                    Some(operation) => operation.apply(self.current(name, span)?, operand),
+                    None => operand,
+                };
+                (name, value, named(&name.to_ascii_lowercase()))
+            }
+            Assigned::Step { name, up, post } => {
+                let step = if up { BinOp::Add } else { BinOp::Sub };
+                let value = Operation::Node(step).apply(self.current(name, span)?, integer(1));
+                let undo = if up { BinOp::Sub } else { BinOp::Add };
+                let result = if post {
+                    Operation::Node(undo).apply(named(&name.to_ascii_lowercase()), integer(1))
+                } else {
+                    named(&name.to_ascii_lowercase())
+                };
+                (name, value, result)
+            }
+        };
+        let written = self.bind_named_let(&name.to_ascii_lowercase(), evaluate(value));
+        self.record("B26", CorrectionClass::Certain, span, written, "ref");
+        Ok(result)
+    }
+
+    /// The reference to a variable that an assignment reads, or the error of
+    /// an unknown variable.
+    fn current(&self, name: &str, span: Span) -> Result<Expr, Error> {
+        let lower = name.to_ascii_lowercase();
+        if self.is_named(&lower) {
+            return Ok(named(&lower));
+        }
+        Err(self.unknown_variable(name, span, "unknown_variable"))
+    }
+
+    fn parse_arithmetic(&self, body: &str, span: Span) -> Result<Expr, Error> {
         let mut parser = Arithmetic {
             session: self,
             chars: body.chars().collect(),
@@ -246,6 +307,16 @@ impl Session<'_> {
         if parser.at < parser.chars.len() {
             return Err(self.unsupported(span, "this arithmetic expression"));
         }
+        Ok(expr)
+    }
+
+    /// The expression of the body of `$(( … ))`; an assignment inside it
+    /// binds the named value first.
+    pub(crate) fn arithmetic(&self, body: &str, span: Span) -> Result<Expr, Error> {
+        let expr = match assigned(body) {
+            Some(found) => self.change(found, span)?,
+            None => self.parse_arithmetic(body, span)?,
+        };
         self.record(
             "B25",
             CorrectionClass::Certain,
@@ -274,6 +345,7 @@ impl Session<'_> {
                 ),
                 "random(0..32767)",
             ),
+            "SECONDS" => (elapsed_seconds(), "to_int(elapsed() / 1s)"),
             _ => return None,
         };
         self.record(
@@ -341,7 +413,114 @@ pub(crate) fn evaluate(expr: Expr) -> Pipeline {
 
 /// Whether `name` is a variable that [`Session::special_variable`] reads.
 fn is_special_variable(name: &str) -> bool {
-    matches!(name, "$" | "PPID" | "HOSTNAME" | "RANDOM")
+    matches!(name, "$" | "PPID" | "HOSTNAME" | "RANDOM" | "SECONDS")
+}
+
+/// The whole seconds since the program started, which is `$SECONDS`.
+fn elapsed_seconds() -> Expr {
+    call(
+        "to_int",
+        vec![Expr::Bin {
+            op: BinOp::Div,
+            l: Box::new(call("elapsed", Vec::new())),
+            r: Box::new(Expr::Dur {
+                v: MILLIS_PER_SECOND,
+                span: None,
+            }),
+            span: None,
+        }],
+    )
+}
+
+/// The reference `@name` to a named value.
+fn named(name: &str) -> Expr {
+    Expr::Ref(Ref {
+        name: name.to_owned(),
+        fields: Vec::new(),
+        span: None,
+    })
+}
+
+/// An assignment that is the whole body of `$(( … ))`.
+enum Assigned<'t> {
+    /// `name = operand` (empty operator) or `name += operand` and its kin.
+    Operation {
+        name: &'t str,
+        operator: &'t str,
+        operand: &'t str,
+    },
+    /// `++name`, `name--` and their kin; `post` tells that the expression
+    /// has the value from before the step.
+    Step { name: &'t str, up: bool, post: bool },
+}
+
+/// Operators of compound assignment, the longest first.
+const ASSIGNMENT_OPERATORS: [&str; 12] = [
+    "<<=", ">>=", "**=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "=",
+];
+
+/// The assignment that makes the whole body, when it is one.
+fn assigned(body: &str) -> Option<Assigned<'_>> {
+    let body = body.trim();
+    for (mark, up) in [("++", true), ("--", false)] {
+        if let Some(name) = body.strip_prefix(mark).map(str::trim)
+            && is_plain_name(name)
+        {
+            return Some(Assigned::Step {
+                name,
+                up,
+                post: false,
+            });
+        }
+        if let Some(name) = body.strip_suffix(mark).map(str::trim)
+            && is_plain_name(name)
+        {
+            return Some(Assigned::Step {
+                name,
+                up,
+                post: true,
+            });
+        }
+    }
+    let end = body
+        .find(|c: char| !(c == '_' || c.is_ascii_alphanumeric()))
+        .unwrap_or(body.len());
+    let (name, rest) = body.split_at(end);
+    if !is_plain_name(name) {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let operator = ASSIGNMENT_OPERATORS
+        .iter()
+        .copied()
+        .find(|operator| rest.starts_with(*operator))?;
+    let operand = rest[operator.len()..].trim();
+    if operand.is_empty() || operand.starts_with('=') {
+        return None;
+    }
+    Some(Assigned::Operation {
+        name,
+        operator: &operator[..operator.len() - 1],
+        operand,
+    })
+}
+
+/// The operation of a compound assignment: `+` for `+=`.
+fn compound(operator: &str) -> Option<Operation> {
+    Some(match operator {
+        "+" => Operation::Node(BinOp::Add),
+        "-" => Operation::Node(BinOp::Sub),
+        "*" => Operation::Node(BinOp::Mul),
+        "/" => Operation::Function("quotient"),
+        "%" => Operation::Function("mod"),
+        "<<" => Operation::Function("shift_left"),
+        ">>" => Operation::Function("shift_right"),
+        "&" => Operation::Function("bit_and"),
+        "|" => Operation::Function("bit_or"),
+        "^" => Operation::Function("bit_xor"),
+        "**" => Operation::Function("pow"),
+        _ => return None,
+    })
 }
 
 fn call(function: &str, args: Vec<Expr>) -> Expr {
@@ -657,6 +836,9 @@ impl Arithmetic<'_, '_> {
         }
         let lower = word.to_ascii_lowercase();
         if !self.session.is_named(&lower) {
+            if let Some(expr) = self.session.special_variable(&word, self.span) {
+                return Ok(expr);
+            }
             return Err(self
                 .session
                 .unknown_variable(&word, self.span, "unknown_variable"));
