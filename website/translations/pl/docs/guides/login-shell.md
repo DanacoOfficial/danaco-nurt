@@ -61,6 +61,27 @@ accounts.modify "ann" shell: "/bin/bash" privilege: elevated
 
 Bez użycia `nurt` to samo robi `chsh -s /bin/bash ann` albo `usermod -s /bin/bash ann`. Usunięcie pakietu `nurt` usuwa `/usr/bin/nurt` z `/etc/shells`; powłokę kont należy zmienić wcześniej.
 
+## Zastąpienie bash i dash przez `nurt` {#replace-bash-and-dash-with-nurt}
+
+Plik wykonywalny uruchamia interpreter POSIX sh i bash z crate `nurt-shcompat`, gdy jest wywołany jako `sh`, `dash`, `ash` (dialekt `sh`) lub `bash` (dialekt `bash`) albo przez podpolecenie `nurt sh` i `nurt bash`. Przyjmuje opcje powłoki (`-c`, `-s`, `-i`, `-l`, `-e`, `-u`, `-x`, `-o nazwa`, `--norc`, `--noprofile`, `--rcfile plik`, `--version`) i zwraca status wyjścia skryptu. Raport z uruchomienia, które przechodzi przez silnik, niesie notę `compat: sh` lub `compat: bash`.
+
+```text
+nurt bash -c 'a=(x y z); echo "${#a[@]} ${a[1]}"'
+nurt sh -c 'for f in /etc/*.conf; do echo "$f"; done | head -n 2'
+nurt bash --version
+```
+
+Pierwszy wiersz wypisuje `3 y`, drugi dwa pierwsze pliki `.conf` z `/etc`, a trzeci wiersz wersji emulowanego bash.
+
+Archiwa i `install.sh` tworzą dowiązania `sh`, `bash` i pozostałe nazwy obok `nurt` w katalogu programu. Aby sam system używał `nurt` jako `/bin/sh` i `/bin/bash`, zainstaluj pakiet `nurt-shell` (budowany przez `packaging/deb/build-shell-deb.sh` i podpakiet `.rpm`). Dowiązuje on `/usr/bin/sh`, `/usr/bin/bash`, `/usr/bin/rbash` i `/usr/bin/dash` do `nurt`, wpisuje powłoki do `/etc/shells` i zastępuje pakiety `bash` i `dash`:
+
+```text
+apt-get install ./nurt_0.1.6_amd64.deb ./nurt-shell_0.1.6_amd64.deb
+```
+
+Potem `apt` usuwa `bash` i `dash`, a skrypty opiekuna innych pakietów, jednostki `systemd`, `cron`, `make` i hooki `git` działają na interpreterze wbudowanym w `nurt`. Skrypt `tools/shcompat/debian-acceptance.sh` sprawdza to na maszynie Debian 13, którą można odtworzyć. Droga powrotna to `apt-get install bash dash`, co usuwa `nurt-shell`. Usunięcie pakietu `nurt-shell` usuwa jego wiersze z `/etc/shells`; najpierw zmień powłokę kont.
+
+## Windows {#windows}
 ## Windows {#windows}
 
 Instalator zapisuje profil „Danaco Nurt” dla Windows Terminal (opcja „Windows Terminal profile”). Aby każda nowa karta otwierała `nurt`, należy wybrać ten profil jako domyślny w Windows Terminal: Ustawienia, Uruchamianie, Domyślny profil, „Danaco Nurt”. Profil uruchamia `nurt.exe` na terminalu, który wczytuje plik startowy `%APPDATA%\nurt\init.nurt`; plik systemowy to `%PROGRAMDATA%\nurt\init.nurt`. Dla hosta konsoli bez Windows Terminal należy uruchamiać `nurt.exe` jako program skrótu. Opcje `-c`, `-l` i `-` oraz wywołanie jako skrypt (`nurt script.nurt`) działają jak w systemie Linux; wiersze `#!` czyta `nurt`, a system je ignoruje.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xml:base="https://www.powershellgallery.com/api/v2/" xmlns="http://www.w3.org/2005/Atom" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata">
+  <title type="text">Packages</title>
+  <id>https://www.powershellgallery.com/api/v2/FindPackagesById</id>
+  <entry>
+    <id>https://www.powershellgallery.com/api/v2/Packages(Id='Sample',Version='2.1.0')</id>
+    <title type="text">Sample</title>
+    <author><name>Sample Team</name></author>
+    <m:properties>
+      <d:Version>2.1.0</d:Version>
+      <d:Description>Sample &amp; test module</d:Description>
+      <d:Authors>Sample Team</d:Authors>
+      <d:IsPrerelease m:type="Edm.Boolean">false</d:IsPrerelease>
+      <d:ProjectUrl></d:ProjectUrl>
+    </m:properties>
+  </entry>
+  <entry>
+    <id>https://www.powershellgallery.com/api/v2/Packages(Id='Sample',Version='3.0.0-beta1')</id>
+    <title type="text">Sample</title>
+    <m:properties>
+      <d:Version>3.0.0-beta1</d:Version>
+      <d:Description>Prerelease</d:Description>
+      <d:Authors>Sample Team</d:Authors>
+      <d:IsPrerelease m:type="Edm.Boolean">true</d:IsPrerelease>
+    </m:properties>
+  </entry>
+  <entry>
+    <id>https://www.powershellgallery.com/api/v2/Packages(Id='Sample',Version='1.0.0')</id>
+    <title type="text">Sample</title>
+    <m:properties>
+      <d:Version>1.0.0</d:Version>
+      <d:Description />
+      <d:Authors>Old Team</d:Authors>
+      <d:IsPrerelease m:type="Edm.Boolean">false</d:IsPrerelease>
+    </m:properties>
+  </entry>
+  <entry>
+    <id>https://www.powershellgallery.com/api/v2/Packages(Id='Other',Version='0.9')</id>
+    <title type="text">Other</title>
+    <m:properties>
+      <d:Version>0.9</d:Version>
+      <d:Description>Another module</d:Description>
+      <d:Authors>Other Team</d:Authors>
+    </m:properties>
+  </entry>
+</feed>

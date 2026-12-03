@@ -383,7 +383,12 @@ i listy; opcje pętli są składnikami (`parallel`, `atomic` (pomijane, gdy `tru
 `default`. Wywołanie funkcji jest głową potoku `{"t": "call", "name", "args"}`,
 której `args` wymieniają każdy parametr z nazwą, z `default: true` przy
 wartościach pochodzących z deklaracji. Potok odczytu wewnątrz wyrażenia jest
-wartością `sub`, a `exists` jest `call`. Wiązanie sprawdza, przed jakimkolwiek
+wartością `sub`, a `exists` jest `call`. Potok w nawiasach, zapisany tam, gdzie
+parametr przyjmuje `text` lub `path`, jest `call` `output_of`, którego jedynym
+argumentem jest wartość `sub`: wykonawca uruchamia potok przed powiązaniem
+etapu i zastępuje wywołanie wyjściem `run` bez końcowych znaków końca wiersza
+albo jedynym polem jedynego rekordu potoku odczytu. `output_of` nie jest
+funkcją języka i nie można go zapisać w programie. Wiązanie sprawdza, przed jakimkolwiek
 skutkiem: warunki nie są statycznie innego typu niż `bool`; opcje mają swoje
 nazwy i typy; `break` i `continue` stoją wewnątrz pętli; `params` jest pierwszą
 instrukcją; funkcje są definiowane przed swoim pierwszym wywołaniem (funkcja może wywoływać
@@ -407,13 +412,22 @@ typu, kończy się błędem `E_TYPE`.
 | `check` | `assert` przed skutkiem; niepowodzenie niczego nie zmienia | brak |
 | `mutate` | jedyny etap zmiany | zmiana, zapisana w dzienniku |
 | `run` | jedyny etap uruchamiający program | skutki programu, śledzone |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
 | `verify` | `verify (…)`; niepowodzenie wycofuje skutek | wycofanie |
 
 Potok ma co najwyżej jeden etap fazy `mutate` lub `run`. Etapy fazy `after`
 stoją wyłącznie po nim, a `verify`, gdy jest obecny, jest ostatnim etapem. Każdy
 inny etap po skutku jest odrzucany z błędem `E_ONE_EFFECT`. Zdekodowane drzewo
 powiązane, które łamie te reguły, jest odrzucane z błędem `E_AST_SCHEMA`.
+
+Łańcuch programów jest jednym skutkiem. Zanim zostaną przypisane fazy, powiązywacz przenosi
+każde `run` z `input: stdin`, stojące bezpośrednio po `run`, do parametru `pipe` tego `run`,
+jako mapę jego parametrów (pierwszy argument pozycyjny to `command`; `input` jest
+pomijane): `run ["a"] |> run ["b"] cwd: "/x" input: stdin` jest wiązane jako
+`run ["a"] pipe: [{command: ["b"], cwd: "/x"}]`. Drzewo powierzchniowe zachowuje etapy
+w postaci zapisanej; tylko drzewo powiązane zawiera połączone `run`. `run` z
+`input: stdin` po jakimkolwiek innym poleceniu pozostaje osobnym etapem i otrzymuje
+rekordy na standardowe wejście.
 
 ## 6. `ast_hash` {#6-asthash}
 
