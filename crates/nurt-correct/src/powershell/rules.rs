@@ -105,6 +105,9 @@ const SECOND_UNIT: &str = "s";
 /// Regex flag that ignores case.
 const IGNORE_CASE_FLAG: &str = "i";
 
+/// Command that runs a program.
+const RUN_COMMAND: &str = "run";
+
 /// Entry of the table used for redirections, `> F` and `>> F`.
 const REDIRECTION_CMDLET: &str = "Out-File";
 
@@ -567,7 +570,7 @@ impl<'a> Session<'a> {
             .collect()
     }
 
-    fn known_let(&self, written: &str) -> Option<String> {
+    pub(crate) fn known_let(&self, written: &str) -> Option<String> {
         let_name(written).filter(|name| self.let_record(name).is_some())
     }
 
@@ -583,6 +586,12 @@ impl<'a> Session<'a> {
                 if let Some(exit) = self.environment_exit(pipeline, statement.start, statement.end)
                 {
                     return exit;
+                }
+                if let Some(removal) = self.environment_removal(pipeline, statement) {
+                    return Ok(removal);
+                }
+                if let Some(setting) = self.environment_setting(pipeline, statement) {
+                    return setting;
                 }
                 let (pipeline, _) = self.pipeline(pipeline)?;
                 self.require_working_directory(&pipeline, statement.start, statement.end)?;
@@ -601,10 +610,13 @@ impl<'a> Session<'a> {
                 var_end,
                 value,
             } => {
+                if var.is_environment() {
+                    return self.environment_assignment(statement, var, value);
+                }
                 if var.scope.is_some() {
                     return Err(self.uncorrectable(
                         "variable_scope",
-                        "scoped and environment variables are not set; give environment variables to a program with run env:",
+                        "scoped variables are not set; name a result with let",
                         statement.start,
                         statement.end,
                         "help run",
@@ -813,6 +825,206 @@ impl<'a> Session<'a> {
         })
     }
 
+    /// `$env:NAME = value`: the variable of the session, which the programs
+    /// of the later calls get. `$null` removes the variable.
+    fn environment_assignment(
+        &mut self,
+        statement: &Statement,
+        var: &super::lex::VarRef,
+        value: &Pipeline,
+    ) -> Result<TranslatedStatement, Error> {
+        let [Element::Expression(inner)] = value.elements.as_slice() else {
+            return Err(self.uncorrectable(
+                "variable_scope",
+                "an environment variable is set to one value: a text, a number or a named result",
+                statement.start,
+                statement.end,
+                HELP_CORRECTIONS,
+            ));
+        };
+        let removes = matches!(
+            &inner.kind,
+            ValueKind::Variable(null) if null.scope.is_none() && null.name.eq_ignore_ascii_case("null")
+        );
+        let expr = if removes {
+            Expr::Null { span: None }
+        } else {
+            match self.output_value(inner)? {
+                Expr::Int { v, .. } => Expr::Text {
+                    v: v.to_string(),
+                    span: None,
+                },
+                other => other,
+            }
+        };
+        Ok(self.session_environment(statement, vec![(var.name.clone(), expr)]))
+    }
+
+    /// `[Environment]::SetEnvironmentVariable('NAME', 'value')` with the
+    /// process scope or none: the variable of the session. `None` for any
+    /// other statement.
+    fn environment_setting(
+        &mut self,
+        pipeline: &Pipeline,
+        statement: &Statement,
+    ) -> Option<Result<TranslatedStatement, Error>> {
+        let [Element::Expression(value)] = pipeline.elements.as_slice() else {
+            return None;
+        };
+        let ValueKind::Member {
+            base,
+            name,
+            args: Some(args),
+        } = &value.kind
+        else {
+            return None;
+        };
+        let ValueKind::Type(type_name) = &base.kind else {
+            return None;
+        };
+        let kind = type_name.to_ascii_lowercase();
+        let is_setter = kind.strip_prefix("system.").unwrap_or(&kind) == "environment"
+            && name.eq_ignore_ascii_case("setenvironmentvariable");
+        is_setter.then(|| self.set_environment_variable(statement, args))
+    }
+
+    fn set_environment_variable(
+        &mut self,
+        statement: &Statement,
+        args: &[Value],
+    ) -> Result<TranslatedStatement, Error> {
+        let refuse = |this: &Self, problem: &str, message: &str| {
+            this.uncorrectable(
+                problem,
+                message,
+                statement.start,
+                statement.end,
+                "help environment",
+            )
+        };
+        if !(2..=3).contains(&args.len()) {
+            return Err(refuse(
+                self,
+                "environment_call",
+                "SetEnvironmentVariable takes a name, a value and optionally a scope",
+            ));
+        }
+        if let Some(scope) = args.get(2) {
+            let process = matches!(
+                &scope.kind,
+                ValueKind::Literal(text) | ValueKind::Bare(text) if text.eq_ignore_ascii_case("process")
+            );
+            if !process {
+                return Err(refuse(
+                    self,
+                    "environment_scope",
+                    "only the variables of the session are set; persistent variables of the account or of the machine are written to the registry",
+                ));
+            }
+        }
+        let name = match self.value_expr(&args[0])? {
+            Expr::Text { v, .. } if !v.is_empty() && !v.contains(['=', '\0']) => v,
+            _ => {
+                return Err(refuse(
+                    self,
+                    "environment_call",
+                    "the name of the variable is a text",
+                ));
+            }
+        };
+        let value = match self.value_expr(&args[1])? {
+            Expr::Int { v, .. } => Expr::Text {
+                v: v.to_string(),
+                span: None,
+            },
+            other => other,
+        };
+        Ok(self.session_environment(statement, vec![(name, value)]))
+    }
+
+    /// `Remove-Item Env:NAME`: the variable is removed from the session.
+    /// `None` for any other statement.
+    fn environment_removal(
+        &mut self,
+        pipeline: &Pipeline,
+        statement: &Statement,
+    ) -> Option<TranslatedStatement> {
+        let [Element::Command(command)] = pipeline.elements.as_slice() else {
+            return None;
+        };
+        let removal = ["remove-item", "ri", "del", "erase", "rm"]
+            .iter()
+            .any(|alias| command.name.eq_ignore_ascii_case(alias));
+        let target = match command.args.as_slice() {
+            [RawArg::Value(value)] => value,
+            [
+                RawArg::Param {
+                    name,
+                    value: Some(value),
+                    ..
+                },
+            ] if name.eq_ignore_ascii_case("path") || name.eq_ignore_ascii_case("literalpath") => {
+                value
+            }
+            _ => return None,
+        };
+        let (ValueKind::Bare(word) | ValueKind::Literal(word)) = &target.kind else {
+            return None;
+        };
+        let name = word
+            .get(..4)
+            .filter(|drive| drive.eq_ignore_ascii_case("env:"))
+            .and_then(|_| word.get(4..))
+            .filter(|name| !name.is_empty() && !name.contains(['*', '?', '[', '=', '\0']))?;
+        if !removal {
+            return None;
+        }
+        let entries = vec![(name.to_owned(), Expr::Null { span: None })];
+        Some(self.session_environment(statement, entries))
+    }
+
+    /// The call `session env: {NAME: value, ...}` with its correction.
+    fn session_environment(
+        &mut self,
+        statement: &Statement,
+        entries: Vec<(String, Expr)>,
+    ) -> TranslatedStatement {
+        let span = self.span(statement.start, statement.end);
+        let entries = entries
+            .into_iter()
+            .map(|(k, v)| MapEntry { k, v, span: None })
+            .collect();
+        let stage = NurtStage {
+            name: "session".to_owned(),
+            args: vec![Arg {
+                name: Some("env".to_owned()),
+                value: Expr::Map {
+                    entries,
+                    span: None,
+                },
+                span: None,
+            }],
+            span: Some(span),
+        };
+        let pipeline = NurtPipeline {
+            head: Head::Stage(stage),
+            stages: Vec::new(),
+            span: Some(span),
+        };
+        let statement_node = NurtStatement::Pipeline(pipeline);
+        let rule = self.table.syntax.environment;
+        self.record_correction(
+            rule,
+            (statement.start, statement.end),
+            statement_text(&statement_node),
+            CorrectionKind::Habit,
+        );
+        TranslatedStatement {
+            statement: statement_node,
+            effect: false,
+        }
+    }
+
     pub(crate) fn pipeline_effect(&self, pipeline: &NurtPipeline) -> bool {
         let head = match &pipeline.head {
             Head::Stage(stage) => Some(stage),
@@ -1017,7 +1229,16 @@ impl<'a> Session<'a> {
             ValueKind::Literal(_)
             | ValueKind::Expandable(_)
             | ValueKind::Bare(_)
-            | ValueKind::Number(_) => {
+            | ValueKind::Number(_)
+            | ValueKind::Binary { .. }
+            | ValueKind::Member { .. } => {
+                let computed = matches!(
+                    value.kind,
+                    ValueKind::Binary { .. } | ValueKind::Member { .. }
+                );
+                if continued && computed {
+                    return Err(self.expression_error(value));
+                }
                 if continued {
                     chain.literal = Some(value.clone());
                     return Ok(());
@@ -1043,7 +1264,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn expression_error(&self, value: &Value) -> Error {
+    pub(crate) fn expression_error(&self, value: &Value) -> Error {
         self.uncorrectable(
             "expression",
             "a PowerShell expression has no Nurt form; write the commands that compute the value",
@@ -1053,7 +1274,7 @@ impl<'a> Session<'a> {
         )
     }
 
-    fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
+    pub(crate) fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
         self.uncorrectable(
             "unknown_variable",
             format!("`${name}` is not a result named with let in this program"),
@@ -1089,11 +1310,92 @@ impl<'a> Session<'a> {
                     .collect::<Result<_, _>>()?,
                 span: Some(span),
             }),
+            ValueKind::Binary { .. } | ValueKind::Member { .. } => self.value_expr(value),
+            ValueKind::Expandable(parts)
+                if parts.iter().any(|part| !matches!(part, StrPart::Text(_))) =>
+            {
+                self.value_expr(value)
+            }
             _ => Ok(text(self.plain(value)?, span)),
         }
     }
 
+    /// Redirections of a program: `2>&1` and `*>&1` join the errors to the
+    /// output, `> F` and `>> F` write the output to a file, `2> F` writes the
+    /// errors and `*> F` writes both. Returns `false` when the last stage is
+    /// not a program or the redirection is another one.
+    fn program_redirection(
+        &mut self,
+        redirection: &Redirection,
+        chain: &mut Chain,
+    ) -> Result<bool, Error> {
+        let redirect = redirection.redirect;
+        let span = self.span(redirection.start, redirection.end);
+        let ident = |name: &str| Expr::Ident {
+            v: name.to_owned(),
+            span: Some(span),
+        };
+        if chain
+            .last_mut()
+            .is_none_or(|stage| stage.name != RUN_COMMAND)
+        {
+            return Ok(false);
+        }
+        if redirect.merge {
+            if !matches!(redirect.stream, Some('2' | '*')) {
+                return Ok(false);
+            }
+            if let Some(stage) = chain.last_mut() {
+                stage.args.push(named(
+                    "merge_stderr",
+                    Expr::Bool {
+                        v: true,
+                        span: Some(span),
+                    },
+                ));
+            }
+            return Ok(true);
+        }
+        let Some(target) = redirection.target.clone() else {
+            return Ok(false);
+        };
+        if !matches!(redirect.stream, None | Some('1' | '2' | '*')) {
+            return Ok(false);
+        }
+        let path = self.path_expr(&target)?;
+        let mut args = Vec::new();
+        match redirect.stream {
+            Some('2') => args.push(named("stderr", path)),
+            Some('*') => {
+                args.push(named("stdout", path));
+                args.push(named("stderr", ident("stdout")));
+            }
+            _ => args.push(named("stdout", path)),
+        }
+        if redirect.append {
+            args.push(named("mode", ident("append")));
+        }
+        let table = self.table;
+        let rule = table.cmdlet(REDIRECTION_CMDLET).map(|cmdlet| cmdlet.rule);
+        if let Some(stage) = chain.last_mut() {
+            stage.args.extend(args);
+            let to = fragment_text(std::slice::from_ref(stage));
+            if let Some(rule) = rule {
+                self.command_correction(
+                    rule,
+                    Class::Certain,
+                    (redirection.start, redirection.end),
+                    to,
+                );
+            }
+        }
+        Ok(true)
+    }
+
     fn redirection(&mut self, redirection: &Redirection, chain: &mut Chain) -> Result<(), Error> {
+        if self.program_redirection(redirection, chain)? {
+            return Ok(());
+        }
         let redirect = redirection.redirect;
         let target = redirection
             .target
@@ -1168,6 +1470,9 @@ impl<'a> Session<'a> {
             Some(Handler::ForEach) => self.foreach_object(command, cmdlet, chain),
             Some(Handler::Attrib) => self.attrib(command, cmdlet, chain),
             Some(Handler::Icacls) => self.icacls(command, cmdlet, chain),
+            Some(Handler::Tee) => self.tee_object(command, cmdlet, chain),
+            Some(Handler::NewObject) => self.new_object(command, cmdlet, chain),
+            Some(Handler::Schtasks) => self.schtasks(command, cmdlet, chain),
             None => self.cmdlet_command(command, cmdlet, continued, chain),
         }
     }
@@ -2984,6 +3289,40 @@ impl<'a> Session<'a> {
             self.command_correction(cmdlet.rule, Class::Certain, range, to);
             return Ok(());
         }
+        if script_block::has_parallel(command) {
+            return Err(self.uncorrectable(
+                "parallel_loop",
+                "no loops; write each (RECORDS) as item { … } parallel: N, where N is the -ThrottleLimit and the block is the script block",
+                range.0,
+                range.1,
+                "help each",
+            ));
+        }
+        if let Some(replacement) = script_block::line_replacement(command) {
+            let on_lines = self
+                .input_record(chain.record.as_deref(), command.start, command.end)
+                .is_ok_and(|record| record.name == "line");
+            if on_lines {
+                let span = self.span(command.start, command.end);
+                let flags = if replacement.ignore_case { "i" } else { "" };
+                let stage = NurtStage {
+                    name: "replace".to_owned(),
+                    args: vec![
+                        positional(Expr::Regex {
+                            v: replacement.pattern,
+                            flags: flags.to_owned(),
+                            span: Some(span),
+                        }),
+                        positional(text(replacement.with, span)),
+                    ],
+                    span: Some(span),
+                };
+                let to = fragment_text(std::slice::from_ref(&stage));
+                chain.push(stage);
+                self.command_correction(cmdlet.rule, Class::Certain, range, to);
+                return Ok(());
+            }
+        }
         let mut error = self.uncorrectable(
             "no_loops",
             "no loops; one pattern per step",
@@ -3090,6 +3429,232 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// `Tee-Object F` after a program becomes `tee: ["F"]` of its `run`;
+    /// `-Append` is `mode: append`. The copy of records has no Nurt form.
+    fn tee_object(
+        &mut self,
+        command: &Command,
+        cmdlet: &Cmdlet,
+        chain: &mut Chain,
+    ) -> Result<(), Error> {
+        let span = self.span(command.start, command.end);
+        let mut path: Option<Value> = None;
+        let mut append = false;
+        let mut args = command.args.iter();
+        while let Some(arg) = args.next() {
+            match arg {
+                RawArg::Param {
+                    name,
+                    value,
+                    start,
+                    end,
+                } => {
+                    let lower = name.to_ascii_lowercase();
+                    if lower == "append" {
+                        append = true;
+                    } else if matches!(lower.as_str(), "filepath" | "path" | "literalpath") {
+                        let given = match value {
+                            Some(value) => Some(value.clone()),
+                            None => match args.next() {
+                                Some(RawArg::Value(value)) => Some(value.clone()),
+                                _ => None,
+                            },
+                        };
+                        path = given;
+                    } else {
+                        return Err(self.uncorrectable(
+                            "tee_parameter",
+                            format!(
+                                "`-{name}` has no Nurt form; Tee-Object takes a file and -Append"
+                            ),
+                            *start,
+                            *end,
+                            "help run",
+                        ));
+                    }
+                }
+                RawArg::Value(value) if path.is_none() => path = Some(value.clone()),
+                RawArg::Value(value) => {
+                    return Err(self.uncorrectable(
+                        "tee_parameter",
+                        "Tee-Object takes one file",
+                        value.start,
+                        value.end,
+                        "help run",
+                    ));
+                }
+            }
+        }
+        let Some(path) = path else {
+            return Err(self.uncorrectable(
+                "tee_parameter",
+                "Tee-Object needs a file",
+                command.start,
+                command.end,
+                "help run",
+            ));
+        };
+        if chain
+            .last_mut()
+            .is_none_or(|stage| stage.name != RUN_COMMAND)
+        {
+            return Err(self.uncorrectable(
+                "tee_without_program",
+                "Tee-Object is translated after a program, as tee: of its run; write the records with write and read them again with lines",
+                command.start,
+                command.end,
+                "help run",
+            ));
+        }
+        let file = self.path_expr(&path)?;
+        if let Some(stage) = chain.last_mut() {
+            stage.args.push(named(
+                "tee",
+                Expr::List {
+                    items: vec![file],
+                    span: Some(span),
+                },
+            ));
+            if append {
+                stage.args.push(named(
+                    "mode",
+                    Expr::Ident {
+                        v: "append".to_owned(),
+                        span: Some(span),
+                    },
+                ));
+            }
+            let to = fragment_text(std::slice::from_ref(stage));
+            self.command_correction(
+                cmdlet.rule,
+                Class::Certain,
+                (command.start, command.end),
+                to,
+            );
+        }
+        Ok(())
+    }
+
+    /// `New-Object System.Net.Sockets.TcpClient("host", 80)` and the same with
+    /// `-ArgumentList` become the connection `net.tcp "host" 80 receive: none`;
+    /// `UdpClient` becomes `net.udp`. The object is not kept: the connection is
+    /// opened and closed by the one command, and the stream of the client has
+    /// no Nurt form, so the text to send is given with `send:`.
+    fn new_object(
+        &mut self,
+        command: &Command,
+        cmdlet: &Cmdlet,
+        chain: &mut Chain,
+    ) -> Result<(), Error> {
+        let span = self.span(command.start, command.end);
+        let mut type_name: Option<String> = None;
+        let mut arguments: Vec<Value> = Vec::new();
+        let mut args = command.args.iter();
+        while let Some(arg) = args.next() {
+            match arg {
+                RawArg::Param {
+                    name,
+                    value,
+                    start,
+                    end,
+                } => {
+                    let lower = name.to_ascii_lowercase();
+                    let given = match value {
+                        Some(value) => Some(value.clone()),
+                        None => match args.next() {
+                            Some(RawArg::Value(value)) => Some(value.clone()),
+                            _ => None,
+                        },
+                    };
+                    match (lower.as_str(), given) {
+                        ("typename", Some(value)) => type_name = value.plain_text(),
+                        ("argumentlist" | "args", Some(value)) => {
+                            arguments.extend(value_items(&value));
+                        }
+                        _ => {
+                            return Err(self.uncorrectable(
+                                "new_object_parameter",
+                                format!("`-{name}` has no Nurt form; New-Object takes a type and its arguments"),
+                                *start,
+                                *end,
+                                "help net.tcp",
+                            ));
+                        }
+                    }
+                }
+                RawArg::Value(value) if type_name.is_none() => type_name = value.plain_text(),
+                RawArg::Value(value) => arguments.extend(value_items(value)),
+            }
+        }
+        let kind = type_name
+            .as_deref()
+            .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase());
+        let command_name = match kind.as_deref() {
+            Some("tcpclient") => "net.tcp",
+            Some("udpclient") => "net.udp",
+            _ => {
+                return Err(self.uncorrectable(
+                    "new_object_type",
+                    "only TcpClient and UdpClient have a Nurt form; objects of other types have none",
+                    command.start,
+                    command.end,
+                    "help net.tcp",
+                ));
+            }
+        };
+        let [host, port] = arguments.as_slice() else {
+            return Err(self.uncorrectable(
+                "new_object_arguments",
+                "the client needs a host and a port, written as New-Object System.Net.Sockets.TcpClient(\"host\", 80)",
+                command.start,
+                command.end,
+                "help net.tcp",
+            ));
+        };
+        let host_text = self.plain(host)?;
+        let port_text = self.plain(port)?;
+        let Ok(port_number) = port_text.parse::<i64>() else {
+            return Err(self.uncorrectable(
+                "new_object_arguments",
+                "the port must be a number",
+                port.start,
+                port.end,
+                "help net.tcp",
+            ));
+        };
+        let stage = NurtStage {
+            name: command_name.to_owned(),
+            args: vec![
+                positional(text(host_text, span)),
+                positional(Expr::Int {
+                    v: port_number,
+                    span: Some(span),
+                }),
+                named(
+                    "receive",
+                    Expr::Ident {
+                        v: "none".to_owned(),
+                        span: Some(span),
+                    },
+                ),
+            ],
+            span: Some(span),
+        };
+        let to = fragment_text(std::slice::from_ref(&stage));
+        chain.push(stage);
+        self.command_correction(
+            cmdlet.rule,
+            Class::Certain,
+            (command.start, command.end),
+            to,
+        );
+        self.note(
+            cmdlet.rule,
+            "the client is not kept: the connection is opened and closed by the one command; give the text to send with send:",
+        );
+        Ok(())
+    }
+
     /// `icacls P` becomes `info "P"`; changes of permissions have no
     /// translation.
     fn icacls(
@@ -3123,6 +3688,209 @@ impl<'a> Session<'a> {
             to,
         );
         Ok(())
+    }
+
+    /// `schtasks /delete`, `/run`, `/change`, `/query` and `/create` become
+    /// the commands of `schedule`: a task of the scheduler is a schedule.
+    fn schtasks(
+        &mut self,
+        command: &Command,
+        cmdlet: &Cmdlet,
+        chain: &mut Chain,
+    ) -> Result<(), Error> {
+        let range = (command.start, command.end);
+        let span = self.span(range.0, range.1);
+        let mut words = Vec::with_capacity(command.args.len());
+        for arg in &command.args {
+            let word = match arg {
+                RawArg::Value(value) => value.plain_text(),
+                RawArg::Param { .. } => None,
+            };
+            let Some(word) = word else {
+                return Err(self.schtasks_form(range));
+            };
+            words.push(word);
+        }
+        let task = option_of(&words, "/tn");
+        let verb = words.first().map(|word| word.to_ascii_lowercase());
+        let has = |name: &str| words.iter().any(|word| word.eq_ignore_ascii_case(name));
+        let stage = match (verb.as_deref(), task) {
+            (Some("/delete"), Some(task)) => schedule_stage("schedule.remove", Some(task), span),
+            (Some("/run"), Some(task)) => schedule_stage("schedule.run", Some(task), span),
+            (Some("/change"), Some(task)) if has("/disable") => {
+                schedule_stage("schedule.pause", Some(task), span)
+            }
+            (Some("/change"), Some(task)) if has("/enable") => {
+                schedule_stage("schedule.resume", Some(task), span)
+            }
+            (Some("/query"), task) => schedule_stage("schedule.list", task, span),
+            (Some("/create"), Some(task)) => match schtasks_create(&words, task, span) {
+                Some(stage) => stage,
+                None => return Err(self.schtasks_form(range)),
+            },
+            _ => return Err(self.schtasks_form(range)),
+        };
+        let to = fragment_text(std::slice::from_ref(&stage));
+        chain.push(stage);
+        self.command_correction(cmdlet.rule, Class::Certain, range, to);
+        Ok(())
+    }
+
+    fn schtasks_form(&mut self, range: (usize, usize)) -> Error {
+        self.uncorrectable(
+            "system_task",
+            "only /create with /sc daily, hourly or minute, and /delete, /run, /change with /enable or /disable, and /query have a Nurt form; use the commands of schedule",
+            range.0,
+            range.1,
+            "help schedule.create",
+        )
+    }
+}
+
+/// The value after the option `name` of a Windows program.
+fn option_of<'w>(words: &'w [String], name: &str) -> Option<&'w str> {
+    let at = words
+        .iter()
+        .position(|word| word.eq_ignore_ascii_case(name))?;
+    words.get(at + 1).map(String::as_str)
+}
+
+/// A command of `schedule` with the name of the schedule.
+fn schedule_stage(name: &str, task: Option<&str>, span: Span) -> NurtStage {
+    NurtStage {
+        name: name.to_owned(),
+        args: task
+            .map(|task| positional(text(task, span)))
+            .into_iter()
+            .collect(),
+        span: Some(span),
+    }
+}
+
+/// Largest interval of `/sc minute /mo N` in minutes: one day.
+const MAX_MINUTE_INTERVAL: u64 = 1440;
+
+/// `schedule.create` for `schtasks /create /tn T /tr PROGRAM /sc daily`
+/// (also `hourly` and `minute`, with `/st` and `/mo`); `None` for any other
+/// form.
+fn schtasks_create(words: &[String], task: &str, span: Span) -> Option<NurtStage> {
+    let program = option_of(words, "/tr")?;
+    let schedule = option_of(words, "/sc")?.to_ascii_lowercase();
+    let (hour, minute) = clock_time(option_of(words, "/st").unwrap_or("00:00"))?;
+    let every = match option_of(words, "/mo") {
+        None => 1,
+        Some(text) => text
+            .parse::<u64>()
+            .ok()
+            .filter(|count| (1..=MAX_MINUTE_INTERVAL).contains(count))?,
+    };
+    let trigger = match schedule.as_str() {
+        "daily" if every == 1 => named("cron", text(format!("{minute} {hour} * * *"), span)),
+        "hourly" if every == 1 => named("cron", text(format!("{minute} * * * *"), span)),
+        "hourly" => named("cron", text(format!("{minute} */{every} * * *"), span)),
+        "minute" => named(
+            "every",
+            Expr::Dur {
+                v: every * 60_000,
+                span: Some(span),
+            },
+        ),
+        _ => return None,
+    };
+    let argv = split_command_line(program);
+    let (first, rest) = argv.split_first()?;
+    let mut items = vec![text(windows_program(first), span)];
+    items.extend(rest.iter().map(|word| text(word.as_str(), span)));
+    let run = NurtStage {
+        name: "run".to_owned(),
+        args: vec![positional(Expr::List {
+            items,
+            span: Some(span),
+        })],
+        span: Some(span),
+    };
+    let action = Expr::Sub {
+        p: NurtPipeline {
+            head: Head::Stage(run),
+            stages: Vec::new(),
+            span: Some(span),
+        },
+        span: Some(span),
+    };
+    Some(NurtStage {
+        name: "schedule.create".to_owned(),
+        args: vec![
+            positional(text(task, span)),
+            trigger,
+            named("action", action),
+        ],
+        span: Some(span),
+    })
+}
+
+/// Hour and minute of `HH:MM`.
+fn clock_time(written: &str) -> Option<(u32, u32)> {
+    let (hour, minute) = written.split_once(':')?;
+    let (hour, minute) = (hour.parse::<u32>().ok()?, minute.parse::<u32>().ok()?);
+    (hour < 24 && minute < 60).then_some((hour, minute))
+}
+
+/// The words of a command line; a double quotation mark groups words.
+fn split_command_line(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    let mut started = false;
+    for character in line.chars() {
+        match character {
+            '"' => {
+                quoted = !quoted;
+                started = true;
+            }
+            space if space.is_whitespace() && !quoted => {
+                if started {
+                    words.push(std::mem::take(&mut current));
+                    started = false;
+                }
+            }
+            other => {
+                current.push(other);
+                started = true;
+            }
+        }
+    }
+    if started {
+        words.push(current);
+    }
+    words
+}
+
+/// A program path of Windows in the notation of Nurt: `C:\Tools\a.exe` is
+/// `C:/Tools/a.exe`; any other word stays as written.
+fn windows_program(program: &str) -> String {
+    if program.as_bytes().get(1) == Some(&b':') || program.starts_with("\\\\") {
+        program.replace('\\', "/")
+    } else {
+        program.to_owned()
+    }
+}
+
+/// The values of an argument list: the items of `a, b` or the one value;
+/// the items of `(a, b)` written in parentheses.
+fn value_items(value: &Value) -> Vec<Value> {
+    match &value.kind {
+        ValueKind::List(items) => items.clone(),
+        ValueKind::Paren(script) => match script.statements.as_slice() {
+            [statement] => match &statement.kind {
+                StatementKind::Pipeline(pipeline) => match pipeline.elements.as_slice() {
+                    [Element::Expression(inner)] => value_items(inner),
+                    _ => vec![value.clone()],
+                },
+                StatementKind::Assign { .. } => vec![value.clone()],
+            },
+            _ => vec![value.clone()],
+        },
+        _ => vec![value.clone()],
     }
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Script languages accepted by the migration and their detection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Script languages accepted by the migration and their detection.
@@ -36,15 +36,6 @@ impl ScriptLanguage {
         match self {
             Self::Bash => "bash",
             Self::PowerShell => "powershell",
-        }
-    }
-
-    /// Returns the program that runs a script of this language unchanged, `bash` or `pwsh`.
-    #[must_use]
-    pub const fn interpreter(self) -> &'static str {
-        match self {
-            Self::Bash => "bash",
-            Self::PowerShell => "pwsh",
         }
     }
 

@@ -164,7 +164,7 @@ jest odczytywany bez zmian.
 | `return` | `value?: expr` | `return @n * 2` |
 | `exit` | `code?: expr` (liczba całkowita od 0 do 255, domyślnie 0) | `exit 3` |
 | `import` | `path`, `names?: [text]` | `import "/srv/lib/deploy.nurt" names: ["rotate"]` |
-| `with` | `options: [{name, value}]` (`cwd`, `env`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }` |
+| `with` | `options: [{name, value}]` (`cwd`, `env`, `trace`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }`, `with trace: true { … }` |
 | `chain` | `items: [statement]` (co najmniej dwie), `ops: ["and" \| "or"]` (o jeden mniej niż `items`) | `run ["make"] && run ["make", "test"] \|\| exit 1` |
 | `define` | dodaje `returns?: text` | `define fact(n: int): int { … }` |
 
@@ -216,12 +216,14 @@ Reguły konstrukcji:
    powiązaniem. Ścieżka względna jest liczona od katalogu pliku importującego.
    Cykl, plik zawierający inną instrukcję oraz plik, którego konto nie jest
    właścicielem lub który inni mogą zapisywać, są odrzucane.
-8. `with` ma opcje `cwd` i `env`; blok jest zasięgiem: przy wiązaniu programu
+8. `with` ma opcje `cwd`, `env` i `trace`; blok jest zasięgiem: przy wiązaniu programu
    `cwd` jest dodawane do każdego etapu bloku, który przyjmuje parametr `cwd` i
    go nie podaje, a `env` do każdego etapu, który przyjmuje `env`, połączone z
    mapą podaną przez etap, której wpisy wygrywają; żadne z nich nie jest widoczne
    po bloku. Ścieżki względne innych parametrów są liczone od parametru wywołania
-   `base`, a nie od `cwd`.
+   `base`, a nie od `cwd`. `trace` jest zapisanym wprost `true` albo `false`:
+   wewnątrz bloku ślad wykonania jest włączony albo wyłączony
+   (`spec/report.md`, sekcja 2.3), niezależnie od opcji wywołania.
 
 Reguły konstrukcji wersji 1.1:
 
@@ -236,6 +238,10 @@ Reguły konstrukcji wersji 1.1:
 4. W warunku `exists <operand>` jest `call` do `exists`.
 5. Zakresy konstrukcji obejmują ją od pierwszego słowa do klamry zamykającej.
    Formater zachowuje komentarze konstrukcji przed nią.
+5a. (wersja 1.2) `define` może być instrukcją ciała funkcji; binder utrzymuje
+   wtedy widoczne w jego ciele nazwy funkcji otaczającej. `call(name, …)` jest
+   wyrażeniem `call` funkcji wbudowanej `call`, której pierwszym argumentem jest
+   tekst z nazwą funkcji programu.
 
 Reguły drzewa powierzchniowego:
 
@@ -261,8 +267,13 @@ Reguły drzewa powierzchniowego:
 6. Identyfikator bezpośrednio po którym następuje `:` zawsze rozpoczyna argument
    nazwany, nawet gdy jest słowem operatora (`replace "a" "b" in: ["/srv/a.txt"]`).
 7. Operatory binarne, w kolejności rosnącej siły wiązania: `or`; `and`; `not`
-   (jednoargumentowy); `== != < <= > >= ~ !~ in` (niełączne); `+ -`; `* /`;
-   jednoargumentowy `-`; dostęp do pola `.` i wywołania.
+   (jednoargumentowy); `== != < <= > >= ~ !~ in` (niełączne); `+ -`; `* / %`;
+   `**` (prawostronnie łączny); jednoargumentowy `-`; dostęp do pola `.` i
+   wywołania. `%` i `**` nie mają węzła: `a % b` jest `call` funkcji `mod`, a
+   `a ** b` jest `call` funkcji `pow`. Instrukcja `let`, której wartością jest
+   wyrażenie, jest instrukcją `let` potoku z jednego etapu `evaluate`, a
+   `name += expression` jest instrukcją `let` o nazwie `name` i wartości
+   `@name + expression`.
 8. Wariant składni B tworzy to samo drzewo powierzchniowe co wariant A. Wariant C
    zapisuje każdy argument z nazwą, a parser zachowuje nazwy, ponieważ nie czyta
    katalogu; drzewo powierzchniowe programu w wariancie C różni się zatem od
@@ -363,7 +374,7 @@ Instrukcje `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`,
 `define`, `params`, `try`, `on_exit`, `on_signal`, `return`, `exit`, `with` i
 `chain` mają te same nazwy i bloki co w drzewie powierzchniowym (`import` nie
 istnieje w drzewie powiązanym: silnik go zastąpił), z następującymi różnicami:
-składniki `cwd` i `env` instrukcji `with` są powiązanymi wyrażeniami, a `returns`
+składniki `cwd` i `env` instrukcji `with` są powiązanymi wyrażeniami, `trace` instrukcji `with` jest wartością logiczną pomijaną, gdy jej brak, a `returns`
 instrukcji `define` jest typem kanonicznym; procedura obsługi `try` ma te same
 składniki co w drzewie powierzchniowym; warunek i źródło są powiązanymi wyrażeniami typu `bool`
 i listy; opcje pętli są składnikami (`parallel`, `atomic` (pomijane, gdy `true`),
@@ -372,15 +383,21 @@ i listy; opcje pętli są składnikami (`parallel`, `atomic` (pomijane, gdy `tru
 `default`. Wywołanie funkcji jest głową potoku `{"t": "call", "name", "args"}`,
 której `args` wymieniają każdy parametr z nazwą, z `default: true` przy
 wartościach pochodzących z deklaracji. Potok odczytu wewnątrz wyrażenia jest
-wartością `sub`, a `exists` jest `call`. Wiązanie sprawdza, przed jakimkolwiek
+wartością `sub`, a `exists` jest `call`. Potok w nawiasach, zapisany tam, gdzie
+parametr przyjmuje `text` lub `path`, jest `call` `output_of`, którego jedynym
+argumentem jest wartość `sub`: wykonawca uruchamia potok przed powiązaniem
+etapu i zastępuje wywołanie wyjściem `run` bez końcowych znaków końca wiersza
+albo jedynym polem jedynego rekordu potoku odczytu. `output_of` nie jest
+funkcją języka i nie można go zapisać w programie. Wiązanie sprawdza, przed jakimkolwiek
 skutkiem: warunki nie są statycznie innego typu niż `bool`; opcje mają swoje
 nazwy i typy; `break` i `continue` stoją wewnątrz pętli; `params` jest pierwszą
 instrukcją; funkcje są definiowane przed swoim pierwszym wywołaniem (funkcja może wywoływać
 samą siebie), ciało funkcji widzi tylko jej parametry, a wywołanie nazywa każdy
 wymagany parametr z wartością jego typu; `return` stoi wewnątrz funkcji, a
 `exit` poza nią; sygnał `on_signal` to `interrupt`, `terminate` albo `hangup`;
-wartość `exit` jest wyrażeniem całkowitoliczbowym; `with` ustawia `cwd`, `env`
-albo oba, `cwd` typu `path`, a `env` mapa tekstów; źródłem `each` jest lista albo
+wartość `exit` jest wyrażeniem całkowitoliczbowym; `with` ustawia `cwd`, `env`,
+`trace` albo kilka z nich, `cwd` typu `path`, `env` mapa tekstów, a `trace`
+zapisane wprost `true` albo `false`; źródłem `each` jest lista albo
 zakres z obiema granicami, a opcja `step` jest dodatnią liczbą całkowitą
 dozwoloną wyłącznie dla zakresu; wartość zwracana przez funkcję z `returns` jest sprawdzana względem tego
 typu, gdy funkcja się kończy, a funkcja, która kończy się bez `return` tego
@@ -395,13 +412,22 @@ typu, kończy się błędem `E_TYPE`.
 | `check` | `assert` przed skutkiem; niepowodzenie niczego nie zmienia | brak |
 | `mutate` | jedyny etap zmiany | zmiana, zapisana w dzienniku |
 | `run` | jedyny etap uruchamiający program | skutki programu, śledzone |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
 | `verify` | `verify (…)`; niepowodzenie wycofuje skutek | wycofanie |
 
 Potok ma co najwyżej jeden etap fazy `mutate` lub `run`. Etapy fazy `after`
 stoją wyłącznie po nim, a `verify`, gdy jest obecny, jest ostatnim etapem. Każdy
 inny etap po skutku jest odrzucany z błędem `E_ONE_EFFECT`. Zdekodowane drzewo
 powiązane, które łamie te reguły, jest odrzucane z błędem `E_AST_SCHEMA`.
+
+Łańcuch programów jest jednym skutkiem. Zanim zostaną przypisane fazy, powiązywacz przenosi
+każde `run` z `input: stdin`, stojące bezpośrednio po `run`, do parametru `pipe` tego `run`,
+jako mapę jego parametrów (pierwszy argument pozycyjny to `command`; `input` jest
+pomijane): `run ["a"] |> run ["b"] cwd: "/x" input: stdin` jest wiązane jako
+`run ["a"] pipe: [{command: ["b"], cwd: "/x"}]`. Drzewo powierzchniowe zachowuje etapy
+w postaci zapisanej; tylko drzewo powiązane zawiera połączone `run`. `run` z
+`input: stdin` po jakimkolwiek innym poleceniu pozostaje osobnym etapem i otrzymuje
+rekordy na standardowe wejście.
 
 ## 6. `ast_hash` {#6-asthash}
 

@@ -188,14 +188,6 @@ canonical = 'processes name: "nginx" |> stop'
 outcome = "corrected"
 
 [[entry]]
-id = "P22e"
-topic = "Processes and services"
-habit = "Wait-Process -Id 8120 -Timeout 30"
-canonical = 'jobs wait: 30s until: all_finished'
-outcome = "corrected"
-note = "the process is taken for a job of the session, and the wait is for all running jobs"
-
-[[entry]]
 id = "P22f"
 topic = "Processes and services"
 habit = "[Environment]::Exit(3)"
@@ -259,6 +251,22 @@ canonical = 'network.ping "example.com"'
 outcome = "corrected"
 
 [[entry]]
+id = "P09b"
+topic = "Files and directories"
+habit = "New-Item -ItemType SymbolicLink -Path C:\\Users\\user\\current -Value C:/Users/user/app/v2"
+canonical = 'create "C:/Users/user/current" type: link target: "C:/Users/user/app/v2"'
+outcome = "corrected"
+note = "the -Value of a link is its target"
+
+[[entry]]
+id = "P22b"
+topic = "Processes and services"
+habit = "Wait-Process -Name nginx"
+canonical = 'while (processes name: "nginx" |> count) > 0 limit: 1h { sleep 1s }'
+outcome = "error"
+note = "no command waits for a process; the fix is the loop that checks the process list"
+
+[[entry]]
 id = "P38b"
 topic = "Network"
 habit = "Resolve-DnsName example.com"
@@ -273,11 +281,72 @@ canonical = 'archive.extract "C:/Users/user/a.zip" into: "C:/Users/user/data" on
 outcome = "corrected"
 
 [[entry]]
+id = "P50a"
+topic = "Control flow"
+habit = 'if (Test-Path C:\Users\user\app\build) { Remove-Item C:\Users\user\app\build -Recurse -Force }'
+canonical = "when exists(\"C:/Users/user/app/build\") {\n    remove \"C:/Users/user/app/build\"\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "P50b"
+topic = "Control flow"
+habit = 'try { Remove-Item C:\Users\user\app\build -Recurse -Force } catch { exit 2 }'
+canonical = "try {\n    remove \"C:/Users/user/app/build\"\n} on_error as e {\n    exit 2\n}"
+outcome = "corrected"
+note = "the body is rolled back before the handler runs, which PowerShell does not do"
+
+[[entry]]
+id = "P50c"
+topic = "Control flow"
+habit = 'foreach ($i in 1..3) { Remove-Item C:\Users\user\app\build -Recurse -Force }'
+canonical = "each 1..3 as i {\n    remove \"C:/Users/user/app/build\"\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "P50d"
+topic = "Control flow"
+habit = 'for ($i = 1; $i -le 9; $i += 2) { Remove-Item C:\Users\user\app\build -Recurse -Force }'
+canonical = "each 1..9 as i step: 2 {\n    remove \"C:/Users/user/app/build\"\n}"
+outcome = "corrected"
+
+[[entry]]
 id = "P26"
 topic = "Other"
 habit = "Start-Sleep -Seconds 5"
 canonical = 'sleep 5s'
 outcome = "corrected"
+
+[[entry]]
+id = "P04b"
+topic = "Writing text"
+habit = "Get-Process | Tee-Object C:\\Users\\user\\p.txt -Append"
+canonical = 'processes |> write "C:/Users/user/p.txt" mode: append'
+outcome = "corrected"
+note = "Tee-Object at the end of a pipeline is Out-File; in the middle of one it has no translation"
+
+[[entry]]
+id = "P41"
+topic = "Other"
+habit = "Disable-ScheduledTask -TaskName Backup"
+canonical = 'schedule.pause "Backup"'
+outcome = "corrected"
+note = "a scheduled task is a schedule; Start, Unregister and Enable give schedule.run, schedule.remove and schedule.resume"
+
+[[entry]]
+id = "P41b"
+topic = "Other"
+habit = "schtasks /create /tn Backup /tr C:\\Users\\user\\backup.cmd /sc daily /st 03:00"
+canonical = 'schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])'
+outcome = "corrected"
+note = "schtasks /create with a daily, hourly or minute schedule becomes schedule.create; the program of /tr is split at white space"
+
+[[entry]]
+id = "P19"
+topic = "Files and directories"
+habit = "Get-Content C:\\Users\\user\\a.txt | ForEach-Object { $_ -replace 'a', 'b' }"
+canonical = 'lines "C:/Users/user/a.txt" |> replace /a/i "b"'
+outcome = "corrected"
+note = "-replace ignores case, as the flag i of the pattern does; -creplace keeps the case"
 
 [[entry]]
 id = "P30"
@@ -292,10 +361,10 @@ note = "there is no current directory; pass the directory of the next program as
 id = "P42"
 topic = "Other"
 habit = "Invoke-Expression $command"
-canonical = 'run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"'
+canonical = 'run ["git", "status"] cwd: "C:/Users/user"'
 outcome = "rejected"
 code = "E_UNCORRECTABLE"
-note = "the language has no eval; run the program explicitly"
+note = "the text is PowerShell, which is not run as a program; a text of the language is run by eval, and a text that is written out is translated"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

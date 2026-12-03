@@ -478,16 +478,6 @@ fn a_priority_class_becomes_renice_of_the_result() -> Outcome {
 }
 
 #[test]
-fn wait_process_waits_for_the_jobs_with_a_time_limit() -> Outcome {
-    let translation = live("Wait-Process -Id 4132 -Timeout 30")?;
-    assert_eq!(translation.text(), "jobs wait: 30s until: all_finished");
-    assert!(!translation.assumptions.is_empty());
-    let unlimited = error("Wait-Process -Id 4132", &TranslateContext::default())?;
-    assert_eq!(unlimited.problem.as_deref(), Some("wait_without_limit"));
-    Ok(())
-}
-
-#[test]
 fn a_piped_stop_process_stops_the_processes_before_it() -> Outcome {
     let translation = live("Get-Process -Name nginx | Stop-Process")?;
     assert_eq!(translation.text(), "processes name: \"nginx\" |> stop");

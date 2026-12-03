@@ -507,7 +507,7 @@ impl FakeServer {
         json!({
             "version": env!("CARGO_PKG_VERSION"),
             "formats": {
-                "ast": "1.1",
+                "ast": nurt_contracts::ast::AST_VERSION,
                 "bound": "1.1",
                 "report": LANGUAGE,
                 "envelope": LANGUAGE,
@@ -527,7 +527,7 @@ impl FakeServer {
             "version": env!("CARGO_PKG_VERSION"),
             "abi": null,
             "language": LANGUAGE,
-            "ast": LANGUAGE,
+            "ast": nurt_contracts::ast::AST_VERSION,
             "report": LANGUAGE,
             "catalog_rev": null,
             "features": self.features,
