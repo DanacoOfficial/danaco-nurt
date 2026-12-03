@@ -614,8 +614,11 @@ pub enum ConstructShape {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         code: Option<BoundExpr>,
     },
-    /// `with cwd: … env: … { … }`.
+    /// `with cwd: … env: … trace: … { … }`.
     With {
+        /// Whether the trace is on or off inside the block, when it says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trace: Option<bool>,
         /// Statements of the block.
         body: Vec<PlanStatement>,
     },
@@ -685,7 +688,7 @@ impl ConstructPlan {
             | ConstructShape::Define { body, .. }
             | ConstructShape::OnExit { body }
             | ConstructShape::OnSignal { body, .. }
-            | ConstructShape::With { body } => vec![body.as_slice()],
+            | ConstructShape::With { body, .. } => vec![body.as_slice()],
             ConstructShape::Chain { items, .. } => vec![items.as_slice()],
             ConstructShape::Try {
                 body,
