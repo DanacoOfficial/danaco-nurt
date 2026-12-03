@@ -67,7 +67,9 @@ type ClientOptions struct {
 	// Framing selects the message framing of the process backend.
 	Framing Framing
 	// Config is a configuration object nurt-config/1 applied on top of the
-	// configuration files.
+	// configuration files. Only the library backend applies it: nurt serve
+	// accepts no configuration overrides, so the process backend fails to
+	// start with StatusArg when Config is not an empty object.
 	Config json.RawMessage
 	// Session is the default session identifier of requests.
 	Session string

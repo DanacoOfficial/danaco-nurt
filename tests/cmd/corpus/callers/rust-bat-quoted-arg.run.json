@@ -1,0 +1,4 @@
+{
+  "command_line": "/e:ON /v:OFF /d /s /c \"\"{SCRIPT}\" \"a b\"\"",
+  "platform": "windows"
+}

@@ -20,8 +20,196 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- The program `shell-replacement` of the crate `nurt-bench` has no default
+  corpus and no default command directory. Further command directories come
+  from the option `--commands DIR` (repeatable) and from the environment
+  variable `NURT_AGENT_COMMANDS`, so a user measures the transcripts of their
+  own agents. `docs/conventions/shell-replacement-measures.md` describes the
+  format of the command files and how to build them with
+  `tests/corpus/prepare/extract_transcripts.py`.
+- `tests/corpus/prepare/redact.py` contains no names of a particular server.
+  The names that it cannot know come from an optional names file with one
+  regular expression per line, the third argument of `extract_transcripts.py`.
+
+### Removed
+
+- The file `tests/corpus/agent-commands/transcripts.jsonl`, which held commands
+  from transcripts of agents on the development server, and the values of the
+  baseline of the release 0.1.5 that were weighted with it. The committed
+  corpus holds public sources only (tldr-pages, Terminal-Bench and the scripts
+  of this repository).
+### Fixed
+
+- `packaging/release/render.py` rendered every `*.in` file of `packaging/`,
+  including `windows-installer/setup.rc.in`, which the build script of the
+  setup wizard fills (`@VERSION_COMMA@`), so the render of the package manifests
+  and four tests failed since the setup wizard was added in 0.1.2. The
+  directories of build templates (`windows-installer`) are skipped, and a test
+  checks the rule.
+- The copies of the workflows in `packaging/ci` (`release.yml`)
+  was not updated with `.github/workflows` since 0.1.2 and lacked the macOS
+  job and later changes; it equals the installed workflow again, apart from
+  the path fields of the header, as `test_ci_tools` and `test_musl_build`
+  require.
+- `head`, `tail` and `grep` after a program are folded into the parameters of
+  `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
+  unfiltered output of `a`.
+
 ### Added
 
+- `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
+  `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
+  was written into a file. `Wait-Process -Name N` ends with the fix `while
+  (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }`;
+  `Get-Content -Wait`, `ForEach-Object -Parallel` (the form `each … parallel:
+  N`) and `Set-Acl` end with errors that name the Nurt form of each system.
+- `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
+  `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
+  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
+  newline have no translation and run as the program (`B61`).
+- `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
+  sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
+  `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
+  `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`;
+  `-empty` without `-type f` runs as the program (`B61`).
+- `Tee-Object -FilePath F [-Append]` at the end of a pipeline becomes
+  `write "F"` (`mode: overwrite` or `append`), as `Out-File` does; in the
+  middle of a pipeline, or with `-Variable`, it ends with `E_UNCORRECTABLE`,
+  because `write` passes nothing on.
+- The fallback to the program (`B61`) also covers a form with a missing or an
+  extra operand (`du -h`, `date +%F`) and a `find` predicate that Nurt has no
+  counterpart of (`find . -type f -perm 600`): the program runs as
+  written, without a shell, when the system has it.
+- A line that starts with the name of a program of the system runs the program
+  without a shell and without `run`: `make test -j4` is
+  `run ["make", "test", "-j4"]`. The name is looked up in `PATH` (on Windows
+  with the extensions of `PATHEXT`) when it is not the name of a command, a
+  spelling variant or synonym of one, or a habit of another shell that the
+  tables translate. The words keep the quoting of the shell and are never
+  split, expanded or matched against file names; `cwd:` and the other
+  arguments of `run` may follow them. The prefix `^` forces the program when
+  Nurt has a command of that name (`^sort -u`). The report names the
+  correction `B60`. The precedence is in `spec/grammar.md`, section 8.
+- A command of the bash table with a flag that has no equivalent in Nurt no
+  longer ends with `E_UNCORRECTABLE` when the system has the program: the
+  program runs as written, without a shell (`run ["grep", "--null-data", …]`).
+  The report names the correction `B61` and the assumption `fallback: run:
+  external program, not translated`. The error stays when the program is not
+  in `PATH`, when the command is a stage after `|`, and for an unquoted
+  pattern.
+- The bash table knows 81 more programs. 72 of them run as written, without a
+  shell and without a working directory of their own (`B62`): `tee`,
+  `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
+  `npx`, `pnpm`, `yarn`, `node`, `python`, `pip`, `cargo`, `go`, `dotnet`,
+  `java`, `mvn`, `gradle`, `docker`, `kubectl`, `gh`, the text, system and
+  network utilities of the list in `docs/guides/bash-migration.md`; `nurt
+  migrate` translates them without a lookup in `PATH`. `ping -c`, `dig`,
+  `nslookup`, `journalctl -u -n`, and the compression programs `zstd`, `xz`
+  and `bzip2` are replaced by `network.ping`, `network.resolve`, `logs`,
+  `compress` and `decompress` (`B63`); a form that the translation does not
+  have runs as the program when the system has it (`B61`).
+- `cut -d C -f LIST` is translated to `split` and `select` (`B63`): `cut -d:
+  -f1,3 /etc/passwd` becomes `lines "/etc/passwd" |> split ":" names: ["f1",
+  "f2", "f3"] |> select cells.f1 cells.f3`. A list of columns is numbers, commas
+  and closed ranges; `-c`, `-b`, `-s`, an open range and a delimiter of more
+  than one character run as the program when the system has it (`B61`).
+- The PowerShell table translates the scheduled tasks to the commands of
+  `schedule` (`P41`): `Start-ScheduledTask`, `Unregister-ScheduledTask`,
+  `Disable-ScheduledTask` and `Enable-ScheduledTask` become `schedule.run`,
+  `schedule.remove`, `schedule.pause` and `schedule.resume`, and `schtasks`
+  with `/delete`, `/run`, `/change /enable|/disable`, `/query` and `/create`
+  with a daily, hourly or minute schedule becomes the same commands or
+  `schedule.create`. `Start-ScheduledTask` no longer ends with an error that
+  advises `schtasks.exe`.
+- `ForEach-Object { $_ -replace 'a', 'b' }` over the lines of `Get-Content`
+  becomes `replace /a/i "b"` (`-creplace` keeps the case).
+- `head`, `tail` and `grep` after a program become the parameters of `run`
+  (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `… |
+  head -n 5` is `head: 5` and `… | grep -i web` is `filter: /web/i`. Other
+  forms (`tail -f`, `tail -n +5`, `grep -v`, a file operand) stay errors.
+- `xargs -n N -P M CMD` after a command that lists files becomes
+  `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
+  assumption that `run` starts one process per record.
+- A number written without a unit where a `size` or a `duration` belongs is
+  `E_TYPE` with the program in `fix`: `sleep 5` gives `sleep 5s` and
+  `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
+  `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
+
+- The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
+  `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
+  place of a real program. `.deb` and `.rpm` hold links to `nurt` in
+  `/usr/lib/nurt/compat/bin` and run `nurt-compat register` after installation:
+  a name managed with `update-alternatives` or `alternatives` becomes an
+  alternative with priority 10, an absent name becomes a link, a real program
+  stays; the removal of the package removes the registration. The Homebrew
+  formula installs the links in `libexec/compat` and names the directory in its
+  caveats. Scoop, Chocolatey and `install.ps1` run `nurt-compat.ps1`, which makes
+  the names in the folder `compat` at the end of `PATH`
+  (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
+  `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
+- `tools/release/full-check.sh` runs the full check of a release branch: the
+  checks of continuous integration (format, patterns refreshed with no
+  difference, clippy, build, tests, doctests, differential tests, `cargo doc`,
+  `cargo deny`, advisories), of the hygiene workflow (content, style, headers,
+  commits, ShellCheck, actionlint), of the release scripts and, new, of the
+  workflows of the bindings that run only after a merge into `main` (the
+  generated types, tests, `mypy` and `ruff` of Python, and the Node.js, Go,
+  .NET and Java bindings), with a log per step, a summary and an exit code.
+  The step `generated-files` fails when a `--check` option of a generator is
+  not covered by a step. A release is merged into `main` only after the full
+  check is green (`docs/conventions/branches-and-releases.md`). The release
+  0.1.5 was merged with an outdated `bindings/python/src/nurt/types.py` that
+  the workflow `python-binding` found on `main`.
+- The test `packaging/tests/test_windows_resources.py` finds every Windows
+  resource template of the repository (`*.rc.in`, `*.rc` and any file with a
+  `VERSIONINFO` statement) and requires `FileDescription` and `ProductName` to
+  be "Danaco Nurt" and `CompanyName` to be "Danaco Holding Group Sp. z o.o.".
+  The file description of the setup wizard and of `nurt.exe` was "Danaco Nurt
+  setup" and "Danaco Nurt command shell" in 0.1.5; the test fails when such a
+  value returns. The release workflow and `tools/release/full-check.sh` run it
+  with the other packaging tests.
+- `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
+  groups such as `-lc`, and the names under which the executable is started
+  (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
+  the shell of the system). `nurt -c` runs a line that `sshd`, `scp`, `rsync`,
+  `git`, `make` or `npm` send to a shell: a protocol command (`git-upload-pack`,
+  `scp -t`, `rsync --server`, `sftp-server`) with the standard streams of the
+  shell, a program of the language or text in bash notation through the
+  correction, a simple command without a shell, and other shell text with the
+  error `E_SHCOMPAT_PENDING` until the compatibility interpreter is connected.
+  An existing file with the extension `.nurt` as the first argument runs as a
+  file, so `#!/usr/bin/env nurt` works. The packages `.deb` and `.rpm` list
+  `/usr/bin/nurt` in `/etc/shells`; the script
+  `packaging/tests/login-shell-scenarios.sh` holds the scenarios of the
+  acceptance check on Debian 13.
+- The interactive session as the daily shell: the startup files `profile.nurt`
+  and `init.nurt` of the system and of the account (read only when the owner
+  and the permissions allow it), `alias` and `unalias`, functions that stay for
+  the session, `prompt` with a format (`{dir}`, `{git}`, `{code}`, `{time}`,
+  `{user}`, `{host}`, colours) and the key `session.prompt`, the edit modes
+  `emacs` and `vi` with `bind`, statements of many lines, `Alt-e`, the history
+  references `!!`, `!$`, `!n`, `!prefix`, `^old^new`, `shell_history`, `fc` and
+  `source`.
+- Completion of the arguments of other programs: `complete` declares rules,
+  imports the completion files of fish, lists the words of a source and reads
+  the flags of a program from `PROGRAM --help`; the sources are files,
+  directories, programs of `PATH`, git branches, tags and remotes, hosts of
+  `ssh` and variables.
+- `nurt_correct::shellrc` translates `alias`, `unalias`, `source`, `PS1=`,
+  `bind`, `set -o vi`, `history`, `fc`, `complete`, `compgen`, `Set-Alias`,
+  `New-Alias`, `Set-PSReadLineOption`, `Set-PSReadLineKeyHandler` and
+  `function prompt` into the words of the shell of `nurt`, and translates whole
+  `.bashrc` and PowerShell profile files.
+- The session state that outlives a call: with `session.id` (`NURT_SESSION`),
+  `nurt -c` keeps `cd`, `export`, `unset`, `alias` and the functions between
+  calls in `shell-sessions/<name>.json` of the state directory until
+  `session.ttl` passes without a call, so an agent that calls the shell once
+  per command sees the directory and the variables of the earlier calls.
+- The guides `login-shell` and `interactive-shell`, and the sections
+  "Configuring the shell" of the guides `bash-migration` and
+  `powershell-migration`.
 - The parameter `terminal` of `run` starts a program on a pseudoterminal
   (Linux and macOS: `posix_openpt`; Windows: ConPTY). In an interactive session
   (`nurt repl`, or a command line that runs from a terminal) the program gets
@@ -89,8 +277,12 @@ their own version numbers, described in the specification.
   administration guide explains why `/etc/passwd`, `/etc/shadow` and
   `/etc/group` are not edited directly.
 - The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
+
 ### Changed
 
+- The README of `tools/release` describes the release and the build mode of
+  `build-release.sh`, the checks before the build and how the macOS archives
+  that the workflow `release.yml` builds join the release and `checksums.txt`.
 - `next` gives a part of the lines that a long `run` left out of the size of
   the `limit` of the call or, without it, of `output.first_chars` divided by
   100 (1000 lines with the default), and never fewer lines than the first
@@ -101,6 +293,15 @@ their own version numbers, described in the specification.
   records or changes with the default page) is given whole, with no
   `next_cursor` and no continuation: the cut left a few records for one more
   call. A call with `limit` gets exactly that many.
+- `packaging/release/danaco-nurt-codesign.pem` is the certificate of the signer
+  issued by the Danaco authority `packaging/release/danaco-root-ca.pem`
+  (SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`).
+  The self-signed certificate of the releases 0.1.1 to 0.1.5 is kept as
+  `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`. `SECURITY.md`, the
+  installation guide, the README files of the setup wizard and of the release
+  scripts and the page on the supply chain describe the authority, its
+  fingerprint, its installation on Windows (`certutil -addstore Root`) and the
+  verification with `Get-AuthenticodeSignature` and `osslsigncode`.
 
 ### Documentation
 
@@ -112,8 +313,21 @@ their own version numbers, described in the specification.
   `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
   that a text of 40000 characters, longer than any part of 500 characters,
   reaches the client in one content block with `max_chars` unchanged.
+
 ### Fixed
 
+- `tools/release/build-release.sh` no longer leaves targets out of a release
+  without a word. A run with `--sign` or `--codesign` builds the full set of
+  six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64
+  and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and
+  `NURT_RELEASE_AARCH64=0`; `auto` is kept for a build without signing, which
+  now logs every skipped target with the reason. Before anything is built, the
+  script checks the installed Rust targets (`rustup target list --installed`),
+  zig, `cargo-xwin`, clang, the resource compiler and `llvm-objcopy`, and stops
+  at once with every problem listed and the fix (`rustup target add ...`, the
+  `RUSTUP_HOME` that was searched). In 0.1.5 the build skipped the musl and
+  Linux aarch64 targets because their libraries were not installed, and the
+  build of `aarch64-pc-windows-msvc` failed after more than ten minutes.
 - The process tests of `nurt-cli` that keep a private journal directory
   (`.nurt-journal-test-*`) now remove it from every ancestor of their
   temporary directories and from `$HOME` when the test ends for any reason,
@@ -124,6 +338,179 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The note `deprecated_shell` (severity `warning`) of the report marks a
+  `run` that uses a shell: the parameter `shell`, or the calls
+  `run ["bash", "-c", …]`, `["sh", "-c", …]`, `["zsh", "-c", …]`,
+  `["pwsh", "-Command", …]` and `["cmd", "/C", …]`. The run works as before.
+  The `detail` of the note is `deprecated: shell; use: <program>` with the
+  program of Nurt that the correction gives for the line, or
+  `deprecated: shell` when the line has no translation, so that the caller
+  learns the native form in the same call. The code of the note is in the
+  report schema, the generated schemas and the Python binding.
+- The commands `signal` and `signals`: `signal` sends any signal of the system,
+  by name (`usr1`, `SIGUSR1`) or by number, to a job (its whole process group)
+  or to a process record, with `group: true` to the process group of a
+  process; `signals` lists the signals with their numbers, default actions
+  and Windows equivalents (`kill -l`). On Windows the names map to
+  `CTRL_C_EVENT`, `CTRL_BREAK_EVENT`, `TerminateProcess` and the suspension
+  and resumption of the threads; a signal without an equivalent fails with
+  `E_OS_ONLY`.
+- `stop signal:` accepts any signal by name or number; a signal other than
+  `terminate`, `kill`, `interrupt` and `hangup` is followed by a kill after
+  `grace` when the program goes on.
+- The command `exec` replaces the process of the command line by a program
+  after the program of the call ended, its journal entry was written and its
+  report was printed (`execvp` on Unix systems; on Windows the program runs and
+  the console ends with its exit code). The synonym `exec` of `run` of the
+  correction tables is removed.
+- The parameters `umask`, `max_open_files`, `max_processes`, `max_file_size`,
+  `max_stack`, `core_dump: false` and `io_priority` of `run` (`setrlimit` and
+  `umask` on Unix systems, `ioprio_set` on Linux, a job object on Windows for
+  `max_processes`); `priority` also takes a niceness from -20 to 19.
+- The command `renice` changes the scheduling and input and output priority of
+  a running job or process (`setpriority`, `ioprio_set`, `SetPriorityClass`).
+- The command `disown` detaches a job from its session, and `limits` lists the
+  limits and the mask that programs inherit (`ulimit -a`, `umask`).
+- `session` keeps `umask`, `max_open_files`, `max_processes`, `max_file_size`,
+  `max_stack`, `max_cpu`, `max_memory`, `core_dump` and `priority` for every
+  program of the session, as `ulimit`, `umask` and `nice` do in a shell.
+- Translations of `kill -SIG`, `kill -l`, `killall`, `pkill`, `ulimit`,
+  `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
+  and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
+  PowerShell, with entries in the cheat sheets.
+- A `let` that holds one record with one value (`let i = evaluate 0`) is that
+  value in an expression, so `evaluate @i + 1`, `evaluate (@i) + 1` and
+  `while @i < 3 { … }` no longer end with `E_TYPE`; the records stay available
+  to `@i |> …`, `each` and `@i.0.value`. A `(evaluate 1)` in a condition gives
+  the value, not the record.
+- A `let` of a name that is already defined outside the block (in `while`,
+  `each`, `repeat`, `when`) replaces that name for the rest of the program
+  instead of being dropped at the end of the block, so
+  `let i = evaluate 0` followed by `while @i < 3 { let i = evaluate @i + 1 }`
+  ends with `i` equal to 3 and no longer runs to the iteration limit. A name
+  defined for the first time inside a block is still gone after it.
+- A `while` whose first line ends with `{` is read as the Nurt construct and
+  no longer taken for the `while … do` of bash, which made
+  `while @i < 3 { … }` without `limit:` end with `E_UNCORRECTABLE`.
+- The specification `spec/node.md` defines the Node compatibility of release
+  0.1.6: `nurt` runs JavaScript and TypeScript under the names `node`, `npm`
+  and `npx` on Linux, macOS and Windows (x86_64 and aarch64) without an
+  installed Node.js. It fixes the engine (QuickJS-NG through `rquickjs` behind
+  the trait `JsEngine`, V8 as a later cargo feature), the target line (Node.js
+  26 "Lithium", v26.14.0), the options of `node`, the status of every module,
+  module resolution, the package manager (a built-in `nurt-npm` for
+  `run`, `exec`, `npx`, `install`, `ci` and related commands, the package
+  `npm` on the engine for the others), native add-ons through a Node-API layer
+  in Rust (new crate `nurt-napi`; `sharp`, `better-sqlite3`, `bcrypt`,
+  `@parcel/watcher`, and `esbuild` as a child process), TypeScript type
+  stripping (`node file.ts`, `.mts`, `.cts`, on by default, `--no-strip-types`
+  to turn it off) and the acceptance criteria and gates.
+- The procedure `spec/node-engine-benchmark.md` and the command
+  `nurt-bench suite` measure QuickJS-NG, Boa and `deno_core` with V8 against
+  Node.js 26.14.0: start time, compute time (`fib(30)`, sorting, JSON,
+  strings, `acorn` and `terser` on large files, `tsc --version`,
+  `npm run build`), installation time, test262, the growth of the executable
+  and the build time. The suites `js-startup`, `js-compute` and `npm-install`,
+  the gates Q-W16-1, C12, C17 and C18, and the program `deno-core-runner` are
+  in `bench/suites/` and `bench/engines/`.
+
+### Added
+
+- `let name = expression`: the right side of a `let` may be an expression that
+  starts with a literal, `-`, `not`, `(`, `[`, `{` or with a reference followed
+  by an operator (`let i = 0`, `let next = @i + 1`). The syntax tree is
+  unchanged: the value is the `let` of `evaluate expression`.
+- Compound assignment `name += expression`, with `-=`, `*=` and `/=`, as the
+  concise form of `let name = @name op expression`; a counter or a sum works in
+  `while`, `each` and `repeat`.
+- The operators `%` (remainder) and `**` (power, right associative) and the
+  assignments `%=` and `**=`. The syntax tree has no node for them: `a % b` is
+  the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
+- Numeric functions `mod`, `pow`, `quotient` (integer division), `bit_and`,
+  `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`, `choose`
+  (the conditional `a ? b : c`), `to_int` and `to_number`.
+- Text functions `substring`, `strip_prefix` and `strip_suffix` (a text, a
+  `glob(…)` or a regular expression, the shortest or the longest match),
+  `replace_first`, `split`, `join`, `pad_left`, `pad_right`, `repeat_text`,
+  `index_of`, `upper_first`, `lower_first`, `default` and `require`, the
+  conversion `to_text`, and `format(template, argument…)` with placeholders
+  `{}`, `{n}` and layouts such as `{:05}`, `{:>8}`, `{:.2}` and `{:x}`. A
+  `let` that holds one record with one value is that value in their
+  arguments.
+- The names `substr`, `indexOf`, `parseInt`, `toString`, `padStart`,
+  `sprintf`, `coalesce` and other names of the shells and of JavaScript are
+  corrected to the new functions.
+- Values in a text: `"{@dir}/file"` inserts the value of `@dir` as one piece
+  of text, with no splitting into words and no expansion of patterns. The
+  parser reads it as `format("{}/file", @dir)`; `{@` opens a place, a `{`
+  without `@` is literal and `{{@` is the characters `{@`. A place in the
+  statements of `sql`, in the one-text line of a shell of `run` and in a
+  regular expression is rejected with a fix (`params`, a list of arguments,
+  `regex_escape`). New function `regex_escape`.
+- The printer writes `format("…{}…", @a)` with references only as the text
+  `"…{@a}…"`, so a translated program is as short as the shell word.
+- Translation of bash: `NAME=value` on its own line is `let name = evaluate
+  "value"` (a number for bare digits); `$VAR` in a word is a place for a value
+  (`"$BASE/app"` is `"{@base}/app"`); `$(( … ))` is an expression (the integer
+  division `/` is `quotient`); `${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`,
+  `${v/a/b}`, `${v//a/b}`, `${v:0:5}`, `${#v}`, `${v^^}`, `${v,,}`, `${v^}`,
+  `${v:-x}`, `${v:?m}` and `${v:+x}` are functions of the value. A line that
+  holds only assignments is read as bash.
+- The function `regex_replace(text, pattern, replacement)`.
+- Translation of PowerShell: an expression on the right side of `$name =` is
+  read by the precedence of PowerShell: `+ - * / %`, `-eq -ne -lt -le -gt -ge
+  -and -or -band -bor -bxor -shl -shr -match -notmatch -contains -in`, `-f`
+  (`'{0}/{1}' -f $a, $b` is `"{@a}/{@b}"`), `-replace`, `-split`, `-join`,
+  `1..10`, `"text $var"`, the methods `Length`, `Substring`, `Replace`,
+  `ToUpper`, `ToLower`, `Trim`, `StartsWith`, `EndsWith`, `Contains`,
+  `IndexOf`, `PadLeft`, `PadRight`, `Split` and `ToString`, and
+  `[math]::Pow`, `Abs`, `Min`, `Max` and `Round`.
+- Translation of the environment of a session: `export NAME=value` and
+  `unset NAME` of bash, and `$env:NAME = value`, `$env:NAME = $null` and
+  `Remove-Item Env:NAME` of PowerShell, are `session env: {"NAME": "value"}`
+  (`null` removes the variable) when no program follows them; before a program
+  the variable stays in that `run` as `env:`. Consecutive `export` and `unset`
+  lines are one call.
+- Facts of the running program in expressions: `pid()`, `parent_pid()` (Linux),
+  `hostname()`, `elapsed()` (a `duration`) and `env(name)` (the environment of
+  the engine process, `null` when unset). The names `getpid`, `getppid`,
+  `gethostname` and `getenv` are corrected to them. Translation of bash: `$$`,
+  `$PPID`, `$HOSTNAME`, `$RANDOM` (`random(0..32767)`) and `$#` (`len(@args)`);
+  of PowerShell: `$PID`, `$env:NAME` in an expression, `$env:COMPUTERNAME`,
+  `[Environment]::MachineName`, `::ProcessId`, `::GetEnvironmentVariable` and
+  `[Environment]::SetEnvironmentVariable` with the process scope.
+- `each` visits the integers of a range with both bounds (`each 1..10 as n`);
+  a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
+  `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
+  does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
+  1000 words; `for i in {1..10}` is `each 1..10 as i`.
+- The Authenticode signature of the release no longer rests on a self-signed
+  certificate: Windows reported an untrusted root, the signer "Danaco Nurt" and
+  no address. `nurt.exe` and the setup files are signed as
+  `CN=Danaco Holding Group Sp. z o.o.` with a certificate issued by the
+  certification authority `CN=Danaco Holding Group Root CA`, and
+  `tools/release/build-release.sh` stops the release when
+  `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` fails or
+  when the signer or the chain is not the Danaco one; an untrusted chain was
+  only a warning before.
+
+### Changed
+
+- `docs/guides/powershell-migration.md` states the real state of the elevation
+  service: the backend `broker` is reported as `not_installed`; the page named
+  release 0.1.3.
+
+- `nurt migrate` and the messages of the corrections no longer propose a shell
+  for what they cannot translate. The header of the program file and the
+  report name the places of the untranslated statements (`untranslated`:
+  `line 7`, `lines 7, 12`) instead of the program `run ["bash", "script.sh"]`
+  (`run ["pwsh", "script.ps1"]`). The member `fallback` of the report and
+  `ScriptLanguage::interpreter` are removed. The error of a construct without
+  a translation (`for ((…))`, `select`, `eval`, subshells) names the forms of
+  Nurt that replace it and has no `fix` that runs `bash -c`. The parameter
+  `shell` of `run` stays as a mode of compatibility only; the documentation
+  of `run`, of the bash and PowerShell guides and of `nurt migrate` is updated.
 
 ## [0.1.5] - 2026-11-30
 
@@ -732,7 +1119,7 @@ their own version numbers, described in the specification.
   different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
   share one state directory, are not affected. The report of the affected
   operation names the loss, so a caller sees it. Fixed in 0.1.5; see
-  [Unreleased].
+  [0.1.5].
 
 ## [0.1.2] - 2026-11-28
 

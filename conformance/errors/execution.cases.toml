@@ -166,7 +166,7 @@ id = "errors/execution/unknown-job"
 kind = "error"
 code = "E_UNKNOWN_JOB"
 summary = "Stopping an unknown background job is an unknown job error."
-program = 'stop 999999'
+program = 'jobs "j999999" |> stop'
 expect = { report = { status = "failed", error = { code = "E_UNKNOWN_JOB" } } }
 fs_after = "unchanged"
 

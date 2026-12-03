@@ -29,7 +29,7 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Danaco Holding Group Sp. z o.o."
-            VALUE "FileDescription", "Danaco Nurt setup"
+            VALUE "FileDescription", "Danaco Nurt"
             VALUE "FileVersion", "@VERSION@"
             VALUE "InternalName", "nurt-setup"
             VALUE "LegalCopyright", "Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved."
