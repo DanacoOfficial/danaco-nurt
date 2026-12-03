@@ -61,10 +61,38 @@ macro_rules! declare_bindings {
 }
 
 declare_bindings! {
+    async_context_frame,
+    async_wrap,
+    blob,
     builtins,
+    config,
+    constants,
+    contextify,
+    credentials,
+    diagnostics_channel,
+    errors,
+    icu,
+    inspector,
+    messaging,
+    mksnapshot,
+    module_wrap,
+    modules,
+    options,
+    performance,
+    permission,
     process_methods,
+    profiler,
+    sea,
+    signal_wrap,
+    symbols,
+    task_queue,
     timers,
+    trace_events,
+    types,
+    util,
     uv,
+    wasm_web_api,
+    worker,
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
