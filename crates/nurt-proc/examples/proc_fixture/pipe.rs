@@ -19,6 +19,9 @@
 //! | `echo-both` | text | prints the text to standard output and, after it, to standard error |
 //! | `fail-after-emit` | text, code | prints the text and exits with the code |
 //! | `print-file` | path | writes the content of the file to standard output |
+//! | `fd-write` | number, text | writes the text and a line break to the descriptor with that number |
+//! | `fd-read` | number | writes the content of the descriptor with that number to standard output |
+//! | `fd-open` | number | exits with 0 when the descriptor with that number is open, with 3 when it is not |
 
 use std::io::{Read, Write};
 use std::process::ExitCode;
@@ -42,6 +45,9 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
         "echo-both" => echo_both(args),
         "fail-after-emit" => fail_after_emit(args),
         "print-file" => print_file(args),
+        "fd-write" => fd_write(args),
+        "fd-read" => fd_read(args),
+        "fd-open" => fd_open(args),
         _ => return None,
     };
     Some(code)
@@ -132,6 +138,49 @@ fn print_file(args: &[String]) -> ExitCode {
     match stdout.write_all(&content).and_then(|()| stdout.flush()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+/// Path of a descriptor of this process, which the system lists under
+/// `/dev/fd`.
+fn descriptor_path(args: &[String]) -> Option<String> {
+    let number = args.first()?.parse::<u32>().ok()?;
+    Some(format!("/dev/fd/{number}"))
+}
+
+fn fd_write(args: &[String]) -> ExitCode {
+    let (Some(path), Some(text)) = (descriptor_path(args), args.get(1)) else {
+        return ExitCode::from(BAD_ARGUMENTS);
+    };
+    let opened = std::fs::OpenOptions::new().write(true).open(path);
+    match opened.and_then(|mut file| writeln!(file, "{text}")) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+fn fd_read(args: &[String]) -> ExitCode {
+    let Some(path) = descriptor_path(args) else {
+        return ExitCode::from(BAD_ARGUMENTS);
+    };
+    let Ok(content) = std::fs::read(path) else {
+        return ExitCode::from(IO_FAILED);
+    };
+    let mut stdout = std::io::stdout().lock();
+    match stdout.write_all(&content).and_then(|()| stdout.flush()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(IO_FAILED),
+    }
+}
+
+fn fd_open(args: &[String]) -> ExitCode {
+    let Some(path) = descriptor_path(args) else {
+        return ExitCode::from(BAD_ARGUMENTS);
+    };
+    if std::path::Path::new(&path).exists() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
     }
 }
 

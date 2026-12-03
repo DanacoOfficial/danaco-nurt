@@ -153,6 +153,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `bail` | `bool` | `false` | Przestaje uruchamiać partie po pierwszej nieudanej partii. |
 | `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Uruchamia command, jeden tekst, jako wiersz tej powłoki, z potokami i przekierowaniami; none uruchamia program bez powłoki. |
 | `stdin_file` | `path` | none | Plik, którego zawartość jest standardowym wejściem programu. |
+| `fds` | `map<text>` | none | Pliki przekazane programowi jako deskryptory powyżej 2: kluczem jest numer, od 3 do 255, wartością `>file`, `>>file`, `<file` lub `<>file`, tak jak `3>file`, `3>>file`, `3<file` i `3<>file` w powłoce. W Windows deskryptory widzą tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft. |
 | `input` | `enum(args\|stdin)` | `args` | Sposób użycia rekordów wejściowych: args przekazuje ich ścieżki jako argumenty; stdin zapisuje jeden wiersz tekstu na rekord na standardowe wejście programu. |
 | `pipe` | `list<map>` | none | Programy po pierwszym w potoku, każdy jako mapa jego parametrów (command, cwd, env, timeout, merge_stderr); zapisywane jako `run [...] \|> run [...] input: stdin`. |
 | `pipefail` | `bool` | `false` | Kodem zakończenia potoku jest kod ostatniego programu, który zawiódł, a nie ostatniego programu. |
@@ -165,6 +166,22 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `retry_on` | `enum(transient\|codes)` | `transient` | Powtarzane niepowodzenie: wyjście ze znaną przyczyną przejściową albo kody zakończenia z retry_codes. |
 | `retry_codes` | `list<int>` | none | Kody zakończenia powtarzane z retry_on: codes. |
 | `retry_delay` | `duration` | `2s` | Przerwa przed pierwszą powtórzoną próbą; podwajana przy każdej kolejnej, najwyżej 30s. |
+
+## Deskryptory powyżej 2 {#descriptors-above-2}
+
+`fds` przekazuje programowi pliki jako deskryptory powyżej 2, tak jak w powłoce `3>file`, `3>>file`, `3<file` i `3<>file`:
+
+```
+run ["tool", "--status-fd=3"] fds: {"3": ">status.log"}
+run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
+```
+
+* Kluczem jest numer deskryptora, od 3 do 255; 0, 1 i 2 przekazują `stdin`, `stdout` i `stderr`.
+* Wartość to operator i plik: `>file` tworzy plik i opróżnia go, `>>file` tworzy go i zapisuje na jego końcu, `<file` otwiera istniejący plik do odczytu, `<>file` otwiera go do odczytu i zapisu i zachowuje jego zawartość. Plik względny jest liczony od `cwd`.
+* Pliki są otwierane przed startem programu; plik, którego nie da się otworzyć, kończy się błędem `E_SPAWN`, a program nie startuje. Program, który nie używa deskryptora, nie zauważa go, a deskryptor, który nie został podany, jest w programie zamknięty.
+* Plik zapisywany przez deskryptor jest zmianą uruchomienia: `undo` przywraca jego poprzednią zawartość.
+* W potoku programów `fds` należy do programu, dla którego jest zapisane: do pierwszego w `run [["a"], ["b"]]` i do programu własnego `run` w łańcuchu.
+* W Linuksie i macOS deskryptory są kopiowane przez `dup2` między `fork` a `exec`. W Windows są podawane w tablicy dziedziczonych deskryptorów biblioteki uruchomieniowej C (`lpReserved2` informacji o starcie) i na liście uchwytów `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); widzą je tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft, inne programy je pomijają.
 
 ## Wejście i wyjście {#input-and-output}
 

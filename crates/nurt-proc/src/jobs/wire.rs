@@ -31,9 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    Answer, DedupeMode, Feed, IoPriority, OutputView, Priority, ProcessEnd, ProcessLimits,
-    RenderedOutput, ResourceLimits, ResourceUsage, RunKind, RunRequest, RunResult, ShowMode,
-    SpawnRequest, StdinSource, TerminalUse, TrackMode, TrackOutcome, TrackSpec,
+    Answer, DedupeMode, ExtraDescriptor, Feed, IoPriority, OutputView, Priority, ProcessEnd,
+    ProcessLimits, RenderedOutput, ResourceLimits, ResourceUsage, RunKind, RunRequest, RunResult,
+    ShowMode, SpawnRequest, StdinSource, TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -167,6 +167,8 @@ struct SpawnRequestDef {
     terminal: TerminalUse,
     #[serde(with = "answers_wire", default)]
     answers: Vec<Answer>,
+    #[serde(default)]
+    descriptors: Vec<ExtraDescriptor>,
 }
 
 #[derive(Serialize, Deserialize)]
