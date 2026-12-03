@@ -28,6 +28,7 @@ use super::syntax::{self, Command, Connector, Item, Located, Pipe, Script, Separ
 use super::table::BashTable;
 use super::template::{Bound, Conversion, Convert};
 use super::tree::{document, print_document, print_pipeline, print_program};
+use super::value::{is_plain_name, is_value_word};
 use super::{Assumption, Mode, TranslateContext, Translation, detect, engine, produce};
 
 /// Largest number of alternatives kept for one translation.
@@ -471,6 +472,11 @@ impl<'a> Session<'a> {
             if let Some(simple) = single_simple(step.pipe) {
                 if let Some(found) = produce::assignment_of(simple) {
                     produce::assignment(self, simple, found)?;
+                    index += 1;
+                    continue;
+                }
+                if let Some(found) = produce::value_assignment_of(simple) {
+                    produce::value_assignment(self, simple, found)?;
                     index += 1;
                     continue;
                 }
@@ -1837,7 +1843,7 @@ impl<'a> Session<'a> {
             .filter(|part| !matches!(part, WordPart::Literal { text, .. } if text.is_empty()))
             .collect();
         match parts.as_slice() {
-            [WordPart::Variable { name, .. }] => self.variable(name, word),
+            [WordPart::Variable { name, .. }] if is_plain_name(name) => self.variable(name, word),
             [
                 WordPart::Substitution {
                     body,
@@ -1845,11 +1851,14 @@ impl<'a> Session<'a> {
                     ..
                 },
             ] => produce::substitution(self, body, word),
+            _ if is_value_word(&word.value) && self.names_known(&word.value) => {
+                self.value_word(word).map(Bound::Node)
+            }
             _ => Err(self.expansion_error(word)),
         }
     }
 
-    fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
+    pub(crate) fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
         let lower = name.to_ascii_lowercase();
         if self.is_named(&lower) {
             let reference = Ref {
@@ -1871,7 +1880,7 @@ impl<'a> Session<'a> {
 
     /// Error for a variable that is not substituted; a variable of the host
     /// (`$HOME`, `$PWD`) points to `host` or `base`.
-    fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
+    pub(crate) fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
         match self.table.value_str("host_variables", name) {
             Some(hint) => self.error(
                 ErrorCode::Uncorrectable,

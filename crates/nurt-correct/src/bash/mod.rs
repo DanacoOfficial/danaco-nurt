@@ -52,6 +52,7 @@ mod syntax;
 mod table;
 mod template;
 mod tree;
+mod value;
 
 use nurt_contracts::ast::AstDocument;
 use nurt_contracts::error::Error;
