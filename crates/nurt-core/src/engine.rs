@@ -1941,7 +1941,14 @@ impl Engine {
             &config.continuation,
             self.now(),
         ) {
-            let summary = part_summary(&continuation, Some((head.lines().count(), lines)));
+            let header = usize::from(response.report.kind == "read");
+            let summary = part_summary(
+                &continuation,
+                Some((
+                    head.lines().count().saturating_sub(header),
+                    lines.saturating_sub(header),
+                )),
+            );
             rendered.text = format!("{head}\n{summary}");
             response.report.continuation = Some(continuation);
         }
@@ -3796,7 +3803,8 @@ mod tests {
         // The header line, ten lines and the summary line.
         assert_eq!(head.lines().count(), 11);
         assert_eq!(head, whole.lines().take(11).collect::<Vec<_>>().join("\n"));
-        assert!(summary.contains("11 of 31 lines"), "{summary}");
+        // The header line is not a line of the file.
+        assert!(summary.contains("10 of 30 lines"), "{summary}");
         let continuation = given.report.continuation.as_ref().expect("a continuation");
         assert_eq!(continuation.unit, ContinuationUnit::Chars);
         let total = u64::try_from(whole.chars().count()).unwrap();
@@ -3814,6 +3822,18 @@ mod tests {
         let given = fitted(&engine, response, &request);
         assert!(given.report.continuation.is_none());
         assert_eq!(text_of(&given).lines().count(), 11);
+    }
+
+    #[test]
+    fn the_summary_counts_the_lines_of_the_file_and_not_the_header() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.limit = Some(10);
+        let response = read_response(&request.options, 100, 20);
+        let given = fitted(&engine, response, &request);
+        let (_, summary) = text_of(&given).rsplit_once('\n').unwrap();
+        assert!(summary.contains("10 of 100 lines"), "{summary}");
     }
 
     #[test]
