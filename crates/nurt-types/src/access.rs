@@ -12,7 +12,7 @@
 //! Access to the fields of records and maps by name and by path.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::value::Value;
+use nurt_contracts::value::{RecordKind, Value};
 
 use crate::errors::{type_error, unknown_field};
 
@@ -88,6 +88,50 @@ pub fn get_path<S: AsRef<str>>(value: &Value, path: &[S]) -> Result<Value> {
     path.iter().try_fold(value.clone(), |current, segment| {
         get_field(&current, segment.as_ref())
     })
+}
+
+/// The value held by a named result that is a list of exactly one record:
+/// the field `value` of a record of the kind `value`, or the only field that
+/// is not `null`.
+///
+/// A `let` stores the records of its pipeline, so `let i = evaluate 0` holds
+/// a list with one record of the kind `value`, whose field `value` is `0`.
+/// Operands of an operator read that value; every other value, and every
+/// list of another shape, is returned unchanged.
+///
+/// # Examples
+///
+/// ```rust
+/// use nurt_contracts::value::{Record, RecordKind, Value};
+/// use nurt_types::single_value;
+///
+/// let record = Record::new(RecordKind::Value).with("value", Value::Int(0));
+/// let held = Value::List(vec![Value::Record(record)]);
+/// assert_eq!(single_value(held), Value::Int(0));
+/// assert_eq!(single_value(Value::Int(3)), Value::Int(3));
+/// ```
+#[must_use]
+pub fn single_value(value: Value) -> Value {
+    let held = match &value {
+        Value::List(items) => match items.as_slice() {
+            [Value::Record(record)] if record.kind == RecordKind::Value => {
+                record.get("value").cloned()
+            }
+            [Value::Record(record)] => {
+                let mut fields = record
+                    .fields
+                    .iter()
+                    .filter(|(_, field)| !matches!(field, Value::Null));
+                match (fields.next(), fields.next()) {
+                    (Some((_, field)), None) => Some(field.clone()),
+                    _ => None,
+                }
+            }
+            _ => None,
+        },
+        _ => None,
+    };
+    held.unwrap_or(value)
 }
 
 fn list_field(items: &[Value], name: &str) -> Result<Value> {

@@ -80,8 +80,10 @@ them without a pull request and without checks.
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
-4. The full local check and continuous integration pass for the head of
-   `release-X.Y.Z`.
+4. The full check and continuous integration pass for the head of
+   `release-X.Y.Z`. The full check is
+   [tools/release/full-check.sh](../../tools/release/full-check.sh) (see
+   [The full check](#the-full-check)); its summary has no `FAIL`.
 5. The release artifacts are built from that commit and signed, as
    [tools/release/README.md](../../tools/release/README.md) describes, and
    checked: sums, signatures, a run on each supported system.
@@ -98,6 +100,46 @@ them without a pull request and without checks.
 
 Nothing is merged into `main` without a release, and no release is
 published without the merge into `main`.
+
+## The full check
+
+The checks of a pull request finish in seconds. The builds, the tests, the
+documentation, the dependency audit, the hygiene scan and the workflows of the
+bindings (`bindings-*.yml`, which run only after a merge into `main` or a
+release branch) run in full later, so a fault that only they find would
+appear on `main` after the merge. The release 0.1.5 merged with a stale
+`bindings/python/src/nurt/types.py`, and the workflow `python-binding` failed
+on `main`; the hygiene job `Repository content` exceeded its time limit there
+as well.
+
+The rule: **a release is merged into `main` only after the full check has
+passed on the head of `release-X.Y.Z`.** The full check is the script
+`tools/release/full-check.sh`, run on a clean tree of that head:
+
+```sh
+tools/release/full-check.sh --out /tmp/full-check-X.Y.Z
+```
+
+It runs the steps `head`, `fmt`, `patterns` (the refresh of the contract,
+golden, corpus, hash and tool definition patterns, which must change nothing),
+`clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
+`hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
+`actionlint`, `release-tests`, then the checks that the binding workflows run
+after the merge (`bindings-python-types`, `bindings-python-test`,
+`bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
+`bindings-dotnet`, `bindings-java`) and `generated-files`, which fails when a
+`--check` option of a generator is used in `tools`, in the workflows or in
+`bindings/*/tools` without a step that runs it. Each step writes
+`<step>.log` to the output directory; `summary.txt` has one line per step
+(`PASS`, `FAIL` or `SKIP`) and `exit-code.txt` holds the exit code, which is 0
+only when no step failed. A step is skipped only when a tool that it needs is
+not installed, and the summary names the tool; the person who merges accepts
+every `SKIP` or installs the tool and runs the step again.
+
+A new workflow that runs after a merge, a new generated file with a `--check`
+option and a new bindings workflow are added to the script in the same pull
+request; `packaging/tests/test_full_check.py` fails otherwise.
 
 ## Fix of a published release
 

@@ -164,7 +164,7 @@ fn run(args: RunArgs) -> Result<ExitCode, Error> {
         .iter()
         .map(|name| {
             Kind::from_name(name).ok_or_else(|| {
-                Error::Invalid(format!("unknown kind {name:?}; use golden, bind, error, exec, journal, correction or parity"))
+                Error::Invalid(format!("unknown kind {name:?}; use golden, bind, error, exec, journal, correction, parity or binding"))
             })
         })
         .collect::<Result<Vec<_>, _>>()?;

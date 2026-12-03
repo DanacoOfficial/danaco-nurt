@@ -15,7 +15,7 @@
 //!
 //! | Directory | Content |
 //! |---|---|
-//! | `agent-commands` | JSON Lines files; one record `{command, shell, os, source, count}` per line |
+//! | `agent-commands` | JSON Lines files; one record `{command, shell, os, source, count}` per line; further directories of the same format are given as extra command directories |
 //! | `scripts` | bash and PowerShell script files in any depth |
 //! | `reference-tasks` | one JSON file per reference task |
 
@@ -142,24 +142,27 @@ pub struct ReferenceTask {
     pub nurt: Vec<String>,
 }
 
-/// Loads the command records of all `*.jsonl` files of the corpus.
+/// Loads the command records of all `*.jsonl` files of the corpus and of the
+/// extra command directories.
 ///
-/// Records with the same source, shell, system and command are merged by
-/// adding their counts. The result is sorted by those four members.
+/// The extra directories hold command files of the same format that are not
+/// part of the corpus, for example commands of the transcripts of the agents
+/// of the user. Records with the same source, shell, system and command are
+/// merged by adding their counts. The result is sorted by those four members.
 ///
 /// # Errors
 ///
 /// Returns [`BenchError::Io`] for an unreadable file or directory and
 /// [`BenchError::Format`] for a line that is not a command record.
-pub fn load_commands(corpus: &Path) -> Result<Vec<CommandRecord>> {
-    let directory = corpus.join(COMMANDS_DIRECTORY);
-    let mut files = read_directory(&directory)?
-        .into_iter()
-        .filter(|path| {
+pub fn load_commands(corpus: &Path, extra: &[PathBuf]) -> Result<Vec<CommandRecord>> {
+    let mut files = Vec::new();
+    let directories = std::iter::once(corpus.join(COMMANDS_DIRECTORY)).chain(extra.iter().cloned());
+    for directory in directories {
+        files.extend(read_directory(&directory)?.into_iter().filter(|path| {
             path.extension()
                 .is_some_and(|extension| extension == "jsonl")
-        })
-        .collect::<Vec<_>>();
+        }));
+    }
     files.sort();
     let mut merged: BTreeMap<(String, Shell, SystemKind, String), u64> = BTreeMap::new();
     for path in files {

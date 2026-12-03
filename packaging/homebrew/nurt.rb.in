@@ -6,7 +6,7 @@
 # Responsibility:   Template of the Homebrew formula of Danaco Nurt in the tap.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 class Nurt < Formula
@@ -39,14 +39,36 @@ class Nurt < Formula
 
   def install
     bin.install "nurt"
+    # The names of the compatibility interpreters stay in a private directory,
+    # so that the formulae node, powershell and bash do not conflict with this
+    # one; the caveats name the directory to put at the end of PATH.
+    (libexec/"compat").mkpath
+    %w[sh bash pwsh powershell node npm npx].each do |name|
+      (libexec/"compat").install_symlink bin/"nurt" => name
+    end
     man1.install Dir["man/man1/*"] if (buildpath/"man/man1").directory?
     bash_completion.install "completions/nurt.bash" => "nurt" if (buildpath/"completions/nurt.bash").exist?
     zsh_completion.install "completions/_nurt" if (buildpath/"completions/_nurt").exist?
     fish_completion.install "completions/nurt.fish" if (buildpath/"completions/nurt.fish").exist?
   end
 
+  def caveats
+    <<~EOS
+      nurt runs as sh, bash, pwsh, powershell, node, npm and npx under the names in
+        #{opt_libexec}/compat
+      Add that directory at the end of PATH to use them; programs of the same
+      name that are found earlier keep precedence, and after they are removed
+      the names reach nurt:
+        export PATH="$PATH:#{opt_libexec}/compat"
+      Removing the formula removes the names.
+    EOS
+  end
+
   test do
     assert_match(/\Anurt \d/, shell_output("#{bin}/nurt version"))
+    %w[sh bash pwsh powershell node npm npx].each do |name|
+      assert_equal bin/"nurt", (libexec/"compat"/name).readlink
+    end
   end
 end
 

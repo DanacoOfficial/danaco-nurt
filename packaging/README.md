@@ -133,8 +133,8 @@ The release directory then holds, for each Windows target:
 | Directory | Content |
 |---|---|
 | `release/` | `render.py`, the generator of versions and digests |
-| `deb/` | `build-deb.sh`, DEP-5 `copyright` |
-| `rpm/` | `nurt.spec.in` for `nurt`, `libnurt`, `libnurt-devel` |
+| `deb/` | `build-deb.sh`, DEP-5 `copyright`, `postinst` and `postrm` that list and unlist `/usr/bin/nurt` in `/etc/shells` |
+| `rpm/` | `nurt.spec.in` for `nurt`, `libnurt`, `libnurt-devel`; its `%post` and `%postun` list and unlist `/usr/bin/nurt` in `/etc/shells` |
 | `apt-repo/` | `mkrepo.py`, `nurt.sources` |
 | `homebrew/` | `nurt.rb.in` (release archives), `core/nurt.rb.in` (source build) |
 | `windows-installer/` | the Windows setup wizard (Rust, egui), own `Cargo.lock`, outside the workspace |
@@ -186,7 +186,7 @@ The key is a key identifier known to the `gpg` keyring at release time. Without 
 python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'
 ```
 
-The tests build the packages and run the scripts against a mock release archive. The checks that require `shellcheck`, `gpg` or `dpkg-deb` are skipped when the program is missing. `tests/container-install.sh` installs the packages in a clean container; the workflow `ci/packaging.yml` runs it on Debian, Ubuntu and Fedora.
+The tests build the packages and run the scripts against a mock release archive. The checks that require `shellcheck`, `gpg` or `dpkg-deb` are skipped when the program is missing. `tests/container-install.sh` installs the packages in a clean container and checks that `/usr/bin/nurt` is listed in `/etc/shells`; the workflow `ci/packaging.yml` runs it on Debian, Ubuntu and Fedora. `tests/login-shell-scenarios.sh` holds the scenarios of the acceptance check of `nurt` as the login shell of an account (`su -`, `ssh`, `scp`, `rsync`, `git clone` over `ssh`, a script with `#!`, the standard input, the return to bash); it runs as root on a clean Debian 13 machine and is not part of the unit tests.
 
 ## Publication workflow
 

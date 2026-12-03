@@ -20,6 +20,8 @@
 //! `E_NOT_FOUND`. Job records are handled by [`super::control`] and service
 //! records by the commands of the services.
 
+mod renice;
+mod signal;
 mod system;
 #[cfg(test)]
 mod tests;
@@ -36,9 +38,11 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
+pub(super) use self::renice::ProcessRenice;
+pub(super) use self::signal::ProcessSignal;
 use self::system::{Condition, Handle, same_start};
 use super::args::duration;
-use super::control::{Control, DEFAULT_GRACE, Kind};
+use super::control::{Control, DEFAULT_GRACE, Kind, StopSignal};
 
 /// Interval between two readings of the state of a process that is ending.
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
@@ -64,7 +68,7 @@ impl ProcessControl {
         &self,
         ctx: &ExecCtx,
         target: &Target,
-        signal: Signal,
+        signal: StopSignal,
         grace: Duration,
     ) -> Result<(Condition, Condition)> {
         let handle = target.open()?;
@@ -252,18 +256,22 @@ fn stop(
     ctx: &ExecCtx,
     handle: &Handle,
     before: Condition,
-    signal: Signal,
+    signal: StopSignal,
     grace: Duration,
 ) -> Result<()> {
-    handle.signal(signal)?;
-    if before == Condition::Stopped && signal != Signal::Kill {
+    let kills = signal == StopSignal::Standard(Signal::Kill);
+    match signal {
+        StopSignal::Standard(signal) => handle.signal(signal)?,
+        StopSignal::Other(spec) => handle.send_spec(spec, false)?,
+    }
+    if before == Condition::Stopped && !kills {
         // A suspended process receives the signal only after it continues.
         handle.resume()?;
     }
     if ended_within(ctx, handle, grace)? {
         return Ok(());
     }
-    if signal != Signal::Kill {
+    if !kills {
         handle.signal(Signal::Kill)?;
     }
     if ended_within(ctx, handle, KILL_WAIT)? {

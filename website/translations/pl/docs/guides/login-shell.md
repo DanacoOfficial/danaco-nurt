@@ -1,0 +1,100 @@
+---
+name: login-shell
+description: Nurt jako powłoka logowania konta oraz jako interpreter wywoływany przez inne programy z opcją -c, ze skryptu z linią #! albo z programem na standardowym wejściu.
+commands: [run, write, accounts.modify]
+---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/guides/login-shell.md -->
+<!-- Responsibility:   Documents login-shell. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
+# login-shell {#login-shell}
+
+## Jak program wywołuje powłokę {#how-a-program-calls-a-shell}
+
+Inne programy wywołują powłokę konta na cztery sposoby. `nurt` obsługuje wszystkie.
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `nurt -c "<program>" [nazwa: wartość ...]` | Wykonuje jeden program i kończy działanie, jak `bash -c` i `pwsh -Command`. Argumenty po programie są wartościami jego `params`. |
+| `nurt -l`, `nurt --login`, nazwa zaczynająca się od `-` | Powłoka logowania: na terminalu pliki profilu są wczytywane przed plikami startowymi. `login`, `su -` i `sshd` uruchamiają powłokę konta pod nazwą `-nurt`. |
+| `nurt -i` | Sesja interaktywna. |
+| `nurt -`, `nurt` z potokiem | Czyta program ze standardowego wejścia i wykonuje go jako skrypt. |
+
+Opcje można zapisać w grupie, `nurt -lc "<program>"`. Pierwszy argument będący istniejącym plikiem z rozszerzeniem `.nurt` uruchamia ten plik, a pozostałe argumenty są jego parametrami, więc wykonywalny plik zaczynający się od `#!/usr/bin/env nurt` działa jako `./clean.nurt dir: /srv/app`. Plik wykonywalny wywołany jako `sh`, `bash`, `dash` lub `ash` (dowiązanie o takiej nazwie) zastępuje powłokę systemu i czyta wiersz jako tekst powłoki.
+
+## Co wykonuje `-c` {#what--c-runs}
+
+`nurt -c` przyjmuje wiersz, który inny program napisał dla powłoki: `sshd` dla polecenia przekazanego do `ssh`, `scp`, `rsync` i `git` przez `ssh`, `make` z `SHELL=nurt`, `npm` z `script-shell`, haki `git`. Wiersz jest wykonywany w tej kolejności i żaden krok nie uruchamia `/bin/sh`:
+
+1. *Polecenie protokołu* (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) uruchamia swój program ze standardowymi strumieniami powłoki, bajt po bajcie. `scp`, `rsync` i `git clone` przez `ssh` działają z kontem, którego powłoką jest `nurt`.
+2. Silnik sprawdza wiersz. Program języka oraz tekst w notacji bash, który korekta tłumaczy na program (`cd /srv/app && make test`, `rm -rf build`, `ls -la`), jest wykonywany, a jego raport jest wyjściem.
+3. *Proste polecenie*, którego silnik nie zna, czyli słowa z cytowaniem `'…'`, `"…"` lub ukośnikiem odwrotnym i nic więcej z powłoki, uruchamia swój program bez powłoki, ze standardowymi strumieniami powłoki: `git-lfs-authenticate '/srv/a.git' download`.
+4. Każdy inny tekst powłoki (listy, potoki, przekierowania, zmienne, pętle), który nie ma tłumaczenia, kończy się błędem `E_SHCOMPAT_PENDING` z nazwą wiersza, dopóki interpreter zgodności `nurt` nie zostanie podłączony do pliku wykonywalnego. `nurt migrate script.sh` tłumaczy plik skryptu i wskazuje wiersze, których nie potrafi przetłumaczyć.
+
+Ścieżki względne w wierszu są rozwiązywane względem katalogu procesu: `-c` ustawia na niego parametr wywołania `base`.
+
+## Ustawienie `nurt` jako powłoki konta {#make-nurt-the-shell-of-an-account}
+
+W systemach Linux i macOS powłoka konta musi być wpisana w `/etc/shells`. Pakiety `.deb` i `.rpm` dopisują tam `/usr/bin/nurt` przy instalacji i usuwają przy odinstalowaniu. Dla innej lokalizacji należy raz wykonać poniższe programy z uprawnieniami administratora; każdy z nich jest programem języka:
+
+```text
+write "/etc/shells" text: "/usr/local/bin/nurt\n" mode: append privilege: elevated
+accounts.modify "ann" shell: "/usr/local/bin/nurt" privilege: elevated
+```
+
+Drugi wiersz odpowiada `chsh -s /usr/local/bin/nurt ann` albo `usermod -s`. Aby sprawdzić konto przed pierwszym logowaniem, należy otworzyć drugą sesję ze starą powłoką i w pierwszej przetestować z nową powłoką `ssh ann@host`, `scp`, `rsync` i `git clone`.
+
+## Powrót do bash {#return-to-bash}
+
+Administrator przywraca kontu bash tym samym poleceniem, a konto, które nie może się zalogować, naprawia się z konsoli maszyny albo z innego konta:
+
+```text
+accounts.modify "ann" shell: "/bin/bash" privilege: elevated
+```
+
+Bez użycia `nurt` to samo robi `chsh -s /bin/bash ann` albo `usermod -s /bin/bash ann`. Usunięcie pakietu `nurt` usuwa `/usr/bin/nurt` z `/etc/shells`; powłokę kont należy zmienić wcześniej.
+
+## Windows {#windows}
+
+Instalator zapisuje profil „Danaco Nurt” dla Windows Terminal (opcja „Windows Terminal profile”). Aby każda nowa karta otwierała `nurt`, należy wybrać ten profil jako domyślny w Windows Terminal: Ustawienia, Uruchamianie, Domyślny profil, „Danaco Nurt”. Profil uruchamia `nurt.exe` na terminalu, który wczytuje plik startowy `%APPDATA%\nurt\init.nurt`; plik systemowy to `%PROGRAMDATA%\nurt\init.nurt`. Dla hosta konsoli bez Windows Terminal należy uruchamiać `nurt.exe` jako program skrótu. Opcje `-c`, `-l` i `-` oraz wywołanie jako skrypt (`nurt script.nurt`) działają jak w systemie Linux; wiersze `#!` czyta `nurt`, a system je ignoruje.
+
+## macOS {#macos}
+
+Tak samo jak w systemie Linux: `nurt` należy wpisać w `/etc/shells` i ustawić poleceniem `accounts.modify`.
+
+## Pliki startowe {#startup-files}
+
+Sesja interaktywna wczytuje przed pierwszym znakiem zachęty plik systemowy, a potem plik konta; powłoka logowania wczytuje przed nimi `profile.nurt` z obu miejsc.
+
+| System | Pliki systemowe | Pliki konta |
+|---|---|---|
+| Linux, macOS | `/etc/nurt/profile.nurt`, `/etc/nurt/init.nurt` | `$XDG_CONFIG_HOME/nurt/profile.nurt`, `$XDG_CONFIG_HOME/nurt/init.nurt` (`~/.config/nurt` bez zmiennej) |
+| Windows | `%PROGRAMDATA%\nurt\profile.nurt`, `%PROGRAMDATA%\nurt\init.nurt` | `%APPDATA%\nurt\profile.nurt`, `%APPDATA%\nurt\init.nurt` |
+
+Zmienna `NURT_INIT_FILE` wskazuje jeden plik, który zastępuje pliki startowe. W systemach Linux i macOS plik jest wczytywany tylko wtedy, gdy on i jego katalog należą do konta albo do administratora, a grupa i pozostali nie mogą ich zapisywać; w przeciwnym razie powłoka wskazuje plik na wyjściu błędów i pomija go. Skrypt, `-c` i potok nie wczytują żadnego pliku startowego. Zawartość plików opisuje przewodnik `interactive-shell`.
+
+## Scenariusze kontroli odbiorczej {#scenarios-of-the-acceptance-check}
+
+Scenariusze są wykonywane na czystej maszynie Debian 13 z kontem testowym, którego powłoką jest `nurt`, oraz w systemie Windows 11 z profilem Windows Terminal. Znajdują się w pliku `packaging/tests/login-shell-scenarios.sh`:
+
+| Scenariusz | Oczekiwany wynik |
+|---|---|
+| `su - test` i logowanie na konsoli | Baner i znak zachęty `nurt`; `version` wypisuje wiersz wersji. |
+| `ssh test@host 'list "/etc" depth: 1'` | Raport programu na standardowym wyjściu `ssh`. |
+| `ssh test@host 'cd /etc && ls'` | Ten sam raport z tłumaczenia wiersza. |
+| `scp file test@host:/tmp/` i `scp test@host:/etc/hostname .` | Plik zostaje skopiowany w obu kierunkach. |
+| `rsync -a dir/ test@host:/tmp/dir/` | Katalog zostaje zsynchronizowany. |
+| `git clone test@host:/srv/repo.git` | Repozytorium zostaje sklonowane przez `ssh`. |
+| `vim`, `less` w sesji | Program wymagający terminala działa; wymaga to terminala `run`, który jest osobną zmianą tego samego wydania. |
+| `bash -c 'exit 0'` po powrocie powłoki do `/bin/bash` | Konto wróciło do bash. |
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
