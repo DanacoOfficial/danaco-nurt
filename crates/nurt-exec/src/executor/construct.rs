@@ -20,20 +20,27 @@
 //! construct that only reads opens no transaction. In a preview every part
 //! is planned and nothing is applied.
 
+use std::borrow::Cow;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use nurt_contracts::bound::{BoundCall, BoundExpr, BoundLimit, BoundParam, BoundStatement};
+use nurt_contracts::ast::ChainOp;
+use nurt_contracts::bound::{
+    BoundArg, BoundCall, BoundExpr, BoundLimit, BoundParam, BoundRef, BoundStage, BoundStatement,
+    CALL_BY_NAME,
+};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{
     BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
 };
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
-use nurt_contracts::stage::{ExecStep, StageInput};
+use nurt_contracts::spec::ParamType;
+use nurt_contracts::stage::{CancelReason, ExecStep, StageInput};
 use nurt_contracts::value::{Fields, Record, RecordKind, Value};
 use nurt_plan::{
-    ConstructPlan, ConstructShape, LetPlan, OperationPlan, PipelinePlan, PlanStatement,
+    ConstructPlan, ConstructShape, HandlerPlan, LetPlan, OperationPlan, PipelinePlan, PlanStatement,
 };
 use serde_json::json;
 
@@ -41,6 +48,7 @@ use super::{Execution, FunctionDef, RunState};
 use crate::effect::target_text;
 use crate::flow::{at_step, internal};
 use crate::outcome::{ConstructOutcome, EffectReport, OperationOutcome, Outcome, ResultData};
+use crate::substitute::scalar_of;
 
 /// State and outcome of one iteration that ran on its own thread.
 type Finished = (RunState, Result<()>);
@@ -51,12 +59,23 @@ pub(super) enum Control {
     Next,
     Break,
     Continue,
+    /// A `return` ended the running function; its value is in the state.
+    Return,
+    /// An `exit` ended the program; its code is in the execution.
+    Exit,
 }
 
 const EXIT_CODE: &str = "exit_code";
 /// Largest number of items of a range that `each` visits.
 const MAX_RANGE_ITEMS: i128 = 100_000;
 const SUB_PREFIX: &str = "~sub";
+/// Prefix of the names that hold the values of the calls of functions that
+/// stand in the arguments of a stage.
+const CALL_PREFIX: &str = "~call";
+/// Number of the next name of a call of a function in an argument of a stage;
+/// the names are unique in the process, so no stage reads the value of
+/// another.
+static NEXT_CALL: AtomicU64 = AtomicU64::new(0);
 const POLL: Duration = Duration::from_millis(50);
 
 /// What the entry of a construct left behind.
@@ -79,6 +98,13 @@ impl<'e> Execution<'e> {
                 return;
             }
             ConstructShape::Params { .. } => return,
+            ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => {
+                self.cleanups
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(plan);
+                return;
+            }
             _ => {}
         }
         let verify = match &plan.shape {
@@ -176,11 +202,26 @@ impl<'e> Execution<'e> {
     }
 
     fn register(&self, plan: &'e ConstructPlan) {
-        if let ConstructShape::Define { name, params, body } = &plan.shape {
+        if let ConstructShape::Define {
+            name,
+            params,
+            returns,
+            body,
+        } = &plan.shape
+        {
             self.functions
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .insert(name.clone(), FunctionDef { params, body });
+                .insert(
+                    name.clone(),
+                    FunctionDef {
+                        params,
+                        returns: returns.as_deref(),
+                        body,
+                        captured: (self.with_state(|state| state.depth) > 0)
+                            .then(|| self.binding.names()),
+                    },
+                );
         }
     }
 
@@ -443,6 +484,14 @@ impl<'e> Execution<'e> {
 
     /// Runs the construct and returns what it asks of the loop around it.
     pub(super) fn run_construct(&self, plan: &'e ConstructPlan) -> Result<Control> {
+        let line = plan.span.map(|span| span.line);
+        self.trace.enter_construct(line);
+        let control = self.run_shape(plan);
+        self.trace.leave_construct(line);
+        control
+    }
+
+    fn run_shape(&self, plan: &'e ConstructPlan) -> Result<Control> {
         match &plan.shape {
             ConstructShape::When {
                 branches,
@@ -453,8 +502,15 @@ impl<'e> Execution<'e> {
                 name,
                 parallel,
                 atomic,
+                step,
                 body,
-            } => self.run_each(source, name, *parallel, *atomic, body),
+            } => self.run_each(
+                source,
+                name,
+                (*parallel, *atomic, *step),
+                body,
+                plan.effect == EffectKind::Read,
+            ),
             ConstructShape::Repeat {
                 until,
                 every_ms,
@@ -484,6 +540,57 @@ impl<'e> Execution<'e> {
             ConstructShape::Params { .. } => Ok(Control::Next),
             ConstructShape::Break => Ok(Control::Break),
             ConstructShape::Continue => Ok(Control::Continue),
+            ConstructShape::Chain { items, ops } => self.run_chain(items, ops),
+            ConstructShape::Try {
+                body,
+                on_error,
+                finally,
+            } => self.run_try(body, on_error.as_ref(), finally.as_deref()),
+            ConstructShape::With { trace, body } => {
+                if let Some(on) = trace {
+                    self.trace.switch(*on);
+                }
+                self.enter_path("with");
+                let control = self.run_block(body);
+                self.leave_path();
+                if trace.is_some() {
+                    self.trace.unswitch();
+                }
+                control
+            }
+            ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => Err(internal(
+                "a cleanup is registered at the top of the program",
+            )),
+            ConstructShape::Return { value } => {
+                let given = match value {
+                    Some(expr) => Some(self.evaluate_raw(expr, false)?),
+                    None => None,
+                };
+                self.with_state(|state| state.returned = given);
+                Ok(Control::Return)
+            }
+            ConstructShape::Exit { code } => {
+                let number = match code {
+                    Some(expr) => match self.evaluate_raw(expr, false)? {
+                        Value::Int(number) if (0..=255).contains(&number) => number,
+                        other => {
+                            return Err(Error::new(
+                                ErrorCode::Type,
+                                format!(
+                                    "an exit code is an integer from 0 to 255, found {}",
+                                    other.type_name()
+                                ),
+                            )
+                            .with_stage(ExecStep::Plan));
+                        }
+                    },
+                    None => 0,
+                };
+                if !self.preview {
+                    *self.exit.lock().unwrap_or_else(PoisonError::into_inner) = Some(number);
+                }
+                Ok(Control::Exit)
+            }
             _ => Err(internal("the plan holds a construct of an unknown kind")),
         }
     }
@@ -496,6 +603,7 @@ impl<'e> Execution<'e> {
         for (index, branch) in branches.iter().enumerate() {
             if self.evaluate_condition(&branch.cond)? {
                 let number = u64::try_from(index + 1).unwrap_or(u64::MAX);
+                self.trace.note(format!("when: branch {number}"));
                 let mut part = ReportPart::done(self.at("when"), "branch");
                 part.condition = Some(true);
                 part.branch = Some(number);
@@ -510,6 +618,7 @@ impl<'e> Execution<'e> {
         match otherwise {
             Some(body) => {
                 let number = u64::try_from(branches.len() + 1).unwrap_or(u64::MAX);
+                self.trace.note("when: otherwise".to_owned());
                 part.branch = Some(number);
                 self.push_part(part);
                 self.enter_path(format!("when.branch[{number}]"));
@@ -518,6 +627,7 @@ impl<'e> Execution<'e> {
                 control
             }
             None => {
+                self.trace.note("when: no branch holds".to_owned());
                 part.condition = Some(false);
                 self.push_part(part);
                 Ok(Control::Next)
@@ -525,15 +635,24 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Runs the iterations of an `each`. A loop that only reads gathers the
+    /// records that every iteration produced, in order, as its result; a loop
+    /// that changes the world reports the effects of its iterations.
     fn run_each(
         &self,
         source: &BoundExpr,
         name: &str,
-        parallel: Option<u32>,
-        atomic: bool,
+        (parallel, atomic, step): (Option<u32>, bool, Option<u64>),
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<Control> {
-        let items = self.evaluate_sequence(source)?;
+        let items = match source {
+            BoundExpr::Range {
+                lo: Some(first),
+                hi: Some(last),
+            } => self.range_items(*first, *last, step)?,
+            _ => self.evaluate_sequence(source)?,
+        };
         let mut note = None;
         if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
             match self.try_parallel(name, &items, workers, body)? {
@@ -555,6 +674,8 @@ impl<'e> Execution<'e> {
             note = Some("parallel: atomic: false runs in order".to_owned());
         }
         let mut count: u64 = 0;
+        let mut ended = Control::Next;
+        let mut gathered: Vec<Record> = Vec::new();
         for item in items {
             self.checkpoint()?;
             count += 1;
@@ -564,15 +685,61 @@ impl<'e> Execution<'e> {
             let control = self.iteration(atomic, count, body);
             self.leave_path();
             self.binding.restore_scope(outer, Some(name));
-            if control? == Control::Break {
-                break;
+            let control = control?;
+            if gather {
+                self.gather_records(&mut gathered);
             }
+            match control {
+                Control::Break => break,
+                Control::Return | Control::Exit => {
+                    ended = control;
+                    break;
+                }
+                Control::Next | Control::Continue => {}
+            }
+        }
+        if !gathered.is_empty() {
+            self.with_state(|state| state.last.records = gathered);
         }
         let mut part = ReportPart::done(self.at("each"), "loop");
         part.iterations = Some(count);
         part.note = note;
         self.push_part(part);
-        Ok(Control::Next)
+        Ok(ended)
+    }
+
+    /// Moves the records of the last pipeline into `into`, up to the limit of
+    /// records of a result.
+    fn gather_records(&self, into: &mut Vec<Record>) {
+        let limit = usize::try_from(self.max_records()).unwrap_or(usize::MAX);
+        let produced = self.with_state(|state| std::mem::take(&mut state.last.records));
+        let room = limit.saturating_sub(into.len());
+        into.extend(produced.into_iter().take(room));
+    }
+
+    /// The integers of a range source of `each`, from `first` to `last`
+    /// inclusive in steps of `step`; empty when `first` is greater than
+    /// `last`.
+    fn range_items(&self, first: i64, last: i64, step: Option<u64>) -> Result<Vec<Value>> {
+        let distance = i64::try_from(step.unwrap_or(1)).unwrap_or(i64::MAX).max(1);
+        let limit = self.env.config.loop_limits.max_iterations;
+        let mut items = Vec::new();
+        let mut next = first;
+        while next <= last {
+            if u64::try_from(items.len()).unwrap_or(u64::MAX) >= limit {
+                return Err(limit_error(
+                    "each",
+                    limit,
+                    "the range holds more integers than loop.max_iterations",
+                ));
+            }
+            items.push(Value::Int(next));
+            match next.checked_add(distance) {
+                Some(following) => next = following,
+                None => break,
+            }
+        }
+        Ok(items)
     }
 
     /// Runs the iterations of an `each` concurrently, at most `workers` at a
@@ -693,6 +860,7 @@ impl<'e> Execution<'e> {
     /// iterations completed before stay in the one entry, which reports the
     /// failure.
     fn iteration(&self, atomic: bool, number: u64, body: &'e [PlanStatement]) -> Result<Control> {
+        self.trace.note(format!("iteration {number}"));
         let kept = !atomic && !self.preview && self.with_tx(|tx| tx.savepoint()).is_some();
         if !kept {
             return self.run_block(body);
@@ -766,6 +934,7 @@ impl<'e> Execution<'e> {
         let (max_iterations, max_time) = self.loop_limits(limit);
         let started = self.ctx.clock().monotonic();
         let mut count: u64 = 0;
+        let mut ended = Control::Next;
         loop {
             self.checkpoint()?;
             if count >= max_iterations || self.elapsed(started) >= max_time {
@@ -775,8 +944,14 @@ impl<'e> Execution<'e> {
             self.enter_path(format!("repeat.iteration[{count}]"));
             let control = self.iteration(atomic, count, body);
             self.leave_path();
-            if control? == Control::Break {
-                break;
+            let control = control?;
+            match control {
+                Control::Break => break,
+                Control::Return | Control::Exit => {
+                    ended = control;
+                    break;
+                }
+                Control::Next | Control::Continue => {}
             }
             if self.preview || self.evaluate_condition(until)? {
                 break;
@@ -792,7 +967,7 @@ impl<'e> Execution<'e> {
             part.note = Some("preview plans one iteration".to_owned());
         }
         self.push_part(part);
-        Ok(Control::Next)
+        Ok(ended)
     }
 
     fn run_while(
@@ -806,6 +981,7 @@ impl<'e> Execution<'e> {
         let started = self.ctx.clock().monotonic();
         let mut count: u64 = 0;
         let mut note = None;
+        let mut ended = Control::Next;
         loop {
             self.checkpoint()?;
             if count >= max_iterations || self.elapsed(started) >= max_time {
@@ -822,8 +998,14 @@ impl<'e> Execution<'e> {
             self.enter_path(format!("while.iteration[{count}]"));
             let control = self.iteration(atomic, count, body);
             self.leave_path();
-            if control? == Control::Break {
-                break;
+            let control = control?;
+            match control {
+                Control::Break => break,
+                Control::Return | Control::Exit => {
+                    ended = control;
+                    break;
+                }
+                Control::Next | Control::Continue => {}
             }
             if self.preview {
                 note = Some("preview plans one iteration".to_owned());
@@ -834,7 +1016,7 @@ impl<'e> Execution<'e> {
         part.iterations = Some(count);
         part.note = note;
         self.push_part(part);
-        Ok(Control::Next)
+        Ok(ended)
     }
 
     fn elapsed(&self, since: Duration) -> Duration {
@@ -860,22 +1042,50 @@ impl<'e> Execution<'e> {
     /// gone after the block.
     pub(super) fn run_block(&self, body: &'e [PlanStatement]) -> Result<Control> {
         let outer = self.binding.names();
+        self.trace.descend();
         let control = self.run_statements(body);
+        self.trace.ascend();
         self.binding.restore_scope(outer, None);
         control
+    }
+
+    /// Writes the line of a statement that starts to the trace.
+    pub(super) fn trace_statement(&self, statement: &PlanStatement) {
+        let span = match statement {
+            PlanStatement::Let(binding) => binding.span,
+            PlanStatement::Operation(operation) => operation.pipeline.span,
+            PlanStatement::Construct(construct) => construct.span,
+            _ => None,
+        };
+        if let Some(span) = span {
+            self.trace.push(span.line, None);
+        }
+    }
+
+    /// Writes the value that a `let` gave to the trace.
+    pub(super) fn trace_let(&self, binding: &LetPlan, value: &Value) {
+        if let Some(span) = binding.span {
+            self.trace.push(
+                span.line,
+                Some(format!("let {} = {}", binding.name, trace_text(value))),
+            );
+        }
     }
 
     fn run_statements(&self, body: &'e [PlanStatement]) -> Result<Control> {
         for (index, statement) in body.iter().enumerate() {
             self.checkpoint()?;
+            self.trace_statement(statement);
             match statement {
                 PlanStatement::Let(binding) if binding.pipeline.effect_stage().is_some() => {
                     let outcome = self.operation_of(0, &binding.pipeline);
                     let value = self.record_step(&binding.pipeline, &outcome, index + 1)?;
+                    self.trace_let(binding, &value);
                     self.binding.define(binding.name.clone(), value);
                 }
                 PlanStatement::Let(binding) => {
                     let value = self.snapshot(&binding.pipeline)?;
+                    self.trace_let(binding, &value);
                     self.binding.define(binding.name.clone(), value.clone());
                     self.with_state(|state| state.last_value = Some(value));
                 }
@@ -886,8 +1096,400 @@ impl<'e> Execution<'e> {
                 },
                 _ => return Err(internal("the plan holds a statement of an unknown kind")),
             }
+            if self.ended_by_stage() {
+                return Ok(Control::Exit);
+            }
         }
         Ok(Control::Next)
+    }
+
+    /// Whether a stage ended the program, as `exec` does when it replaces the
+    /// console process. The program then ends as with `exit 0`: nothing after
+    /// the statement runs, the cleanups do.
+    pub(super) fn ended_by_stage(&self) -> bool {
+        if !self.ctx.program_ended() {
+            return false;
+        }
+        self.exit
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert(0);
+        true
+    }
+
+    /// Whether an `exit` asked to end the program.
+    pub(super) fn exit_requested(&self) -> bool {
+        self.exit
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
+    /// Runs the cleanups registered by `on_exit` and `on_signal`, the last
+    /// registered first. A cleanup runs once the program has ended, whether
+    /// it succeeded, failed, was cancelled or called `exit`, in an execution
+    /// that is not cancelled; a cleanup of `on_signal` runs only when the
+    /// program was ended by that signal. Each cleanup is an entry of the
+    /// journal of its own, so the failure of the program, already rolled
+    /// back, does not undo it, and its failure does not replace the error of
+    /// the program.
+    pub(super) fn run_cleanups(&self, outcome: &mut Outcome) {
+        let registered: Vec<&'e ConstructPlan> =
+            std::mem::take(&mut *self.cleanups.lock().unwrap_or_else(PoisonError::into_inner));
+        if registered.is_empty() {
+            return;
+        }
+        let raised = match self.ctx.cancel().reason() {
+            Some(CancelReason::Requested) => Some("interrupt"),
+            Some(CancelReason::Shutdown) => Some("terminate"),
+            Some(CancelReason::Hangup) => Some("hangup"),
+            _ => None,
+        };
+        let cleaner = match self.for_cleanup() {
+            Ok(cleaner) => cleaner,
+            Err(error) => {
+                if outcome.error.is_none() {
+                    outcome.fail(error);
+                }
+                return;
+            }
+        };
+        for plan in registered.into_iter().rev() {
+            let body = match &plan.shape {
+                ConstructShape::OnExit { body } => body,
+                ConstructShape::OnSignal { signal, body }
+                    if raised.is_some_and(|raised| signal_matches(signal, raised)) =>
+                {
+                    body
+                }
+                _ => continue,
+            };
+            let operation = cleaner.entry(
+                plan.name(),
+                &plan.program,
+                plan.changes(),
+                plan.index,
+                announce_construct(plan),
+                || cleaner.run_block(body).map(drop),
+            );
+            let status = outcome.status;
+            let error = outcome.error.clone();
+            outcome.push(operation);
+            if error.is_some() {
+                outcome.status = status;
+                outcome.error = error;
+            }
+        }
+    }
+
+    /// Runs `run` so that its own changes are restored when it fails: it sets
+    /// a savepoint of the transaction of the construct, releases it after a
+    /// success and rolls back to it after a failure. Without a transaction
+    /// (a construct that only reads, or a preview) nothing needs restoring.
+    fn guarded(&self, run: impl FnOnce() -> Result<Control>) -> Result<Control> {
+        let kept = !self.preview && self.with_tx(|tx| tx.savepoint()).is_some();
+        let result = run();
+        if !kept {
+            return result;
+        }
+        match result {
+            Ok(control) => {
+                self.with_tx(|tx| tx.release_savepoint());
+                Ok(control)
+            }
+            Err(error) => match self.with_tx(|tx| tx.rollback_to_savepoint()) {
+                Some(Err(failure)) => Err(failure.with_cause(error)),
+                _ => Err(error),
+            },
+        }
+    }
+
+    /// Runs the members of a chain from left to right. A member succeeds when
+    /// it ends without an error and, for a program run, with the exit code
+    /// 0. `&&` runs the next member after a success and `||` after a
+    /// failure; a member that is skipped leaves the outcome of the one
+    /// before it. A member that fails with an error is rolled back before the
+    /// next one runs; cancellation and the time limit end the chain. The chain
+    /// ends with the error of its last member when that member failed with
+    /// one.
+    fn run_chain(&self, items: &'e [PlanStatement], ops: &[ChainOp]) -> Result<Control> {
+        let mut failed = false;
+        let mut failure: Option<Error> = None;
+        for (index, item) in items.iter().enumerate() {
+            if index > 0 {
+                let run = match ops.get(index - 1) {
+                    Some(ChainOp::Or) => failed,
+                    _ => !failed,
+                };
+                if !run {
+                    continue;
+                }
+            }
+            let before = self.with_state(|state| state.exit_code.take());
+            let ran = self.guarded(|| self.run_statements(std::slice::from_ref(item)));
+            let code = self.with_state(|state| {
+                let code = state.exit_code;
+                if code.is_none() {
+                    state.exit_code = before;
+                }
+                code
+            });
+            match ran {
+                Ok(Control::Next) => {
+                    failed = code.is_some_and(|code| code != 0);
+                    failure = None;
+                }
+                Ok(control) => return Ok(control),
+                Err(error) if is_fatal(&error) => return Err(error),
+                Err(error) => {
+                    let mut part = ReportPart::done(self.at("chain"), "step");
+                    part.ok = false;
+                    part.error = Some(error.code().as_str().to_owned());
+                    self.push_part(part);
+                    failed = true;
+                    failure = Some(error);
+                }
+            }
+        }
+        match failure {
+            Some(error) => Err(error),
+            None => Ok(Control::Next),
+        }
+    }
+
+    /// Runs `try { … } on_error as e { … } finally { … }`. The guarded block
+    /// restores its own changes when it fails; then the handler runs with the
+    /// error record bound to its name, and the `finally` block runs last in
+    /// every case. Cancellation and the time limit skip the handler. An error
+    /// of the handler ends the construct after `finally`; an error of
+    /// `finally` ends it with the earlier error as its cause.
+    fn run_try(
+        &self,
+        body: &'e [PlanStatement],
+        on_error: Option<&'e HandlerPlan>,
+        finally: Option<&'e [PlanStatement]>,
+    ) -> Result<Control> {
+        self.enter_path("try");
+        let mut outcome = self.guarded(|| self.run_block(body));
+        self.leave_path();
+        let caught = match &outcome {
+            Err(error) if !is_fatal(error) => Some(error.clone()),
+            _ => None,
+        };
+        if let (Some(error), Some(handler)) = (caught, on_error) {
+            let mut part = ReportPart::done(self.at("try"), "branch");
+            part.branch = Some(2);
+            part.error = Some(error.code().as_str().to_owned());
+            self.push_part(part);
+            outcome = self.run_handler(handler, &error);
+        }
+        let Some(cleanup) = finally else {
+            return outcome;
+        };
+        self.enter_path("finally");
+        let cleaned = self.run_block(cleanup);
+        self.leave_path();
+        match cleaned {
+            Ok(_) => outcome,
+            Err(error) => Err(match outcome {
+                Err(earlier) => error.with_cause(earlier),
+                Ok(_) => error,
+            }),
+        }
+    }
+
+    /// Runs the handler of a `try` with the error bound to its name.
+    fn run_handler(&self, handler: &'e HandlerPlan, error: &Error) -> Result<Control> {
+        let outer = self.binding.names();
+        if let Some(name) = &handler.name {
+            self.binding.define(name.clone(), error_record(error));
+        }
+        self.enter_path("on_error");
+        let control = self.run_block(&handler.body);
+        self.leave_path();
+        self.binding.restore_names(outer);
+        control
+    }
+
+    /// The stage with its calls of functions run: a call in an argument runs
+    /// once, before the stage, and its value takes the place of the call.
+    /// A stage without such a call is returned as it is.
+    pub(super) fn with_calls_run<'s>(&self, stage: &'s BoundStage) -> Result<Cow<'s, BoundStage>> {
+        if !stage
+            .args
+            .iter()
+            .any(|arg| self.calls_a_function(&arg.value))
+        {
+            return Ok(Cow::Borrowed(stage));
+        }
+        let mut resolved = stage.clone();
+        for arg in &mut resolved.args {
+            arg.value = self.run_calls(&arg.value)?;
+        }
+        Ok(Cow::Owned(resolved))
+    }
+
+    /// Whether an expression calls a function defined by the program.
+    fn calls_a_function(&self, expr: &BoundExpr) -> bool {
+        match expr {
+            BoundExpr::Call { function, args } => {
+                self.is_function(function)
+                    || function == CALL_BY_NAME
+                    || args.iter().any(|arg| self.calls_a_function(arg))
+            }
+            BoundExpr::Un { x, .. } => self.calls_a_function(x),
+            BoundExpr::Bin { l, r, .. } => self.calls_a_function(l) || self.calls_a_function(r),
+            BoundExpr::Field { of: Some(of), .. } => self.calls_a_function(of),
+            BoundExpr::List { items } => items.iter().any(|item| self.calls_a_function(item)),
+            _ => false,
+        }
+    }
+
+    /// The expression with every call of a function replaced by a reference
+    /// to the value that the call gave.
+    fn run_calls(&self, expr: &BoundExpr) -> Result<BoundExpr> {
+        Ok(match expr {
+            BoundExpr::Call { function, args }
+                if self.is_function(function) || function == CALL_BY_NAME =>
+            {
+                let value = if function == CALL_BY_NAME {
+                    self.call_by_name(args, |arg| self.run_calls(arg))?
+                } else {
+                    let mut given = Vec::with_capacity(args.len());
+                    for arg in args {
+                        given.push(self.run_calls(arg)?);
+                    }
+                    let call = self.function_call(function, given)?;
+                    self.call_function(&call)?
+                };
+                let name = format!("{CALL_PREFIX}{}", NEXT_CALL.fetch_add(1, Ordering::SeqCst));
+                self.binding.define(name.clone(), value);
+                BoundExpr::Ref(BoundRef {
+                    name,
+                    fields: Vec::new(),
+                })
+            }
+            BoundExpr::Call { function, args } => BoundExpr::Call {
+                function: function.clone(),
+                args: args
+                    .iter()
+                    .map(|arg| self.run_calls(arg))
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            BoundExpr::Un { op, x } => BoundExpr::Un {
+                op: *op,
+                x: Box::new(self.run_calls(x)?),
+            },
+            BoundExpr::Bin { op, l, r } => BoundExpr::Bin {
+                op: *op,
+                l: Box::new(self.run_calls(l)?),
+                r: Box::new(self.run_calls(r)?),
+            },
+            BoundExpr::Field { name, of: Some(of) } => BoundExpr::Field {
+                name: name.clone(),
+                of: Some(Box::new(self.run_calls(of)?)),
+            },
+            BoundExpr::List { items } => BoundExpr::List {
+                items: items
+                    .iter()
+                    .map(|item| self.run_calls(item))
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            other => other.clone(),
+        })
+    }
+
+    /// `call(name, argument, …)`: the value of the function that the text
+    /// `name` names. `resolve` prepares an expression for evaluation; the
+    /// name is evaluated, and so is every argument when the call runs.
+    fn call_by_name(
+        &self,
+        args: &[BoundExpr],
+        mut resolve: impl FnMut(&BoundExpr) -> Result<BoundExpr>,
+    ) -> Result<Value> {
+        let Some((first, rest)) = args.split_first() else {
+            return Err(Error::new(
+                ErrorCode::Arity,
+                "`call` takes the name of a function and its arguments",
+            )
+            .with_stage(ExecStep::Plan));
+        };
+        let prepared = resolve(first)?;
+        let name = match self
+            .binding
+            .evaluate(&prepared, None, self.ctx.clock())
+            .map_err(|error| at_step(error, ExecStep::Plan))?
+        {
+            Value::Text(name) => name,
+            other => {
+                return Err(Error::new(
+                    ErrorCode::Type,
+                    format!(
+                        "`call` takes the name of a function as text, found {}",
+                        other.type_name()
+                    ),
+                )
+                .with_stage(ExecStep::Plan));
+            }
+        };
+        let changes = self
+            .functions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&name)
+            .is_some_and(|definition| definition.body.iter().any(statement_changes));
+        if changes {
+            return Err(Error::new(
+                ErrorCode::Type,
+                format!(
+                    "`{name}` changes the world; call it as a statement, not through `call` in an expression"
+                ),
+            )
+            .with_stage(ExecStep::Plan));
+        }
+        let mut given = Vec::with_capacity(rest.len());
+        for arg in rest {
+            given.push(resolve(arg)?);
+        }
+        let call = self.function_call(&name, given)?;
+        self.call_function(&call)
+    }
+
+    /// Whether `name` is a function defined by the program.
+    fn is_function(&self, name: &str) -> bool {
+        self.functions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(name)
+    }
+
+    /// The call of the function `name` with the arguments `given` in the
+    /// order of its parameters.
+    fn function_call(&self, name: &str, given: Vec<BoundExpr>) -> Result<BoundCall> {
+        let definition = self
+            .functions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(name)
+            .cloned()
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::UnknownName,
+                    format!("the function `{name}` is not defined"),
+                )
+                .with_stage(ExecStep::Plan)
+            })?;
+        let args = definition
+            .params
+            .iter()
+            .zip(given)
+            .map(|(param, value)| BoundArg::given(param.name.clone(), value))
+            .collect();
+        Ok(BoundCall {
+            name: name.to_owned(),
+            args,
+            span: None,
+        })
     }
 
     /// Runs one pipeline of a construct and records its effects.
@@ -965,7 +1567,7 @@ impl<'e> Execution<'e> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&call.name)
-            .copied()
+            .cloned()
             .ok_or_else(|| {
                 Error::new(
                     ErrorCode::UnknownName,
@@ -996,7 +1598,7 @@ impl<'e> Execution<'e> {
     }
 
     fn invoke(&self, call: &BoundCall, definition: FunctionDef<'e>) -> Result<Value> {
-        let mut names = Fields::new();
+        let mut names = definition.captured.as_deref().cloned().unwrap_or_default();
         for param in definition.params {
             let value = match call.args.iter().find(|arg| arg.name == param.name) {
                 Some(arg) => self
@@ -1013,14 +1615,21 @@ impl<'e> Execution<'e> {
             (state.last_value.take(), state.exit_code.take())
         });
         let control = self.run_block(definition.body);
-        let value = self.with_state(|state| {
+        let (value, returned) = self.with_state(|state| {
             state.path.pop();
             state.exit_code = saved_exit;
-            std::mem::replace(&mut state.last_value, saved)
+            (
+                std::mem::replace(&mut state.last_value, saved),
+                state.returned.take(),
+            )
         });
         self.binding.restore_names(outer);
-        control?;
-        Ok(value.unwrap_or(Value::Null))
+        let result = match control? {
+            Control::Return => returned.unwrap_or(Value::Null),
+            _ => value.unwrap_or(Value::Null),
+        };
+        check_returned(&call.name, definition.returns, &result)?;
+        Ok(result)
     }
 
     /// Value of a `bool` expression before a branch or an iteration.
@@ -1100,6 +1709,27 @@ impl<'e> Execution<'e> {
                     fields: Vec::new(),
                 })
             }
+            BoundExpr::Call { function, args }
+                if self.is_function(function) || function == CALL_BY_NAME =>
+            {
+                let value = if function == CALL_BY_NAME {
+                    self.call_by_name(args, |arg| self.resolve(arg, counter, false))?
+                } else {
+                    let mut given = Vec::with_capacity(args.len());
+                    for arg in args {
+                        given.push(self.resolve(arg, counter, false)?);
+                    }
+                    let call = self.function_call(function, given)?;
+                    self.call_function(&call)?
+                };
+                let name = format!("{SUB_PREFIX}{counter}");
+                *counter += 1;
+                self.binding.define(name.clone(), value);
+                BoundExpr::Ref(nurt_contracts::bound::BoundRef {
+                    name,
+                    fields: Vec::new(),
+                })
+            }
             BoundExpr::Call { function, args } if function == "exists" => {
                 let [BoundExpr::Path { v }] = args.as_slice() else {
                     return Err(internal("`exists` takes one path"));
@@ -1158,7 +1788,10 @@ fn contains_jump(body: &[PlanStatement]) -> bool {
         PlanStatement::Construct(construct) => {
             matches!(
                 construct.shape,
-                ConstructShape::Break | ConstructShape::Continue
+                ConstructShape::Break
+                    | ConstructShape::Continue
+                    | ConstructShape::Return { .. }
+                    | ConstructShape::Exit { .. }
             ) || construct.blocks().into_iter().any(contains_jump)
         }
         _ => false,
@@ -1262,34 +1895,6 @@ fn handle_op(effect: &Option<EffectReport>) -> bool {
         .is_some()
 }
 
-/// Value of a reading pipeline inside an expression: the only field of the
-/// only record, the only record, or the list of records.
-fn scalar_of(data: &ResultData) -> Value {
-    if let Some(value) = &data.value {
-        return value.clone();
-    }
-    match data.records.as_slice() {
-        [record] => single_field(record),
-        _ => data.to_value(),
-    }
-}
-
-fn single_field(record: &Record) -> Value {
-    if record.kind == RecordKind::Value
-        && let Some(value) = record.get("value")
-    {
-        return value.clone();
-    }
-    let mut fields = record
-        .fields
-        .iter()
-        .filter(|(_, value)| !matches!(value, Value::Null));
-    match (fields.next(), fields.next()) {
-        (Some((_, value)), None) => value.clone(),
-        _ => Value::Record(record.clone()),
-    }
-}
-
 /// The integers of a range that `each` visits, from its lower to its upper
 /// bound.
 fn range_items(range: nurt_contracts::value::Range) -> Result<Vec<Value>> {
@@ -1311,7 +1916,9 @@ fn range_items(range: nurt_contracts::value::Range) -> Result<Vec<Value>> {
     Ok((start..=end).map(Value::Int).collect())
 }
 
-fn exit_code(result: &ResultData) -> Option<i64> {
+/// The exit code of the program that a result describes, when it describes
+/// one.
+pub(super) fn exit_code(result: &ResultData) -> Option<i64> {
     result
         .records
         .iter()
@@ -1337,6 +1944,62 @@ fn default_of(
         )
         .with_stage(ExecStep::Plan)),
     }
+}
+
+/// Whether an error ends the program whatever handles errors: cancellation
+/// and the time limit.
+fn is_fatal(error: &Error) -> bool {
+    matches!(error.code(), ErrorCode::Cancelled | ErrorCode::Timeout)
+}
+
+/// Whether a handler for `wanted` runs when the program was ended by
+/// `raised`: a handler of `hangup` also runs when the program is asked to
+/// `terminate`, which a console treats alike.
+fn signal_matches(wanted: &str, raised: &str) -> bool {
+    wanted == raised || (wanted == "hangup" && raised == "terminate")
+}
+
+/// The record that a handler of `try` reads: the code and the message of the
+/// error, and the step of the processing that raised it.
+fn error_record(error: &Error) -> Value {
+    let mut fields = Fields::new();
+    fields.insert(
+        "code".to_owned(),
+        Value::Text(error.code().as_str().to_owned()),
+    );
+    fields.insert("message".to_owned(), Value::Text(error.message.clone()));
+    fields.insert(
+        "step".to_owned(),
+        Value::Text(
+            error
+                .stage()
+                .map_or_else(String::new, |stage| stage.as_str().to_owned()),
+        ),
+    );
+    Value::Map(fields)
+}
+
+/// Checks the value of a function against the type it declares with
+/// `returns`; a type that is not checked here is accepted.
+fn check_returned(name: &str, returns: Option<&str>, value: &Value) -> Result<()> {
+    let Some(text) = returns else {
+        return Ok(());
+    };
+    let expected = match ParamType::parse(text) {
+        Ok(ParamType::Scalar(scalar)) => format!("{scalar:?}").to_lowercase(),
+        Ok(ParamType::List(_)) => "list".to_owned(),
+        Ok(ParamType::Map(_)) => "map".to_owned(),
+        _ => return Ok(()),
+    };
+    let found = value.type_name();
+    if found == expected || (expected == "number" && found == "int") {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::Type,
+        format!("the function `{name}` gives `{expected}`, found {found}"),
+    )
+    .with_stage(ExecStep::Plan))
 }
 
 fn limit_error(construct: &str, iterations: u64, reason: &str) -> Error {
@@ -1403,9 +2066,57 @@ fn bound_pipeline(pipeline: &PipelinePlan) -> BoundStatement {
     })
 }
 
+/// Whether a planned statement changes the world.
+fn statement_changes(statement: &PlanStatement) -> bool {
+    match statement {
+        PlanStatement::Let(binding) => binding.pipeline.effect != EffectKind::Read,
+        PlanStatement::Operation(operation) => operation.pipeline.effect != EffectKind::Read,
+        PlanStatement::Construct(construct) => construct.effect != EffectKind::Read,
+        _ => false,
+    }
+}
+
+/// Longest text of a value in a line of the trace.
+const TRACE_VALUE_CHARS: usize = 80;
+
+/// Short text of a value for the trace: scalars as they are, a list as its
+/// length, any other value as its type; cut to [`TRACE_VALUE_CHARS`].
+fn trace_text(value: &Value) -> String {
+    let text = match value {
+        Value::Null => "null".to_owned(),
+        Value::Bool(flag) => flag.to_string(),
+        Value::Int(number) => number.to_string(),
+        Value::Number(number) => number.to_string(),
+        Value::Text(text) | Value::Path(text) => text.clone(),
+        Value::List(items) => format!("list of {}", items.len()),
+        other => other.type_name().to_owned(),
+    };
+    if text.chars().count() > TRACE_VALUE_CHARS {
+        let kept: String = text.chars().take(TRACE_VALUE_CHARS).collect();
+        format!("{kept}\u{2026}")
+    } else {
+        text
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::overlapping;
+    use super::{overlapping, trace_text};
+    use nurt_contracts::value::Value;
+
+    #[test]
+    fn trace_text_shows_scalars_lists_and_types() {
+        assert_eq!(trace_text(&Value::Int(7)), "7");
+        assert_eq!(trace_text(&Value::Bool(true)), "true");
+        assert_eq!(trace_text(&Value::Text("a".to_owned())), "a");
+        assert_eq!(
+            trace_text(&Value::List(vec![Value::Int(1), Value::Int(2)])),
+            "list of 2"
+        );
+        let long = trace_text(&Value::Text("x".repeat(200)));
+        assert_eq!(long.chars().count(), 81);
+        assert!(long.ends_with('\u{2026}'));
+    }
 
     fn claims(items: &[(&str, usize)]) -> Vec<(String, usize)> {
         items

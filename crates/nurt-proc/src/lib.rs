@@ -24,6 +24,7 @@
 
 pub mod api;
 pub mod elevation;
+pub mod interrupts;
 pub mod session_state;
 pub mod terminal;
 

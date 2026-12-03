@@ -203,6 +203,32 @@ fn name_statements(namer: &mut Namer<'_>, statements: &mut [Statement]) -> Resul
             }
             Statement::Steps(construct) => name_statements(namer, &mut construct.body)?,
             Statement::Define(construct) => name_statements(namer, &mut construct.body)?,
+            Statement::Chain(construct) => name_statements(namer, &mut construct.items)?,
+            Statement::Try(construct) => {
+                name_statements(namer, &mut construct.body)?;
+                if let Some(handler) = &mut construct.on_error {
+                    name_statements(namer, &mut handler.body)?;
+                }
+                if let Some(body) = &mut construct.finally {
+                    name_statements(namer, body)?;
+                }
+            }
+            Statement::OnExit(construct) => name_statements(namer, &mut construct.body)?,
+            Statement::OnSignal(construct) => name_statements(namer, &mut construct.body)?,
+            Statement::Return(construct) => {
+                if let Some(value) = &mut construct.value {
+                    namer.expr(value, 1)?;
+                }
+            }
+            Statement::Exit(construct) => {
+                if let Some(code) = &mut construct.code {
+                    namer.expr(code, 1)?;
+                }
+            }
+            Statement::With(construct) => {
+                name_options(namer, &mut construct.options)?;
+                name_statements(namer, &mut construct.body)?;
+            }
             _ => {}
         }
     }
