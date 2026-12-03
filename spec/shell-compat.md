@@ -323,6 +323,37 @@ copied into the repository: `tools/shcompat/fetch-oils.sh` downloads a pinned
 revision and verifies its SHA-256 sum. The case counts and the percentage of
 the last run are stated in the description of the pull request.
 
+`tools/shcompat/spec_runner.py` is the runner. It parses the spec files
+(`####` cases, `## stdout:`, `## STDOUT:` blocks, `-json` forms, `## status:`
+and the qualified lines `OK`, `BUG` and `N-I` per shell), feeds each case to the
+standard input of the shell in a new directory, and applies the expectations by
+the label of the shell: `bash` for `nurt bash`, `dash` for `nurt sh`. The helper
+programs of `spec/bin` run with `python3`. A file counts for a shell only when
+its `compare_shells` line names the label. The report states three rates for
+each dialect: the cases that pass, the cases that pass among those that the
+reference shell passes, and the cases whose output and status equal those of the
+reference shell. `tools/shcompat/run-conformance.sh --nurt PATH` fetches the
+revision, runs the spec tests, writes the report and runs the integration
+scenarios of `tests/shcompat/integration`:
+
+| Scenario | Check |
+|---|---|
+| `initramfs-tools.sh` | every script of initramfs-tools parses (`-n`); as root, `mkinitramfs` builds an image whose file list equals the list of the image built under dash |
+| `dpkg-scripts.sh` | every `preinst`, `postinst`, `prerm`, `postrm` and `config` script in `/var/lib/dpkg/info` is accepted with `-n` exactly when the reference shell accepts it |
+| `rustup-init.sh` | `rustup-init.sh --help` prints the same text and status as under dash |
+| `configure.sh` | a `configure` script made by autoconf runs under `sh` and `bash` (also as `CONFIG_SHELL`), and the program that `make` builds from the result works |
+
+The acceptance scenario of decisions D2 and D8 is the script
+`tools/shcompat/debian-acceptance.sh`. On a disposable Debian 13 machine its
+`install` phase builds the package `nurt-shell-accept` (it provides `bash` and
+`dash`, conflicts with them and links `sh`, `bash`, `rbash` and `dash` to
+`nurt`), so that apt removes the packages `bash` and `dash`; after a restart the
+`verify` phase checks the links, the language, a login with `su` and `ssh`, apt
+install, reinstall and remove, `systemctl restart`, a systemd unit and a cron
+job that run `/bin/sh`, `make`, hooks of `git` in sh and bash,
+`update-initramfs -u`, an interactive shell on a terminal and the four
+integration scenarios; the `restore` phase installs `bash` and `dash` again.
+
 The target is full agreement with `bash` for the constructs that the scripts
 of the system, the maintainer scripts of `dpkg` and `rpm`, `initramfs-tools`,
 `make`, `git` hooks, CI files and the installers `rustup-init.sh` and
