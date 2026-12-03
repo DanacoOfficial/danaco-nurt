@@ -43,6 +43,20 @@ their own version numbers, described in the specification.
   the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
   the execution, the version, the exit codes and the loop.
 
+- Node.js programs: the bootstrap bindings of `nurt-node-bindings` that the
+  vendored `lib/` of Node reads and no other binding owns: `async_context_frame`,
+  `async_wrap`, `blob`, `config`, `constants`, `contextify`, `credentials`,
+  `diagnostics_channel`, `errors`, `icu` (a subset: string width, transcoding and
+  the converters of `TextDecoder` for UTF-8, UTF-16LE and Latin-1),
+  `inspector` (as in Node built without the inspector), `messaging`
+  (`structuredClone` and `DOMException`, no message ports), `mksnapshot`,
+  `module_wrap` (constants and loader callbacks), `modules` (the reader of
+  `package.json`), `options` (the table of command line options), `performance`,
+  `permission`, `profiler`, `sea`, `signal_wrap`, `symbols`, `task_queue`,
+  `trace_events`, `types`, `util`, `wasm_web_api` and `worker`. `vm` contexts,
+  `worker_threads`, message ports and histograms report
+  `ERR_METHOD_NOT_IMPLEMENTED`.
+
 - The `fs`, `fs_dir` and `fs_event_wrap` bindings of the Node layer
   (`nurt-node-bindings`): the interface of `internalBinding('fs')` of Node v26
   (descriptors, `stat` arrays, `readdir`, `mkdir`, `rename`, `copyFile`,
