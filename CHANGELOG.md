@@ -31,6 +31,13 @@ their own version numbers, described in the specification.
   the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
   the execution, the version, the exit codes and the loop.
 
+- The `fs`, `fs_dir` and `fs_event_wrap` bindings of the Node layer
+  (`nurt-node-bindings`): the interface of `internalBinding('fs')` of Node v26
+  (descriptors, `stat` arrays, `readdir`, `mkdir`, `rename`, `copyFile`,
+  `symlink`, `cp`, `FSReqCallback`, `FileHandle`, `kUsePromises`,
+  `StatWatcher`), `opendir` and `fs.watch` through `notify`. Changes of files
+  go through `nurt-fs`; with `NURT_NODE_JOURNAL=on` each call is one journal
+  entry that `nurt undo` reverts. The default is off.
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
