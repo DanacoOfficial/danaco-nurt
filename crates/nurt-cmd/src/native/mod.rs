@@ -23,6 +23,7 @@
 pub(crate) mod choice;
 pub(crate) mod clip;
 pub(crate) mod find;
+pub(crate) mod findstr_pattern;
 pub(crate) mod glob;
 pub(crate) mod more;
 pub(crate) mod sort;
