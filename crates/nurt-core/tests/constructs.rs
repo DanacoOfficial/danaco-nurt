@@ -26,6 +26,7 @@ use std::sync::Arc;
 use nurt_contracts::envelope::{Request, RequestOptions, Response};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::report::ReportStatus;
+use nurt_contracts::value::Value;
 use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 use serde_json::json;
@@ -185,6 +186,14 @@ fn the_directory_of_the_tests_is_on_a_volume_that_keeps_a_journal() {
             volume_chain(&root)
         );
     }
+}
+
+/// The field `value` of the first row of the records of the last pipeline of
+/// a program: its own report when the program has several operations.
+fn first_value(response: &Response) -> Option<Value> {
+    let report = response.reports.last().unwrap_or(&response.report);
+    let page = report.records.as_ref()?;
+    page.rows.first()?.get("value").cloned()
 }
 
 fn assert_ok(response: &Response) {
@@ -450,6 +459,57 @@ fn while_ends_at_its_limit_and_says_so() {
         .unwrap();
     assert_eq!(part.iterations, Some(3));
     assert!(part.note.is_some());
+}
+
+#[test]
+fn a_let_of_one_value_is_a_value_in_a_condition_and_an_expression() {
+    let world = world();
+    let response = world.run(&format!(
+        "let i = evaluate 0\nwhile @i < 3 limit: 2 {{\n    write \"{log}\" \"x\" mode: append\n}}\n",
+        log = world.at("log"),
+    ));
+    assert_ok(&response);
+    assert_eq!(world.read("log").as_deref(), Some("xx"));
+    let response = world.run("let i = evaluate 0\nevaluate @i + 1");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(1)));
+    let response = world.run("let i = evaluate 0\nevaluate (@i) + 1");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(1)));
+}
+
+#[test]
+fn a_let_of_a_name_defined_outside_a_block_replaces_it_in_loops() {
+    let world = world();
+    let response =
+        world.run("let i = evaluate 0\nwhile @i < 3 {\n    let i = evaluate @i + 1\n}\n@i");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(3)));
+    let response = world.run(
+        "let total = evaluate 0\neach [1, 2, 3] as n {\n    let total = evaluate @total + @n\n}\n@total",
+    );
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(6)));
+    let response = world.run(
+        "let seen = evaluate 0\nwhen true {\n    let inner = evaluate 1\n    let seen = evaluate @inner\n}\n@seen",
+    );
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(1)));
+    let response = world.run("when true {\n    let inner = evaluate 1\n}\n@inner");
+    assert_eq!(code(&response), Some(ErrorCode::UnknownName));
+}
+
+#[test]
+fn a_while_without_options_is_the_construct_and_not_a_shell_loop() {
+    let world = world();
+    let response = world.run(&format!(
+        "let i = evaluate 5\nwhile @i < 3 {{\n    write \"{log}\" \"x\" mode: append\n}}\nwhen @i == 5 {{\n    write \"{done}\" \"y\" mode: overwrite\n}}\n",
+        log = world.at("log"),
+        done = world.at("done"),
+    ));
+    assert_ok(&response);
+    assert!(world.read("log").is_none());
+    assert_eq!(world.read("done").as_deref(), Some("y"));
 }
 
 #[test]
