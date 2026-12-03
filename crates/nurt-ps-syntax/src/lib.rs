@@ -22,16 +22,19 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod ast;
 pub mod error;
 pub mod lexer;
 pub mod literal;
 pub mod position;
+pub mod script;
 pub mod token;
 
 pub use crate::error::ParseError;
 pub use crate::lexer::{Checkpoint, Mode, Tokenizer, tokenize};
 pub use crate::literal::{Constant, ScopeQualifier, VariablePath};
 pub use crate::position::{Position, Span};
+pub use crate::script::ParsedScript;
 pub use crate::token::{Redirection, RedirectionStream, Token, TokenFlags, TokenKind, TokenValue};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
