@@ -416,6 +416,15 @@ their own version numbers, described in the specification.
   and `duration` end the command, which otherwise runs until the execution is
   cancelled. The command only reads and opens no journal operation; its static
   check reports the paths and the wait.
+- `stdin` reads the standard input of the process as records, the counterpart of
+  `process.stdin` and `fs.readFileSync(0)` of Node.js, `cat` and `read` of a
+  shell and `$input` of PowerShell, so that a program of the language can be a
+  filter. The form `as` gives one record for each line (`lines`, the default),
+  one record with the text, the items of a JSON document or the bytes; the read
+  is bounded by `max_bytes` and `timeout`. A terminal is refused with
+  `E_INTERACTIVE` unless `terminal: true`, and in `nurt serve`, `nurt mcp` and
+  `nurt lsp`, where the standard input carries the protocol, the command ends
+  with `E_UNSUPPORTED`.
 - The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
   the interpreter of the POSIX sh and bash languages, with which Nurt runs as
   `/bin/sh` and `/bin/bash`. This change holds the types of the interface
