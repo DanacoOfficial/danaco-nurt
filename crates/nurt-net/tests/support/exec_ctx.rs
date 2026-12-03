@@ -27,6 +27,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use nurt_contracts::config::Config;
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
+use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::Result;
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, CancelReason, CancelToken, Event, EventSink, ExecCtx, ReadStage,
@@ -120,10 +121,13 @@ pub fn ctx_with(cancel: CancelToken, events: Arc<Events>) -> ExecCtx {
     let clock = Arc::new(SystemClock {
         origin: Instant::now(),
     });
-    let mut config = Config::default();
-    config.net.allow_hosts = vec!["127.0.0.0/8".to_owned(), "::1".to_owned()];
+    let options = RequestOptions {
+        approve: Some(true),
+        ..RequestOptions::default()
+    };
     ExecCtx::builder(clock, host())
-        .config(Arc::new(config))
+        .config(Arc::new(Config::default()))
+        .options(Arc::new(options))
         .cancel(cancel)
         .events(events)
         .build()

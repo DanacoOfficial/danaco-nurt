@@ -842,8 +842,7 @@ fn validate_headers(headers: &[(String, String)]) -> Result<()> {
     Ok(())
 }
 
-/// Refuses a connection to a local address that is neither approved nor in
-/// `net.allow_hosts`. Without a proxy the addresses to connect to are judged;
+/// Refuses a connection to a local address that is not approved. Without a proxy the addresses to connect to are judged;
 /// with a proxy the proxy resolves the name, so only an IP address given as
 /// the target is.
 fn check_local(

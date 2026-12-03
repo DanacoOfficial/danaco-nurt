@@ -55,9 +55,7 @@ their own version numbers, described in the specification.
   session token, in the forms of `~/.aws/credentials`, `.env`, JSON and YAML.
 - `http.request` and `http.download` need an approval to connect to a local
   address (loopback, private, link-local, unique local), judged by the address
-  the client connects to, after name resolution and on every redirect; the new
-  key `net.allow_hosts` lists hosts and networks that are connected to without
-  one.
+  the client connects to, after name resolution and on every redirect.
 - The correction of bash habits translates, or names the exact replacement
   for, six habits that ended in a message without a form: `export NAME=value`
   alone in the line is `session env: {NAME: "value"}`; `while read NAME; do …;
