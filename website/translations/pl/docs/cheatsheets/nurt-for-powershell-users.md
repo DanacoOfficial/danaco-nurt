@@ -88,13 +88,22 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 |---|---|---|---|
 | P29 | `Expand-Archive -Path C:\Users\user\a.zip -DestinationPath C:\Users\user\data` | `archive.extract "C:/Users/user/a.zip" into: "C:/Users/user/data" on_conflict: error` | poprawiane automatycznie |
 
+## Przepływ sterowania {#control-flow}
+
+| Reguła | PowerShell | Nurt | Wynik |
+|---|---|---|---|
+| P50a | `if (Test-Path C:\Users\user\app\build) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `when exists("C:/Users/user/app/build") {     remove "C:/Users/user/app/build" }` | poprawiane automatycznie |
+| P50b | `try { Remove-Item C:\Users\user\app\build -Recurse -Force } catch { exit 2 }` | `try {     remove "C:/Users/user/app/build" } on_error as e {     exit 2 }` | poprawiane automatycznie: ciało jest wycofywane przed uruchomieniem procedury obsługi, czego PowerShell nie robi |
+| P50c | `foreach ($i in 1..3) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `each 1..3 as i {     remove "C:/Users/user/app/build" }` | poprawiane automatycznie |
+| P50d | `for ($i = 1; $i -le 9; $i += 2) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `each 1..9 as i step: 2 {     remove "C:/Users/user/app/build" }` | poprawiane automatycznie |
+
 ## Pozostałe {#other}
 
 | Reguła | PowerShell | Nurt | Wynik |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | poprawiane automatycznie |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | błąd bez poprawki: nie ma katalogu bieżącego; należy przekazać katalog następnego programu jako cwd lub base |
-| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |
+| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | błąd bez poprawki: tekst jest tekstem PowerShell, którego nie uruchamia się jako programu; tekst języka uruchamia eval, a tekst zapisany wprost jest tłumaczony |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

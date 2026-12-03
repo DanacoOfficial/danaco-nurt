@@ -88,13 +88,22 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 |---|---|---|---|
 | P29 | `Expand-Archive -Path C:\Users\user\a.zip -DestinationPath C:\Users\user\data` | `archive.extract "C:/Users/user/a.zip" into: "C:/Users/user/data" on_conflict: error` | corrected automatically |
 
+## Control flow
+
+| Rule | PowerShell | Nurt | Result |
+|---|---|---|---|
+| P50a | `if (Test-Path C:\Users\user\app\build) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `when exists("C:/Users/user/app/build") {     remove "C:/Users/user/app/build" }` | corrected automatically |
+| P50b | `try { Remove-Item C:\Users\user\app\build -Recurse -Force } catch { exit 2 }` | `try {     remove "C:/Users/user/app/build" } on_error as e {     exit 2 }` | corrected automatically: the body is rolled back before the handler runs, which PowerShell does not do |
+| P50c | `foreach ($i in 1..3) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `each 1..3 as i {     remove "C:/Users/user/app/build" }` | corrected automatically |
+| P50d | `for ($i = 1; $i -le 9; $i += 2) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `each 1..9 as i step: 2 {     remove "C:/Users/user/app/build" }` | corrected automatically |
+
 ## Other
 
 | Rule | PowerShell | Nurt | Result |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | corrected automatically |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | error without fix: there is no current directory; pass the directory of the next program as cwd or base |
-| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | error without fix: the language has no eval; run the program explicitly |
+| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | error without fix: the text is PowerShell, which is not run as a program; a text of the language is run by eval, and a text that is written out is translated |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -237,6 +237,35 @@ canonical = 'archive.extract "C:/Users/user/a.zip" into: "C:/Users/user/data" on
 outcome = "corrected"
 
 [[entry]]
+id = "P50a"
+topic = "Control flow"
+habit = 'if (Test-Path C:\Users\user\app\build) { Remove-Item C:\Users\user\app\build -Recurse -Force }'
+canonical = "when exists(\"C:/Users/user/app/build\") {\n    remove \"C:/Users/user/app/build\"\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "P50b"
+topic = "Control flow"
+habit = 'try { Remove-Item C:\Users\user\app\build -Recurse -Force } catch { exit 2 }'
+canonical = "try {\n    remove \"C:/Users/user/app/build\"\n} on_error as e {\n    exit 2\n}"
+outcome = "corrected"
+note = "the body is rolled back before the handler runs, which PowerShell does not do"
+
+[[entry]]
+id = "P50c"
+topic = "Control flow"
+habit = 'foreach ($i in 1..3) { Remove-Item C:\Users\user\app\build -Recurse -Force }'
+canonical = "each 1..3 as i {\n    remove \"C:/Users/user/app/build\"\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "P50d"
+topic = "Control flow"
+habit = 'for ($i = 1; $i -le 9; $i += 2) { Remove-Item C:\Users\user\app\build -Recurse -Force }'
+canonical = "each 1..9 as i step: 2 {\n    remove \"C:/Users/user/app/build\"\n}"
+outcome = "corrected"
+
+[[entry]]
 id = "P26"
 topic = "Other"
 habit = "Start-Sleep -Seconds 5"
@@ -259,7 +288,7 @@ habit = "Invoke-Expression $command"
 canonical = 'run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"'
 outcome = "rejected"
 code = "E_UNCORRECTABLE"
-note = "the language has no eval; run the program explicitly"
+note = "the text is PowerShell, which is not run as a program; a text of the language is run by eval, and a text that is written out is translated"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
