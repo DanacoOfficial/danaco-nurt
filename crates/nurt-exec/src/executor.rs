@@ -298,7 +298,8 @@ impl<'e> Execution<'e> {
         let preserve_budget = Duration::from_millis(env.config.run.preimage_budget.as_millis());
         let runner = SubpipelineRunner::new(Arc::clone(&env.registry), Arc::clone(&binding))
             .with_program(&plan.catalog_rev, &plan.corr_rev, plan.corrections.clone())
-            .with_preserve_budget(preserve_budget);
+            .with_preserve_budget(preserve_budget)
+            .with_approvals(Arc::clone(&approvals));
         let mut extensions = Extensions::new();
         env.fill_extensions(&mut extensions);
         if let Some(pool) = thread_pool(env, limits.threads) {
