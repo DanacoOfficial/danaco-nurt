@@ -37,6 +37,9 @@ use crate::path::{PathHost, PathProblem, resolve};
 /// The range written as the word `all`: every line, page or record.
 const ALL_RANGE: &str = "all";
 
+/// Milliseconds in a second: an integer written for a duration is seconds.
+const MILLIS_PER_SECOND: u64 = 1000;
+
 /// Parameter place of a value, for error messages.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Place<'p> {
@@ -92,7 +95,38 @@ impl Binder<'_> {
                 }
                 _ => error,
             },
+            Expr::Int { v, span } => match self.unit_literal(*v, ty) {
+                Some(replacement) => match self.program_replacing(*span, &replacement) {
+                    Some(program) => error.fix(program),
+                    None => error,
+                },
+                None => error,
+            },
             _ => error,
+        }
+    }
+
+    /// The size or the duration that an integer written for a place of type
+    /// `size` or `duration` stands for: bytes for a size, seconds for a
+    /// duration. `None` for a negative integer, an overflow or another type.
+    fn unit_literal(&self, value: i64, ty: &ParamType) -> Option<Expr> {
+        let amount = u64::try_from(value).ok()?;
+        let unit = ty
+            .alternatives()
+            .iter()
+            .find_map(|alternative| match alternative {
+                ParamType::Scalar(unit @ (ScalarType::Size | ScalarType::Duration)) => Some(*unit),
+                _ => None,
+            })?;
+        match unit {
+            ScalarType::Size => Some(Expr::Size {
+                v: amount,
+                span: None,
+            }),
+            _ => Some(Expr::Dur {
+                v: amount.checked_mul(MILLIS_PER_SECOND)?,
+                span: None,
+            }),
         }
     }
 
@@ -134,6 +168,14 @@ impl Binder<'_> {
                 Err(error) => return Err(Cast::Failed(error)),
             },
             _ => {}
+        }
+        if let Some(error) = inserted_text_problem(expr, ty, place) {
+            return Err(Cast::Failed(error));
+        }
+        if let Expr::Sub { p, span } = expr
+            && takes_output(ty)
+        {
+            return Ok(self.output_pipeline(p, *span)?);
         }
         if place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
@@ -482,7 +524,14 @@ impl Binder<'_> {
                 function,
                 args,
                 span,
-            } if self.allow_sub && self.functions.iter().any(|known| &known.name == function) => {
+            } if function == nurt_contracts::bound::CALL_BY_NAME => {
+                self.call_by_name(args, *span)
+            }
+            Expr::Call {
+                function,
+                args,
+                span,
+            } if self.functions.iter().any(|known| &known.name == function) => {
                 self.function_call(function, args, *span)
             }
             Expr::Call {
@@ -493,7 +542,13 @@ impl Binder<'_> {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());
                 for arg in args {
-                    bound.push(self.expression(arg)?);
+                    bound.push(match arg {
+                        // A value put into a text: `format("{}/x", (run [...]))`.
+                        Expr::Sub { p, span } if function == "format" && !self.allow_sub => {
+                            self.output_pipeline(p, *span)?
+                        }
+                        other => self.expression(other)?,
+                    });
                 }
                 self.check_call(&function, &bound, *span)?;
                 Ok(BoundExpr::Call {
@@ -676,6 +731,74 @@ fn constant(expr: &Expr) -> Option<BoundExpr> {
 
 /// Whether the expression computes a value from a named result, a loop
 /// variable or a parameter: its type is checked when the value is known.
+/// Error for a text with inserted values (`"{@x}"`, the call of `format`)
+/// in a place that reads the text as code: the statements of `sql`, the line
+/// of a shell of `run`, and a regular expression. Inserted into one of them a
+/// value would be read as syntax; each place has a form that passes the value
+/// as data.
+fn inserted_text_problem(expr: &Expr, ty: &ParamType, place: Place<'_>) -> Option<BindError> {
+    let Expr::Call {
+        function,
+        args,
+        span,
+    } = expr
+    else {
+        return None;
+    };
+    if function != "format" {
+        return None;
+    }
+    let (what, fix) = if place.command == "sql" && place.param == "query" {
+        (
+            "the statements of `sql`",
+            "pass the value as a placeholder: `sql \"/home/user/app/data.db\" \"select * from t where id = ?\" params: [@id]`",
+        )
+    } else if place.command == "run" && place.param == "command" && matches!(ty, ParamType::List(_))
+    {
+        (
+            "the line of a shell of `run`",
+            "write the arguments as a list: `run [\"program\", @argument]`",
+        )
+    } else if ty
+        .alternatives()
+        .iter()
+        .any(|alternative| matches!(alternative, ParamType::Scalar(ScalarType::Regex)))
+        && !args.iter().skip(1).all(is_regex_escaped)
+    {
+        (
+            "a regular expression",
+            "escape the value: `format(\"^{}$\", regex_escape(@name))`",
+        )
+    } else {
+        return None;
+    };
+    Some(
+        BindError::new(
+            ErrorCode::Type,
+            format!("a text with inserted values is not accepted in {what}: a value could be read as code"),
+        )
+        .at(*span)
+        .fix(fix),
+    )
+}
+
+/// Whether a place takes a text or a path, which the output of a pipeline in
+/// parentheses can fill: `run ["git", "checkout", (git.branch current: true
+/// |> select name)]`.
+fn takes_output(ty: &ParamType) -> bool {
+    ty.alternatives().iter().any(|alternative| {
+        matches!(
+            alternative,
+            ParamType::Scalar(ScalarType::Text | ScalarType::Path)
+        )
+    })
+}
+
+/// Whether an argument of `format` is a call of `regex_escape`.
+fn is_regex_escaped(arg: &Expr) -> bool {
+    matches!(arg, Expr::Call { function, .. } if function == "regex_escape")
+}
+
 fn is_computed_from_names(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(_) => false,
@@ -689,7 +812,8 @@ fn is_computed_from_names(expr: &Expr) -> bool {
 
 fn mentions_name(expr: &Expr) -> bool {
     match expr {
-        Expr::Ref(_) => true,
+        // The value of a pipeline in parentheses is computed like a name.
+        Expr::Ref(_) | Expr::Sub { .. } => true,
         Expr::Bin { l, r, .. } => mentions_name(l) || mentions_name(r),
         Expr::Un { x, .. } | Expr::Spread { x, .. } => mentions_name(x),
         Expr::Call { args, .. } => args.iter().any(mentions_name),

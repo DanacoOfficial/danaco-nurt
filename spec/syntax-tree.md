@@ -161,7 +161,7 @@ version 1.1 is read unchanged.
 | `return` | `value?: expr` | `return @n * 2` |
 | `exit` | `code?: expr` (integer 0 to 255, default 0) | `exit 3` |
 | `import` | `path`, `names?: [text]` | `import "/srv/lib/deploy.nurt" names: ["rotate"]` |
-| `with` | `options: [{name, value}]` (`cwd`, `env`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }` |
+| `with` | `options: [{name, value}]` (`cwd`, `env`, `trace`), `body` | `with cwd: "/srv/app" env: {"CI": "1"} { … }`, `with trace: true { … }` |
 | `chain` | `items: [statement]` (at least two), `ops: ["and" \| "or"]` (one fewer than `items`) | `run ["make"] && run ["make", "test"] \|\| exit 1` |
 | `define` | adds `returns?: text` | `define fact(n: int): int { … }` |
 
@@ -213,12 +213,14 @@ Rules of the constructs:
    the file before binding. A relative path is relative to the directory of the
    importing file. A cycle, a file that holds another statement and a file
    that the account does not own or that others can write are refused.
-8. `with` has the options `cwd` and `env`; the block is a scope: when the
+8. `with` has the options `cwd`, `env` and `trace`; the block is a scope: when the
    program is bound, `cwd` is added to every stage of the block that takes a
    parameter `cwd` and does not give it, and `env` to every stage that takes
    `env`, merged with the map the stage gives, whose entries win; neither is
    visible after the block. Relative paths of other parameters are resolved
-   against the call parameter `base`, not against `cwd`.
+   against the call parameter `base`, not against `cwd`. `trace` is `true` or
+   `false` written out: inside the block the trace of the execution is on or
+   off (`spec/report.md`, section 2.3), whatever the call option says.
 
 Rules of the version 1.1 constructs:
 
@@ -233,6 +235,11 @@ Rules of the version 1.1 constructs:
 4. In a condition `exists <operand>` is a `call` of `exists`.
 5. The spans of a construct cover it from its first word to the closing brace.
    The formatter keeps the comments of a construct before it.
+5a. (version 1.2) A `define` may be a statement of the body of a function; the
+   binder then keeps the names of the enclosing function visible in its body.
+   `call(name, …)` is a `call` expression of the built-in function `call`
+   whose first argument is the text with the name of a function of the
+   program.
 
 Rules of the surface tree:
 
@@ -255,8 +262,12 @@ Rules of the surface tree:
 6. An identifier directly followed by `:` always starts a named argument, even
    when it is an operator word (`replace "a" "b" in: ["/srv/a.txt"]`).
 7. The binary operators, in increasing binding strength: `or`; `and`; `not`
-   (unary); `== != < <= > >= ~ !~ in` (non-associative); `+ -`; `* /`;
-   unary `-`; field access `.` and calls.
+   (unary); `== != < <= > >= ~ !~ in` (non-associative); `+ -`; `* / %`;
+   `**` (right associative); unary `-`; field access `.` and calls. `%` and
+   `**` have no node: `a % b` is a `call` of `mod` and `a ** b` is a `call` of
+   `pow`. A `let` whose value is an expression is the `let` of a pipeline of
+   the one stage `evaluate`, and `name += expression` is the `let` of `name`
+   with the value `@name + expression`.
 8. Syntax variant B produces the same surface tree as variant A. Variant C
    writes every argument by name, and the parser keeps the names because it
    does not read the catalog; the surface tree of a variant C program
@@ -360,7 +371,7 @@ The statements `when`, `each`, `repeat`, `while`, `break`, `continue`,
 `with` and `chain` have the same names and blocks as in the surface tree
 (`import` does not exist in the bound tree: the engine has replaced it), with
 these differences: the members `cwd` and `env` of `with` are bound
-expressions, and `returns` of `define` is a canonical type; the handler of
+expressions, `trace` of `with` is a boolean that is omitted when absent, and `returns` of `define` is a canonical type; the handler of
 `try` has the same members as in the surface tree; a condition and a source are bound
 expressions of type `bool` and of a list; the options of a loop are members
 (`parallel`, `atomic` (omitted when `true`), `step`, `every_ms`, `limit`); a limit is
@@ -368,7 +379,13 @@ expressions of type `bool` and of a list; the options of a loop are members
 has a canonical `type` and a bound `default`. A function call is a pipeline
 head `{"t": "call", "name", "args"}` whose `args` list every parameter by name,
 with `default: true` on the values that come from the declaration. A reading
-pipeline inside an expression is a `sub` value and `exists` is a `call`.
+pipeline inside an expression is a `sub` value and `exists` is a `call`. A
+pipeline in parentheses where a parameter takes a `text` or a `path` is the
+`call` `output_of` with the `sub` value as its only argument: the executor
+runs the pipeline before the stage is bound and replaces the call by the
+output of a `run` without its trailing line breaks, or by the only field of the
+only record of a reading pipeline. `output_of` is not a function of the
+language and cannot be written in a program.
 Binding checks, before any effect: conditions are not statically another type
 than `bool`; options have their names and types; `break` and `continue` stand
 inside a loop; `params` is the first statement; functions are defined before
@@ -376,8 +393,9 @@ their first call (a function may call itself), the body of a function sees only
 its parameters, and a call names every required parameter with a value of its
 type; `return` stands inside a function and `exit` outside of one; the signal
 of `on_signal` is `interrupt`, `terminate` or `hangup`; the value of `exit` is
-an integer expression; `with` sets `cwd`, `env` or both, `cwd` of type `path`
-and `env` a map of text; the source of an `each` is a list or a range with both
+an integer expression; `with` sets `cwd`, `env`, `trace` or several of them,
+`cwd` of type `path`, `env` a map of text and `trace` a written `true` or
+`false`; the source of an `each` is a list or a range with both
 bounds, and the option `step` is a positive integer allowed for a range only;
 the value a function with `returns` gives is checked against that type when
 the function ends, and a function that ends without a `return` of that type
@@ -392,7 +410,7 @@ fails with `E_TYPE`.
 | `check` | `assert` before the effect; failure changes nothing | none |
 | `mutate` | the single change stage | change, journaled |
 | `run` | the single program-running stage | program effects, tracked |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
 | `verify` | `verify (…)`; failure rolls the effect back | rollback |
 
 A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase
@@ -400,6 +418,15 @@ A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase
 Any other stage after the effect is rejected with `E_ONE_EFFECT`. The pipeline
 of a `let` has no stage of phase `mutate` or `run`. A decoded bound tree that
 breaks these rules is rejected with `E_AST_SCHEMA`.
+
+A chain of programs is one effect. Before the phases are assigned the binder
+moves every `run` that gives `input: stdin` and stands directly after a `run`
+into the `pipe` parameter of that `run`, as a map of its parameters (the first
+positional argument is `command`; `input` is dropped): `run ["a"] |> run ["b"]
+cwd: "/x" input: stdin` is bound as `run ["a"] pipe: [{command: ["b"], cwd:
+"/x"}]`. The surface tree keeps the stages as written; only the bound tree
+holds the merged `run`. A `run` with `input: stdin` after any other command
+stays a stage of its own and receives the records on its standard input.
 
 ## 6. `ast_hash`
 

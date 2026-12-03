@@ -629,6 +629,11 @@ pub enum Notable {
     /// this system; `path` names the target and `detail` is
     /// `fallback: program` with the reason.
     NativeFallback,
+    /// A run used a shell: the parameter `shell`, or a call of `bash -c`,
+    /// `sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for
+    /// compatibility; `detail` names the program of Nurt that replaces it
+    /// when the translation of the line has one.
+    DeprecatedShell,
 }
 
 impl Notable {
@@ -734,6 +739,7 @@ impl Notable {
         Self::OpaqueScript,
         Self::LowSpace,
         Self::NativeFallback,
+        Self::DeprecatedShell,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -840,6 +846,7 @@ impl Notable {
             Self::OpaqueScript => "opaque_script",
             Self::LowSpace => "low_space",
             Self::NativeFallback => "native_fallback",
+            Self::DeprecatedShell => "deprecated_shell",
         }
     }
 
@@ -885,7 +892,8 @@ impl Notable {
             | Self::PushStatusUnknown
             | Self::HostKeyUnverified
             | Self::CredentialsInUrl
-            | Self::LowSpace => Severity::Warning,
+            | Self::LowSpace
+            | Self::DeprecatedShell => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
             | Self::TargetCountHigh
@@ -1606,6 +1614,11 @@ pub struct Report {
     /// `exit N`; absent when the program did not end with `exit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit: Option<u8>,
+    /// Lines of the trace of the execution, in the order of the execution;
+    /// present only when the call gave `trace` or the program holds a block
+    /// `with trace: true`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trace: Vec<String>,
 }
 
 /// One part of a control construct in a report.
@@ -1718,6 +1731,7 @@ impl Report {
             parts: Vec::new(),
             parts_total: None,
             exit: None,
+            trace: Vec::new(),
         }
     }
 

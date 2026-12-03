@@ -18,14 +18,14 @@
 //! arguments, and `break` and `continue` stay inside a loop.
 
 use nurt_contracts::ast::{
-    Arg, BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, With,
+    Arg, BinOp, Each, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, With,
     is_block_verify, verified_script_head,
 };
 use nurt_contracts::bound::{
     BoundArg, BoundBranch, BoundCall, BoundChain, BoundDefine, BoundEach, BoundExit, BoundExpr,
     BoundHandler, BoundJump, BoundLimit, BoundOnExit, BoundOnSignal, BoundParam, BoundParams,
     BoundRepeat, BoundReturn, BoundStage, BoundStatement, BoundSteps, BoundTry, BoundWhen,
-    BoundWhile, BoundWith, Phase,
+    BoundWhile, BoundWith, CALL_BY_NAME, Phase,
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::spec::{ParamType, ScalarType};
@@ -77,6 +77,54 @@ fn statement_span(statement: &Statement) -> Option<Span> {
 }
 
 impl Binder<'_> {
+    /// Binds an `each` construct.
+    fn each_construct(
+        &mut self,
+        index: usize,
+        construct: &Each,
+    ) -> Result<BoundStatement, BindError> {
+        let options =
+            self.loop_options("each", &construct.options, &["parallel", "atomic", "step"])?;
+        self.last_flow = None;
+        let source = self.sequence(&construct.source)?;
+        let range = matches!(source, BoundExpr::Range { .. });
+        if let BoundExpr::Range { lo, hi } = &source
+            && (lo.is_none() || hi.is_none())
+        {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "a range that `each` visits has both bounds, as in `1..10`",
+            )
+            .at(crate::cast::expr_span(&construct.source)));
+        }
+        if options.step.is_some() && !range {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "`step` applies to a range source such as `1..10`",
+            )
+            .at(construct.span));
+        }
+        let flow = match &construct.source {
+            Expr::Ref(reference) => self.let_flow(&reference.name),
+            _ => self.last_flow.take(),
+        };
+        let types = flow.as_ref().map(crate::fields::flow_field_types);
+        self.var_types
+            .push((construct.name.clone(), types.unwrap_or_default()));
+        let body = self.block(index, &construct.body, &[&construct.name], true);
+        self.var_types.pop();
+        let body = body?;
+        Ok(BoundStatement::Each(BoundEach {
+            source,
+            name: construct.name.clone(),
+            parallel: options.parallel,
+            atomic: options.atomic.unwrap_or(true),
+            step: options.step,
+            body,
+            span: construct.span,
+        }))
+    }
+
     /// Binds a control construct at the top of a program or in a block.
     pub(crate) fn construct(
         &mut self,
@@ -105,51 +153,7 @@ impl Binder<'_> {
                     span: construct.span,
                 }))
             }
-            Statement::Each(construct) => {
-                let options = self.loop_options(
-                    "each",
-                    &construct.options,
-                    &["parallel", "atomic", "step"],
-                )?;
-                self.last_flow = None;
-                let source = self.sequence(&construct.source)?;
-                let range = matches!(source, BoundExpr::Range { .. });
-                if let BoundExpr::Range { lo, hi } = &source
-                    && (lo.is_none() || hi.is_none())
-                {
-                    return Err(BindError::new(
-                        ErrorCode::Arg,
-                        "a range that `each` visits has both bounds, as in `1..10`",
-                    )
-                    .at(crate::cast::expr_span(&construct.source)));
-                }
-                if options.step.is_some() && !range {
-                    return Err(BindError::new(
-                        ErrorCode::Arg,
-                        "`step` applies to a range source such as `1..10`",
-                    )
-                    .at(construct.span));
-                }
-                let flow = match &construct.source {
-                    Expr::Ref(reference) => self.let_flow(&reference.name),
-                    _ => self.last_flow.take(),
-                };
-                let types = flow.as_ref().map(crate::fields::flow_field_types);
-                self.var_types
-                    .push((construct.name.clone(), types.unwrap_or_default()));
-                let body = self.block(index, &construct.body, &[&construct.name], true);
-                self.var_types.pop();
-                let body = body?;
-                Ok(BoundStatement::Each(BoundEach {
-                    source,
-                    name: construct.name.clone(),
-                    parallel: options.parallel,
-                    atomic: options.atomic.unwrap_or(true),
-                    step: options.step,
-                    body,
-                    span: construct.span,
-                }))
-            }
+            Statement::Each(construct) => self.each_construct(index, construct),
             Statement::Repeat(construct) => {
                 let options = self.loop_options(
                     "repeat",
@@ -337,10 +341,10 @@ impl Binder<'_> {
             .at(construct.span)
             .help("syntax")),
             Statement::Define(construct) => {
-                if self.nesting > 0 {
+                if self.nesting > 0 && !self.isolated {
                     return Err(BindError::new(
                         ErrorCode::Arg,
-                        "`define` stands at the top of the program, not inside a block",
+                        "`define` stands at the top of the program or in the body of a function, not inside another block",
                     )
                     .at(construct.span)
                     .help("syntax"));
@@ -550,15 +554,26 @@ impl Binder<'_> {
         }
     }
 
-    /// Binds the body of a function: its parameters are its only names.
+    /// Binds the body of a function: its parameters are its only names. A
+    /// function defined in the body of another function is a closure: it
+    /// also sees the names of the enclosing function.
     fn function_body(
         &mut self,
         index: usize,
         body: &[Statement],
         params: &[BoundParam],
     ) -> Result<Vec<BoundStatement>, BindError> {
-        let lets = std::mem::take(&mut self.lets);
-        let vars = std::mem::take(&mut self.vars);
+        let closure = self.isolated;
+        let lets = if closure {
+            self.lets.clone()
+        } else {
+            std::mem::take(&mut self.lets)
+        };
+        let vars = if closure {
+            self.vars.clone()
+        } else {
+            std::mem::take(&mut self.vars)
+        };
         let loops = std::mem::take(&mut self.loops);
         let isolated = std::mem::replace(&mut self.isolated, true);
         for param in params {
@@ -867,6 +882,7 @@ impl Binder<'_> {
     fn with_block(&mut self, index: usize, construct: &With) -> Result<BoundStatement, BindError> {
         let mut cwd: Option<&Expr> = None;
         let mut env: Option<&Expr> = None;
+        let mut trace: Option<bool> = None;
         let mut seen: Vec<&str> = Vec::new();
         for option in &construct.options {
             let Some(name) = option.name.as_deref() else {
@@ -887,8 +903,12 @@ impl Binder<'_> {
             match name {
                 "cwd" => cwd = Some(&option.value),
                 "env" => env = Some(&option.value),
+                "trace" => match &option.value {
+                    Expr::Bool { v, .. } => trace = Some(*v),
+                    _ => return Err(option_error("trace", "`true` or `false`", option)),
+                },
                 _ => {
-                    let known = ["cwd".to_owned(), "env".to_owned()];
+                    let known = ["cwd".to_owned(), "env".to_owned(), "trace".to_owned()];
                     return Err(BindError::new(
                         ErrorCode::UnknownParam,
                         format!("`with` has no option `{name}`"),
@@ -899,13 +919,17 @@ impl Binder<'_> {
                 }
             }
         }
-        if cwd.is_none() && env.is_none() {
+        if cwd.is_none() && env.is_none() && trace.is_none() {
             return Err(BindError::new(
                 ErrorCode::MissingParam,
-                "`with` needs `cwd:`, `env:` or both",
+                "`with` needs `cwd:`, `env:`, `trace:` or several of them",
             )
             .at(construct.span)
-            .expected(&["cwd: <path>".to_owned(), "env: <map>".to_owned()]));
+            .expected(&[
+                "cwd: <path>".to_owned(),
+                "env: <map>".to_owned(),
+                "trace: <bool>".to_owned(),
+            ]));
         }
         let bound_cwd = match cwd {
             Some(expr) => Some(self.with_value(expr, "path", "cwd")?),
@@ -923,6 +947,7 @@ impl Binder<'_> {
         Ok(BoundStatement::With(BoundWith {
             cwd: bound_cwd,
             env: bound_env,
+            trace,
             body: bound,
             span: construct.span,
         }))
@@ -1045,6 +1070,30 @@ impl Binder<'_> {
                 }
             }
         }
+    }
+
+    /// Binds `call(name, argument, …)`: a call of a function through a text
+    /// that holds its name. The name is known only when the call runs.
+    pub(crate) fn call_by_name(
+        &mut self,
+        args: &[Expr],
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        if args.is_empty() {
+            return Err(BindError::new(
+                ErrorCode::Arity,
+                "`call` takes the name of a function and its arguments",
+            )
+            .at(span));
+        }
+        let mut bound = Vec::with_capacity(args.len());
+        for arg in args {
+            bound.push(self.expression(arg)?);
+        }
+        Ok(BoundExpr::Call {
+            function: CALL_BY_NAME.to_owned(),
+            args: bound,
+        })
     }
 
     /// Binds the call of a defined function written in an expression of a
@@ -1227,24 +1276,56 @@ impl Binder<'_> {
         pipeline: &Pipeline,
         span: Option<Span>,
     ) -> Result<BoundExpr, BindError> {
+        self.value_pipeline_of(pipeline, span, false)
+    }
+
+    /// Binds a pipeline written in parentheses where an argument takes a
+    /// text or a path: its value is the output of the pipeline. Besides a
+    /// reading pipeline it may be a `run`, whose value is its standard output.
+    pub(crate) fn output_pipeline(
+        &mut self,
+        pipeline: &Pipeline,
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        let value = self.value_pipeline_of(pipeline, span, true)?;
+        Ok(BoundExpr::Call {
+            function: nurt_contracts::bound::OUTPUT_OF.to_owned(),
+            args: vec![value],
+        })
+    }
+
+    fn value_pipeline_of(
+        &mut self,
+        pipeline: &Pipeline,
+        span: Option<Span>,
+        allow_run: bool,
+    ) -> Result<BoundExpr, BindError> {
         let bound = self.sub_pipeline(pipeline)?;
         let calls_changing = matches!(
             &bound.head,
             nurt_contracts::bound::BoundHead::Call(call)
                 if self.functions.iter().any(|known| known.name == call.name && known.changes)
         );
-        let unknown_action = self.stage_with_open_action(&bound);
-        let changing = calls_changing
-            || unknown_action
-            || bound
-                .head_phase()
-                .into_iter()
-                .chain(bound.stages.iter().map(|stage| stage.phase))
-                .any(Phase::is_effect);
+        let head_stage = match &bound.head {
+            nurt_contracts::bound::BoundHead::Stage(stage) => Some(stage),
+            _ => None,
+        };
+        let effects: Vec<&nurt_contracts::bound::BoundStage> = head_stage
+            .into_iter()
+            .chain(&bound.stages)
+            .filter(|stage| stage.phase.is_effect())
+            .collect();
+        let only_run = allow_run && effects.iter().all(|stage| stage.name == "run");
+        let unknown_action = !only_run && self.stage_with_open_action(&bound);
+        let changing = calls_changing || unknown_action || (!effects.is_empty() && !only_run);
         if changing {
             return Err(BindError::new(
                 ErrorCode::Type,
-                "a pipeline in an expression only reads; move the change to a statement",
+                if allow_run {
+                    "a pipeline in parentheses where a text is taken only reads or runs a program; move the change to a statement"
+                } else {
+                    "a pipeline in an expression only reads; move the change to a statement"
+                },
             )
             .at(span));
         }

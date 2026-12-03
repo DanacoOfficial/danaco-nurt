@@ -173,7 +173,7 @@ fn annotate_block(
                     | ConstructShape::Define { body, .. }
                     | ConstructShape::OnExit { body }
                     | ConstructShape::OnSignal { body, .. }
-                    | ConstructShape::With { body } => vec![body],
+                    | ConstructShape::With { body, .. } => vec![body],
                     ConstructShape::Chain { items, .. } => vec![items],
                     ConstructShape::Try {
                         body,

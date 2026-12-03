@@ -499,6 +499,15 @@ impl Builder<'_> {
     }
 }
 
+/// Writes the global `git` configuration of the corpus into `home`. It is
+/// written once per corpus: recipes run on several threads, and rewriting the
+/// file would let a `git` process of another recipe read it half written.
+fn write_home(home: &Path) -> Result<()> {
+    std::fs::create_dir_all(home).map_err(io_error("create directory", home))?;
+    let config = home.join(".gitconfig");
+    std::fs::write(&config, GLOBAL_CONFIG).map_err(io_error("write", &config))
+}
+
 /// Writes the file `path` below `dir`, creating its directories.
 fn write_below(dir: &Path, path: &str, bytes: &[u8]) -> Result<()> {
     let full = dir.join(path);
@@ -885,6 +894,7 @@ pub struct Corpus {
     git: GitProgram,
     root: PathBuf,
     built: Mutex<HashMap<&'static str, BuildCell>>,
+    home_ready: OnceLock<Result<(), String>>,
 }
 
 impl Corpus {
@@ -895,6 +905,7 @@ impl Corpus {
             git,
             root,
             built: Mutex::new(HashMap::new()),
+            home_ready: OnceLock::new(),
         }
     }
 
@@ -940,9 +951,13 @@ impl Corpus {
         let case_dir = self.root.join(recipe.name);
         let repo_dir = case_dir.join(REPO_DIR);
         let home = self.root.join(".home");
-        std::fs::create_dir_all(&home).map_err(io_error("create directory", &home))?;
-        let config = home.join(".gitconfig");
-        std::fs::write(&config, GLOBAL_CONFIG).map_err(io_error("write", &config))?;
+        self.home_ready
+            .get_or_init(|| write_home(&home).map_err(|error| error.to_string()))
+            .clone()
+            .map_err(|message| DifftestError::Corpus {
+                name: recipe.name.to_owned(),
+                message,
+            })?;
         let clock =
             ScenarioClock::parse(CORPUS_EPOCH).map_err(|message| DifftestError::Corpus {
                 name: recipe.name.to_owned(),
@@ -989,6 +1004,15 @@ mod tests {
     fn the_corpus_has_fifty_repositories_three_of_them_heavy() {
         assert_eq!(CORPUS.len(), 50);
         assert_eq!(CORPUS.iter().filter(|repo| repo.heavy).count(), 3);
+    }
+
+    #[test]
+    fn the_global_configuration_is_written_into_the_home_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join(".home");
+        write_home(&home).unwrap();
+        let written = std::fs::read_to_string(home.join(".gitconfig")).unwrap();
+        assert_eq!(written, GLOBAL_CONFIG);
     }
 
     #[test]

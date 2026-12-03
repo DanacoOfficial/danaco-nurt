@@ -1259,7 +1259,7 @@
     },
     "with": {
       "type": "object",
-      "description": "Block with a directory and an environment; version 1.2. At least one of `cwd` and `env` is present.",
+      "description": "Block with a directory, an environment and a trace; version 1.2. At least one of `cwd`, `env` and `trace` is present.",
       "required": [
         "t",
         "body"
@@ -1274,6 +1274,10 @@
         },
         "env": {
           "$ref": "#/$defs/value"
+        },
+        "trace": {
+          "type": "boolean",
+          "description": "Whether the trace of the execution is on (true) or off (false) inside the block; absent when the block does not say."
         },
         "body": {
           "$ref": "#/$defs/block"
