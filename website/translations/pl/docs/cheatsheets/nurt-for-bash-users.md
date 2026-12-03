@@ -69,6 +69,14 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B35d | `printenv` | `environment` | poprawiane automatycznie |
 | B35e | `which git` | `program.find "git"` | poprawiane automatycznie |
 | B36 | `kill -9 4132` | `processes pid: 4132 \|> stop signal: kill` | poprawiane automatycznie |
+| B36b | `kill -USR1 4132` | `processes pid: 4132 \|> signal usr1` | poprawiane automatycznie: program działa dalej po sygnale; stop zakończyłby go po grace |
+| B36c | `kill -l` | `signals` | poprawiane automatycznie |
+| B36d | `killall -HUP nginx` | `processes name: "nginx" \|> stop signal: hangup` | poprawiane automatycznie |
+| B36e | `renice -n 10 -p 4132` | `processes pid: 4132 \|> renice 10` | poprawiane automatycznie |
+| B36f | `ulimit -n 4096` | `session max_open_files: 4096` | poprawiane automatycznie: limit dotyczy każdego programu sesji |
+| B36g | `umask 022` | `session umask: "022"` | poprawiane automatycznie |
+| B36h | `wait` | `jobs wait: 1h until: all_finished` | poprawiane automatycznie: oczekiwanie kończy się po podanym czasie, najwyżej run.max_wait |
+| B36i | `disown` | `jobs state: running \|> disown` | poprawiane automatycznie |
 
 ## Uruchamianie programów {#running-programs}
 

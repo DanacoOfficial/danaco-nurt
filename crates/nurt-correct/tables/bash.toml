@@ -981,7 +981,7 @@ name = "kill"
 rule = "B36"
 class = "C"
 help = "stop"
-min = 1
+min = 0
 max = 1
 template = "processes pid: $1:int |> stop"
 output = "effect"
@@ -990,7 +990,138 @@ option = [
   { flags = ["-15", "-TERM", "-SIGTERM"], id = "term", args = "signal: terminate", default = true },
   { flags = ["-2", "-INT", "-SIGINT"], id = "int", args = "signal: interrupt" },
   { flags = ["-1", "-HUP", "-SIGHUP"], id = "hup", args = "signal: hangup" },
+  { flags = ["-s", "-n", "--signal"], id = "s", value = "text" },
+  { flags = ["-l", "-L", "--list"], id = "l" },
+  { flags = ["-USR1", "-SIGUSR1"], id = "usr1" },
+  { flags = ["-USR2", "-SIGUSR2"], id = "usr2" },
+  { flags = ["-3", "-QUIT", "-SIGQUIT"], id = "quit" },
+  { flags = ["-CONT", "-SIGCONT"], id = "cont" },
+  { flags = ["-STOP", "-SIGSTOP"], id = "stop" },
+  { flags = ["-TSTP", "-SIGTSTP"], id = "tstp" },
+  { flags = ["-WINCH", "-SIGWINCH"], id = "winch" },
+  { flags = ["-14", "-ALRM", "-SIGALRM"], id = "alrm" },
+  { flags = ["-PIPE", "-SIGPIPE"], id = "pipe" },
+  { flags = ["-CHLD", "-SIGCHLD"], id = "chld" },
+  { flags = ["-6", "-ABRT", "-SIGABRT"], id = "abrt" },
 ]
+form = [
+  { when = { options = ["l"] }, template = "signals" },
+  { when = { options = ["s"] }, template = "processes pid: $1:int |> signal $s:text" },
+  { when = { options = ["usr1"] }, template = "processes pid: $1:int |> signal usr1" },
+  { when = { options = ["usr2"] }, template = "processes pid: $1:int |> signal usr2" },
+  { when = { options = ["quit"] }, template = "processes pid: $1:int |> signal quit" },
+  { when = { options = ["cont"] }, template = "processes pid: $1:int |> signal cont" },
+  { when = { options = ["stop"] }, template = "processes pid: $1:int |> signal stop" },
+  { when = { options = ["tstp"] }, template = "processes pid: $1:int |> signal tstp" },
+  { when = { options = ["winch"] }, template = "processes pid: $1:int |> signal winch" },
+  { when = { options = ["alrm"] }, template = "processes pid: $1:int |> signal alrm" },
+  { when = { options = ["pipe"] }, template = "processes pid: $1:int |> signal pipe" },
+  { when = { options = ["chld"] }, template = "processes pid: $1:int |> signal chld" },
+  { when = { options = ["abrt"] }, template = "processes pid: $1:int |> signal abrt" },
+]
+
+[[entry]]
+name = "killall"
+rule = "B36"
+class = "C"
+help = "stop"
+min = 1
+max = 1
+template = "processes name: $1:text |> stop"
+output = "effect"
+option = [
+  { flags = ["-9", "-KILL", "-SIGKILL"], id = "kill", args = "signal: kill" },
+  { flags = ["-15", "-TERM", "-SIGTERM"], id = "term", args = "signal: terminate", default = true },
+  { flags = ["-2", "-INT", "-SIGINT"], id = "int", args = "signal: interrupt" },
+  { flags = ["-1", "-HUP", "-SIGHUP"], id = "hup", args = "signal: hangup" },
+  { flags = ["-s", "--signal"], id = "s", value = "text" },
+  { flags = ["-USR1", "-SIGUSR1"], id = "usr1" },
+  { flags = ["-USR2", "-SIGUSR2"], id = "usr2" },
+  { flags = ["-3", "-QUIT", "-SIGQUIT"], id = "quit" },
+  { flags = ["-CONT", "-SIGCONT"], id = "cont" },
+  { flags = ["-STOP", "-SIGSTOP"], id = "stop" },
+  { flags = ["-WINCH", "-SIGWINCH"], id = "winch" },
+]
+form = [
+  { when = { options = ["s"] }, template = "processes name: $1:text |> signal $s:text" },
+  { when = { options = ["usr1"] }, template = "processes name: $1:text |> signal usr1" },
+  { when = { options = ["usr2"] }, template = "processes name: $1:text |> signal usr2" },
+  { when = { options = ["quit"] }, template = "processes name: $1:text |> signal quit" },
+  { when = { options = ["cont"] }, template = "processes name: $1:text |> signal cont" },
+  { when = { options = ["stop"] }, template = "processes name: $1:text |> signal stop" },
+  { when = { options = ["winch"] }, template = "processes name: $1:text |> signal winch" },
+]
+
+[[entry]]
+name = "pkill"
+rule = "B36"
+class = "P"
+help = "stop"
+min = 1
+max = 1
+assumption = "process_name"
+template = "processes name: $1:text |> stop"
+output = "effect"
+option = [
+  { flags = ["-9", "-KILL", "-SIGKILL"], id = "kill", args = "signal: kill" },
+  { flags = ["-15", "-TERM", "-SIGTERM"], id = "term", args = "signal: terminate", default = true },
+  { flags = ["-2", "-INT", "-SIGINT"], id = "int", args = "signal: interrupt" },
+  { flags = ["-1", "-HUP", "-SIGHUP"], id = "hup", args = "signal: hangup" },
+  { flags = ["--signal"], id = "s", value = "text" },
+  { flags = ["-USR1", "-SIGUSR1"], id = "usr1" },
+  { flags = ["-USR2", "-SIGUSR2"], id = "usr2" },
+  { flags = ["-3", "-QUIT", "-SIGQUIT"], id = "quit" },
+  { flags = ["-CONT", "-SIGCONT"], id = "cont" },
+  { flags = ["-STOP", "-SIGSTOP"], id = "stop" },
+  { flags = ["-WINCH", "-SIGWINCH"], id = "winch" },
+]
+form = [
+  { when = { options = ["s"] }, template = "processes name: $1:text |> signal $s:text" },
+  { when = { options = ["usr1"] }, template = "processes name: $1:text |> signal usr1" },
+  { when = { options = ["usr2"] }, template = "processes name: $1:text |> signal usr2" },
+  { when = { options = ["quit"] }, template = "processes name: $1:text |> signal quit" },
+  { when = { options = ["cont"] }, template = "processes name: $1:text |> signal cont" },
+  { when = { options = ["stop"] }, template = "processes name: $1:text |> signal stop" },
+  { when = { options = ["winch"] }, template = "processes name: $1:text |> signal winch" },
+]
+
+[[entry]]
+name = "renice"
+rule = "B36"
+class = "C"
+help = "renice"
+min = 0
+max = 2
+template = "processes pid: $2:int |> renice $1:int"
+output = "effect"
+option = [
+  { flags = ["-n", "--priority"], id = "n", value = "int" },
+  { flags = ["-p", "--pid"], id = "p", value = "int" },
+]
+form = [
+  { when = { options = ["n", "p"] }, template = "processes pid: $p:int |> renice $n:int" },
+  { when = { options = ["n"], operands = 1 }, template = "processes pid: $1:int |> renice $n:int" },
+]
+
+[[entry]]
+name = "umask"
+rule = "B36"
+class = "C"
+help = "session"
+max = 1
+template = "limits"
+output = "other"
+form = [{ when = { operands = 1 }, template = "session umask: $1:text" }]
+
+[[entry]]
+name = "disown"
+rule = "B36"
+class = "C"
+help = "disown"
+max = 1
+template = "jobs state: running |> disown"
+output = "effect"
+form = [{ when = { operands = 1 }, template = "jobs $1:text |> disown" }]
 
 [[entry]]
 name = "diff"
