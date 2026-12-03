@@ -28,6 +28,7 @@ use crate::exit;
 use crate::integrations;
 use crate::output;
 use crate::repl;
+use crate::script_tests;
 use crate::text;
 use crate::tool_definition::{self, ToolOptions};
 
@@ -45,6 +46,7 @@ pub fn run_subcommand(
     match name {
         "exec" => exec(args, io, source),
         "script" => script(args, io, source),
+        "test" => script_tests::run(args, io, source),
         "run" => run_file(args, io, source),
         "repl" => repl::run(args, io, source),
         "check" => check(args, io, source),
@@ -218,7 +220,7 @@ fn single(command: &str, what: &str, words: &[String]) -> Result<String, CliErro
     }
 }
 
-fn read_text(path: &str, io: &mut Io<'_>) -> Result<String, CliError> {
+pub(crate) fn read_text(path: &str, io: &mut Io<'_>) -> Result<String, CliError> {
     if path == "-" {
         let mut text = String::new();
         io.input
@@ -233,7 +235,7 @@ fn read_text(path: &str, io: &mut Io<'_>) -> Result<String, CliError> {
 
 /// Replaces a leading `#!` line with an empty line, so that the positions of
 /// the program stay the same.
-fn without_shebang(text: &str) -> &str {
+pub(crate) fn without_shebang(text: &str) -> &str {
     if text.starts_with("#!") {
         text.find('\n').map_or("", |end| &text[end..])
     } else {
