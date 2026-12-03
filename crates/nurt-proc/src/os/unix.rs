@@ -469,7 +469,8 @@ impl Tree {
             .current_dir(&request.cwd)
             .env_clear()
             .envs(request.env.iter().map(|(name, value)| (name, value)));
-        let piped_stdin = !on_terminal && matches!(request.stdin, StdinSource::Bytes(_));
+        let piped_stdin =
+            !on_terminal && matches!(request.stdin, StdinSource::Bytes(_) | StdinSource::Feed(_));
         let wiring = if on_terminal {
             let pty = open_pty(request).map_err(|error| spawn_error(&request.program, &error))?;
             let (input, output, errors) = pty
@@ -837,7 +838,7 @@ pub(crate) fn priority_error(error: &io::Error) -> nurt_contracts::error::Error 
 fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
     match source {
         StdinSource::Null => Ok(Stdio::null()),
-        StdinSource::Bytes(_) => Ok(Stdio::piped()),
+        StdinSource::Bytes(_) | StdinSource::Feed(_) => Ok(Stdio::piped()),
         StdinSource::File(path) => File::open(path).map(Stdio::from).map_err(|error| {
             spawn_error(
                 program,

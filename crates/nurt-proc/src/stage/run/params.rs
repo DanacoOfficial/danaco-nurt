@@ -646,7 +646,7 @@ pub(super) fn shell_line(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<String>>
 
 /// Text of one element of a command; numbers, truth values and paths are
 /// written as text.
-fn element_text(value: &Value) -> Result<String> {
+pub(super) fn element_text(value: &Value) -> Result<String> {
     match value {
         Value::Text(text)
         | Value::Path(text)
@@ -807,7 +807,7 @@ fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Durat
 }
 
 /// Absolute path of a value; a relative path is taken against `base`.
-fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Result<PathBuf> {
+pub(super) fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Result<PathBuf> {
     let text = match value {
         Value::Path(text) | Value::Text(text) => text,
         other => return Err(type_error(name, "path", other)),
@@ -873,6 +873,28 @@ fn environment(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<EnvVar>> {
 }
 
 fn stdin(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<StdinSource> {
+    let file = match args.value("stdin_file") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(path_value("stdin_file", value, Some(cwd))?),
+    };
+    if let Some(path) = file {
+        if args.is_given("stdin") {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                "`stdin` and `stdin_file` both give the standard input",
+            )
+            .with_fix("remove `stdin`, or remove `stdin_file`"));
+        }
+        return if path.is_file() {
+            Ok(StdinSource::File(path))
+        } else {
+            Err(Error::new(
+                ErrorCode::NotFound,
+                format!("the `stdin_file` {} does not exist", path.display()),
+            )
+            .with_fix("give an existing file"))
+        };
+    }
     match args.eval("stdin", None, ctx)? {
         None | Some(Value::Null) => Ok(StdinSource::Null),
         Some(Value::Text(text)) => Ok(StdinSource::Bytes(text.into_bytes())),

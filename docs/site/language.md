@@ -213,6 +213,16 @@ each (find "/srv/app" glob: "**/*.log") as f {
 }
 ```
 
+## Programs that exchange bytes
+
+A `run` that follows a `run` and gives `input: stdin` is the next program of a pipe: the bytes of the standard output of the first flow into the standard input of the second while both run, without a file and without a shell, and the result lists the exit code of every program in `pipe_status`. `run [["a"], ["b"]]` is the same pipe as a list. `stdout:`, `stderr:`, `mode:` and `tee:` send the output to files, which the journal can restore. After `run` the stage `lines` reads the output of the program as records.
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: stdout mode: append
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
+```
+
 ## Several changes in one call
 
 `steps { … }` holds pipelines that each change; `let` passes results to later steps.

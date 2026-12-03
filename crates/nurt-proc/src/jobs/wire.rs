@@ -31,7 +31,7 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    Answer, DedupeMode, IoPriority, OutputView, Priority, ProcessEnd, ProcessLimits,
+    Answer, DedupeMode, Feed, IoPriority, OutputView, Priority, ProcessEnd, ProcessLimits,
     RenderedOutput, ResourceLimits, ResourceUsage, RunKind, RunRequest, RunResult, ShowMode,
     SpawnRequest, StdinSource, TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
@@ -63,6 +63,9 @@ enum StdinSourceDef {
     Null,
     Bytes(Vec<u8>),
     File(PathBuf),
+    /// A feed lives in the memory of one process and is never stored.
+    #[serde(skip)]
+    Feed(Feed),
 }
 
 #[derive(Serialize, Deserialize)]

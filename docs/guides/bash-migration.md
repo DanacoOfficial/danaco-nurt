@@ -100,6 +100,28 @@ let files = find "/srv/app" glob: "**/*.go"
 run ["wc", "-l", ...@files.path] cwd: "/srv/app"
 ```
 
+## Bytes between programs and redirections
+
+A pipe between programs that Nurt does not run as commands, and the redirections of their output, are written with `run` and need no shell:
+
+| Bash | Nurt |
+|---|---|
+| `A \| B \| C` | `run ["A"] \|> run ["B"] input: stdin \|> run ["C"] input: stdin`, or `run [["A"], ["B"], ["C"]]` |
+| `set -o pipefail; A \| B` | the same with `pipefail: true` |
+| `${PIPESTATUS[@]}` | the field `pipe_status` of the result, and `stages` with the exit code of each program |
+| `A 2>&1 \| B` | `run ["A"] merge_stderr: true \|> run ["B"] input: stdin` |
+| `A 2>&1` | `run ["A"] merge_stderr: true` or `stderr: stdout` |
+| `A > F`, `A >> F` | `run ["A"] stdout: "F"`, `run ["A"] stdout: "F" mode: append` |
+| `A 2> F`, `A 2>> F` | `run ["A"] stderr: "F"`, `run ["A"] stderr: "F" mode: append` |
+| `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
+| `A < F` | `run ["A"] stdin_file: "F"` |
+| `A \| tee F` | `run ["A"] tee: ["F"]` |
+| `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
+| `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
+| `$(A)` for the lines of the output | `run ["A"] \|> lines` |
+| `P <(A) <(B)` | `run ["P", "<a>", "<b>"] as_file: {a: ["A"], b: ["B"]}` |
+
+The files of a redirection are changes of the run: `undo` restores their previous content.
 ### Assignments, text and arithmetic
 
 `NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
