@@ -307,6 +307,22 @@ outcome = "error"
 note = "there is no current directory; the fix passes the directory as cwd or base"
 
 [[entry]]
+id = "B60"
+topic = "Running programs"
+habit = "make test -j4"
+canonical = 'run ["make", "test", "-j4"]'
+outcome = "corrected"
+note = "a program of the system needs neither run nor a list; the words keep the quoting of the shell"
+
+[[entry]]
+id = "B60b"
+topic = "Running programs"
+habit = "^find /home/user/app -name build"
+canonical = 'run ["find", "/home/user/app", "-name", "build"]'
+outcome = "corrected"
+note = "a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name"
+
+[[entry]]
 id = "B32"
 topic = "Network"
 habit = "curl -s https://example.com/health"

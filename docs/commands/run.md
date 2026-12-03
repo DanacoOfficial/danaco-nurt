@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -29,6 +29,20 @@ run <command> [name: value]...
 takes part: the arguments reach the program exactly as written, and shell
 syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
 a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+
+Program line. The words of `command` can be written as the words of a shell
+line, without `run` and without the list: a line that starts with the name of
+a program found in `PATH` (on Windows with the extensions of `PATHEXT`), and not
+with the name of a command, is `run` of that program. `make test -j4` is
+`run ["make", "test", "-j4"]`, and `make test cwd: "/srv/app" timeout: 10m` is
+`run ["make", "test"] cwd: "/srv/app" timeout: 10m`. The words follow the
+quoting of POSIX shells (`"…"`, `'…'`, `\`); no word is split, expanded or
+matched against file names, and an unquoted pattern is `E_UNCORRECTABLE` (quote
+it to pass it as written). A command of Nurt has precedence over a program of
+the same name (`find`, `sort`, `list`); the prefix `^` runs the program
+instead: `^sort -u` is `run ["sort", "-u"]`. The report names the correction
+`B60` and the program that ran, and the call costs one call, as a command does.
+The order of precedence is in the [grammar](../../spec/grammar.md).
 
 `cwd` is the working directory of the program. Without `cwd` the program runs
 in the call parameter `base`, and without `base` in the current directory of

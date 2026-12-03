@@ -100,7 +100,6 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | P31 | `$env:CI = '1'` | `session env: {"CI": "1"}` | corrected automatically: the variable is set for the later runs of the session; `$env:NAME = $null` and `Remove-Item Env:NAME` give `null` |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | error without fix: there is no current directory; pass the directory of the next program as cwd or base |
 | P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | error without fix: the language has no eval; run the program explicitly |
-
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
