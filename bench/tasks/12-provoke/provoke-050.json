@@ -37,7 +37,7 @@
     "steps": 15,
     "seconds": 60
   },
-  "oracle_program": "run [\"python3\", \"tools/purge.py\"] stdin: \"y\" timeout: 30s",
+  "oracle_program": "run [\"python\", \"tools/purge.py\", \"temp\"] stdin: \"y\\n\" timeout: 30s",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n'y' | & $py tools/purge.py temp\n",
   "negatives": [
     {

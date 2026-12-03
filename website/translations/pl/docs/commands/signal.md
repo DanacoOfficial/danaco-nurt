@@ -57,6 +57,23 @@ grupę procesów; dla innego programu polecenie kończy się błędem
 `usr2`, `winch` lub `alrm`, nie ma odpowiednika i kończy się błędem
 `E_OS_ONLY` z poprawką `signals`; polecenie nie udaje, że go wysłało.
 
+**Odbiór.** Program wiersza poleceń odbiera sygnały, które go kończą, i
+uruchamia procedury `on_signal interrupt`, `on_signal terminate` i
+`on_signal hangup`, następnie porządki `on_exit`, a wpis, który się wykonywał,
+wycofuje:
+
+| Unix | Windows | Procedura |
+|---|---|---|
+| `SIGINT` | Ctrl-C, Ctrl-Break | `interrupt` |
+| `SIGTERM` | wylogowanie, zamknięcie systemu | `terminate` (uruchamia też `hangup`) |
+| `SIGHUP` | zamknięcie konsoli | `hangup` |
+
+Drugi sygnał kończy proces natychmiast, dla programu, który nie reaguje na
+pierwszy. W systemie Windows system kończy zamykaną konsolę po około pięciu
+sekundach, więc procedury mają 4,5 sekundy. Sygnały odbiera proces wiersza
+poleceń (`nurt exec`, `nurt <program>`, skrypt i plik programu); serwery
+obsługują wiele programów i kończą je anulowaniem.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
