@@ -46,6 +46,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B17 | `sed -n '10,20p' /home/user/app/a.go` | `read "/home/user/app/a.go" lines: 10..20` | poprawiane automatycznie |
 | B37b | `sha256sum /home/user/app/a.tar.gz` | `hash "/home/user/app/a.tar.gz"` | poprawiane automatycznie |
 | B37c | `diff /home/user/a.txt /home/user/b.txt` | `diff "/home/user/a.txt" "/home/user/b.txt"` | poprawiane automatycznie |
+| B37d | `du -h /home/user/app` | `list "/home/user/app" depth: 1 type: directory view: sizes` | poprawiane automatycznie: podkatalogi pierwszego poziomu z sumami rozmiarów |
 
 ## Zapis tekstu {#writing-text}
 
@@ -66,6 +67,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 |---|---|---|---|
 | B35a | `ps aux` | `processes` | poprawiane automatycznie |
 | B35b | `df -h` | `disks` | poprawiane automatycznie |
+| B35f | `df -h /home/user` | `disks "/home/user"` | poprawiane automatycznie |
 | B35c | `ss -ltnp` | `ports protocol: tcp` | poprawiane automatycznie |
 | B35d | `printenv` | `environment` | poprawiane automatycznie |
 | B35e | `which git` | `program.find "git"` | poprawiane automatycznie |
@@ -122,6 +124,10 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | poprawiane automatycznie: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` i w skrypcie `$#` to `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` i `len(@args)` |
 | B31 | `export CI=1` | `session env: {"CI": "1"}` | poprawiane automatycznie: bez programu po sobie `export` ustawia zmienną dla późniejszych uruchomień sesji; `unset NAME` daje `null`; przed programem zmienna zostaje w uruchomieniu (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | poprawiane automatycznie: program działa z parametrem wywołania privilege: elevated; sudo -u NAME daje as_user |
+| B50a | `for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done` | `each 1..9 as i step: 2 {     create "/home/user/out" type: directory }` | poprawiane automatycznie |
+| B50b | `while read line; do mkdir -p /home/user/out; done < /home/user/list.txt` | `each (lines "/home/user/list.txt") as line {     create "/home/user/out" type: directory }` | poprawiane automatycznie |
+| B50c | `read -p "Name: " name` | `let name = ask "Name: "` | poprawiane automatycznie: odpowiedź jest rekordem pytania; $name staje się @name.value |
+| B50d | `select c in red green; do mkdir -p /home/user/out; break; done` | `repeat until: false {     let c = ask "#? " choices: ["red", "green"]     create "/home/user/out" type: directory     break }` | poprawiane automatycznie |
 
 ## Programy systemu {#programs-of-the-system}
 

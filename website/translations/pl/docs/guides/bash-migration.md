@@ -62,7 +62,7 @@ Dla niektórych programów Nurt ma polecenie, a tabela tłumaczy ich zwykłe fla
 
 `tr` po poleceniu, które daje wiersze (`cat F | tr …`), jest etapem (`B63`): `tr -d SET` to `replace /[SET]/ ""`, `tr -s C` dla jednego znaku to `replace /C+/ "C"`, a `tr A B` dla pojedynczych znaków albo dwóch list tej samej długości bez wspólnych znaków to jedno `replace` na parę. Zakres na pierwszej liście jest klasą znaków wzorca (`a-c_` to `[a-c_]`, `[:digit:]` to `[0-9]`). Zmiana wielkości liter to `select text: upper(text)` dla `tr a-z A-Z` i `tr '[:lower:]' '[:upper:]'` oraz `select text: lower(text)` w drugą stronę; `upper` i `lower` zmieniają także litery spoza `a-z`, których `tr` nie rusza, a raport o tym informuje. Inny zakres na drugiej liście, `-c`, zbiór z nowym wierszem i `tr` na początku potoku nie mają tłumaczenia.
 
-`date` bez formatu to `evaluate now()`. Format (`date +%F`), `df -h PATH`, `du -h` bez katalogu i `du -h DIR` bez `-s` nie mają postaci w Nurt, ponieważ język nie ma funkcji formatującej chwilę, `disks` nie przyjmuje ścieżki, a Nurt nie ma katalogu bieżącego; wiersz jest uruchamiany jako program, gdy system go ma (`B61`). `wc -l`, `sort -u` i `uniq -c` są tłumaczone (`count`, `sort` z `distinct` oraz `group by: text`).
+`date` bez formatu to `evaluate now()`. `df -h PATH` to `disks "PATH"`, czyli wolumin zawierający ścieżkę. Format (`date +%F`) oraz `du -h` bez katalogu nie mają postaci w Nurt, ponieważ język nie ma funkcji formatującej chwilę, a Nurt nie ma katalogu bieżącego; wiersz jest uruchamiany jako program, gdy system go ma (`B61`). `du -h DIR` bez `-s` to `list "DIR" depth: 1 type: directory view: sizes`, czyli podkatalogi pierwszego poziomu z łącznym rozmiarem każdego; `du -sh DIR` to `find "DIR" |> summarize size`. `wc -l`, `sort -u` i `uniq -c` są tłumaczone (`count`, `sort` z `distinct` oraz `group by: text`).
 
 `cut` tłumaczy ogranicznik jednego znaku (tabulator bez `-d`) oraz listę liczb, przecinków i zamkniętych zakresów (`-f1`, `-f1,3`, `-f2-4`). Postacie ze znakami lub bajtami (`-c`, `-b`), zakres otwarty (`-f2-`), `-s` i dłuższy ogranicznik nie mają tłumaczenia i są uruchamiane jako program, gdy system go ma. Postać z większą liczbą operandów lub inną flagą, niż ma tłumaczenie (`dig +short A HOST`, `ping -W 2 HOST`), jest uruchamiana jako program, gdy system go ma (`B61`).
 
@@ -180,7 +180,7 @@ parametrów.
 
 ## Warunki {#conditions}
 
-`if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `r.exit_code == 0` po `let r = run …`.
+`if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `r.exit_code == 0` po `let r = run …`. Tłumaczenie ma dwa skutki, uruchomienie programu i zmianę w gałęzi, więc działa jako jeden blok `steps` albo jako skrypt (`nurt script`); wywołanie, które zawiera tylko uruchomienie programu, odczytuje jego kod przez `exit_code` w warunku.
 
 ```text
 if [ -f /srv/a ]; then rm /srv/a; fi
@@ -194,7 +194,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 `case` staje się tym samym łańcuchem: każdy wzorzec to `==` dla literału i `~` dla wzorca z `*`, `?` lub `[…]`, `a|b)` to `or`, a `*)` to `otherwise`.
 
-`test -f F || CMD` i `[ … ] || CMD` stają się `when not (…) { CMD }`. `CMD || true` to `CMD` z założeniem, że jego niepowodzenie nie jest już ignorowane. Każde inne `A || B` nie ma tłumaczenia: błąd wymienia `A` i `B` jako osobne programy. `[ … ] && CMD` to `when … { CMD }`.
+`test -f F || CMD` i `[ … ] || CMD` stają się `when not (…) { CMD }`. `CMD || true` to `CMD` z założeniem, że jego niepowodzenie nie jest już ignorowane. Każde inne `A || B` oraz lista mieszająca `&&` i `||` staje się łańcuchem języka, `A || B` albo `A && B || C`, gdy każdy składnik tłumaczy się na jeden wiersz: `make || exit 2` to `run ["make"] cwd: "/srv/app" || exit 2`. Składnik będący polecenie złożonym nie ma tłumaczenia: błąd wymienia składniki jako osobne programy. `[ … ] && CMD` to `when … { CMD }`.
 
 ## Pętle {#loops}
 
@@ -202,7 +202,7 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 
 Rozwijanie nawiasów klamrowych odbywa się tak jak w powłoce, przed uruchomieniem programu: `rm -f /srv/{a,b}.tmp` to `remove "/srv/a.tmp" "/srv/b.tmp"`, a `{1..3}`, `{01..10}`, `{1..10..2}` i `{a..e}` dają swoje elementy. Kilka grup daje wszystkie kombinacje, od lewej, jak w bash. Grupa w cudzysłowie, grupa bez przecinka i `..` (`{}`, `{a}`) oraz słowo o więcej niż 1000 rozwiniętych elementów nie są rozwijane. W `for` pętla `for i in {1..10}` to `each 1..10 as i { … }`, a każda inna lista jest listą swoich słów.
 
-Nie są tłumaczone: arytmetyczne `for ((…))`, `select`, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
+Arytmetyczne `for ((i=A; i<=B; i+=S))` z granicami będącymi liczbami całkowitymi staje się `each A..B as i step: S { … }` (`i<B` kończy się na `B - 1`). `select v in a b; do … done` staje się `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, które kończy `break` w treści. `while read l; do … done < FILE` staje się `each (lines "FILE") as l { … }`. Nie są tłumaczone: arytmetyczne `for`, którego granice nie są zapisanymi liczbami całkowitymi, treść pętli używająca `$x` wewnątrz dłuższego tekstu (należy zapisać `@x.path`) oraz potok do `while read`.
 
 ## Funkcje i parametry skryptu {#functions-and-script-parameters}
 
@@ -263,9 +263,25 @@ remove @dir
 
 Reguła wykraczająca poza regułę portu (`iptables -t nat …`, reguła z modułem dopasowania) jest uruchamiana przez `run ["iptables", …] cwd: "/"`, a z `privilege: elevated`, gdy została zapisana z `sudo`. Postać z opcją, która nie ma odpowiednika, jest błędem wskazującym tę opcję. `sudo` przed którymkolwiek z tych poleceń dodaje `privilege: elevated`, jak przy każdym poleceniu.
 
+## Exit, return, source i trap {#exit-return-source-and-trap}
+
+`exit N` to `exit N`: kod wyjścia procesu `nurt`, którego nie zmieniają sprzątania opisane niżej. `exit` wewnątrz funkcji kończy w bashu cały skrypt i jest tu odrzucane; funkcję kończy się przez `return`. `return N` to `return N`, wartość funkcji, a nie kod wyjścia, który zawodzi wywołującego, więc tłumaczenie jest prawdopodobne i podaje swoje założenie. `source F` i `. F` z zapisanym wprost plikiem to `import "F"`: funkcje pliku są wczytywane przed powiązaniem programu. `trap 'CMD' EXIT` to `on_exit { CMD }`, a `trap 'CMD' INT`, `TERM` i `HUP` to `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` i `on_signal hangup { CMD }`; trap na `ERR` jest odrzucany, ponieważ postacią języka jest `try { … } on_error { … }` wokół poleceń. Grupa `{ …; }` z kilkoma poleceniami zmieniającymi to blok `steps`. `set -e`, `set -u` i `set -o pipefail` są zachowaniem języka: program zatrzymuje się na pierwszym błędzie, nieznana nazwa jest błędem przed jakimkolwiek skutkiem, a potok kończy się niepowodzeniem, gdy zawiedzie jeden z jego etapów. `set -x` … `set +x` to blok `with trace: true { … }`, a `set -x` na początku skryptu to opcja `--trace`; ślad jest składnikiem raportu `trace`, jednym wierszem dla każdej instrukcji, gałęzi i iteracji.
+
+```text
+trap 'rm -f /srv/app/.lock' EXIT
+make || exit 2
+```
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+run ["make"] cwd: "/srv/app" || exit 2
+```
+
 ## Co jest odrzucane {#what-is-rejected}
 
-Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `eval`, podpowłoki `( … )` i grupy `{ …; }`, arytmetyczne `for ((…))`, `select`, wejście interaktywne (`read`) oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
+Podpowłoka `( … )` jest blokiem `steps { … }` (pojedyncze polecenie pozostaje bez zmian). `read -p "Q: " v` to `let v = ask "Q: "`, a `$v` staje się `@v.value`. `eval "tekst"` z tekstem zapisanym w skrypcie jest tłumaczeniem tego tekstu; `eval "$cmd"` nie ma tłumaczenia, ponieważ program budowany w czasie działania to polecenie `eval` języka. Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `read -s`, `read -t`, `read` kilku nazw, `eval` tekstu budowanego w czasie działania oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Skrypt, który potrzebuje którejś z nich, działa bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
 
 ## Skrypty {#scripts}
 
