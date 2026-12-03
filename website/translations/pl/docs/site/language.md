@@ -73,7 +73,7 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 
 ## Pętle {#loops}
 
-`each <records> as name { … }` uruchamia blok raz dla każdego rekordu, po kolei; `name` jest rekordem, a `name.path` polem. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` uruchamia blok, a następnie sprawdza warunek; `while <bool> limit: <duration or number> { … }` sprawdza warunek przed każdym przebiegiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut): `repeat` kończy się wtedy `E_LIMIT`, `while` kończy się normalnie, a raport mówi, że zakończył ją limit. Z `limit` pętla ignoruje skonfigurowane wartości domyślne: liczba iteracji nie jest wtedy ograniczona czasem, a czas trwania nie jest ograniczony liczbą iteracji. `preview` planuje jedną iterację `repeat` lub `while`, ponieważ liczba iteracji jest znana dopiero po uruchomieniu; `each` planuje każdą iterację. `and` i `or` obliczają oba operandy, więc potok w prawym operandzie również się uruchamia, gdy rozstrzyga lewy. `break` i `continue` działają wewnątrz pętli, zwykle po `when`. `each` przyjmuje `parallel: N`; każda pętla przyjmuje `atomic: false`, które zachowuje iteracje ukończone przed niepowodzeniem i wskazuje tę, która się nie powiodła.
+`each <records> as name { … }` uruchamia blok raz dla każdego rekordu, po kolei; `name` jest rekordem, a `name.path` polem. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` uruchamia blok, a następnie sprawdza warunek; `while <bool> limit: <duration or number> { … }` sprawdza warunek przed każdym przebiegiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut): `repeat` kończy się wtedy `E_LIMIT`, `while` kończy się normalnie, a raport mówi, że zakończył ją limit. Z `limit` pętla ignoruje skonfigurowane wartości domyślne: liczba iteracji nie jest wtedy ograniczona czasem, a czas trwania nie jest ograniczony liczbą iteracji. `preview` planuje jedną iterację `repeat` lub `while`, ponieważ liczba iteracji jest znana dopiero po uruchomieniu; `each` planuje każdą iterację. `and` i `or` obliczają oba operandy, więc potok w prawym operandzie również się uruchamia, gdy rozstrzyga lewy. `break` i `continue` działają wewnątrz pętli, zwykle po `when`. `each` przyjmuje `parallel: N`; każda pętla przyjmuje `atomic: false`, które zachowuje iteracje ukończone przed niepowodzeniem i wskazuje tę, która się nie powiodła. Źródłem `each` może być zakres z obiema granicami: `each 1..10 as n { … }` przebiega liczby całkowite od 1 do 10, a `step: 2` co drugą z nich; zakres, którego pierwsza granica jest większa od ostatniej, nie przebiega niczego, a zakres dłuższy niż `loop.max_iterations` kończy się `E_LIMIT`.
 
 ```nurt example
 each (find "/srv/app" glob: "**/*.log") as f {
@@ -114,7 +114,7 @@ verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
 
 ## Funkcje {#functions}
 
-`define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64).
+`define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem albo wartością `return`, które natychmiast kończy funkcję: `return @n * 2`. Typ wyniku po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wartość, którą funkcja daje (`E_TYPE`). Funkcja może wywoływać samą siebie, a wywołanie może stać w wyrażeniu konstrukcji, w warunku albo w wartości `return`: `return @n * fact(@n - 1)`; funkcję, która zmienia świat, wywołuje się jako instrukcję. Wywołanie w argumencie etapu, takie jak `evaluate fact(5)`, nie jest wyrażeniem konstrukcji; zapisuje się je jako instrukcję `fact(5)`. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64).
 
 ```nurt example
 define rotate_logs(dir: path, keep: int = 7) {
@@ -122,6 +122,64 @@ define rotate_logs(dir: path, keep: int = 7) {
 }
 rotate_logs("/var/log/app1")
 rotate_logs("/var/log/app2", keep: 14)
+```
+
+## Łańcuchy {#chains}
+
+`A && B` uruchamia `B`, gdy `A` zakończyło się powodzeniem, a `A || B` uruchamia `B`, gdy `A` zakończyło się niepowodzeniem; łączniki mają ten sam priorytet i są łączne lewostronnie, więc `A && B || C` to `(A && B) || C`. Instrukcja kończy się powodzeniem, gdy kończy się bez błędu, a dla uruchomienia programu z kodem wyjścia 0; instrukcja pominięta zostawia wynik poprzedniej. Składnikami są potoki, wywołania funkcji, `break`, `continue`, `return` i `exit`; konstrukcję zapisuje się w osobnym wierszu. Instrukcja, która zakończyła się błędem, jest wycofywana, zanim wykona się następna, a anulowanie i limit czasu kończą łańcuch. Łańcuch, który kończy się błędem, jest wycofywany w całości, tak jak każda konstrukcja.
+
+```nurt
+run ["make"] cwd: "/srv/app" && write "/srv/app/.built" "1\n" mode: overwrite
+remove "/srv/app/cache" || write "/srv/app/cache.failed" "1\n" mode: overwrite
+run ["make", "test"] cwd: "/srv/app" || exit 2
+```
+
+## Błędy, sprzątanie i wyjście {#errors-cleanup-and-exit}
+
+`try { … } on_error as e { … } finally { … }` obejmuje blok. Gdy instrukcja bloku kończy się niepowodzeniem, zmiany bloku są najpierw przywracane; potem wykonuje się procedura obsługi z `e` związanym z rekordem tekstów: `e.code` (`E_NOT_FOUND`), `e.message` i `e.step` (krok przetwarzania, który zgłosił błąd); na końcu wykonuje się `finally`, cokolwiek się stało. `try` ma `on_error`, `finally` albo oba; nazwa po `as` jest opcjonalna. Procedura obsługi nie wykonuje się przy anulowaniu ani przy limicie czasu. Błąd procedury obsługi kończy konstrukcję po wykonaniu `finally`, a konstrukcja jest jednym wpisem dziennika jak każda inna.
+
+```nurt
+try {
+    run ["make", "test"] cwd: "/srv/app" |> assert exit_code: 0
+} on_error as e {
+    write "/srv/app/failure.txt" e.message mode: overwrite
+} finally {
+    remove "/srv/app/.lock" on_missing: skip
+}
+```
+
+`on_exit { … }` i `on_signal interrupt { … }` rejestrują sprzątanie na początku programu; tam, gdzie stoją, niczego nie wykonują. Sprzątania wykonują się po ostatniej instrukcji, po błędzie, po `exit` i po anulowaniu, ostatnio zarejestrowane jako pierwsze, każde jako osobny wpis dziennika i w wykonaniu, które nie jest anulowane, więc `remove` pliku blokady wykonuje się także po Ctrl-C. `on_signal` przyjmuje `interrupt`, `terminate` albo `hangup` i wykonuje się tylko wtedy, gdy program zakończył ten sygnał; `on_exit` wykonuje się zawsze. Niepowodzenie programu jest wycofywane, zanim wykonają się sprzątania, a niepowodzenie sprzątania nie zastępuje błędu programu.
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+on_signal interrupt {
+    write "/srv/app/interrupted" "1\n" mode: overwrite
+}
+run ["make"] cwd: "/srv/app"
+```
+
+`exit N` kończy program z kodem wyjścia `N` procesu `nurt`, liczbą całkowitą od 0 do 255; samo `exit` to `exit 0`, a raport ma składnik `exit`. Program, który kończy się uruchomieniem programu o kodzie wyjścia innym niż 0, kończy się tym kodem, tak jak powłoka. `exit` wewnątrz funkcji jest odrzucane; funkcję kończy `return`.
+
+## Bloki z katalogiem i środowiskiem {#blocks-with-a-directory-and-an-environment}
+
+`with cwd: "/srv/app" env: {"CI": "1"} { … }` uruchamia blok, którego programy i polecenia startują w `cwd` i otrzymują zmienne z `env`: opcje są przekazywane każdemu etapowi bloku, który przyjmuje parametr `cwd` lub `env` i go nie podaje. Etap, który podaje własne `env`, zachowuje swoje wpisy ponad wpisami bloku. Nic nie jest widoczne po bloku, a ścieżki względne innych parametrów są nadal liczone od parametru wywołania `base`.
+
+```nurt
+with cwd: "/srv/app" env: {"CI": "1"} {
+    run ["npm", "ci"]
+    run ["npm", "test"]
+}
+```
+
+## Import funkcji {#importing-functions}
+
+`import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w dzienniku, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.
+
+```nurt
+import "/srv/lib/deploy.nurt"
+rotate_logs("/var/log/app1", keep: 14)
 ```
 
 ## Parametry skryptu {#script-parameters}

@@ -73,7 +73,7 @@ when (read "/etc/app.toml" key: "mode") == "prod" {
 
 ## Loops
 
-`each <records> as name { … }` runs the block once per record, in order; `name` is the record and `name.path` a field. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` runs the block and then tests the condition; `while <bool> limit: <duration or number> { … }` tests before each run. Without `limit` a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes): `repeat` then ends with `E_LIMIT`, `while` ends normally and the report says that the limit ended it. With `limit` the loop ignores the configured defaults: a number of iterations is then not bounded by time, and a duration is not bounded by the number of iterations. `preview` plans one iteration of a `repeat` or a `while`, because the number of iterations is known only by running; an `each` plans every iteration. `and` and `or` evaluate both operands, so a pipeline in the right operand also runs when the left one decides. `break` and `continue` work inside a loop, usually after `when`. `each` accepts `parallel: N`; every loop accepts `atomic: false`, which keeps the iterations completed before a failure and names the failed one.
+`each <records> as name { … }` runs the block once per record, in order; `name` is the record and `name.path` a field. `repeat until: <bool> every: <duration> limit: <duration or number> { … }` runs the block and then tests the condition; `while <bool> limit: <duration or number> { … }` tests before each run. Without `limit` a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes): `repeat` then ends with `E_LIMIT`, `while` ends normally and the report says that the limit ended it. With `limit` the loop ignores the configured defaults: a number of iterations is then not bounded by time, and a duration is not bounded by the number of iterations. `preview` plans one iteration of a `repeat` or a `while`, because the number of iterations is known only by running; an `each` plans every iteration. `and` and `or` evaluate both operands, so a pipeline in the right operand also runs when the left one decides. `break` and `continue` work inside a loop, usually after `when`. `each` accepts `parallel: N`; every loop accepts `atomic: false`, which keeps the iterations completed before a failure and names the failed one. The source of an `each` may be a range with both bounds: `each 1..10 as n { … }` visits the integers from 1 to 10, and `step: 2` visits every second one; a range whose first bound is greater than the last visits nothing, and a range longer than `loop.max_iterations` is `E_LIMIT`.
 
 ```nurt example
 each (find "/srv/app" glob: "**/*.log") as f {
@@ -114,7 +114,7 @@ verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
 
 ## Functions
 
-`define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result. Recursion ends with `E_LIMIT` at `function.max_depth` (64).
+`define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result, or the value of `return`, which ends the function at once: `return @n * 2`. A result type after the parameters, `define fact(n: int): int { … }`, makes the engine check the value that the function gives (`E_TYPE`). A function may call itself, and a call may stand in an expression of a construct, in a condition or in the value of `return`: `return @n * fact(@n - 1)`; a function that changes the world is called as a statement. A call in an argument of a stage, such as `evaluate fact(5)`, is not an expression of a construct; write it as the statement `fact(5)`. Recursion ends with `E_LIMIT` at `function.max_depth` (64).
 
 ```nurt example
 define rotate_logs(dir: path, keep: int = 7) {
@@ -122,6 +122,64 @@ define rotate_logs(dir: path, keep: int = 7) {
 }
 rotate_logs("/var/log/app1")
 rotate_logs("/var/log/app2", keep: 14)
+```
+
+## Chains
+
+`A && B` runs `B` when `A` succeeded and `A || B` runs `B` when `A` failed; the connectors have the same precedence and associate to the left, so `A && B || C` is `(A && B) || C`. A statement succeeds when it ends without an error and, for a program run, with the exit code 0; a statement that is skipped leaves the outcome of the one before it. The members are pipelines, calls of functions, `break`, `continue`, `return` and `exit`; a construct stands on its own line. A statement that fails with an error is rolled back before the next one runs, and cancellation and the time limit end the chain. A chain that ends with an error rolls back all of it, as every construct does.
+
+```nurt
+run ["make"] cwd: "/srv/app" && write "/srv/app/.built" "1\n" mode: overwrite
+remove "/srv/app/cache" || write "/srv/app/cache.failed" "1\n" mode: overwrite
+run ["make", "test"] cwd: "/srv/app" || exit 2
+```
+
+## Errors, cleanup and exit
+
+`try { … } on_error as e { … } finally { … }` guards a block. When a statement of the block fails, the changes of the block are restored first; then the handler runs, with `e` bound to a record of texts: `e.code` (`E_NOT_FOUND`), `e.message` and `e.step` (the step of the processing that raised it); at last `finally` runs, whatever happened. A `try` has `on_error`, `finally` or both; the name after `as` is optional. The handler is not run for cancellation or for the time limit. An error of the handler ends the construct after `finally` ran, and the construct is one journal entry as any other.
+
+```nurt
+try {
+    run ["make", "test"] cwd: "/srv/app" |> assert exit_code: 0
+} on_error as e {
+    write "/srv/app/failure.txt" e.message mode: overwrite
+} finally {
+    remove "/srv/app/.lock" on_missing: skip
+}
+```
+
+`on_exit { … }` and `on_signal interrupt { … }` register a cleanup at the top of a program; they run nothing where they stand. The cleanups run after the last statement, after an error, after `exit` and after a cancellation, the last registered first, each as a journal entry of its own and in an execution that is not cancelled, so that `remove` of a lock file still runs after Ctrl-C. `on_signal` takes `interrupt`, `terminate` or `hangup` and runs only when the program was ended by that signal; `on_exit` runs always. A failure of the program is rolled back before the cleanups run, and a failure of a cleanup does not replace the error of the program.
+
+```nurt
+on_exit {
+    remove "/srv/app/.lock" on_missing: skip
+}
+on_signal interrupt {
+    write "/srv/app/interrupted" "1\n" mode: overwrite
+}
+run ["make"] cwd: "/srv/app"
+```
+
+`exit N` ends the program with the exit code `N` of the process `nurt`, an integer from 0 to 255; `exit` alone is `exit 0`, and the report has the member `exit`. A program that ends with a program run whose exit code is not 0 ends with that code, as a shell does. `exit` is refused inside a function, which ends with `return`.
+
+## Blocks with a directory and an environment
+
+`with cwd: "/srv/app" env: {"CI": "1"} { … }` runs a block whose programs and commands start in `cwd` and receive the variables of `env`: the options are given to every stage of the block that takes a parameter `cwd` or `env` and does not give it. A stage that gives its own `env` keeps its entries over those of the block. Nothing is visible after the block, and relative paths of other parameters are still resolved against the call parameter `base`.
+
+```nurt
+with cwd: "/srv/app" env: {"CI": "1"} {
+    run ["npm", "ci"]
+    run ["npm", "test"]
+}
+```
+
+## Importing functions
+
+`import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and journaled holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.
+
+```nurt
+import "/srv/lib/deploy.nurt"
+rotate_logs("/var/log/app1", keep: 14)
 ```
 
 ## Script parameters
