@@ -5924,6 +5924,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nurt-shcompat"
+version = "0.1.5"
+dependencies = [
+ "nix 0.32.0",
+ "tempfile",
+]
+
+[[package]]
 name = "nurt-space"
 version = "0.1.5"
 dependencies = [
