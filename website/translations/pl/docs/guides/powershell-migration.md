@@ -40,6 +40,16 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Group-Object` i `Measure-Object` stają się `group by:` i `summarize`. `X | Get-Member` staje się `X |> describe`.
 
+## Gniazda {#sockets}
+
+`System.Net.Sockets.TcpClient` i `UdpClient` zapisuje się za pomocą `net.tcp` i `net.udp`:
+
+| PowerShell | Nurt |
+|---|---|
+| `$c = [Net.Sockets.TcpClient]::new("H", P)` z zapisem i odczytem jego strumienia | `net.tcp "H" P send: "X\n" receive: line \|> select data` |
+| `Test-NetConnection H -Port P` | `net.tcp "H" P receive: none \|> select peer` |
+| `[Net.Sockets.UdpClient]::new().Send($bytes, $n, "H", P)` | `net.udp "H" P send: "X" receive: none` |
+
 ## Programy, wyjście i przekierowania {#programs-output-and-redirections}
 
 Programy zewnętrzne połączone znakiem `|`, ich strumień błędów i pliki wyjściowe nie wymagają powłoki:
