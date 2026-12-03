@@ -116,7 +116,7 @@ impl Route {
             && self
                 .gateway
                 .as_ref()
-                .is_none_or(|gw| route.gateway.as_ref() == Some(gw))
+                .is_none_or(|gw| route.gateway.as_deref().map(without_zone) == Some(gw.as_str()))
             && self
                 .interface
                 .as_ref()
@@ -191,6 +191,14 @@ fn is_route_destination(word: &str) -> bool {
         Some(first) => (first.is_ascii_hexdigit() || first == ':') && word.contains(':'),
         None => false,
     }
+}
+
+/// Address of a gateway without its zone (`fe80::1%en0` becomes `fe80::1`);
+/// a request names the address only.
+fn without_zone(gateway: &str) -> &str {
+    gateway
+        .split_once('%')
+        .map_or(gateway, |(address, _)| address)
 }
 
 /// Gateway of a `netstat -rn` line: an address, written in canonical form and
@@ -697,6 +705,13 @@ mod tests {
         assert_eq!(routes[1].destination, "2001:db8::/32");
         assert_eq!(routes[2].destination, "fe80::%lo0/64");
         assert_eq!(routes[2].gateway, None);
+        let request = Route {
+            destination: "default".to_owned(),
+            gateway: Some("fe80::1".to_owned()),
+            interface: None,
+            metric: None,
+        };
+        assert!(request.selects(&routes[0]));
     }
 
     #[test]
