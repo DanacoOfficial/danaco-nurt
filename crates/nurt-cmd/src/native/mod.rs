@@ -25,6 +25,7 @@ pub(crate) mod glob;
 pub(crate) mod more;
 pub(crate) mod sort;
 pub(crate) mod text;
+pub(crate) mod timeout;
 pub(crate) mod where_cmd;
 
 use std::io::{Read, Write};
@@ -87,6 +88,7 @@ pub(crate) const NATIVE_PROGRAMS: &[(&str, NativeProgram)] = &[
     ("find", find::run),
     ("more", more::run),
     ("sort", sort::run),
+    ("timeout", timeout::run),
     ("where", where_cmd::run),
 ];
 
