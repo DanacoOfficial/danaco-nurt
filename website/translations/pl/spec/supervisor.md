@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Job supervisor protocol. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Protokół nadzorcy zadań {#job-supervisor-protocol}
@@ -93,6 +93,19 @@ Powiadomienie o anulowaniu jest dodatkowym plikiem; wersja protokołu pozostaje 
 |---|---|---|
 | starszy | nowszy | klient nigdy nie zapisuje powiadomienia o anulowaniu; anulowanie po przejęciu żądania przez nadzorcę dociera do programu jak dotychczas, przez żądanie sterujące po uruchomieniu programu, a nadzorca od razu kończy drzewo, gdy znajdzie żądanie po zapisaniu procesu |
 | nowszy | starszy | starszy nadzorca ignoruje pliki `*.cancel.json` (odczytuje tylko `*.request.json`); klient usuwa powiadomienie po odpowiedzi, a anulowanie dociera do programu przez żądanie sterujące |
+
+## 6. Wiersz poleceń jako klient {#6-the-command-line-as-a-client}
+
+Plik wykonywalny `nurt` rejestruje `Supervision::Detached` z poleceniem
+`<current executable> job-host`, czyli ukrytym podpoleceniem, które buduje swój
+silnik ze środowiska i konfiguracji wywołującego, tak aby używało tego samego
+katalogu stanu, i działa przez `run_supervisor`. Proces startuje we własnej
+sesji (`setsid` w systemach Unix; `DETACHED_PROCESS`,
+`CREATE_NEW_PROCESS_GROUP` i `CREATE_NO_WINDOW` w systemie Windows) z zamkniętym
+standardowym wejściem, wyjściem i wyjściem błędów. `nurt serve` i `nurt mcp`
+trwają dłużej niż ich polecenia i nie rejestrują nadzorcy: uruchomienia nadzorują
+wątki procesu. Przy `run.supervisor = none` wiersz poleceń czeka na zakończenie
+każdego uruchomienia.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

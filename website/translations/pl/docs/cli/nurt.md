@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt {#nurt}
@@ -359,7 +359,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parametr | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
 | `--stdio` | flaga | brak | Obsługuje jednego klienta na standardowym wejściu i wyjściu. |
-| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.2 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
+| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.5 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
 | `--framing` | `ndjson` lub `content-length` | `ndjson` | Ramkowanie komunikatów. |
 | `--stub <directory>` | ścieżka | brak | Odpowiada na żądania z zarejestrowanych przypadków zamiast z silnika. Wymaga funkcji `stub`; bez niej polecenie kończy działanie z kodem wyjścia 3. |
 
@@ -512,6 +512,10 @@ Przykład:
 ```
 nurt version
 ```
+
+## Ukryte podpolecenie `job-host` {#hidden-subcommand-job-host}
+
+`nurt job-host` nie jest wymienione w `--help` i nie jest przeznaczone do wpisywania. Wiersz poleceń uruchamia je sam, z własnego pliku wykonywalnego, gdy uruchomienie trwa dłużej niż jego `wait` (`run.supervisor: auto`): proces działa jako odłączony nadzorca zadań w katalogu stanu wywołującego, który odczytuje z tego samego środowiska i tej samej konfiguracji co wywołujący. Startuje we własnej sesji (`setsid` w systemach Unix, odłączona grupa procesów bez okna w systemie Windows) z zamkniętymi standardowymi strumieniami, dzięki czemu powłoka wywołującego na niego nie czeka. Kończy działanie samodzielnie po minucie bez zadania i bez żądania oraz wraca natychmiast, gdy katalog obsługuje już inny nadzorca. Przy `run.supervisor: none` wiersz poleceń nie uruchamia żadnego nadzorcy i czeka na zakończenie każdego uruchomienia. `nurt serve` i `nurt mcp` nadzorują uruchomienia wątkami własnego procesu.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
