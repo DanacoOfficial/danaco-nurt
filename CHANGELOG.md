@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- A number written without a unit where a `size` or a `duration` belongs is
+  `E_TYPE` with the program in `fix`: `sleep 5` gives `sleep 5s` and
+  `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
+  `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
+
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of

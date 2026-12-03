@@ -155,6 +155,8 @@ Nurt akceptuje nawyki z innych powłok i formy z drobnymi błędami. Korekta zmi
 
 Słowo bez cudzysłowu w miejscu, gdzie powinien stać tekst, jest odczytywane jako ten tekst w programie, który tylko czyta: `help run` jest wykonywane jako `help "run"`, a raport nazywa korektę. Program, który coś zmienia, nie jest wykonywany; odpowiedzią jest `E_AMBIGUOUS` ze skorygowanym programem. Klucz `correction.auto_accept` ustawiony na `case_only` wykonuje bez `accept` program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń; wartością domyślną jest `none`.
 
+Liczba zapisana bez jednostki tam, gdzie powinien stać `size` lub `duration`, jest błędem `E_TYPE` z programem zastępczym w `fix`: `sleep 5` daje `sleep 5s` (sekundy), a `size: 3000` daje `size: 3kb` (bajty). Wartość będąca całym wierszem (`5`, `"text"`, `10mb`, `true`) nie jest poleceniem; `fix` dopisuje przed nią `evaluate`.
+
 ## Błędy {#errors}
 
 Błąd ma stały kod, taki jak `E_UNKNOWN_PARAM`, komunikat oraz, gdy są znane, etap, pozycję i program zastępczy. [Kody błędów](../../spec/errors.md) wymieniają kody.
