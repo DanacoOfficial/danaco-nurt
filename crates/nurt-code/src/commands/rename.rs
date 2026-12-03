@@ -500,6 +500,9 @@ impl Planner<'_> {
         let mut pending = BTreeMap::new();
         let mut resources = Vec::new();
         for target in &located {
+            if covered_by_pending(target, &pending) {
+                continue;
+            }
             match self.semantic_rename(target, &root)? {
                 Some((name, changes)) => {
                     source = SymbolSource::Lsp;
@@ -1087,6 +1090,18 @@ fn sample_paths(paths: &[PathBuf]) -> String {
 /// Splits the changes of a server into text changes by path, in order, and
 /// resource operations, recording where the content of each path comes
 /// from.
+/// Whether the name at `target` already lies in an edit planned for an
+/// earlier record, so that the record names the same symbol again (its
+/// declaration and each use are separate records) and renaming it a second
+/// time would repeat the edits.
+fn covered_by_pending(target: &Located, pending: &BTreeMap<PathBuf, Pending>) -> bool {
+    pending.get(&target.path).is_some_and(|file| {
+        file.changes.iter().any(|change| {
+            change.range.start <= target.position && target.position < change.range.end
+        })
+    })
+}
+
 fn split_changes(
     changes: Vec<DocumentChange>,
     pending: &mut BTreeMap<PathBuf, Pending>,

@@ -1197,6 +1197,50 @@ fn idle_server_stops_and_its_temporary_directory_is_removed() {
 }
 
 #[test]
+fn language_of_a_project_directory_comes_from_its_project_file_or_sources() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(nurt_lspclient::config::language_for_root(dir.path()), None);
+    std::fs::write(dir.path().join("a.py"), "x = 1\n").unwrap();
+    assert_eq!(
+        nurt_lspclient::config::language_for_root(dir.path()),
+        Some("python")
+    );
+    std::fs::write(dir.path().join("go.mod"), "module m\n").unwrap();
+    assert_eq!(
+        nurt_lspclient::config::language_for_root(dir.path()),
+        Some("go")
+    );
+}
+
+#[test]
+fn server_stops_when_its_project_root_no_longer_exists() {
+    let s = setup();
+    let pool = s.provider.pool();
+    acquire(pool, "python", &s.project.root).unwrap();
+    assert_eq!(pool.reap_idle(), 0);
+    std::fs::remove_dir_all(&s.project.root).unwrap();
+    assert_eq!(pool.reap_idle(), 1);
+    assert!(pool.status().is_empty());
+    assert!(s.mock.wait_for("exit"));
+    assert!(s.host.kills.load(Ordering::SeqCst) >= 1);
+}
+
+#[test]
+fn dropping_the_provider_stops_its_servers() {
+    let s = setup();
+    acquire(s.provider.pool(), "python", &s.project.root).unwrap();
+    let Setup {
+        provider,
+        mock,
+        host,
+        ..
+    } = s;
+    drop(provider);
+    assert!(mock.wait_for("exit"));
+    assert!(host.kills.load(Ordering::SeqCst) >= 1);
+}
+
+#[test]
 fn pool_limit_stops_the_least_recently_used_server() {
     let mut code = code_config();
     code.max_servers = 1;
@@ -1803,11 +1847,11 @@ fn document_and_workspace_symbols_are_flattened() {
     let found = s.provider.workspace_symbols(&ctx, &scope, "are").unwrap();
     assert_eq!(found[0].container.as_deref(), Some("shapes"));
     assert_eq!(found[1].location.start, TextPosition { line: 1, column: 1 });
-    assert!(
-        s.provider
-            .workspace_symbols(&ctx, &s.project.scope(), "are")
-            .is_err()
-    );
+    let by_root = s
+        .provider
+        .workspace_symbols(&ctx, &s.project.scope(), "are")
+        .unwrap();
+    assert_eq!(by_root.len(), found.len());
 }
 
 #[test]
