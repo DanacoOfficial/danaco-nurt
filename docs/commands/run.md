@@ -289,6 +289,14 @@ program, for example `watch: ["/home/user/project"]`. Changes of other
 processes that the journal does not record, such as those of a program run
 outside Nurt, cannot be told apart and stay in the list.
 
+Names of the configuration key `run.track_ignore` (default `.git`) are not
+scanned. An entry with such a name that the program creates, for example by
+`git init`, is recorded in the journal as created together with everything
+below it, so `undo` removes it. Changes below an entry with such a name that
+existed before the program ran are not recorded and `undo` does not revert
+them; when the change tracker saw such changes, the report carries the note
+`ignored` that says so.
+
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
 `|> assert exit_code: 0` to fail on it. A program that the console ends

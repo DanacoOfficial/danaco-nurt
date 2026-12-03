@@ -902,8 +902,13 @@ mod tests {
         module.tick();
         module.stop();
         let calibrate = format!(
-            "calibrate {home} {home}/.nurt-journal/calibration.tmp",
-            home = nurt_testkit::paths::abs("/home")
+            "calibrate {home} {home}/{name}/calibration.tmp",
+            home = nurt_testkit::paths::abs("/home"),
+            name = if cfg!(target_os = "macos") {
+                nurt_journal::layout::DIR_NAME_MACOS
+            } else {
+                nurt_journal::layout::DIR_NAME
+            }
         );
         assert_eq!(
             events_of(&events),
