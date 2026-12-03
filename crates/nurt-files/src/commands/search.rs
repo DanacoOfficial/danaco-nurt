@@ -331,16 +331,14 @@ impl Params {
         let whitespace = choice(args, WHITESPACE, &WHITESPACES)?;
         let (patterns, listed) = read_patterns(args, mode, whitespace)?;
         let multiline = flag(args, MULTILINE, false)?
-            || patterns
-                .iter()
-                .any(|spec| {
-                    mode != Mode::Syntax
-                        && if spec.regex {
-                            regex_crosses_lines(&spec.source)
-                        } else {
-                            spec.source.contains('\n')
-                        }
-                });
+            || patterns.iter().any(|spec| {
+                mode != Mode::Syntax
+                    && if spec.regex {
+                        regex_crosses_lines(&spec.source)
+                    } else {
+                        spec.source.contains('\n')
+                    }
+            });
         let context = amount(args, CONTEXT)?.unwrap_or(0);
         let mut params = Self {
             listed,

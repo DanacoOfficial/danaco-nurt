@@ -435,7 +435,10 @@ fn counting_the_matches_of_grep_o_with_sort_and_uniq_translates() {
 fn a_command_condition_binds_its_exit_code_inside_steps() {
     let context = SCRIPT;
     assert_eq!(
-        translated("if sudo nft add table inet filter; then rm /srv/a; fi", &context),
+        translated(
+            "if sudo nft add table inet filter; then rm /srv/a; fi",
+            &context
+        ),
         "steps {\n    let r1 = run [\"nft\", \"add\", \"table\", \"inet\", \"filter\"] cwd: \"/\" privilege: elevated\n    when @r1.exit_code == 0 {\n        remove \"/srv/a\" on_missing: error\n    }\n}"
     );
     assert_eq!(
