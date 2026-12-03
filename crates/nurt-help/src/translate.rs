@@ -84,7 +84,7 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         }
         ErrorCode::Query => "zapytanie do dokumentu nie kompiluje się albo kończy się błędem",
         ErrorCode::Sql => {
-            "instrukcji SQL nie można przygotować lub wykonać albo zmienia dane bez write: true"
+            "instrukcji SQL nie można przygotować lub wykonać albo zmienia dane przy write: false"
         }
         ErrorCode::Arg => "argumentu nie można przekazać bez zmiany jego znaczenia",
         ErrorCode::ContinuationExpired => {
@@ -151,6 +151,9 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         ErrorCode::JournalCorrupt => "wpis dziennika nie przeszedł kontroli integralności",
         ErrorCode::UnknownJob => "zadanie w tle jest nieznane",
         ErrorCode::JobState => "czynność nie jest dozwolona w bieżącym stanie zadania",
+        ErrorCode::Interactive => {
+            "program wymaga terminala albo odpowiedzi, której wywołanie nie podało"
+        }
         ErrorCode::TestNoFramework => "nie rozpoznano środowiska testowego projektu",
         ErrorCode::UnknownRun => "przebieg testów jest nieznany",
         ErrorCode::UnknownAnalysis => "analiza jest nieznana",
@@ -374,6 +377,12 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::LowSpace => {
             "po zapisie na woluminie zostaje mniej wolnego miejsca niż wartość space.warn_below; zapis wykonano"
         }
+        Notable::NativeFallback => {
+            "polecenie administracyjne uruchomiło program systemu, bo interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny"
+        }
+        Notable::DeprecatedShell => {
+            "uruchomiono powłokę (parametr shell albo bash -c, sh -c, pwsh -Command, cmd /C); ta postać pozostaje tylko dla zgodności, a szczegół podaje program Nurt, który ją zastępuje"
+        }
         _ => return None,
     })
 }
@@ -578,6 +587,15 @@ mod tests {
         for reason in Irreversible::ALL {
             assert!(irreversible_text(*reason).is_some(), "{reason:?}");
         }
+    }
+
+    #[test]
+    fn the_polish_meaning_of_an_sql_error_names_write_false_as_the_english_one_does() {
+        let english = crate::errors::error_note(ErrorCode::Sql).unwrap().meaning;
+        assert!(english.contains("write: false"), "{english}");
+        let polish = error_text(ErrorCode::Sql).unwrap();
+        assert!(polish.contains("write: false"), "{polish}");
+        assert!(!polish.contains("write: true"), "{polish}");
     }
 
     #[test]

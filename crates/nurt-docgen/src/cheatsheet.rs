@@ -103,7 +103,7 @@ pub struct Table {
 /// # Errors
 ///
 /// Returns an error when the file cannot be read, is not a table of the
-/// supported format, or has duplicate entry identifiers.
+/// supported format.
 pub fn load_table(path: &Path) -> Result<Table> {
     let table: Table = toml::from_str(&read_text(path)?)
         .map_err(|e| DocgenError::invalid(path.display().to_string(), e.to_string()))?;

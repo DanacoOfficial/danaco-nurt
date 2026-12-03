@@ -624,6 +624,8 @@ pub(crate) enum Handler {
     Attrib,
     /// `icacls P`.
     Icacls,
+    /// `schtasks /create`, `/delete`, `/run`, `/change`, `/query`.
+    Schtasks,
 }
 
 /// A cmdlet or Windows program.
@@ -655,6 +657,7 @@ impl Cmdlet {
             Some("foreach") => Some(Handler::ForEach),
             Some("attrib") => Some(Handler::Attrib),
             Some("icacls") => Some(Handler::Icacls),
+            Some("schtasks") => Some(Handler::Schtasks),
             Some(other) => return Err(node.error(format!("unknown handler `{other}`"))),
         };
         let presets = match node.get("presets") {
@@ -752,10 +755,13 @@ pub(crate) enum ValueType {
     CimEquals,
     /// A condition that compares the Nurt field named by `arg` with a whole number.
     IntEquals,
+    /// The number of a job of the shell, written as the identifier `jN` of a
+    /// job of Nurt.
+    Job,
 }
 
 impl ValueType {
-    const NAMES: [(&'static str, Self); 27] = [
+    const NAMES: [(&'static str, Self); 28] = [
         ("path", Self::Path),
         ("text", Self::Text),
         ("texts", Self::Texts),
@@ -783,6 +789,7 @@ impl ValueType {
         ("output", Self::Output),
         ("cim_equals", Self::CimEquals),
         ("int_equals", Self::IntEquals),
+        ("job", Self::Job),
     ];
 }
 
@@ -825,6 +832,8 @@ impl Role {
 pub(crate) enum SetValue {
     Bool(bool),
     Int(i64),
+    /// A duration in milliseconds.
+    Duration(u64),
     Ident(String),
     Text(String),
     Call(String),
@@ -979,7 +988,16 @@ pub(crate) struct SetArg {
 
 impl SetArg {
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
-        node.allow(&["stage", "arg", "ident", "text", "bool", "int", "call"])?;
+        node.allow(&[
+            "stage",
+            "arg",
+            "ident",
+            "text",
+            "bool",
+            "int",
+            "duration_ms",
+            "call",
+        ])?;
         Ok(Self {
             stage: node.opt_string("stage")?,
             arg: node.opt_string("arg")?,
@@ -1393,6 +1411,11 @@ impl<'a> Node<'a> {
         if let Some(int) = self.opt_int("int")? {
             found.push(SetValue::Int(int));
         }
+        if let Some(millis) = self.opt_int("duration_ms")? {
+            let millis = u64::try_from(millis)
+                .map_err(|_| self.error("`duration_ms` must not be negative".to_owned()))?;
+            found.push(SetValue::Duration(millis));
+        }
         if let Some(name) = self.opt_string("call")? {
             found.push(SetValue::Call(name));
         }
@@ -1401,7 +1424,8 @@ impl<'a> Node<'a> {
                 .pop()
                 .ok_or_else(|| self.error("a value is missing".to_owned())),
             _ => Err(self.error(
-                "exactly one of `ident`, `text`, `bool`, `int` and `call` is required".to_owned(),
+                "exactly one of `ident`, `text`, `bool`, `int`, `duration_ms` and `call` is required"
+                    .to_owned(),
             )),
         }
     }
