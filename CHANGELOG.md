@@ -254,6 +254,11 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
+  the interpreter of the POSIX sh and bash languages, with which Nurt runs as
+  `/bin/sh` and `/bin/bash`. This change holds the types of the interface
+  (`Dialect`, `Request`, `Outcome`, `ShellOptions`, `ParseError`); the parser,
+  the expansions, the execution and the commands follow in separate changes.
 - Specification of the control flow and error handling of release 0.1.6
   (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
   `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
