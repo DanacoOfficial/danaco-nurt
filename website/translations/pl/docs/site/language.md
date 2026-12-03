@@ -112,6 +112,37 @@ let kind = evaluate choose(@n % 2 == 0, "even", "odd")
 let flags = evaluate bit_and(255, 6)
 ```
 
+### Funkcje tekstowe {#text-functions}
+
+Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, zachowuje typ swojego argumentu, więc `path` pozostaje `path`. Argument `null` daje `null`, z wyjątkiem `default` i `require`. Powiązanie `let`, które przechowuje jeden rekord z jedną wartością, jest w argumencie tą wartością.
+
+| Funkcja | Wynik |
+|---|---|
+| `substring(text, start)`, `substring(text, start, length)` | wycinek; ujemne `start` liczy od końca, ujemne `length` kończy wycinek tyle znaków przed końcem (`${v:0:5}` oznacza `substring(@v, 0, 5)`) |
+| `strip_prefix(text, pattern)`, `strip_suffix(text, pattern)` | tekst bez najkrótszego przedrostka lub przyrostka, który pasuje do wzorca; trzeci argument `true` usuwa najdłuższy. Wzorcem jest tekst, `glob("*/")` albo wyrażenie regularne, które musi pasować do całej usuwanej części (`${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`) |
+| `glob(text)` | wzorzec glob dla `strip_prefix` i `strip_suffix` |
+| `replace_text(text, from, to)`, `replace_first(text, from, to)` | zamiana wszystkich wystąpień albo pierwszego (`${v//a/b}`, `${v/a/b}`) |
+| `split(text)`, `split(text, separator)`, `split(text, separator, limit)` | lista tekstów; bez separatora tekst jest dzielony na białych znakach, pusty separator daje znaki, separatorem może być także wyrażenie regularne |
+| `join(list)`, `join(list, separator)` | elementy zapisane jako tekst i połączone |
+| `pad_left(text, width)`, `pad_left(text, width, fill)`, `pad_right(…)` | tekst dopełniony do `width` znaków wypełnieniem z jednego znaku; liczba jest wcześniej zapisywana jako tekst |
+| `repeat_text(text, count)` | powtórzony tekst, do 1 MiB |
+| `index_of(text, needle)`, `index_of(list, item)` | pozycja pierwszego wystąpienia albo `-1` |
+| `len(text)` | liczba znaków (`${#v}`) |
+| `upper(text)`, `lower(text)`, `upper_first(text)`, `lower_first(text)` | wielkość liter całego tekstu albo pierwszej litery (`${v^^}`, `${v,,}`, `${v^}`, `${v,}`) |
+| `default(value, fallback)` | wartość zastępcza dla `null`, pustego tekstu i pustej listy (`${v:-x}`) |
+| `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
+| `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `format(template, argument…)` | szablon z wypełnionymi miejscami |
+
+Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
+
+```nurt example
+let name = "report.final.txt"
+let stem = evaluate strip_suffix(@name, glob(".*"), true)
+let parts = evaluate split("a,b,c", ",")
+let row = evaluate format("{:>8} | {:05} | {:.2}", "total", 42, 3.14159)
+```
+
 ## Warunki {#conditions}
 
 `when` uruchamia jedną gałąź. Warunek jest wyrażeniem `bool`: porównania, `and`, `or`, `not`, `exists <path>`, potok odczytujący w nawiasach (`(processes name: "nginx" |> count) > 0`), `exit_code` oraz pola rekordu przechowywanego przez `let`. `otherwise when` się powtarza, a `otherwise` jest opcjonalne. Warunek jest obliczany raz, przed swoją gałęzią; raport podaje jego wartość i numer gałęzi. Warunek, który nie jest `bool`, daje `E_TYPE` przed jakimkolwiek skutkiem, gdy jego typ jest znany przy wiązaniu: porównanie, goły potok, `exit_code` oraz pole rekordu pętli, którego typ deklaruje rekord wyjściowy polecenia źródłowego. To samo dotyczy każdego użycia takiego pola, którego nie może spełnić żadna wartość jego typu: `f.size ~ "x"`, `f.name < 3`, `f.name == 3`, `not f.name`, `f.path - 1`, `1 in f.size`. Jedynym wyjątkiem jest pole typu `any` lub `json`, którego typ zależy od danych: jest ono sprawdzane przy obliczaniu warunku, a niepowodzenie przywraca wtedy konstrukcję. Potok w warunku tylko odczytuje: etap, który może zmienić świat i bierze swoją akcję z wartości niebędącej literałem (`http.request … method: @m`, `git.branch delete: @a`), daje `E_TYPE` przy wiązaniu.
