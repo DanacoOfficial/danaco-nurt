@@ -198,6 +198,16 @@ their own version numbers, described in the specification.
 - `disks` takes an optional path (`disks "/home/user"`) and lists only the
   volume that contains it, the one with the longest mount point; the path must
   be absolute and must exist. `df -h PATH` is translated to it (`B35`).
+- Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
+  QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
+  thread pool, `process.nextTick`, the bindings `timers`, `process_methods` and
+  `uv`, the errors of libuv and the `ERR_*` errors of Node) and the crate
+  `nurt-nodehost` (the entry point of the `node` personality with the options
+  of the command line, `process`, `console`, timers, the exit codes of Node and
+  the events `beforeExit` and `exit`). The page `docs/site/node.md` documents
+  the execution, the version, the exit codes and the loop.
+
+- The crate `nurt-node-resolve`: `package.json` reading with a cache, the CommonJS `require.resolve` and the ES module `ESM_RESOLVE` algorithms of Node.js (`exports`, `imports`, conditions, self-reference, built-in modules, `file:` URLs on POSIX and Windows paths) with the error codes and messages of Node.js.
 - `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
   `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
   was written into a file. `Wait-Process -Name N` ends with the fix `while
