@@ -1,7 +1,7 @@
 ---
 command: lines
 group: core
-summary: Produkuje wiersze pliku lub zawartości wejścia.
+summary: Produkuje wiersze pliku, zawartości wejścia lub wyjścia zakończonego uruchomienia.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -14,7 +14,7 @@ since: 0.1.0
 
 ```text
 lines <path> [<range>]
-entry|content |> lines [<range>]
+entry|content|exec |> lines [<range>]
 ```
 
 ## Opis {#description}
@@ -24,7 +24,12 @@ entry|content |> lines [<range>]
 starsze kodowania, takie jak Windows-1250, są dekodowane. Postać etapu
 odczytuje pliki z rekordów wejściowych `entry` oraz tekst z rekordów
 wejściowych `content`; wpisy katalogów są pomijane, a pliki binarne są
-pomijane i zliczane (uwaga `binary_skipped`).
+pomijane i zliczane (uwaga `binary_skipped`). Rekord `exec`, wynik `run`, daje
+wiersze pliku swojego standardowego wyjścia (`stdout_file`) albo wyjścia
+połączonego (`output_file`), więc `run ["git", "log", "--oneline"] cwd:
+"/srv/app" |> lines |> first 5` odczytuje wyjście programu jako rekordy. Po
+`run` dozwolone są etapy `lines`, `parse` i `split` obok `assert`, `filter`,
+`select`, `first`, `last`, `skip`, `count`, `sort` i `group`.
 
 Tekst odpowiedzi ma kolumny `no` i `text`, a ścieżka pliku jest podana raz nad
 tabelą (`path  /srv/app/notes.txt`); wiersze kilku plików zachowują kolumnę
@@ -58,7 +63,7 @@ Są pomijane w rekordach `content` zawierających zakres wierszy.
 | Postać | Wejście | Wyjście |
 |---|---|---|
 | `source` | `none` | `line` |
-| `stage` | `entry`, `content` | `line` |
+| `stage` | `entry`, `content`, `exec` | `line` |
 
 Pola `line`: `path`, `no`, `text` (bez zakończenia wiersza),
 `line_ending` (`lf`, `crlf`, `cr` lub `none`), `etag`, `start`, `end`,
