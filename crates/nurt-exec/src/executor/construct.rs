@@ -501,7 +501,13 @@ impl<'e> Execution<'e> {
                 atomic,
                 step,
                 body,
-            } => self.run_each(source, name, *parallel, *atomic, *step, body),
+            } => self.run_each(
+                source,
+                name,
+                (*parallel, *atomic, *step),
+                body,
+                plan.effect == EffectKind::Read,
+            ),
             ConstructShape::Repeat {
                 until,
                 every_ms,
@@ -626,14 +632,16 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Runs the iterations of an `each`. A loop that only reads gathers the
+    /// records that every iteration produced, in order, as its result; a loop
+    /// that changes the world reports the effects of its iterations.
     fn run_each(
         &self,
         source: &BoundExpr,
         name: &str,
-        parallel: Option<u32>,
-        atomic: bool,
-        step: Option<u64>,
+        (parallel, atomic, step): (Option<u32>, bool, Option<u64>),
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<Control> {
         let items = match source {
             BoundExpr::Range {
@@ -664,6 +672,7 @@ impl<'e> Execution<'e> {
         }
         let mut count: u64 = 0;
         let mut ended = Control::Next;
+        let mut gathered: Vec<Record> = Vec::new();
         for item in items {
             self.checkpoint()?;
             count += 1;
@@ -674,6 +683,9 @@ impl<'e> Execution<'e> {
             self.leave_path();
             self.binding.restore_names(outer);
             let control = control?;
+            if gather {
+                self.gather_records(&mut gathered);
+            }
             match control {
                 Control::Break => break,
                 Control::Return | Control::Exit => {
@@ -683,11 +695,23 @@ impl<'e> Execution<'e> {
                 Control::Next | Control::Continue => {}
             }
         }
+        if !gathered.is_empty() {
+            self.with_state(|state| state.last.records = gathered);
+        }
         let mut part = ReportPart::done(self.at("each"), "loop");
         part.iterations = Some(count);
         part.note = note;
         self.push_part(part);
         Ok(ended)
+    }
+
+    /// Moves the records of the last pipeline into `into`, up to the limit of
+    /// records of a result.
+    fn gather_records(&self, into: &mut Vec<Record>) {
+        let limit = usize::try_from(self.max_records()).unwrap_or(usize::MAX);
+        let produced = self.with_state(|state| std::mem::take(&mut state.last.records));
+        let room = limit.saturating_sub(into.len());
+        into.extend(produced.into_iter().take(room));
     }
 
     /// The integers of a range source of `each`, from `first` to `last`
@@ -1872,7 +1896,9 @@ fn single_field(record: &Record) -> Value {
     }
 }
 
-fn exit_code(result: &ResultData) -> Option<i64> {
+/// The exit code of the program that a result describes, when it describes
+/// one.
+pub(super) fn exit_code(result: &ResultData) -> Option<i64> {
     result
         .records
         .iter()
