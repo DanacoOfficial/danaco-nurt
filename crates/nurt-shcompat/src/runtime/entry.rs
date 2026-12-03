@@ -13,12 +13,15 @@
 //! and the exit.
 
 use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use super::exec::os_message;
+use super::interactive;
 use super::shell::Shell;
 use super::sys::{self, Disposition};
 use crate::ast::Command;
 use crate::dialect::Dialect;
+use crate::expand::expand_word;
 use crate::flow::Interrupt;
 use crate::request::{Request, ShellOptions, Source};
 
@@ -89,6 +92,88 @@ fn import_functions(shell: &mut Shell) {
     }
 }
 
+/// Reads the file and runs it in the current shell; returns the status when the
+/// file ends the shell with `exit`.
+fn source_startup_file(shell: &mut Shell, path: &Path) -> Option<i32> {
+    let bytes = std::fs::read(path).ok()?;
+    match shell.run_script_text(&String::from_utf8_lossy(&bytes), false) {
+        Err(Interrupt::Exit(code)) => Some(code),
+        _ => None,
+    }
+}
+
+/// Returns the file named by the variable after the expansions of its value.
+fn expanded_path(shell: &mut Shell, variable: &str) -> Option<PathBuf> {
+    let value = shell.state.vars.get_scalar(variable)?;
+    if value.is_empty() {
+        return None;
+    }
+    let word = crate::parser::parse_quoted_text(&value, shell.state.dialect).ok()?;
+    let path = expand_word(shell, &word).ok()?;
+    (!path.is_empty()).then(|| PathBuf::from(path))
+}
+
+/// Reads the startup files of the shell in the order that bash and dash use;
+/// returns the status when one of them ends the shell with `exit`.
+fn run_startup_files(shell: &mut Shell, options: &ShellOptions, interactive: bool) -> Option<i32> {
+    let bash = shell.state.dialect == Dialect::Bash;
+    let home = shell.state.vars.get_scalar("HOME").map(PathBuf::from);
+    let mut files: Vec<PathBuf> = Vec::new();
+    if options.login {
+        if !options.no_profile {
+            files.push(PathBuf::from("/etc/profile"));
+            let names: &[&str] = if bash {
+                &[".bash_profile", ".bash_login", ".profile"]
+            } else {
+                &[".profile"]
+            };
+            if let Some(found) = home.as_ref().and_then(|home| {
+                names
+                    .iter()
+                    .map(|name| home.join(name))
+                    .find(|path| path.is_file())
+            }) {
+                files.push(found);
+            }
+        }
+    } else if interactive && bash && !options.no_rc {
+        match &options.rcfile {
+            Some(file) => files.push(file.clone()),
+            None => {
+                files.push(PathBuf::from("/etc/bash.bashrc"));
+                if let Some(home) = &home {
+                    files.push(home.join(".bashrc"));
+                }
+            }
+        }
+    }
+    for file in files {
+        if let Some(code) = source_startup_file(shell, &file) {
+            return Some(code);
+        }
+    }
+    let variable = if !bash && interactive {
+        "ENV"
+    } else if bash && !interactive {
+        "BASH_ENV"
+    } else {
+        return None;
+    };
+    let path = expanded_path(shell, variable)?;
+    source_startup_file(shell, &path)
+}
+
+/// Returns whether the shell reads its commands interactively.
+fn is_interactive(request: &Request) -> bool {
+    if request.options.interactive {
+        return true;
+    }
+    matches!(request.source, Source::Stdin)
+        && request.args.is_empty()
+        && sys::isatty(0)
+        && sys::isatty(2)
+}
+
 /// Runs the text as the top level of a shell and returns the exit status.
 fn run_top(shell: &mut Shell, text: &str) -> i32 {
     let result = shell.run_script_text(text, true);
@@ -157,8 +242,16 @@ pub(crate) fn run_request(request: &Request) -> i32 {
     let mut shell = Shell::new(request.dialect, &arg0, request.env.clone());
     shell.state.options.command_string = matches!(request.source, Source::Command(_));
     apply_options(&mut shell, &request.options);
+    let interactive = is_interactive(request);
+    shell.state.options.interactive = interactive;
+    if interactive && request.dialect == Dialect::Bash {
+        shell.state.options.set_shopt("expand_aliases", true);
+    }
     shell.state.positional = request.args.clone();
     import_functions(&mut shell);
+    if let Some(code) = run_startup_files(&mut shell, &request.options, interactive) {
+        return code & 0xff;
+    }
     match &request.source {
         Source::Command(text) => run_top(&mut shell, text),
         Source::Script(path) => {
@@ -183,6 +276,7 @@ pub(crate) fn run_request(request: &Request) -> i32 {
             shell.source_names = vec![arg0];
             run_top(&mut shell, &String::from_utf8_lossy(&bytes))
         }
+        Source::Stdin if interactive => interactive::run(&mut shell) & 0xff,
         Source::Stdin => match sys::read_all(0) {
             Ok(bytes) => run_top(&mut shell, &String::from_utf8_lossy(&bytes)),
             Err(error) => {

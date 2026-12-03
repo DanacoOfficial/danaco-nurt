@@ -61,6 +61,12 @@ pub struct ShellOptions {
     /// `shopt` options set from the command line with `-O`, in order; the flag
     /// is `false` for `+O`.
     pub shopt: Vec<(String, bool)>,
+    /// `--noprofile`: a login shell does not read the profile files.
+    pub no_profile: bool,
+    /// `--norc`: an interactive shell does not read the startup file.
+    pub no_rc: bool,
+    /// `--rcfile FILE`: the startup file of an interactive shell.
+    pub rcfile: Option<PathBuf>,
 }
 
 /// A request to run shell text.
