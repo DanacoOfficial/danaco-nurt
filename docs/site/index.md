@@ -35,6 +35,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 | [Commands](../commands/README.md) | One page for each of the 224 commands |
 | [Cookbook](../cookbook/README.md) | Programs for common tasks |
 | [Cheat sheets](../cheatsheets/nurt-for-bash-users.md) | Habits of bash and PowerShell and their forms in Nurt |
+| [Node.js to Nurt](../guides/nodejs-to-nurt.md) | What a Node.js script does and the form of Nurt that does the same |
 | [Specification](../../spec/catalog.md) | Language, catalog, report, journal and configuration |
 | [Compatibility](compatibility.md) | Names and the Danaco Nurt Compatible program |
 | [Versioning and support](versioning.md) | Versions, deprecation and supported systems |
