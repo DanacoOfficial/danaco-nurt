@@ -69,6 +69,7 @@ pub use nurt_proc::interrupts::{Listener as SignalListener, listen as listen_for
 pub use nurt_proc::{
     Replacement, Supervision, SupervisorCommand, allow_replacement, take_replacement, terminal,
 };
+pub use nurt_sys::stdin::reserve_for_protocol as reserve_standard_input;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

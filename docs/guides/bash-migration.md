@@ -272,6 +272,38 @@ params {
 remove @dir
 ```
 
+## HTTP server and WebSocket
+
+| Bash | Nurt |
+|---|---|
+| `python3 -m http.server 8080` | `http.serve 8080 root: "/home/user/www"` |
+| `python3 -m http.server 8080 --bind 0.0.0.0` | `http.serve 8080 host: "0.0.0.0" root: "/home/user/www"` |
+| a server that answers `/health` with `ok` | `http.serve 8080 handler: (filter path == "/health" \|> select status: 200 body: "ok")` |
+| `websocat ws://localhost:8080/ws` with one message | `ws.connect "ws://localhost:8080/ws" send: "hello"` |
+| `websocat -n1 wss://host/ws` | `ws.connect "wss://host/ws" receive: 1` |
+
+The server stops on cancellation, after `duration` or after `max_requests`
+responses, and returns a record with its counters.
+
+## File events
+
+| Bash | Nurt |
+|---|---|
+| `inotifywait -m -e modify,create /home/user/incoming` | `watch "/home/user/incoming" events: [modify, create]` |
+| `inotifywait -e create -t 600 /home/user/incoming` | `watch "/home/user/incoming" events: [create] count: 1 duration: 10m` |
+| `fswatch -r /home/user/app/src` | `watch "/home/user/app/src"` |
+
+The command only reads and ends after `count` records or `duration`.
+
+## Standard input
+
+| Bash | Nurt |
+|---|---|
+| `cat` or `while read line` over a pipe | `stdin \|> filter text ~ /error/i` |
+| `jq '.[] \| select(.status != "ok")'` on a pipe | `stdin as: json \|> filter status != "ok"` |
+
+The command refuses a terminal unless `terminal: true` and reads at most `max_bytes`.
+
 ## Administration of accounts, mounts and the kernel
 
 | Bash | Nurt |
@@ -310,6 +342,20 @@ remove @dir
 | `sqlite3 DB "SQL"` | `sql "DB" "SQL"` |
 
 A rule beyond a port rule (`iptables -t nat …`, a rule with a match module) is run with `run ["iptables", …] cwd: "/"`, and with `privilege: elevated` when written with `sudo`. A form with an option that has no counterpart is an error that names the option. `sudo` before any of these commands adds `privilege: elevated`, as for every command.
+
+## Background jobs and waiting
+
+| Bash | Nurt |
+|---|---|
+| `CMD &` | `run ["CMD"] background: true`, which returns a job with an identifier |
+| `wait` | `jobs until: all_finished wait: 10m` |
+| `wait PID1 PID2` | `jobs ["j1", "j2"] until: all_finished wait: 10m` |
+| `wait -n` | `jobs ["j1", "j2"] until: any_finished wait: 10m` |
+| `wait` that stops at the first failure | `jobs ["j1", "j2"] until: any_failed wait: 10m` |
+| `kill %1 %2` | `jobs ["j1", "j2"] state: running \|> stop` |
+| `xargs -P4 -n8 CMD` | `find … \|> run ["CMD"] batch: 8 parallel: 4` |
+
+See [parallel-tasks](parallel-tasks.md).
 
 ## Exit, return, source and trap
 

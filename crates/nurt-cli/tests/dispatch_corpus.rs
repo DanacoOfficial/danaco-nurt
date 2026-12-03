@@ -39,6 +39,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     // Every subcommand by its exact name.
     (&["exec"], Sub("exec")),
     (&["script"], Sub("script")),
+    (&["test"], Sub("test")),
     (&["repl"], Sub("repl")),
     (&["check"], Sub("check")),
     (&["fmt"], Sub("fmt")),
@@ -84,6 +85,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     (&["exec", "check"], Sub("exec")),
     (&["script", "build.nurt"], Sub("script")),
     (&["script", "build.nurt", "--preview"], Sub("script")),
+    (&["test", "tests", "--filter", "copy"], Sub("test")),
     (&["check", "-e", "find \"/srv\""], Sub("check")),
     (&["check", "build.nurt"], Sub("check")),
     (&["fmt", "build.nurt", "--variant", "b"], Sub("fmt")),

@@ -50,7 +50,7 @@ The previous value is read before the change and recorded as the target `clock:t
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` sets the previous time zone. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; On Linux the time zone and network time go through systemd-timedated on the system bus and the clock through clock_settime(2), with timedatectl and date as the fallback; elsewhere the clock is read and set through systemsetup, tzutil and, on Windows, PowerShell for the time service. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `reg`, `sc`, `cmd`; On Linux the time zone and network time go through systemd-timedated on the system bus and the clock through clock_settime(2), with timedatectl and date as the fallback; elsewhere the clock is read and set through systemsetup and tzutil; on Windows the clock is set through SetSystemTime, with cmd (date and time) as the fallback, and the time service is read from the registry (reg) and switched with sc and net start or net stop run by cmd. |
 
 ## Examples
 

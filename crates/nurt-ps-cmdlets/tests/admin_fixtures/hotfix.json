@@ -1,0 +1,12 @@
+[
+  {
+    "class": "Win32_QuickFixEngineering",
+    "properties": {
+      "CSName": "WS01",
+      "Description": "Security Update",
+      "HotFixID": "KB5034123",
+      "InstalledBy": "NT AUTHORITY\\SYSTEM",
+      "InstalledOn": "2026-11-12T00:00:00Z"
+    }
+  }
+]

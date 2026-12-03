@@ -1,0 +1,7 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 1
+stdout = "1\r\n"
+stderr = "Environment variable zzznone not defined\r\n"
+cwd = "{CASE_DIR}"
