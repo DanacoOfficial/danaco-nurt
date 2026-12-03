@@ -43,6 +43,9 @@ pub(crate) struct CimQuery {
     pub(crate) namespace: String,
     /// Properties to read in order; empty for all properties.
     pub(crate) properties: Vec<String>,
+    /// Statement that replaces the generated one: the association query of
+    /// [`CimQuery::associated`].
+    statement: Option<String>,
 }
 
 impl CimQuery {
@@ -88,12 +91,55 @@ impl CimQuery {
             condition,
             namespace: namespace.to_owned(),
             properties: selected,
+            statement: None,
+        })
+    }
+
+    /// The query of the objects of `result_class` that are associated with
+    /// the object at `source` through `association`:
+    /// `ASSOCIATORS OF {<source>} WHERE AssocClass = <association> ResultClass = <result_class>`.
+    ///
+    /// The statement is built here from checked parts; a program of
+    /// `windows.cim` cannot write it. All properties of the result are read.
+    ///
+    /// # Errors
+    ///
+    /// `E_INVALID_VALUE` when a class or a namespace segment is not an
+    /// identifier, or when the path has a control character or a brace.
+    pub(crate) fn associated(
+        source: &str,
+        association: &str,
+        result_class: &str,
+        namespace: &str,
+    ) -> Result<Self> {
+        check_identifier("class", association)?;
+        check_identifier("class", result_class)?;
+        check_namespace(namespace)?;
+        if source.is_empty() || source.chars().any(|ch| ch.is_control() || ch == '{' || ch == '}') {
+            return Err(invalid(
+                "path",
+                source,
+                "an object path must not be empty or hold control characters or braces".to_owned(),
+                "object path of WMI",
+            ));
+        }
+        Ok(Self {
+            class: result_class.to_owned(),
+            condition: None,
+            namespace: namespace.to_owned(),
+            properties: Vec::new(),
+            statement: Some(format!(
+                "ASSOCIATORS OF {{{source}}} WHERE AssocClass = {association} ResultClass = {result_class}"
+            )),
         })
     }
 
     /// The WQL statement: `SELECT <properties|*> FROM <class> [WHERE <condition>]`.
     #[cfg(any(windows, test))]
     pub(crate) fn wql(&self) -> String {
+        if let Some(statement) = &self.statement {
+            return statement.clone();
+        }
         let columns = if self.properties.is_empty() {
             "*".to_owned()
         } else {
