@@ -67,6 +67,7 @@ pub(crate) const FALLBACK_RULE: &str = "B61";
 const FALLBACK_PROBLEMS: &[&str] = &[
     "flag_without_equivalent",
     "too_many_operands",
+    "missing_operand",
     "no_translation",
     "unsupported_find_predicate",
     "several_patterns",

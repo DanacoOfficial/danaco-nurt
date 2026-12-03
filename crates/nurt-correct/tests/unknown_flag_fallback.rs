@@ -24,7 +24,12 @@ use nurt_correct::tables::load_embedded;
 
 /// Programs that the tests assume the system has.
 fn system() -> NamedPrograms {
-    NamedPrograms(vec!["grep".to_owned(), "rm".to_owned(), "find".to_owned()])
+    NamedPrograms(
+        ["grep", "rm", "find", "du", "date"]
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
+    )
 }
 
 fn translated(
@@ -58,6 +63,38 @@ fn a_flag_without_equivalent_runs_the_program_as_written() {
         "run [\"grep\", \"--null-data\", \"a\", \"/srv/app/a.txt\"]"
     );
     assert_eq!(rules, ["B61"]);
+}
+
+#[test]
+fn a_missing_operand_runs_the_program_as_written() {
+    let (text, rules, _) = translated("du -h", &system()).unwrap();
+    assert_eq!(text, "run [\"du\", \"-h\"]");
+    assert_eq!(rules, ["B61"]);
+}
+
+#[test]
+fn too_many_operands_run_the_program_as_written() {
+    let (text, rules, _) = translated("date +%Y-%m-%d", &system()).unwrap();
+    assert_eq!(text, "run [\"date\", \"+%Y-%m-%d\"]");
+    assert_eq!(rules, ["B61"]);
+}
+
+#[test]
+fn an_unknown_find_predicate_runs_find_as_written() {
+    let (text, rules, _) = translated("find /srv/app -type f -empty -delete", &system()).unwrap();
+    assert_eq!(
+        text,
+        "run [\"find\", \"/srv/app\", \"-type\", \"f\", \"-empty\", \"-delete\"]"
+    );
+    assert_eq!(rules, ["B61"]);
+}
+
+#[test]
+fn a_missing_operand_without_the_program_keeps_the_error() {
+    assert_eq!(
+        translated("du -h", &NamedPrograms::default()).unwrap_err(),
+        ErrorCode::Uncorrectable
+    );
 }
 
 #[test]

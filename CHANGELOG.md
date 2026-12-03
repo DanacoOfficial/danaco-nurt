@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The fallback to the program (`B61`) also covers a form with a missing or an
+  extra operand (`du -h`, `date +%F`) and a `find` predicate that Nurt has no
+  counterpart of (`find . -type f -empty -delete`): the program runs as
+  written, without a shell, when the system has it.
 - A line that starts with the name of a program of the system runs the program
   without a shell and without `run`: `make test -j4` is
   `run ["make", "test", "-j4"]`. The name is looked up in `PATH` (on Windows
