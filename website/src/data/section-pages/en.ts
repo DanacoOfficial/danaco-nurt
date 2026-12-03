@@ -312,7 +312,7 @@ export const sectionPagesEn: SectionPagesContent = {
       ],
       timeline: [
         { label: '2026-12-03', title: 'Version 0.1.6', text: 'Fixes: protected paths, approvals, comparisons of types, the undo of a changed file and help in Polish.' },
-        { label: '2026-11-30', title: 'Version 0.1.5', text: 'erase, session, recipe, project.check, a verify over several steps, approval of risky changes and the verdict in the first line.' },
+        { label: '2026-11-30', title: 'Version 0.1.5', text: 'The commands erase, session, recipe and project.check, a verify over several steps, approval of risky changes and the verdict in the first line.' },
         { label: '2026-11-29', title: 'Version 0.1.3', text: 'Responses in parts read further with next, the base directory of the interactive session and shorter results of read.' },
       ],
     },

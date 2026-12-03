@@ -20,7 +20,23 @@ Danaco Nurt is a command shell and a language where every change can be undone, 
 
 The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
 
-Version 0.1.6 fixes 0.1.5: protected paths such as the root of a file system, home directories and system directories are refused by every command that removes, moves or copies, also through a link and with `approve` or `privilege: elevated`; an effect in a pipeline argument no longer bypasses the approval; a connection to a local address needs an approval; `==` and `!=` between values of different types are `E_TYPE`; `undo … on_conflict: force` undoes only the changes of the operation; and `help` answers in Polish with `language: pl`. Version 0.1.5 brought the permanent removal [`erase`](/docs/commands/erase/) with a confirmation, the [`session`](/docs/commands/session/) with its base directory, marks, net changes and summary, the undo of a whole session or task, [`recipe`](/docs/commands/recipe/), [`project.check`](/docs/commands/project.check/), a [`verify`](/docs/commands/verify/) over several steps as one transaction, the approval of large changes and of changes outside the project, a check of free space before a write, and a first line with the verdict `OK`, `ERROR` or `DECISION` in every result. Version 0.1.3 gave responses in parts that [`next`](/docs/commands/next/) reads further and a base directory of the interactive session.
+Version 0.1.6 fixes 0.1.5:
+
+- protected paths, such as the root of a file system, home directories and system directories, are refused by every command that removes, moves or copies, also through a link and with an approval or elevated rights;
+- an effect in a pipeline argument no longer bypasses the approval, and a connection to a local address needs one;
+- `==` and `!=` between values of different types are an error;
+- `undo` with `on_conflict: force` undoes only the changes of the operation;
+- `help` answers in Polish with `language: pl`.
+
+Version 0.1.5 brought:
+
+- the permanent removal [`erase`](/docs/commands/erase/) with a confirmation;
+- [`session`](/docs/commands/session/) with its base directory, marks, net changes and summary, and the undo of a whole session or task;
+- [`recipe`](/docs/commands/recipe/), [`project.check`](/docs/commands/project.check/) and a [`verify`](/docs/commands/verify/) over several steps as one transaction;
+- the approval of large changes and of changes outside the project, and a check of free space before a write;
+- a first line with the verdict `OK`, `ERROR` or `DECISION` in every result.
+
+Version 0.1.3 gave responses in parts that [`next`](/docs/commands/next/) reads further and a base directory of the interactive session.
 
 ## Figures
 
