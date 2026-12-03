@@ -1,0 +1,13 @@
+{
+  "id": "git-c02-compare-two-revisions",
+  "category": "git",
+  "description": "Compare two revisions. Show the changes between two revisions of a path.",
+  "expected": "files",
+  "bash": [
+    "git diff --stat v1.0.0 HEAD -- src"
+  ],
+  "nurt": [
+    "git.diff \"/home/user/app\" from: \"v1.0.0\" to: \"HEAD\" path: [\"/home/user/app/src\"] stat: true"
+  ],
+  "source": "docs/cookbook/git.md: Compare two revisions"
+}

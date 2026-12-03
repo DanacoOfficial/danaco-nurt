@@ -1,0 +1,13 @@
+{
+  "id": "text-c02-convert-the-encoding-of-a-file",
+  "category": "text",
+  "description": "Convert the encoding of a file. Convert a file from Windows-1250 to UTF-8.",
+  "expected": "/home/user/legacy/plik.txt",
+  "bash": [
+    "iconv -f windows-1250 -t utf-8 /home/user/legacy/plik.txt"
+  ],
+  "nurt": [
+    "convert \"/home/user/legacy/plik.txt\" encoding: \"utf-8\""
+  ],
+  "source": "docs/cookbook/edit-many-files.md: Convert the encoding of a file"
+}

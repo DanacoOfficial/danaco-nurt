@@ -42,6 +42,10 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
 
+## Jobs and programs on a terminal
+
+`Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` and `Remove-Job` become `jobs`, `jobs id: "jN" wait: 1h` (with `-Timeout`, the given time), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` and `jobs id: "jN" |> remove`; the number of `-Id N` is the identifier `jN`. `Start-Job -FilePath P -ArgumentList A` becomes `run ["P", "A"] background: true`; a script block (`Start-Job { … }`) has no translation, write the program itself with `run [...] background: true`. A program that needs a terminal (`vim`, `less`, `ssh`, `python`) is a `run`, which gets the terminal of the user in an interactive session and ends with `E_INTERACTIVE` outside one; `terminal: true` and `answers:` run it on a captured terminal. The key `Ctrl-Z` of the session suspends the processes of the program on Windows as `SIGTSTP` does on Unix, and `fg` and `bg` of the session continue it.
+
 ## Elevation
 
 `Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated. The elevation service (backend `broker`) is not part of release 0.1.3, so a console that is not elevated cannot run a stage with `privilege: elevated` on Windows and the call ends with `E_PRIVILEGE`.

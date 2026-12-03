@@ -18,7 +18,7 @@ session.summary [name: value]...
 
 ## Opis {#description}
 
-`session.summary` składa, bez modelu językowego, krótki tekst markdown o tym, co
+`session.summary` składa, według stałych reguł, krótki tekst markdown o tym, co
 zmieniła sesja. Tekst jest gotowy do wklejenia do raportu. Powstaje z danych
 `session.changes` i z niczego innego: część, dla której dziennik nie ma danych,
 jest pomijana, a żadna przyczyna nie jest nigdy zgadywana.

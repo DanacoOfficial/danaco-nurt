@@ -480,7 +480,7 @@ mod tests {
             "-a",
             "_a",
             "a b",
-            "zażółć",
+            "za\u{17c}\u{f3}\u{142}\u{107}",
             too_long.as_str(),
         ] {
             assert!(check_name(name).is_err(), "{name}");

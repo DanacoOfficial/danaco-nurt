@@ -377,6 +377,7 @@ impl StdProcess {
             usage: crate::iface::ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: self.closed_input_early(),
+            prompt: None,
         }
     }
 }
