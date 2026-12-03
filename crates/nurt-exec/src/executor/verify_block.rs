@@ -652,7 +652,9 @@ impl<'e> Execution<'e> {
             step: ExecStep::Verify,
             demand: Demand::default(),
         };
-        let ctx = self.ctx.for_stage(frame);
+        // The verdict decides whether the change stands, so the check is
+        // always waited for.
+        let ctx = self.ctx.for_stage(frame).with_foreground(true);
         let runner = ctx.pipelines()?;
         let max = ctx.limits().max_records;
         match check_of(verify) {
