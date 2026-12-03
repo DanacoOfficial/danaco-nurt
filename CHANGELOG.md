@@ -214,6 +214,17 @@ their own version numbers, described in the specification.
 - Numeric functions `mod`, `pow`, `quotient` (integer division), `bit_and`,
   `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`, `choose`
   (the conditional `a ? b : c`), `to_int` and `to_number`.
+- Text functions `substring`, `strip_prefix` and `strip_suffix` (a text, a
+  `glob(…)` or a regular expression, the shortest or the longest match),
+  `replace_first`, `split`, `join`, `pad_left`, `pad_right`, `repeat_text`,
+  `index_of`, `upper_first`, `lower_first`, `default` and `require`, the
+  conversion `to_text`, and `format(template, argument…)` with placeholders
+  `{}`, `{n}` and layouts such as `{:05}`, `{:>8}`, `{:.2}` and `{:x}`. A
+  `let` that holds one record with one value is that value in their
+  arguments.
+- The names `substr`, `indexOf`, `parseInt`, `toString`, `padStart`,
+  `sprintf`, `coalesce` and other names of the shells and of JavaScript are
+  corrected to the new functions.
 
 ## [0.1.5] - 2026-11-30
 
