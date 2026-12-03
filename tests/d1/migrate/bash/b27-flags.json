@@ -62,5 +62,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b27-flags.sh\"]"
+  "untranslated": "line 8"
 }
