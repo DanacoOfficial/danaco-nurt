@@ -93,8 +93,11 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 | Reguła | PowerShell | Nurt | Wynik |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | poprawiane automatycznie |
+| P41 | `Disable-ScheduledTask -TaskName Backup` | `schedule.pause "Backup"` | poprawiane automatycznie: zadanie harmonogramu jest harmonogramem; Start, Unregister i Enable dają schedule.run, schedule.remove i schedule.resume |
+| P41b | `schtasks /create /tn Backup /tr C:\Users\user\backup.cmd /sc daily /st 03:00` | `schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])` | poprawiane automatycznie: schtasks /create z harmonogramem daily, hourly lub minute staje się schedule.create; program z /tr jest dzielony na białych znakach |
+| P19 | `Get-Content C:\Users\user\a.txt \| ForEach-Object { $_ -replace 'a', 'b' }` | `lines "C:/Users/user/a.txt" \|> replace /a/i "b"` | poprawiane automatycznie: -replace pomija wielkość liter, tak jak flaga i wzorca; -creplace zachowuje wielkość liter |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | błąd bez poprawki: nie ma katalogu bieżącego; należy przekazać katalog następnego programu jako cwd lub base |
-| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |
+| P42 | `Invoke-Expression $command` | `run ["git", "status"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -55,6 +55,16 @@ their own version numbers, described in the specification.
   "f2", "f3"] |> select cells.f1 cells.f3`. A list of columns is numbers, commas
   and closed ranges; `-c`, `-b`, `-s`, an open range and a delimiter of more
   than one character run as the program when the system has it (`B61`).
+- The PowerShell table translates the scheduled tasks to the commands of
+  `schedule` (`P41`): `Start-ScheduledTask`, `Unregister-ScheduledTask`,
+  `Disable-ScheduledTask` and `Enable-ScheduledTask` become `schedule.run`,
+  `schedule.remove`, `schedule.pause` and `schedule.resume`, and `schtasks`
+  with `/delete`, `/run`, `/change /enable|/disable`, `/query` and `/create`
+  with a daily, hourly or minute schedule becomes the same commands or
+  `schedule.create`. `Start-ScheduledTask` no longer ends with an error that
+  advises `schtasks.exe`.
+- `ForEach-Object { $_ -replace 'a', 'b' }` over the lines of `Get-Content`
+  becomes `replace /a/i "b"` (`-creplace` keeps the case).
 - `xargs -n N -P M CMD` after a command that lists files becomes
   `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
   assumption that `run` starts one process per record.
@@ -189,6 +199,10 @@ their own version numbers, described in the specification.
   it wrote after the job had ended.
 
 ### Changed
+
+- `docs/guides/powershell-migration.md` states the real state of the elevation
+  service: the backend `broker` is reported as `not_installed`; the page named
+  release 0.1.3.
 
 - `nurt migrate` and the messages of the corrections no longer propose a shell
   for what they cannot translate. The header of the program file and the

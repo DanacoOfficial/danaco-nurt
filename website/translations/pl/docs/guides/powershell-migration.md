@@ -34,7 +34,7 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Where-Object { $_.Length -gt 1MB }` staje się `filter size > 1mb`. Tłumaczone są tylko porównania pól, `-and`, `-or` i `-not`, z polami `Length`, `LastWriteTime`, `Name`, `FullName` i `Extension` odwzorowanymi na `size`, `modified`, `name`, `path` i `extension`.
 
-`ForEach-Object { … }` nie ma odpowiednika. Wyjątkiem są bloki odczytujące jedną właściwość, takie jak `{ $_.Name }`, które stają się `select name`. Pętlę po rekordach, które coś zmieniają, zapisuje się przez `each` (zob. niżej); wartość obliczaną zapisuje się jako `select total: size * 2`.
+`ForEach-Object { … }` nie ma odpowiednika. Wyjątkiem są bloki odczytujące jedną właściwość, takie jak `{ $_.Name }`, które stają się `select name`, oraz `{ $_ -replace 'a', 'b' }` nad wierszami `Get-Content`, które staje się `replace /a/i "b"` (`-creplace` zachowuje wielkość liter). Pętlę po rekordach, które coś zmieniają, zapisuje się przez `each` (zob. niżej); wartość obliczaną zapisuje się jako `select total: size * 2`.
 
 `Group-Object` i `Measure-Object` stają się `group by:` i `summarize`. `X | Get-Member` staje się `X |> describe`.
 
@@ -46,9 +46,13 @@ find "/home/user/app" glob: "**/*.go" |> filter size > 1mb |> sort size order: d
 
 `Get-Job`, `Wait-Job`, `Receive-Job`, `Stop-Job` i `Remove-Job` stają się `jobs`, `jobs id: "jN" wait: 1h` (z `-Timeout` podany czas), `jobs id: "jN" view: output`, `jobs id: "jN" |> stop` i `jobs id: "jN" |> remove`; numer z `-Id N` jest identyfikatorem `jN`. `Start-Job -FilePath P -ArgumentList A` staje się `run ["P", "A"] background: true`; blok skryptu (`Start-Job { … }`) nie ma tłumaczenia, zapisz sam program jako `run [...] background: true`. Program, który wymaga terminala (`vim`, `less`, `ssh`, `python`), jest `run`, który w sesji interaktywnej otrzymuje terminal użytkownika, a poza nią kończy się błędem `E_INTERACTIVE`; `terminal: true` i `answers:` uruchamiają go na przechwyconym terminalu. Klawisz `Ctrl-Z` sesji wstrzymuje w systemie Windows procesy programu tak, jak `SIGTSTP` w systemach Unix, a `fg` i `bg` sesji go kontynuują.
 
+## Zadania harmonogramu {#scheduled-tasks}
+
+Zadanie harmonogramu jest harmonogramem Nurt (polecenia `schedule`). `Start-ScheduledTask -TaskName N` staje się `schedule.run "N"`, `Unregister-ScheduledTask` staje się `schedule.remove`, `Disable-ScheduledTask` staje się `schedule.pause`, a `Enable-ScheduledTask` staje się `schedule.resume`; parametr `-TaskPath` jest pomijany, a nazwa zadania jest nazwą harmonogramu. `schtasks` jest tłumaczony tak samo: `/delete /tn N` to `schedule.remove "N"`, `/run /tn N` to `schedule.run "N"`, `/change /tn N /disable` i `/enable` to `schedule.pause` i `schedule.resume`, `/query [/tn N]` to `schedule.list`, a `/create /tn N /tr PROGRAM /sc daily|hourly|minute [/st HH:MM] [/mo N]` to `schedule.create "N" cron: … action: (run [PROGRAM])` (`every: Nm` dla `minute`). Program z `/tr` jest dzielony na białych znakach, a ścieżka systemu Windows jest zapisywana ze ukośnikami. `Register-ScheduledTask` przyjmuje akcję i wyzwalacz jako obiekty i nie ma tłumaczenia; należy napisać `schedule.create`. `Get-ScheduledTask` wypisuje zadania systemu przez `windows.cim`.
+
 ## Podwyższanie uprawnień {#elevation}
 
-`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie wchodzi w skład wydania 0.1.3, więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
+`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie jest zaimplementowana w tym wydaniu: kod zgłasza ten backend jako `not_installed` (tak jak `nurt service status`), więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
 
 ## Parametry wspólne {#common-parameters}
 

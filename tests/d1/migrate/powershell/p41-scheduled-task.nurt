@@ -6,5 +6,5 @@
 # P41: scheduled tasks.
 # untranslated: E_UNCORRECTABLE: Register-ScheduledTask -TaskName Backup -Action $action -Trigger $trigger
 #   problem: tasks of the system scheduler are not created; schedule a console program with schedule.create (system_task)
-# untranslated: E_UNCORRECTABLE: schtasks /create /tn Backup /tr C:\bin\backup.cmd /sc daily
-#   problem: tasks of the system scheduler are not created; schedule a console program with schedule.create (system_task)
+# untranslated: E_UNCORRECTABLE: schtasks /create /tn Backup /tr C:\bin\backup.cmd /sc weekly
+#   problem: only /create with /sc daily, hourly or minute, and /delete, /run, /change with /enable or /disable, and /query have a Nurt form; use the commands of schedule (system_task)

@@ -2417,7 +2417,7 @@ stages = ["disks"]
 rule = "P41"
 error = "E_UNCORRECTABLE"
 kind = "cmdlet"
-from = ["Register-ScheduledTask", "schtasks"]
+from = ["Register-ScheduledTask"]
 raw_args = true
 
 [[entry.variant]]
@@ -2426,6 +2426,13 @@ error = "E_UNCORRECTABLE"
 problem = "system_task"
 message = "tasks of the system scheduler are not created; schedule a console program with schedule.create"
 help = "help schedule.create"
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "program"
+from = ["schtasks"]
+handler = "schtasks"
 
 [[entry]]
 rule = "P41"
@@ -2447,22 +2454,91 @@ set = [{ stage = "windows.cim", text = "MSFT_ScheduledTask" }, { arg = "namespac
 
 [[entry]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
+class = "C"
 kind = "cmdlet"
-from = ["Start-ScheduledTask"]
+from = ["$1-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
 position = 0
 type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
 
 [[entry.variant]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
-problem = "system_task"
-message = "tasks of the system scheduler are started by the schtasks program; run it with run"
-fix = ["run [\"schtasks.exe\", \"/run\", \"/tn\", {TaskName:text}]"]
-help = "help run"
+class = "C"
+stages = ["schedule.run"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.remove"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.pause"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["$1-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.resume"]
 
 [[entry]]
 rule = "P42"
