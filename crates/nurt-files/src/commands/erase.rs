@@ -1362,12 +1362,29 @@ mod tests {
     #[test]
     fn protected_targets_are_refused_with_the_name_of_the_check() {
         let test = TestContext::new();
-        file(&test, "/home/user/notes.txt", b"n");
+        // The home directory is the one of the host of the tests: it differs per system.
+        let host_home = test
+            .ctx()
+            .host()
+            .info()
+            .home
+            .to_string_lossy()
+            .replace('\\', "/");
+        let home = host_home
+            .strip_prefix(nurt_testkit::paths::ROOT)
+            .unwrap_or(&host_home)
+            .to_owned();
+        let home_parent = home
+            .rsplit_once('/')
+            .map_or("/", |(parent, _)| parent)
+            .to_owned();
+        let notes = format!("{home}/notes.txt");
+        file(&test, &notes, b"n");
         file(&test, "/etc/hosts", b"h");
         for (path, problem) in [
             ("/", "root"),
-            ("/home/user", "home"),
-            ("/home", "home"),
+            (home.as_str(), "home"),
+            (home_parent.as_str(), "home"),
             ("/etc", "system_path"),
             ("/etc/hosts", "system_path"),
             ("/usr/local/share/x", "system_path"),
@@ -1381,7 +1398,7 @@ mod tests {
             assert_eq!(error.found.as_deref(), Some(path), "{path}");
         }
         assert!(test.fs().exists(&abs("/etc/hosts")));
-        assert!(test.fs().exists(&abs("/home/user/notes.txt")));
+        assert!(test.fs().exists(&abs(&notes)));
         assert_untouched(&test);
     }
 
