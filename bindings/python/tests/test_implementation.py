@@ -143,7 +143,7 @@ class LibraryStubTest(unittest.TestCase):
         nurt = self.open()
         parsed = nurt.parse('find "/srv/app"')
         self.assertTrue(parsed.ok)
-        self.assertEqual(nurt.print(parsed.ast), nurt.print(parsed.ast))
+        self.assertEqual(nurt.print(parsed.ast), 'find "/srv/app"')
         self.assertEqual(len(nurt.correct('fnd "/srv/app"').corrections), 1)
 
     def test_check_returns_the_bound_tree_without_diagnostics(self) -> None:

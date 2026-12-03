@@ -1,7 +1,7 @@
 # Source: b39-control.sh (bash)
 # Statements run in order; the first error stops the script.
 # Statements: 7; translated: 5; with assumptions: 1; impossible: 1; errors: 0.
-# Untranslated statements run unchanged with: run ["bash", "b39-control.sh"]
+# Untranslated statements: line 9; each is described below with its problem.
 
 # translated: B42
 # assumption: no name for $1 in the script; the parameter is called arg1

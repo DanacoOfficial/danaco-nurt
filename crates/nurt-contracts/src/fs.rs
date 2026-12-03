@@ -1844,8 +1844,8 @@ pub trait RegistryAccess: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_IS_A_DIRECTORY` when the path names a key and with
-    /// `E_NOT_FOUND` when it names nothing.
+    /// Fails with `E_IO` (kind `is_a_directory`) when the path names a key
+    /// and with `E_NOT_FOUND` when it names nothing.
     fn read_value(&self, path: &str) -> crate::error::Result<crate::value::Record>;
 
     /// Description of a key (an `entry` record) or of a value (a
@@ -1862,8 +1862,8 @@ pub trait RegistryAccess: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_NOT_FOUND` for a missing key and `E_NOT_A_DIRECTORY`
-    /// when the path names a value.
+    /// Fails with `E_NOT_FOUND` for a missing key and `E_IO` (kind
+    /// `not_a_directory`) when the path names a value.
     fn walk(&self, path: &str, max_depth: Option<u32>) -> crate::error::Result<Vec<RegistryNode>>;
 
     /// The key or value a path names, which must exist.

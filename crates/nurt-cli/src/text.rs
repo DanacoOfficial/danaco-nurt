@@ -200,7 +200,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
     (
         "service",
         "Manage the background service.",
-        &["install | uninstall | start | stop | status | run"],
+        &["install | uninstall | status | run"],
     ),
     ("journal", "Maintain the journal.", &["salvage <volume>"]),
     ("ext", "Manage extensions.", &["install | remove | list"]),
