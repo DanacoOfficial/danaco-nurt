@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the command line and parsing of the options.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the command line and parsing of the options.
@@ -23,8 +23,8 @@ use crate::app::CliError;
 /// Names of the subcommands, in the order of the documentation.
 pub const SUBCOMMANDS: &[&str] = &[
     "exec", "script", "repl", "check", "fmt", "ast", "schema", "catalog", "help", "history",
-    "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "doctor",
-    "version",
+    "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "sh", "bash",
+    "cmd", "pwsh", "node", "npm", "npx", "doctor", "version",
 ];
 
 /// Options of a program: `exec` and the shortcut `nurt <program>`.

@@ -130,9 +130,101 @@ fn an_expansion_inside_text_is_one_place_of_the_text() {
 }
 
 #[test]
-fn an_assignment_by_default_has_no_translation_in_an_expression() {
-    let error = script("V=abc\nR=${V:=x}").unwrap_err();
+fn an_assignment_by_default_binds_the_value_and_reads_it() {
+    assert_eq!(
+        text("V=abc\nR=${V:=x}"),
+        "let v = evaluate \"abc\"\nlet v = evaluate default(@v, \"x\")\nlet r = evaluate @v"
+    );
+    assert_eq!(text(": ${V:=x}"), "let v = evaluate \"x\"");
+    assert_eq!(
+        text("NAME=a\n: \"${NAME:=b}\""),
+        "let name = evaluate \"a\"\nlet name = evaluate default(@name, \"b\")"
+    );
+}
+
+#[test]
+fn an_assignment_inside_arithmetic_binds_the_value_first() {
+    let cases = [
+        (
+            "i=1\n: $((i += 2))",
+            "let i = evaluate 1\nlet i = evaluate @i + 2",
+        ),
+        (
+            "i=5\n: $((i *= 3))",
+            "let i = evaluate 5\nlet i = evaluate @i * 3",
+        ),
+        (
+            "i=5\n: $((i %= 3))",
+            "let i = evaluate 5\nlet i = evaluate mod(@i, 3)",
+        ),
+        (
+            "i=2\n: $((i <<= 3))",
+            "let i = evaluate 2\nlet i = evaluate shift_left(@i, 3)",
+        ),
+        (
+            "i=2\n: $((i **= 3))",
+            "let i = evaluate 2\nlet i = evaluate pow(@i, 3)",
+        ),
+        (
+            "i=2\nj=$((i -= 1))",
+            "let i = evaluate 2\nlet i = evaluate @i - 1\nlet j = evaluate @i",
+        ),
+        ("j=$((k = 4))", "let k = evaluate 4\nlet j = evaluate @k"),
+    ];
+    for (input, expected) in cases {
+        assert_eq!(text(input), expected, "{input}");
+    }
+}
+
+#[test]
+fn a_step_inside_arithmetic_reads_the_value_before_or_after() {
+    assert_eq!(
+        text("i=1\nn=$((++i))"),
+        "let i = evaluate 1\nlet i = evaluate @i + 1\nlet n = evaluate @i"
+    );
+    assert_eq!(
+        text("i=1\nn=$((i++))"),
+        "let i = evaluate 1\nlet i = evaluate @i + 1\nlet n = evaluate @i - 1"
+    );
+    assert_eq!(
+        text("i=1\nn=$((i--))"),
+        "let i = evaluate 1\nlet i = evaluate @i - 1\nlet n = evaluate @i + 1"
+    );
+}
+
+#[test]
+fn an_assignment_inside_arithmetic_to_an_unknown_variable_is_refused() {
+    let error = script(": $((k += 1))").unwrap_err();
     assert_eq!(error.code(), ErrorCode::Uncorrectable);
+    assert_eq!(error.problem.as_deref(), Some("unknown_variable"));
+}
+
+#[test]
+fn a_comparison_is_not_an_assignment() {
+    assert_eq!(
+        text("i=1\nb=$((i == 1))"),
+        "let i = evaluate 1\nlet b = evaluate @i == 1"
+    );
+}
+
+#[test]
+fn seconds_is_the_whole_seconds_of_the_run() {
+    assert_eq!(
+        text("T=$SECONDS"),
+        "let t = evaluate to_int(elapsed() / 1s)"
+    );
+    assert_eq!(
+        text("S=5\nD=$((SECONDS - S))"),
+        "let s = evaluate 5\nlet d = evaluate to_int(elapsed() / 1s) - @s"
+    );
+}
+
+#[test]
+fn a_variable_named_seconds_wins_over_the_shell_variable() {
+    assert_eq!(
+        text("SECONDS=3\nT=$SECONDS"),
+        "let seconds = evaluate 3\nlet t = evaluate @seconds"
+    );
 }
 
 #[test]

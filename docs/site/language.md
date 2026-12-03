@@ -140,6 +140,20 @@ Positions count characters. A function that maps one text to one text keeps the 
 
 A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
 
+### Lists, time and URLs
+
+The commands `sort` and `summarize` work on records; these functions work on a list that an expression holds. A `null` argument gives `null`.
+
+| Function | Result |
+|---|---|
+| `sum(list)` | the sum of integers (an `int`) or of numbers (a `number`); `0` for an empty list; an overflow is `E_INVALID_VALUE` |
+| `sort(list)`, `sort(list, "desc")` | the items in ascending or descending order; items of different families are `E_TYPE` |
+| `reverse(list)` | the items in the opposite order |
+| `at(list, index)` | the item at a position counted from 0, from the end when negative, `null` outside the list |
+| `format_time(instant, layout)`, `format_time(instant, layout, zone)` | the instant written by a `strftime` layout such as `%Y-%m-%d %H:%M`; the zone is an IANA name such as `"Europe/Warsaw"`, UTC without it |
+| `time_parts(instant)`, `time_parts(instant, zone)` | a map with `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `day_of_year` and `unix` |
+| `url_encode(text)` | the text as a part of a URL: every byte but a letter, a digit, `-`, `_`, `.` and `~` is `%` and two hexadecimal digits |
+
 ### Facts of the running program
 
 | Function | Result |

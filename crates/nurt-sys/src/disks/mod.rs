@@ -55,10 +55,13 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Path, Record, Size, Value};
 
+use crate::common::{canonical_path, source_error};
+
 /// Name of the command in the catalog.
 pub const COMMAND: &str = "disks";
 
 const PARAM_TYPE: &str = "type";
+const PARAM_PATH: &str = "path";
 
 /// Values of the `type` parameter.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -263,6 +266,64 @@ fn type_filter(args: &BoundArgs) -> Result<TypeFilter> {
     }
 }
 
+/// Canonical text of the existing absolute path given as `path`, or `None`
+/// when the parameter is absent.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value that is not a path, `E_PATH_RELATIVE` for a
+/// relative path, `E_NOT_FOUND` when the path does not exist and
+/// `E_PRIVILEGE` or `E_IO` when it cannot be resolved.
+fn path_filter(args: &BoundArgs) -> Result<Option<String>> {
+    let text = match args.value(PARAM_PATH) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Path(text) | Value::Text(text)) => text,
+        Some(_) => {
+            return Err(Error::new(
+                ErrorCode::Type,
+                "`disks` expects a path for `path`",
+            ));
+        }
+    };
+    let path = std::path::Path::new(text);
+    if !path.is_absolute() {
+        return Err(Error::new(
+            ErrorCode::PathRelative,
+            format!("`{text}` is relative; give an absolute path"),
+        )
+        .with_found(text.clone()));
+    }
+    let resolved = std::fs::canonicalize(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            Error::new(
+                ErrorCode::NotFound,
+                format!("`{text}` does not exist; check the path"),
+            )
+            .with_found(text.clone())
+        } else {
+            source_error(&error, text)
+        }
+    })?;
+    Ok(Some(canonical_path(&resolved).as_str().to_owned()))
+}
+
+/// Whether the canonical `path` lies on the volume mounted at `mount`.
+fn contains_path(mount: &str, path: &str) -> bool {
+    let root = mount.trim_end_matches('/');
+    path == mount
+        || path
+            .strip_prefix(root)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// The volume with the longest mount point that contains `path`.
+fn volume_of(disks: Vec<Disk>, path: &str) -> Option<Disk> {
+    disks
+        .into_iter()
+        .filter(|disk| contains_path(disk.mount.as_str(), path))
+        .max_by_key(|disk| disk.mount.as_str().len())
+}
+
 impl StageImpl for Disks {
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
@@ -274,7 +335,13 @@ impl StageImpl for Disks {
 
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         type_filter(args)?;
-        Ok(StaticInfo::default())
+        match args.value(PARAM_PATH) {
+            None | Some(Value::Null | Value::Path(_) | Value::Text(_)) => Ok(StaticInfo::default()),
+            Some(_) => Err(Error::new(
+                ErrorCode::Type,
+                "`disks` expects a path for `path`",
+            )),
+        }
     }
 
     fn as_read(&self) -> Option<&dyn ReadStage> {
@@ -290,6 +357,7 @@ impl ReadStage for Disks {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let filter = type_filter(args)?;
+        let target = path_filter(args)?;
         ctx.checkpoint()?;
         let list = self.source.volumes()?;
         if list.unreadable > 0 {
@@ -307,6 +375,9 @@ impl ReadStage for Disks {
             .map(Volume::into_record)
             .filter(|disk| filter.admits(disk.kind))
             .collect();
+        if let Some(path) = target {
+            disks = volume_of(disks, &path).into_iter().collect();
+        }
         disks.sort_by(|a, b| a.mount.as_str().cmp(b.mount.as_str()));
         let records: Vec<Record> = disks.into_iter().map(Record::from).collect();
         Ok(

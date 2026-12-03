@@ -20,6 +20,17 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The bash corpus `tests/d1/correction/bash/mistakes.jsonl` has cases of the
+  translations of `sed` as a stage over lines (`B16`, `B17`) and of
+  `find -type f -empty` (`B14`): `bash-b14-06`, `bash-b16-05`, `bash-b16-06`,
+  `bash-b17-08` and `bash-b17-09`.
+- `du -h DIR` without `-s` is translated (`B37`) to `list "DIR" depth: 1 type:
+  directory view: sizes`: the subdirectories of the first level, each with the
+  total size of its contents. `du -h` without a directory still runs as the
+  program (`B61`).
+
 ### Changed
 
 - The program `shell-replacement` of the crate `nurt-bench` has no default
@@ -105,8 +116,22 @@ their own version numbers, described in the specification.
   standard output of the run (`exec.stdout_file`), so `run [...] |> lines |>
   first 5` gives the output of a program as records. The catalog entry of `run`
   takes the input kind `any`.
+- The translation of bash writes pipes between programs as `run ... |> run ...
+  input: stdin`, a command of Nurt after a program as `run ... |> lines |> ...`,
+  and `>`, `>>`, `&>`, `2>`, `2>>`, `<` and `tee` on a program as the
+  parameters `stdout`, `stderr`, `mode`, `tee` and `stdin_file` of `run`; a
+  here-document given to a program (`PROGRAM <<EOF`) becomes its `stdin`.
 - The guides for bash and PowerShell list the forms of pipes, `2>&1`, `>`,
   `>>`, `2>`, `&>`, `<`, `tee` and `$(…)` that `run` replaces.
+- Bash translation: `${v:=x}` becomes `let v = evaluate default(@v, "x")`
+  before the command that reads `@v`, `: ${v:=x}` and `: $((i += 1))` are
+  only the `let`, an assignment inside `$(( ))` (`=`, `+=`, `-=`, `*=`, `/=`,
+  `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `**=`, `++i`, `i++`, `--i`, `i--`)
+  binds the new value first, and `$SECONDS` is `to_int(elapsed() / 1s)` in
+  values, arithmetic and conditions; `$?` is `exit_code` in a condition.
+- `disks` takes an optional path (`disks "/home/user"`) and lists only the
+  volume that contains it, the one with the longest mount point; the path must
+  be absolute and must exist. `df -h PATH` is translated to it (`B35`).
 - `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
   `create "L" type: link target: "T"` (`P09`); before, the `-Value` of a link
   was written into a file. `Wait-Process -Name N` ends with the fix `while
@@ -115,8 +140,12 @@ their own version numbers, described in the specification.
   N`) and `Set-Acl` end with errors that name the Nurt form of each system.
 - `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
   `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
-  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
-  newline have no translation and run as the program (`B61`).
+  `replace /:/ ","`. The change of case `tr a-z A-Z` (also
+  `'[:lower:]' '[:upper:]'`) is `select text: upper(text)` and `tr A-Z a-z` is
+  `select text: lower(text)`; the report names the assumption `case_unicode`,
+  because `upper` and `lower` also change letters outside `a-z`. Another range
+  in the second list, `-c` and a newline have no translation and run as the
+  program (`B61`).
 - `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
   sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
   `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
@@ -185,6 +214,14 @@ their own version numbers, described in the specification.
   `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
   `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
 
+- The commands `environment.set` and `environment.unset` change the persistent
+  variables of the account (`scope: user`, the default) and of the machine
+  (`scope: machine`): a registry value of Windows (`HKCU\Environment`,
+  `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, with
+  `expand: true` for `REG_EXPAND_SZ` and the announcement `WM_SETTINGCHANGE`),
+  a line of `~/.profile` or of `/etc/environment` on Linux and of `~/.zshenv`
+  on macOS. Each change is one target of the journal, so `undo` restores it.
+  The catalog has 195 commands.
 - The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
   `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
   place of a real program. `.deb` and `.rpm` hold links to `nurt` in
@@ -302,6 +339,67 @@ their own version numbers, described in the specification.
   (read from `/etc/os-release`) as a `package.install` program or, for Alpine,
   as the command line of `apk`; the error of a missing package manager has a
   `fix` as well.
+- The crate `nurt-shcompat` and the specification `spec/shell-compat.md` of
+  the interpreter of the POSIX sh and bash languages, with which Nurt runs as
+  `/bin/sh` and `/bin/bash`. This change holds the types of the interface
+  (`Dialect`, `Request`, `Outcome`, `ShellOptions`, `ParseError`); the
+  expansions, the execution and the commands follow in separate changes.
+- The parser of `nurt-shcompat` (`parse`, `Parser`, module `ast`): the POSIX
+  shell grammar with the bash extensions `[[ ]]`, `(( ))`, arrays, `select`,
+  `coproc`, `case` terminators `;&` and `;;&`, process substitution, extended
+  glob groups, `$'...'` and every form of `${...}`. It reads here-documents,
+  expands aliases at read time and reports errors in the wording of bash.
+- The expansion of words in `nurt-shcompat`: brace expansion, tilde expansion,
+  every form of parameter expansion (`${...}` with defaults, trimming,
+  replacement, substrings, case changes, indirection and the `@` transforms),
+  command, arithmetic and process substitution, word splitting by `IFS` with
+  the POSIX rules, and pathname expansion with bracket expressions, extended
+  groups, `globstar`, `nullglob`, `failglob`, `dotglob`, `nocaseglob` and
+  `GLOBIGNORE`. Arithmetic follows bash: 64-bit wrapping integers, all
+  constant forms, assignments, `++`, `--` and the conditional operator.
+  Variables hold scalars, indexed arrays and associative arrays with the
+  attributes `export`, `readonly`, `integer`, `lower`, `upper`, `capitalize`
+  and `nameref`.
+- The executor of `nurt-shcompat`: lists, and-or lists, pipelines with
+  `PIPESTATUS`, `pipefail` and `lastpipe`, simple and compound commands,
+  functions, subshells, background jobs, command and process substitution,
+  here-documents and here-strings, every redirection of bash including
+  `{name}>` and `/dev/tcp`, `set -e` with the `ERR` trap, `trap`, `coproc`,
+  `select`, `[[ ]]` with regular expressions and `BASH_REMATCH`, and the
+  builtins `: . [ alias bg break builtin caller cd command compgen complete
+  continue declare dirs disown echo enable eval exec exit export fc fg getopts
+  hash help history jobs kill let local mapfile popd printf pushd pwd read
+  readarray readonly return set shift shopt source suspend test times trap type
+  typeset ulimit umask unalias unset wait`. Functions are exported to child
+  shells with `export -f` as `BASH_FUNC_name%%`.
+- The functions `execute` and `execute_in_process` of `nurt-shcompat` and the
+  reader `parse_command_line` of the command line of the shell
+  (`-c`, `-s`, `-i`, `-l`, `-eux...`, `-o name`, `-O shopt`, `--login`,
+  `--posix`, `--rcfile`, `--version`, `--help`). The interpreter needs a Unix
+  system. The example program `shell` runs the interpreter for the tests.
+- The interactive shell of `nurt-shcompat`: the line editor with history and
+  completion (commands, variables, `complete` specifications, file names), the
+  prompts `PS1` and `PS2` with `PROMPT_COMMAND`, history expansion (`!!`, `!$`,
+  `^old^new`), notices about finished and stopped jobs, job control with the
+  terminal given to the foreground process group, and the startup files of
+  bash and sh (`/etc/profile`, `~/.bash_profile`, `~/.bashrc`, `BASH_ENV`,
+  `ENV`, `--rcfile`, `--norc`, `--noprofile`).
+- The conformance tools of `nurt-shcompat` in `tools/shcompat`: `fetch-oils.sh`
+  (pinned revision of the Oils spec tests with a SHA-256 check),
+  `spec_runner.py` (runs the spec tests in bash, dash, `nurt bash` and
+  `nurt sh` and writes `tests/shcompat/REPORT.md`), `run-conformance.sh`, the
+  integration scenarios of `tests/shcompat/integration` (initramfs-tools,
+  maintainer scripts of dpkg, `rustup-init.sh`, configure) and the acceptance
+  scenario `debian-acceptance.sh` that removes bash and dash from Debian 13.
+- The entry point `nurt_shcompat::run(Invocation)` that the executable calls
+  when it runs as `sh`, `dash`, `ash` or `bash` or as `nurt sh` and
+  `nurt bash`, and `nurt_shcompat::compat_label` that gives the report note
+  `compat: sh` or `compat: bash`. The crate depends on `nurt-interp-host`.
+- The package `nurt-shell` (`packaging/deb/build-shell-deb.sh` and the
+  subpackage of `nurt.spec.in`): it links `/usr/bin/sh`, `/usr/bin/bash`,
+  `/usr/bin/rbash` and `/usr/bin/dash` to `nurt`, lists the shells in
+  `/etc/shells` and replaces the packages `bash` and `dash`. The guide
+  `login-shell` describes the replacement.
 - Specification of the control flow and error handling of release 0.1.6
   (`spec/grammar.md`, `spec/syntax-tree.md`, the schemas `nurt-ast-1` and
   `nurt-bound-1`): the chain `A && B || C` of pipelines, calls, `break`,
@@ -330,6 +428,15 @@ their own version numbers, described in the specification.
   `INT`, `TERM` and `HUP`, lists joined by `&&` and `||` that no condition
   expresses, and groups `{ …; }`. The migration guides and the language page
   describe the forms, with their Polish translations.
+- The bash translation of subshells `( … )` (a `steps` block), the arithmetic
+  `for ((i=A; i<=B; i+=S))` with written-out bounds (`each A..B as i step: S`),
+  `select` (`repeat until: false` with `ask … choices:`), `read -p` (`ask`),
+  `while read l; do … done < FILE` (`each (lines "FILE")`) and `eval "text"` of a
+  text written in the script. `nurt migrate` submits these statements, and the
+  classes, workflows, data sections and labels of PowerShell stay the only
+  constructs reported as impossible; the loops, conditions, functions, `try`,
+  `trap`, `return`, `exit`, dot sourcing and `Invoke-Expression` of PowerShell go
+  to the translation. The cheat sheets of bash carry the rules B50a to B50d.
 - The trace of the execution, the equivalent of `set -x` and
   `Set-PSDebug -Trace 1`: the call option `trace` (command line `--trace` of
   `exec`, `run` and `script`) and the block `with trace: true { … }` write one
@@ -432,6 +539,20 @@ their own version numbers, described in the specification.
   took when it records its end (a stop is answered with the final record, a
   suspension or resumption is refused), and `cancel` withdraws a request that
   it wrote after the job had ended.
+- The executable `nurt` is the host of the compatibility interpreters `sh`,
+  `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. It selects the interpreter by
+  the file name of argv[0] (stem without the extension, lower case; `sh`, `dash`
+  and `ash` select `sh`, `pwsh`, `powershell` and `pwsh-preview` select `pwsh`,
+  `node` and `nodejs` select `node`), by the variable `NURT_PERSONALITY` (a
+  value equal to one of the eight names wins over the file name; an empty or
+  unknown value is ignored) or by the first argument. The subcommands
+  `nurt sh|bash|cmd|pwsh|node|npm|npx` equal the call under that name and pass
+  every argument, `--help` included, to the interpreter. The exit code of the
+  process is the exit code of the interpreter. Cargo features `sh`, `cmd`,
+  `pwsh` and `node` (default on) link the interpreter crates; a build without
+  one ends with `nurt: <name> is not available in this build` and exit code 3.
+  The new crate `nurt-interp-host` holds the selection and the invocation
+  record, with the raw command line of Windows (`GetCommandLineW`).
 - The note `deprecated_shell` (severity `warning`) of the report marks a
   `run` that uses a shell: the parameter `shell`, or the calls
   `run ["bash", "-c", …]`, `["sh", "-c", …]`, `["zsh", "-c", …]`,
@@ -575,6 +696,11 @@ their own version numbers, described in the specification.
   `[Environment]::SetEnvironmentVariable` with the process scope.
 - `each` visits the integers of a range with both bounds (`each 1..10 as n`);
   a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Functions of lists, time and URLs: `sum`, `sort` (ascending or `"desc"`),
+  `reverse` and `at(list, index)` for the lists of scalars that an expression
+  holds, `format_time(instant, layout[, zone])` and `time_parts(instant[,
+  zone])` (a map with the year, the month, the day, the time, the weekday and
+  the Unix seconds in a time zone), and `url_encode(text)`.
 - Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
   `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
   does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
