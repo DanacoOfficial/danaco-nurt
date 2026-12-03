@@ -225,6 +225,11 @@ struct Setup {
     config: Config,
     max_chars: Option<u64>,
     cancel: Option<CancelToken>,
+    /// Keep the rule of the local addresses as configured; by default the
+    /// harness lists the loopback networks in `net.allow_hosts`, because the
+    /// test servers listen there.
+    enforce_local: bool,
+    approve: Option<bool>,
 }
 
 struct Harness {
@@ -250,14 +255,20 @@ impl Harness {
         }
         let options = RequestOptions {
             max_chars: setup.max_chars,
+            approve: setup.approve,
             ..RequestOptions::default()
         };
+        let mut config = setup.config;
+        if !setup.enforce_local {
+            config.net.allow_hosts.push("127.0.0.0/8".to_owned());
+            config.net.allow_hosts.push("::1".to_owned());
+        }
         let clock = Arc::new(SystemClock {
             origin: Instant::now(),
         });
         let mut builder = ExecCtx::builder(clock, Arc::new(host()))
             .events(Arc::clone(&events) as Arc<dyn EventSink>)
-            .config(Arc::new(setup.config))
+            .config(Arc::new(config))
             .options(Arc::new(options))
             .state_dir(state.path().to_path_buf())
             .extensions(extensions);
@@ -1325,6 +1336,96 @@ fn tf_28_address_without_scheme_uses_https() {
             .iter()
             .any(|message| message.starts_with("scheme_assumed"))
     );
+}
+
+fn local_only() -> Setup {
+    Setup {
+        enforce_local: true,
+        ..Setup::default()
+    }
+}
+
+#[test]
+fn tf_local_01_a_request_to_a_local_address_needs_an_approval() {
+    let server = html_server(ARTICLE);
+    let harness = Harness::with(local_only());
+    let error = harness.fail(&[("url", text(&server.url("/")))]);
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
+    assert_eq!(problem(&error), Some("approval_required"));
+    assert!(error.data().message.contains("local address"));
+    assert_eq!(
+        error.data().details["reason"],
+        serde_json::json!("local address")
+    );
+    assert_eq!(server.request_count(), 0);
+}
+
+#[test]
+fn tf_local_02_an_approved_request_to_a_local_address_is_sent() {
+    let server = html_server(ARTICLE);
+    let harness = Harness::with(Setup {
+        approve: Some(true),
+        ..local_only()
+    });
+    assert_eq!(harness.one(&[("url", text(&server.url("/")))]).status, 200);
+    assert_eq!(server.request_count(), 1);
+}
+
+#[test]
+fn tf_local_03_a_listed_host_is_sent_without_an_approval() {
+    let server = html_server(ARTICLE);
+    let mut config = Config::default();
+    config.net.allow_hosts = vec!["127.0.0.1".to_owned()];
+    let harness = Harness::with(Setup {
+        config,
+        ..local_only()
+    });
+    assert_eq!(harness.one(&[("url", text(&server.url("/")))]).status, 200);
+    let mut config = Config::default();
+    config.net.allow_hosts = vec!["10.0.0.0/8".to_owned()];
+    let other = Harness::with(Setup {
+        config,
+        ..local_only()
+    });
+    let error = other.fail(&[("url", text(&server.url("/")))]);
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
+}
+
+#[test]
+fn tf_local_04_a_name_that_resolves_to_a_local_address_is_refused() {
+    let server = html_server(ARTICLE);
+    let dns = Arc::new(MockDns::default());
+    dns.set("public.test", &[IpAddr::V4(Ipv4Addr::LOCALHOST)]);
+    let harness = Harness::with(Setup {
+        dns: Some(Arc::clone(&dns)),
+        ..local_only()
+    });
+    let url = format!("http://public.test:{}/", server.port());
+    let error = harness.fail(&[("url", text(&url))]);
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
+    assert_eq!(server.request_count(), 0);
+}
+
+#[test]
+fn tf_local_05_a_redirect_to_a_local_address_is_refused() {
+    let landing = html_server(ARTICLE);
+    let port = landing.port();
+    let target = format!("http://other.test:{port}/landing");
+    let start = TestServer::start(move |_: &Request| Reply::redirect(302, &target));
+    let dns = Arc::new(MockDns::default());
+    dns.set("start.test", &[IpAddr::V4(Ipv4Addr::LOCALHOST)]);
+    dns.set("other.test", &[IpAddr::V4(Ipv4Addr::LOCALHOST)]);
+    let mut config = Config::default();
+    config.net.allow_hosts = vec!["start.test".to_owned()];
+    let harness = Harness::with(Setup {
+        dns: Some(Arc::clone(&dns)),
+        config,
+        ..local_only()
+    });
+    let url = format!("http://start.test:{}/go", start.port());
+    let error = harness.fail(&[("url", text(&url))]);
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
+    assert_eq!(landing.request_count(), 0);
 }
 
 #[test]

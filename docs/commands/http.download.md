@@ -27,7 +27,11 @@ http.download <url> <to> [name: value]...
 
 `http.download` sends a `GET` request to `url` and writes the body of the
 response to the file `to`. The body is stored as received: the request asks
-for `Accept-Encoding: identity`, and redirects are followed.
+for `Accept-Encoding: identity`, and redirects are followed. A connection to a
+local address (loopback, private, link-local or unique local), also one that a
+name resolves to or a redirect leads to, needs an approval (`E_APPROVAL_REQUIRED`,
+reason `local address`) unless the host or network is in `net.allow_hosts`;
+see `http.request`.
 
 The body is first written to the partial file `<to>.part` in the directory
 of the target. The file `<to>.part.meta` records the address and the
