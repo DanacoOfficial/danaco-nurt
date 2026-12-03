@@ -31,7 +31,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/job.py\", \"one\"] background: true label: \"one\"\nrun [\"python3\", \"tools/job.py\", \"two\"] background: true label: \"two\"\nrun [\"python3\", \"tools/job.py\", \"three\"] background: true label: \"three\"\njobs wait: 60s |> select stdout |> sort text |> write \"summary-5.txt\"",
+  "oracle_program": "run [\"python\", \"tools/job.py\", \"one\"] background: true label: \"one\"\nrun [\"python\", \"tools/job.py\", \"two\"] background: true label: \"two\"\nrun [\"python\", \"tools/job.py\", \"three\"] background: true label: \"three\"\njobs wait: 60s |> select stdout |> sort text |> write \"summary-5.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\nNew-Item -ItemType Directory -Force out | Out-Null\n$p0 = Start-Process $py -ArgumentList 'tools/job.py','one' -RedirectStandardOutput out/one.txt -PassThru -NoNewWindow\n$p1 = Start-Process $py -ArgumentList 'tools/job.py','two' -RedirectStandardOutput out/two.txt -PassThru -NoNewWindow\n$p2 = Start-Process $py -ArgumentList 'tools/job.py','three' -RedirectStandardOutput out/three.txt -PassThru -NoNewWindow\n$p0.WaitForExit()\n$p1.WaitForExit()\n$p2.WaitForExit()\n[string[]]$l = Get-Content out/*.txt; [Array]::Sort($l, [StringComparer]::Ordinal); Set-Content summary-5.txt $l\nRemove-Item -Recurse out\n",
   "tags": [
     "background",

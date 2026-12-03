@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-core::builtin
-// Responsibility:   The commands `evaluate`, `help`, `describe` and `next`.
+// Responsibility:   The commands `evaluate`, `eval`, `help`, `describe` and `next`.
 // Dependencies:     nurt_contracts, nurt_help, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The commands `evaluate`, `help`, `describe` and `next`.
+//! The commands `evaluate`, `eval`, `help`, `describe` and `next`.
 //!
 //! The commands need components that the command crates do not own:
 //! the expression evaluator of the execution, the help catalog and the
@@ -21,7 +21,9 @@ use std::sync::Arc;
 use nurt_contracts::bound::{
     BoundDocument, BoundExpr, BoundHead, BoundPipeline, BoundProgram, BoundStatement,
 };
-use nurt_contracts::continuation::{ContinuationSink, MoreRead, NEXT_COMMAND, ResumeRunner};
+use nurt_contracts::continuation::{
+    ContinuationSink, EvalRunner, MoreRead, NEXT_COMMAND, ResumeRunner,
+};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Evaluation, FieldInfo};
 use nurt_contracts::stage::{
@@ -91,6 +93,67 @@ impl ReadStage for Evaluate {
         })?;
         let kind = value.type_name().to_owned();
         Ok(output(vec![Record::from(Evaluation { value, kind })]))
+    }
+}
+
+/// `eval program`: the records of a program given as text that only reads.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Eval;
+
+/// Name of the parameter of `eval`.
+const PROGRAM: &str = "program";
+
+impl StageImpl for Eval {
+    fn descriptor(&self) -> StageDescriptor {
+        source("eval")
+    }
+
+    fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
+        if args.expr(PROGRAM).is_none() && args.value(PROGRAM).is_none() {
+            return Err(Error::new(
+                ErrorCode::MissingParam,
+                "`eval` needs the text of a program",
+            ));
+        }
+        Ok(StaticInfo::default())
+    }
+
+    fn as_read(&self) -> Option<&dyn ReadStage> {
+        Some(self)
+    }
+}
+
+impl ReadStage for Eval {
+    fn execute<'a>(
+        &'a self,
+        args: &'a BoundArgs,
+        _input: StageInput<'a>,
+        ctx: &'a ExecCtx,
+    ) -> Result<StageOutput<'a>> {
+        let text = match args.eval(PROGRAM, None, ctx)? {
+            Some(Value::Text(text)) => text,
+            Some(other) => {
+                return Err(Error::new(
+                    ErrorCode::Type,
+                    format!(
+                        "`eval` takes the text of a program, found {}",
+                        other.type_name()
+                    ),
+                ));
+            }
+            None => {
+                return Err(Error::new(
+                    ErrorCode::MissingParam,
+                    "`eval` needs the text of a program",
+                ));
+            }
+        };
+        let runner = ctx
+            .extensions()
+            .get::<dyn EvalRunner>()
+            .ok_or_else(|| Error::new(ErrorCode::Unsupported, "this engine does not run `eval`"))?;
+        let records = runner.eval(&text, ctx.options().base.as_deref())?;
+        Ok(output(records))
     }
 }
 
@@ -353,6 +416,8 @@ impl ReadStage for Next {
 /// Returns the error of the registrar.
 pub(crate) fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(Evaluate))?;
+    registrar.register(Arc::new(Eval))?;
+    registrar.register(crate::ask::stage())?;
     registrar.register(Arc::new(HelpStage::embedded()))?;
     registrar.register(Arc::new(Describe))?;
     registrar.register(Arc::new(Next {

@@ -36,6 +36,7 @@
 
 #![deny(missing_docs)]
 
+pub mod bootstrap;
 pub mod exit_code;
 mod host;
 pub mod options;
