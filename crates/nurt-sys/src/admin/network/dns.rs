@@ -6,7 +6,7 @@
 // Responsibility:   DNS servers and search domains: `network.dns_set`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS servers and search domains: `network.dns_set`.
@@ -32,6 +32,7 @@ use nurt_contracts::value::Value;
 
 use super::valid_interface;
 use crate::admin::effects::{effect_record, marker, state_change, unchanged};
+use crate::admin::native::NativeOp;
 use crate::admin::{Call, Tool};
 
 /// Prefix of the target of a DNS change.
@@ -158,10 +159,11 @@ fn detect(tool: &Tool<'_>) -> DnsBackendKind {
         System::Macos => DnsBackendKind::Networksetup,
         System::Windows => DnsBackendKind::Windows,
         System::Linux => {
-            if tool.available("resolvectl")
-                && tool
-                    .run(&Call::new("resolvectl", &["status", "--no-pager"]))
-                    .is_ok_and(|output| output.success())
+            if tool.resolver_available()
+                || (tool.available("resolvectl")
+                    && tool
+                        .run(&Call::new("resolvectl", &["status", "--no-pager"]))
+                        .is_ok_and(|output| output.success()))
             {
                 DnsBackendKind::Resolved
             } else {
@@ -172,9 +174,9 @@ fn detect(tool: &Tool<'_>) -> DnsBackendKind {
 }
 
 fn default_interface(tool: &Tool<'_>) -> Result<String> {
-    let output = tool.ok(&Call::new("ip", &["-j", "route", "show", "default"]))?;
-    super::route::parse_ip_json(&output.stdout)?
+    super::route::read_routes(tool, false)?
         .into_iter()
+        .filter(|route| route.destination == "default")
         .find_map(|route| route.interface)
         .ok_or_else(|| {
             Error::new(
@@ -217,6 +219,11 @@ fn ps_list(items: &[String]) -> String {
 fn read_state(tool: &Tool<'_>, kind: DnsBackendKind, interface: &str) -> Result<DnsState> {
     match kind {
         DnsBackendKind::Resolved => {
+            if let Some(state) = tool.attempt(&format!("{DNS_PREFIX}{interface}"), |native| {
+                native.dns_state(interface)
+            })? {
+                return Ok(state);
+            }
             let servers = tool.ok(&Call::new("resolvectl", &["dns", interface]))?;
             let search = tool.ok(&Call::new("resolvectl", &["domain", interface]))?;
             Ok(DnsState {
@@ -283,17 +290,26 @@ pub(crate) fn set_calls(
     let mut calls = Vec::new();
     match kind {
         DnsBackendKind::Resolved => {
+            let servers_op = NativeOp::DnsServers {
+                interface: interface.to_owned(),
+                servers: servers.to_vec(),
+            };
             if servers.is_empty() {
-                calls.push(Call::new("resolvectl", &["revert", interface]));
+                calls.push(Call::new("resolvectl", &["revert", interface]).with_native(servers_op));
             } else {
                 let mut args = vec!["dns".to_owned(), interface.to_owned()];
                 args.extend(servers.iter().cloned());
-                calls.push(Call::owned("resolvectl", args));
+                calls.push(Call::owned("resolvectl", args).with_native(servers_op));
             }
             if let Some(search) = search {
                 let mut args = vec!["domain".to_owned(), interface.to_owned()];
                 args.extend(search.iter().cloned());
-                calls.push(Call::owned("resolvectl", args));
+                calls.push(
+                    Call::owned("resolvectl", args).with_native(NativeOp::DnsDomains {
+                        interface: interface.to_owned(),
+                        search: search.to_vec(),
+                    }),
+                );
             }
         }
         DnsBackendKind::Networksetup => {
@@ -598,7 +614,7 @@ impl EffectStage for DnsSet {
                         &before.servers,
                         Some(&before.search),
                     ) {
-                        let _ = tool.run(&restore);
+                        let _ = tool.ok(&restore);
                     }
                     return Err(error.with_effect_applied(false));
                 }
