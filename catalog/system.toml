@@ -92,6 +92,12 @@ default = "all"
 values = ["all", "fixed", "removable", "network"]
 summary = "Kind of volume."
 
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+summary = "Only the volume that contains this existing absolute path."
+
 [[command]]
 name = "host"
 category = "source"

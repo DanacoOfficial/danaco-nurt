@@ -146,3 +146,7 @@ def mark_layout(spec=None, height=96.0):
     d1 = segments_to_d(M.left_segments(spec), 3)
     d2 = segments_to_d(M.right_segments(spec), 3)
     return [(d1, "L"), (d2, "R")], (0.0, 0.0, 96.0, 96.0)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

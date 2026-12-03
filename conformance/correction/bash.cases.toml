@@ -1187,6 +1187,18 @@ program = "df -h"
 program = "disks"
 
 [[case]]
+id = "correction/bash/b35-df-path"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "df -h PATH shows the volume that contains the path."
+method = "correct"
+program = "df -h /home/user"
+
+[case.expect]
+program = 'disks "/home/user"'
+
+[[case]]
 id = "correction/bash/b35-ss"
 kind = "correction"
 class = "mandatory"
@@ -1353,6 +1365,18 @@ program = "cat /home/user/app/a.txt | tr '[:upper:]' '[:lower:]'"
 
 [case.expect]
 program = 'lines "/home/user/app/a.txt" |> select text: lower(text)'
+
+[[case]]
+id = "correction/bash/b37-du-subdirectories"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "du -h DIR without -s gives the first-level subdirectories with their sizes."
+method = "correct"
+program = "du -h /home/user/app"
+
+[case.expect]
+program = 'list "/home/user/app" depth: 1 type: directory view: sizes'
 
 [[case]]
 id = "correction/bash/b37-file"
