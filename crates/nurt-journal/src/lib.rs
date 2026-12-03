@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal of Danaco Nurt.
 // Dependencies:     commands, retention, store
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal of Danaco Nurt.

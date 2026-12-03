@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,8 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.6] - 2026-12-03
 
 ### Fixed
 
@@ -260,6 +262,15 @@ their own version numbers, described in the specification.
 - A script that stops at an error names in that error the number of the
   statements that did not run and the lines of the first five of them
   (`skipped_statements`, `skipped_lines`).
+
+### Known issues
+
+- No macOS archive is published yet. The packages of the .NET and Java
+  bindings and the VS Code extension are not published; the wheels of the
+  Python binding are built as a workflow artifact and are not uploaded to a
+  package index.
+- No workflow runs the unit tests of the setup wizard for Windows. Only the
+  tests of its job seal run, on Linux, in the workflow `packaging.yml`.
 
 ## [0.1.5] - 2026-11-30
 
@@ -1698,7 +1709,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...main
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5
 [0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.1...v0.1.2

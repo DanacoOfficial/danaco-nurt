@@ -6,7 +6,7 @@
 // Responsibility:   Check in the plan step that the directories of the changed entries can be written.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-12-03
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check in the plan step that the directories of the changed entries can be
