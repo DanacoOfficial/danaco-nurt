@@ -58,10 +58,33 @@
               "default": true
             },
             {
+              "name": "coverage",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "coverage_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
               "name": "timeout",
               "value": {
                 "t": "dur",
                 "v": 1800000
+              },
+              "default": true
+            },
+            {
+              "name": "wait",
+              "value": {
+                "t": "dur",
+                "v": 3000
               },
               "default": true
             },

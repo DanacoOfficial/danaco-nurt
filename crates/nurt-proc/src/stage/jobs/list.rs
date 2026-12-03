@@ -23,7 +23,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use super::args::{count, duration, flag, pattern, word};
 use crate::iface::{Components, DedupeMode, OutputView, ShowMode};
-use crate::jobs::{JobStore, Until, duration_value};
+use crate::jobs::{DISOWNED_SESSION, JobStore, Until, duration_value};
 
 /// The `jobs` command.
 pub(crate) struct Jobs {
@@ -264,7 +264,9 @@ fn check_wait_condition(args: &BoundArgs, until: Option<Until>) -> Result<()> {
 /// The output files of a job that another session started are not named:
 /// a report of the session `own` points only to the files of its own jobs.
 fn job_record(mut job: Job, own: Option<&str>) -> Record {
-    if own.is_some_and(|session| job.session.as_deref() != Some(session)) {
+    if own.is_some_and(|session| {
+        job.session.as_deref() != Some(session) && job.session.as_deref() != Some(DISOWNED_SESSION)
+    }) {
         job.output_file = None;
         job.stdout_file = None;
         job.stderr_file = None;
@@ -288,9 +290,10 @@ fn session_scope(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<String>> {
     Ok(ctx.options().session.clone())
 }
 
-/// Whether a job started by `owner` is shown in the session `scope`.
+/// Whether a job started by `owner` is shown in the session `scope`. A job
+/// detached with `disown` belongs to every session.
 fn in_scope(scope: Option<&str>, owner: Option<&str>) -> bool {
-    scope.is_none_or(|session| owner == Some(session))
+    scope.is_none_or(|session| owner == Some(session) || owner == Some(DISOWNED_SESSION))
 }
 
 /// Error for a job of another session: it is not shown without

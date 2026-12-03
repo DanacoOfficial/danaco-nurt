@@ -65,6 +65,8 @@ pub(super) enum Control {
 }
 
 const EXIT_CODE: &str = "exit_code";
+/// Largest number of items of a range that `each` visits.
+const MAX_RANGE_ITEMS: i128 = 100_000;
 const SUB_PREFIX: &str = "~sub";
 /// Prefix of the names that hold the values of the calls of functions that
 /// stand in the arguments of a stage.
@@ -672,7 +674,7 @@ impl<'e> Execution<'e> {
             self.enter_path(format!("each.iteration[{count}]"));
             let control = self.iteration(atomic, count, body);
             self.leave_path();
-            self.binding.restore_names(outer);
+            self.binding.restore_scope(outer, Some(name));
             let control = control?;
             match control {
                 Control::Break => break,
@@ -1018,7 +1020,7 @@ impl<'e> Execution<'e> {
         self.trace.descend();
         let control = self.run_statements(body);
         self.trace.ascend();
-        self.binding.restore_names(outer);
+        self.binding.restore_scope(outer, None);
         control
     }
 
@@ -1603,11 +1605,12 @@ impl<'e> Execution<'e> {
     fn evaluate_sequence(&self, expr: &BoundExpr) -> Result<Vec<Value>> {
         match self.evaluate_raw(expr, true)? {
             Value::List(items) => Ok(items),
+            Value::Range(range) => range_items(range),
             Value::Null => Ok(Vec::new()),
             other => Err(Error::new(
                 ErrorCode::Type,
                 format!(
-                    "`each` visits a list of records, found {}",
+                    "`each` visits a list of records or a range, found {}",
                     other.type_name()
                 ),
             )
@@ -1862,6 +1865,11 @@ fn scalar_of(data: &ResultData) -> Value {
 }
 
 fn single_field(record: &Record) -> Value {
+    if record.kind == RecordKind::Value
+        && let Some(value) = record.get("value")
+    {
+        return value.clone();
+    }
     let mut fields = record
         .fields
         .iter()
@@ -1870,6 +1878,27 @@ fn single_field(record: &Record) -> Value {
         (Some((_, value)), None) => value.clone(),
         _ => Value::Record(record.clone()),
     }
+}
+
+/// The integers of a range that `each` visits, from its lower to its upper
+/// bound.
+fn range_items(range: nurt_contracts::value::Range) -> Result<Vec<Value>> {
+    let (Some(start), Some(end)) = (range.start(), range.end()) else {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            "`each` visits a range with both bounds, for example 1..10",
+        )
+        .with_stage(ExecStep::Plan));
+    };
+    let count = i128::from(end) - i128::from(start) + 1;
+    if count > MAX_RANGE_ITEMS {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!("`each` visits a range of at most {MAX_RANGE_ITEMS} items, found {count}"),
+        )
+        .with_stage(ExecStep::Plan));
+    }
+    Ok((start..=end).map(Value::Int).collect())
 }
 
 fn exit_code(result: &ResultData) -> Option<i64> {

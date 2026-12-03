@@ -37,5 +37,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p17-sort.ps1\"]"
+  "untranslated": "line 3"
 }

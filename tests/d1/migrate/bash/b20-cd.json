@@ -52,5 +52,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b20-cd.sh\"]"
+  "untranslated": "line 7"
 }
