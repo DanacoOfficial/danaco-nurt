@@ -122,7 +122,68 @@ General limits:
 | `System.Management.Automation.PSCredential`, `System.Net.NetworkCredential` | `PSCredential`: constructor, `UserName`, `Password`, `Empty`, `GetNetworkCredential`; `NetworkCredential`: constructors, `UserName`, `Domain`, `Password`, `SecurePassword` | `PSCredential` serialization, setters of `NetworkCredential` |
 | `System.Management.Automation.WildcardPattern` | constructor, `Get`, `IsMatch`, `ToWql`, `Escape`, `Unescape`, `ContainsWildcardCharacters`, `WildcardOptions` | compiled matchers (the option is accepted) |
 | `System.Management.Automation.Language.Parser`, `ScriptBlockAst` | `ParseInput`, `ParseFile` (tokens and errors as objects with `Kind`, `Text`, `Message`, `ErrorId`, positions), the tree object with `Extent.Text`, `GetScriptBlock`, `ToString` | the node classes of the tree, `Find`, `FindAll`, `Visit`, `ParamBlock`, `EndBlock` |
-| Enums | `StringComparison`, `MidpointRounding`, `DayOfWeek`, `DateTimeKind`, `StringSplitOptions`, `ConsoleColor`, `Environment+SpecialFolder`, `Environment+SpecialFolderOption`, `EnvironmentVariableTarget`, `RegexOptions`, `NormalizationForm`, `NumberStyles`, `DateTimeStyles`, `UriKind`, `UriPartial`, `Base64FormattingOptions`, `GCCollectionMode`, `PlatformID`, `WildcardOptions` | other enums |
+| Enums | `StringComparison`, `MidpointRounding`, `DayOfWeek`, `DateTimeKind`, `StringSplitOptions`, `ConsoleColor`, `Environment+SpecialFolder`, `Environment+SpecialFolderOption`, `EnvironmentVariableTarget`, `RegexOptions`, `NormalizationForm`, `NumberStyles`, `DateTimeStyles`, `UriKind`, `UriPartial`, `Base64FormattingOptions`, `GCCollectionMode`, `PlatformID`, `WildcardOptions`, `CipherMode`, `PaddingMode`, `Net.HttpStatusCode`, `Net.SecurityProtocolType`, `Net.Sockets.AddressFamily`, `Net.NetworkInformation.IPStatus`, `Diagnostics.ProcessWindowStyle`, `Xml.XmlNodeType` | other enums |
+
+## Network
+
+HTTP requests, name resolution and ping are the Nurt commands `http.request`,
+`http.download`, `network.resolve` and `network.ping`, run through the system
+gateway of the session: the zones, the consent and the effect report of the
+engine apply as they do for the cmdlets. Without a gateway name resolution uses
+the system resolver, HTTP uses `ureq` and ping and process start report that
+the engine is needed. `Task` results are completed at once: the `...Async`
+members run the request inside the call and a failure is raised by the call.
+
+| Type | Implemented | Not implemented |
+|---|---|---|
+| `System.Net.IPAddress` | constructors (`byte[]`, `long`), `Parse`, `TryParse`, `IsLoopback`, `Any`, `Loopback`, `Broadcast`, `None`, `IPv6Any`, `IPv6Loopback`, `IPv6None`, `AddressFamily`, `GetAddressBytes`, `MapToIPv4`, `MapToIPv6`, `IsIPv6LinkLocal`, `IsIPv6Multicast`, `IsIPv4MappedToIPv6`, `ScopeId`, `Address`, `Equals`, `ToString`, cast from string | scope id parsing, `IsIPv6SiteLocal`, `IsIPv6Teredo`, span overloads |
+| `System.Net.Dns` | `GetHostName`, `GetHostAddresses`, `GetHostEntry` (string and `IPAddress`), `GetHostAddressesAsync`, `GetHostEntryAsync`; `IPHostEntry` with `HostName`, `AddressList`, `Aliases` | reverse lookup (a name given as address is returned as the host name), cancellation tokens |
+| `System.Net.WebUtility`, `System.Web.HttpUtility` | `UrlEncode`, `UrlDecode`, `HtmlEncode`, `HtmlDecode`, `UrlEncodeToBytes` (upper-case hex for `WebUtility`, lower-case for `HttpUtility`); the HTML entity table holds 25 names | the other `HttpUtility` members (`ParseQueryString`, `JavaScriptStringEncode`), the full HTML 4 entity table |
+| `System.Net.WebClient` | `DownloadString`, `DownloadData`, `DownloadFile`, `UploadString`, `UploadData` (with an optional method), `DownloadStringTaskAsync`, `DownloadFileTaskAsync`, `Headers`, `ResponseHeaders`, `BaseAddress`, `Encoding`; `Credentials`, `Proxy` and `UseDefaultCredentials` are accepted and ignored; an answer of 400 or above raises `WebException` | event based members, `UploadFile`, `QueryString`, `OpenRead`, `OpenWrite` |
+| `System.Net.Http.HttpClient`, `HttpClientHandler` | `GetAsync`, `PostAsync`, `PutAsync`, `PatchAsync`, `DeleteAsync`, `SendAsync`, `Send`, `GetStringAsync`, `GetByteArrayAsync`, `DefaultRequestHeaders`, `Timeout`, `BaseAddress`, `CancelPendingRequests`; handler: `AllowAutoRedirect`, `ServerCertificateCustomValidationCallback` (the dangerous validator or any script block turns verification off) | `GetStreamAsync`, `HttpCompletionOption`, cancellation tokens, cookies, proxies, credentials, HTTP version selection |
+| `HttpRequestMessage`, `HttpResponseMessage`, `HttpMethod`, `HttpContent`, `StringContent`, `ByteArrayContent`, `FormUrlEncodedContent`, `AuthenticationHeaderValue`, header collections | message and content members that scripts use: `Method`, `RequestUri`, `Headers`, `Content`, `StatusCode`, `IsSuccessStatusCode`, `ReasonPhrase`, `EnsureSuccessStatusCode`, `ReadAsStringAsync`, `ReadAsByteArrayAsync`, `ReadAsStreamAsync`; headers: `Add`, `Set`, `Remove`, `Contains`, `GetValues`, `TryAddWithoutValidation`, `Count`, `AllKeys`, `Authorization`, `ContentType`, `ContentLength`, indexer | `MultipartFormDataContent`, `StreamContent`, typed header properties other than the three named |
+| `System.Net.ServicePointManager` | `SecurityProtocol`, `Expect100Continue`, `DefaultConnectionLimit`, `CheckCertificateRevocationList` (stored), `ServerCertificateValidationCallback` (a script block turns verification off for every HTTP type) | `FindServicePoint` |
+| `System.Net.Sockets.TcpClient`, `NetworkStream` | constructors, `Connect`, `ConnectAsync`, `GetStream`, `Close`, `Connected`, `ReceiveTimeout`, `SendTimeout`; stream: `Read`, `Write`, `Flush`, `Close`; the host name goes through the gateway as `network.resolve`, the socket is opened by the library (the engine has no command for a raw socket) | `Available`, `Client`, `TcpListener`, `UdpClient`, `StreamReader` over a network stream |
+| `System.Net.NetworkInformation.Ping`, `PingReply` | `Send(host)`, `Send(host, timeout)`, `SendPingAsync`, `Status`, `RoundtripTime`, `Address` | `PingOptions`, the buffer overloads, `PingReply.Options` |
+
+## Cryptography
+
+Hashes, HMAC and PBKDF2 are implemented over the RustCrypto hash crates;
+AES runs ECB, CBC and GCM over the `aes` crate with the padding schemes in
+this crate. Only 12-byte GCM nonces are accepted.
+
+| Type | Implemented | Not implemented |
+|---|---|---|
+| `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512` and the `Managed` and `CryptoServiceProvider` names, `HashAlgorithm` | `new`, `Create`, `Create(name)`, `HashData`, `ComputeHash` (array, range, stream), `Hash`, `HashSize`, `Initialize`, `Clear` | `TransformBlock` on a hash, `ComputeHashAsync`, `TryComputeHash`, `SHA3`, `SHA256Cng` |
+| `HMACMD5`, `HMACSHA1`, `HMACSHA256`, `HMACSHA384`, `HMACSHA512` | constructors (empty and key), `HashData`, `ComputeHash`, `Key`, `Hash`, `HashSize`, `HashName` | `HMACSHA3`, `TryHashData`, streaming overloads |
+| `HashAlgorithmName` | `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`, `Name`, constructor, `Equals` | |
+| `RandomNumberGenerator`, `RNGCryptoServiceProvider` | `Create`, `Fill`, `GetBytes`, `GetNonZeroBytes`, `GetInt32` (one and two bounds) | `GetItems`, `Shuffle`, `GetString` |
+| `Rfc2898DeriveBytes` | constructors (string password with byte salt and iterations, with a salt size, with a hash name), `GetBytes`, `Reset`, `Pbkdf2`, `IterationCount`, `Salt`, `HashAlgorithm` | `CryptDeriveKey`, `Pbkdf2` with a `string` password or salt overloads |
+| `Aes`, `AesManaged`, `AesCryptoServiceProvider` | `Create`, `Key`, `IV`, `KeySize`, `BlockSize`, `Mode` (CBC, ECB), `Padding` (None, PKCS7, Zeros, ANSIX923, ISO10126), `GenerateKey`, `GenerateIV`, `CreateEncryptor`, `CreateDecryptor` (with and without key and IV), `EncryptCbc`, `DecryptCbc`, `EncryptEcb`, `DecryptEcb`, `Clear`; transform: `TransformBlock`, `TransformFinalBlock` | CFB, OFB and CTS modes, `FeedbackSize` other than the block size, `CryptoStream`, `TryEncrypt*` |
+| `AesGcm` | constructor (key, with a tag size of 12 to 16), `Encrypt`, `Decrypt` with and without associated data | nonces other than 12 bytes, span overloads, `AesCcm`, `ChaCha20Poly1305` |
+| `X509Certificates.X509Certificate2` | constructors from a path or bytes (DER or PEM), `Subject`, `Issuer`, `SerialNumber`, `Thumbprint` (SHA-1), `Version`, `NotBefore`, `NotAfter`, `HasPrivateKey` (always false), `RawData`, `GetRawCertData`, `Export`, `GetCertHashString`, `GetSerialNumberString`, `ToString` | PKCS#12 and private keys (reported as not supported), chain building, `Verify`, extensions, `X509Store`, `PublicKey` |
+
+## Xml
+
+The parser and the tree are written for this crate. A node object is a handle
+to a record of a shared tree, so edits show through every handle. `[xml]` is
+the cast to `XmlDocument`. The adapter of PowerShell lets `$xml.root.child` read
+a child element (its text when it holds only text) or an attribute, and
+`$xml.root.child = 'text'` set the text of a child.
+
+| Type | Implemented | Not implemented |
+|---|---|---|
+| `System.Xml.XmlDocument`, `XmlNode`, `XmlElement`, `XmlAttribute`, `XmlText`, `XmlCDataSection`, `XmlComment`, `XmlDeclaration`, `XmlProcessingInstruction` | `LoadXml`, `Load(path)`, `Save(path)` (indented, with a declaration), `PreserveWhitespace`, `CreateElement`, `CreateAttribute`, `CreateTextNode`, `CreateComment`, `CreateCDataSection`, `CreateXmlDeclaration`, `CreateProcessingInstruction`, `ImportNode`, `AppendChild`, `PrependChild`, `InsertBefore`, `InsertAfter`, `RemoveChild`, `ReplaceChild`, `RemoveAll`, `CloneNode`, `GetAttribute`, `SetAttribute`, `HasAttribute`, `RemoveAttribute`, `GetAttributeNode`, `SetAttributeNode`, `GetElementsByTagName`, `SelectNodes`, `SelectSingleNode`, `Name`, `LocalName`, `Prefix`, `NamespaceURI`, `InnerText`, `InnerXml`, `OuterXml`, `Value`, `NodeType`, `ChildNodes`, `Attributes`, `FirstChild`, `LastChild`, `ParentNode`, `NextSibling`, `PreviousSibling`, `OwnerDocument`, `DocumentElement`, `HasChildNodes`, `IsEmpty` | document type declarations (skipped, never expanded), entity declarations, `Load` from a stream or reader, `Save` to a stream or writer, `Validate`, schemas, `XmlNamespaceManager`, `CreateNavigator`, `XmlReader`, `XmlWriter`, `System.Xml.Linq` |
+| `XmlNodeList`, `XmlAttributeCollection` | `Count`, `Item`, indexers (position and name), `GetNamedItem`, enumeration | live lists: a list is a snapshot |
+| XPath 1.0 (`SelectNodes`, `SelectSingleNode`) | the axes `child`, `attribute`, `descendant`, `descendant-or-self`, `parent`, `ancestor`, `ancestor-or-self`, `self`, `following`, `following-sibling`, `preceding`, `preceding-sibling`; node tests; predicates; unions; the operators `or`, `and`, `=`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, `div`, `mod`; the functions `last`, `position`, `count`, `sum`, `name`, `local-name`, `string`, `concat`, `starts-with`, `ends-with`, `contains`, `substring`, `substring-before`, `substring-after`, `string-length`, `normalize-space`, `translate`, `upper-case`, `lower-case`, `not`, `true`, `false`, `boolean`, `number`, `floor`, `ceiling`, `round` | namespace managers (a prefix in an expression is matched as written), variables, `id`, `lang`, `namespace-uri`, `generate-id`, XPath 2.0 |
+
+## Diagnostics and threading
+
+| Type | Implemented | Not implemented |
+|---|---|---|
+| `System.Diagnostics.Process`, `ProcessStartInfo` | `Start` (info, file, file and arguments), `Start()`, `GetCurrentProcess`, `GetProcessById`, `GetProcessesByName`, `GetProcesses`, `Id`, `ProcessName`, `HasExited`, `ExitCode`, `StartTime`, `ExitTime`, `StartInfo`, `WaitForExit` (with and without a timeout), `Kill`, `StandardOutput`, `StandardError`, `StandardInput`; start info: `FileName`, `Arguments` (split by the Windows rules), `ArgumentList`, `WorkingDirectory`, `UseShellExecute`, `RedirectStandard*`, `CreateNoWindow`, `Verb` (`open` only), `WindowStyle`, `Environment`, `EnvironmentVariables` | events (`OutputDataReceived`, `Exited`), `BeginOutputReadLine`, `WaitForExitAsync`, `Modules`, `Threads`, memory counters, `MainWindowHandle`, `PriorityClass`, `Kill(true)` of a tree, credentials; a process with redirected output runs inside `Start`; a process with redirected input runs at the first read of a result |
+| `System.Diagnostics.Stopwatch` | constructor, `StartNew`, `Start`, `Stop`, `Reset`, `Restart`, `IsRunning`, `Elapsed`, `ElapsedMilliseconds`, `ElapsedTicks`, `GetTimestamp`, `Frequency`, `IsHighResolution`, `ToString` | `GetElapsedTime` |
+| `System.Threading.Thread`, `Interlocked`, `Tasks.Task` | `Thread.Sleep` (milliseconds or `TimeSpan`, interruptible), `Thread.Yield`; `Interlocked.Increment`, `Decrement`, `Add`, `Exchange`, `CompareExchange`, `Read` on `[ref]` arguments; `Task.FromResult`, `CompletedTask`, `WhenAll`, `WaitAll`, `WaitAny`, `Delay`; task members `Result`, `IsCompleted`, `IsFaulted`, `IsCanceled`, `Status`, `Wait`, `GetAwaiter().GetResult()` | new threads, `Task.Run`, `Mutex`, `Monitor`, `SemaphoreSlim`, `CancellationToken`, `ThreadPool`, `Timer` |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
