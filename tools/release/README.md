@@ -54,10 +54,37 @@ Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `n
 | Target | Built | C compiler and linker |
 |---|---|---|
 | `x86_64-unknown-linux-gnu` | always | `cc` of the host |
-| `x86_64-unknown-linux-musl` | `NURT_RELEASE_MUSL=auto` (target installed), `1` or `0` | compiler `packaging/release/zig-cc-musl.sh` (zig cc), linker `cc` |
-| `aarch64-unknown-linux-gnu` | `NURT_RELEASE_AARCH64=auto` (both aarch64 Linux targets installed and zig available), `1` or `0` | `packaging/release/zig-cc-aarch64-linux-gnu.sh` (`-target aarch64-linux-gnu.2.31`) |
+| `x86_64-unknown-linux-musl` | release: always; build: `NURT_RELEASE_MUSL=auto` (target installed), `1` or `0` | compiler `packaging/release/zig-cc-musl.sh` (zig cc), linker `cc` |
+| `aarch64-unknown-linux-gnu` | release: always; build: `NURT_RELEASE_AARCH64=auto` (both aarch64 Linux targets installed and zig available), `1` or `0` | `packaging/release/zig-cc-aarch64-linux-gnu.sh` (`-target aarch64-linux-gnu.2.31`) |
 | `aarch64-unknown-linux-musl` | together with the previous one | `packaging/release/zig-cc-aarch64-linux-musl.sh` |
-| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | unless `--no-windows` | `cargo xwin build --target <target>` with `NURT_REQUIRE_RESOURCES=1` (no resource compiler: the build stops); the setup wizard unless `--no-setup` |
+| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | release: always; build: unless `--no-windows` | `cargo xwin build --target <target>` with `NURT_REQUIRE_RESOURCES=1` (no resource compiler: the build stops); the setup wizard unless `--no-setup` |
+
+### Release and build
+
+A run with `--sign` or `--codesign` is a **release**. It builds the full set of six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64 and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and `NURT_RELEASE_AARCH64=0`: a release never leaves a target out. A run with neither option is a **build**: `auto` (the default of `NURT_RELEASE_MUSL` and `NURT_RELEASE_AARCH64`) builds the musl and aarch64 Linux targets when the environment allows it and logs `skipped target: ...` with the reason otherwise.
+
+Before anything is built, and before the output directory is created, the script checks everything that the targets of the run need and stops at once when something is missing. It lists every problem of the run and the commands that fix it, instead of failing after minutes in the build of one target:
+
+| Checked | Fix that the error names |
+|---|---|
+| The Rust standard library of every target, from `rustup target list --installed` | `rustup target add <the missing targets>`; the error names the `RUSTUP_HOME` and the toolchain that were searched, because a toolchain in another home (for example a private `RUSTUP_HOME`) needs `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` set to it |
+| `rustup` itself | install rustup or put it in `PATH` |
+| `zig` (`ZIG`), for the musl and aarch64 Linux targets | install zig or set `ZIG` |
+| `cargo-xwin`, `clang` (`NURT_MSVC_CLANG`) and a resource compiler (`NURT_RC`, `llvm-rc` or `rc`), for the Windows targets | `cargo install cargo-xwin --locked`; install `clang`, `lld` and `llvm` |
+| `llvm-objcopy` (`LLVM_OBJCOPY`, `llvm-objcopy` or `rust-objcopy`), for the musl targets | install `llvm` or `rustup component add llvm-tools` |
+| `gpg`, with `--sign` | install GnuPG |
+
+The certificates of `--codesign` are checked first (see below), and the PKCS#12 file and the password file before them.
+
+### The macOS archives
+
+The script does not build the archives of macOS (decision D6). The workflow `.github/workflows/release.yml` builds them on a macOS runner:
+
+1. The job `macos` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` from the tag `v<version>` and packs `nurt-<version>-<target>.tar.gz` and `nurt-lib-<version>-<target>.tar.gz` with `packaging/release/pack.py`; they are the artifacts `macos-archive-<target>`.
+2. The files of the output directory of this script (the archives of Linux and Windows, the setup wizards, `checksums.txt`) are attached to the GitHub Release `v<version>`.
+3. The job `prepare` (`needs: macos`) downloads the archives and `checksums.txt` from the release, copies the four macOS archives from the artifacts into the same directory, replaces or adds their lines in `checksums.txt`, sorts it, verifies it with `sha256sum --check --strict`, signs it again with the release key of the workflow (`checksums.txt.asc`) and uploads `checksums.txt`, `checksums.txt.asc` and the macOS archives to the release.
+
+So the `checksums.txt.asc` that this script writes with `--sign` covers the files of this script only; the file that the release publishes is the one that the job `prepare` signs after the macOS archives are added.
 
 For the targets built with zig the script sets `CC_<target>`, `AR_<target>` (`packaging/release/zig-ar.sh`, `zig ar`) and `CFLAGS_<target>=-fno-sanitize=undefined` and, for aarch64, `CARGO_TARGET_<TARGET>_LINKER`, unless the caller has set them; `ZIG` names the zig executable (`zig` by default). The wrappers drop the option `--target=...` of the `cc` crate and, for aarch64, the linker options `-Wl,--fix-cortex-a53-843419` and `-Wl,-O1`, which zig rejects or warns about.
 
