@@ -21,7 +21,7 @@ use nurt_ps_runtime::{
 };
 
 use crate::clock::{format_net, to_utc};
-use crate::management::common::{Target, resolve_targets};
+use crate::management::common::{Target, iis_paths, resolve_targets};
 use crate::objects::entry_object;
 use crate::paths::entry_info;
 use crate::program::Prog;
@@ -463,6 +463,13 @@ fn set_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     };
     let value = args.get("Value").cloned().unwrap_or(Value::Null);
     let type_name = args.text(cx, "Type");
+    let iis = iis_paths(cx, args);
+    if !iis.is_empty() {
+        for path in iis {
+            crate::admin::iis::set_item_property(cx, &path, &name, &value)?;
+        }
+        return Ok(());
+    }
     for target in resolve_targets(cx, args, false, false)? {
         match target.provider {
             ProviderKind::FileSystem => {

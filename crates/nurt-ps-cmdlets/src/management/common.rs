@@ -61,6 +61,21 @@ pub(crate) fn provider_available(
     }
 }
 
+/// Whether a path text names the drive `IIS:` of the administration
+/// providers.
+pub(crate) fn is_iis_path(text: &str) -> bool {
+    text.get(..4)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("iis:"))
+}
+
+/// The path texts of `Path` and `LiteralPath` that name the drive `IIS:`.
+/// The drive is served by `admin::iis`, which reads the configuration of the
+/// web server through the engine.
+pub(crate) fn iis_paths(cx: &mut dyn CmdletContext, args: &Args) -> Vec<String> {
+    let (texts, _) = path_texts(cx, args);
+    texts.into_iter().filter(|text| is_iis_path(text)).collect()
+}
+
 /// The path texts of the parameters `Path` and `LiteralPath`; the second
 /// value tells that they are literal.
 pub(crate) fn path_texts(cx: &mut dyn CmdletContext, args: &Args) -> (Vec<String>, bool) {
@@ -168,6 +183,20 @@ pub(crate) fn separator(platform: Platform) -> char {
         '\\'
     } else {
         '/'
+    }
+}
+
+#[cfg(test)]
+mod iis_tests {
+    use super::is_iis_path;
+
+    #[test]
+    fn the_drive_iis_is_recognized_without_regard_to_case() {
+        assert!(is_iis_path("IIS:\\Sites\\Default"));
+        assert!(is_iis_path("iis:/AppPools"));
+        assert!(!is_iis_path("C:\\iis"));
+        assert!(!is_iis_path("II"));
+        assert!(!is_iis_path(""));
     }
 }
 

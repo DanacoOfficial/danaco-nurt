@@ -657,6 +657,14 @@ impl Session {
         }
     }
 
+    /// Whether the last run ended with an explicit `exit`; the interactive
+    /// loop of the facade stops then, and `pwsh -Command` keeps the number
+    /// of the `exit` instead of deriving the code from `$?`.
+    #[must_use]
+    pub fn exit_requested(&self) -> bool {
+        self.ip.exit_code.is_some()
+    }
+
     /// Whether the last statement succeeded (`$?`); `pwsh -Command` exits
     /// with 1 when it did not.
     #[must_use]
