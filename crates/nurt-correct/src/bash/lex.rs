@@ -787,6 +787,10 @@ impl Lexer {
                     quoted,
                 });
             }
+            Some('\'') if !quoted => {
+                self.bump();
+                self.ansi_quoted(builder)?;
+            }
             Some(c) if c.is_ascii_digit() || "@*#?$!-".contains(c) => {
                 self.bump();
                 self.bump();
@@ -807,6 +811,81 @@ impl Lexer {
             }
         }
         Ok(())
+    }
+
+    /// Reads `'…'` of the form `$'…'`, whose backslash escapes stand for the
+    /// characters of the C language: `\n`, `\t`, `\\`, `\'`, `\xHH` and `\NNN`.
+    /// A value of zero or above 127 and an escape without a meaning stay as
+    /// written.
+    fn ansi_quoted(&mut self, builder: &mut WordBuilder) -> Result<(), LexError> {
+        let start = self.mark();
+        self.bump();
+        builder.open(Quoting::Single);
+        loop {
+            let Some(c) = self.bump() else {
+                return Err(error_at(start.line, start.column, "unterminated `$'`"));
+            };
+            if c == '\'' {
+                return Ok(());
+            }
+            if c != '\\' {
+                builder.literal(c, Quoting::Single);
+                continue;
+            }
+            let Some(next) = self.bump() else {
+                return Err(error_at(start.line, start.column, "unterminated `$'`"));
+            };
+            let decoded = match next {
+                'n' => Some('\n'),
+                't' => Some('\t'),
+                'r' => Some('\r'),
+                'a' => Some('\u{7}'),
+                'b' => Some('\u{8}'),
+                'e' | 'E' => Some('\u{1b}'),
+                'f' => Some('\u{c}'),
+                'v' => Some('\u{b}'),
+                '\\' | '\'' | '"' | '?' => Some(next),
+                'x' => self.ansi_number(16, 2),
+                '0'..='7' => self.ansi_octal(next),
+                _ => None,
+            };
+            match decoded {
+                Some(character) => builder.literal(character, Quoting::Single),
+                None => {
+                    builder.literal('\\', Quoting::Single);
+                    builder.literal(next, Quoting::Single);
+                }
+            }
+        }
+    }
+
+    /// Reads at most `width` digits of `radix` after `\x`; `None` when there is
+    /// no digit or the value is zero or above 127, and then nothing is
+    /// consumed.
+    fn ansi_number(&mut self, radix: u32, width: usize) -> Option<char> {
+        let digits: String = (0..width)
+            .map_while(|offset| self.peek(offset).filter(|c| c.is_digit(radix)))
+            .collect();
+        let value = u32::from_str_radix(&digits, radix)
+            .ok()
+            .filter(|v| (1..0x80).contains(v))?;
+        for _ in 0..digits.len() {
+            self.bump();
+        }
+        char::from_u32(value)
+    }
+
+    /// Reads the octal escape `\NNN` whose first digit `first` was read.
+    fn ansi_octal(&mut self, first: char) -> Option<char> {
+        let mut digits = String::from(first);
+        digits.extend((0..2).map_while(|offset| self.peek(offset).filter(|c| c.is_digit(8))));
+        let value = u32::from_str_radix(&digits, 8)
+            .ok()
+            .filter(|v| (1..0x80).contains(v))?;
+        for _ in 0..digits.len() - 1 {
+            self.bump();
+        }
+        char::from_u32(value)
     }
 
     /// Reads from an opening delimiter to the matching closing one and
@@ -1083,6 +1162,13 @@ mod tests {
         assert_eq!(glued[1].literal().as_deref(), Some("/ab"));
         let quoted = words("echo \"a\\\r\nb\"");
         assert_eq!(quoted[1].literal().as_deref(), Some("ab"));
+    }
+
+    #[test]
+    fn ansi_c_quotes_decode_their_escapes() {
+        let word = &words(r"IFS=$'a\tb\n\x41\101\'\q'")[0];
+        assert_eq!(word.literal().as_deref(), Some("IFS=a\tb\nAA'\\q"));
+        assert!(lex(r"echo $'abc").is_err());
     }
 
     #[test]
