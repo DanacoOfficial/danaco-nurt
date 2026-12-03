@@ -215,6 +215,65 @@ canonical = 'processes pid: 4132 |> stop signal: kill'
 outcome = "corrected"
 
 [[entry]]
+id = "B36b"
+topic = "Processes and system"
+habit = "kill -USR1 4132"
+canonical = 'processes pid: 4132 |> signal usr1'
+outcome = "corrected"
+note = "the program goes on after the signal; stop would end it after grace"
+
+[[entry]]
+id = "B36c"
+topic = "Processes and system"
+habit = "kill -l"
+canonical = 'signals'
+outcome = "corrected"
+
+[[entry]]
+id = "B36d"
+topic = "Processes and system"
+habit = "killall -HUP nginx"
+canonical = 'processes name: "nginx" |> stop signal: hangup'
+outcome = "corrected"
+
+[[entry]]
+id = "B36e"
+topic = "Processes and system"
+habit = "renice -n 10 -p 4132"
+canonical = 'processes pid: 4132 |> renice 10'
+outcome = "corrected"
+
+[[entry]]
+id = "B36f"
+topic = "Processes and system"
+habit = "ulimit -n 4096"
+canonical = 'session max_open_files: 4096'
+outcome = "corrected"
+note = "the limit applies to every program of the session"
+
+[[entry]]
+id = "B36g"
+topic = "Processes and system"
+habit = "umask 022"
+canonical = 'session umask: "022"'
+outcome = "corrected"
+
+[[entry]]
+id = "B36h"
+topic = "Processes and system"
+habit = "wait"
+canonical = 'jobs wait: 1h until: all_finished'
+outcome = "corrected"
+note = "the wait ends after the time given, at most run.max_wait"
+
+[[entry]]
+id = "B36i"
+topic = "Processes and system"
+habit = "disown"
+canonical = 'jobs state: running |> disown'
+outcome = "corrected"
+
+[[entry]]
 id = "B29"
 topic = "Running programs"
 habit = "npm run build &"
@@ -246,6 +305,30 @@ habit = "CI=1 npm test"
 canonical = 'run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}'
 outcome = "error"
 note = "there is no current directory; the fix passes the directory as cwd or base"
+
+[[entry]]
+id = "B60"
+topic = "Running programs"
+habit = "make test -j4"
+canonical = 'run ["make", "test", "-j4"]'
+outcome = "corrected"
+note = "a program of the system needs neither run nor a list; the words keep the quoting of the shell"
+
+[[entry]]
+id = "B60b"
+topic = "Running programs"
+habit = "^find /home/user/app -name build"
+canonical = 'run ["find", "/home/user/app", "-name", "build"]'
+outcome = "corrected"
+note = "a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name"
+
+[[entry]]
+id = "B61"
+topic = "Running programs"
+habit = "grep --null-data error /home/user/app/a.log"
+canonical = 'run ["grep", "--null-data", "error", "/home/user/app/a.log"]'
+outcome = "corrected"
+note = "a flag that has no equivalent in Nurt does not stop the call: the program runs as written, without a shell, and the report says fallback: run"
 
 [[entry]]
 id = "B32"
@@ -335,6 +418,84 @@ topic = "Control flow"
 habit = "select c in red green; do mkdir -p /home/user/out; break; done"
 canonical = "repeat until: false {\n    let c = ask \"#? \" choices: [\"red\", \"green\"]\n    create \"/home/user/out\" type: directory\n    break\n}"
 outcome = "corrected"
+
+[[entry]]
+id = "B62"
+topic = "Programs of the system"
+habit = "jq -r .name /home/user/app/a.json"
+canonical = 'run ["jq", "-r", ".name", "/home/user/app/a.json"]'
+outcome = "corrected"
+note = "a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program"
+
+[[entry]]
+id = "B62b"
+topic = "Programs of the system"
+habit = "docker ps -a"
+canonical = 'run ["docker", "ps", "-a"]'
+outcome = "corrected"
+
+[[entry]]
+id = "B24"
+topic = "Programs of the system"
+habit = "make test | tail -20"
+canonical = 'run ["make", "test"] tail: 20'
+outcome = "corrected"
+note = "head, tail and grep after a program are the parameters head, tail and filter of run"
+
+[[entry]]
+id = "B17b"
+topic = "Text"
+habit = "cat /home/user/app/a.log | sed -n '2,4p'"
+canonical = 'lines "/home/user/app/a.log" |> filter no >= 2 and no <= 4'
+outcome = "corrected"
+note = "sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters"
+
+[[entry]]
+id = "B14b"
+topic = "Files"
+habit = "find /home/user/app -type f -empty"
+canonical = 'find "/home/user/app" type: file |> filter size == 0'
+outcome = "corrected"
+note = "-empty is translated for files only"
+
+[[entry]]
+id = "B63e"
+topic = "Text"
+habit = "cat /home/user/app/a.txt | tr -d '\\r'"
+canonical = 'lines "/home/user/app/a.txt" |> replace /[\r]/ ""'
+outcome = "corrected"
+note = "tr after a command that gives lines is a stage: -d, -s and single characters are replace"
+
+[[entry]]
+id = "B63"
+topic = "Programs of the system"
+habit = "ping -c 3 example.org"
+canonical = 'network.ping "example.org" count: 3'
+outcome = "corrected"
+note = "a program with a command of Nurt is replaced by it"
+
+[[entry]]
+id = "B63b"
+topic = "Programs of the system"
+habit = "journalctl -u nginx -n 50"
+canonical = 'logs unit: "nginx" limit: 50'
+outcome = "corrected"
+
+[[entry]]
+id = "B63c"
+topic = "Programs of the system"
+habit = "xz -d /home/user/app/a.log.xz"
+canonical = 'decompress "/home/user/app/a.log.xz" keep: false'
+outcome = "corrected"
+note = "xz removes the source file unless -k is given"
+
+[[entry]]
+id = "B63d"
+topic = "Programs of the system"
+habit = "cut -d, -f1,3 /home/user/app/a.csv"
+canonical = 'lines "/home/user/app/a.csv" |> split "," names: ["f1", "f2", "f3"] |> select cells.f1 cells.f3'
+outcome = "corrected"
+note = "cut with a delimiter of one character and a list of columns is split and select; characters, bytes and open ranges run as the program"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

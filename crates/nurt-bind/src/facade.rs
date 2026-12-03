@@ -6,7 +6,7 @@
 // Responsibility:   Binding of program text with notation correction.
 // Dependencies:     ScalarType, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of program text with notation correction.
@@ -55,7 +55,7 @@ use crate::bare::quote_path_places;
 use crate::binder::{bind_corrected, bind_document};
 use crate::cast::expr_span;
 use crate::catalog::Catalog;
-use crate::context::{BindContext, UNCORRECTED_REV};
+use crate::context::{BindContext, Programs, UNCORRECTED_REV};
 use crate::correct::{Applied, Change, Corrector, Edit, located};
 
 /// Help topic of correction errors.
@@ -125,11 +125,12 @@ pub fn bind_with_correction(
 ) -> Result<Outcome, Error> {
     let mut syntax = config.syntax.clone();
     syntax.variant = variant;
-    let view = CommandView::new(catalog);
     let mut context = context.clone();
     if context.base.is_none() {
         context.base.clone_from(&config.scope.base);
     }
+    let programs = context.programs.clone();
+    let view = CommandView::new(catalog, &programs);
     let read = match front_for_binding(
         text,
         &syntax,
@@ -934,13 +935,15 @@ impl Editor<'_> {
 /// View of the catalog needed by the lexical correction rules.
 struct CommandView<'c> {
     catalog: &'c Catalog,
+    programs: &'c Programs,
     names: Vec<&'c str>,
 }
 
 impl<'c> CommandView<'c> {
-    fn new(catalog: &'c Catalog) -> Self {
+    fn new(catalog: &'c Catalog, programs: &'c Programs) -> Self {
         Self {
             catalog,
+            programs,
             names: catalog
                 .commands()
                 .iter()
@@ -961,6 +964,10 @@ impl CatalogView for CommandView<'_> {
 
     fn is_mutating(&self, name: &str) -> bool {
         self.catalog.command(name).is_some_and(is_effecting)
+    }
+
+    fn is_program(&self, name: &str) -> bool {
+        self.programs.contains(name)
     }
 
     fn can_take_argument(&self, command: &str, position: usize, shape: ArgumentShape) -> bool {

@@ -23,6 +23,8 @@ only the tool differs.
 | [`fixtures/`](fixtures/) | shared initial file trees | CC BY 4.0 |
 | [`protocol/`](protocol/) | protocol, system message, tool definitions, model configurations, schemas, container images | CC BY 4.0 |
 | [`data/`](data/) | pair data set "task → Danaco Nurt program" | CC BY 4.0 |
+| [`suites/`](suites/) | timing suites that compare JavaScript engines, Node.js layers and package managers (`nurt-bench suite`) | Apache-2.0 |
+| [`engines/`](engines/) | programs that run a JavaScript file with an engine, for the timing suites | Apache-2.0 |
 
 The runner, the analysis and the data set generator are the crate
 `crates/nurt-bench` (Apache-2.0), with the executable `nurt-bench`.
