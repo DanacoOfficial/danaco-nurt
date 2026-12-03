@@ -22,6 +22,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | corrected automatically: recursion is implicit and a missing path is skipped |
+| B01 | `rm -f /home/user/app/{a,b}.tmp` | `remove "/home/user/app/a.tmp" "/home/user/app/b.tmp"` | corrected automatically: a brace expansion is expanded as the shell does; `for i in {1..10}` is `each 1..10 as i { … }` |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | corrected automatically: the glob is expanded as bash would, without recursion |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | corrected automatically |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | corrected automatically |
