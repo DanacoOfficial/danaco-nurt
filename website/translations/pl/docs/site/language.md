@@ -37,6 +37,28 @@ while @i < 3 {
 @i
 ```
 
+## Zmienne i liczniki {#variables-and-counters}
+
+`let name = expression` zapisuje wartość: `let i = 0`, `let limit = 10mb`, `let names = ["a", "b"]`, `let next = @i + 1`. Prawa strona jest wyrażeniem, gdy zaczyna się od literału, `-`, `not`, `(`, `[`, `{` albo od odwołania, po którym następuje operator; każda inna prawa strona jest potokiem (`let n = @files |> count`). Zapisaną wartością jest wynik `evaluate expression`, a program jest drukowany w tej długiej postaci.
+
+`name += expression` oraz postacie `-=`, `*=` i `/=` zmieniają nazwę, która jest już powiązana: `i += 1` oznacza `let i = @i + 1`. Operator i znak równości zapisuje się razem. Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje nową wartość po bloku, więc licznik, suma lub flaga działają w `while`, `each` i `repeat`; nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
+```nurt example
+let total = 0b
+each (find "/home/user/app" glob: "**/*.log") as f {
+    total += f.size
+}
+@total
+```
+
+```nurt example
+let i = 0
+while @i < 3 {
+    i += 1
+}
+@i
+```
+
 ## Wartości {#values}
 
 | Rodzaj | Zapis | Przykład |

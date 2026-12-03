@@ -39,7 +39,8 @@ pub mod repair;
 use std::ops::Range;
 
 use nurt_contracts::ast::{
-    AST_VERSION, AstDocument, Expr, Head, Let, Meta, Pipeline, Program, Ref, Span, Stage, Statement,
+    AST_VERSION, Arg, AstDocument, BinOp, Expr, Head, Let, Meta, Pipeline, Program, Ref, Span,
+    Stage, Statement,
 };
 
 use crate::error::SyntaxError;
@@ -571,6 +572,9 @@ impl<'a> Parser<'a> {
         if self.at(&TokenKind::Let) {
             return self.parse_let(syntax).map(Statement::Let);
         }
+        if let Some(operator) = self.compound_assignment() {
+            return self.parse_assignment(operator, syntax).map(Statement::Let);
+        }
         match self.current.kind {
             TokenKind::Ident | TokenKind::At => {
                 let pipeline = self.parse_pipeline(syntax)?;
@@ -587,11 +591,160 @@ impl<'a> Parser<'a> {
         }
         let name = self.bump(LexContext::Value)?;
         self.expect(&TokenKind::Eq, LexContext::Value, "`=`")?;
-        let pipeline = self.parse_pipeline(syntax)?;
+        let pipeline = if self.starts_value_expression() {
+            self.parse_value_binding(syntax)?
+        } else {
+            self.parse_pipeline(syntax)?
+        };
         let span = join(keyword.span, pipeline.span);
         self.check_height(pipeline.height + 1, span)?;
         Ok(Let {
             name: self.slice(&name).to_owned(),
+            value: pipeline.value,
+            span: Some(span),
+        })
+    }
+
+    /// Whether the right side of a `let` is an expression and not a
+    /// pipeline: it starts with a literal, `-`, `not`, `(`, `[`, `{` or `..`,
+    /// or with a reference that an operator follows.
+    fn starts_value_expression(&mut self) -> bool {
+        match self.current.kind {
+            TokenKind::Int
+            | TokenKind::Number
+            | TokenKind::Size
+            | TokenKind::Duration
+            | TokenKind::Text
+            | TokenKind::RawText
+            | TokenKind::Regex
+            | TokenKind::True
+            | TokenKind::False
+            | TokenKind::Null
+            | TokenKind::Minus
+            | TokenKind::Not
+            | TokenKind::LParen
+            | TokenKind::LBracket
+            | TokenKind::LBrace
+            | TokenKind::DotDot => true,
+            TokenKind::At => self.reference_precedes_operator(),
+            _ => false,
+        }
+    }
+
+    /// Whether the reference at the current token is followed by a binary
+    /// operator; the tokens read ahead are rewound.
+    fn reference_precedes_operator(&mut self) -> bool {
+        let checkpoint = self.checkpoint();
+        let parsed = self.parse_ref();
+        let follows = parsed.is_ok()
+            && matches!(
+                self.current.kind,
+                TokenKind::Plus
+                    | TokenKind::Minus
+                    | TokenKind::Star
+                    | TokenKind::Slash
+                    | TokenKind::EqEq
+                    | TokenKind::NotEq
+                    | TokenKind::Lt
+                    | TokenKind::Le
+                    | TokenKind::Gt
+                    | TokenKind::Ge
+                    | TokenKind::Tilde
+                    | TokenKind::NotTilde
+                    | TokenKind::And
+                    | TokenKind::Or
+                    | TokenKind::In
+            );
+        self.rewind(checkpoint);
+        follows
+    }
+
+    /// Parses the expression that is the value of a `let` into the pipeline
+    /// `evaluate EXPRESSION`, which is how the tree holds it.
+    fn parse_value_binding(
+        &mut self,
+        syntax: &dyn StageSyntax,
+    ) -> Result<Parsed<Pipeline>, SyntaxError> {
+        let value = expr::ExprParser::new(syntax).parse_expression(self)?;
+        self.value_pipeline(value)
+    }
+
+    /// The pipeline `evaluate EXPRESSION` of an expression.
+    fn value_pipeline(&self, value: Node) -> Result<Parsed<Pipeline>, SyntaxError> {
+        let span = value.span;
+        let height = value.height + 2;
+        self.check_height(height, span)?;
+        let stage = Stage {
+            name: "evaluate".to_owned(),
+            args: vec![Arg {
+                name: None,
+                value: value.value,
+                span: Some(span),
+            }],
+            span: Some(span),
+        };
+        Ok(Parsed {
+            value: Pipeline {
+                head: Head::Stage(stage),
+                stages: Vec::new(),
+                span: Some(span),
+            },
+            span,
+            range: value.range,
+            height,
+        })
+    }
+
+    /// The operator of a compound assignment `name += expression` that starts
+    /// the statement, read from the text without consuming a token.
+    fn compound_assignment(&self) -> Option<BinOp> {
+        if self.current.kind != TokenKind::Ident {
+            return None;
+        }
+        let rest = self.text.get(self.current.range.end..)?;
+        let mut chars = rest.trim_start_matches([' ', '\t']).chars();
+        let operator = match chars.next()? {
+            '+' => BinOp::Add,
+            '-' => BinOp::Sub,
+            '*' => BinOp::Mul,
+            '/' => BinOp::Div,
+            _ => return None,
+        };
+        (chars.next() == Some('=') && chars.next() != Some('=')).then_some(operator)
+    }
+
+    /// Parses `name += expression` and its forms into the `let` of
+    /// `evaluate @name + expression`.
+    fn parse_assignment(
+        &mut self,
+        operator: BinOp,
+        syntax: &dyn StageSyntax,
+    ) -> Result<Let, SyntaxError> {
+        let name = self.bump(LexContext::Operator)?;
+        let target = self.slice(&name).to_owned();
+        self.bump(LexContext::Operator)?;
+        self.expect(&TokenKind::Eq, LexContext::Value, "`=`")?;
+        let operand = expr::ExprParser::new(syntax).parse_expression(self)?;
+        let span = join(name.span, operand.span);
+        let current = Expr::Ref(Ref {
+            name: target.clone(),
+            fields: Vec::new(),
+            span: Some(name.span),
+        });
+        let value = Expr::Bin {
+            op: operator,
+            l: Box::new(current),
+            r: Box::new(operand.value),
+            span: Some(span),
+        };
+        let pipeline = self.value_pipeline(Parsed {
+            value,
+            span,
+            range: name.range.start..operand.range.end,
+            height: operand.height + 1,
+        })?;
+        Ok(Let {
+            name: target,
             value: pipeline.value,
             span: Some(span),
         })

@@ -122,6 +122,34 @@ A pipeline in parentheses is a value: in a condition or a source it runs and
 yields the only field of its only record, the only record, or the list of
 records. A pipeline of the form `((a …) |> b)` is the pipeline `a … |> b`.
 
+## 8. Values and assignment
+
+```ebnf
+let         = "let" , IDENT , "=" , ( pipeline | value_expression ) ;
+statement   = … | assignment ;
+assignment  = IDENT , ( "+=" | "-=" | "*=" | "/=" ) , expression ;
+value_expression = literal | "-" , postfix | "not" , comparison
+                 | "(" , expression , ")" | list | map
+                 | ref , binary_operator , expression ;
+```
+
+The right side of a `let` is an expression when it starts with a literal, `-`,
+`not`, `(`, `[`, `{` or `..`, or with a reference that a binary operator
+follows. Any other right side is a pipeline, so `let b = @a`, `let b = @a |> count`
+and `let n = f(1)` keep their meaning. The surface tree has no node for the
+expression form: `let i = @i + 1` is the `let` of the pipeline
+`evaluate @i + 1`, and the printer writes that long form.
+
+`name op= expression` is the `let` of the same name whose value is
+`@name op expression`: `i += 1` is `let i = evaluate @i + 1`. The operator and the
+equals sign are written together; the statement is a compound assignment only
+when an identifier at the start of a statement is followed by one of the four
+operators and `=` without whitespace between them.
+
+A name that is bound before a block and bound again inside it keeps the new value
+after the block, so a counter or a sum works in `while`, `each` and `repeat`. A
+name that is bound for the first time inside a block is gone after it.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

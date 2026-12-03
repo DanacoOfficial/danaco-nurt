@@ -123,6 +123,34 @@ Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daj
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci
 `((a …) |> b)` jest potokiem `a … |> b`.
 
+## 8. Wartości i przypisanie {#8-values-and-assignment}
+
+```ebnf
+let         = "let" , IDENT , "=" , ( pipeline | value_expression ) ;
+statement   = … | assignment ;
+assignment  = IDENT , ( "+=" | "-=" | "*=" | "/=" ) , expression ;
+value_expression = literal | "-" , postfix | "not" , comparison
+                 | "(" , expression , ")" | list | map
+                 | ref , binary_operator , expression ;
+```
+
+Prawa strona `let` jest wyrażeniem, gdy zaczyna się od literału, `-`, `not`, `(`,
+`[`, `{` lub `..` albo od odwołania, po którym następuje operator dwuargumentowy.
+Każda inna prawa strona jest potokiem, więc `let b = @a`, `let b = @a |> count`
+i `let n = f(1)` zachowują dotychczasowe znaczenie. Drzewo powierzchniowe nie ma
+węzła dla postaci wyrażenia: `let i = @i + 1` jest instrukcją `let` potoku
+`evaluate @i + 1`, a drukarka zapisuje tę długą postać.
+
+`name op= expression` jest instrukcją `let` o tej samej nazwie, której wartością
+jest `@name op expression`: `i += 1` oznacza `let i = evaluate @i + 1`. Operator
+i znak równości zapisuje się razem; instrukcja jest przypisaniem złożonym tylko
+wtedy, gdy po identyfikatorze na początku instrukcji następuje jeden z czterech
+operatorów i `=` bez odstępu między nimi.
+
+Nazwa powiązana przed blokiem i powiązana ponownie wewnątrz niego zachowuje
+nową wartość po bloku, więc licznik lub suma działają w `while`, `each` i
+`repeat`. Nazwa powiązana po raz pierwszy wewnątrz bloku znika po nim.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
