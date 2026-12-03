@@ -109,7 +109,6 @@ def paragraph(f, lines, x, y, dark=True, size=17, leading=28):
 
 
 def cover(f):
-    stacked = lockup.files(HERE.parent / "branding" / "x", "caps") if False else None
     text_d, width = lockup.words("custom", B.SILVER, B.WHITE)
     scale = 1.9
     mark_size = 230
@@ -798,3 +797,7 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

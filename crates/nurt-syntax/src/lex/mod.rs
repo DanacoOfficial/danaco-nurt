@@ -436,6 +436,8 @@ impl<'a> Lexer<'a> {
         }
         self.previous = match kind {
             TokenKind::PipeGt
+            | TokenKind::AndAnd
+            | TokenKind::OrOr
             | TokenKind::Eq
             | TokenKind::Comma
             | TokenKind::Foreign(

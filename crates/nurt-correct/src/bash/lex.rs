@@ -245,6 +245,42 @@ impl Word {
         Some(text)
     }
 
+    /// The process substitution that the word is: whether it is `>(…)`, which
+    /// the program writes to, and not `<(…)`, which it reads, and the command
+    /// inside the parentheses.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use nurt_correct::bash::{PosixTokenKind, lex};
+    ///
+    /// let tokens = lex("diff <(sort a) <(sort b)")?;
+    /// let PosixTokenKind::Word(word) = &tokens[1].kind else { unreachable!() };
+    /// assert_eq!(word.process_substitution(), Some((false, "sort a")));
+    /// # Ok::<(), nurt_correct::bash::LexError>(())
+    /// ```
+    #[must_use]
+    pub fn process_substitution(&self) -> Option<(bool, &str)> {
+        let output = self.raw.starts_with(">(");
+        if !output && !self.raw.starts_with("<(") {
+            return None;
+        }
+        let [
+            WordPart::Literal {
+                text,
+                quoting: Quoting::Escaped,
+            },
+        ] = self.parts.as_slice()
+        else {
+            return None;
+        };
+        if *text != self.raw {
+            return None;
+        }
+        let body = self.raw.strip_prefix(['<', '>'])?.strip_prefix('(')?;
+        body.strip_suffix(')').map(|body| (output, body))
+    }
+
     /// Whether the word contains a parameter expansion or a substitution.
     #[must_use]
     pub fn has_expansion(&self) -> bool {
@@ -378,6 +414,7 @@ impl Lexer {
                 }
                 '\n' => self.newline()?,
                 '#' => self.comment(),
+                '<' | '>' if self.peek(1) == Some('(') => self.process_substitution()?,
                 '&' | '|' | ';' | '(' | ')' | '<' | '>' => self.operator(None)?,
                 _ => self.word()?,
             }
@@ -438,6 +475,25 @@ impl Lexer {
         for index in pending {
             self.here_doc_body(index)?;
         }
+        Ok(())
+    }
+
+    /// A process substitution, `<(…)` or `>(…)`, as one word whose text is
+    /// the substitution as written.
+    fn process_substitution(&mut self) -> Result<(), LexError> {
+        let start = self.mark();
+        let begin = self.pos;
+        self.bump();
+        self.balanced(start, '(', ')')?;
+        let raw: String = self.chars[begin..self.pos].iter().collect();
+        let word = Word {
+            raw: raw.clone(),
+            parts: vec![WordPart::Literal {
+                text: raw,
+                quoting: Quoting::Escaped,
+            }],
+        };
+        self.push(PosixTokenKind::Word(word), start);
         Ok(())
     }
 
