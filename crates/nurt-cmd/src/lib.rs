@@ -1,0 +1,47 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-cmd
+// Responsibility:   Interpreter of batch files and cmd command lines for Danaco Nurt.
+// Dependencies:     builtins, encoding, env, expand, interp, limits, os, parse, reader
+// Author:           Danaco Official
+// Version:          0.1.6, 2026-12-03
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Interpreter of batch files and `cmd` command lines for Danaco Nurt.
+//!
+//! The crate follows the phases of `cmd.exe`:
+//!
+//! | Phase | Task | Module |
+//! |---|---|---|
+//! | 0 | logical lines, continuation with `^`, blocks, labels | [`reader`] |
+//! | 1 | percent expansion: `%%`, `%1`, `%*`, `%~dp0`, `%x%`, `%x:a=b%`, `%x:~n,m%` | [`expand`] |
+//! | 2 | escapes, operators, blocks, `if`, `for` and redirections into a tree | [`parse`] |
+//! | 3 | delayed expansion `!x!`, when a command runs | [`expand`] |
+//! | 5-7 | display of echo, redirections, internal commands | [`interp`] |
+//!
+//! The environment of the interpreter and its dynamic variables are in
+//! [`env`], the limits of `cmd.exe` in [`limits`] and the decoding of the
+//! code pages of the console in [`encoding`]. The [`interp::Interpreter`]
+//! runs batch files and command lines.
+//! Unsafe code is limited to the
+//! module `os`, which wraps the path functions of the Windows API; every
+//! block documents its safety conditions.
+
+#![deny(missing_docs)]
+
+pub mod encoding;
+pub mod env;
+pub mod expand;
+pub mod interp;
+pub mod limits;
+pub mod parse;
+pub mod reader;
+
+mod builtins;
+mod os;
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -521,6 +521,8 @@ Wynik zakończonego uruchomienia programu.
 | `attempts` | int | nie | Liczba prób, gdy `retry` dopuściło więcej niż jedną. |
 | `retried` | list<text> | nie | Przyczyna każdej powtórzonej próby, po kolei: nazwa dopasowanej reguły `nurt-transient-rules/1` albo `exit N` dla `retry_codes`. |
 | `retry_of` | text | nie | Zadanie, które to uruchomienie powtarza, dla uruchomienia rozpoczętego przez `retry`. |
+| `stages` | list<object [`PipeStage`](#pipestage)> | nie | Etapy potoku rozpoczętego przez `pipe`, po kolei. |
+| `pipe_status` | list<int> | nie | Status każdego etapu potoku w postaci, w jakiej powłoka podaje go w `PIPESTATUS`, w kolejności etapów. |
 
 ### job {#job}
 
@@ -1711,6 +1713,26 @@ Jedna partia uruchomienia na strumieniu rekordów.
 | `args` | list<text> | tak | Argumenty partii. |
 | `exit_code` | int | tak | Kod wyjścia. |
 | `elapsed` | duration | tak | Czas, który upłynął. |
+
+### PipeStage {#pipestage}
+
+Jeden etap potoku programów rozpoczętego przez `pipe`.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `no` | int | tak | Numer etapu, od 1. |
+| `command` | list<text> | tak | Program i argumenty etapu. |
+| `program` | path | tak | Program po rozwiązaniu w ścieżce wyszukiwania. |
+| `pid` | int | tak | Identyfikator procesu. |
+| `exit_code` | int | tak | Kod wyjścia, `-1`, gdy etap zakończył się sygnałem lub limitem. |
+| `status` | int | tak | Status w postaci, w jakiej powłoka podaje go w `PIPESTATUS`: kod wyjścia albo 128 plus numer sygnału, który zakończył etap. |
+| `elapsed` | duration | tak | Czas, który upłynął. |
+| `signal` | enum(terminate\|kill\|interrupt\|hangup\|quit\|abort\|segv\|bus\|fpe\|ill\|pipe\|other) | nie | Sygnał, który zakończył etap. |
+| `killed_by` | enum(timeout\|idle\|limit\|stop\|cancel) | nie | Kto zakończył etap. |
+| `stdout_bytes` | int | tak | Bajty, które etap zapisał na standardowe wyjście. |
+| `stderr_bytes` | int | tak | Bajty, które etap zapisał na standardowy błąd. |
+| `input_closed_early` | bool | nie | Etap przestał czytać wejście przed zakończeniem poprzedniego etapu, więc poprzedni etap został odcięty od swojego wyjścia. |
+| `redirected` | list<path> | nie | Pliki zapisane przez przekierowania etapu. |
 
 ### CoverageFile {#coveragefile}
 

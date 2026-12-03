@@ -1,0 +1,12 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 0
+stdout = "11\r\n22\r\n4 2\r\n"
+stderr = ""
+cwd = "{CASE_DIR}"
+
+[env]
+n = "22"
+m = "4"
+k = "2"

@@ -260,6 +260,7 @@ def test_open(lib):
     check(status == ARG, "relative state directory")
     status, _ = open_engine(lib, b"[1]")
     check(status == ARG, "configuration that is not an object")
+    os.remove(blocker)
 
 
 def main():
