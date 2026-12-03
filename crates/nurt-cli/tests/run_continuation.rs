@@ -327,8 +327,8 @@ fn the_continuation_of_a_part_keeps_the_id_and_counts_what_was_given() {
     let part = nurt_page(home.path(), "next");
     let c = continuation(&part).unwrap();
     assert_eq!(c["id"], "c1");
-    assert_eq!(c["shown"], 120);
-    assert_eq!(c["remaining"], 2880);
+    assert_eq!(c["shown"], 1060);
+    assert_eq!(c["remaining"], 1940);
     let first = text(home.path(), "next");
     assert!(
         first.lines().next().unwrap().ends_with("more: next"),
@@ -403,9 +403,9 @@ fn two_continuations_are_used_alternately() {
     let other_part = nurt_page(home.path(), "next c2");
     assert_eq!(line_texts(&other_part)[0], "5021");
     let again = nurt_page(home.path(), "next c1");
-    assert_eq!(line_texts(&again)[0], "81");
+    assert_eq!(line_texts(&again)[0], "1021");
     let again_other = nurt_page(home.path(), "next c2");
-    assert_eq!(line_texts(&again_other)[0], "5081");
+    assert_eq!(line_texts(&again_other)[0], "6021");
     let named = text(home.path(), "next c1");
     assert!(
         named.lines().next().unwrap().ends_with("more: next c1"),
@@ -710,7 +710,7 @@ fn run_continues_both_streams() {
 #[test]
 fn next_after_the_last_part_gives_remaining_zero_and_no_hint() {
     let home = tempfile::tempdir().unwrap();
-    let dir = files(home.path(), 60);
+    let dir = files(home.path(), 80);
     nurt_page(home.path(), &format!(r#"list "{dir}""#));
     let last = nurt_page(home.path(), "next");
     assert_eq!(continuation(&last).unwrap()["remaining"], 0);

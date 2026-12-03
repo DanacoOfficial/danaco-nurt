@@ -1,0 +1,13 @@
+{
+  "id": "processes-c03-show-the-disks",
+  "category": "processes",
+  "description": "Show the disks. Show the mounted volumes and their free space.",
+  "expected": "free",
+  "bash": [
+    "df -h"
+  ],
+  "nurt": [
+    "disks"
+  ],
+  "source": "docs/cookbook/system-and-processes.md: Show the disks"
+}

@@ -25,6 +25,7 @@
 pub mod api;
 pub mod elevation;
 pub mod session_state;
+pub mod terminal;
 
 mod classify;
 mod continuation;
@@ -34,6 +35,8 @@ mod iface;
 mod jobs;
 mod os;
 mod output;
+mod replace;
+mod signals;
 mod spawn;
 mod stage;
 mod track;
@@ -48,6 +51,7 @@ pub use classify::{
 };
 pub use control::{ProcessRef, StopEnd, resume_process, stop_process, suspend_process};
 pub use jobs::{Supervision, SupervisorCommand, run_supervisor};
+pub use replace::{Replacement, allow_replacement, take_replacement};
 
 use nurt_contracts::error::Result;
 use nurt_contracts::stage::StageRegistrar;

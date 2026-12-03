@@ -20,11 +20,16 @@ nurt [OPTIONS] <program>
 nurt <subcommand> [arguments]
 nurt <subcommand> -h | --help
 nurt -V | --version | -h | --help
+nurt -c <program> [name: value ...]
+nurt [-l | --login] [-i]
+nurt - | nurt <file.nurt> [name: value | flag ...]
 ```
 
 The first argument selects a subcommand only when it equals the name of a subcommand exactly. Any other first argument starts a program of the language, and all arguments are joined with single spaces into the program text. `nurt exec` is always unambiguous. Names are case-sensitive; an argument in quotes or with surrounding white space is a program.
 
 Without arguments the executable starts the interactive session.
+
+A first argument that is `-c`, `-l`, `--login`, `-i`, `--posix`, `-`, or a group of the letters `l`, `i` and `c` after one dash (`-lc`), calls the executable as a shell; see [Shell entry](#shell-entry). A first argument that is an existing file with the extension `.nurt` runs the file with the remaining arguments as its parameters, as `nurt run`, so that an executable file that starts with `#!/usr/bin/env nurt` runs when the kernel starts it.
 
 The shell removes the quotes of its own before it starts the program, so a text of the language needs quotes that reach the program. In PowerShell write `nurt find '"C:/logs"'`. Windows PowerShell 5.1 also drops the inner quotes of an argument of a program; there write them escaped, `nurt find '\"C:/logs\"'`, or put the program in a file and run it with `nurt run` or `nurt script`. The texts of the language take `/` as the separator of paths on every system, without escapes.
 
@@ -53,6 +58,34 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` are implemented
 | `service` | `nurt-service` | `service` |
 | `journal` | `nurt-journal` | `journal salvage` |
 | `stub` | `nurt-ffi` with recorded answers | `serve` (testing only) |
+
+## Shell entry
+
+Other programs (`login`, `su -`, `sshd`, `make`, `npm`, the hooks of `git`, editors) call the shell of an account with `-c`, `-l` and similar options. `nurt` accepts them.
+
+| Call | Meaning |
+|---|---|
+| `nurt -c <program> [name: value ...]` | Runs one program and ends. Relative paths are resolved against the directory of the process (the call parameter `base`). The arguments after the program are the values of the `params` of the program. |
+| `nurt -l`, `nurt --login` | A login shell. On a terminal the session reads `profile.nurt` of the system and of the account before the startup files. |
+| `nurt -i` | An interactive session, also when the input is not a terminal. |
+| `nurt -` | Reads the program from the standard input and runs it as `nurt script -` does. Without a terminal and without arguments the executable does the same. |
+| `nurt --posix` | Marks the executable as the stand-in for the shell of the system: a file that is not a program of the language is shell text. |
+
+The options can be grouped (`-lc`). The name under which the executable is started also selects the mode: a name that starts with `-` (`-nurt`, the name that `login`, `su -` and `sshd` give to the shell of an account) adds `--login`, and the name `sh`, `bash`, `dash` or `ash` adds `--posix`. This is an exception to the rule that the language has no options with a dash: the shell options are accepted only as the first arguments.
+
+`-c` runs the line in this order. A protocol command (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) starts its program with the standard streams of the shell. A line that the engine accepts, a program of the language or text in bash notation that the correction translates, is run and reported. A simple command that the engine does not know starts its program without a shell with the standard streams. Other shell text ends with the error `E_SHCOMPAT_PENDING` until the compatibility interpreter is connected; no step starts `/bin/sh`. The guide `login-shell` describes the setup of an account, the files of the profile, the packages that list `nurt` in `/etc/shells`, the return to bash and the scenarios of the acceptance check.
+
+Exit code: the code of the program that ran; for a program of the language see `exit-codes.md`.
+
+`cd`, `export`, `unset`, `alias`, `unalias` and `source` change the state of a session. With a session name (`session.id`, the variable `NURT_SESSION`) the changes are kept between the calls of `-c`: the base directory, the variables, the aliases and the functions are written to a file of the account in the state directory (`shell-sessions/<name>.json`, readable by the account only) and read by the next call, which resolves its relative paths against the directory that `cd` set and starts the programs that it starts without the engine in that directory with those variables. A session that has not been used for `session.ttl` (24 hours) is forgotten. Without a session name a call ends with the note `the change lasts only for this call`.
+
+Example:
+
+```
+nurt -c 'cd /srv/app && ls'
+nurt -lc 'list "/etc" depth: 1'
+ssh ann@host 'git-upload-pack /srv/repo.git'
+```
 
 ## `exec`
 
@@ -156,15 +189,29 @@ On a terminal the session offers a history kept in the state directory, completi
 |---|---|
 | `help [topic]` | Show the introduction or a topic. |
 | `bg <program>` | Run a program in the background as a numbered job. |
-| `jobs` | List the jobs. |
-| `fg [id]` | Wait for a job and show its result; the newest job without `id`. |
-| `kill [id]` | Cancel a job; the newest job without `id`. |
+| `bg [id]` | Let a stopped program on a terminal run without the terminal; the current job without `id`. |
+| `jobs` | List the jobs: those started with `bg` and the programs on a terminal, with their state (`running`, `stopped`, `done`). |
+| `fg [id]` | Wait for a job and show its result; the newest job without `id`. A stopped program on a terminal gets the terminal back and continues; the newest stopped job is the current one. |
+| `wait [id]` | Wait for a job, or for every job of the session without `id`, and show the results. |
+| `kill [id]` | Cancel a job, or ask a program on a terminal to end; the newest job without `id`. |
+
+A job is named by its number, with or without a leading `%`: `fg %1` is `fg 1`.
 | `cd [directory]` | Make a directory the base directory of the session; without a directory, write the base directory. |
+| `alias NAME = "text"`, `unalias NAME`, `alias` | Define, remove and list aliases of the first word of a stage. |
+| `prompt "format"`, `prompt right "format"`, `prompt function`, `prompt default` | Set the left and the right prompt; the format uses `{dir}`, `{git}`, `{code}`, `{time}`, `{user}`, `{host}` and colours. |
+| `edit_mode emacs\|vi`, `bind "key" action` | Choose the edit mode and bind keys. |
+| `source "file"` | Run the statements of a file; a file that is not `.nurt`, such as `~/.bashrc`, is translated. |
+| `shell_history [count]`, `fc ...` | List the lines of the session; edit, list and repeat them. |
+| `complete ...` | Declare, import and list the completion of the arguments of other programs. |
 | `exit`, `quit` | End the session. |
+
+An interactive session reads `init.nurt` of the system and of the account before the first prompt, expands the references `!!`, `!$`, `!n`, `!prefix` and `^old^new` to earlier lines, and edits a statement of many lines as one. A line in the notation of bash or PowerShell that configures the shell (`alias ll='ls -l'`, `PS1=...`, `set -o vi`, `Set-Alias`) is translated into these words and the translation is written. The guide `interactive-shell` describes the startup file, the prompt, the key bindings, the history and the completion.
 
 On a terminal the session has a base directory: the directory from which the program was started. The prompt shows it, `nurt /srv/app>`, and every program typed in the session runs with it as the call parameter `base`, so a relative path such as `list "."` or `read "src/main.rs"` is resolved against it. The text of the response does not list these resolutions as corrections; its records name absolute paths. `cd` changes it; a relative directory is taken below the present one, and `.` and `..` are resolved. The base directory is a state of the session only: the language has no current directory, the journal records absolute paths, and a call outside a session (`nurt 'list "."'`, a script, the MCP server) still needs an absolute path or `base`. Input that is not a terminal has no base directory until `cd` gives one.
 
 Ctrl-C while a program runs cancels it and returns to the prompt; the program reports `E_CANCELLED` and the session continues. Ctrl-C at the prompt discards the line; Ctrl-D ends the session. The exit code is that of the last program that ran.
+
+A program that needs a terminal (an editor such as `vim`, a pager such as `less` or `man`, `top`, `ssh` without a command, `sudo` that asks for a password, `git commit` without a message, `git rebase -i`, `python` or `mysql` without a script) gets the terminal of the user, as described in `run`, without a parameter. While it runs, Ctrl-C and the other keys reach the program, not the session, and a change of the size of the window reaches it as well. Ctrl-Z stops the program and returns to the prompt, which reports `[1]+ Stopped  vim notes`; `jobs` lists it as `stopped`, `fg` gives it the terminal and continues it, and `bg` continues it without the terminal. The terminal returns to the state it had before the program, also after a full-screen program was stopped. On Windows the session suspends the processes of the program on Ctrl-Z, which has the same effect. A program started with `bg <program>` has no terminal.
 
 Example:
 

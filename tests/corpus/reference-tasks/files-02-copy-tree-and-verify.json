@@ -1,0 +1,15 @@
+{
+  "id": "files-02-copy-tree-and-verify",
+  "category": "files",
+  "description": "Copy a directory tree to a backup location and compare the number of files on both sides.",
+  "expected": "The tree is copied; both counts are equal.",
+  "bash": [
+    "cp -a /home/user/app/data /home/user/app/data.bak && find /home/user/app/data -type f | wc -l && find /home/user/app/data.bak -type f | wc -l"
+  ],
+  "nurt": [
+    "copy \"/home/user/app/data\" to: \"/home/user/app/data.bak\"",
+    "find \"/home/user/app/data\" glob: \"**/*\" type: file |> count",
+    "find \"/home/user/app/data.bak\" glob: \"**/*\" type: file |> count"
+  ],
+  "source": "handwritten"
+}

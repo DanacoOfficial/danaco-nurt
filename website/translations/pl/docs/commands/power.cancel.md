@@ -18,7 +18,7 @@ power.cancel
 
 ## Opis {#description}
 
-`power.cancel` anuluje zaplanowane ponowne uruchomienie lub wyłączenie za pomocą `shutdown -c` w systemie Linux, `shutdown /a` w systemie Windows oraz przez zatrzymanie `shutdown` w systemie macOS. W systemie Linux harmonogram jest odczytywany z `/run/systemd/shutdown/scheduled`; bez niego polecenie zgłasza `unchanged`. Anulowany harmonogram nie jest przywracany przez `undo`.
+`power.cancel` anuluje zaplanowane ponowne uruchomienie lub wyłączenie przez `CancelScheduledShutdown` usługi systemd-logind w systemie Linux (`shutdown -c`, gdy magistrala nie odpowiada, z notą `native_fallback`), `shutdown /a` w systemie Windows oraz przez zatrzymanie `shutdown` w systemie macOS. W systemie Linux harmonogram jest odczytywany z `/run/systemd/shutdown/scheduled`; bez niego polecenie zgłasza `unchanged`. Anulowany harmonogram nie jest przywracany przez `undo`.
 
 Uprawnienia: polecenie przyjmuje `privilege`; wpisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je po podniesieniu uprawnień. Wpis z podniesionymi uprawnieniami jest cofany przez ten sam proces z podniesionymi uprawnieniami.
 
@@ -43,7 +43,7 @@ Polecenie nie ma parametrów.
 | Odwracalność | `irreversible` |
 | Implementacja | `system_program` |
 | Warunki odwracalności | Anulowany harmonogram nie jest przywracany. |
-| External use | `system_program`: `shutdown`, `pkill`; Harmonogram jest anulowany za pomocą shutdown -c w systemie Linux, shutdown /a w systemie Windows oraz przez zatrzymanie shutdown w systemie macOS. |
+| External use | `system_program`: `shutdown`, `pkill`; W systemie Linux harmonogram jest anulowany przez systemd-logind, z programem shutdown -c jako ścieżką zapasową; Windows używa shutdown /a, a macOS zatrzymuje shutdown. |
 
 ## Przykłady {#examples}
 

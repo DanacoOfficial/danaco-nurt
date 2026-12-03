@@ -20,6 +20,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
@@ -27,7 +28,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
-use crate::session_state::{self, SessionState};
+use crate::session_state::{self, SessionLimits, SessionState, parse_umask};
 
 /// Stages of the session group.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
@@ -52,6 +53,7 @@ impl StageImpl for Session {
         path_of(args, "venv")?;
         names(args)?;
         args.bool("reset")?;
+        limits_of(args, SessionLimits::default())?;
         Ok(StaticInfo::default())
     }
 
@@ -97,6 +99,14 @@ impl ReadStage for Session {
             state.env.insert(name, value);
             changed = true;
         }
+        let limits = limits_of(args, state.limits)?;
+        if limits != state.limits {
+            if ctx.host().info().os == Os::Windows {
+                reject_unix_limits(&limits)?;
+            }
+            state.limits = limits;
+            changed = true;
+        }
         if changed {
             session_state::store(state_dir, id, &state)?;
         }
@@ -126,7 +136,173 @@ fn record(id: &str, state: &SessionState, changed: bool) -> Record {
         .with("base", text(&state.base))
         .with("env_keys", Value::List(names))
         .with("venv", text(&state.venv))
+        .with("limits", limit_list(&state.limits))
         .with("changed", Value::Bool(changed))
+}
+
+/// The limits of the state with the values the call gives; a parameter that
+/// the call does not give keeps its value.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type and `E_INVALID_VALUE` for
+/// a value out of range.
+fn limits_of(args: &BoundArgs, current: SessionLimits) -> Result<SessionLimits> {
+    let mut limits = current;
+    match args.value("umask") {
+        None | Some(Value::Null) => {}
+        Some(Value::Int(number)) => limits.umask = Some(umask_of(&number.to_string())?),
+        Some(Value::Text(text) | Value::Enum(text)) => limits.umask = Some(umask_of(text)?),
+        Some(other) => return Err(wrong("umask", "text or int", other)),
+    }
+    for (name, slot) in [
+        ("max_open_files", &mut limits.max_open_files),
+        ("max_processes", &mut limits.max_processes),
+    ] {
+        match args.value(name) {
+            None | Some(Value::Null) => {}
+            Some(Value::Int(number)) => {
+                *slot = Some(
+                    u64::try_from(*number)
+                        .ok()
+                        .filter(|count| *count > 0)
+                        .ok_or_else(|| out_of_range(name, "must be 1 or more"))?,
+                );
+            }
+            Some(other) => return Err(wrong(name, "int", other)),
+        }
+    }
+    match args.value("max_cpu") {
+        None | Some(Value::Null) => {}
+        Some(Value::Duration(duration)) => {
+            let limit = duration
+                .to_std()
+                .filter(|limit| !limit.is_zero())
+                .ok_or_else(|| out_of_range("max_cpu", "must be a positive duration"))?;
+            let seconds = limit.as_secs() + u64::from(limit.subsec_nanos() > 0);
+            limits.max_cpu_seconds = Some(seconds);
+        }
+        Some(other) => return Err(wrong("max_cpu", "duration", other)),
+    }
+    for (name, slot) in [
+        ("max_file_size", &mut limits.max_file_size),
+        ("max_stack", &mut limits.max_stack),
+        ("max_memory", &mut limits.max_memory),
+    ] {
+        match args.value(name) {
+            None | Some(Value::Null) => {}
+            Some(Value::Size(size)) => *slot = Some(size.bytes()),
+            Some(other) => return Err(wrong(name, "size", other)),
+        }
+    }
+    match args.value("core_dump") {
+        None | Some(Value::Null) => {}
+        Some(Value::Bool(flag)) => limits.core_dump = Some(*flag),
+        Some(other) => return Err(wrong("core_dump", "bool", other)),
+    }
+    match args.value("priority") {
+        None | Some(Value::Null) => {}
+        Some(Value::Int(number)) => {
+            limits.niceness = Some(
+                i8::try_from(*number)
+                    .ok()
+                    .filter(|niceness| (-20..=19).contains(niceness))
+                    .ok_or_else(|| out_of_range("priority", "a niceness is from -20 to 19"))?,
+            );
+        }
+        Some(Value::Enum(name) | Value::Text(name)) => {
+            limits.niceness = Some(match name.as_str() {
+                "low" => LOW_NICENESS,
+                "normal" => 0,
+                "high" => HIGH_NICENESS,
+                _ => {
+                    return Err(out_of_range(
+                        "priority",
+                        "must be low, normal, high or a niceness from -20 to 19",
+                    ));
+                }
+            });
+        }
+        Some(other) => return Err(wrong("priority", "text or int", other)),
+    }
+    Ok(limits)
+}
+
+/// Niceness of the priority `low`, as `run` gives it on Unix systems.
+const LOW_NICENESS: i8 = 10;
+/// Niceness of the priority `high`, as `run` gives it on Unix systems.
+const HIGH_NICENESS: i8 = -5;
+
+/// Mask of octal digits.
+fn umask_of(text: &str) -> Result<u32> {
+    parse_umask(text).ok_or_else(|| out_of_range("umask", "must be octal digits from 000 to 777"))
+}
+
+/// Windows has no mask, no limit of open files, of the size of a file and of
+/// the stack; the session cannot keep them there.
+///
+/// # Errors
+///
+/// Fails with `E_OS_ONLY` for such a limit.
+fn reject_unix_limits(limits: &SessionLimits) -> Result<()> {
+    for (name, set) in [
+        ("umask", limits.umask.is_some()),
+        ("max_open_files", limits.max_open_files.is_some()),
+        ("max_file_size", limits.max_file_size.is_some()),
+        ("max_stack", limits.max_stack.is_some()),
+    ] {
+        if set {
+            return Err(Error::new(
+                ErrorCode::OsOnly,
+                format!("`{name}` has no equivalent on Windows"),
+            )
+            .with_found(name));
+        }
+    }
+    Ok(())
+}
+
+/// The limits that are set, as `name=value` texts.
+fn limit_list(limits: &SessionLimits) -> Value {
+    let mut items = Vec::new();
+    if let Some(mask) = limits.umask {
+        items.push(format!("umask={mask:03o}"));
+    }
+    for (name, value) in [
+        ("max_open_files", limits.max_open_files),
+        ("max_processes", limits.max_processes),
+        ("max_file_size", limits.max_file_size),
+        ("max_stack", limits.max_stack),
+        ("max_memory", limits.max_memory),
+    ] {
+        if let Some(value) = value {
+            items.push(format!("{name}={value}"));
+        }
+    }
+    if let Some(seconds) = limits.max_cpu_seconds {
+        items.push(format!("max_cpu={seconds}s"));
+    }
+    if limits.core_dump == Some(false) {
+        items.push("core_dump=false".to_owned());
+    }
+    if let Some(niceness) = limits.niceness {
+        items.push(format!("priority={niceness}"));
+    }
+    Value::List(items.into_iter().map(Value::Text).collect())
+}
+
+fn wrong(name: &str, expected: &str, found: &Value) -> Error {
+    Error::new(
+        ErrorCode::Type,
+        format!(
+            "`session` expects {expected} for `{name}`, not {}",
+            found.type_name()
+        ),
+    )
+}
+
+fn out_of_range(name: &str, reason: &str) -> Error {
+    Error::new(ErrorCode::InvalidValue, format!("`{name}` {reason}"))
 }
 
 /// Text of the path parameter `name`, `None` when absent.
