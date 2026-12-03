@@ -274,6 +274,38 @@ canonical = 'sleep 5s'
 outcome = "corrected"
 
 [[entry]]
+id = "P04b"
+topic = "Writing text"
+habit = "Get-Process | Tee-Object C:\\Users\\user\\p.txt -Append"
+canonical = 'processes |> write "C:/Users/user/p.txt" mode: append'
+outcome = "corrected"
+note = "Tee-Object at the end of a pipeline is Out-File; in the middle of one it has no translation"
+
+[[entry]]
+id = "P41"
+topic = "Other"
+habit = "Disable-ScheduledTask -TaskName Backup"
+canonical = 'schedule.pause "Backup"'
+outcome = "corrected"
+note = "a scheduled task is a schedule; Start, Unregister and Enable give schedule.run, schedule.remove and schedule.resume"
+
+[[entry]]
+id = "P41b"
+topic = "Other"
+habit = "schtasks /create /tn Backup /tr C:\\Users\\user\\backup.cmd /sc daily /st 03:00"
+canonical = 'schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])'
+outcome = "corrected"
+note = "schtasks /create with a daily, hourly or minute schedule becomes schedule.create; the program of /tr is split at white space"
+
+[[entry]]
+id = "P19"
+topic = "Files and directories"
+habit = "Get-Content C:\\Users\\user\\a.txt | ForEach-Object { $_ -replace 'a', 'b' }"
+canonical = 'lines "C:/Users/user/a.txt" |> replace /a/i "b"'
+outcome = "corrected"
+note = "-replace ignores case, as the flag i of the pattern does; -creplace keeps the case"
+
+[[entry]]
 id = "P30"
 topic = "Other"
 habit = "Set-Location C:\\Users\\user\\app"
@@ -286,7 +318,7 @@ note = "there is no current directory; pass the directory of the next program as
 id = "P42"
 topic = "Other"
 habit = "Invoke-Expression $command"
-canonical = 'run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"'
+canonical = 'run ["git", "status"] cwd: "C:/Users/user"'
 outcome = "rejected"
 code = "E_UNCORRECTABLE"
 note = "the language has no eval; run the program explicitly"

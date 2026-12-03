@@ -60,5 +60,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b26-substitution.sh\"]"
+  "untranslated": "line 8"
 }

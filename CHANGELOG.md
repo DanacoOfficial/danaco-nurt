@@ -20,6 +20,12 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `head`, `tail` and `grep` after a program are folded into the parameters of
+  `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
+  unfiltered output of `a`.
+
 ### Added
 
 - `New-Item -ItemType SymbolicLink|Junction -Path L -Value T` becomes
@@ -28,6 +34,90 @@ their own version numbers, described in the specification.
   (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }`;
   `Get-Content -Wait`, `ForEach-Object -Parallel` (the form `each … parallel:
   N`) and `Set-Acl` end with errors that name the Nurt form of each system.
+- `tr` after a command that gives lines is a stage (`B63`): `tr -d '\r'` is
+  `replace /[\r]/ ""`, `tr -s ' '` is `replace / +/ " "` and `tr : ,` is
+  `replace /:/ ","`. A range in the second list (`tr a-z A-Z`), `-c` and a
+  newline have no translation and run as the program (`B61`).
+- `sed` after a command that gives lines is a stage (`B16`, `B17`): `cat F |
+  sed 's/a/b/g'` is `lines "F" |> replace /a/ "b"`, `sed -n '2,4p'` is
+  `filter no >= 2 and no <= 4`, `sed '/re/d'` is `filter text !~ /re/`.
+  `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`;
+  `-empty` without `-type f` runs as the program (`B61`).
+- `Tee-Object -FilePath F [-Append]` at the end of a pipeline becomes
+  `write "F"` (`mode: overwrite` or `append`), as `Out-File` does; in the
+  middle of a pipeline, or with `-Variable`, it ends with `E_UNCORRECTABLE`,
+  because `write` passes nothing on.
+- The fallback to the program (`B61`) also covers a form with a missing or an
+  extra operand (`du -h`, `date +%F`) and a `find` predicate that Nurt has no
+  counterpart of (`find . -type f -perm 600`): the program runs as
+  written, without a shell, when the system has it.
+- A line that starts with the name of a program of the system runs the program
+  without a shell and without `run`: `make test -j4` is
+  `run ["make", "test", "-j4"]`. The name is looked up in `PATH` (on Windows
+  with the extensions of `PATHEXT`) when it is not the name of a command, a
+  spelling variant or synonym of one, or a habit of another shell that the
+  tables translate. The words keep the quoting of the shell and are never
+  split, expanded or matched against file names; `cwd:` and the other
+  arguments of `run` may follow them. The prefix `^` forces the program when
+  Nurt has a command of that name (`^sort -u`). The report names the
+  correction `B60`. The precedence is in `spec/grammar.md`, section 8.
+- A command of the bash table with a flag that has no equivalent in Nurt no
+  longer ends with `E_UNCORRECTABLE` when the system has the program: the
+  program runs as written, without a shell (`run ["grep", "--null-data", …]`).
+  The report names the correction `B61` and the assumption `fallback: run:
+  external program, not translated`. The error stays when the program is not
+  in `PATH`, when the command is a stage after `|`, and for an unquoted
+  pattern.
+- The bash table knows 81 more programs. 72 of them run as written, without a
+  shell and without a working directory of their own (`B62`): `tee`,
+  `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `make`, `cmake`, `npm`,
+  `npx`, `pnpm`, `yarn`, `node`, `python`, `pip`, `cargo`, `go`, `dotnet`,
+  `java`, `mvn`, `gradle`, `docker`, `kubectl`, `gh`, the text, system and
+  network utilities of the list in `docs/guides/bash-migration.md`; `nurt
+  migrate` translates them without a lookup in `PATH`. `ping -c`, `dig`,
+  `nslookup`, `journalctl -u -n`, and the compression programs `zstd`, `xz`
+  and `bzip2` are replaced by `network.ping`, `network.resolve`, `logs`,
+  `compress` and `decompress` (`B63`); a form that the translation does not
+  have runs as the program when the system has it (`B61`).
+- `cut -d C -f LIST` is translated to `split` and `select` (`B63`): `cut -d:
+  -f1,3 /etc/passwd` becomes `lines "/etc/passwd" |> split ":" names: ["f1",
+  "f2", "f3"] |> select cells.f1 cells.f3`. A list of columns is numbers, commas
+  and closed ranges; `-c`, `-b`, `-s`, an open range and a delimiter of more
+  than one character run as the program when the system has it (`B61`).
+- The PowerShell table translates the scheduled tasks to the commands of
+  `schedule` (`P41`): `Start-ScheduledTask`, `Unregister-ScheduledTask`,
+  `Disable-ScheduledTask` and `Enable-ScheduledTask` become `schedule.run`,
+  `schedule.remove`, `schedule.pause` and `schedule.resume`, and `schtasks`
+  with `/delete`, `/run`, `/change /enable|/disable`, `/query` and `/create`
+  with a daily, hourly or minute schedule becomes the same commands or
+  `schedule.create`. `Start-ScheduledTask` no longer ends with an error that
+  advises `schtasks.exe`.
+- `ForEach-Object { $_ -replace 'a', 'b' }` over the lines of `Get-Content`
+  becomes `replace /a/i "b"` (`-creplace` keeps the case).
+- `head`, `tail` and `grep` after a program become the parameters of `run`
+  (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `… |
+  head -n 5` is `head: 5` and `… | grep -i web` is `filter: /web/i`. Other
+  forms (`tail -f`, `tail -n +5`, `grep -v`, a file operand) stay errors.
+- `xargs -n N -P M CMD` after a command that lists files becomes
+  `… |> run [CMD] batch: N parallel: M`; without `-n` the report states the
+  assumption that `run` starts one process per record.
+- A number written without a unit where a `size` or a `duration` belongs is
+  `E_TYPE` with the program in `fix`: `sleep 5` gives `sleep 5s` and
+  `size: 3000` gives `size: 3kb`. A value that is the whole line (`5`,
+  `"text"`, `10mb`, `true`) gives the `fix` `evaluate` before it.
+
+- The packages register the names `sh`, `bash`, `pwsh`, `powershell`, `node`,
+  `npm` and `npx` (and `cmd` on Windows) for the executable without taking the
+  place of a real program. `.deb` and `.rpm` hold links to `nurt` in
+  `/usr/lib/nurt/compat/bin` and run `nurt-compat register` after installation:
+  a name managed with `update-alternatives` or `alternatives` becomes an
+  alternative with priority 10, an absent name becomes a link, a real program
+  stays; the removal of the package removes the registration. The Homebrew
+  formula installs the links in `libexec/compat` and names the directory in its
+  caveats. Scoop, Chocolatey and `install.ps1` run `nurt-compat.ps1`, which makes
+  the names in the folder `compat` at the end of `PATH`
+  (`NURT_NO_COMPAT=1` skips it in `install.ps1`). The archives hold the script
+  `nurt-compat` (Unix) or `nurt-compat.ps1` (Windows).
 - `nurt` as a shell: the options `-c <program>`, `-l`, `--login`, `-i`, `-` and
   groups such as `-lc`, and the names under which the executable is started
   (`-nurt` for a login shell, `sh`, `bash`, `dash` and `ash` for the stand-in of
@@ -122,6 +212,7 @@ their own version numbers, described in the specification.
   administration guide explains why `/etc/passwd`, `/etc/shadow` and
   `/etc/group` are not edited directly.
 - The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
+
 ### Changed
 
 - `next` gives a part of the lines that a long `run` left out of the size of
@@ -145,6 +236,7 @@ their own version numbers, described in the specification.
   `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
   that a text of 40000 characters, longer than any part of 500 characters,
   reaches the client in one content block with `max_chars` unchanged.
+
 ### Fixed
 
 - The process tests of `nurt-cli` that keep a private journal directory
@@ -188,6 +280,130 @@ their own version numbers, described in the specification.
   `umask`, `nice`, `ionice`, `renice`, `exec`, `disown` and `wait` from bash
   and of `Suspend-Process`, `Resume-Process` and `Start-Process -Priority` from
   PowerShell, with entries in the cheat sheets.
+- A `let` that holds one record with one value (`let i = evaluate 0`) is that
+  value in an expression, so `evaluate @i + 1`, `evaluate (@i) + 1` and
+  `while @i < 3 { … }` no longer end with `E_TYPE`; the records stay available
+  to `@i |> …`, `each` and `@i.0.value`. A `(evaluate 1)` in a condition gives
+  the value, not the record.
+- A `let` of a name that is already defined outside the block (in `while`,
+  `each`, `repeat`, `when`) replaces that name for the rest of the program
+  instead of being dropped at the end of the block, so
+  `let i = evaluate 0` followed by `while @i < 3 { let i = evaluate @i + 1 }`
+  ends with `i` equal to 3 and no longer runs to the iteration limit. A name
+  defined for the first time inside a block is still gone after it.
+- A `while` whose first line ends with `{` is read as the Nurt construct and
+  no longer taken for the `while … do` of bash, which made
+  `while @i < 3 { … }` without `limit:` end with `E_UNCORRECTABLE`.
+- The specification `spec/node.md` defines the Node compatibility of release
+  0.1.6: `nurt` runs JavaScript and TypeScript under the names `node`, `npm`
+  and `npx` on Linux, macOS and Windows (x86_64 and aarch64) without an
+  installed Node.js. It fixes the engine (QuickJS-NG through `rquickjs` behind
+  the trait `JsEngine`, V8 as a later cargo feature), the target line (Node.js
+  26 "Lithium", v26.14.0), the options of `node`, the status of every module,
+  module resolution, the package manager (a built-in `nurt-npm` for
+  `run`, `exec`, `npx`, `install`, `ci` and related commands, the package
+  `npm` on the engine for the others), native add-ons through a Node-API layer
+  in Rust (new crate `nurt-napi`; `sharp`, `better-sqlite3`, `bcrypt`,
+  `@parcel/watcher`, and `esbuild` as a child process), TypeScript type
+  stripping (`node file.ts`, `.mts`, `.cts`, on by default, `--no-strip-types`
+  to turn it off) and the acceptance criteria and gates.
+- The procedure `spec/node-engine-benchmark.md` and the command
+  `nurt-bench suite` measure QuickJS-NG, Boa and `deno_core` with V8 against
+  Node.js 26.14.0: start time, compute time (`fib(30)`, sorting, JSON,
+  strings, `acorn` and `terser` on large files, `tsc --version`,
+  `npm run build`), installation time, test262, the growth of the executable
+  and the build time. The suites `js-startup`, `js-compute` and `npm-install`,
+  the gates Q-W16-1, C12, C17 and C18, and the program `deno-core-runner` are
+  in `bench/suites/` and `bench/engines/`.
+
+### Added
+
+- `let name = expression`: the right side of a `let` may be an expression that
+  starts with a literal, `-`, `not`, `(`, `[`, `{` or with a reference followed
+  by an operator (`let i = 0`, `let next = @i + 1`). The syntax tree is
+  unchanged: the value is the `let` of `evaluate expression`.
+- Compound assignment `name += expression`, with `-=`, `*=` and `/=`, as the
+  concise form of `let name = @name op expression`; a counter or a sum works in
+  `while`, `each` and `repeat`.
+- The operators `%` (remainder) and `**` (power, right associative) and the
+  assignments `%=` and `**=`. The syntax tree has no node for them: `a % b` is
+  the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
+- Numeric functions `mod`, `pow`, `quotient` (integer division), `bit_and`,
+  `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`, `choose`
+  (the conditional `a ? b : c`), `to_int` and `to_number`.
+- Text functions `substring`, `strip_prefix` and `strip_suffix` (a text, a
+  `glob(…)` or a regular expression, the shortest or the longest match),
+  `replace_first`, `split`, `join`, `pad_left`, `pad_right`, `repeat_text`,
+  `index_of`, `upper_first`, `lower_first`, `default` and `require`, the
+  conversion `to_text`, and `format(template, argument…)` with placeholders
+  `{}`, `{n}` and layouts such as `{:05}`, `{:>8}`, `{:.2}` and `{:x}`. A
+  `let` that holds one record with one value is that value in their
+  arguments.
+- The names `substr`, `indexOf`, `parseInt`, `toString`, `padStart`,
+  `sprintf`, `coalesce` and other names of the shells and of JavaScript are
+  corrected to the new functions.
+- Values in a text: `"{@dir}/file"` inserts the value of `@dir` as one piece
+  of text, with no splitting into words and no expansion of patterns. The
+  parser reads it as `format("{}/file", @dir)`; `{@` opens a place, a `{`
+  without `@` is literal and `{{@` is the characters `{@`. A place in the
+  statements of `sql`, in the one-text line of a shell of `run` and in a
+  regular expression is rejected with a fix (`params`, a list of arguments,
+  `regex_escape`). New function `regex_escape`.
+- The printer writes `format("…{}…", @a)` with references only as the text
+  `"…{@a}…"`, so a translated program is as short as the shell word.
+- Translation of bash: `NAME=value` on its own line is `let name = evaluate
+  "value"` (a number for bare digits); `$VAR` in a word is a place for a value
+  (`"$BASE/app"` is `"{@base}/app"`); `$(( … ))` is an expression (the integer
+  division `/` is `quotient`); `${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`,
+  `${v/a/b}`, `${v//a/b}`, `${v:0:5}`, `${#v}`, `${v^^}`, `${v,,}`, `${v^}`,
+  `${v:-x}`, `${v:?m}` and `${v:+x}` are functions of the value. A line that
+  holds only assignments is read as bash.
+- The function `regex_replace(text, pattern, replacement)`.
+- Translation of PowerShell: an expression on the right side of `$name =` is
+  read by the precedence of PowerShell: `+ - * / %`, `-eq -ne -lt -le -gt -ge
+  -and -or -band -bor -bxor -shl -shr -match -notmatch -contains -in`, `-f`
+  (`'{0}/{1}' -f $a, $b` is `"{@a}/{@b}"`), `-replace`, `-split`, `-join`,
+  `1..10`, `"text $var"`, the methods `Length`, `Substring`, `Replace`,
+  `ToUpper`, `ToLower`, `Trim`, `StartsWith`, `EndsWith`, `Contains`,
+  `IndexOf`, `PadLeft`, `PadRight`, `Split` and `ToString`, and
+  `[math]::Pow`, `Abs`, `Min`, `Max` and `Round`.
+- Translation of the environment of a session: `export NAME=value` and
+  `unset NAME` of bash, and `$env:NAME = value`, `$env:NAME = $null` and
+  `Remove-Item Env:NAME` of PowerShell, are `session env: {"NAME": "value"}`
+  (`null` removes the variable) when no program follows them; before a program
+  the variable stays in that `run` as `env:`. Consecutive `export` and `unset`
+  lines are one call.
+- Facts of the running program in expressions: `pid()`, `parent_pid()` (Linux),
+  `hostname()`, `elapsed()` (a `duration`) and `env(name)` (the environment of
+  the engine process, `null` when unset). The names `getpid`, `getppid`,
+  `gethostname` and `getenv` are corrected to them. Translation of bash: `$$`,
+  `$PPID`, `$HOSTNAME`, `$RANDOM` (`random(0..32767)`) and `$#` (`len(@args)`);
+  of PowerShell: `$PID`, `$env:NAME` in an expression, `$env:COMPUTERNAME`,
+  `[Environment]::MachineName`, `::ProcessId`, `::GetEnvironmentVariable` and
+  `[Environment]::SetEnvironmentVariable` with the process scope.
+- `each` visits the integers of a range with both bounds (`each 1..10 as n`);
+  a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
+  `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
+  does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
+  1000 words; `for i in {1..10}` is `each 1..10 as i`.
+
+### Changed
+
+- `docs/guides/powershell-migration.md` states the real state of the elevation
+  service: the backend `broker` is reported as `not_installed`; the page named
+  release 0.1.3.
+
+- `nurt migrate` and the messages of the corrections no longer propose a shell
+  for what they cannot translate. The header of the program file and the
+  report name the places of the untranslated statements (`untranslated`:
+  `line 7`, `lines 7, 12`) instead of the program `run ["bash", "script.sh"]`
+  (`run ["pwsh", "script.ps1"]`). The member `fallback` of the report and
+  `ScriptLanguage::interpreter` are removed. The error of a construct without
+  a translation (`for ((…))`, `select`, `eval`, subshells) names the forms of
+  Nurt that replace it and has no `fix` that runs `bash -c`. The parameter
+  `shell` of `run` stays as a mode of compatibility only; the documentation
+  of `run`, of the bash and PowerShell guides and of `nurt migrate` is updated.
 
 ## [0.1.5] - 2026-11-30
 

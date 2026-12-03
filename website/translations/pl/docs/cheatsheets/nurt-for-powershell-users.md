@@ -97,8 +97,15 @@ Każdy wiersz zestawia polecenie PowerShell z jego postacią w Nurt. Ostatnia ko
 | Reguła | PowerShell | Nurt | Wynik |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | poprawiane automatycznie |
+| P04b | `Get-Process \| Tee-Object C:\Users\user\p.txt -Append` | `processes \|> write "C:/Users/user/p.txt" mode: append` | poprawiane automatycznie: Tee-Object na końcu potoku to Out-File; w środku potoku nie ma tłumaczenia |
+| P41 | `Disable-ScheduledTask -TaskName Backup` | `schedule.pause "Backup"` | poprawiane automatycznie: zadanie harmonogramu jest harmonogramem; Start, Unregister i Enable dają schedule.run, schedule.remove i schedule.resume |
+| P41b | `schtasks /create /tn Backup /tr C:\Users\user\backup.cmd /sc daily /st 03:00` | `schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])` | poprawiane automatycznie: schtasks /create z harmonogramem daily, hourly lub minute staje się schedule.create; program z /tr jest dzielony na białych znakach |
+| P19 | `Get-Content C:\Users\user\a.txt \| ForEach-Object { $_ -replace 'a', 'b' }` | `lines "C:/Users/user/a.txt" \|> replace /a/i "b"` | poprawiane automatycznie: -replace pomija wielkość liter, tak jak flaga i wzorca; -creplace zachowuje wielkość liter |
+| P32 | `$total = 2 * 21 + 1` | `let total = evaluate 2 * 21 + 1` | poprawiane automatycznie: wyrażenie jest czytane według kolejności działań PowerShell; `-f`, `-replace`, `-split`, `-join`, metody tekstu i `[math]::` opisuje przewodnik powershell-migration |
+| P32 | `$tag = "run-$PID"` | `let tag = evaluate format("run-{}", pid())` | poprawiane automatycznie: `$PID`, `$env:NAME` w wyrażeniu, `[Environment]::MachineName` i `GetEnvironmentVariable` to `pid()`, `env("NAME")`, `hostname()` i `env(name)` |
+| P31 | `$env:CI = '1'` | `session env: {"CI": "1"}` | poprawiane automatycznie: zmienna jest ustawiana dla późniejszych uruchomień sesji; `$env:NAME = $null` i `Remove-Item Env:NAME` dają `null` |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | błąd bez poprawki: nie ma katalogu bieżącego; należy przekazać katalog następnego programu jako cwd lub base |
-| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |
+| P42 | `Invoke-Expression $command` | `run ["git", "status"] cwd: "C:/Users/user"` | błąd bez poprawki: język nie ma eval; należy uruchomić program jawnie |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
