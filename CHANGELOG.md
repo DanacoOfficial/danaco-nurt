@@ -53,6 +53,42 @@ their own version numbers, described in the specification.
   `nft`, `ufw`, `firewall-cmd`, `apt-get`, `dnf`, `pacman`, `zypper`). The
   administration guide explains why `/etc/passwd`, `/etc/shadow` and
   `/etc/group` are not edited directly.
+- The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
+### Changed
+
+- `next` gives a part of the lines that a long `run` left out of the size of
+  the `limit` of the call or, without it, of `output.first_chars` divided by
+  100 (1000 lines with the default), and never fewer lines than the first
+  response showed. The part was the size of the first response, so the output
+  of a `run` of 3000 lines was read 5 or 60 lines at a time. A part of records
+  or of text keeps the size of the first response.
+- A result of a call without `limit` that has up to a page and half of it (75
+  records or changes with the default page) is given whole, with no
+  `next_cursor` and no continuation: the cut left a few records for one more
+  call. A call with `limit` gets exactly that many.
+
+### Documentation
+
+- `docs/reference/serve-protocol.md`, `docs/integrators/tool-calls.md` and
+  `docs/commands/next.md` state where the size of a response is decided: the
+  servers `nurt serve` and `nurt mcp` do not divide a text, the engine does by
+  `output.first_chars` (default 100000 since 0.1.5, 500 before it), and a
+  response without `continuation` is complete. The server test
+  `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
+  that a text of 40000 characters, longer than any part of 500 characters,
+  reaches the client in one content block with `max_chars` unchanged.
+### Fixed
+
+- The process tests of `nurt-cli` that keep a private journal directory
+  (`.nurt-journal-test-*`) now remove it from every ancestor of their
+  temporary directories and from `$HOME` when the test ends for any reason,
+  including a failed assertion; before, the directory created above the
+  working directory of a volume stayed behind.
+- A cancellation request written while its job ends no longer stays behind
+  in the control directory of the job: the job removes the requests nobody
+  took when it records its end (a stop is answered with the final record, a
+  suspension or resumption is refused), and `cancel` withdraws a request that
+  it wrote after the job had ended.
 
 ## [0.1.5] - 2026-11-30
 

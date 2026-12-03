@@ -567,6 +567,7 @@ impl JobRun {
         for name in stop_requests {
             control::reply(&self.table, &self.id, &name, Ok(file.record.clone()));
         }
+        settle_late_requests(&self.table, &self.id, &file.record);
         self.waiter.settle(Ok(RunWait::Finished(Box::new(result))));
     }
 
@@ -611,6 +612,24 @@ fn after_stop(table: &JobTable, id: &str, job: &mut Supervised, name: &str, acti
             let refused = check_action(id, JobState::Stopped, action.action())
                 .map(|()| job.file.record.clone());
             control::reply(table, id, name, refused);
+        }
+    }
+}
+
+/// Removes the requests that arrived after the last poll, once the end of the
+/// job is recorded: nobody supervises the job any more. A stop is answered with
+/// the final record, a suspension or resumption is refused, a cancellation has
+/// nothing left to cancel and is dropped.
+pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
+    for (name, action) in control::pending(table, id) {
+        match action {
+            ControlAction::Cancel => {}
+            ControlAction::Stop { .. } => control::reply(table, id, &name, Ok(record.clone())),
+            ControlAction::Suspend | ControlAction::Resume => {
+                let refused =
+                    check_action(id, record.state, action.action()).map(|()| record.clone());
+                control::reply(table, id, &name, refused);
+            }
         }
     }
 }
