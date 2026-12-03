@@ -6,7 +6,7 @@
 // Responsibility:   Rules for literals in path, regular expression and text places.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules for literals in path, regular expression and text places.
@@ -27,6 +27,7 @@ use std::ops::Range;
 use nurt_contracts::ast::{Expr, Span};
 use nurt_contracts::error::{At, Error, ErrorCode, Stage};
 use nurt_contracts::report::TextPosition;
+use nurt_contracts::spec::Os;
 use nurt_syntax::lex::unknown_escape_texts;
 
 use super::literal::{regex_literal, text_literal};
@@ -349,10 +350,13 @@ fn split_root(path: &str) -> (&str, &str) {
 /// `"\d+"` or `"C:\temp"`. In a regular expression place the characters
 /// between the quotes become the pattern when an escape is unknown; in a path
 /// place they become the path when the text is written as a Windows path
-/// (`C:\`, `\\server`, `.\`) and has an unknown escape or one that makes a
-/// control character (`\t`, `\n`), so that backslashes read as separators.
-/// The characters of the source are kept in both cases. Returns `Ok(None)`
-/// when the literal has no escape that needs another reading.
+/// (`C:\`, `\\server`, `.\`, `..\`) and has an unknown escape or one that
+/// makes a control character (`\t`, `\n`), so that backslashes read as
+/// separators. The characters of the source are kept in both cases. Returns
+/// `Ok(None)` when the literal has no escape that needs another reading.
+///
+/// This reads the text as it is read on a host that is not Windows; see
+/// [`reinterpret_escapes_on`] for a Windows host.
 ///
 /// # Errors
 ///
@@ -377,6 +381,43 @@ pub fn reinterpret_escapes(
     place: EscapePlace,
     at: TextPosition,
 ) -> Result<Option<LiteralFix>, Error> {
+    reinterpret_escapes_on(written, place, at, Os::Linux)
+}
+
+/// Reads a text with escapes according to its place and to the host (`L24`,
+/// class P), as [`reinterpret_escapes`] does.
+///
+/// On a Windows host a backslash in a text of a path place is a separator
+/// wherever it stands: a relative path such as `"src\a.txt"` or `"dir\new.txt"`
+/// is read as written, without doubling the backslashes, as long as it has an
+/// unknown escape or one that makes a control character. A path with valid
+/// escapes only, such as `"C:\\dir\\a.txt"`, reads as before. On a host that
+/// is not Windows only a text written like a Windows path is read this way,
+/// because there a backslash can be part of a name.
+///
+/// # Errors
+///
+/// As [`reinterpret_escapes`].
+///
+/// # Examples
+///
+/// ```
+/// use nurt_contracts::report::TextPosition;
+/// use nurt_contracts::spec::Os;
+/// use nurt_correct::lexical::paths::{EscapePlace, reinterpret_escapes_on};
+///
+/// let at = TextPosition { line: 1, column: 6, length: Some(7) };
+/// let on = |os| reinterpret_escapes_on(r#""src\a.txt""#, EscapePlace::Path, at, os);
+/// assert!(on(Os::Windows)?.is_some());
+/// assert!(on(Os::Linux).is_err());
+/// # Ok::<(), nurt_contracts::error::Error>(())
+/// ```
+pub fn reinterpret_escapes_on(
+    written: &str,
+    place: EscapePlace,
+    at: TextPosition,
+    host: Os,
+) -> Result<Option<LiteralFix>, Error> {
     let Some(content) = written
         .strip_prefix('"')
         .and_then(|rest| rest.strip_suffix('"'))
@@ -387,7 +428,7 @@ pub fn reinterpret_escapes(
     match place {
         EscapePlace::Regex if escapes.unknown => Ok(Some(regex_fix(content, written, at))),
         EscapePlace::Path
-            if looks_like_windows_path(content) && (escapes.unknown || escapes.control) =>
+            if reads_as_windows_path(content, host) && (escapes.unknown || escapes.control) =>
         {
             if escapes.quote {
                 return Ok(None);
@@ -399,6 +440,13 @@ pub fn reinterpret_escapes(
         }
         _ => Ok(None),
     }
+}
+
+/// Whether the backslashes of a text of a path place are separators: the
+/// text is written like a Windows path, or the host is Windows and the text
+/// has a backslash.
+fn reads_as_windows_path(content: &str, host: Os) -> bool {
+    looks_like_windows_path(content) || (host == Os::Windows && content.contains('\\'))
 }
 
 /// Whether a text starts like a Windows path: a drive letter with `:\`, a UNC
@@ -505,6 +553,36 @@ pub fn read_escapes_at(
     span: Span,
     place: EscapePlace,
 ) -> Result<Option<LiteralFix>, Error> {
+    read_escapes_at_on(source, span, place, Os::Linux)
+}
+
+/// Reads the text literal at the span of a node of the tree according to its
+/// place and to the host, as [`reinterpret_escapes_on`] does for a literal as
+/// written.
+///
+/// # Errors
+///
+/// `E_ESCAPE`, see [`reinterpret_escapes_on`].
+///
+/// # Examples
+///
+/// ```
+/// use nurt_contracts::ast::Span;
+/// use nurt_contracts::spec::Os;
+/// use nurt_correct::lexical::paths::{EscapePlace, read_escapes_at_on};
+///
+/// let source = r#"read "dir\new.txt""#;
+/// let span = Span { line: 1, column: 6, end_line: 1, end_column: 19 };
+/// assert!(read_escapes_at_on(source, span, EscapePlace::Path, Os::Windows)?.is_some());
+/// assert!(read_escapes_at_on(source, span, EscapePlace::Path, Os::Linux)?.is_none());
+/// # Ok::<(), nurt_contracts::error::Error>(())
+/// ```
+pub fn read_escapes_at_on(
+    source: &str,
+    span: Span,
+    place: EscapePlace,
+    host: Os,
+) -> Result<Option<LiteralFix>, Error> {
     let Some(written) = written_literal(source, span) else {
         return Ok(None);
     };
@@ -513,7 +591,7 @@ pub fn read_escapes_at(
         column: span.column,
         length: None,
     };
-    match reinterpret_escapes(written, place, at) {
+    match reinterpret_escapes_on(written, place, at, host) {
         Err(error) => Err(escaped_texts(source)
             .iter()
             .find(|text| (text.at.line, text.at.column) == (span.line, span.column))
@@ -920,6 +998,62 @@ mod tests {
         assert_eq!(to(r#""..a\q""#), None);
         assert_eq!(to(r#""/srv/a\nb""#), None);
         assert_eq!(to(r#""a\tb""#), None);
+    }
+
+    #[test]
+    fn on_a_windows_host_every_backslash_of_a_path_place_is_a_separator() {
+        let to = |written, host| {
+            reinterpret_escapes_on(written, EscapePlace::Path, AT, host)
+                .ok()
+                .flatten()
+                .map(|fix| fix.correction.to)
+        };
+        for written in [
+            r#""src\a.txt""#,
+            r#""dir\new.txt""#,
+            r#""src\q""#,
+            r#""a\tb""#,
+            r#""C:\users\me\util.txt""#,
+        ] {
+            let found = to(written, Os::Windows);
+            assert_eq!(
+                found.as_deref(),
+                Some(format!("r{written}").as_str()),
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn on_a_windows_host_a_path_with_valid_escapes_only_reads_as_before() {
+        let to = |written| reinterpret_escapes_on(written, EscapePlace::Path, AT, Os::Windows);
+        assert_eq!(to(r#""C:\\proj\\a.txt""#).ok().flatten(), None);
+        assert_eq!(to(r#""/srv/app/a.txt""#).ok().flatten(), None);
+        assert_eq!(to(r#""a\"b\x""#).ok().flatten(), None);
+    }
+
+    #[test]
+    fn the_host_does_not_change_the_reading_of_a_text_or_a_regular_expression() {
+        for host in [Os::Windows, Os::Linux, Os::Macos] {
+            let error = reinterpret_escapes_on(r#""src\q""#, EscapePlace::Text, AT, host).err();
+            assert_eq!(error.as_ref().map(Error::code), Some(ErrorCode::Escape));
+            let regex = reinterpret_escapes_on(r#""\d+""#, EscapePlace::Regex, AT, host);
+            assert!(matches!(regex, Ok(Some(_))));
+        }
+    }
+
+    #[test]
+    fn a_host_that_is_not_windows_keeps_the_escape_error_of_a_relative_path() {
+        for host in [Os::Linux, Os::Macos] {
+            let error = reinterpret_escapes_on(r#""src\q""#, EscapePlace::Path, AT, host).err();
+            assert_eq!(error.as_ref().map(Error::code), Some(ErrorCode::Escape));
+            assert_eq!(
+                error.map(|error| error.fix.clone()),
+                Some(vec![r#"r"src\q""#.to_owned()])
+            );
+            let none = reinterpret_escapes_on(r#""a\tb""#, EscapePlace::Path, AT, host);
+            assert!(matches!(none, Ok(None)));
+        }
     }
 
     #[test]

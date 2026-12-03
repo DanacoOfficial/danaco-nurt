@@ -6,7 +6,7 @@
 // Responsibility:   Reference corpus of program output with the expected responses.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference corpus of program output with the expected responses.
@@ -22,7 +22,7 @@ use nurt_contracts::stage::OutputStream;
 use serde_json::Value;
 
 use super::{Bench, view};
-use crate::iface::{OutputView, ShowMode};
+use crate::iface::{DedupeMode, OutputView, ShowMode};
 
 fn corpus_dir() -> PathBuf {
     PathBuf::from(
@@ -63,7 +63,15 @@ fn case_view(spec: &Value) -> OutputView {
         tail: count(&spec["tail"]),
         filter: text(&spec["filter"]),
         context: count(&spec["context"]).unwrap_or(0),
-        dedupe: spec["dedupe"].as_bool().unwrap_or(false),
+        dedupe: spec["dedupe"].as_bool().map_or_else(
+            || {
+                spec["dedupe"]
+                    .as_str()
+                    .and_then(DedupeMode::from_word)
+                    .unwrap_or_default()
+            },
+            DedupeMode::from_flag,
+        ),
         quiet_on_success: spec["quiet_on_success"].as_bool().unwrap_or(false),
         summary: spec["summary"]
             .as_array()

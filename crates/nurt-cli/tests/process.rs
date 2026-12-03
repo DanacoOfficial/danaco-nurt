@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `nurt` executable as a process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `nurt` executable as a process.
@@ -156,7 +156,7 @@ fn check_accepts_arguments_whose_value_the_run_computes() {
 
 #[test]
 fn check_still_rejects_a_wrong_literal_argument() {
-    let output = nurt(&["check", "-e", "undo since: 18"], "");
+    let output = nurt(&["check", "-e", "undo file: \"\""], "");
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("E_INVALID_VALUE"));
 }
@@ -529,6 +529,35 @@ fn session_reads_programs_from_a_pipe() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(!stdout(&output).contains("E_UNSUPPORTED"));
     assert!(!stderr(&output).contains("E_UNSUPPORTED"));
+}
+
+#[test]
+fn session_from_a_pipe_resolves_relative_paths_against_the_current_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("marker.txt"), "x\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let mut child = command(&["repl"], home.path())
+        .current_dir(dir.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"find \"marker.txt\"\nexit\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(!stdout(&output).contains("E_PATH_RELATIVE"));
+    assert!(!stderr(&output).contains("E_PATH_RELATIVE"));
+    assert!(
+        stdout(&output).contains("marker.txt"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 /// Command of the executable with the state and configuration directories
@@ -905,6 +934,241 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
 
 #[cfg(unix)]
 #[test]
+fn a_large_change_is_planned_until_the_flag_approve_is_given() {
+    let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    // The journal keeps its own directory, removed at the end, and the space
+    // reserve is small, as in the test of a name that is not valid UTF-8.
+    let journal_name = format!(
+        ".nurt-journal-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    );
+    let config_dir = home.path().join("config").join("nurt");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("nurt.toml"),
+        format!(
+            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\n"
+        ),
+    )
+    .unwrap();
+    let dir = work.path().to_str().unwrap().to_owned();
+    let names = ["a.tmp", "b.tmp", "c.tmp"];
+    for name in names {
+        std::fs::write(work.path().join(name), b"data").unwrap();
+    }
+    let program = format!("find \"{dir}\" glob: \"*.tmp\" |> remove");
+
+    let planned = command(&["--format", "json", &program], home.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let response: serde_json::Value = serde_json::from_str(&stdout(&planned)).unwrap();
+    assert_eq!(
+        response["report"]["status"],
+        "planned",
+        "{}",
+        stdout(&planned)
+    );
+    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
+    assert_eq!(response["report"]["error"]["fix"][0], program);
+    for name in names {
+        assert!(work.path().join(name).exists(), "{name} was not changed");
+    }
+
+    let applied = command(&["--approve", "--format", "json", &program], home.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(applied.status.code(), Some(0), "{}", stdout(&applied));
+    let response: serde_json::Value = serde_json::from_str(&stdout(&applied)).unwrap();
+    assert_eq!(response["report"]["status"], "ok", "{}", stdout(&applied));
+    for name in names {
+        assert!(!work.path().join(name).exists(), "{name} was removed");
+    }
+    if let Some(user_home) = std::env::var_os("HOME") {
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
+    }
+}
+
+/// First line of the text of a result.
+#[cfg(unix)]
+fn task_first_line(text: &str) -> String {
+    text.lines().next().unwrap_or_default().to_owned()
+}
+
+/// The previews of the undo of the task and of the session list the files
+/// that return and change nothing.
+#[cfg(unix)]
+fn assert_task_previews(preview: &str, whole: &str, work: &std::path::Path) {
+    let line = task_first_line(preview);
+    assert!(line.starts_with("DECISION undo \u{b7} 1 file"), "{preview}");
+    assert!(line.ends_with("next: preview: false"), "{preview}");
+    assert!(preview.contains("q2.txt"), "{preview}");
+    assert!(work.join("q2.txt").exists());
+    assert!(
+        task_first_line(whole).starts_with("DECISION undo \u{b7} 2 files"),
+        "{whole}"
+    );
+    assert!(
+        whole.contains("q1.txt") && whole.contains("q2.txt"),
+        "{whole}"
+    );
+}
+
+/// The changes of the session are counted in the first line and listed
+/// without the hashes of the contents.
+#[cfg(unix)]
+fn assert_task_changes(changes: &str) {
+    let line = task_first_line(changes);
+    assert!(
+        line.starts_with(
+            "OK session.changes \u{b7} 2 files \u{b7} 2 created \u{b7} +2 \u{2212}0 \u{b7} ops "
+        ),
+        "{changes}"
+    );
+    assert!(!changes.contains("effect("), "{changes}");
+    assert!(!changes.contains("sha256:"), "{changes}");
+    assert!(
+        changes.contains("q1.txt") && changes.contains("q2.txt"),
+        "{changes}"
+    );
+}
+
+/// The undo of the task names its entry and the call that brings it back,
+/// and leaves the file written before the mark.
+#[cfg(unix)]
+fn assert_task_undone(undone: &str, work: &std::path::Path) {
+    let line = task_first_line(undone);
+    assert!(line.starts_with("OK undo \u{b7} 1 file"), "{undone}");
+    assert!(line.contains(" \u{b7} redo "), "{undone}");
+    assert!(!work.join("q2.txt").exists(), "{undone}");
+    assert!(work.join("q1.txt").exists(), "{undone}");
+}
+
+/// A task of a session: a mark names its start, the preview of the undo lists
+/// the files that return, the changes of the session are one short table and
+/// the undo says how to bring the task back.
+#[cfg(unix)]
+#[test]
+fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
+    let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let journal_name = format!(
+        ".nurt-journal-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    );
+    let config_dir = home.path().join("config").join("nurt");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("nurt.toml"),
+        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+    )
+    .unwrap();
+    let run = |program: &str| -> String {
+        let output = command(&[program], home.path())
+            .env("NURT_BASE", work.path())
+            .env("NURT_SESSION", "task-session")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{program}: {}",
+            stdout(&output)
+        );
+        stdout(&output)
+    };
+    run("write \"q1.txt\" \"one\"");
+    let marked = task_first_line(&run("session.mark \"m\""));
+    assert!(
+        marked.starts_with("OK session.mark \u{b7} m \u{b7} after op "),
+        "{marked}"
+    );
+    assert!(!marked.contains("nothing matched"), "{marked}");
+    run("write \"q2.txt\" \"two\"");
+
+    // The preview lists what the undo does and changes nothing.
+    let preview = run("undo since: \"m\" preview: true");
+    let whole = run("undo session: true preview: true");
+    assert_task_previews(&preview, &whole, work.path());
+
+    // The changes of the session are counted in the first line and listed
+    // without the hashes of the contents.
+    assert_task_changes(&run("session.changes"));
+
+    // The undo of the task names its entry and the call that brings it back.
+    assert_task_undone(&run("undo since: \"m\""), work.path());
+    if let Some(user_home) = std::env::var_os("HOME") {
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
+    let project = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let journal_name = format!(
+        ".nurt-journal-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    );
+    let config_dir = home.path().join("config").join("nurt");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("nurt.toml"),
+        format!(
+            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
+            project.path().display()
+        ),
+    )
+    .unwrap();
+    let inside_file = project.path().join("a.tmp");
+    let outside_file = outside.path().join("b.tmp");
+    std::fs::write(&inside_file, b"data").unwrap();
+    std::fs::write(&outside_file, b"data").unwrap();
+
+    let run = |args: &[&str]| {
+        let output = command(args, home.path())
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        serde_json::from_str::<serde_json::Value>(&stdout(&output)).unwrap()
+    };
+    let inside = format!("remove \"{}\"", inside_file.display());
+    let response = run(&["--format", "json", &inside]);
+    assert_eq!(response["report"]["status"], "ok", "{response}");
+    assert!(!inside_file.exists());
+
+    let far = format!("remove \"{}\"", outside_file.display());
+    let response = run(&["--format", "json", &far]);
+    assert_eq!(response["report"]["status"], "planned", "{response}");
+    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
+    assert_eq!(response["report"]["error"]["details"]["zone"], "approval");
+    assert_eq!(response["report"]["error"]["fix"][0], far);
+    assert!(outside_file.exists());
+
+    let response = run(&["--approve", "--format", "json", &far]);
+    assert_eq!(response["report"]["status"], "ok", "{response}");
+    assert!(!outside_file.exists());
+    if let Some(user_home) = std::env::var_os("HOME") {
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&journal_name));
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn a_tree_a_multi_line_text_and_a_name_with_a_line_break_keep_the_text_view_whole() {
     let work = tempfile::tempdir().unwrap();
     let home = tempfile::tempdir().unwrap();
@@ -936,7 +1200,7 @@ fn a_tree_a_multi_line_text_and_a_name_with_a_line_break_keep_the_text_view_whol
         &[],
         &format!("read \"{dir}/multi.txt\""),
     ));
-    assert!(read.ends_with("\none\ntwo\nthree\n"), "{read}");
+    assert!(read.ends_with("\n1  one\n2  two\n3  three\n"), "{read}");
     assert_eq!(read.lines().count(), 4, "{read}");
 
     std::fs::write(work.path().join("other.txt"), b"four\nfive\n").unwrap();
@@ -947,7 +1211,8 @@ fn a_tree_a_multi_line_text_and_a_name_with_a_line_break_keep_the_text_view_whol
     ));
     assert!(both.contains("one\\ntwo\\nthree\\n"), "{both}");
     assert!(both.contains("four\\nfive\\n"), "{both}");
-    assert_eq!(both.lines().count(), 4, "{both}");
+    assert!(both.contains("\nunder  "), "{both}");
+    assert_eq!(both.lines().count(), 5, "{both}");
 
     let listed = stdout(&program_in(home.path(), &[], &format!("list \"{dir}\"")));
     assert!(listed.contains("`-- we\\nird.txt  1b"), "{listed}");

@@ -6,7 +6,7 @@
 // Responsibility:   Static check of example programs against the command catalog.
 // Dependencies:     ScalarType, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static check of example programs against the command catalog.
@@ -716,7 +716,14 @@ fn flatten_constructs(program: &str) -> String {
         if line.trim().contains('(') && scope.functions.iter().any(|f| f == call) {
             continue;
         }
-        out.push_str(&as_references(line, &scope.loop_vars));
+        if starts_with_verify(line) {
+            // A `verify` that ends a block or a script checks the effect of the
+            // steps before it; the checker gives it an effect to read.
+            out.push_str("find \"/\" |> remove |> ");
+            out.push_str(&as_references(line.trim(), &scope.loop_vars));
+        } else {
+            out.push_str(&as_references(line, &scope.loop_vars));
+        }
         out.push('\n');
     }
     out
@@ -763,6 +770,14 @@ impl Scope {
             _ => {}
         }
     }
+}
+
+/// Whether a statement starts with the command `verify`, so that it stands
+/// alone and is not the stage of a pipeline.
+fn starts_with_verify(line: &str) -> bool {
+    let text = line.trim();
+    text.strip_prefix("verify")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '(']))
 }
 
 /// Whether a line only closes a block, possibly opening the next one.

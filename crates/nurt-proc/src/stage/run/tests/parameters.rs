@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of `run`: defaults of the configuration, the values passed to the run host and the rejection of values the stage cannot use.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of `run`: defaults of the configuration, the values passed to
@@ -192,7 +192,7 @@ fn the_selection_and_the_limits_reach_the_run_host() {
         (
             Some("warn"),
             2,
-            true,
+            crate::iface::DedupeMode::Identical,
             true,
             Some("(\\d+)%"),
             ["passed".to_owned()].as_slice(),
@@ -305,7 +305,7 @@ fn rejects_values_the_stage_cannot_use() {
         ("max_cpu", text("1s"), ErrorCode::Type),
         ("max_memory", Value::Int(1_024), ErrorCode::Type),
         ("merge_stderr", text("yes"), ErrorCode::Type),
-        ("dedupe", text("no"), ErrorCode::Type),
+        ("dedupe", Value::Int(2), ErrorCode::Type),
         ("batch", text("2"), ErrorCode::Type),
         ("parallel", Value::Int(0), ErrorCode::InvalidValue),
         ("head", Value::Int(-1), ErrorCode::InvalidValue),
@@ -445,10 +445,48 @@ fn a_run_the_console_ended_names_the_limit_in_its_error() {
         let data = error.data();
         assert!(data.message.contains(text), "{}", data.message);
         assert_eq!(data.details["reason"], reason);
-        let exec = &data.details["exec"];
-        assert_eq!(exec["timed_out"], by == KilledBy::Timeout, "{reason}");
-        assert_eq!(exec["stalled"], by == KilledBy::Idle, "{reason}");
+        assert_eq!(
+            data.details["timed_out"],
+            by == KilledBy::Timeout,
+            "{reason}"
+        );
+        assert_eq!(data.details["stalled"], by == KilledBy::Idle, "{reason}");
     }
+}
+
+/// `run` arguments without `cwd`.
+fn args_without_cwd() -> BoundArgs {
+    BoundArgs::new("run").with(
+        "command",
+        ArgValue::Value(Value::List(vec![text(&fixture()), text("print-cwd")])),
+        false,
+    )
+}
+
+#[test]
+fn without_cwd_and_base_the_run_uses_the_current_directory_of_the_process() {
+    let (request, _) = planned(&args_without_cwd(), &ctx(&[]));
+    let current = std::env::current_dir().unwrap();
+    assert_eq!(request.spawn.cwd, current);
+}
+
+#[test]
+fn without_cwd_the_base_of_the_call_is_the_working_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = RequestOptions {
+        base: Some(dir.path().to_string_lossy().into_owned()),
+        ..RequestOptions::default()
+    };
+    let ctx = context(TestHost::current(&[]), Config::default(), options);
+    let (request, _) = planned(&args_without_cwd(), &ctx);
+    assert_eq!(request.spawn.cwd, dir.path());
+}
+
+#[test]
+fn a_relative_cwd_without_base_is_still_rejected() {
+    let args =
+        args_without_cwd().with("cwd", ArgValue::Value(Value::Path("sub".to_owned())), false);
+    assert_eq!(rejected(&args, &ctx(&[])), ErrorCode::PathRelative);
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   The continuation of a query that has its own cursor, end to end through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The continuation of a query that has its own cursor, end to end through
@@ -234,7 +234,9 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
     let total = whole_text.chars().count();
     assert!(total > 100, "the text is too short for the test: {total}");
 
-    let engine = engine_of(&events, "[output]\nfirst_chars = 30\n");
+    // The first part is longer than the verdict line, so that every part ends
+    // at the end of a line and the parts join with the line ending.
+    let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
     let first = engine.run(&Request::program("find /data"));
     assert_eq!(first.report.error, None);
     let continuation = first.report.continuation.clone().expect("the text is cut");
@@ -245,7 +247,7 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
         total
     );
     let (head, summary) = text_and_summary(&first);
-    assert!(head.chars().count() <= 30, "{head}");
+    assert!(head.chars().count() <= 40, "{head}");
     let summary = summary.expect("a summary line");
     assert!(
         summary.contains(&format!("of {total} chars")) && summary.ends_with("the rest: next all]"),
@@ -253,7 +255,7 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
     );
 
     let mut parts = vec![head];
-    parts.extend(rest_of_the_text(&engine, continuation.remaining, 30, 45));
+    parts.extend(rest_of_the_text(&engine, continuation.remaining, 40, 60));
     assert_eq!(parts.join("\n"), whole_text);
 }
 
@@ -277,6 +279,21 @@ fn a_text_up_to_the_first_part_and_half_of_it_is_given_whole() {
     let (head, summary) = text_and_summary(&over_the_limit);
     assert!(head.chars().count() <= part, "{head}");
     assert!(summary.is_some(), "a longer text is cut at the first part");
+}
+
+#[test]
+fn a_text_whose_length_the_call_gave_with_max_chars_is_never_cut_into_parts() {
+    let events = Arc::new(Mutex::new((1..=40).rev().collect::<Vec<i64>>()));
+    let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
+    let (whole_text, _) = text_and_summary(&whole);
+
+    let engine = engine_of(&events, "[output]\nfirst_chars = 30\n");
+    let mut asked = Request::program("find /data");
+    asked.options.max_chars = Some(1000);
+    let response = engine.run(&asked);
+    assert_eq!(response.report.error, None);
+    assert_eq!(response.report.continuation, None);
+    assert_eq!(text_and_summary(&response), (whole_text, None));
 }
 
 #[test]

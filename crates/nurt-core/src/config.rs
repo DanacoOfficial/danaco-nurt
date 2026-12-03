@@ -6,7 +6,7 @@
 // Responsibility:   Configuration of an engine, assembled from its seven levels.
 // Dependencies:     nurt_contracts, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration of an engine, assembled from its seven levels.
@@ -72,7 +72,11 @@ const PATH_KEYS: &[&str] = &[
 ];
 
 /// Keys whose value is a list of paths that must be absolute.
-const PATH_LIST_KEYS: &[&str] = &["scope.project_roots", "scope.trusted_projects"];
+const PATH_LIST_KEYS: &[&str] = &[
+    "scope.project_roots",
+    "scope.trusted_projects",
+    "scope.free_dirs",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum FileSet {
@@ -425,6 +429,7 @@ pub struct ConfigLoader {
     project_dir: Option<PathBuf>,
     case_insensitive: bool,
     state_dir: Option<PathBuf>,
+    user_file: Option<PathBuf>,
 }
 
 impl ConfigLoader {
@@ -484,7 +489,18 @@ impl ConfigLoader {
                 .uses_platform_files()
                 .then_some(paths.state_dir)
                 .flatten(),
+            user_file: user,
         })
+    }
+
+    /// Directory of the configuration files of the account: the directory of
+    /// the user file. `None` when the engine reads no user file.
+    #[must_use]
+    pub fn account_dir(&self) -> Option<PathBuf> {
+        self.user_file
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
     }
 
     /// Layers read when the engine opened, without the project file.
@@ -878,6 +894,28 @@ mod tests {
     }
 
     #[test]
+    fn the_account_directory_is_the_directory_of_the_user_file() {
+        let loader = ConfigLoader {
+            layers: Vec::new(),
+            trusted: Vec::new(),
+            base: None,
+            project_dir: None,
+            case_insensitive: false,
+            state_dir: None,
+            user_file: Some(PathBuf::from("/home/user/.config/nurt/nurt.toml")),
+        };
+        assert_eq!(
+            loader.account_dir(),
+            Some(PathBuf::from("/home/user/.config/nurt"))
+        );
+        let without = ConfigLoader {
+            user_file: None,
+            ..loader
+        };
+        assert_eq!(without.account_dir(), None);
+    }
+
+    #[test]
     fn trust_comparison_follows_the_host() {
         let unix = ConfigLoader {
             layers: Vec::new(),
@@ -886,6 +924,7 @@ mod tests {
             project_dir: None,
             case_insensitive: false,
             state_dir: None,
+            user_file: None,
         };
         assert!(unix.is_trusted(Path::new("/srv/app")));
         assert!(!unix.is_trusted(Path::new("/srv/App")));

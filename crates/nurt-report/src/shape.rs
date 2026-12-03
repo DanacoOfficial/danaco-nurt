@@ -6,15 +6,16 @@
 // Responsibility:   Reduction of a report to the level of detail that a call asked for.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reduction of a report to the level of detail that a call asked for.
 
-use nurt_contracts::envelope::{DiffMode, Verbosity};
-use nurt_contracts::report::{RecordsPage, Report};
-use nurt_contracts::value::{Fields, Record, Value};
+use nurt_contracts::envelope::{DiffMode, OutputFormat, Verbosity};
+use nurt_contracts::report::{Notable, NotableEntry, RecordsPage, Report, Severity};
+use nurt_contracts::value::{Fields, Record, RecordKind, Value};
 
+use crate::fold::{FoldedDirectory, fold_changes};
 use crate::options::RenderOptions;
 
 /// Name of the record field that marks a record with shortened text fields.
@@ -39,6 +40,9 @@ pub struct Shaped {
     pub report: Report,
     /// Amounts left out of the report.
     pub omitted: Omitted,
+    /// Directories whose changes the text of a run reports in one line each;
+    /// their changes are not in [`Report::changes`] of the reduced report.
+    pub folded: Vec<FoldedDirectory>,
 }
 
 /// Reduces a report to the level of detail that the options ask for.
@@ -46,16 +50,20 @@ pub struct Shaped {
 /// The verbosity, the limits and the field selection come from the options.
 ///
 /// Verbosity `quiet` removes the changes, the differences, the bulk summary
-/// and the timing. Verbosity `normal` keeps the changes up to `limit`, the
+/// and the timing, the notes of the severity `info` and, for a run, the note
+/// `exit_nonzero`, which the one line of the run states already. It writes an
+/// identical note once and keeps at most `QUIET_NOTABLE_ROWS` notes of one
+/// code and severity; the others become one note `+N`. Verbosity `normal` keeps the changes up to `limit`, the
 /// differences up to `diff_max_hunks` hunks and `diff_max_lines` lines, and
 /// removes the timing. Verbosity `detailed` keeps the changes up to `limit`,
 /// all differences and the timing.
 ///
 /// The diff modes `none` and `stat` remove the differences. The numbers of
-/// added and removed lines stay in the changes. Text fields of records longer
-/// than `max_chars` are shortened and the record gets `truncated: true`. The
-/// option `fields` keeps only the named fields of the rows of a reading
-/// program.
+/// added and removed lines stay in the changes. Text fields of the rows of a
+/// reading program longer than `max_chars` are shortened and the record gets
+/// `truncated: true`; the effect report, the `exec`, `job`, `test`, `analysis`
+/// and `git` records and the error are never shortened. The option `fields`
+/// keeps only the named fields of the rows of a reading program.
 ///
 /// # Examples
 ///
@@ -78,6 +86,8 @@ pub struct Shaped {
 pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
     let mut report = report.clone();
     let mut omitted = Omitted::default();
+    let mut folded = Vec::new();
+    report.verdict = Some(crate::headline::verdict_of(&report));
     shorten_texts(&mut report, options.max_chars);
     select_fields(&mut report, options.fields.as_deref());
     limit_rows(&mut report, options.limit, &mut omitted);
@@ -89,9 +99,22 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
             report.diff.clear();
             report.bulk = None;
             report.timing = None;
+            let has_exec = report.exec.is_some();
+            report.notable.retain(|entry| {
+                entry.severity != Severity::Info
+                    && !(has_exec && entry.code == Notable::ExitNonzero)
+            });
+            collapse_notable(&mut report.notable);
         }
         Verbosity::Detailed => limit_changes(&mut report, options.limit, &mut omitted),
         _ => {
+            if options.format == OutputFormat::Text && report.exec.is_some() {
+                let base = report.exec.as_ref().and_then(|exec| exec.get("cwd"));
+                let base = base.and_then(Value::as_str);
+                let (kept, groups) = fold_changes(&report.changes, base);
+                report.changes = kept;
+                folded = groups;
+            }
             limit_changes(&mut report, options.limit, &mut omitted);
             limit_diff(&mut report, options, &mut omitted);
             report.timing = None;
@@ -110,7 +133,62 @@ pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
             targets.listed = Some(listed);
         }
     }
-    Shaped { report, omitted }
+    Shaped {
+        report,
+        omitted,
+        folded,
+    }
+}
+
+/// Largest number of notes of one code and severity that verbosity `quiet`
+/// keeps; the others are counted in one note.
+pub(crate) const QUIET_NOTABLE_ROWS: usize = 3;
+
+/// Writes an identical note once and folds the notes of one code and severity
+/// beyond [`QUIET_NOTABLE_ROWS`] into one note whose detail is `+N`, placed
+/// after the last note kept.
+fn collapse_notable(notable: &mut Vec<NotableEntry>) {
+    let mut distinct: Vec<NotableEntry> = Vec::with_capacity(notable.len());
+    for entry in notable.drain(..) {
+        if !distinct.contains(&entry) {
+            distinct.push(entry);
+        }
+    }
+    let mut kept: Vec<(Notable, Severity, usize, usize)> = Vec::new();
+    let mut folded: Vec<NotableEntry> = Vec::with_capacity(distinct.len());
+    for entry in distinct {
+        let slot = kept
+            .iter()
+            .position(|(code, severity, ..)| *code == entry.code && *severity == entry.severity);
+        let Some(slot) = slot else {
+            kept.push((entry.code, entry.severity, 1, 0));
+            folded.push(entry);
+            continue;
+        };
+        if kept[slot].2 < QUIET_NOTABLE_ROWS {
+            kept[slot].2 += 1;
+            folded.push(entry);
+        } else {
+            kept[slot].3 += 1;
+        }
+    }
+    for (code, severity, rows, extra) in kept {
+        if extra == 0 {
+            continue;
+        }
+        let mut more = NotableEntry::new(code);
+        more.severity = severity;
+        more.detail = Some(format!("+{extra}"));
+        let last = folded
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.code == code && entry.severity == severity)
+            .map(|(index, _)| index)
+            .nth(rows - 1)
+            .unwrap_or(folded.len() - 1);
+        folded.insert(last + 1, more);
+    }
+    *notable = folded;
 }
 
 fn limit_changes(report: &mut Report, limit: usize, omitted: &mut Omitted) {
@@ -139,8 +217,41 @@ fn limit_rows(report: &mut Report, limit: usize, omitted: &mut Omitted) {
         && page.rows.len() > limit
     {
         omitted.rows = page.rows.len() - limit;
-        page.rows.truncate(limit);
+        if page
+            .header
+            .as_ref()
+            .is_some_and(|header| header.kind == RecordKind::TestRun)
+        {
+            keep_failures_first(&mut page.rows, limit);
+        } else {
+            page.rows.truncate(limit);
+        }
     }
+}
+
+/// Keeps `limit` rows of a test run, the tests that failed before the others,
+/// in their order.
+fn keep_failures_first(rows: &mut Vec<Record>, limit: usize) {
+    use crate::headline::is_failure;
+    let failures = rows.iter().filter(|row| is_failure(row)).count();
+    let mut spare = limit.saturating_sub(failures);
+    let mut kept = 0;
+    let mut room = limit;
+    rows.retain(|row| {
+        let keep = if is_failure(row) {
+            room > 0
+        } else if spare > 0 {
+            spare -= 1;
+            true
+        } else {
+            false
+        };
+        if keep {
+            kept += 1;
+            room = limit.saturating_sub(kept);
+        }
+        keep
+    });
 }
 
 fn select_fields(report: &mut Report, names: Option<&[String]>) {
@@ -162,18 +273,10 @@ fn shorten_texts(report: &mut Report, max_chars: usize) {
     if max_chars == 0 {
         return;
     }
-    for record in [
-        report.exec.as_mut(),
-        report.job.as_mut(),
-        report.test.as_mut(),
-        report.analysis.as_mut(),
-        report.git.as_mut(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        shorten_record(record, max_chars);
-    }
+    // The effect report, the diagnostic records (exec, job, test, analysis, git)
+    // and the error are never shortened: a model needs them whole. Only the rows
+    // of a reading program are bulk data and may be shortened, with the truncated
+    // marker and the page continuation.
     if let Some(RecordsPage { header, rows, .. }) = report.records.as_mut() {
         for record in header.iter_mut().chain(rows.iter_mut()) {
             shorten_record(record, max_chars);
@@ -403,28 +506,28 @@ mod tests {
     }
 
     #[test]
-    fn shortens_texts_nested_in_lists_maps_and_records() {
+    fn shortens_texts_nested_in_lists_maps_and_records_of_a_read() {
         let mut inner = Record::new(RecordKind::Entry);
         inner.set("note", Value::Text("abcdef".to_owned()));
         let mut map = Fields::new();
         map.insert("k".to_owned(), Value::Text("abcdef".to_owned()));
-        let mut exec = Record::new(RecordKind::Exec);
-        exec.set("list", Value::List(vec![Value::Text("abcdef".to_owned())]));
-        exec.set("map", Value::Map(map));
-        exec.set("inner", Value::Record(inner));
-        let mut report = Report::new(ReportStatus::Ok, "run");
-        report.exec = Some(exec);
+        let mut row = Record::new(RecordKind::Entry);
+        row.set("list", Value::List(vec![Value::Text("abcdef".to_owned())]));
+        row.set("map", Value::Map(map));
+        row.set("inner", Value::Record(inner));
+        let report = read_report(vec![row]);
         let options = RenderOptions {
             max_chars: 2,
             ..RenderOptions::default()
         };
-        let exec = shape(&report, &options).report.exec.unwrap();
+        let page = shape(&report, &options).report.records.unwrap();
+        let row = &page.rows[0];
         assert_eq!(
-            exec.get("list"),
+            row.get("list"),
             Some(&Value::List(vec![Value::Text("ab".to_owned())]))
         );
-        assert_eq!(exec.get("truncated"), Some(&Value::Bool(true)));
-        let Some(Value::Record(inner)) = exec.get("inner") else {
+        assert_eq!(row.get("truncated"), Some(&Value::Bool(true)));
+        let Some(Value::Record(inner)) = row.get("inner") else {
             panic!("inner record missing");
         };
         assert_eq!(inner.get("truncated"), Some(&Value::Bool(true)));
@@ -435,16 +538,29 @@ mod tests {
         let mut inner = Record::new(RecordKind::Entry);
         inner.set("note", Value::Text("abcdef".to_owned()));
         inner.set("truncated", Value::Bool(true));
-        let mut exec = Record::new(RecordKind::Exec);
-        exec.set("inner", Value::Record(inner));
-        let mut report = Report::new(ReportStatus::Ok, "run");
-        report.exec = Some(exec);
+        let mut row = Record::new(RecordKind::Entry);
+        row.set("inner", Value::Record(inner));
+        let report = read_report(vec![row]);
         let options = RenderOptions {
             max_chars: 2,
             ..RenderOptions::default()
         };
+        let page = shape(&report, &options).report.records.unwrap();
+        assert_eq!(page.rows[0].get("truncated"), Some(&Value::Bool(true)));
+    }
+
+    #[test]
+    fn keeps_the_diagnostic_records_unshortened() {
+        let long = "0123456789abcdef".to_owned();
+        let mut report = Report::new(ReportStatus::Ok, "run");
+        report.exec = Some(Record::new(RecordKind::Exec).with("stdout", Value::Text(long.clone())));
+        let options = RenderOptions {
+            max_chars: 4,
+            ..RenderOptions::default()
+        };
         let exec = shape(&report, &options).report.exec.unwrap();
-        assert_eq!(exec.get("truncated"), Some(&Value::Bool(true)));
+        assert_eq!(exec.get("stdout"), Some(&Value::Text(long)));
+        assert_eq!(exec.get("truncated"), None);
     }
 
     #[test]

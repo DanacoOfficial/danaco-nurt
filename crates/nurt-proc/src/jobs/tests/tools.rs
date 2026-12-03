@@ -6,13 +6,17 @@
 // Responsibility:   Background jobs of tool runs and the final records built by the finishers of the test and analysis commands.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Background jobs of tool runs and the final records built by the
 //! finishers of the test and analysis commands.
 
-use crate::api::{JobFinisher, JobFinishers, ToolKind, ToolResult};
+use crate::api::{
+    JobFinisher, JobFinishers, ToolKind, ToolProgress, ToolProgressReport, ToolResult,
+};
+use nurt_contracts::record::Progress;
+use nurt_contracts::stage::OutputStream;
 
 use super::*;
 
@@ -166,6 +170,141 @@ fn a_tool_run_waited_for_to_its_end_has_no_final_record() {
     let file = job_file(dir.path(), &id);
     assert_eq!(file.final_record, None);
     assert_eq!(file.request.0.kind, RunKind::Test);
+}
+
+/// Reader that counts the lines of the output of a tool and knows that ten
+/// are expected.
+struct LineCounter {
+    lines: u64,
+}
+
+impl ToolProgress for LineCounter {
+    fn observe(&mut self, _stream: OutputStream, lines: &[String]) {
+        self.lines += lines.len() as u64;
+    }
+
+    fn report(&self, _elapsed: Duration) -> Option<ToolProgressReport> {
+        Some(ToolProgressReport {
+            command: "test.run".to_owned(),
+            phase: "lines".to_owned(),
+            progress: Progress {
+                line: format!("{} lines", self.lines),
+                done: Some(self.lines),
+                total: Some(10),
+                ..Progress::default()
+            },
+        })
+    }
+}
+
+/// Finisher that has a reader of progress.
+struct CountingFinisher;
+
+impl JobFinisher for CountingFinisher {
+    fn progress(
+        &self,
+        _ctx: &ExecCtx,
+        data: Option<&serde_json::Value>,
+    ) -> Option<Box<dyn ToolProgress>> {
+        data?;
+        Some(Box::new(LineCounter { lines: 0 }))
+    }
+
+    fn finish(
+        &self,
+        _ctx: &ExecCtx,
+        _result: &ToolResult,
+        _data: Option<&serde_json::Value>,
+    ) -> Result<Record> {
+        Ok(Record::new(RecordKind::Map))
+    }
+}
+
+fn counting_context(dir: &Path) -> (ExecCtx, Arc<Recorder>) {
+    let mut finishers = JobFinishers::new();
+    finishers.insert(ToolKind::Test, Arc::new(CountingFinisher));
+    tool_context(dir, finishers)
+}
+
+/// Request of a test tool run that lasts `millis` and writes two lines.
+fn long_request(dir: &Path, millis: u64) -> RunRequest {
+    let mut request = request(dir, millis, 0, 2);
+    request.kind = RunKind::Test;
+    request.finish_data = Some(serde_json::json!({"run": "run-4"}));
+    request
+}
+
+fn progress_messages(recorder: &Recorder) -> Vec<String> {
+    recorder
+        .events()
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Progress(progress) => progress.message,
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_tool_run_reports_its_progress_at_most_once_in_the_interval() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, recorder) = counting_context(dir.path());
+    let run = run(&ctx, &components(), long_request(dir.path(), 2600), None).unwrap();
+    assert!(matches!(run, RunWait::Finished(_)));
+    let messages = progress_messages(&recorder);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].starts_with("2 lines · elapsed "),
+        "{}",
+        messages[0]
+    );
+}
+
+#[test]
+fn a_run_that_moves_to_the_background_shows_its_progress_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, _) = counting_context(dir.path());
+    let components = components();
+    let started = run(
+        &ctx,
+        &components,
+        long_request(dir.path(), 1500),
+        Some(Duration::from_millis(400)),
+    )
+    .unwrap();
+    let RunWait::Background(job) = started else {
+        panic!("the run did not move to the background");
+    };
+    let line = job.progress_line.clone().unwrap();
+    assert!(line.starts_with("running · 2 lines · elapsed "), "{line}");
+    let progress = job.progress.clone().unwrap();
+    assert_eq!(progress.done, Some(2));
+    assert_eq!(progress.total, Some(10));
+    assert_eq!(progress.percent, Some(20.0));
+    let table = JobTable::at(dir.path().join("jobs")).unwrap();
+    let shown =
+        super::super::record::with_elapsed(&table.get(&job.id).unwrap().record, ctx.clock().now());
+    assert!(
+        shown
+            .progress_line
+            .is_some_and(|line| line.contains("2 lines"))
+    );
+    wait_finished(dir.path(), &job.id);
+}
+
+#[test]
+fn a_finished_job_has_no_progress_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, _) = counting_context(dir.path());
+    let components = components();
+    let job = background(
+        &ctx,
+        &components,
+        tool_request(dir.path(), RunKind::Test, 0),
+    );
+    let file = wait_finished(dir.path(), &job.id);
+    let shown = super::super::record::with_elapsed(&file.record, ctx.clock().now());
+    assert_eq!(shown.progress_line, None);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

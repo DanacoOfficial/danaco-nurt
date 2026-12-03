@@ -6,7 +6,7 @@
 // Responsibility:   File and content commands of Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File and content commands of Danaco Nurt.
@@ -39,6 +39,7 @@ mod commands {
     pub(crate) mod create;
     pub(crate) mod diff;
     pub(crate) mod edit;
+    pub(crate) mod erase;
     pub(crate) mod file_types;
     pub(crate) mod find;
     pub(crate) mod hash;
@@ -80,6 +81,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
         commands::create::stages(),
         commands::diff::stages(),
         commands::edit::stages(),
+        commands::erase::stages(),
         commands::find::stages(),
         commands::hash::stages(),
         commands::info::stages(),

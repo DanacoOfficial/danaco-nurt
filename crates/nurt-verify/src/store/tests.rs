@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the history store.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the history store.
@@ -83,6 +83,22 @@ fn save_removes_the_oldest_entries_beyond_the_history_size() {
     }
     assert_eq!(store.ids(EntryKind::TestRun), ["run-4", "run-3"]);
     assert_eq!(store.load(EntryKind::TestRun, "run-1").unwrap(), None);
+}
+
+#[test]
+fn pruning_a_check_removes_the_output_files_of_its_steps() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = DirStore::new(dir.path(), 1);
+    let checks = dir.path().join("verify/checks");
+    std::fs::create_dir_all(&checks).unwrap();
+    std::fs::write(checks.join("ck-1-build.txt"), "output").unwrap();
+    std::fs::write(checks.join("ck-10-build.txt"), "other").unwrap();
+    store.save(EntryKind::Check, &entry("ck-1", &[])).unwrap();
+    assert!(checks.join("ck-1-build.txt").is_file());
+    store.save(EntryKind::Check, &entry("ck-2", &[])).unwrap();
+    assert!(!checks.join("ck-1-build.txt").exists());
+    assert!(checks.join("ck-10-build.txt").is_file());
+    assert_eq!(store.ids(EntryKind::Check), ["ck-2"]);
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Request envelope `nurt-request/1` and response `nurt-response/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request envelope `nurt-request/1` and response `nurt-response/1`.
@@ -111,8 +111,9 @@ impl OutputFormat {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Verbosity {
-    /// Status, operation number, targets, summary, notable and irreversible
-    /// effects; no list of changes and no differences.
+    /// Status, operation number, targets, summary, notable effects above the
+    /// severity `info` and irreversible effects; no list of changes and no
+    /// differences.
     Quiet,
     /// Summary, changes up to the page limit, a sample of differences and the
     /// bulk summary of bulk operations.
@@ -243,6 +244,12 @@ pub struct RequestOptions {
     /// Only compute targets and effect; change nothing. Default `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<bool>,
+    /// Approve a change that reaches `scope.approve_targets` or
+    /// `scope.approve_bytes`; without the approval such a change is planned
+    /// and not applied (`E_APPROVAL_REQUIRED`). `false` withholds the approval
+    /// even when the host grants one. Default: the host decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approve: Option<bool>,
     /// Absolute directory against which relative paths are resolved; it is
     /// not a current directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -271,6 +278,11 @@ pub struct RequestOptions {
     /// `0` means no limit. Shortened fields are marked `truncated: true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_chars: Option<u64>,
+    /// Largest number of characters of the rendered text of the response; `0`
+    /// means no limit. A longer text is cut at the end of a line and ends
+    /// with a note that names the full result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget_chars: Option<u64>,
     /// Absolute path of a file that receives the full result (UTF-8) instead
     /// of the response; the report then gives `result_file`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -312,6 +324,14 @@ impl RequestOptions {
         self.preview.unwrap_or(false)
     }
 
+    /// Whether the call approves a large change. `false` when the option is
+    /// absent; the field itself tells an absent option from an explicit
+    /// `false`.
+    #[must_use]
+    pub fn approve(&self) -> bool {
+        self.approve.unwrap_or(false)
+    }
+
     /// Effective `limit`.
     #[must_use]
     pub fn limit(&self) -> u32 {
@@ -346,6 +366,12 @@ impl RequestOptions {
     #[must_use]
     pub fn max_chars(&self) -> u64 {
         self.max_chars.unwrap_or(0)
+    }
+
+    /// Effective `budget_chars`; `0` means no limit.
+    #[must_use]
+    pub fn budget_chars(&self) -> u64 {
+        self.budget_chars.unwrap_or(0)
     }
 
     /// Effective `script`.

@@ -6,7 +6,7 @@
 // Responsibility:   Routing of requests that ask for elevated rights.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routing of requests that ask for elevated rights.
@@ -200,7 +200,20 @@ impl Engine {
             as_user,
             reason: None,
         };
-        self.execute_local(request, &CancelToken::new(), None, Some(mark), None)
+        let response = self.execute_local(request, &CancelToken::new(), None, Some(mark), None);
+        self.hand_over_state();
+        response
+    }
+
+    /// Gives what this process wrote below the state directory of the account
+    /// as the administrator to the account, so that the ordinary account can
+    /// read, replace and remove it later. A failure does not change the
+    /// response of the request: the content is complete and only its owner is
+    /// left as it was written.
+    fn hand_over_state(&self) {
+        if let (Some(state), Some(account)) = (&self.inner.state, &self.inner.account) {
+            let _ = state.hand_over_to_account(account);
+        }
     }
 
     /// Runs the request through the backends in order.

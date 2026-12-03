@@ -6,7 +6,7 @@
 // Responsibility:   The apply step: one journal transaction per operation.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The apply step: one journal transaction per operation.
@@ -34,6 +34,7 @@ use serde_json::json;
 
 use crate::flow::at_step;
 use crate::grouped::Effect;
+use crate::guard::GuardTx;
 use crate::outcome::{ChangeFacts, ResultData};
 
 /// Text that replaces the value of a secret parameter in the program stored
@@ -54,6 +55,10 @@ pub(crate) struct AppliedEffect {
     pub(crate) notable: Vec<NotableEntry>,
     pub(crate) irreversible: Vec<IrreversibleEntry>,
     pub(crate) detached: bool,
+    /// Error of an effect that stopped after it changed the world, for
+    /// example a merge with conflicts; the operation is committed and can be
+    /// undone.
+    pub(crate) stopped: Option<Error>,
 }
 
 /// What the journal records about the program of an operation.
@@ -188,13 +193,15 @@ impl ProgramSource<'_> {
     }
 }
 
-/// Opens the transaction, applies the planned effect, collects the records
-/// of the effect and commits.
+/// Checks the free space, opens the transaction, applies the planned effect,
+/// collects the records of the effect and commits.
 ///
 /// # Errors
 ///
-/// Fails with the error of the effect or of the transaction after rolling
-/// the transaction back; a rollback that leaves targets unrestored is
+/// Fails with `E_NO_SPACE` before the first change when the planned changes
+/// add more bytes to a volume than it has free (see [`crate::space`]), and
+/// with the error of the effect or of the transaction after rolling the
+/// transaction back; a rollback that leaves targets unrestored is
 /// `E_ROLLBACK_FAILED` with the targets in the detail `failed`.
 pub(crate) fn apply_effect(
     effect: &Effect,
@@ -204,9 +211,19 @@ pub(crate) fn apply_effect(
     request: BeginRequest,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
+    crate::space::check(ctx, &plan.changes).map_err(|error| at_step(error, ExecStep::Apply))?;
     let mut tx = journal.begin(request);
-    let outcome = match effect.apply(args, plan, tx.as_mut(), ctx) {
+    let planned_changes = plan.changes.clone();
+    let applied = {
+        let mut guard = GuardTx::new(tx.as_mut(), ctx, &plan.changes);
+        effect.apply(args, plan, &mut guard, ctx)
+    };
+    let outcome = match applied {
         Ok(outcome) => outcome,
+        Err(error) if error.data().effect_applied => {
+            let changes = planned_changes;
+            return keep_applied(tx, error, changes);
+        }
         Err(error) => return Err(roll_back(tx, error, ctx)),
     };
     let EffectOutcome {
@@ -230,6 +247,7 @@ pub(crate) fn apply_effect(
         notable,
         irreversible,
         detached,
+        stopped: None,
     })
 }
 
@@ -243,6 +261,8 @@ pub(crate) fn apply_effect_in(
     tx: &mut dyn MutationTx,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
+    crate::space::check(ctx, &plan.changes).map_err(|error| at_step(error, ExecStep::Apply))?;
+    let mut guard = GuardTx::new(tx, ctx, &plan.changes);
     let EffectOutcome {
         output,
         changes,
@@ -250,7 +270,7 @@ pub(crate) fn apply_effect_in(
         irreversible,
         detached,
     } = effect
-        .apply(args, plan, tx, ctx)
+        .apply(args, plan, &mut guard, ctx)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
     let records = ResultData::collect(output.into(), ctx.limits().max_records)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
@@ -261,7 +281,37 @@ pub(crate) fn apply_effect_in(
         notable,
         irreversible,
         detached,
+        stopped: None,
     })
+}
+
+/// Commits the transaction of an effect whose error says that the effect is
+/// applied (`effect_applied`), such as a merge or a rebase that stopped on
+/// conflicts: the stopped state is the result of the command, so the journal
+/// keeps it and `undo` can still revert the whole operation. The committed
+/// effect is returned with the error in `stopped`; the changes are the ones
+/// planned. When the commit fails, its error replaces the error of the
+/// effect and keeps it as the cause.
+fn keep_applied(
+    tx: Box<dyn MutationTx + '_>,
+    error: Error,
+    changes: Vec<Change>,
+) -> Result<AppliedEffect> {
+    let error = at_step(error, ExecStep::Apply);
+    match tx.commit() {
+        Ok(handle) => Ok(AppliedEffect {
+            records: ResultData::default(),
+            handle: Some(handle),
+            changes,
+            notable: Vec::new(),
+            irreversible: Vec::new(),
+            detached: false,
+            stopped: Some(error),
+        }),
+        Err(failure) => Err(at_step(failure, ExecStep::Apply)
+            .with_effect_applied(true)
+            .with_cause(error)),
+    }
 }
 
 fn roll_back(tx: Box<dyn MutationTx + '_>, error: Error, ctx: &ExecCtx) -> Error {

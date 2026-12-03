@@ -6,7 +6,7 @@
 // Responsibility:   Maximum number of hex digits of a `\u{…}` escape.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ops::Range;
@@ -20,11 +20,17 @@ use super::token::{ForeignKind, TokenKind};
 /// Maximum number of hex digits of a `\u{…}` escape.
 const MAX_UNICODE_ESCAPE_DIGITS: usize = 6;
 
-/// Invalid escape sequence: its byte range and whether it is a `\u` escape.
+/// Invalid escape sequence: its byte range, whether it is a `\u` escape and
+/// whether a tolerant reading may keep its characters.
+///
+/// A `\u` that is not followed by `{` is not the start of a Unicode escape:
+/// it is how a Windows path such as `C:\users` reads, so a tolerant reading
+/// treats it like any escape the language does not have.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BadEscape {
     range: Range<usize>,
     unicode: bool,
+    keepable: bool,
 }
 
 /// Reads the escape sequence at the backslash `at`; returns its length and
@@ -42,10 +48,12 @@ fn read_escape(text: &str, at: usize) -> Result<(usize, char), BadEscape> {
         Some(_) => Err(BadEscape {
             range: at..at + 1 + char_len_at(text, at + 1),
             unicode: false,
+            keepable: true,
         }),
         None => Err(BadEscape {
             range: at..at + 1,
             unicode: false,
+            keepable: true,
         }),
     }
 }
@@ -54,10 +62,14 @@ fn read_unicode_escape(bytes: &[u8], at: usize) -> Result<(usize, char), BadEsca
     let invalid = |end: usize| BadEscape {
         range: at..end,
         unicode: true,
+        keepable: false,
     };
     let digits_start = at + 3;
     if bytes.get(at + 2) != Some(&b'{') {
-        return Err(invalid(at + 2));
+        return Err(BadEscape {
+            keepable: true,
+            ..invalid(at + 2)
+        });
     }
     let digits = bytes
         .get(digits_start..)
@@ -116,18 +128,19 @@ fn scan_body(text: &str, start: usize, mut on_bad: impl FnMut(BadEscape)) -> Opt
 /// the language does not have.
 pub(crate) fn has_unknown_escape(literal: &str) -> bool {
     let mut found = false;
-    scan_body(literal, 0, |bad| found |= !bad.unicode);
+    scan_body(literal, 0, |bad| found |= bad.keepable);
     found
 }
 
 /// Scans a text literal `"…"` at `start`. With `keep_unknown`, a text whose
 /// only invalid escapes are escapes that the language does not have (`\d`,
-/// `\q`) is a text token: its value keeps the characters of the escape.
+/// `\q`, and a `\u` without `{`) is a text token: its value keeps the
+/// characters of the escape.
 pub(crate) fn scan_text(text: &str, start: usize, keep_unknown: bool) -> Scanned {
     let mut first_bad = None;
     let mut malformed = false;
     let end = scan_body(text, start, |bad| {
-        malformed |= bad.unicode;
+        malformed |= !bad.keepable;
         first_bad.get_or_insert(bad);
     });
     let Some(end) = end else {

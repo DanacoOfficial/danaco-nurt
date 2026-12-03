@@ -6,7 +6,7 @@
 // Responsibility:   Text forms of command signatures, written in variant A of the syntax.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text forms of command signatures, written in variant A of the syntax.
@@ -15,6 +15,7 @@
 //! reference is produced here from the catalog, so that names, positions,
 //! defaults and enumeration values cannot drift from the catalog.
 
+use nurt_contracts::envelope::Language;
 use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{IoSpec, ParamSpec, ParamType, StageSpec};
 
@@ -218,17 +219,34 @@ pub const fn category_name(category: Category) -> &'static str {
 /// One-sentence statement of the effect and the reversibility of a command.
 #[must_use]
 pub fn effect_text(spec: &StageSpec) -> String {
-    let effect = match spec.effect {
-        EffectKind::Read => "reads only",
-        EffectKind::Local => "changes local files",
-        EffectKind::External => "acts outside the local file system",
-        EffectKind::Process => "runs a program",
+    effect_text_in(spec, Language::En)
+}
+
+/// One-sentence statement of the effect and the reversibility of a command
+/// in a language.
+#[must_use]
+pub fn effect_text_in(spec: &StageSpec, language: Language) -> String {
+    let polish = language == Language::Pl;
+    let effect = match (spec.effect, polish) {
+        (EffectKind::Read, false) => "reads only",
+        (EffectKind::Read, true) => "tylko odczyt",
+        (EffectKind::Local, false) => "changes local files",
+        (EffectKind::Local, true) => "zmienia pliki lokalne",
+        (EffectKind::External, false) => "acts outside the local file system",
+        (EffectKind::External, true) => "działa poza lokalnym systemem plików",
+        (EffectKind::Process, false) => "runs a program",
+        (EffectKind::Process, true) => "uruchamia program",
     };
-    let reversibility = match spec.reversibility {
-        Reversibility::Read => "",
-        Reversibility::Reversible => "; reversible",
-        Reversibility::ReversibleIfPreserved => "; reversible when the content is preserved",
-        Reversibility::Irreversible => "; irreversible",
+    let reversibility = match (spec.reversibility, polish) {
+        (Reversibility::Read, _) => "",
+        (Reversibility::Reversible, false) => "; reversible",
+        (Reversibility::Reversible, true) => "; odwracalne",
+        (Reversibility::ReversibleIfPreserved, false) => {
+            "; reversible when the content is preserved"
+        }
+        (Reversibility::ReversibleIfPreserved, true) => "; odwracalne, gdy zawartość zachowano",
+        (Reversibility::Irreversible, false) => "; irreversible",
+        (Reversibility::Irreversible, true) => "; nieodwracalne",
     };
     format!("{effect}{reversibility}")
 }

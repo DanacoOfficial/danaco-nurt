@@ -6,7 +6,7 @@
 // Responsibility:   Ordering of findings, counts, verdict and selection of the findings returned to the caller.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Ordering of findings, counts, verdict and selection of the findings
@@ -14,7 +14,9 @@
 
 use std::collections::HashMap;
 
-use nurt_contracts::record::{Finding, FindingKind, FindingSeverity};
+use nurt_contracts::record::{
+    AnalysisCheck, CheckStatus, Finding, FindingKind, FindingSeverity, VerdictStatus,
+};
 
 /// Most findings kept in a stored analysis.
 pub(crate) const FINDINGS_STORED_MAX: usize = 5000;
@@ -79,6 +81,51 @@ impl Counts {
             FailOn::Error => self.errors == 0,
             FailOn::Warning => self.errors == 0 && self.warnings == 0,
         }
+    }
+}
+
+/// Advice for the checks that did not run.
+pub(crate) const NOT_RUN_HINT: &str = "install the tool or put it on the search path, or configure it in the project; analyze.tools lists what the project has; complexity and duplication need the code service";
+
+/// Checks that were asked for and did not run, each as `check (tool): reason`.
+pub(crate) fn not_run(checks: &[AnalysisCheck]) -> Vec<String> {
+    let ran = |check: &AnalysisCheck| {
+        !matches!(check.status, CheckStatus::Missing | CheckStatus::Skipped)
+    };
+    if !checks.iter().any(ran) {
+        let mut all =
+            vec!["no check ran: the project has nothing that a check can examine".to_owned()];
+        all.extend(listed(checks));
+        return all;
+    }
+    listed(checks)
+}
+
+fn listed(checks: &[AnalysisCheck]) -> Vec<String> {
+    checks
+        .iter()
+        .filter_map(|check| {
+            let reason = match check.status {
+                CheckStatus::Missing => "no tool to run it",
+                CheckStatus::Skipped => "skipped",
+                _ => return None,
+            };
+            Some(match &check.tool {
+                Some(tool) => format!("{} ({tool}): {reason}", check.check),
+                None => format!("{}: {reason}", check.check),
+            })
+        })
+        .collect()
+}
+
+/// Verdict in three states: a check that did not run never gives `passed`.
+pub(crate) fn status_of(passes: bool, not_run: &[String]) -> VerdictStatus {
+    if !passes {
+        VerdictStatus::Failed
+    } else if not_run.is_empty() {
+        VerdictStatus::Passed
+    } else {
+        VerdictStatus::Incomplete
     }
 }
 

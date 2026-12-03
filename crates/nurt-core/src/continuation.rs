@@ -6,7 +6,7 @@
 // Responsibility:   Kept remainders of shortened results and the parts that `next` reads.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Kept remainders of shortened results and the parts that `next` reads.
@@ -1392,6 +1392,7 @@ mod tests {
     #[test]
     fn a_rest_up_to_a_part_and_half_of_it_is_given_whole() {
         assert_eq!(whole_limit(500), 750);
+        assert_eq!(whole_limit(100_000), 150_000);
         assert_eq!(whole_limit(3), 4);
         assert_eq!(whole_limit(u64::MAX), u64::MAX);
 

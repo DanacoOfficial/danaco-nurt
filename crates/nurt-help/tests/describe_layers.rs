@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the generated description layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the generated description layers.
@@ -74,10 +74,9 @@ fn core_layers_reach_each_target_length_in_both_languages() {
 }
 
 /// Bound of the signature that an error gives, in characters. The longest
-/// one is that of `search` with the names of its 28 named parameters, 304
-/// characters; an error with it stays within the first part of a response
-/// (500 characters).
-const LONGEST_USAGE: usize = 320;
+/// one is that of `run` with the names of its 35 named parameters, 351
+/// characters.
+const LONGEST_USAGE: usize = 360;
 
 #[test]
 fn the_signature_of_every_command_for_an_error_is_one_line_of_bounded_length() {

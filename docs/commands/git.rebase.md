@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.rebase. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.rebase
@@ -51,10 +51,22 @@ directory `rebase-merge/` and the files `REBASE_HEAD`, `MERGE_MSG`,
 `AUTO_MERGE` and `ORIG_HEAD` are written in the format of Git 2.53, so that
 Git can continue the rebase as well, and a rebase stopped by Git can be
 continued here. The call fails with `E_GIT_CONFLICT` and
-`effect_applied: true`; the details hold the conflicts and the step
-(`done`, `total`). A commit whose result would overwrite an untracked file
+`effect_applied: true`; the details hold the step (`done`, `total`), and the
+conflicting files are listed once with their number of hunks. The report is
+a `DECISION` with `next: git.resolve "<repo>" action: list`; the success of
+`action: continue` is `OK git.rebase · rebased <short>`. A commit whose result would overwrite an untracked file
 stops the rebase in the same way with `E_GIT_DIRTY`
 (`untracked_overwritten`); the commit stays first in the todo list.
+
+A stopped rebase is settled in the order conflict, read, resolve, continue.
+`git.resolve action: list` reads the conflicts of the stopped commit with the
+hunks between the markers, their lines and the text of both sides (`ours` is
+the branch rebuilt so far, `theirs` the commit being replayed).
+`git.resolve action: resolve` keeps a side per hunk, a side for the whole
+file or a text of your own, and stages the file when no hunk is left. The
+report of the last resolution gives the number of conflicts that are left and
+the next call, `git.rebase action: continue` when none is left. Every
+resolution is one `undo` step.
 
 `action: continue` commits the resolved index with the author and the
 message of the stopped commit, without the `# Conflicts:` section, and
@@ -123,6 +135,15 @@ git.stage "/home/user/project" action: add paths: ["/home/user/project/src/main.
 git.rebase "/home/user/project" action: continue
 ```
 
+Resolve a conflict of a stopped rebase without editing the markers: read the
+hunks, take the replayed commit's side in the whole file, then continue.
+
+```nurt example
+git.resolve "/home/user/project" action: list
+git.resolve "/home/user/project" action: resolve path: "src/main.rs" take: theirs
+git.rebase "/home/user/project" action: continue
+```
+
 Drop the commit at which the rebase stopped.
 
 ```nurt example
@@ -139,7 +160,7 @@ git.rebase "/home/user/project" action: abort
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_GIT_CONFLICT` | The rebase stopped with conflicts (`effect_applied: true`), or the index has unresolved paths (`unmerged_paths`). | Resolve the files, stage them and run `action: continue`, or run `action: skip` or `action: abort`. |
+| `E_GIT_CONFLICT` | The rebase stopped with conflicts (`effect_applied: true`), or the index has unresolved paths (`unmerged_paths`). | List the conflicts with `git.resolve "<repo>" action: list`, resolve the files with `git.resolve` (or stage them) and run `action: continue`, or run `action: skip` or `action: abort`. |
 | `E_GIT_DIRTY` | Staged changes (`staged_changes`), unstaged changes (`unstaged_changes`) or untracked files in the way (`untracked_overwritten`); with `effect_applied: true` the rebase stopped at a commit. | Commit or stash the changes: `git.stash "<repo>" action: push`; move the untracked files away. |
 | `E_GIT_IN_PROGRESS` | Another operation is in progress, or no rebase is stopped for `continue`, `skip` and `abort` (`no_rebase_in_progress`). | Conclude or abort the operation in progress. |
 | `E_GIT_REVISION` | `onto` names no commit. | Give an existing branch, tag or commit. |
@@ -151,8 +172,8 @@ git.rebase "/home/user/project" action: abort
 
 ## Related
 
-`git.merge`, `git.pull`, `git.status`, `git.stage`, `git.stash`,
-`git.log`, `undo`.
+`git.merge`, `git.pull`, `git.status`, `git.resolve`, `git.stage`,
+`git.stash`, `git.log`, `undo`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

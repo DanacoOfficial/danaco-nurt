@@ -6,7 +6,7 @@
 // Responsibility:   Registry access of the installation: the entry of the list of installed applications, App Paths, PATH and shell folders.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry access of the installation.
@@ -20,8 +20,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use winreg::enums::{
-    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_BINARY, REG_DWORD,
-    REG_EXPAND_SZ, REG_MULTI_SZ, REG_QWORD, REG_SZ, RegType,
+    HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ,
+    REG_QWORD, REG_SZ, RegType,
 };
 use winreg::{RegKey, RegValue};
 
@@ -83,11 +83,43 @@ pub(crate) struct UninstallEntry {
     pub(crate) date: String,
 }
 
+#[cfg(not(test))]
 fn root(scope: Scope) -> RegKey {
     RegKey::predef(match scope {
         Scope::User => HKEY_CURRENT_USER,
-        Scope::Machine => HKEY_LOCAL_MACHINE,
+        Scope::Machine => winreg::enums::HKEY_LOCAL_MACHINE,
     })
+}
+
+/// Key below `HKCU` that holds the test registry of the running test process.
+#[cfg(test)]
+fn test_hive_path() -> String {
+    format!(r"Software\DanacoNurtInstallerTests\{}", std::process::id())
+}
+
+/// The tests never touch the registry of the account: both scopes are keys of a private tree
+/// below `HKCU` that belongs to the test process and is removed by [`discard_test_hive`].
+#[cfg(test)]
+#[allow(
+    clippy::expect_used,
+    reason = "a test registry that cannot be created has to stop the test with a message"
+)]
+fn root(scope: Scope) -> RegKey {
+    let name = match scope {
+        Scope::User => "user",
+        Scope::Machine => "machine",
+    };
+    let path = format!(r"{}\{name}", test_hive_path());
+    let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey(path)
+        .expect("the test registry is created below HKCU");
+    key
+}
+
+/// Removes the test registry of the running test process.
+#[cfg(test)]
+pub(crate) fn discard_test_hive() {
+    let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(test_hive_path());
 }
 
 fn kind_of(number: u32) -> RegType {
@@ -236,7 +268,17 @@ fn environment_key(scope: Scope) -> io::Result<RegKey> {
     } else {
         USER_ENVIRONMENT
     };
-    root(scope).open_subkey_with_flags(path, KEY_READ | KEY_WRITE)
+    #[cfg(test)]
+    {
+        // The test registry starts empty, so the `Environment` key is made on first use.
+        root(scope)
+            .create_subkey_with_flags(path, KEY_READ | KEY_WRITE)
+            .map(|(key, _)| key)
+    }
+    #[cfg(not(test))]
+    {
+        root(scope).open_subkey_with_flags(path, KEY_READ | KEY_WRITE)
+    }
 }
 
 fn decode(value: &RegValue<'_>) -> String {

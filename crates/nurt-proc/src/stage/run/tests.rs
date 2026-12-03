@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `run` stage with a run host that starts the test program directly.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `run` stage with a run host that starts the test program
@@ -188,18 +188,6 @@ mod arguments {
         .unwrap_err();
         assert_eq!(error.code(), ErrorCode::Spawn);
         assert!(host.recorded().is_empty());
-    }
-
-    #[test]
-    fn without_cwd_and_base_the_stage_asks_for_a_directory() {
-        let host = DirectRunHost::new(HostMode::Run);
-        let args = BoundArgs::new("run").with(
-            "command",
-            ArgValue::Value(Value::List(vec![text(&fixture())])),
-            false,
-        );
-        let error = execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 }
 
@@ -585,7 +573,7 @@ mod stage {
         let cases = [
             (
                 vec![("background", Value::Bool(true))],
-                Some(Duration::ZERO),
+                Some(crate::jobs::START_CONFIRMATION),
             ),
             (vec![("wait", Value::Enum("forever".to_owned()))], None),
             (
@@ -641,8 +629,9 @@ mod stage {
             .unwrap_err();
             assert_eq!(error.code(), code);
             assert!(error.data().effect_applied);
-            let exec = error.data().details.get("exec").unwrap();
-            assert_eq!(exec["exit_code"], -1);
+            let details = &error.data().details;
+            assert!(details.get("exec").is_none());
+            assert_eq!(details["exit_code"], -1);
         }
     }
 
@@ -865,6 +854,583 @@ mod tools {
             super::super::run_tool(&ctx(&[]), &shared, run, Some(Duration::ZERO)).unwrap();
         assert!(matches!(outcome, ToolOutcome::Background(_)));
         assert_eq!(host.recorded()[0].0.kind, RunKind::Analyze);
+    }
+}
+
+mod quiet_on_success {
+    use super::*;
+
+    fn run_quiet(exit: &str, quiet: bool) -> Vec<Notable> {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = run_args(
+            &["exit-with", exit],
+            dir.path(),
+            vec![("quiet_on_success", Value::Bool(quiet))],
+        );
+        execute(&host, &args, StageInput::none(), &ctx(&[]))
+            .unwrap()
+            .1
+    }
+
+    #[test]
+    fn a_successful_quiet_run_has_no_note_of_informational_severity() {
+        assert_eq!(run_quiet("0", true), []);
+    }
+
+    #[test]
+    fn without_quiet_on_success_the_notes_stay() {
+        let notes = run_quiet("0", false);
+        assert!(notes.contains(&Notable::DetectionScope));
+        assert!(notes.contains(&Notable::Ignored));
+    }
+
+    #[test]
+    fn a_failed_quiet_run_keeps_its_notes() {
+        let notes = run_quiet("3", true);
+        assert!(notes.contains(&Notable::ExitNonzero));
+        assert!(notes.contains(&Notable::DetectionScope));
+        assert!(notes.contains(&Notable::Ignored));
+    }
+
+    #[test]
+    fn only_notes_of_informational_severity_are_removed() {
+        use nurt_contracts::report::{NotableEntry, Severity};
+        let view = crate::iface::OutputView {
+            quiet_on_success: true,
+            ..crate::iface::OutputView::default()
+        };
+        let mut notes = vec![
+            NotableEntry::new(Notable::DetectionScope),
+            NotableEntry::new(Notable::OutputBinary),
+            NotableEntry::new(Notable::Ignored),
+            NotableEntry::new(Notable::JobLost),
+        ];
+        super::super::record::quiet_on_success(&mut notes, &view, 0);
+        let kept: Vec<Notable> = notes.iter().map(|note| note.code).collect();
+        assert_eq!(kept, [Notable::OutputBinary, Notable::JobLost]);
+        assert!(notes.iter().all(|note| note.severity > Severity::Info));
+        let mut failed = vec![NotableEntry::new(Notable::DetectionScope)];
+        super::super::record::quiet_on_success(&mut failed, &view, 1);
+        assert_eq!(failed.len(), 1);
+    }
+}
+
+mod repeated_runs {
+    use super::*;
+
+    fn flaky_args(
+        counter: &Path,
+        failures: u32,
+        message: &str,
+        extra: Vec<(&str, Value)>,
+    ) -> BoundArgs {
+        let counter = counter.to_string_lossy().into_owned();
+        let failures = failures.to_string();
+        let mut items = vec![(
+            "retry_delay",
+            Value::Duration(value::Duration::from_millis(5)),
+        )];
+        items.extend(extra);
+        run_args(
+            &["flaky", &counter, &failures, message],
+            counter_dir(&counter),
+            items,
+        )
+    }
+
+    fn counter_dir(counter: &str) -> &Path {
+        Path::new(counter).parent().unwrap()
+    }
+
+    fn run_flaky(failures: u32, message: &str, extra: Vec<(&str, Value)>) -> (Vec<Record>, usize) {
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = flaky_args(&counter, failures, message, extra);
+        let (records, _, _) = execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        (records, host.recorded().len())
+    }
+
+    #[test]
+    fn a_run_is_not_repeated_without_retry() {
+        let (records, started) = run_flaky(1, "npm ERR! code ETIMEDOUT", Vec::new());
+        let exec = exec_of(&records);
+        assert_eq!((started, exec.exit_code), (1, 7));
+        assert_eq!((exec.attempts, exec.retried), (None, None));
+    }
+
+    #[test]
+    fn a_transient_failure_is_repeated_until_the_run_succeeds() {
+        let (records, started) =
+            run_flaky(2, "npm ERR! code ETIMEDOUT", vec![("retry", Value::Int(3))]);
+        let exec = exec_of(&records);
+        assert_eq!(started, 3);
+        assert_eq!(exec.exit_code, 0);
+        assert_eq!(exec.attempts, Some(3));
+        assert_eq!(
+            exec.retried,
+            Some(vec!["ETIMEDOUT".to_owned(), "ETIMEDOUT".to_owned()])
+        );
+        assert!(exec.stdout.contains("recovered"));
+    }
+
+    #[test]
+    fn the_last_attempt_is_the_result_when_the_retries_run_out() {
+        let (records, started) = run_flaky(
+            5,
+            "Connection reset by peer",
+            vec![("retry", Value::Int(1))],
+        );
+        let exec = exec_of(&records);
+        assert_eq!(started, 2);
+        assert_eq!(exec.exit_code, 7);
+        assert_eq!(exec.attempts, Some(2));
+        assert_eq!(exec.retried, Some(vec!["ECONNRESET".to_owned()]));
+    }
+
+    #[test]
+    fn a_run_that_succeeds_at_once_reports_one_attempt() {
+        let (records, started) = run_flaky(0, "ETIMEDOUT", vec![("retry", Value::Int(2))]);
+        let exec = exec_of(&records);
+        assert_eq!(started, 1);
+        assert_eq!((exec.attempts, exec.retried), (Some(1), None));
+    }
+
+    #[test]
+    fn a_failure_without_a_transient_cause_is_not_repeated() {
+        let (records, started) = run_flaky(
+            3,
+            "no such file or directory",
+            vec![("retry", Value::Int(2))],
+        );
+        assert_eq!(started, 1);
+        assert_eq!(exec_of(&records).retried, None);
+    }
+
+    #[test]
+    fn compiler_errors_and_failed_tests_are_never_repeated() {
+        for message in [
+            "error[E0432]: unresolved import `x`\nConnection reset by peer",
+            "test result: FAILED. 0 passed; 1 failed\nETIMEDOUT",
+        ] {
+            let (records, started) = run_flaky(3, message, vec![("retry", Value::Int(2))]);
+            assert_eq!(started, 1, "{message}");
+            assert_eq!(exec_of(&records).attempts, Some(1));
+        }
+    }
+
+    #[test]
+    fn exit_codes_are_repeated_only_when_listed() {
+        let listed = vec![
+            ("retry", Value::Int(2)),
+            ("retry_on", Value::Enum("codes".to_owned())),
+            ("retry_codes", Value::List(vec![Value::Int(7)])),
+        ];
+        let (records, started) = run_flaky(1, "plain failure", listed);
+        let exec = exec_of(&records);
+        assert_eq!((started, exec.exit_code), (2, 0));
+        assert_eq!(exec.retried, Some(vec!["exit 7".to_owned()]));
+        let other = vec![
+            ("retry", Value::Int(2)),
+            ("retry_on", Value::Enum("codes".to_owned())),
+            ("retry_codes", Value::List(vec![Value::Int(9)])),
+        ];
+        let (_, started) = run_flaky(1, "plain failure", other);
+        assert_eq!(started, 1);
+    }
+
+    #[test]
+    fn a_run_whose_changes_are_not_detected_is_repeated_only_when_idempotent() {
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = flaky_args(&counter, 1, "ETIMEDOUT", vec![("retry", Value::Int(2))]);
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        assert_eq!(host.recorded().len(), 1);
+    }
+
+    #[test]
+    fn the_pause_before_a_repetition_is_waited_for() {
+        let begun = std::time::Instant::now();
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = flaky_args(
+            &counter,
+            1,
+            "ETIMEDOUT",
+            vec![
+                ("retry", Value::Int(1)),
+                (
+                    "retry_delay",
+                    Value::Duration(value::Duration::from_millis(300)),
+                ),
+            ],
+        );
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        assert!(begun.elapsed() >= Duration::from_millis(300));
+    }
+
+    #[test]
+    fn invalid_parameters_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let counter = dir.path().join("count");
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let refused = |extra: Vec<(&str, Value)>| {
+            let args = flaky_args(&counter, 0, "x", extra);
+            execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap_err()
+        };
+        assert_eq!(
+            refused(vec![("retry", Value::Int(4))]).code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![("retry", Value::Int(-1))]).code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![
+                ("retry", Value::Int(1)),
+                ("retry_on", Value::Enum("codes".to_owned()))
+            ])
+            .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![
+                ("retry", Value::Int(1)),
+                ("retry_codes", Value::List(vec![Value::Int(7)]))
+            ])
+            .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(
+            refused(vec![
+                ("retry", Value::Int(1)),
+                ("retry_on", Value::Enum("sometimes".to_owned()))
+            ])
+            .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(host.recorded().len(), 0);
+    }
+
+    #[test]
+    fn a_run_over_input_records_cannot_be_repeated() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::scanned(HostMode::Run);
+        let args = run_args(&["print-argv"], dir.path(), vec![("retry", Value::Int(1))]);
+        let error = execute(&host, &args, entries(&["a.txt"]), &ctx(&[])).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn a_waiting_run_is_reported_by_the_static_check() {
+        let dir = tempfile::tempdir().unwrap();
+        let stage = RunStage::default();
+        let spec: StageSpec = serde_json::from_value(serde_json::json!({
+            "name": "run",
+            "category": "run",
+            "reversibility": "reversible_if_preserved",
+            "effect": "process",
+            "implementation": "user_program",
+            "input": ["none"],
+            "output": ["exec", "job"],
+            "summary": "Run a program without a shell.",
+        }))
+        .unwrap();
+        let host = TestHost::current(&[]);
+        let config = Config::default();
+        let check = CheckCtx::new(&spec, &host, &config);
+        let plain = run_args(&["print-argv"], dir.path(), Vec::new());
+        assert!(!stage.check(&plain, &check).unwrap().waits);
+        let repeated = run_args(&["print-argv"], dir.path(), vec![("retry", Value::Int(2))]);
+        assert!(stage.check(&repeated, &check).unwrap().waits);
+    }
+}
+
+mod session_and_shell {
+    use std::collections::BTreeMap;
+
+    use nurt_contracts::error::ErrorCode;
+
+    use super::*;
+    use crate::session_state::{self, SessionState};
+    use crate::spawn::testing::TestClock;
+
+    /// Context with a state directory and a session.
+    fn session_ctx(state: &Path, session: &str, vars: &[(&str, &str)]) -> ExecCtx {
+        ExecCtx::builder(
+            Arc::new(TestClock::new()),
+            Arc::new(TestHost::current(vars)),
+        )
+        .state_dir(state.to_path_buf())
+        .config(Arc::new(Config::default()))
+        .options(Arc::new(RequestOptions {
+            session: Some(session.to_owned()),
+            ..RequestOptions::default()
+        }))
+        .build()
+    }
+
+    /// Context whose environment holds the `PATH` of the test process, so
+    /// that the shells are found.
+    fn with_path() -> ExecCtx {
+        let path = std::env::var("PATH").unwrap_or_default();
+        ctx(&[("PATH", path.as_str())])
+    }
+
+    fn environment(exec: &Exec) -> serde_json::Value {
+        serde_json::from_str(exec.stdout.trim()).unwrap()
+    }
+
+    fn run_env(ctx: &ExecCtx, extra: Vec<(&str, Value)>) -> Exec {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = run_args(&["print-env"], dir.path(), extra);
+        let (records, _, _) = execute(&host, &args, StageInput::none(), ctx).unwrap();
+        exec_of(&records)
+    }
+
+    fn state_of(env: &[(&str, Option<&str>)], venv: Option<&str>) -> SessionState {
+        SessionState {
+            base: None,
+            env: env
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
+                .collect::<BTreeMap<_, _>>(),
+            venv: venv.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn the_environment_of_the_session_reaches_the_program_and_is_not_repeated_in_the_result() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(
+            state.path(),
+            "s-1",
+            &state_of(&[("FROM_SESSION", Some("yes")), ("DROPPED", None)], None),
+        )
+        .unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[("DROPPED", "inherited")]);
+        let exec = run_env(
+            &ctx,
+            vec![(
+                "env",
+                Value::Map(Fields::from_iter([("OWN".to_owned(), text("1"))])),
+            )],
+        );
+        let seen = environment(&exec);
+        assert_eq!(seen["FROM_SESSION"], "yes");
+        assert_eq!(seen["OWN"], "1");
+        assert!(seen.get("DROPPED").is_none(), "{seen}");
+        assert_eq!(exec.env_keys, Some(vec!["OWN".to_owned()]));
+    }
+
+    #[test]
+    fn a_variable_of_the_call_has_precedence_over_the_session() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(
+            state.path(),
+            "s-1",
+            &state_of(&[("A", Some("session"))], None),
+        )
+        .unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[]);
+        let exec = run_env(
+            &ctx,
+            vec![(
+                "env",
+                Value::Map(Fields::from_iter([("A".to_owned(), text("call"))])),
+            )],
+        );
+        assert_eq!(environment(&exec)["A"], "call");
+    }
+
+    #[test]
+    fn the_state_of_another_session_is_not_applied() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(state.path(), "s-1", &state_of(&[("A", Some("1"))], None)).unwrap();
+        let ctx = session_ctx(state.path(), "s-2", &[]);
+        assert!(environment(&run_env(&ctx, Vec::new())).get("A").is_none());
+        assert!(
+            environment(&run_env(&self::ctx(&[]), Vec::new()))
+                .get("A")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_virtual_environment_sets_virtual_env_and_puts_its_bin_directory_first() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(state.path(), "s-1", &state_of(&[], Some("/work/.venv"))).unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[("PATH", "/usr/bin:/bin")]);
+        let seen = environment(&run_env(&ctx, Vec::new()));
+        assert_eq!(seen["VIRTUAL_ENV"], "/work/.venv");
+        let path = seen["PATH"].as_str().unwrap();
+        assert!(path.starts_with("/work/.venv/bin"), "{path}");
+        assert!(path.ends_with("/usr/bin:/bin"), "{path}");
+    }
+
+    #[test]
+    fn a_path_of_the_call_replaces_the_path_of_the_virtual_environment() {
+        let state = tempfile::tempdir().unwrap();
+        session_state::store(state.path(), "s-1", &state_of(&[], Some("/work/.venv"))).unwrap();
+        let ctx = session_ctx(state.path(), "s-1", &[("PATH", "/usr/bin")]);
+        let call = Value::Map(Fields::from_iter([("PATH".to_owned(), text("/only"))]));
+        let seen = environment(&run_env(&ctx, vec![("env", call)]));
+        assert_eq!(seen["PATH"], "/only");
+        assert_eq!(seen["VIRTUAL_ENV"], "/work/.venv");
+    }
+
+    fn timeout_of(extra: Vec<(&str, Value)>) -> Option<Duration> {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Background);
+        let args = run_args(&["print-argv"], dir.path(), extra);
+        execute(&host, &args, StageInput::none(), &ctx(&[])).unwrap();
+        host.recorded()[0].0.spawn.limits.timeout
+    }
+
+    #[test]
+    fn a_program_has_no_time_limit_unless_the_call_gives_one() {
+        assert_eq!(Config::default().run.timeout.as_millis(), 0);
+        assert_eq!(timeout_of(Vec::new()), None);
+        assert_eq!(
+            timeout_of(vec![(
+                "timeout",
+                Value::Duration(value::Duration::from_millis(5_000))
+            )]),
+            Some(Duration::from_secs(5))
+        );
+        assert_eq!(
+            timeout_of(vec![(
+                "timeout",
+                Value::Duration(value::Duration::from_millis(0))
+            )]),
+            None
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_line_of_the_shell_runs_with_its_pipes() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = BoundArgs::new("run")
+            .with(
+                "command",
+                ArgValue::Value(Value::List(vec![text("echo hello | tr a-z A-Z")])),
+                false,
+            )
+            .with("cwd", ArgValue::Value(path(dir.path())), false)
+            .with(
+                "shell",
+                ArgValue::Value(Value::Enum("sh".to_owned())),
+                false,
+            );
+        let (records, _, _) = execute(&host, &args, StageInput::none(), &with_path()).unwrap();
+        let exec = exec_of(&records);
+        assert_eq!(exec.stdout.trim(), "HELLO");
+        assert_eq!(exec.exit_code, 0);
+        assert_eq!(
+            exec.command,
+            ["sh", "-c", "echo hello | tr a-z A-Z"].map(str::to_owned)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_exit_code_of_the_line_is_the_exit_code_of_the_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = BoundArgs::new("run")
+            .with("command", ArgValue::Value(text("exit 3")), false)
+            .with("cwd", ArgValue::Value(path(dir.path())), false)
+            .with(
+                "shell",
+                ArgValue::Value(Value::Enum("sh".to_owned())),
+                false,
+            );
+        let (records, notes, _) = execute(&host, &args, StageInput::none(), &with_path()).unwrap();
+        assert_eq!(exec_of(&records).exit_code, 3);
+        assert!(notes.contains(&Notable::ExitNonzero));
+    }
+
+    #[test]
+    fn a_shell_needs_one_text_and_no_input_records() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let two = run_args(
+            &["a", "b"],
+            dir.path(),
+            vec![("shell", Value::Enum("sh".to_owned()))],
+        );
+        assert_eq!(
+            execute(&host, &two, StageInput::none(), &ctx(&[]))
+                .unwrap_err()
+                .code(),
+            ErrorCode::InvalidValue
+        );
+        let one = run_args(
+            &["a"],
+            dir.path(),
+            vec![("shell", Value::Enum("sh".to_owned()))],
+        );
+        assert_eq!(
+            execute(&host, &one, entries(&["x"]), &ctx(&[]))
+                .unwrap_err()
+                .code(),
+            ErrorCode::InvalidValue
+        );
+        assert_eq!(host.recorded().len(), 0);
+    }
+
+    #[test]
+    fn an_unknown_shell_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = run_args(
+            &["a"],
+            dir.path(),
+            vec![("shell", Value::Enum("zsh".to_owned()))],
+        );
+        assert_eq!(
+            execute(&host, &args, StageInput::none(), &ctx(&[]))
+                .unwrap_err()
+                .code(),
+            ErrorCode::InvalidValue
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_shell_that_is_not_installed_fails_with_a_fix_that_names_one_that_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = DirectRunHost::new(HostMode::Run);
+        let args = BoundArgs::new("run")
+            .with("command", ArgValue::Value(text("dir | more")), false)
+            .with("cwd", ArgValue::Value(path(dir.path())), false)
+            .with(
+                "shell",
+                ArgValue::Value(Value::Enum("cmd".to_owned())),
+                false,
+            );
+        let error = execute(&host, &args, StageInput::none(), &with_path()).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::ProgramNotFound);
+        assert!(
+            error.message.contains("shells found: "),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.fix.len(), 1, "{error:?}");
+        assert!(
+            error.fix[0].starts_with("run [\"dir | more\"]"),
+            "{}",
+            error.fix[0]
+        );
+        assert!(error.fix[0].contains("shell: "), "{}", error.fix[0]);
+        assert_eq!(host.recorded().len(), 0);
     }
 }
 

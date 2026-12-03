@@ -6,7 +6,7 @@
 // Responsibility:   File system events (inotify, FSEvents, `ReadDirectoryChangesW`) that narrow the scan after a run to the touched paths.
 // Dependencies:     notify, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system events (inotify, FSEvents, `ReadDirectoryChangesW`) that
@@ -41,6 +41,18 @@ const BARRIER_POLL: Duration = Duration::from_millis(2);
 
 /// Prefix of the name of the barrier directory.
 const BARRIER_PREFIX: &str = "nurt-track-barrier";
+
+/// Name of the private directory of the account, below the temporary
+/// directory of the system, that holds the barrier directories.
+const BARRIER_PARENT: &str = "nurt-track-barriers";
+
+/// Age after which a barrier directory is the remainder of a process that
+/// ended without removing it, for example one stopped by a signal.
+const BARRIER_STALE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Most remainders that one watch removes when it starts, so that the start
+/// of a run does not grow with their number.
+const BARRIER_SWEEP_MAX: usize = 64;
 
 /// Distinguishes the barrier directories of one process.
 static BARRIER_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -90,6 +102,72 @@ fn create_private_dir(path: &std::path::Path) -> std::io::Result<()> {
     fs::create_dir(path)
 }
 
+/// Whether `meta` describes a directory that belongs to the account of the
+/// process and that no other user may enter.
+#[cfg(unix)]
+fn private_to_process(meta: &fs::Metadata) -> bool {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    meta.is_dir()
+        && meta.uid() == rustix::process::geteuid().as_raw()
+        && meta.permissions().mode() & 0o077 == 0
+}
+
+/// Whether `meta` describes a directory; the temporary directory of an
+/// account is private.
+#[cfg(not(unix))]
+fn private_to_process(meta: &fs::Metadata) -> bool {
+    meta.is_dir()
+}
+
+/// Private directory of the account that holds the barrier directories,
+/// created when it is missing; `None` when it cannot be created or when the
+/// name is taken by a link, a file or a directory of another account.
+fn barrier_parent() -> Option<PathBuf> {
+    let parent = std::env::temp_dir().join(BARRIER_PARENT);
+    match create_private_dir(&parent) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(_) => return None,
+    }
+    let meta = fs::symlink_metadata(&parent).ok()?;
+    private_to_process(&meta).then_some(parent)
+}
+
+/// Removes from `parent` at most [`BARRIER_SWEEP_MAX`] barrier directories
+/// older than [`BARRIER_STALE`]. A process stopped by a signal does not remove
+/// its barrier directory; a watch that loses its directory to the sweep
+/// treats its events as lost and the run is scanned, so the sweep never costs
+/// a change.
+fn sweep_stale(parent: &std::path::Path, now: SystemTime) {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        if removed == BARRIER_SWEEP_MAX {
+            break;
+        }
+        if !entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(BARRIER_PREFIX)
+        {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        let stale = meta
+            .modified()
+            .ok()
+            .and_then(|modified| now.duration_since(modified).ok())
+            .is_some_and(|age| age >= BARRIER_STALE);
+        if meta.is_dir() && stale && fs::remove_dir_all(entry.path()).is_ok() {
+            removed += 1;
+        }
+    }
+}
+
 /// Private directory in which the barrier file is written; removed with the
 /// value.
 #[derive(Debug)]
@@ -99,9 +177,14 @@ struct BarrierDir {
 }
 
 impl BarrierDir {
-    /// Creates a new directory below the temporary directory of the system.
+    /// Creates a new directory in the private directory of the account below
+    /// the temporary directory of the system, after removing the remainders
+    /// of processes that ended without removing theirs.
     fn create() -> Option<Self> {
-        let nanos = SystemTime::now()
+        let parent = barrier_parent()?;
+        let now = SystemTime::now();
+        sweep_stale(&parent, now);
+        let nanos = now
             .duration_since(UNIX_EPOCH)
             .map_or(0, |after| after.as_nanos());
         let unique = format!(
@@ -109,7 +192,7 @@ impl BarrierDir {
             std::process::id(),
             BARRIER_SEQUENCE.fetch_add(1, Ordering::Relaxed),
         );
-        let path = std::env::temp_dir().join(&unique);
+        let path = parent.join(&unique);
         create_private_dir(&path).ok()?;
         Some(Self {
             path,
@@ -267,6 +350,36 @@ mod tests {
         let barrier = watch.barrier_dir().to_owned();
         drop(watch);
         assert!(!barrier.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stale_barrier_directory_is_removed_and_a_recent_one_is_kept() {
+        let parent = tempfile::tempdir().unwrap();
+        let stale = parent.path().join(format!("{BARRIER_PREFIX}-1-0-0"));
+        let recent = parent.path().join(format!("{BARRIER_PREFIX}-2-0-0"));
+        let other = parent.path().join("other");
+        for dir in [&stale, &recent, &other] {
+            fs::create_dir(dir).unwrap();
+        }
+        let later = SystemTime::now() + BARRIER_STALE + Duration::from_secs(60);
+        fs::File::open(&recent)
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        sweep_stale(parent.path(), later);
+        assert!(!stale.exists());
+        assert!(recent.exists());
+        assert!(other.exists());
+    }
+
+    #[test]
+    fn the_barrier_directories_lie_in_the_private_directory_of_the_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let watch = EventWatch::start(&[root(&dir)]).expect("the watch starts");
+        let parent = watch.barrier_dir().parent().unwrap().to_owned();
+        assert_eq!(parent, std::env::temp_dir().join(BARRIER_PARENT));
+        assert!(private_to_process(&fs::symlink_metadata(&parent).unwrap()));
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation of `git.rebase`.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation of `git.rebase`.
@@ -93,7 +93,10 @@ impl EffectStage for RebaseCommand {
         let repo = GitRepo::open(&planned.root, ctx)?;
         let apply_ctx = ApplyContext::open(repo.gix())?;
         let result = apply_rebase(tx, &apply_ctx, planned.plan)?;
-        if let Some(error) = result.summary.stop_error(&planned.label) {
+        if let Some(error) = result
+            .summary
+            .stop_error_in(&planned.label, Some(planned.root.as_path()))
+        {
             return Err(error);
         }
         let written: Vec<String> = result.report.written.iter().map(text).collect();

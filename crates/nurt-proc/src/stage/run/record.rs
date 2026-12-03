@@ -6,7 +6,7 @@
 // Responsibility:   Records and report entries of a finished run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records and report entries of a finished run.
@@ -17,10 +17,10 @@ use std::time::Duration;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::{Batch, Exec, KilledBy, Launcher, LimitHit};
-use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::value::{self, Instant, Size};
 
-use crate::iface::{ProcessEnd, RunRequest, RunResult};
+use crate::iface::{OutputView, ProcessEnd, RunRequest, RunResult};
 use crate::jobs::{end_notes, exec_record};
 use crate::spawn::{Platform, record_path};
 
@@ -186,14 +186,26 @@ pub(super) fn exit_note(code: i64) -> Option<NotableEntry> {
 }
 
 /// Notes of one run: the exit code, the input, the output and the change
-/// detection.
-pub(super) fn notes(result: &RunResult) -> Vec<NotableEntry> {
-    exit_note(exit_code(&result.end))
+/// detection. A run with `quiet_on_success` that exited with 0 carries no
+/// note of informational severity.
+pub(super) fn notes(result: &RunResult, view: &OutputView) -> Vec<NotableEntry> {
+    let mut notes: Vec<NotableEntry> = exit_note(exit_code(&result.end))
         .into_iter()
         .chain(end_notes(result))
         .chain(result.output.notes.iter().cloned())
         .chain(result.track.notes.iter().cloned())
-        .collect()
+        .collect();
+    quiet_on_success(&mut notes, view, exit_code(&result.end));
+    notes
+}
+
+/// Removes the notes of informational severity (`detection_scope`,
+/// `ignored`, …) from the notes of a run that asked for `quiet_on_success`
+/// and exited with 0; a note of any higher severity stays.
+pub(super) fn quiet_on_success(notes: &mut Vec<NotableEntry>, view: &OutputView, exit_code: i64) {
+    if view.quiet_on_success && exit_code == 0 {
+        notes.retain(|note| note.severity > Severity::Info);
+    }
 }
 
 /// Error of a run the console ended because of a limit or cancellation; the
@@ -245,15 +257,45 @@ pub(crate) fn limit_error(
         ),
         _ => return None,
     };
+    let error = Error::new(code, message)
+        .with_effect_applied(true)
+        .with_detail("reason", serde_json::Value::from(reason));
     Some(
-        Error::new(code, message)
-            .with_effect_applied(true)
-            .with_detail("reason", serde_json::Value::from(reason))
-            .with_detail(
-                "exec",
-                serde_json::to_value(exec).unwrap_or(serde_json::Value::Null),
-            ),
+        exec_details(exec)
+            .into_iter()
+            .fold(error, |error, (name, value)| error.with_detail(name, value)),
     )
+}
+
+/// Fields of the `exec` record that an error of an ended run carries, one
+/// detail each, so that the error stays short and structured. The output
+/// stays in the spool files; the record of the run lists them.
+const EXEC_DETAIL_FIELDS: [&str; 11] = [
+    "command",
+    "cwd",
+    "pid",
+    "exit_code",
+    "elapsed",
+    "timed_out",
+    "stalled",
+    "stdout_bytes",
+    "stderr_bytes",
+    "stdout_lines",
+    "stderr_lines",
+];
+
+/// Details of an error of an ended run: the scalar facts of `exec` and, for a
+/// run over input records, the number of batches.
+fn exec_details(exec: &Exec) -> Vec<(&'static str, serde_json::Value)> {
+    let record = serde_json::to_value(exec).unwrap_or(serde_json::Value::Null);
+    let mut details: Vec<(&'static str, serde_json::Value)> = EXEC_DETAIL_FIELDS
+        .iter()
+        .filter_map(|name| record.get(*name).map(|value| (*name, value.clone())))
+        .collect();
+    if let Some(batches) = record.get("batches").and_then(serde_json::Value::as_array) {
+        details.push(("batches", serde_json::Value::from(batches.len())));
+    }
+    details
 }
 
 fn limit_text(limit: Option<Duration>) -> String {

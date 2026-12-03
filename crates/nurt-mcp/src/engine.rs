@@ -6,7 +6,7 @@
 // Responsibility:   [`Backend`] implementation on [`nurt_core::Engine`].
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! [`Backend`] implementation on [`nurt_core::Engine`].
@@ -67,6 +67,10 @@ impl Backend for Engine {
 
     fn catalog_rev(&self) -> Option<String> {
         Some(Engine::catalog_rev(self).to_owned())
+    }
+
+    fn notify_jobs(&self) -> bool {
+        Engine::config(self).mcp.notify_jobs
     }
 
     fn run(

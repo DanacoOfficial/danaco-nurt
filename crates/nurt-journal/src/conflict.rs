@@ -6,7 +6,7 @@
 // Responsibility:   Undo check: comparison of the current state of items with the journal.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo check: comparison of the current state of items with the journal.
@@ -473,6 +473,20 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
         Some(state) => error.with_detail("state", state_value(state)),
         None => error,
     }
+}
+
+/// `E_JOURNAL_NOOP` for an entry of `erase`: the command removed its targets
+/// on request without keeping their content, so there is nothing to restore.
+pub(crate) fn erased_error(op: OpId) -> Error {
+    Error::new(
+        ErrorCode::JournalNoop,
+        format!(
+            "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the journal",
+            op.0
+        ),
+    )
+    .with_detail("op", Value::from(op.0))
+    .with_problem("not_kept_on_request")
 }
 
 /// `E_JOURNAL_NOOP` when the selection is empty.

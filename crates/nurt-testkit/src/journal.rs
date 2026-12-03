@@ -6,7 +6,7 @@
 // Responsibility:   Pass-through and restoring journals and test admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pass-through and restoring journals and test admission.
@@ -61,9 +61,10 @@ use nurt_contracts::journal::{
     CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, JournalState,
     JournalStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
-    PurgeOutcome, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, RollbackReport,
-    ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec,
-    Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace, VolumeState, VolumeStatus,
+    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
+    RollbackReport, ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace,
+    VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 
@@ -576,6 +577,8 @@ impl JournalStore for NoopJournal {
             exempt: Vec::new(),
             applied: false,
             rolled_back: false,
+            incremental: false,
+            savepoints: Vec::new(),
         })
     }
 
@@ -667,6 +670,13 @@ impl JournalStore for NoopJournal {
             released: Vec::new(),
             bytes: 0,
         })
+    }
+
+    fn purge_plan(&self, _request: &PurgeRequest) -> Result<PurgePlan> {
+        self.record(JournalCall::Store {
+            method: "purge_plan",
+        });
+        Ok(PurgePlan::default())
     }
 
     fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
@@ -850,6 +860,10 @@ impl JournalStore for RecordingJournal {
         self.inner.purge(request)
     }
 
+    fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan> {
+        self.inner.purge_plan(request)
+    }
+
     fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
         self.inner.status(volume)
     }
@@ -903,6 +917,10 @@ struct NoopTx<'a> {
     exempt: Vec<ExemptWrite>,
     applied: bool,
     rolled_back: bool,
+    /// `preserve` is allowed after the first change.
+    incremental: bool,
+    /// Numbers of the targets declared when each open savepoint was set.
+    savepoints: Vec<usize>,
 }
 
 fn mutation_name(mutation: &Mutation) -> &'static str {
@@ -1096,10 +1114,43 @@ impl NoopTx<'_> {
         (restored, failed)
     }
 
+    /// Restores the targets declared since `mark`, newest first, and forgets
+    /// them, so that the transaction stays usable; returns the targets that
+    /// could not be restored.
+    fn restore_since(&mut self, mark: usize) -> Vec<TargetPath> {
+        let mut failed = Vec::new();
+        for target in self
+            .targets
+            .iter()
+            .skip(mark)
+            .rev()
+            .filter(|target| target.changed)
+        {
+            let path = target.spec.path.clone();
+            if !self
+                .journal
+                .restore_target(self.op, &path, target.mode, &target.images)
+            {
+                failed.push(path);
+            }
+        }
+        self.targets.truncate(mark);
+        failed.reverse();
+        failed
+    }
+
     fn fail(&mut self, error: Error) -> Error {
         if self.rolled_back {
             self.remove_staged();
             return error;
+        }
+        if let Some(mark) = self.savepoints.last().copied() {
+            let failed = self.restore_since(mark);
+            return if self.journal.keep && !failed.is_empty() {
+                rollback_failed(Some(error.code()), &failed)
+            } else {
+                error
+            };
         }
         let (_, failed) = self.roll_back(None);
         if self.journal.keep && !failed.is_empty() {
@@ -1170,7 +1221,7 @@ impl NoopTx<'_> {
     }
 
     fn not_kept(&self) -> Irreversible {
-        if self.journal.keep {
+        if self.journal.keep || self.request.kind.is_erase() {
             Irreversible::PreviousContentNotKept
         } else {
             Irreversible::JournalInactive
@@ -1227,7 +1278,8 @@ impl NoopTx<'_> {
             mode: observed.mode,
         };
         let mut images = Vec::new();
-        if self.journal.keep {
+        let erased = self.request.kind.is_erase() && matches!(spec.action, TargetAction::Delete);
+        if self.journal.keep && !erased {
             images.push((
                 path.clone(),
                 PreImage::capture(self.fs(), path).map_err(convert)?,
@@ -1548,9 +1600,33 @@ impl MutationTx for NoopTx<'_> {
         self.op
     }
 
+    fn allow_incremental(&mut self) {
+        self.incremental = true;
+    }
+
+    fn savepoint(&mut self) {
+        self.savepoints.push(self.targets.len());
+    }
+
+    fn release_savepoint(&mut self) {
+        self.savepoints.pop();
+    }
+
+    fn rollback_to_savepoint(&mut self) -> Result<()> {
+        let Some(mark) = self.savepoints.pop() else {
+            return Ok(());
+        };
+        let failed = self.restore_since(mark);
+        if failed.is_empty() {
+            Ok(())
+        } else {
+            Err(rollback_failed(None, &failed))
+        }
+    }
+
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         self.ensure_open()?;
-        if self.applied {
+        if self.applied && !self.incremental {
             return Err(self.misuse("preserve after the first change"));
         }
         if self.op.is_none() {

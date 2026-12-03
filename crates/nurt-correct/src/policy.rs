@@ -6,7 +6,7 @@
 // Responsibility:   Policy that decides whether a correction is applied.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Policy that decides whether a correction is applied.
@@ -25,7 +25,9 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use nurt_contracts::ast::{AstDocument, Expr, Head, Pipeline, Stage, Statement};
+use nurt_contracts::ast::{
+    AstDocument, Expr, Head, Pipeline, Stage, Statement, is_block_verify, verified_script_head,
+};
 use nurt_contracts::bound::{
     BoundArg, BoundDocument, BoundExpr, BoundHead, BoundPipeline, BoundStage, BoundStatement, Phase,
 };
@@ -87,17 +89,8 @@ impl ProgramKind {
     /// Kind of a bound program, from the phases of its top-level stages.
     #[must_use]
     pub fn of_bound(document: &BoundDocument) -> Self {
-        let pipelines =
-            document
-                .program
-                .statements
-                .iter()
-                .filter_map(|statement| match statement {
-                    BoundStatement::Let(binding) => Some(&binding.value),
-                    BoundStatement::Pipeline(pipeline) => Some(pipeline),
-                    _ => None,
-                });
-        Self::from_phases(pipelines.flat_map(phases))
+        let pipelines = bound_pipelines(&document.program.statements);
+        Self::from_phases(pipelines.into_iter().flat_map(phases))
     }
 }
 
@@ -570,12 +563,7 @@ impl SurfaceFacts {
     fn collect(document: &AstDocument, input: &InvariantInput<'_>) -> Self {
         let renames = command_renames(input.corrections);
         let mut facts = Self::default();
-        for statement in &document.program.statements {
-            let pipeline = match statement {
-                Statement::Let(binding) => &binding.value,
-                Statement::Pipeline(pipeline) => pipeline,
-                _ => continue,
-            };
+        for pipeline in surface_pipelines(&document.program.statements) {
             let names = surface_stages(pipeline)
                 .map(|stage| rename(&renames, &stage.name))
                 .collect();
@@ -650,6 +638,50 @@ impl SurfaceFacts {
 /// integer (2^63).
 const I64_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 
+/// The pipelines of a program that the policy compares with the bound ones:
+/// those of the top level, of the `steps` blocks and of a script that ends
+/// with a `verify` (which the binder reads as one block). The closing
+/// `verify` is not a step.
+fn surface_pipelines(statements: &[Statement]) -> Vec<&Pipeline> {
+    let mut found = Vec::new();
+    match verified_script_head(statements) {
+        Some(head) => collect_surface(&statements[head..statements.len() - 1], &mut found),
+        None => collect_surface(statements, &mut found),
+    }
+    found
+}
+
+fn collect_surface<'a>(statements: &'a [Statement], found: &mut Vec<&'a Pipeline>) {
+    for statement in statements {
+        match statement {
+            Statement::Let(binding) => found.push(&binding.value),
+            Statement::Pipeline(pipeline) => found.push(pipeline),
+            Statement::Steps(steps) => {
+                let body = match steps.body.split_last() {
+                    Some((last, rest)) if is_block_verify(last) => rest,
+                    _ => steps.body.as_slice(),
+                };
+                collect_surface(body, found);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The bound pipelines of the top level and of the `steps` blocks.
+fn bound_pipelines(statements: &[BoundStatement]) -> Vec<&BoundPipeline> {
+    let mut found = Vec::new();
+    for statement in statements {
+        match statement {
+            BoundStatement::Let(binding) => found.push(&binding.value),
+            BoundStatement::Pipeline(pipeline) => found.push(pipeline),
+            BoundStatement::Steps(steps) => found.extend(bound_pipelines(&steps.body)),
+            _ => {}
+        }
+    }
+    found
+}
+
 fn surface_stages(pipeline: &Pipeline) -> impl Iterator<Item = &Stage> {
     let head = match &pipeline.head {
         Head::Stage(stage) => Some(stage),
@@ -705,17 +737,10 @@ impl BoundFacts {
             modes: Vec::new(),
             at: (0, false),
         };
-        let pipelines =
-            document
-                .program
-                .statements
-                .iter()
-                .filter_map(|statement| match statement {
-                    BoundStatement::Let(binding) => Some(&binding.value),
-                    BoundStatement::Pipeline(pipeline) => Some(pipeline),
-                    _ => None,
-                });
-        for (position, pipeline) in pipelines.enumerate() {
+        for (position, pipeline) in bound_pipelines(&document.program.statements)
+            .into_iter()
+            .enumerate()
+        {
             facts.pipelines.push(
                 bound_stages(pipeline)
                     .map(|stage| (stage.name.clone(), stage.phase))

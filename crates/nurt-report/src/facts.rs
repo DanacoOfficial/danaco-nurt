@@ -6,7 +6,7 @@
 // Responsibility:   Statements about a report that the text, Markdown and compact renderers have in common.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements about a report that the text, Markdown and compact renderers
@@ -15,12 +15,12 @@
 use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
-    Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Report, ReportStatus, Summary,
-    Targets, Timing,
+    Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Summary, Targets, Timing,
 };
 use nurt_contracts::value::{Record, Value};
 
 use crate::units::{format_count, format_duration, format_size, plural};
+use crate::verdict::{self, Diagnostics};
 
 /// Separator of the parts of a line.
 pub(crate) const SEPARATOR: &str = " \u{b7} ";
@@ -128,41 +128,43 @@ pub(crate) fn json_array(items: &[String]) -> String {
     serde_json::to_string(items).unwrap_or_default()
 }
 
+/// Whether a character separates the parts of a path.
+fn is_separator(character: char) -> bool {
+    character == '/' || character == '\\'
+}
+
+/// Writes a path relative to the directory `base` of the call when it lies
+/// under it; the directory itself is `.`. A path outside `base`, and any path
+/// when the call gave no `base`, stays as it is. The records keep their
+/// absolute paths.
+pub(crate) fn relative_to<'a>(path: &'a str, base: Option<&str>) -> &'a str {
+    let Some(base) = base.map(|base| base.trim_end_matches(is_separator)) else {
+        return path;
+    };
+    if base.is_empty() {
+        return path;
+    }
+    if path == base {
+        return ".";
+    }
+    match path.strip_prefix(base) {
+        Some(rest) if rest.starts_with(is_separator) => {
+            let rest = rest.trim_start_matches(is_separator);
+            if rest.is_empty() { "." } else { rest }
+        }
+        _ => path,
+    }
+}
+
+/// Whether a path lies under the directory `base`, or is that directory.
+pub(crate) fn lies_under(path: &str, base: Option<&str>) -> bool {
+    base.is_some() && relative_to(path, base) != path
+}
+
 /// Shortens a hash such as `sha256:1a2b3c4d5e` to its first digits.
 pub(crate) fn short_hash(hash: &str) -> &str {
     let digest = hash.split_once(':').map_or(hash, |(_, rest)| rest);
     digest.get(..HASH_DIGITS).unwrap_or(digest)
-}
-
-/// Writes the header line without the colors: `op 18  replace  ok`.
-pub(crate) fn header_parts(report: &Report) -> Vec<String> {
-    let mut parts = Vec::new();
-    if report.status == ReportStatus::Planned {
-        parts.push(format!("preview {}", report.kind));
-        parts.push("(nothing changed)".to_owned());
-        return parts;
-    }
-    if let Some(op) = report.op {
-        parts.push(format!("op {op}"));
-    }
-    parts.push(report.kind.clone());
-    parts.push(report.status.to_string());
-    if report.bulk.is_some() {
-        parts.push("(bulk)".to_owned());
-    }
-    if report.elevated {
-        let mut elevated = String::from("elevated");
-        if let Some(backend) = &report.backend {
-            elevated.push(' ');
-            elevated.push_str(backend);
-        }
-        if let Some(user) = &report.as_user {
-            elevated.push_str(" as ");
-            elevated.push_str(user);
-        }
-        parts.push(elevated);
-    }
-    parts
 }
 
 /// Writes the parts of the `targets` line.
@@ -211,7 +213,7 @@ fn summary_parts(summary: &Summary) -> Vec<String> {
 
 /// Writes the counts of files by kind of change; used when the summary has
 /// no other quantity to show.
-fn count_parts(summary: &Summary) -> Vec<String> {
+pub(crate) fn count_parts(summary: &Summary) -> Vec<String> {
     let counts = [
         ("created", summary.files_created),
         ("modified", summary.files_modified),
@@ -302,21 +304,6 @@ pub(crate) fn change_marker(action: ChangeAction) -> &'static str {
         ChangeAction::Rename => ">",
         _ => "~",
     }
-}
-
-/// Writes the counts of the markers of a list of changes: `+1 ~1`.
-pub(crate) fn marker_counts(changes: &[Change]) -> String {
-    ["+", "~", "-", ">"]
-        .into_iter()
-        .filter_map(|marker| {
-            let count = changes
-                .iter()
-                .filter(|change| change_marker(change.action) == marker)
-                .count();
-            (count > 0).then(|| format!("{marker}{count}"))
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// Writes the location of a hunk: `path:line`.
@@ -472,8 +459,75 @@ pub(crate) fn correction_line(correction: &Correction) -> String {
     )
 }
 
+/// Longest written side of a correction in the brief line, in characters.
+const BRIEF_SIDE_CHARS: usize = 60;
+
+/// Text without surrounding white space and one pair of surrounding quotes.
+fn bare(text: &str) -> &str {
+    let text = text.trim();
+    for quote in ['"', '\''] {
+        if let Some(inner) = text
+            .strip_prefix(quote)
+            .and_then(|inner| inner.strip_suffix(quote))
+        {
+            return inner.trim();
+        }
+    }
+    text
+}
+
+/// Whether a correction changed nothing that the caller meant: the text after
+/// the correction is the text as written, up to white space and quotes around
+/// it. Such a correction stays in the report; the text formats do not mention
+/// it unless the verbosity is `detailed`.
+pub(crate) fn is_cosmetic(correction: &Correction) -> bool {
+    bare(&correction.from) == bare(&correction.to)
+}
+
+/// Shortens one side of a correction to [`BRIEF_SIDE_CHARS`] characters.
+fn brief_side(text: &str) -> String {
+    match text.char_indices().nth(BRIEF_SIDE_CHARS) {
+        Some((end, _)) => format!("{}{ELLIPSIS}", &text[..end]),
+        None => text.to_owned(),
+    }
+}
+
+/// Writes a correction as [`correction_line`] does, with a side that is longer
+/// than [`BRIEF_SIDE_CHARS`] characters shortened, so that a corrected
+/// program is not written twice: it stands in `ran`.
+pub(crate) fn brief_correction_line(correction: &Correction) -> String {
+    let mut brief = correction.clone();
+    brief.from = brief_side(&correction.from);
+    brief.to = brief_side(&correction.to);
+    correction_line(&brief)
+}
+
+/// Details of an error that repeat the fields of the record of a run (the
+/// first line and the output of a run say what they hold); the text leaves
+/// them out unless it is detailed.
+const RUN_DETAILS: [&str; 12] = [
+    "reason",
+    "command",
+    "cwd",
+    "pid",
+    "exit_code",
+    "elapsed",
+    "timed_out",
+    "stalled",
+    "stdout_bytes",
+    "stderr_bytes",
+    "stdout_lines",
+    "stderr_lines",
+];
+
 /// Labelled statements about an error, in the order of display.
 pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
+    error_facts_for(error, true)
+}
+
+/// The statements about an error. Unless `detailed`, the details that repeat
+/// the fields of the record of a run are left out.
+pub(crate) fn error_facts_for(error: &Error, detailed: bool) -> Vec<(String, String)> {
     let mut facts = Vec::new();
     if let Some(location) = &error.location {
         let mut place = location.path.clone();
@@ -501,13 +555,13 @@ pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
         );
     }
     facts.extend(error.fix.iter().map(|fix| ("fix".to_owned(), fix.clone())));
-    facts.extend(guidance_facts(error));
+    facts.extend(guidance_facts(error, detailed));
     facts
 }
 
 /// Writes the facts of an error about candidates, further calls and the
 /// state of the effect.
-fn guidance_facts(error: &Error) -> Vec<(String, String)> {
+fn guidance_facts(error: &Error, detailed: bool) -> Vec<(String, String)> {
     let mut facts = Vec::new();
     if !error.sample.is_empty() {
         facts.push((
@@ -537,11 +591,57 @@ fn guidance_facts(error: &Error) -> Vec<(String, String)> {
         facts.push(("effect".to_owned(), "applied".to_owned()));
     }
     for (name, value) in &error.details {
-        if name != USAGE_DETAIL {
-            facts.push((format!("detail {name}"), json_text(value)));
+        if name == USAGE_DETAIL || (!detailed && RUN_DETAILS.contains(&name.as_str())) {
+            continue;
+        }
+        match exec_facts(name, value) {
+            Some(exec) => facts.extend(exec),
+            None => facts.push((format!("detail {name}"), json_text(value))),
         }
     }
     facts
+}
+
+/// Writes the detail `exec` of an error, the evidence of a failed run, as the
+/// facts `exec` (the counters of the tool, or the last lines of the output
+/// when no tool was recognised), `exec error` (one per listed error), and
+/// `exec full` (the file with the whole output). `None` for another detail
+/// or a detail that is not the evidence of a run; the caller then writes the
+/// detail as JSON.
+fn exec_facts(name: &str, value: &serde_json::Value) -> Option<Vec<(String, String)>> {
+    if name != verdict::EXEC_DETAIL || !value.is_object() {
+        return None;
+    }
+    let mut facts = Vec::new();
+    match value.get("diagnostics").and_then(Diagnostics::of_json) {
+        Some(found) => {
+            facts.push(("exec".to_owned(), found.counters()));
+            let shown = found.first.len().min(verdict::MAX_ENTRIES);
+            facts.extend(
+                found.first[..shown]
+                    .iter()
+                    .map(|entry| ("exec error".to_owned(), entry.line())),
+            );
+            facts.extend(found.more_line(shown).map(|more| ("exec".to_owned(), more)));
+        }
+        None => {
+            let tail: Vec<&str> = value
+                .get("tail")
+                .and_then(serde_json::Value::as_array)
+                .map(|lines| lines.iter().filter_map(serde_json::Value::as_str).collect())
+                .unwrap_or_default();
+            let from = tail.len().saturating_sub(verdict::TAIL_LINES);
+            facts.extend(
+                tail[from..]
+                    .iter()
+                    .map(|line| ("exec tail".to_owned(), (*line).to_owned())),
+            );
+        }
+    }
+    if let Some(file) = value.get("output_file").and_then(serde_json::Value::as_str) {
+        facts.push(("exec full".to_owned(), file.to_owned()));
+    }
+    (!facts.is_empty()).then_some(facts)
 }
 
 /// Writes the durations of the processing steps, for example `parse 1ms`.
@@ -628,16 +728,6 @@ mod tests {
         let cells = change_cells(&deleted);
         assert_eq!(cells.detail, "delete");
         assert_eq!(cells.sizes, "12b");
-    }
-
-    #[test]
-    fn counts_markers_of_changes() {
-        let changes = [
-            Change::new("/a", ChangeAction::Create),
-            Change::new("/b", ChangeAction::Modify),
-            Change::new("/c", ChangeAction::Modify),
-        ];
-        assert_eq!(marker_counts(&changes), "+1 ~2");
     }
 
     #[test]

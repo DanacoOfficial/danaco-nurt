@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.blame. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.blame
@@ -100,12 +100,12 @@ Count the annotated lines per author.
 git.blame "/home/user/repo/src/parser.rs" revision: "HEAD" |> group author |> sort count order: desc
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 640  shown 50  more: next
+OK git.blame · matched 640 · shown 50 · more: next
 ```
 
 ## Errors

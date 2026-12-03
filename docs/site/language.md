@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -31,7 +31,7 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 | Kind | Written as | Example |
 |---|---|---|
-| Text | double quotes, escapes `\n \t \\ \"` | `"/home/user/app"` |
+| Text | double quotes, escapes `\n \r \t \0 \\ \" \u{…}` | `"/home/user/app"` |
 | Raw text | `r"…"` or `r#"…"#` | `r#"import "fmt""#` |
 | Regular expression | between slashes, flags `i m s x` | `/oldName\(/i` |
 | Integer, number | digits, `_` allowed | `1_000`, `1.5` |
@@ -40,6 +40,12 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 | Range | `5`, `1..5`, `40..`, `..9`, `all` | `10..20` |
 | List, map | brackets, braces | `["a", "b"]`, `{CI: "1"}` |
 | Boolean, null | `true`, `false`, `null` | `true` |
+
+**Raw text.** Text between `r#"` and `"#` is taken as written: quotation marks, backslashes and line breaks need no escape, and `\n` stays the two characters `\` and `n`. Use it for source code, JSON, regular expressions in text and any content that contains `"`. When the content contains `"#`, add a `#` to both delimiters (`r##"…"##`); `r"…"` without `#` ends at the first `"`.
+
+```nurt example
+write "/home/user/app/settings.json" r#"{"debug": false}"# mode: create
+```
 
 A size written with decimal units (`mb`) counts 1 000 000 bytes for `1mb`; a binary unit (`mib`) counts 1 048 576 bytes.
 
@@ -86,6 +92,26 @@ steps {
 }
 ```
 
+### Change, check, undo in one call
+
+A `verify` that ends the block checks all the steps: change many files, check the result and roll everything back when the check fails, in one call and one journal entry. Without `check` the check is `project.check` of the project of the changed files. An `incomplete` check, in which a tool is missing or no tests ran, is not a pass and rolls the change back; `allow_incomplete: true` accepts it.
+
+```nurt example
+steps {
+    replace /oldName\(/ "newName(" in: ["/home/user/app/src/main.go", "/home/user/app/src/util.go"]
+    write "/home/user/app/VERSION" text: "1.4.0" mode: overwrite
+    verify
+}
+```
+
+When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
+
+```nurt example
+write "/home/user/app/a.txt" text: "alpha" mode: overwrite
+write "/home/user/app/b.txt" text: "beta" mode: overwrite
+verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
+```
+
 ## Functions
 
 `define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result. Recursion ends with `E_LIMIT` at `function.max_depth` (64).
@@ -111,6 +137,10 @@ params {
 find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry
 ```
 
+## Saved programs
+
+A program that is written again and again is kept under a name with `recipe save "name" program: "…"` and run with `recipe run "name"`. A recipe of a project is kept in the file `.nurt.recipes.toml` of the project, which is meant for a repository, and a recipe of the account in `recipes.toml` in the configuration directory of the account; the project is searched first. The recipe is the whole program of the call: it is corrected, bound, planned, approved, journaled and limited exactly as the program that it holds, and the result has one line before it that names the recipe. A recipe that starts with `params { … }` takes its values from `with: {name: value}`; the values are bound to the declared types and are never joined to the text of the program. A recipe that runs itself, directly or through other recipes, is refused. The command is described on its [page](../commands/recipe.md) and the files in the [specification](../../spec/recipes.md).
+
 ## Rules of every construct
 
 A construct is one journal entry: one `undo` reverses all of it. It is all or nothing: when a part fails, the changes already made are rolled back, and the parts that cannot be rolled back (a program run, a restart) are listed before the change and named in the error. `preview` computes the chosen branch, the iterations and every effect without a change. Types, names and arity are checked before any effect, and constructs are part of the syntax tree: no text is evaluated.
@@ -123,9 +153,17 @@ A parameter of type `bool` written without a value is `true`: `remove "/tmp/x" p
 
 Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of the program and never its meaning. Corrections that touch a target of a change are reported with ranked candidates instead of being applied. The habits of bash and PowerShell and the form of each in Nurt are listed on the cheat sheets for [bash](../cheatsheets/nurt-for-bash-users.md) and [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
 
+A bare word where a text belongs is read as that text in a program that only reads: `help run` runs as `help "run"` and the report names the correction. A program that changes something is not run; the answer is `E_AMBIGUOUS` with the corrected program. The key `correction.auto_accept` set to `case_only` runs, without `accept`, a program whose only candidate differs from the written program by the letter case of command names; the default is `none`.
+
 ## Errors
 
 An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known, the stage, the position and a replacement program. [Error codes](../../spec/errors.md) lists the codes.
+
+Every refusal carries a `fix`, a complete program to send again, or an `expected` list of the accepted values, so that no second call is needed to learn how to continue. A target that exists gets the program with `mode: overwrite`, and `expected` lists the other accepted value (`append`); a missing parent directory gets `parents: true`; a missing name gets the nearest name of its directory, with the replacement named in `found` (`B.txt, nearest b.txt`), and a missing name that has no near entry gets `expected` with the entries of its directory; a missing enumeration gets the safest value; an option of the call written inside a program (`limit:`, `save_to:`) gets the program without it; and a field that only another shape of the records has (`subject` of `git.show`) gets the program with the parameter that selects that shape (`hunks: false`). Paths that the program wrote relative to the base stay relative in the `fix`, and the `fix` of one pipeline is one line.
+
+The other refusals follow the same rule: a stale file gets the program with the `if_match` that the file has now; a `replace` whose `expect` was wrong gets the program with the number found; an operation that needs more rights gets `privilege: elevated`; a directory that is not a repository gets `run ["git", "init"] cwd: …` or the repository above or below it; a program that is not in the path gets the nearest program; a program with two changing stages gets its first call, and `next_steps` has the calls that follow; an unknown job gets `jobs`; an operation that is not in the journal gets `history`; a signature that cannot be made gets the program with `sign: false`; a range written backwards gets the range in the right order; and a directory given for a file gets `list` of it. An enumeration value is a bare word: a text such as `"ours"` in its place is `E_TYPE` whose `fix` writes it as `ours`, also inside a map such as `hunks: {"1": ours}`. Where no program is certain, the refusal lists `expected` and leaves the choice to the caller.
+
+A changing program that leaves to its default a parameter that decides the effect reports it in the text as `defaulted mode=auto`.
 
 ## Choosing a construct
 
@@ -133,6 +171,7 @@ An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known
 |---|---|---|
 | one change | a pipeline with one changing stage at its end | one entry |
 | several changes that stand or fall together | `steps { … }` | one entry, all or nothing |
+| several changes, checked as a whole | `steps { … verify … }`, or a script that ends with `verify` | one entry; a failed check or step rolls all of it back |
 | a change that depends on the state found | `when … otherwise …` | one entry with the chosen branch |
 | the same change for many records | `each … as name { … }` | one entry; `atomic: false` keeps the completed iterations |
 | poll for a state, or repeat until a limit | `repeat until:` or `while`, with `limit` | one entry; the limit ends with `E_LIMIT` in `repeat` |

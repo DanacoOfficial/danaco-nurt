@@ -6,7 +6,7 @@
 // Responsibility:   The `edit` command, and the planning and writing of text changes shared with `replace` and `insert`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `edit` command, and the planning and writing of text changes shared
@@ -147,8 +147,9 @@ impl EffectStage for Edit {
         let validate = validate::validate_param(args)?;
         let if_match = params::if_match_param(args, ctx)?;
         let file = read_checked(ctx, &path, if_match.as_ref())?;
-        let planned = edit_plan::plan(&file.text, &changes, &options)
-            .map_err(|error| edit_error(&error, &path))?;
+        let planned = edit_plan::plan(&file.text, &changes, &options).map_err(|error| {
+            with_count_fixes(edit_error(&error, &path), &error, &changes, &path)
+        })?;
 
         let mut notable = Vec::new();
         let mut replacements: Option<u64> = None;
@@ -184,8 +185,11 @@ impl EffectStage for Edit {
 }
 
 /// Reads `changes` into the changes of an edit; `expect` is the value of
-/// `expect` of the command, the default of every replacement.
+/// `expect` of the command, the default of every replacement. A replacement
+/// that has no `expect` of its own, none from the command and no `occurrence`
+/// requires exactly one match; with `on_missing: skip` it also accepts none.
 fn changes_param(args: &BoundArgs, expect: Option<Range>) -> Result<Vec<edit_plan::Change>> {
+    let on_missing = on_missing_param(args)?;
     let Value::List(items) = args.require(CHANGES)? else {
         return Err(type_error(COMMAND, CHANGES, "a list of maps"));
     };
@@ -199,7 +203,7 @@ fn changes_param(args: &BoundArgs, expect: Option<Range>) -> Result<Vec<edit_pla
         .iter()
         .enumerate()
         .map(|(index, item)| match item {
-            Value::Map(map) => change_from_map(index, map, expect),
+            Value::Map(map) => change_from_map(index, map, expect, on_missing),
             _ => Err(invalid_value(
                 CHANGES,
                 format!(
@@ -211,7 +215,12 @@ fn changes_param(args: &BoundArgs, expect: Option<Range>) -> Result<Vec<edit_pla
         .collect()
 }
 
-fn change_from_map(index: usize, map: &Fields, expect: Option<Range>) -> Result<edit_plan::Change> {
+fn change_from_map(
+    index: usize,
+    map: &Fields,
+    expect: Option<Range>,
+    command_on_missing: OnMissing,
+) -> Result<edit_plan::Change> {
     let number = index + 1;
     let kinds: Vec<&str> = [REPLACE, INSERT, DELETE_LINES]
         .into_iter()
@@ -270,6 +279,13 @@ fn change_from_map(index: usize, map: &Fields, expect: Option<Range>) -> Result<
             change.on_missing = entry(params::ON_MISSING)
                 .map(|value| on_missing_value(&key_name(params::ON_MISSING), value))
                 .transpose()?;
+            if change.expect.is_none() && change.occurrence.is_none() {
+                let skipping = matches!(
+                    change.on_missing.unwrap_or(command_on_missing),
+                    OnMissing::Skip
+                );
+                change.expect = Range::new(Some(i64::from(!skipping)), Some(1)).ok();
+            }
             change.whole_word = match entry(WHOLE_WORD) {
                 None => false,
                 Some(Value::Bool(flag)) => *flag,
@@ -715,6 +731,63 @@ pub(crate) fn edit_error(error: &EditError, path: &AbsPath) -> Error {
     }
 }
 
+/// Adds the ready fixes of a replacement whose number of matches is outside
+/// its `expect`: the same replacement with `expect` set to the number found,
+/// and one that replaces only the first match. Only the failing change is
+/// written; the other changes of the call stay as they are.
+fn with_count_fixes(
+    error: Error,
+    source: &EditError,
+    changes: &[edit_plan::Change],
+    path: &AbsPath,
+) -> Error {
+    let EditError::Match {
+        change,
+        source: MatchError::CountMismatch { found, .. },
+    } = source
+    else {
+        return error;
+    };
+    let Some(edit_plan::Change::Replace(replace)) = changes.get(*change) else {
+        return error;
+    };
+    if *found == 0 {
+        return error;
+    }
+    let pattern = match &replace.pattern {
+        Pattern::Literal(text) => quoted(text),
+        Pattern::Regex(regex) => format!("/{}/", regex.as_str().replace('/', "\\/")),
+        Pattern::Backtracking(regex) => format!("/{}/", regex.as_str().replace('/', "\\/")),
+    };
+    let head = format!(
+        "edit {} changes: [{{replace: {pattern}, with: {}",
+        quoted(&path.to_language_string()),
+        quoted(&replace.with)
+    );
+    error
+        .with_fix(format!("{head}, expect: {found}}}]"))
+        .with_fix(format!("{head}, occurrence: 1}}]"))
+}
+
+/// Text as a literal of the language.
+fn quoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for character in text.chars() {
+        match character {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\0' => out.push_str("\\0"),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// Error of a literal pattern that cannot be matched or selected in `path`.
 #[must_use]
 pub(crate) fn match_error(error: &MatchError, path: &AbsPath) -> Error {
@@ -1137,6 +1210,87 @@ mod tests {
         let plan = Edit.plan(&missing, StageInput::none(), &ctx).unwrap();
         assert_eq!(plan.notable[0].code, Notable::NothingMatched);
         assert_eq!(plan.notable[0].detail.as_deref(), Some("change 1"));
+    }
+
+    #[test]
+    fn a_replacement_without_expect_requires_exactly_one_match() {
+        let (test, path) = with_file("/data/a.txt", b"a a\nb\n");
+        let ctx = test.ctx();
+        let open = args(&path, vec![map(&[(REPLACE, text("a")), (WITH, text("x"))])]);
+        let error = Edit.plan(&open, StageInput::none(), &ctx).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Assert);
+        assert_eq!(error.actual, Some(Json::from(2)));
+        assert_eq!(error.sample.len(), 2);
+        assert_eq!(error.fix.len(), 2);
+        assert!(error.fix[0].ends_with(r#"with: "x", expect: 2}]"#));
+        assert!(error.fix[1].ends_with(r#"with: "x", occurrence: 1}]"#));
+        assert!(
+            error.fix[0].starts_with(r#"edit "/data/a.txt" changes: [{replace: "a""#),
+            "{}",
+            error.fix[0]
+        );
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"a a\nb\n");
+
+        let single = args(&path, vec![map(&[(REPLACE, text("b")), (WITH, text("y"))])]);
+        let plan = Edit.plan(&single, StageInput::none(), &ctx).unwrap();
+        assert_eq!(plan.changes[0].replacements, Some(1));
+        assert!(plan.notable.is_empty());
+
+        let checked = args(&path, vec![map(&[(REPLACE, text("a")), (WITH, text("x"))])]).with(
+            EXPECT,
+            ArgValue::Value(Value::Int(2)),
+            false,
+        );
+        let plan = Edit.plan(&checked, StageInput::none(), &ctx).unwrap();
+        assert_eq!(plan.changes[0].replacements, Some(2));
+        assert!(plan.notable.is_empty());
+
+        let own = args(
+            &path,
+            vec![map(&[
+                (REPLACE, text("a")),
+                (WITH, text("x")),
+                (EXPECT, Value::Int(2)),
+            ])],
+        );
+        let plan = Edit.plan(&own, StageInput::none(), &ctx).unwrap();
+        assert_eq!(plan.changes[0].replacements, Some(2));
+
+        let first = args(
+            &path,
+            vec![map(&[
+                (REPLACE, text("a")),
+                (WITH, text("x")),
+                (OCCURRENCE, Value::Int(1)),
+            ])],
+        );
+        let plan = Edit.plan(&first, StageInput::none(), &ctx).unwrap();
+        assert_eq!(plan.changes[0].replacements, Some(1));
+    }
+
+    #[test]
+    fn the_default_single_match_keeps_on_missing_skip_and_error() {
+        let (test, path) = with_file("/data/a.txt", b"a\nb\n");
+        let ctx = test.ctx();
+        let skipped = args(
+            &path,
+            vec![map(&[(REPLACE, text("zzz")), (WITH, text("x"))])],
+        );
+        let plan = Edit.plan(&skipped, StageInput::none(), &ctx).unwrap();
+        assert!(plan.changes.is_empty());
+        assert_eq!(plan.notable[0].code, Notable::NothingMatched);
+
+        let failing = args(
+            &path,
+            vec![map(&[
+                (REPLACE, text("zzz")),
+                (WITH, text("x")),
+                (params::ON_MISSING, Value::Enum("error".to_owned())),
+            ])],
+        );
+        let error = Edit.plan(&failing, StageInput::none(), &ctx).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+        assert!(error.fix.is_empty());
     }
 
     #[test]

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Crate graph and visibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Crate graph and visibility
@@ -29,11 +29,11 @@ or a lower layer, and the graph is acyclic.
 | contract | `nurt-contracts` | types, traits and schemas shared by every crate; depends on no workspace crate |
 | foundation | `nurt-types`, `nurt-catalog` | values of the language and the command registry |
 | base | `nurt-fs`, `nurt-syntax`, `nurt-testkit` | file system layer, syntax, test support |
-| library | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract` | reusable services |
-| component | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched` | commands, binding, execution, extension points |
+| library | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | reusable services |
+| component | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-tooldef` | commands, binding, execution, extension points |
 | host | `nurt-core`, `nurt-service` | composition of all components: the engine facade and the background service |
-| interface | `nurt-ffi`, `nurt-cli`, `nurt-mcp` | entry points: C interface, command line, Model Context Protocol server |
-| tool | `nurt-conformance`, `nurt-bench` | conformance suite and benchmark |
+| interface | `nurt-ffi`, `nurt-cli`, `nurt-mcp`, `nurt-node`, `nurt` | entry points: C interface, command line, Model Context Protocol server, Node.js addon, published facade |
+| tool | `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-docgen` | conformance suite, benchmark, differential tests of the Git commands, generator of the documentation site and manual pages |
 
 ```
 contract     nurt-contracts
@@ -43,15 +43,16 @@ foundation   nurt-types  nurt-catalog
 base         nurt-fs  nurt-syntax  nurt-testkit
                  |
 library      journal space report plan correct text doc code proc git-transport syslog
+             pdf-extract crashfs jaq-json
                  |
 component    bind help langserver migrate exec ext archive notebook files
-             lspclient verify git git-ops sys net sched
+             lspclient verify git git-ops sys net sched programs tooldef
                  |
 host         nurt-core  nurt-service
                  |
-interface    nurt-ffi  nurt-cli  nurt-mcp
+interface    nurt-ffi  nurt-cli  nurt-mcp  nurt-node  nurt
                  |
-tool         nurt-conformance  nurt-bench
+tool         nurt-conformance  nurt-bench  nurt-git-difftest  nurt-docgen
 ```
 
 ## Areas and shared crates
@@ -82,10 +83,11 @@ areas and are exempt from the area rule.
 ## Reserved names
 
 Entries marked `reserved = true` in the table name crates that are planned
-but not yet in the workspace: `nurt-programs`, `nurt-tooldef`, `nurt-docgen`,
-`nurt-crashfs` and the published facade `nurt`. The test fails when such a
-crate appears in `crates/` while the mark is still present, so that its entry
-is reviewed when the crate is created.
+but not yet in the workspace. No entry carries the mark in release 0.1.3: the
+crates `nurt-programs`, `nurt-tooldef`, `nurt-docgen`, `nurt-crashfs` and the
+published facade `nurt`, which were reserved earlier, exist in `crates/`. The
+test fails when a crate appears in `crates/` while the mark is still present,
+so that its entry is reviewed when the crate is created.
 
 ## Visibility
 

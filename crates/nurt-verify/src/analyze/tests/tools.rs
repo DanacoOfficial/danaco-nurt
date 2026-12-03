@@ -6,7 +6,7 @@
 // Responsibility:   Detection of tools in a project and their command lines.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of tools in a project and their command lines.
@@ -17,7 +17,7 @@ use std::ffi::OsString;
 use nurt_contracts::record::FindingKind;
 
 use super::support::Project;
-use crate::analyze::tools::{Tool, candidates, resolve_program};
+use crate::analyze::tools::{Tool, candidates, resolve_program, resolve_write_program};
 
 fn extensions(list: &[&str]) -> BTreeSet<String> {
     list.iter().map(|item| (*item).to_owned()).collect()
@@ -126,6 +126,34 @@ fn every_tool_has_a_unique_key_a_program_and_command_lines() {
         assert_eq!(tool.write_args(&[]).is_some(), tool.formats());
     }
     assert_eq!(Tool::from_key("unknown"), None);
+}
+
+#[test]
+fn rustfmt_rewrites_files_with_rustfmt_and_not_with_cargo() {
+    assert_eq!(Tool::Rustfmt.program(), "cargo");
+    assert_eq!(Tool::Rustfmt.write_program(), "rustfmt");
+    let arguments = Tool::Rustfmt
+        .write_args(&["src/lib.rs".to_owned()])
+        .unwrap();
+    assert_eq!(arguments.first().map(String::as_str), Some("--edition"));
+    assert_eq!(arguments.last().map(String::as_str), Some("src/lib.rs"));
+    for tool in Tool::ALL.iter().filter(|tool| **tool != Tool::Rustfmt) {
+        assert_eq!(tool.write_program(), tool.program());
+    }
+}
+
+#[test]
+fn the_program_that_rewrites_files_is_looked_up_on_the_search_path() {
+    let only_cargo = Project::with_files(&[("cargo", "")]);
+    let search = OsString::from(only_cargo.dir());
+    assert!(resolve_program(Tool::Rustfmt, only_cargo.dir(), Some(&search)).is_some());
+    assert!(resolve_write_program(Tool::Rustfmt, only_cargo.dir(), Some(&search)).is_none());
+    let both = Project::with_files(&[("cargo", ""), ("rustfmt", "")]);
+    let search = OsString::from(both.dir());
+    assert!(
+        resolve_write_program(Tool::Rustfmt, both.dir(), Some(&search))
+            .is_some_and(|found| found.ends_with("rustfmt"))
+    );
 }
 
 #[test]

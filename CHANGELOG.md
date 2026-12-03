@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,482 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.5] - 2026-11-30
+
+### Added
+
+- The note `low_space` (severity `warning`) reports a write that leaves less
+  free space on its volume than the new key `space.warn_below` (default `1gib`;
+  `0` turns it off); the write is applied and the note stays at the verbosity
+  `quiet`. The check of the free space before a write now also covers `copy`
+  (not a block clone) and `move` between volumes; `compress`, `decompress`,
+  `archive.create`, `download` and `git.clone` cannot tell the size of their
+  output in advance and are not checked.
+- The call option `approve` (command line `--approve`) approves a change that
+  reaches `scope.approve_targets` or `scope.approve_bytes`; a change that
+  needs approval ends with the error `E_APPROVAL_REQUIRED` instead of
+  `E_LIMIT`, and its `fix` repeats the same program. The thresholds apply to
+  the sum of the effects of a program or script, not to each effect. `erase`
+  keeps its own confirmation (`E_CONFIRM`).
+- The preview of `journal.purge` returns the plan: the number of entries, the
+  range of operation numbers and dates, the bytes freed, the division into the
+  entries of the current session, of other sessions and of other accounts (also
+  per session and per account), a sample of the oldest and of the largest
+  entries, and the operations that can no longer be undone. The result of the
+  release carries the same counters. The default selection is unchanged: it
+  takes every entry of the selected volumes.
+- `find` leaves the contents of version control directories (`.git`, `.hg`,
+  `.svn`) out by default, so `find "**/*"` no longer lists the objects of a
+  repository; the directory itself can still be a result. The parameter `vcs:
+  true` walks them again, and a directory given as `path` is searched as any
+  other.
+- The note `nothing_matched` is made only for a command that selects targets
+  and selected none. `suspend`, `resume`, `stop`, `journal.purge` and
+  `git.fetch` act on something that is not a list of paths or records, and the
+  report no longer says that nothing matched when they did their work.
+- The setting `mcp.notify_jobs` (default `false`): the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call to the
+  connection that started it as `notifications/message` with the logger
+  `nurt.job`, on stdio and on the HTTP session stream.
+- `project.check` formats, builds, lints and tests a project in one call and
+  returns one verdict (`check_run` and `check_step` records): the two lines of
+  a pass, or the failed step with its first diagnostics, the skipped steps, the
+  file with the full output and the call that runs the step again. The steps
+  come from a table of rules per kind of project, `commands:` replaces a step,
+  `since: last` reports the new and the fixed diagnostics, and a check that
+  outlasts `wait` goes on as one job whose result is the same verdict.
+- The website of Danaco Nurt (`website/`): the sources of
+  `nurt.danaco-group.pl` in English and Polish, its components and the Polish
+  translation of the documentation.
+- The identity guidelines in `branding/guidelines/`: edition 0.1.1 of the
+  production identity 1.0.0 and the earlier edition 0.1.0, with the scripts
+  and the sources that write both PDFs byte for byte.
+- The release workflow builds the macOS archives `nurt-<version>-<target>.tar.gz`
+  and `nurt-lib-<version>-<target>.tar.gz` from the tag and adds them to
+  `checksums.txt`.
+- `next` is accepted as the last instruction of a script and gives the kept
+  text of the preceding terminal.
+- A path in a place of type `path` may be written without quotes.
+- `insert … in` accepts a list of paths.
+- `find` accepts a directory or a list of directories in `path`, searches them
+  in the order given and reports an entry that several of them reach once.
+- `rename` takes `on_missing` and walks a directory when it is given one.
+- `history` takes the filter `agent`, which lists the operations of one
+  session; a session identifies an agent.
+- A previous content that the journal cannot keep in its own place is kept by a
+  cascade of other places. When no place accepts it, the report carries a
+  complete alert in the `detail` of the marker `irreversible`.
+- `erase` removes files and directory trees permanently, without keeping them
+  in the journal, to free disk space quickly. It has two steps: a call without
+  `confirm` removes nothing and fails with the new error `E_CONFIRM`, which
+  carries the counters, the largest entries, a confirmation token and the call
+  to repeat; a call with the token removes the targets when they are
+  unchanged. It refuses the root of a file system, a mount point, the home
+  directory, system paths, the journal and state directories and relative
+  paths, does not follow links, stays on one file system by default
+  (`one_filesystem`) and removes what it can when single entries fail. The
+  journal records only the operation, marked irreversible; `undo` of it
+  refuses. `remove` does not change.
+- `session` keeps the base directory, the environment variables and an
+  activated virtual environment of a session between calls: `base` is the
+  directory of relative paths and of `run` when a call gives none, `env` is
+  merged into the environment of every program of the session, `venv` sets
+  `VIRTUAL_ENV` and puts the directory of its programs first in `PATH`, and
+  `reset` clears the state. The state of one session is not seen by another.
+- `run` takes `shell` (`none`, `sh`, `bash`, `powershell`, `cmd`; default
+  `none`): with a shell, `command` is one line of that shell, so a pipeline no
+  longer needs a program list that starts the shell by hand.
+- `run` takes `retry`, `retry_on`, `retry_codes` and `retry_delay`: a run that
+  ends with a transient failure named by the table `nurt-transient-rules/1` is
+  repeated; compiler errors and failed tests are never repeated. The result
+  carries `attempts` and `retried`.
+- `jobs` without an identifier takes `wait`, `until` (`any_finished`,
+  `all_finished`, `output`) and `match`, and returns the jobs that ended. The
+  limit of the wait is the setting `run.max_wait` (default `10m`); reaching it
+  is a result, not an error.
+- `jobs "<id>"` of a finished job returns the verdict, the diagnostics and the
+  end of the output; of a running job, its last lines and its line of
+  progress. `view: output` stays the full read.
+- The event `job.finished` carries `summary`, one line with the state, the exit
+  code and the count of diagnostics.
+- `jobs` takes `all_sessions` and `label`; `history` takes `all_sessions`.
+- A record `exec` or `job` with diagnostics is written as a verdict: the counts,
+  up to ten lines `file:line:column code message`, the last lines of the output
+  and the file that holds the whole output.
+- The call option `budget_chars` cuts the text of a response on a line boundary
+  and names the file with the whole text. The Rust builder and the Python, Go,
+  Java and .NET bindings have the option.
+- `read` writes a gutter of line numbers and takes `line_numbers`; the body of
+  an HTTP response is shown as a block.
+- A table whose paths share a directory writes that directory once, in a line
+  `under <directory>`, and the paths relative to it.
+- A change that does not fit the free space of its volume is refused before the
+  first write with `E_NO_SPACE`, with `needed`, `available` and `missing`. The
+  check covers the commands that declare the size of their result, among them
+  `write`, `edit`, `copy`, `move`, `convert`, `patch` and `archive.extract`.
+- The rule of the zones of risk (`scope.zones`, default `true`): below the
+  thresholds a program changes the project and the temporary directory without
+  approval; a write, removal or move outside them, and a command whose effect
+  is external or irreversible, such as `git.push` and `journal.purge`, needs
+  approval whatever its size. `scope.free_dirs` adds directories to the free
+  zone. `erase` keeps its own confirmation with a token.
+- Every refusal carries a ready program in `fix` or the accepted values in
+  `expected`: `E_EXISTS` gives the program with `mode: overwrite`,
+  `E_NOT_FOUND` gives the nearest existing entry or `parents: true`,
+  `E_MISSING_PARAM` of an enumeration gives the safest value, and
+  `E_UNKNOWN_FIELD` gives the program with the parameter that selects the
+  record shape that has the field, as in `git.show … hunks: false`.
+- An option of the call written as a parameter of a command (`limit`,
+  `max_chars`, `save_to`, `format`, `verbosity` and the others) is refused with
+  the name of the option and the program without it.
+- A bare word in a place of text of a reading program (`help run`) is read as
+  the text. The setting `correction.auto_accept` (`none`, `case_only`; default
+  `none`) runs a program whose only correction is the letter case of a command
+  name.
+- The report lists in `defaulted` the parameters of a changing command that
+  were left to a default that decides the effect, such as `mode` of `write`.
+- `git.branch` and `git.tag` take `action`, as the other git commands with
+  several operations do; the earlier parameters are still accepted.
+- `git.resolve` settles the conflicts of a stopped `git.merge` or `git.rebase`
+  for a whole file or hunk by hunk (`ours`, `theirs`, `both`, `base` or a given
+  content), marks the file as resolved and names the next step.
+- `git.review` has a built-in table of rules for secrets, markers of unfinished
+  work and remains of conflicts, and no longer depends on a rule service; a
+  found secret is shown by its prefix and length only.
+- `git.show` takes `hunks`; `hunks: false` returns the commit records.
+- `analyze.check` has three states, `passed`, `failed` and `incomplete`.
+- `test.run`, `test.failed`, `analyze.check`, `analyze.format` and
+  `project.check` report one line of progress while they run, with the count
+  done, the time elapsed and an estimate taken from the earlier runs of the
+  same command in the same project.
+- The parameter `dedupe` of `run` and `jobs` takes `off`, `identical` and
+  `numbers`.
+- The settings `output.first_chars` (default 100000), the call option
+  `max_chars: 0` for no limit, and `limit`.
+- The probe of the journal volumes has a time limit: a network volume that does
+  not answer is left out for the session with one warning, and a change whose
+  target lies on it is refused with `volume_unavailable`.
+- `recipe` keeps a program under a name and runs it again (`action: save`,
+  `list`, `show`, `run`, `remove`), so the same pipeline is not composed anew
+  for every task. A recipe lives in `.nurt.recipes.toml` of the project or in
+  `recipes.toml` of the account (format `nurt-recipes/1`), takes the values of
+  its `params` through `with`, and runs with the limits, approvals, journal
+  and report of a program that the caller wrote. `save` and `remove` can be
+  undone.
+- `verify` as the last statement of a `steps` block or of a script checks all
+  the steps before it as one transaction: the changes are one journal entry
+  that one `undo` reverts, and a failed check or step rolls every change back
+  with `E_ROLLED_BACK`, the cause and the difference of what was rolled back.
+  Without `check`, `verify` runs the build, the linter and the tests of every
+  project that holds a changed file; a step that could not run makes the
+  result `incomplete`, which rolls back unless `allow_incomplete: true` is
+  given.
+- `session.changes` lists the net change of every file that the session
+  changed: the count of operations, the lines added and removed, the sizes
+  before and after, the kind of change and whether something outside the
+  session changed the file since. `since`, `path`, `glob` and `agent` narrow
+  the list, and `diff: true` gives one difference per file.
+- `undo` takes `session: true` and `since: <operation or mark>` and reverts a
+  whole session or a task as one journal entry that `redo` restores. The
+  preview lists what returns to which state, the conflicts with later changes
+  and the operations that cannot be reverted, with the reason. The operations
+  of other sessions are never reverted by this scope.
+- `session.mark` names a point of the session; a mark is accepted where an
+  operation number is.
+- `session.summary` writes what the session changed, per file and per symbol,
+  as Markdown or JSON; the reasons come only from marks, labels, descriptions
+  and commit messages.
+- The operations of a running session stay undoable whatever their age and
+  count; the limits of steps and of age apply to sessions that ended. A
+  session ends after `journal.session_idle` without an operation (default
+  `4h`). The limits of space do not change.
+- `code.read` returns the definition of a symbol (`Type.method`, a function, a
+  class) with its line range, and `code.edit` replaces, inserts before or
+  after, or removes a definition by its name, so a change no longer needs the
+  line numbers of the file. An unknown name gives the closest names, and a
+  name with several definitions gives `E_AMBIGUOUS` with the candidates.
+
+### Fixed
+
+- `analyze.format` can be undone: the journal keeps the previous content of the
+  formatted files and no longer holds an operation for the scratch copies that
+  make the preview, so `undo` brings the files back as they were. The report
+  names each file with its absolute path, as the other commands that change
+  files do.
+- The text of `test.list` is a table of the columns that matter (`id`,
+  `framework`, `status`, `passed`, `failed`, `skipped`, `errors`, `duration`,
+  `started`), so that the rows are in the first part of the answer. A table
+  that would fill the budget of a response with its header leaves out its last
+  columns until the first rows fit, names them, and `fields` brings them back.
+- A request with `privilege: elevated` runs with the state directory of the
+  account that sent it, instead of failing with "background jobs need a state
+  directory"; what the elevated process writes there is given back to the
+  account, so the account can keep working with it.
+- `find` no longer returns the directory it searches as a result, except with
+  `depth: 0`; `limit` written as a parameter of a command that has none is
+  reported with the call option it is and the program without it.
+- A text with an unknown escape that a place of type `regex` reads as a regular
+  expression (`name ~ "\d+"`) is the one reading of that place, so a program
+  that changes the world no longer answers `E_AMBIGUOUS` with a candidate that
+  fails with `E_TYPE`.
+- A selected or explicitly sized text, such as a read of an explicit range, is
+  given whole and no longer cut to `output.first_chars`. The records of the
+  effect, of errors and of diagnostics are not shortened, and finite listings
+  (`disks`, `processes`, `jobs`, `info`, `help`) are given whole; only the
+  readers of bulk content are paginated.
+- Corrections that changed nothing no longer appear in the report.
+- A session started from a pipe starts in the current directory.
+- The installer tests no longer read the account registry of the machine they
+  run on.
+- `rename` reports an error when no target matches, and walks a directory.
+- A bind error now reports the error of the program, not of its path.
+
+- An operation no longer runs without its journal entry when another state
+  directory that shares the journal of the volume takes the same operation
+  number at the same moment. The operation that lost the race waited for the
+  lock of the entry, which the other operation holds until it ends, and after
+  the lock timeout of 5 s made the change without the journal and reported it
+  as `irreversible: JournalError`. A lock of the entry that stays held now
+  counts as a number another process has claimed: the operation takes a new
+  number and tries again, up to eight times, as it already did when it found
+  the marker of the number. State directories share the journal of a volume
+  when accounts of the system work on one volume, or when processes of one
+  account run with different `state.dir` or `XDG_STATE_HOME`.
+- The workflow `integrations-containers.yml` no longer stops at the check of
+  `checksums.txt`: the check listed the `nurt-lib-<version>-*-musl` archives,
+  which the job does not download, and the images of release 0.1.3 were not
+  published. The check takes the lines of `nurt-<version>-*` only.
+- The workflow `bindings-python.yml` compared the docstring of
+  `src/nurt/_version.py` with the tag of the release, so the job `wheels`
+  failed for release 0.1.3. It reads `__version__`.
+- `docs/architecture/crate-graph.md` listed `nurt-programs`, `nurt-tooldef`,
+  `nurt-docgen`, `nurt-crashfs` and `nurt` as reserved crates that are not in
+  the workspace, and left them, `nurt-node`, `nurt-git-difftest` and
+  `jaq-json` out of the table of layers. The page now agrees with
+  `tables/crate-graph.toml`. The PowerShell guide no longer says that the
+  elevation service arrives in 0.1.2.
+- `run` no longer collapses lines that differ only in numbers: the default
+  `dedupe` collapses consecutive lines that are identical character for
+  character. `item 1`, `item 2`, `item 3` were written as `item 1 (×3)`, which
+  hid data. The grouping by numbers is the explicit mode `numbers`, which
+  writes the first and the last line of a group.
+- A conflict of `git.merge` or `git.rebase` leaves the repository in the
+  stopped state, with `MERGE_HEAD` or the rebase directory, the conflict
+  markers and the unmerged entries, so that `continue` and `abort` work. The
+  executor rolled the transaction back on every error and left a clean tree.
+- `analyze.check` no longer returns `passed true` when a requested check did
+  not run, for example without a tool for it; the result is `incomplete`, and
+  `passed` is false.
+- `git.fetch` and `git.pull` that change nothing report `unchanged` and no
+  longer `nothing_matched` or `irreversible: remote_ref_updated`.
+- A request with a hung network volume in `volumes.json` no longer blocks the
+  start of the engine or the first call.
+- `write` keeps a carriage return of its text; `edit` without `expect` or
+  `occurrence` requires exactly one match and fails with `E_ASSERT` and ready
+  fixes otherwise; `replace` warns with `many_per_file`; a preview checks that
+  the target can be written; `if_match` compares the SHA-256 of the content.
+- A failed report no longer lists the changes that were only planned, and the
+  verbosity `quiet` drops notes of the severity `info`; `quiet_on_success`
+  drops the informational notes of a run that ended with exit code 0.
+- `jobs` and `history` list the jobs and operations of the current session by
+  default; the records of other sessions do not name their output files.
+- `jobs … action: stop` reports one consistent state, and `jobs "<id>" |> retry`
+  creates the job in the calling session and names the job it repeats.
+- The cells of `parse` and `split` are addressed as fields (`group "level"`),
+  and `parse` reads a `content` record of `read` line by line.
+- The change report of `run` folds the files below one directory into one line
+  and says that the changes were observed in a directory while the program
+  ran; changes that the journal records for other sessions are left out and
+  counted.
+- A read of a whole file, a finite listing and a selected range are given
+  whole; the first part of a response was about 500 characters.
+- A script reports its pipelines in the order of the source, each with its own
+  operation; `next` as the last instruction of a script gives the kept text.
+- `run` shows the error stream of a failed program, reports a timeout as one
+  flat error, and its default time limit is unlimited: after `wait` the
+  program continues as a job and is not interrupted.
+- The note of `attributes` names the values before and after the change.
+- The unknown-name errors of the Polish messages name the missing thing, and
+  one answer of `help` under `language: pl` is in one language.
+- A path with a backslash is read as a path on a Windows host, and `\u`
+  without a brace is an unknown escape, not a broken Unicode escape.
+- The test of the MCP HTTP transport expects status 400 for an empty body and
+  for a batch.
+- `code.rename` finds the root of the project by the marker list of the
+  language servers, then by the top Python package and the base directory of
+  the call, so a rename through a language server covers the whole project
+  and not the directory of the file. When no root is found the plan carries
+  the note `rename_incomplete`, which names the directory searched and says
+  to give `root` or `paths`.
+- `run` no longer reads the whole journal to find its newest entry when it
+  starts to watch for changes: the number comes from the names of the
+  entries. On a volume whose journal holds many entries of other accounts a
+  run took seconds for that alone.
+- An entry that expires or is reclaimed takes its lock file with it; every
+  such entry left one file in the `lock` directory of the journal for good.
+- A script that ends with `verify` is one transaction: the correction policy
+  compares the pipelines of `steps` blocks and of verified scripts, `verify`
+  without a check passes the effect on within its stage, and `code.edit`
+  addresses its target by the index it was given.
+- An error is said once, in one line with its code, place, message and fix.
+  The output of `run` is written below the verdict line at the verbosity
+  `normal`; the metadata of the process belong to `detailed`, and a notable
+  item that the verdict line already states is not repeated.
+- The idle time of a session is measured by the age of its newest entry, a
+  previewed `undo since:` or `undo session:` lists its effects, `session.mark`
+  reports no target count, and the reports of `undo` and `redo` carry the
+  number of their entry. `session.changes` and `session.summary` write their
+  rows compactly, with directories relative to `base`.
+- The history of an account no longer reads the entries of other accounts in
+  a shared volume journal whole: such an entry is dropped after its manifest.
+- `journal.limits` describes the limits a call set instead of reporting that
+  nothing matched, and `session.changes diff: true` writes one block of
+  differences.
+- A volume whose mount point the account cannot write gets its journal in
+  the highest writable ancestor of the changed path, so a write there is no
+  longer reported as `irreversible: journal_inactive`.
+- An elevated operation on a volume whose mount point only the administrator
+  can write keeps its entry: the elevated process creates the journal
+  directory of the account at the mount point and gives it to the account, so
+  `undo N` restores the target through the backend. A directory below the
+  mount point or one that other users can write is never used.
+- Every engine refusal gives one program as its fix or the list of expected
+  values; the fix of a job given to `stop` and of a quoted enum is named.
+- `jobs "<id>"` gives the output of the job and the file of the full output,
+  `test.run` gives the cause of a failure first, an approval says
+  `next: approve: true`, the first lines of `recipe`, `git.review`,
+  `analyze.check` and `git.commit` carry their counts, and the default columns
+  of a table depend on the kind of its rows.
+- `git.fetch`, `git.pull` and `jobs stop` of a job of the own session are
+  judged by what they reach and need no approval in the free zone.
+- The write mode of `analyze.format` runs the formatter of the tool
+  (`rustfmt` for Rust) instead of the check program; a failure names the
+  program, its exit code and the first line of its output.
+- `code.symbols source: lsp` passes the language to the language server, and
+  the completeness check of `code.rename` skips `target`, `build` and `dist`.
+- The expiry pass removes the lock files that belong to no entry, at most 512
+  per volume in one pass and only when no process holds them, and
+  `journal.purge` removes every such file on the volumes it selects. Journals
+  written by earlier releases kept one such file for every reclaimed entry.
+- A merge or rebase stopped by conflicts is a `DECISION` with the number of
+  conflicts and the next program (`git.resolve "<repo>" action: list`); its
+  files are listed once with their hunks, a continued merge reports
+  `merged <commit>` instead of `nothing matched`, and the record `git` is
+  shown at the verbosity `detailed`.
+- `copy` and `move` that replace an existing destination report
+  `overwrote_existing` with the size of the replaced content, as `write`
+  does; the default `on_conflict: overwrite` is unchanged and `undo` restores
+  the previous content. A failed program no longer lists `defaulted`
+  parameters.
+- `nurt script <file>` prints exactly one result per pipeline, in source
+  order, and no result of the program itself.
+- `list "." depth: 2` draws a subdirectory once.
+- The counters of the first line of a tree (`find "<dir>" "*"`, `list view:
+  tree`) match the page: `matched` is the number of hits and `shown` the
+  number of entries drawn, the directories above the hits included.
+- `run [...] background: true` reports the state known when the call
+  returns: a program that ends within 75 ms is reported with its exit code,
+  and its job is final in the job table before the call returns.
+- The command line starts the detached supervisor of `spec/supervisor.md`
+  (the hidden subcommand `job-host`), so a run that outlives its `wait` goes
+  on as a job after the command line exits instead of ending as `lost`, and
+  the second `test.run` of a project shows the estimate of its time.
+  `nurt serve` and `nurt mcp` keep supervising their runs themselves.
+- The first line of `code.rename` names the engine that made the changes:
+  `engine lsp`, `engine syntax`, or both with their counts.
+- The first line of the preview of `git.commit` counts the files that the
+  commit records; the files inside `.git` stay in the journal and in
+  `changes`.
+- The expiry review at the start of a program runs at most once a minute
+  unless the account made an operation, the retention settings changed or
+  the machine was restarted, and it reads only the manifest of an entry of
+  another account: `nurt 'pwd'` on a volume whose shared journal holds
+  3 300 entries of other accounts starts in 38 ms instead of 275 ms. The
+  space service, `journal.purge`, `journal.limits` and `journal.pin` still
+  enforce every limit; an entry can outlive its age limit by at most that
+  minute.
+- A truncation, a shorter text or another rewrite that makes an existing file
+  no larger runs on a volume without room: the content is written into the
+  file itself after its previous content was kept, instead of ending with
+  `E_NO_SPACE`. The removal of a target kept by moving it and the replacement
+  of the destination of a rename no longer stop when the journal entry has no
+  room; the content is kept through the cascade of preservation. A change
+  that makes a file larger than the room of its own volume still fails with
+  `E_NO_SPACE`, before anything changed.
+- The barrier directories of the change detection of `run` lie in the
+  private directory `nurt-track-barriers` of the account, and every watch
+  removes up to 64 of them that are older than a day, so a run stopped by a
+  signal no longer leaves its directory behind for good.
+- With `language: pl`, `help commands`, `help <command>` and `help group:`
+  answer in Polish throughout (descriptions, labels, effect, errors) instead
+  of English after a Polish notice; the Polish pages of the commands are
+  embedded into the help.
+- A start of the program no longer lists the holders of the lock of a live
+  journal entry, which scanned `/proc/<pid>/fd` of every process of the
+  machine at each start while an entry of another account was in progress.
+- An in-place write of the last step of the cascade that stops half way is
+  rolled back into the same file, so a second name or an open handle of the
+  target sees the previous content again.
+
+### Security
+
+- The setup wizard for Windows checks the job file of the elevated worker.
+  For an installation for all users the wizard writes `job.json` to a folder
+  below the temporary folder of the user, which every process of the user can
+  write to, and the worker with administrator rights read it without a check.
+  The wizard now passes the SHA-256 sum of the file in `--job-sha256`; the
+  worker reads the file once, compares the sum of the bytes it read and parses
+  those bytes. A different file, a missing sum or a sum that is not 64
+  hexadecimal digits end the worker with exit code 1 before it changes
+  anything. Releases up to 0.1.3 do not check the file. `nurt elevated-exec`
+  reads its request from the standard input and not from a file.
+
+### Changed
+
+- The parameter `mode` of `write` is optional and defaults to `auto`: a missing
+  file is created and an existing one is replaced, with the warning
+  `overwrote_existing`, the count of replaced bytes and the operation to undo
+  in the first line. `mode: create` still fails with `E_EXISTS` when the file
+  exists. Programs that relied on the missing parameter to get
+  `E_MISSING_PARAM` need another command.
+- The first line of every text result is the verdict: `OK`, `ERROR` or
+  `DECISION`, followed by the command, the effect in short, the codes of the
+  warnings and, when there is something to do, the next step. The three words
+  are not translated. A result of the formats `text`, `markdown` and `compact`
+  written by release 0.1.3 started with the line `op <n>  <command>  <status>`.
+  The JSON form gains the field `verdict` and keeps its other fields.
+- After the verdict a result gives the data that decide first, such as the
+  failed tests of `test.run` with their messages and places, and the counters
+  and metadata after them.
+- With the call option `base`, the paths of a text result that lie under it
+  are written relative to it; the JSON form keeps absolute paths.
+- `erase` is a command and no longer a synonym of `remove` for the correction
+  of names: `erase "/a"` was corrected to `remove "/a"`, and now it names the
+  permanent removal and asks for a confirmation. `rm`, `del`, `delete`,
+  `unlink`, `ri`, `rd` and `rmdir` still correct to `remove`.
+- The jobs that publish packages of the bindings and of the integrations run
+  only when the release can supply what they need: `pack` of the .NET
+  binding and `package` of the Java binding need `NURT_NATIVE_BINDINGS` set to
+  `true` (the releases carry no macOS archive, and the musl library archive has
+  no shared library), and `publish` of the VS Code extension needs
+  `VSCODE_PUBLISH` set to `true` (the marketplace tokens were rejected in
+  0.1.1 to 0.1.3). A skipped job leaves no failed run of the release. The
+  table of the states is in `packaging/README.md`.
+- The start of the engine no longer calibrates the cost model of the journal
+  volumes, which created and removed 2000 files on every start and so on
+  every call of the command line. A volume is calibrated once, before the
+  first reclaim of space on it.
+
+### Known issues
+
+- Release 0.1.4 was not made; the version after 0.1.3 is 0.1.5.
+- No macOS archive is published yet. The packages of the .NET and Java
+  bindings and the VS Code extension are not published until the conditions
+  in `Changed` hold; the wheels of the Python binding are built as a workflow
+  artifact and are not uploaded to a package index.
+- No workflow runs the unit tests of the setup wizard for Windows. Only the
+  tests of its job seal run, on Linux, in the workflow `packaging.yml`.
 
 ## [0.1.3] - 2026-11-29
 
@@ -126,12 +602,32 @@ their own version numbers, described in the specification.
   shown, where it was the error `E_ESCAPE` before. A session on Windows shows
   its base directory with backslashes, so such a path is the form a user
   types.
+- `nurt-bench run --condition nurt` starts a run with `nurt serve`. The
+  client sent `describe` with the parameters `layer` and `name`, which the
+  serve protocol refuses (`-32602`), and read the description where the
+  server does not give it; the condition `nurt-groups` loaded no description
+  of a group. The client sends `subject` and `language`, reads
+  `description.text`, and takes the groups of a program from the bound tree
+  of the check document.
 
 ### Known issues
 
 - No macOS archive is published for this release. The code for macOS passes
   `cargo check` and the tests of the continuous integration on the macOS runner.
 - The known issues of release 0.1.2 apply to this release.
+- Journal entry race (releases 0.1.1, 0.1.2 and 0.1.3). Two processes whose
+  state directories share the journal of one volume can take the same
+  operation number at the same moment. The process that loses waits for the
+  lock of the entry, which the other process holds until its operation ends;
+  when that takes longer than the lock timeout of 5 s, the loser makes the
+  change without a journal entry and reports it as `irreversible:
+  JournalError`. That change has no entry in `history` and `undo` cannot
+  reverse it. State directories share the journal of a volume when accounts
+  of the system work on one volume, or when processes of one account run with
+  different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
+  share one state directory, are not affected. The report of the affected
+  operation names the loss, so a caller sees it. Fixed in 0.1.5; see
+  [Unreleased].
 
 ## [0.1.2] - 2026-11-28
 
@@ -571,6 +1067,9 @@ their own version numbers, described in the specification.
   heartbeat of the space service counts from the start of the process, so two
   programs that run at the same time can find the service stopped and keep
   no previous content for a change.
+- The journal entry race described under release 0.1.3 applies to this
+  release: a change can be made without a journal entry when two state
+  directories share the journal of a volume. Fixed in 0.1.5.
 
 ## [0.1.1] - 2026-11-27
 
@@ -875,6 +1374,9 @@ their own version numbers, described in the specification.
 
 - No macOS archive is built; the code for macOS passes `cargo check` for
   `x86_64-apple-darwin` and `aarch64-apple-darwin`, but it is not run.
+- The journal entry race described under release 0.1.3 applies to this
+  release: a change can be made without a journal entry when two state
+  directories share the journal of a volume. Fixed in 0.1.5.
 
 ## [0.1.0] - 2026-11-22
 
@@ -955,7 +1457,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...main
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...main
+[0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5
 [0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.0...v0.1.1

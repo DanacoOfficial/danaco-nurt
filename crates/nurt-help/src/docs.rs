@@ -6,7 +6,7 @@
 // Responsibility:   Documentation pages of commands and guides.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Documentation pages of commands and guides.
@@ -15,6 +15,12 @@
 //! files with a front matter block. This module parses them into the data the
 //! help and the description layers use. It performs no file access: the
 //! caller supplies the text of each file.
+//!
+//! The Polish translations of the command pages (`website/translations/pl`)
+//! have the same structure; their headings are translated, and the anchor of
+//! a heading (`## Błędy {#errors}`) names the section. They give the Polish
+//! summaries, the descriptions of the parameters and the meanings of the
+//! errors that `help` shows under `language: pl`.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -30,7 +36,8 @@ const FENCE: &str = "```";
 /// Marker of the front matter block.
 const FRONT_MATTER_MARK: &str = "---";
 
-/// Files of `docs/commands` and `docs/guides`, embedded by the build script.
+/// Files of `docs/commands`, of their Polish translations and of
+/// `docs/guides`, embedded by the build script.
 mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded_docs.rs"));
 }
@@ -153,6 +160,7 @@ impl Guide {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Docs {
     pages: BTreeMap<String, CommandPage>,
+    polish: BTreeMap<String, CommandPage>,
     guides: BTreeMap<String, Guide>,
 }
 
@@ -171,7 +179,7 @@ impl Docs {
     /// Returns the first embedded file whose front matter or structure is
     /// invalid.
     pub fn embedded() -> Result<Self, DocsError> {
-        Self::from_sources(embedded::PAGES, embedded::GUIDES)
+        Self::from_sources(embedded::PAGES, embedded::GUIDES)?.with_polish_pages(embedded::PAGES_PL)
     }
 
     /// Parses pages and guides given as `(file name, text)` pairs.
@@ -207,10 +215,40 @@ impl Docs {
         Ok(docs)
     }
 
+    /// Adds the Polish translations of command pages, given as `(file name,
+    /// text)` pairs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first file whose front matter or structure is invalid, or
+    /// that translates a command whose page another file translates already.
+    pub fn with_polish_pages(mut self, pages: &[(&str, &str)]) -> Result<Self, DocsError> {
+        for (source, text) in pages {
+            let page = parse_page(source, text)?;
+            if self.polish.contains_key(&page.command) {
+                return Err(error(
+                    source,
+                    format!(
+                        "the command `{}` has another translation already",
+                        page.command
+                    ),
+                ));
+            }
+            self.polish.insert(page.command.clone(), page);
+        }
+        Ok(self)
+    }
+
     /// Page of a command.
     #[must_use]
     pub fn page(&self, command: &str) -> Option<&CommandPage> {
         self.pages.get(command)
+    }
+
+    /// Polish translation of the page of a command.
+    #[must_use]
+    pub fn polish_page(&self, command: &str) -> Option<&CommandPage> {
+        self.polish.get(command)
     }
 
     /// Guide by name.
@@ -331,7 +369,7 @@ fn parse_page(source: &str, text: &str) -> Result<CommandPage, DocsError> {
         related: Vec::new(),
     };
     for (heading, body) in split_sections(&lines) {
-        match heading.as_str() {
+        match section_name(&heading) {
             "Synopsis" => page.synopsis = fenced_lines(&body),
             "Parameters" => page.parameters = parameter_rows(&body),
             "Examples" => page.examples = examples(&body),
@@ -341,6 +379,23 @@ fn parse_page(source: &str, text: &str) -> Result<CommandPage, DocsError> {
         }
     }
     Ok(page)
+}
+
+/// Name of a section of a command page. A translated page keeps the English
+/// name in the anchor of its heading (`Błędy {#errors}`), so a heading with an
+/// anchor of a known section is named by the anchor.
+fn section_name(heading: &str) -> &str {
+    let Some((_, anchor)) = heading.rsplit_once("{#") else {
+        return heading;
+    };
+    match anchor.trim_end_matches('}').trim() {
+        "synopsis" => "Synopsis",
+        "parameters" => "Parameters",
+        "examples" => "Examples",
+        "errors" => "Errors",
+        "related" => "Related",
+        _ => heading,
+    }
 }
 
 fn parse_guide(source: &str, text: &str) -> Result<Guide, DocsError> {

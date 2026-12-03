@@ -6,7 +6,7 @@
 // Responsibility:   Run host, job table, supervisor and job events.
 // Dependencies:     nurt_contracts, record, state, store
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run host, job table, supervisor and job events.
@@ -14,6 +14,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use nurt_contracts::config::Supervisor;
 use nurt_contracts::error::Result;
@@ -36,9 +37,9 @@ mod wire;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use record::{end_notes, exec_record, external_effect};
-pub(crate) use state::{Action, check_action};
-pub(crate) use store::JobStore;
+pub(crate) use record::{duration_value, end_notes, exec_record, external_effect};
+pub(crate) use state::{Action, check_action, is_live};
+pub(crate) use store::{JobStore, Until, Waited};
 
 /// How runs that continue in the background are supervised, registered by
 /// the embedding application in the extensions of the execution context.
@@ -110,6 +111,13 @@ pub(crate) fn run_host(ctx: &ExecCtx, components: Components) -> Arc<dyn RunHost
         (None, _) => Arc::new(host::LocalHost::new(components, true)),
     }
 }
+
+/// Waiting time of a run that is to continue in the background (`background:
+/// true`): the time in which the program shows that it started. A program
+/// that ends within it is reported with its end, and its job is final in the
+/// job table when the call returns; any other moves to the background when
+/// the time has passed.
+pub(crate) const START_CONFIRMATION: Duration = Duration::from_millis(75);
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

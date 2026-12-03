@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -130,6 +130,50 @@ fn asks_before_reading_a_regular_expression_as_a_path_in_a_change() {
     assert_eq!(error.code(), ErrorCode::Ambiguous);
     let outcome = corrected("list /etc/").unwrap();
     assert_eq!(outcome.canonical, "list \"/etc\"");
+}
+
+#[test]
+fn accepts_an_unquoted_path_in_a_path_place() {
+    for (written, canonical) in [
+        ("info /tmp", "info \"/tmp\""),
+        ("info /tmp/a*.txt", "info \"/tmp/a*.txt\""),
+        ("info /home/user/f[1].txt", "info \"/home/user/f[1].txt\""),
+        ("list /srv", "list \"/srv\""),
+    ] {
+        let outcome = corrected(written).unwrap();
+        assert_eq!(outcome.canonical, canonical, "{written}");
+    }
+}
+
+#[test]
+fn keeps_the_rule_that_quotes_a_path_of_several_segments() {
+    let outcome = corrected("info /srv/app/a.md").unwrap();
+    assert_eq!(rules(&outcome), ["L21"]);
+    assert_eq!(outcome.canonical, "info \"/srv/app/a.md\"");
+}
+
+#[test]
+fn keeps_the_diagnostic_of_a_regular_expression_place() {
+    let error = corrected("search /tmp \"/etc/hostname\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Lexical);
+    let error = corrected("search /a.*b/z \"/etc/hostname\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Lexical);
+    let outcome = corrected("search /danaco/ \"/etc/hostname\"").unwrap();
+    assert!(outcome.corrections.is_empty());
+}
+
+#[test]
+fn reports_the_error_of_the_rest_of_the_program_not_of_its_path() {
+    let error = corrected("write /tmp/a/b.md \"x\\ny\"\nmode: create").unwrap_err();
+    assert_ne!(error.code(), ErrorCode::Lexical, "{error:?}");
+}
+
+#[test]
+fn does_not_quote_an_unquoted_path_when_correction_is_disabled() {
+    let mut config = Config::default();
+    config.correction.enabled = false;
+    let error = corrected_with("info /tmp", &config, &linux()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Lexical);
 }
 
 #[test]
@@ -359,9 +403,87 @@ fn reads_a_windows_path_as_written_where_the_parameter_is_a_list_of_paths() {
     .unwrap();
     assert_eq!(two.canonical, "read \"C:/proj/a.txt\" \"C:/temp/new.txt\"");
 
-    let error = corrected_with("read \"src\\q.txt\"", &Config::default(), &windows).unwrap_err();
+    let error = corrected_with("read \"src\\q.txt\"", &Config::default(), &linux()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Escape);
     assert_eq!(error.data().fix, ["read r\"src\\q.txt\""]);
+}
+
+#[test]
+fn reads_a_relative_path_with_backslashes_as_written_on_a_windows_host() {
+    let windows = BindContext::new(Os::Windows).with_base("C:/proj");
+    for (written, canonical) in [
+        ("src\\q.txt", "C:/proj/src/q.txt"),
+        ("dir\\new.txt", "C:/proj/dir/new.txt"),
+        ("sub\\util\\a.txt", "C:/proj/sub/util/a.txt"),
+        ("..\\a.txt", "C:/a.txt"),
+        ("C:\\users\\me\\util.txt", "C:/users/me/util.txt"),
+    ] {
+        let program = format!("read \"{written}\"");
+        let outcome = corrected_with(&program, &Config::default(), &windows).unwrap();
+        assert!(rules(&outcome).contains(&"L24".to_owned()), "{written}");
+        assert_eq!(
+            outcome.canonical,
+            format!("read \"{canonical}\""),
+            "{written}"
+        );
+    }
+}
+
+#[test]
+fn keeps_a_doubled_backslash_path_working_on_a_windows_host() {
+    let windows = BindContext::new(Os::Windows).with_base("C:/proj");
+    let outcome = corrected_with(
+        "read \"C:\\\\proj\\\\a.txt\" \"sub\\\\b.txt\"",
+        &Config::default(),
+        &windows,
+    )
+    .unwrap();
+    assert_eq!(
+        outcome.canonical,
+        "read \"C:/proj/a.txt\" \"C:/proj/sub/b.txt\""
+    );
+    assert!(!rules(&outcome).contains(&"L24".to_owned()));
+}
+
+#[test]
+fn reads_a_windows_path_with_a_u_after_a_backslash() {
+    let windows = BindContext::new(Os::Windows);
+    let outcome = corrected_with("list \"C:\\users\\me\"", &Config::default(), &windows).unwrap();
+    assert_eq!(outcome.canonical, "list \"C:/users/me\"");
+    assert!(rules(&outcome).contains(&"L24".to_owned()));
+}
+
+#[test]
+fn reports_a_u_without_a_brace_in_a_text_place_as_an_unknown_escape() {
+    for context in [linux(), BindContext::new(Os::Windows)] {
+        let error = corrected_with(
+            "write \"/srv/a.txt\" \"a\\u12\" mode: append",
+            &Config::default(),
+            &context,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Escape);
+        assert_eq!(
+            error.data().fix,
+            ["write \"/srv/a.txt\" r\"a\\u12\" mode: append"]
+        );
+    }
+}
+
+#[test]
+fn keeps_a_malformed_unicode_escape_an_error_on_every_host() {
+    for context in [linux(), BindContext::new(Os::Windows)] {
+        let error =
+            corrected_with("list \"C:\\x\\u{D800}\"", &Config::default(), &context).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Escape);
+    }
+}
+
+#[test]
+fn keeps_the_escape_error_of_a_path_with_backslashes_on_a_host_that_is_not_windows() {
+    let error = corrected("list \"src\\q\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Escape);
+    assert_eq!(error.data().fix, ["list r\"src\\q\""]);
 }
 
 #[test]
@@ -406,6 +528,43 @@ fn reads_an_unknown_escape_together_with_a_lexical_correction() {
     assert!(found.contains(&"L03".to_owned()), "{found:?}");
     assert!(found.contains(&"L24".to_owned()), "{found:?}");
     assert_eq!(outcome.canonical, "search /\\d+/ \"/srv/app\"");
+}
+
+#[test]
+fn reads_a_regex_text_of_a_filter_as_the_one_reading_in_a_changing_program() {
+    for (written, pattern) in [
+        (
+            "find \"/srv/app\" |> filter name ~ \"^(a|b)\\d+\\.log$\" |> remove",
+            "/^(a|b)\\d+\\.log$/",
+        ),
+        (
+            "find \"/srv/app\" |> filter name !~ \"[a-z]+\\.tmp\" |> remove",
+            "/[a-z]+\\.tmp/",
+        ),
+        (
+            "lines \"/srv/a.log\" |> filter text ~ \"^\\s*(#|$)\" |> remove",
+            "/^\\s*(#|$)/",
+        ),
+    ] {
+        let outcome = corrected(written).unwrap_or_else(|error| panic!("{written}: {error:?}"));
+        assert_eq!(rules(&outcome), ["L24"], "{written}");
+        assert!(outcome.corrections[0].alternatives.is_empty(), "{written}");
+        assert!(outcome.canonical.contains(pattern), "{}", outcome.canonical);
+    }
+    let read = corrected("find \"/srv/app\" |> filter name ~ \"\\d+\"").unwrap();
+    assert!(read.corrections[0].alternatives.is_empty());
+}
+
+#[test]
+fn offers_only_programs_that_run_when_a_regex_text_has_a_second_reading() {
+    let error = corrected("replace \"\\d+\" \"N\" in: [\"/srv/a.txt\"]").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Ambiguous);
+    assert_eq!(error.candidates.len(), 2);
+    for candidate in &error.candidates {
+        let outcome = corrected(&candidate.program)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", candidate.program));
+        assert!(outcome.corrections.is_empty(), "{}", candidate.program);
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

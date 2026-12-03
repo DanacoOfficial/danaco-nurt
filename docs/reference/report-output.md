@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Report output
@@ -26,6 +26,7 @@ report and the rendered text.
 | `diff` | `none`, `stat`, `unified` | `unified` | Form of differences. |
 | `diff_context` | integer | `3` | Context lines of a difference; fixed when the hunks are produced, not changed by the renderer. |
 | `max_chars` | integer | `0` | Largest number of characters of one text field; `0` means no limit. |
+| `budget_chars` | integer | `0` | Largest number of characters of the whole rendered text; `0` means no limit. |
 | `fields` | list of names | all fields | Fields kept in the rows of a reading program. |
 | `save_to` | absolute path | none | File that receives the full result; the report gives `result_file`. |
 
@@ -41,9 +42,9 @@ shortened to a terminal width.
 
 | Level | Kept | Removed |
 |---|---|---|
-| `quiet` | status, `op`, targets, summary, `notable`, `irreversible`, `error`, `result_file`, records of a reading program | changes, differences, `bulk`, `timing` |
-| `normal` | everything of `quiet`, changes up to `limit`, differences up to `report.diff_max_hunks` hunks and `report.diff_max_lines` lines, `bulk` | `timing` |
-| `detailed` | everything of `normal`, all differences, `timing` | none |
+| `quiet` | the first line (see First line), `notable`, `irreversible`, `error`, `result_file`, records of a reading program | changes, differences, `bulk`, `timing`, `cwd` and `command` of a run, the line `targets` |
+| `normal` | everything of `quiet`, changes up to `limit`, differences up to `report.diff_max_hunks` hunks and `report.diff_max_lines` lines, `bulk`, `cwd` and `command` of a run | `timing`, the line `targets`, the tests of a test run that passed |
+| `detailed` | everything of `normal`, all differences, the line `targets`, every test of a test run, `timing` | none |
 
 The number of changes left out is written as a line `… N more changes`; the
 header of the differences gives the total number of hunks. A diff mode other
@@ -57,9 +58,128 @@ stay in the changes.
 - Rows of a reading program beyond `limit` are counted, not listed. The cursor
   of the next page is `next_cursor`, set by the engine. The field
   `continuation` (`id`, `unit`, `shown`, `remaining`, `cut_lines`) names the
-  kept remainder and the text of the response ends with `more: next`; the
+  kept remainder and the first line of the text ends with `more: next`; the
   command `next` reads the next part from it.
 - Differences are limited as given under Verbosity.
+
+## First line
+
+Every text result (`text`, `markdown` and `compact`) opens with one line: a
+verdict, the command, the effect in short and, when there is something to do,
+the next step as a ready program or a call option. The parts are separated by
+` · `.
+
+| Verdict | Meaning |
+|---|---|
+| `OK` | the program finished; nothing waits for the caller |
+| `ERROR` | the answer carries an error that asks for no decision, a run did not end with the exit code 0, a test run failed or did not run, an analysis did not pass, a project check failed or a review holds a finding of the severity `error` |
+| `DECISION` | a plan (`preview: true`), a refusal that waits for an approval (`E_CONFIRM`, `E_APPROVAL_REQUIRED`, `E_LIMIT` with `approval_required`), a choice among candidates (`E_AMBIGUOUS`) or a repository with conflicts to resolve |
+
+The three words are never translated. The JSON report has the same word in
+the field `verdict`. The line also carries what the blocks `notable` and
+`irreversible` and the counts of the effect state, so that none of them has to
+be searched for in the text:
+
+```text
+OK replace · 2 repl · 1 file · undo 19775
+OK remove · nothing matched
+OK git.push · irreversible: remote_ref_updated
+OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
+DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+DECISION replace · 7 repl · 3 files · next: preview: false
+ERROR git.review · 2 errors · 1 warning
+OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
+ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
+ERROR run · exit_code 101 · cargo: 40 errors, 40 warnings
+ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
+```
+
+`warn:` lists the codes of the notes of the severity `warning` and `alert`,
+`irreversible:` the reasons of the block `irreversible`, `undo <op>` the
+number of the operation; a result that cannot be undone (a stopped job, a
+changed remote) has none. A reading program writes `matched` and `shown`, and
+the call that reads on (`next: cursor <c>`, `more: next`). A finished job
+starts with `job <id>`; a list of findings writes its counts of errors and
+warnings; an analysis that did not pass without an error names the checks that
+did not end with `ok`.
+
+The first line of an `ERROR` says the code, the place in the program, the
+message and the way out of the error, so that the lines below it hold only the
+other facts of the error and its causes and do not repeat the code or the
+message. The first line of an approval or a confirmation says the code, the
+amount, the reason and the call option that gives the decision, and nothing
+follows it but a sample of the paths of an `erase` and the plan; the zone, the
+limits and the other details of the refusal belong to the verbosity
+`detailed`, as do the details of an error that repeat the fields of a run.
+
+What decides the next step comes directly below the line: the facts of the
+error, the first errors of a known tool, the tests of a test run that did not
+pass (`path:line:column test: assertion`, or `path:line:column E0308 text` for
+a build that failed, the other lines of the message below), then the records,
+the changes and the output of a run. A table of jobs has the columns `id`,
+`state`, `exit_code`, `elapsed` and `label`, a table of processes `pid`,
+`name`, `user` and `memory`, a table of disks `mount`, `total`, `free` and
+`type`, a table of findings `path`, `line`, `severity`, `rule` and `message`;
+the other columns belong to `detailed` or to `fields`. The cells of `parse` and
+`split` are columns. The facts about the call (`corrected`, `ran`,
+`defaulted`, `notable`, `irreversible`, `result file`, `timing`) come last;
+`cwd`, `command`, `decoded`, `pid` and the sizes of the streams belong to the
+verbosity `detailed`. The tests that passed or were skipped are in the
+counters of the line; verbosity `detailed`, or a page that lists only some of
+the tests, shows them all.
+
+The block `notable` does not repeat an entry that the first line says
+completely: an entry without a path, a count and a detail whose code the line
+names after `warn:`, and `nothing_matched` when the line says `nothing matched`.
+At `normal` the note `detection_scope` is written only when the run changed
+files that were observed.
+
+## Paths relative to `base`
+
+When the call gives `base`, the paths of the text format that lie under it
+are written relative to it, the directory itself as `.`, and the line
+`under <directory>` of a table whose paths share a directory is not written
+when that directory lies under `base`. A path outside `base` stays absolute.
+The JSON form keeps absolute paths.
+
+## Verdict of a run
+
+A run, and a finished job, whose record carries `diagnostics` (the errors of
+a known tool) is written with the verdict first: the counters (`cargo: 40
+errors, 40 warnings`), up to 10 lines `file:line:col  code  message`, a line
+`… N more errors` and the last 5 lines of the output with the file that holds
+all of it. The output of a run is always written as the record holds it: a run
+that exited with 0 and has the counters of a known tool holds the last 5 lines
+of each stream, and the text writes them; a stream with lines left out has the
+caption `stdout last N of M lines (full: <file>)`, and the file is named only
+then; a job that still runs adds `next page: cursor <c>`, a run that ended
+has no page after its end. The line `digest <text>` follows the output only when
+lines are left out. `jobs "<id>"` of a finished job writes its output below
+its first line and no table of its fields, which belong to `detailed`. A record without these fields is written
+as before; `markdown` and `compact` write the same verdict.
+
+At verbosity `quiet` the verdict is the first line alone, with `full: <file>`
+for a run:
+
+```text
+OK run · exit_code 0 · cargo: 0 errors, 3 warnings · full: /spool/j2-stderr.txt
+OK replace · 2 repl · 1 file · undo 19775
+```
+
+A run that did not succeed adds below its line the first 3 errors, or the last
+5 lines of the output. At `quiet` an identical note is written once, at most 3
+notes of one code are kept (the rest is one note `+N`) and the note
+`exit_nonzero` is left out for a run. A failed `assert exit_code` on a run
+carries the same evidence in `details.exec`, and `E_ROLLED_BACK` passes it in
+`cause`.
+
+## Character budget
+
+`budget_chars: N` limits the whole rendered text. A longer text is cut after
+the last line that fits and ends with a line
+`[cut to N of M chars; full: <file>; more: next]`; without a file for the full
+result the line advises to raise the budget. The format `json` is never cut.
 
 ## Field shortening
 
@@ -79,15 +199,16 @@ other records of the report are not affected.
 
 ### text
 
-One block per part of the report, in a fixed order: corrections, `ran`,
-header, targets, program or job block, records, changes, differences, bulk
-summary, test, analysis and git records, `notable`, `irreversible`, error,
-next cursor, result file, timing. Counts are grouped by a space every three
-digits. Sizes use binary units (`b`, `kib`, `mib`, `gib`, `tib`).
+The first line (see First line), then one block per part of the report, in a
+fixed order: the error, the block of a job, records, changes, differences,
+bulk summary, the output of a run, the place of a run, corrections and `ran`,
+`targets` (verbosity `detailed`), the records `test`, `analysis` (verbosity
+`detailed`) and `git`, `notable`, `irreversible`, result file, timing. Counts
+are grouped by a space every three digits. Sizes use binary units (`b`, `kib`,
+`mib`, `gib`, `tib`).
 
 ```
-op 18  replace  ok
-targets 3 files · replacements 7 · lines +7 −7 · 41.2kib → 41.3kib
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -95,7 +216,6 @@ diff (3 hunks)
     + func newName(x int) {
 notable
   ! many_per_file  /srv/app/src/c/d.go  2  many replacements in one file
-next cursor c_5d2e
 ```
 
 A line of `notable` has the code, the target, the count and the detail of the
@@ -111,8 +231,16 @@ absolute paths in every case, and a tree is relative to the directory that the
 caller named. Verbosity `detailed` and the formats `json`, `compact` and
 `markdown` show every correction and `ran`.
 
-A reading program writes the header `<kind>  matched N · shown N · next cursor
-C` and a table of the rows. The table of the records `operation` (`history`),
+A changing program that does not give a parameter whose default decides the
+effect gets the line `defaulted <name>=<value>` (`defaulted mode=auto` for
+`write` without `mode`, `defaulted cwd=/srv/app` for `run` without `cwd`).
+The catalog marks such parameters with `report_default`. The line is written
+at verbosity `normal` and `detailed`, not at `quiet`, and never for a program
+that only reads. The JSON report lists them in `defaulted` as objects with
+`command`, `param` and `value`.
+
+A reading program writes the first line `OK <kind> · matched N · shown N ·
+next: cursor C` and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns
 only; verbosity `detailed` or the option `fields` shows the others, and the
 JSON form always holds all fields. The table of `content` (`read` of several
@@ -130,10 +258,11 @@ record with more than eight fields to show, such as the result of `info` for
 one file, is written as one line per field, `<name>  <value>`, so that the
 first part of a shortened response holds values and not the row of names. A
 result that is one text value, such as the answer of `help`, is written as
-the lines of that text. A failed program without an operation number
-starts with the line `error <code>`. A report with status `ok` and an error
-(failure after the effect) writes the effect first and the error block with
-the line `effect applied` after it.
+the lines of that text. A failed program writes below its first line the line
+`error <code>` with the message and the facts of the error; the fix or the next
+step that the first line gives is not repeated. A report with status `ok` and
+an error (failure after the effect) writes the error block with the line
+`effect applied` below the first line and the effect after it.
 
 The line `result file <path>` appears when the result was written to a file.
 
@@ -153,15 +282,16 @@ member for this format, because the report is the result.
 
 ### markdown
 
-Headings, pipe tables and fenced blocks for differences and trees. The parts
-are the same as in the format `text`. The result file is written as
+The first line of the format `text`, then pipe tables and fenced blocks for
+differences and trees. The parts are the same as in the format `text`. The result file is written as
 ``result file `<path>` ``.
 
 ### compact
 
-One record per line, without headings. The first line is
-`report kind=<kind> status=<status>` with `op` and `ran` when present. The
-following lines start with the name of the part: `correction`, `targets`,
+One record per line, without headings. The first line is the verdict line of
+the format `text`; the second is `report kind=<kind> status=<status>` with `op`
+and `ran` when present. The following lines start with the name of the part:
+`correction`, `targets`,
 `summary`, a change line, `diff <path>:<line> <text>`, `bulk`, `notable`,
 `irreversible`, `error`, `next cursor=<cursor>`, `result file=<path>`,
 `timing`. A value is written as `key=value`; a value that is empty or contains

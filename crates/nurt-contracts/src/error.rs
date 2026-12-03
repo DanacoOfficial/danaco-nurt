@@ -6,7 +6,7 @@
 // Responsibility:   Stable error codes and the error structure of the language.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable error codes and the error structure of the language.
@@ -518,6 +518,17 @@ error_codes! {
     Cancelled = "E_CANCELLED", [Read, Apply], Cancelled;
     /// A resource limit was reached.
     Limit = "E_LIMIT", [Read, Apply], Ok;
+    /// A permanent removal needs the confirmation of its preview: the call
+    /// carried no `confirm`, or the token does not match the targets any more
+    /// because the set of entries changed; nothing was removed. `fix` holds
+    /// the call with the current token.
+    Confirm = "E_CONFIRM", [Plan], Ok;
+    /// A change reaches `scope.approve_targets` targets or
+    /// `scope.approve_bytes` bytes, counted over the whole program, and the
+    /// call does not approve it; the plan is returned and nothing was
+    /// changed. `fix` holds the same program, to be repeated with the
+    /// approval (`approve: true`, in the command line `--approve`).
+    ApprovalRequired = "E_APPROVAL_REQUIRED", [Plan], Ok;
     /// A stage failed; `partial_read` in `details` may carry what was read.
     StageFailed = "E_STAGE_FAILED", [Read, Apply, Verify], Ok;
     /// The verification failed and the effect was rolled back.

@@ -6,7 +6,7 @@
 // Responsibility:   Setup of the recovery measurement of `tests/perf.rs`; it serves only the performance tests and is not part of the interface of the crate.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Setup of the recovery measurement of `tests/perf.rs`; it serves only the
@@ -174,9 +174,11 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
             overwrite: OverwriteStrategy::Exchange,
             lock_timeout: Duration::from_millis(50),
             reference_schemes: Vec::new(),
+            review_interval: std::time::Duration::ZERO,
         },
         space: None,
         startup: OnceLock::new(),
+        rescue: crate::rescue::Rescue::default(),
     };
     for op in 10..10 + empty_entries {
         fs.seed_dir(journal.entry(OpId(op)).expect("the entry has a path").dir())

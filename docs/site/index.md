@@ -10,7 +10,7 @@ order: 1
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Nurt
 
@@ -32,7 +32,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 | [Journal and undo](journal.md) | Recording, undoing and redoing changes |
 | [Configuration](configuration.md) | Files, levels and keys |
 | [Integration](integration.md) | Tool definitions, MCP and libraries |
-| [Commands](../commands/README.md) | One page for each of the 177 commands |
+| [Commands](../commands/README.md) | One page for each of the 187 commands |
 | [Cookbook](../cookbook/README.md) | Programs for common tasks |
 | [Cheat sheets](../cheatsheets/nurt-for-bash-users.md) | Habits of bash and PowerShell and their forms in Nurt |
 | [Specification](../../spec/catalog.md) | Language, catalog, report, journal and configuration |
@@ -42,7 +42,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 
 ## Commands
 
-The catalog has 177 commands. The 34 core commands cover files, text, records, programs, the journal and help. The other commands belong to 14 optional groups such as `git`, `code`, `archive` and `network`.
+The catalog has 187 commands. The 37 core commands cover files, text, records, programs, the journal and help. The other commands belong to 14 optional groups such as `git`, `code`, `archive` and `network`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

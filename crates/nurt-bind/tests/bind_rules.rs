@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -32,6 +32,13 @@ fn path(v: &str) -> BoundExpr {
     BoundExpr::Path { v: v.to_owned() }
 }
 
+/// The bound form of a `list<path>` parameter given one path.
+fn path_list(v: &str) -> BoundExpr {
+    BoundExpr::List {
+        items: vec![path(v)],
+    }
+}
+
 fn enumeration(v: &str) -> BoundExpr {
     BoundExpr::Enum { v: v.to_owned() }
 }
@@ -49,7 +56,7 @@ fn writes_every_parameter_in_signature_order() {
         .map(|param| param.name.as_str())
         .collect();
     assert_eq!(names, signature);
-    assert_eq!(arg(find, "path").value, path("/srv/app"));
+    assert_eq!(arg(find, "path").value, path_list("/srv/app"));
     assert!(!arg(find, "path").default);
     assert_eq!(
         arg(find, "glob").value,
@@ -144,23 +151,33 @@ fn expands_copy_with_a_named_destination() {
 }
 
 #[test]
-fn missing_write_mode_offers_ready_programs() {
-    let error = failed(&single(
+fn write_without_mode_binds_the_mode_auto() {
+    let tree = bound(&single(
         stage("write", vec![pos(text("/srv/a.txt")), pos(text("x"))]),
         vec![],
     ));
-    assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(error.error().stage(), Some(ExecStage::Bind));
-    let fixes = &error.error().fix;
-    assert_eq!(fixes.len(), 4);
-    assert!(fixes.iter().any(|fix| fix.contains("mode: append")));
+    let write = stages_of(&tree, 0)[0];
+    assert!(arg(write, "mode").default);
+    assert_eq!(
+        arg(write, "mode").value,
+        BoundExpr::Enum {
+            v: "auto".to_owned()
+        }
+    );
 }
 
 #[test]
 fn missing_create_type_is_reported() {
     let error = failed(&single(stage("create", vec![pos(text("/srv/a"))]), vec![]));
     assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(expected_names(&error), ["type"]);
+    let data = error.error();
+    assert!(data.message.contains("`type`"), "{}", data.message);
+    assert_eq!(data.fix.len(), 1, "{error:?}");
+    assert!(data.fix[0].ends_with("type: file"), "{}", data.fix[0]);
+    assert_eq!(
+        expected_names(&error),
+        ["directory", "link", "junction", "fifo", "device"]
+    );
 }
 
 #[test]
@@ -229,7 +246,7 @@ fn relative_path_needs_base() {
     let tree = bind_with(&document, &linux().with_base("/srv/app")).unwrap();
     assert_eq!(
         arg(stages_of(&tree, 0)[0], "path").value,
-        path("/srv/app/src")
+        path_list("/srv/app/src")
     );
 }
 
@@ -239,7 +256,10 @@ fn drive_letter_is_foreign_on_linux() {
     assert_eq!(failed(&document).code(), ErrorCode::PathForeign);
     let windows = nurt_bind::BindContext::new(Os::Windows);
     let tree = bind_with(&document, &windows).unwrap();
-    assert_eq!(arg(stages_of(&tree, 0)[0], "path").value, path("C:/proj"));
+    assert_eq!(
+        arg(stages_of(&tree, 0)[0], "path").value,
+        path_list("C:/proj")
+    );
 }
 
 #[test]
@@ -249,16 +269,15 @@ fn home_directory_expands() {
     let tree = bind_with(&document, &linux().with_home("/home/user")).unwrap();
     assert_eq!(
         arg(stages_of(&tree, 0)[0], "path").value,
-        path("/home/user/notes")
+        path_list("/home/user/notes")
     );
 }
 
 #[test]
 fn run_working_directory_defaults_to_base() {
     let document = single(stage("run", vec![pos(list(vec![text("make")]))]), vec![]);
-    let error = failed(&document);
-    assert_eq!(error.code(), ErrorCode::MissingParam);
-    assert_eq!(expected_names(&error), ["cwd"]);
+    let without_base = bound(&document);
+    assert!(arg(stages_of(&without_base, 0)[0], "cwd").default);
     let tree = bind_with(&document, &linux().with_base("/srv/app")).unwrap();
     let run = stages_of(&tree, 0)[0];
     assert_eq!(arg(run, "cwd").value, path("/srv/app"));
@@ -477,6 +496,23 @@ fn parameter_given_twice_is_rejected() {
         vec![],
     ));
     assert_eq!(error.code(), ErrorCode::Arity);
+}
+
+#[test]
+fn limit_written_as_a_parameter_names_the_call_option_and_gives_the_program_without_it() {
+    let error = failed(&parsed("find \"/srv\" limit: 5"));
+    assert_eq!(error.code(), ErrorCode::UnknownParam);
+    let message = error.error().message.clone();
+    assert!(message.contains("option of the call"), "{message}");
+    assert!(message.contains("|> first 5"), "{message}");
+    assert_eq!(error.error().fix, ["find \"/srv\""]);
+
+    let piped = failed(&parsed("find \"/srv\" limit: 5 |> sort size"));
+    assert_eq!(piped.error().fix, ["find \"/srv\"\n|> sort size"]);
+
+    let other = failed(&parsed("find \"/srv\" lmit: 5"));
+    assert_eq!(other.code(), ErrorCode::UnknownParam);
+    assert!(other.error().fix.is_empty());
 }
 
 #[test]
@@ -803,6 +839,35 @@ fn a_literal_that_can_be_compared_with_the_field_binds() {
     }
 }
 
+#[test]
+fn the_cells_of_parse_and_split_bind_as_fields_of_the_next_stage() {
+    for program in [
+        "lines \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> group level",
+        "lines \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> select level msg",
+        "read \"/tmp/a.log\" |> parse /(?<level>[A-Z]+): (?<msg>.*)/ |> filter level == \"ERROR\"",
+        "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> select id role",
+        "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> group cells.role",
+    ] {
+        bound(&parsed(program));
+    }
+}
+
+#[test]
+fn dedupe_binds_the_booleans_and_the_words_of_its_modes() {
+    for (written, tag) in [
+        ("true", "bool"),
+        ("false", "bool"),
+        ("off", "enum"),
+        ("identical", "enum"),
+        ("numbers", "enum"),
+    ] {
+        let program = format!("run [\"ls\"] dedupe: {written}");
+        let tree = serde_json::to_string(&bound(&parsed(&program))).unwrap();
+        let expected = format!("\"name\":\"dedupe\",\"value\":{{\"t\":\"{tag}\"");
+        assert!(tree.contains(&expected), "{program}: {tree}");
+    }
+}
+
 /// Binding fails with the code, in stage `1` and at a place of the program.
 fn assert_rejected(program: &str, code: ErrorCode) {
     let error = failed(&parsed(program));
@@ -957,7 +1022,7 @@ fn privilege_and_as_user_are_call_parameters_of_every_stage() {
     assert_eq!(find.args[signature].name, "privilege");
     assert_eq!(find.call_parameter("privilege"), Some("elevated"));
     assert_eq!(find.call_parameter("as_user"), Some("deploy"));
-    assert_eq!(arg(find, "path").value, path("/var/log"));
+    assert_eq!(arg(find, "path").value, path_list("/var/log"));
 }
 
 #[test]

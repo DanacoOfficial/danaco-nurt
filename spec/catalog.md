@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command catalog `nurt-catalog/1`
@@ -102,9 +102,19 @@ summary = "Document to change."
 | `exclusive_group` | identifier | no | parameters with the same group name are mutually exclusive (section 6) |
 | `waits` | bool | no | a value of this parameter greater than its default, or the value `forever`, marks the stage `waits: true` in the bound tree (`run wait:` above `3s`, `jobs wait:` above `0s`) |
 | `secret` | bool | no | the value is confidential (credentials in an address or a header); it is masked in the journal, the report and the printed bound tree |
+| `shape` | table `{ value, output }` | no | with this value of the parameter the command returns records of the kinds in `output`, a subset of the output of the command (`git.show hunks` with `false` returns commits only); an error about a field that only that shape has carries the program with the parameter set to `value` as `fix` |
+| `report_default` | bool | no | a default of this parameter decides the effect of a changing command (`write mode`, `run cwd`, `copy on_conflict`); when the call does not give the parameter, the text report of verbosity `normal` names it in a line `defaulted mode=create` |
 
 A bare-word default (`asc`, `auto`) is one of `values`; the word `all` is also
 accepted for parameters whose type contains `range` (the whole range).
+
+The operation of a command with several operations is chosen by the parameter
+`action: enum(…)`, and a `bool` parameter with the name of an operation, such
+as `create` of `git.switch` and of `set`, is a flag ("create when missing")
+that never chooses the operation. A parameter that chose the operation by its
+presence before `action` existed (`create`, `rename`, `delete` and `purge` of
+`git.branch`, `delete` of `git.tag`) stays accepted, and its summary starts
+with "Previous form of action: …".
 
 ## 2. Call parameters are not command parameters
 
@@ -124,6 +134,7 @@ command. They apply to every command and are never listed in catalog files.
 | `diff` | `enum(none\|stat\|unified) = unified` | form of differences in the report of a change |
 | `diff_context` | `int = 3` | context lines of differences |
 | `max_chars` | `int = 0` (no limit) | limit of a single text field of the result; truncated fields carry `truncated: true` |
+| `budget_chars` | `int = 0` (no limit) | limit of the text of the whole response: a longer text is cut after the last line that fits and ends with a note that names the file with the full result and the continuation; `format: json` is not cut |
 | `save_to` | `path` | write the full result to a file (UTF-8) instead of returning it |
 | `timeout` | `duration = 120s` | time limit of the whole program (`run timeout:` limits one program) |
 | `session` | `text` | session identifier recorded in the journal |

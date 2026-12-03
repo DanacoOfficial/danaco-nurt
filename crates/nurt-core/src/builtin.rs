@@ -6,7 +6,7 @@
 // Responsibility:   The commands `evaluate`, `help`, `describe` and `next`.
 // Dependencies:     nurt_contracts, nurt_help, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `evaluate`, `help`, `describe` and `next`.
@@ -18,7 +18,9 @@
 
 use std::sync::Arc;
 
-use nurt_contracts::bound::{BoundDocument, BoundExpr, BoundStatement};
+use nurt_contracts::bound::{
+    BoundDocument, BoundExpr, BoundHead, BoundPipeline, BoundProgram, BoundStatement,
+};
 use nurt_contracts::continuation::{ContinuationSink, MoreRead, NEXT_COMMAND, ResumeRunner};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Evaluation, FieldInfo};
@@ -253,16 +255,40 @@ fn apply_word(query: &mut NextQuery, word: &str) -> Result<()> {
     Ok(())
 }
 
-/// Whether the program of the execution is this one call without further
-/// stages, so that its response is the part itself. A program that is not
-/// known to the execution counts as such a call.
+/// Whether this `next` call has no stage after it in its own pipeline, so
+/// that its response is the kept part itself. The statements of a script are
+/// independent, so a terminal `next` stands alone even when the script holds
+/// several statements. A program that is not known to the execution counts as
+/// such a call.
 fn stands_alone(ctx: &ExecCtx) -> bool {
-    ctx.extensions().get::<BoundDocument>().is_none_or(|bound| {
-        match bound.program.statements.as_slice() {
-            [BoundStatement::Pipeline(pipeline)] => pipeline.stages.is_empty(),
-            _ => false,
-        }
+    ctx.extensions()
+        .get::<BoundDocument>()
+        .is_none_or(|bound| !next_feeds_a_stage(&bound.program))
+}
+
+/// Whether `next` passes its records to a stage after it in its own pipeline,
+/// which is the only case that reads the records rather than the kept text.
+fn next_feeds_a_stage(program: &BoundProgram) -> bool {
+    program.statements.iter().any(|statement| match statement {
+        BoundStatement::Pipeline(pipeline) => pipeline_feeds_next(pipeline),
+        BoundStatement::Let(bound) => pipeline_feeds_next(&bound.value),
+        _ => false,
     })
+}
+
+/// Whether `pipeline` pipes a `next` stage into a stage that follows it.
+fn pipeline_feeds_next(pipeline: &BoundPipeline) -> bool {
+    if let BoundHead::Stage(stage) = &pipeline.head
+        && stage.name == NEXT_COMMAND
+        && !pipeline.stages.is_empty()
+    {
+        return true;
+    }
+    pipeline
+        .stages
+        .iter()
+        .enumerate()
+        .any(|(index, stage)| stage.name == NEXT_COMMAND && index + 1 < pipeline.stages.len())
 }
 
 impl StageImpl for Next {
@@ -336,7 +362,9 @@ pub(crate) fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use nurt_contracts::bound::{BoundStage, Phase};
     use nurt_contracts::envelope::Language;
+    use nurt_contracts::kinds::EffectKind;
     use nurt_contracts::value::RecordKind;
     use nurt_testkit::ctx::TestContext;
 
@@ -409,6 +437,61 @@ mod tests {
     #[test]
     fn describe_of_an_empty_stream_lists_nothing() {
         assert!(described(Vec::new()).is_empty());
+    }
+
+    fn stage_named(name: &str) -> BoundStage {
+        BoundStage {
+            name: name.to_owned(),
+            effect: EffectKind::Read,
+            phase: Phase::Source,
+            waits: false,
+            args: Vec::new(),
+            span: None,
+        }
+    }
+
+    fn one_pipeline(head: &str, tail: &[&str]) -> BoundProgram {
+        BoundProgram {
+            statements: vec![BoundStatement::Pipeline(BoundPipeline {
+                head: BoundHead::Stage(stage_named(head)),
+                stages: tail.iter().map(|name| stage_named(name)).collect(),
+                span: None,
+            })],
+        }
+    }
+
+    #[test]
+    fn next_alone_reads_the_kept_text_not_records() {
+        assert!(!next_feeds_a_stage(&one_pipeline("next", &[])));
+    }
+
+    #[test]
+    fn next_as_a_terminal_statement_of_a_script_still_stands_alone() {
+        let program = BoundProgram {
+            statements: vec![
+                BoundStatement::Pipeline(BoundPipeline {
+                    head: BoundHead::Stage(stage_named("read")),
+                    stages: Vec::new(),
+                    span: None,
+                }),
+                BoundStatement::Pipeline(BoundPipeline {
+                    head: BoundHead::Stage(stage_named("next")),
+                    stages: Vec::new(),
+                    span: None,
+                }),
+            ],
+        };
+        assert!(!next_feeds_a_stage(&program));
+    }
+
+    #[test]
+    fn next_piped_into_a_stage_reads_records() {
+        assert!(next_feeds_a_stage(&one_pipeline("next", &["where"])));
+    }
+
+    #[test]
+    fn a_program_unknown_to_the_execution_stands_alone() {
+        assert!(stands_alone(&TestContext::new().ctx()));
     }
 
     fn help_text(language: Option<Language>, topic: Option<&str>) -> String {

@@ -6,7 +6,7 @@
 // Responsibility:   The `code.rename` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.rename` stage.
@@ -43,7 +43,7 @@ use nurt_contracts::record::{
 };
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 use nurt_contracts::services::{
-    CodeService, IssueSeverity, LanguageId, SpanClass, TextPosition, WalkSpec,
+    CodeService, ExcludePreset, IssueSeverity, LanguageId, SpanClass, TextPosition, WalkSpec,
 };
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -64,20 +64,15 @@ const MAX_CHANGED_FILES: usize = 500;
 /// Number of locations quoted in the detail of a notable effect.
 const SAMPLE: usize = 5;
 /// Directories never searched for occurrences.
-const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "__pycache__", "venv", ".venv"];
-/// Files whose presence marks a project root, besides `.git`.
-const ROOT_MARKERS: &[&str] = &[
+const SKIPPED_DIRS: &[&str] = &[
     ".git",
-    "package.json",
-    "pyproject.toml",
-    "setup.py",
-    "go.mod",
-    "Cargo.toml",
-    "pom.xml",
-    "build.gradle",
-    "composer.json",
-    "Gemfile",
-    "compile_commands.json",
+    "node_modules",
+    "__pycache__",
+    "venv",
+    ".venv",
+    "target",
+    "build",
+    "dist",
 ];
 /// Largest part of a file that cannot be read as text which is searched for
 /// the old name, in bytes.
@@ -499,6 +494,7 @@ impl Planner<'_> {
         }
         let root = self.root_of(&first.path)?;
         let roots = self.roots(&root, &first.path);
+        self.note_engine_choice();
         let mut source = SymbolSource::Syntax;
         let mut server = None;
         let mut pending = BTreeMap::new();
@@ -618,25 +614,46 @@ impl Planner<'_> {
         }
     }
 
-    fn root_of(&self, file: &FsPath) -> Result<PathBuf> {
+    /// Project root of the symbol: `root`, else the root found by
+    /// [`crate::root::detect`]. A root that is only the directory of the file
+    /// is reported, because references outside it are neither found by the
+    /// language server nor changed.
+    fn root_of(&mut self, file: &FsPath) -> Result<PathBuf> {
         if let Some(root) = &self.options.root {
             return Ok(root.clone());
         }
         let fs = self.ctx.require_fs()?;
-        let mut dir = file.parent();
-        while let Some(current) = dir {
-            let marked = ROOT_MARKERS.iter().any(|marker| {
-                AbsPath::new(current.join(marker))
-                    .is_ok_and(|path| fs.metadata(&path, Follow::Follow).is_ok())
-            });
-            if marked {
-                return Ok(current.to_path_buf());
-            }
-            dir = current.parent();
+        let exists = |path: &FsPath| {
+            AbsPath::new(path.to_path_buf())
+                .is_ok_and(|path| fs.metadata(&path, Follow::Follow).is_ok())
+        };
+        let base = self.ctx.options().base.as_deref().map(FsPath::new);
+        let found = crate::root::detect(file, base, &exists);
+        if found.basis == crate::root::Basis::FileDirectory
+            && self.options.scope == Scope::Project
+            && self.options.paths.is_empty()
+        {
+            let mut note = NotableEntry::new(Notable::RenameIncomplete);
+            note.path = Some(found.path.display().to_string());
+            note.detail = Some(format!(
+                "no project marker (`.git`, `pyproject.toml`, `package.json`, `go.mod` and others) was found above {}, so the language server and the search cover only that directory; pass `root` with the project directory or `paths` to reach files in other directories",
+                found.path.display()
+            ));
+            self.notes.push(note);
         }
-        Ok(file
-            .parent()
-            .map_or_else(|| file.to_path_buf(), FsPath::to_path_buf))
+        Ok(found.path)
+    }
+
+    /// Notes that `source: auto` has no language server to ask.
+    fn note_engine_choice(&mut self) {
+        if self.options.source == Source::Auto && self.semantic.is_none() {
+            let mut note = NotableEntry::new(Notable::SemanticFallback);
+            note.detail = Some(
+                "this engine was opened without language servers, so the rename went by identifiers (confidence: identifier) and can miss references that a server finds; run the call with the `nurt` program, or open the engine with process components"
+                    .to_owned(),
+            );
+            self.notes.push(note);
+        }
     }
 
     fn roots(&self, root: &FsPath, file: &FsPath) -> Vec<PathBuf> {
@@ -709,7 +726,10 @@ impl Planner<'_> {
             });
         }
         let mut note = NotableEntry::new(Notable::SemanticFallback);
-        note.detail = Some(error.to_string());
+        note.detail = Some(format!(
+            "{}; the rename went by identifiers (confidence: identifier)",
+            error.cause_and_hint()
+        ));
         self.notes.push(note);
         Ok(None)
     }
@@ -1537,7 +1557,9 @@ fn candidates(ctx: &ExecCtx, roots: &[PathBuf], file: &FsPath) -> Result<Candida
             continue;
         }
         if let Some(files) = ctx.files() {
-            match files.walk(&WalkSpec::source_tree(root.clone())) {
+            let mut spec = WalkSpec::source_tree(root.clone());
+            spec.exclude_presets.push(ExcludePreset::Build);
+            match files.walk(&spec) {
                 Ok(entries) => {
                     for entry in entries {
                         ctx.checkpoint()?;
@@ -2148,12 +2170,28 @@ impl Target {
         change
     }
 
+    /// State the journal must find before the change. A target the plan did
+    /// not read has no known state, and the rename does not overwrite it
+    /// blindly: it fails with `E_STALE` instead of declaring
+    /// [`Expect::Unchecked`].
+    fn expectation(&self) -> Result<Expect> {
+        match (&self.action, &self.etag) {
+            (TargetKind::Rename { .. }, Some((_, etag))) => Ok(Expect::Etag(etag.clone())),
+            (_, Some((path, etag))) if *path == self.path => Ok(Expect::Etag(etag.clone())),
+            (TargetKind::Create, _) => Ok(Expect::Absent),
+            _ => Err(Error::new(
+                ErrorCode::Stale,
+                format!(
+                    "{} was not read when the rename was planned, so it is not changed without a check; run `code.rename` again",
+                    self.path.display()
+                ),
+            )
+            .with_found(self.path.display().to_string())),
+        }
+    }
+
     fn spec(&self) -> Result<TargetSpec> {
-        let expect = match &self.etag {
-            Some((path, etag)) if *path == self.path => Expect::Etag(etag.clone()),
-            _ if self.action == TargetKind::Create => Expect::Absent,
-            _ => Expect::Unchecked,
-        };
+        let expect = self.expectation()?;
         let (path, action) = match &self.action {
             TargetKind::Modify => (&self.path, TargetAction::Modify),
             TargetKind::Create => (&self.path, TargetAction::Create),
@@ -2165,10 +2203,6 @@ impl Target {
                     replace: *replace,
                 },
             ),
-        };
-        let expect = match (&self.action, &self.etag) {
-            (TargetKind::Rename { .. }, Some((_, etag))) => Expect::Etag(etag.clone()),
-            _ => expect,
         };
         Ok(TargetSpec {
             path: TargetPath::Fs(AbsPath::new(path.clone())?),
@@ -2362,6 +2396,11 @@ impl Applier<'_> {
             *summary.entry(key.to_owned()).or_insert(0) += 1;
         }
         summary.insert("replacements".to_owned(), count(state.total()));
+        let engine = match state.source {
+            SymbolSource::Lsp => "lsp_edits",
+            _ => "syntax_edits",
+        };
+        summary.insert(engine.to_owned(), count(state.total()));
         let effect = Effect {
             status: EffectStatus::Ok,
             kind: COMMAND.to_owned(),
@@ -2402,6 +2441,82 @@ fn new_problems(before: &[Problem], after: &[Problem], from: &str, to: &str) -> 
         }
     }
     new
+}
+
+#[cfg(test)]
+mod tests {
+    use nurt_contracts::fs::FileId;
+
+    use super::*;
+
+    fn etag() -> Etag {
+        Etag {
+            size: 3,
+            modified_ns: 7,
+            file_id: FileId {
+                volume: 1,
+                low: 2,
+                high: 0,
+            },
+            hash: None,
+        }
+    }
+
+    fn abs(text: &str) -> PathBuf {
+        AbsPath::for_test(text).as_path().to_path_buf()
+    }
+
+    fn target(path: &str, action: TargetKind, etag: Option<(&str, Etag)>) -> Target {
+        Target {
+            path: abs(path),
+            action,
+            etag: etag.map(|(path, etag)| (abs(path), etag)),
+            base: Base::Empty,
+            edits: Vec::new(),
+            language: None,
+        }
+    }
+
+    #[test]
+    fn modified_file_is_declared_with_its_planned_tag() {
+        let spec = target("/w/a.rs", TargetKind::Modify, Some(("/w/a.rs", etag())))
+            .spec()
+            .unwrap();
+        assert_eq!(spec.expect, Expect::Etag(etag()));
+    }
+
+    #[test]
+    fn created_file_must_not_exist() {
+        let spec = target("/w/new.rs", TargetKind::Create, None)
+            .spec()
+            .unwrap();
+        assert_eq!(spec.expect, Expect::Absent);
+    }
+
+    #[test]
+    fn renamed_file_is_declared_with_the_tag_of_its_source() {
+        let kind = TargetKind::Rename {
+            from: abs("/w/old.rs"),
+            replace: false,
+        };
+        let spec = target("/w/new.rs", kind, Some(("/w/old.rs", etag())))
+            .spec()
+            .unwrap();
+        assert_eq!(spec.expect, Expect::Etag(etag()));
+    }
+
+    #[test]
+    fn target_that_was_not_read_is_refused_and_never_unchecked() {
+        let unread = [
+            target("/w/a.rs", TargetKind::Modify, None),
+            target("/w/a.rs", TargetKind::Delete, None),
+            target("/w/a.rs", TargetKind::Modify, Some(("/w/other.rs", etag()))),
+        ];
+        for target in unread {
+            let error = target.spec().unwrap_err();
+            assert_eq!(error.code(), ErrorCode::Stale);
+        }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

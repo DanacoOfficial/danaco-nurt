@@ -6,7 +6,7 @@
 // Responsibility:   Totals of the changes of an operation.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Totals of the changes of an operation.
@@ -161,6 +161,8 @@ impl Totals {
             bytes_before: self.bytes_before,
             bytes_after: self.bytes_after,
             bytes_freed: self.bytes_freed,
+            lsp_edits: None,
+            syntax_edits: None,
         }
     }
 }

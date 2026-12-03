@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -30,6 +30,9 @@ configuration.
 | Windows | `%PROGRAMDATA%\Nurt\nurt.toml` | `%APPDATA%\Nurt\nurt.toml` | `%LOCALAPPDATA%\Nurt\` |
 
 A project file is named `.nurt.toml` and lies in the project directory. The
+recipes saved by the command `recipe` are not configuration: they are kept in
+`recipes.toml` in the directory of the user file and in `.nurt.recipes.toml`
+of the project, in the format of [`recipes.md`](recipes.md). The
 variable `NURT_CONFIG` names one more file. An application that embeds the
 library may pass a configuration in JSON when it opens the engine
 (`nurt_engine_open`); it is applied at the level of the `NURT_CONFIG` file,
@@ -184,6 +187,7 @@ behaviour in the meaning column applies.
 | `correction.max_effect` | integer | `4` | correction budget of programs that change something |
 | `correction.require_first_char` | boolean | `true` | fuzzy correction of names keeps the first character |
 | `correction.candidates_ttl` | duration | `10m` | lifetime of candidates that can be accepted after an ambiguous program |
+| `correction.auto_accept` | `none`, `case_only` | `none` | ambiguous programs that run without `accept`; `case_only` runs a program whose only candidate differs from the written program by the letter case of command names, and the report names the correction |
 
 ### 7.3 `[scope]`
 
@@ -192,6 +196,26 @@ behaviour in the meaning column applies.
 | `scope.base` | path | none | absolute directory for relative paths |
 | `scope.project_roots` | list of paths | `[]` | project directories; changes outside them are reported as `outside_project` |
 | `scope.trusted_projects` | list of paths | `[]` | projects whose `.nurt.toml` may change `journal.*` (section 3) |
+| `scope.approve_targets` | integer | `5000` | number of targets from which a change is not applied without an approval; `0` turns the check off; not a key of a project file |
+| `scope.approve_bytes` | size | `10gib` | size of a change (the larger of the sizes before and after, summed over the targets) from which it is not applied without an approval; `0` turns the check off; not a key of a project file |
+| `scope.zones` | boolean | `true` | the rule of the zones of risk: a change outside the free zone, a command with an external or irreversible effect and an operation with elevated rights need an approval whatever their size; `false` leaves only the thresholds; not a key of a project file |
+| `scope.free_dirs` | list of paths | `[]` | directories added to the free zone: the project directory and the temporary directory are free without being listed; not a key of a project file |
+
+A program whose effects reach `scope.approve_targets` targets or `scope.approve_bytes` bytes together are not applied: the executor adds the targets and the bytes of every effect of the program or script, and the effect that brings the sum to a threshold is not applied. The status is `planned`, the report lists the planned changes of that effect and `error` is `E_APPROVAL_REQUIRED` with the problem `approval_required`; `error.details` holds `command`, `targets` and `bytes` (the sum of the program including the stopped effect), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` and `approve`, the ways to repeat the program with an approval: the call option `approve: true` (command line `--approve`) or the variable `NURT_APPROVE` set to `1` for the call; `error.fix` holds the same program. A host can also set the extension `ApprovalPolicy::Granted` of the executor; the extension wins over the option, and the option, also an explicit `approve: false`, over the variable. Effects of the program that were applied before the stopped one stay applied, except in a control construct, which is rolled back as a whole. A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never gated, and the command `erase` is not counted: it asks for its own confirmation with `E_CONFIRM`. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
+
+#### Zones of risk
+
+With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from data, never from the name of a command.
+
+The free zone holds what a program changes without an approval below the thresholds: the project directory (the `base` of the call, the directory of the `.nurt.toml` that applies to it, and `scope.base` and the entries of `scope.project_roots` that the user, the system file, the `NURT_CONFIG` file or the environment set), the entries of `scope.free_dirs` and the temporary directory of the host. A `scope.base` or `scope.project_roots` that the project file itself set does not count: a repository cannot widen the free zone. Everything else needs an approval, whatever the size, when a program
+
+- writes, removes or moves a path outside the free zone: a system directory (`/etc`, `/usr`, `C:/Windows` and the other directories that `system_path` names) and the home directory outside the project always; any other path, such as another volume, when the call declares a project or `scope.free_dirs`;
+- runs a command whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible`, for the selected action of the command: for example `git.push`, `package.install`, `mount`, `journal.purge`, and `http.request` with `method: post`. A command that states what its effect reaches (`EffectPlan.reach`) is judged by those paths and by its changes instead of by the class: `git.fetch` and `git.pull` reach the repository only, so they need no approval inside the free zone, and a pull that changes the tree outside it does; `jobs` with `action: stop` of a job of the own session reaches nothing and needs none;
+- runs with elevated rights: `privilege: elevated` or `as_user` in the call or on the stage, and the elevated run of `privilege: auto`.
+
+A call that declares no project, no `scope.free_dirs` and no `base` has no boundary to compare other paths with: the system directories, the home directory, external and irreversible commands and elevated rights need an approval, and a path elsewhere is free. The commands that run a user program (`run`, `test.run`) are not judged by their files, because their effects are known only afterwards. Paths are compared lexically in canonical form; a link that leads out of the free zone is not followed. The command `erase` is outside the rule: it asks for its own confirmation (`E_CONFIRM`).
+
+Without the approval the answer is the same as for a threshold: the status `planned`, the plan of the effect and the error `E_APPROVAL_REQUIRED` with a `fix` that holds the same program. `error.message` states the zone and the reason in one line, for example ``git.push needs approval (zone: approval): external effect; irreversible effect``, and `error.details` holds `zone` (`free` for a threshold in the free zone, `approval` for the rule of the zones), `reason` (the same line without the command), `outside` (the number of changes outside the free zone) and the fields of the thresholds. A project file cannot set `scope.zones` or `scope.free_dirs`: a repository cannot widen the free zone or switch the rule off.
 
 ### 7.4 `[journal]`
 
@@ -210,6 +234,7 @@ behaviour in the meaning column applies.
 | `journal.floor.max_ops` | step limit | none | lowest step limit (section 4) |
 | `journal.floor.max_age` | age limit | none | lowest age limit (section 4) |
 | `journal.pin_max_age` | duration | `24h` | default duration of `journal.pin` |
+| `journal.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `journal.max_ops` and `journal.max_age` |
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
 | `journal.count_undo_as_op` | boolean | `true` | an undo counts as a step |
 | `journal.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
@@ -227,6 +252,7 @@ behaviour in the meaning column applies.
 | `space.reserve_max` | size | `50gib` | upper clamp of a percentage reserve |
 | `space.soft` | size or percentage | none: reserve plus the larger of 5 % and 2 GiB, no more than reserve plus 20 GiB | threshold at which the service starts releasing journal data |
 | `space.margin` | size or percentage | none: the smaller of 1 % and 1 GiB | margin above the reserve |
+| `space.warn_below` | size or percentage | `1gib` | free space of the volume of a write that is considered low: when the write leaves less than this free on the volume (after the quota of the account, when `space.quota_aware`), the report carries the note `low_space` of the severity `warning`; the write is applied; `0` turns the note off |
 | `space.poll_ms` | integer | `250` | period of free space measurement, in milliseconds |
 | `space.poll_fast_ms` | integer | `50` | measurement period near a threshold, in milliseconds |
 | `space.heartbeat_ms` | integer | `500` | heartbeat period of the service, in milliseconds |
@@ -234,12 +260,13 @@ behaviour in the meaning column applies.
 | `space.sync_budget_ms` | integer | `1500` | budget of synchronous release before a write, in milliseconds |
 | `space.settle_ms` | integer | `1000` | wait for free space to grow after a release, in milliseconds |
 | `space.quota_aware` | boolean | `true` | take quotas of the account into account |
+| `space.volume_probe_ms` | integer | `1500` | time limit for asking the recorded volumes at start, in milliseconds; a volume that does not answer in time is skipped for the session |
 
 ### 7.6 `[run]`
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `run.timeout` | duration | `120s` | time limit of a program |
+| `run.timeout` | duration | `0s` | time limit of a program; `0s` is no limit, so a program that outlives `run.wait` continues as a job until it ends, and only a `timeout` given to the call limits it |
 | `run.wait` | duration | `3s` | time to wait in the foreground before a program continues in the background |
 | `run.idle_timeout` | duration | `60s` | time without output and processor activity after which a program is reported as stalled |
 | `run.kill_grace` | duration | `5s` | time between the termination request and killing the process group |
@@ -256,6 +283,7 @@ behaviour in the meaning column applies.
 | `run.spool_max` | byte limit | `1gib` | largest output kept per program: its first part and, up to a quarter of the limit (at most 64 MiB), its last part; the bytes between them are omitted, marked with a line `[... N bytes omitted ...]` in the spool file and reported with the note `spool_limit`; the counters and the hash cover all output; `unlimited` keeps everything and can be set at any level, including the run-time level for one run |
 | `run.supervisor` | `auto`, `none` | `auto` | supervision of programs that continue in the background after the command line exits; `none` allows background programs only inside a long-lived process |
 | `run.waits_threshold` | duration | `3s` | waiting time above which a program is listed among the waits of a checked program |
+| `run.max_wait` | duration | `10m` | longest time one call of `jobs` waits for jobs (`wait` with `until`); a longer `wait` is shortened to it and the result carries a note |
 
 ### 7.7 `[output]`
 
@@ -266,7 +294,7 @@ behaviour in the meaning column applies.
 | `output.head` | integer | `20` | first lines of program output shown in a response |
 | `output.tail` | integer | `40` | last lines of program output shown in a response |
 | `output.max_bytes` | integer | `4096` | bytes of text of one program output stream shown in a response; `0` is no limit |
-| `output.first_chars` | integer | `500` | characters of a part of the text of a response; a text longer than a part and half of it is cut at the part, ends with a summary line and is continued by `next`; `0` is no limit |
+| `output.first_chars` | integer | `100000` | characters of a part of the text of a response; a text longer than a part and half of it is cut at the part, ends with a summary line and is continued by `next`; `0` is no limit |
 | `output.spool_ttl` | duration | `1h` | lifetime of files with complete program output |
 | `output.results_dir` | path | none: `results` in the state directory | directory of complete results saved to files |
 
@@ -390,6 +418,14 @@ cover only what Git does not define.
 | `privilege.group` | text | none: `sudo` or `wheel` (Linux), `admin` (macOS) | group allowed to connect to the service `nurt-elevation` |
 
 A project file cannot set `privilege.*`.
+
+### 7.16 `[mcp]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mcp.notify_jobs` | boolean | `false` | when `true`, the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended; the text is one line without the output of the program; the client decides whether the notification reaches the model |
+
+A project file cannot set `mcp.*`.
 
 ## 8. Interface for implementations
 

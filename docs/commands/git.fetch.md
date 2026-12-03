@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.fetch. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.fetch
@@ -46,6 +46,12 @@ Tags that point into the fetched history are fetched unless
 remote is fetched. With `prune: true`, or `fetch.prune` or
 `remote.<name>.prune` set, the local references that match the right-hand
 side of a refspec and no longer exist on the remote are deleted.
+
+When no object was received and no reference moved, the state is `up_to_date`:
+the report carries the note `unchanged`, neither `nothing_matched` nor the
+irreversible effect `remote_ref_updated`, because nothing changed. The
+effect `remote_ref_updated` is reported only for a fetch that received objects
+or moved a reference. `git.pull` follows the same rule for its transfer.
 
 `depth` limits the fetched history to that many commits from each fetched
 tip and records the boundary in `shallow`; a larger depth deepens a
@@ -98,7 +104,7 @@ git.fetch "/home/user/app"
 ```
 
 ```text expected
-effect  git.fetch  ok  remote:origin  state: completed
+OK git.fetch · irreversible: remote_ref_updated
 ```
 
 Fetches all tags and removes the remote-tracking references of deleted

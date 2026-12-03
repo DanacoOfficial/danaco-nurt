@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/release.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: Publish packages
@@ -92,10 +92,89 @@ jobs:
           path: archives
           retention-days: 7
 
+  macos:
+    name: Build the macOS archives (${{ matrix.target }})
+    # Builds nurt-<version>-<target>.tar.gz and the archive of the shared
+    # library nurt-lib-<version>-<target>.tar.gz of a macOS target from the tag
+    # v<version>. Both targets are built on the Apple silicon runner; the
+    # library is libnurt.1.dylib with the install name @rpath/libnurt.1.dylib.
+    # The job "prepare" adds the archives to the release and to checksums.txt.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            arch: arm64
+          - target: x86_64-apple-darwin
+            arch: x86_64
+    env:
+      MACOS_TARGET: ${{ matrix.target }}
+    steps:
+      - name: Validate the release version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            '' | *[!0-9A-Za-z.-]*) echo "invalid version: $VERSION" >&2; exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: v${{ inputs.version }}
+          fetch-depth: 0
+      - name: Install the toolchain and the macOS target
+        run: |
+          rustup toolchain install
+          rustup target add "$MACOS_TARGET"
+      - name: Build the executable and the shared library
+        run: cargo build --release --locked --target "$MACOS_TARGET" -p nurt-cli -p nurt-ffi
+      - name: Generate the manual pages, the completions and the documentation site
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          date_text="$(python3 -I -c 'import sys, time; print(time.strftime("%Y-%m-%d", time.gmtime(int(sys.argv[1]))))' "$SOURCE_DATE_EPOCH")"
+          cargo run --release --locked -p nurt-docgen -- man --root . --out work/man --date "$date_text" --version "${{ inputs.version }}"
+          cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
+          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.version }}"
+      - name: Set the install name of the shared library
+        # The build script of nurt-ffi sets the SONAME on Linux only. The copy
+        # gets the install name of the file that pack.py names libnurt.1.dylib;
+        # changing the name invalidates the signature, so the copy is signed again.
+        run: |
+          mkdir -p work/lib
+          cp "target/$MACOS_TARGET/release/libnurt_ffi.dylib" work/lib/libnurt_ffi.dylib
+          install_name_tool -id @rpath/libnurt.1.dylib work/lib/libnurt_ffi.dylib
+          codesign --force --sign - work/lib/libnurt_ffi.dylib
+      - name: Pack the archives
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          export SOURCE_DATE_EPOCH
+          python3 -I packaging/release/pack.py --root . --version "${{ inputs.version }}" \
+            --target "$MACOS_TARGET" --binary "target/$MACOS_TARGET/release/nurt" \
+            --library work/lib/libnurt_ffi.dylib \
+            --man work/man --completions work/completions --site work/site --output archives
+      - name: Check the archives
+        run: |
+          mkdir -p checked checked-lib
+          tar -xzf "archives/nurt-${{ inputs.version }}-$MACOS_TARGET.tar.gz" -C checked --strip-components=1
+          tar -xzf "archives/nurt-lib-${{ inputs.version }}-$MACOS_TARGET.tar.gz" -C checked-lib --strip-components=1
+          lipo -archs checked/nurt | grep -qx "${{ matrix.arch }}"
+          lipo -archs checked-lib/libnurt.1.dylib | grep -qx "${{ matrix.arch }}"
+          otool -D checked-lib/libnurt.1.dylib | grep -qx "@rpath/libnurt.1.dylib"
+          if [ "$(uname -m)" = "${{ matrix.arch }}" ]; then
+            checked/nurt version
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-archive-${{ matrix.target }}
+          path: archives
+          retention-days: 7
+
   prepare:
     name: Render and sign
     # Uploads the rendered files to the release; the other jobs publish with
     # their own credentials.
+    needs: macos
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -126,6 +205,29 @@ jobs:
           gh release download "v${{ inputs.version }}" --repo "$GITHUB_REPOSITORY" --dir archives \
             --pattern 'nurt-*.tar.gz' --pattern 'nurt-*.zip' --pattern checksums.txt
           (cd archives && sha256sum --check --strict checksums.txt)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: macos-archive-*
+          merge-multiple: true
+          path: macos
+      - name: Add the macOS archives to the checksums
+        # A listing of an archive that the release already carries is replaced.
+        run: |
+          version="${{ inputs.version }}"
+          cd archives
+          cp checksums.txt checksums.next
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            for name in "nurt-${version}-${target}.tar.gz" "nurt-lib-${version}-${target}.tar.gz"; do
+              [ -f "../macos/$name" ] || { echo "missing macOS archive $name" >&2; exit 1; }
+              cp "../macos/$name" "$name"
+              awk -v name="$name" '$2 != name' checksums.next > checksums.filtered
+              mv checksums.filtered checksums.next
+              sha256sum "$name" >> checksums.next
+            done
+          done
+          LC_ALL=C sort -k2 checksums.next > checksums.txt
+          rm checksums.next
+          sha256sum --check --strict checksums.txt
       - name: Check the dependencies of the Linux binaries
         run: |
           version="${{ inputs.version }}"
@@ -176,7 +278,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "v${{ inputs.version }}" --repo "$GITHUB_REPOSITORY" --clobber \
-            archives/checksums.txt.asc debs/*.deb
+            archives/checksums.txt archives/checksums.txt.asc archives/nurt-*-apple-darwin.tar.gz debs/*.deb
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: publication

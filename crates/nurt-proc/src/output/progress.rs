@@ -6,7 +6,7 @@
 // Responsibility:   Summary lines and progress taken from program output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Summary lines and progress taken from program output.
@@ -68,6 +68,7 @@ impl Observer<'_> {
             self.progress = Some(Progress {
                 percent,
                 line: line.to_owned(),
+                ..Progress::default()
             });
         }
     }

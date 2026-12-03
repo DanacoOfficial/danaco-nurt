@@ -6,7 +6,7 @@
 // Responsibility:   The stages `filter` and `select`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `filter` and `select`.
@@ -101,6 +101,17 @@ impl Column {
         matches!(self, Self::Keep { path, .. } if path.len() == 1)
     }
 
+    /// Whether the column keeps a field of the record itself, not a cell of
+    /// its `cells` field, so the output may keep the kind of the record.
+    fn keeps_own_field(&self, record: &Record) -> bool {
+        match self {
+            Self::Keep { path, .. } => path
+                .first()
+                .is_some_and(|first| record.get(first).is_some()),
+            _ => false,
+        }
+    }
+
     fn value(&self, record: &Record, ctx: &ExecCtx) -> Result<(&str, Value)> {
         match self {
             Self::Keep { path, name } => Ok((name, field_value(record, path)?)),
@@ -180,7 +191,14 @@ fn project(
     record: &Record,
     ctx: &ExecCtx,
 ) -> Result<Record> {
-    let mut output = Record::new(kind.unwrap_or(record.kind));
+    let kind = kind.unwrap_or_else(|| {
+        if columns.iter().all(|column| column.keeps_own_field(record)) {
+            record.kind
+        } else {
+            RecordKind::Map
+        }
+    });
+    let mut output = Record::new(kind);
     for column in columns {
         let (name, value) = column.value(record, ctx)?;
         output.set(name, value);
@@ -192,9 +210,10 @@ fn project(
 /// order, and adds computed fields written as `name: expression`.
 ///
 /// Records that only keep top-level fields keep their kind; records with a
-/// computed field, a constant field or a field read from inside another
-/// field (`a.b`) become `map` records. A field the record does not have fails
-/// with `E_UNKNOWN_FIELD` and the list of its fields. The header of the
+/// computed field, a constant field, a cell of a `row` (`select level`) or a
+/// field read from inside another field (`a.b`) become `map` records. A field
+/// the record does not have fails with `E_UNKNOWN_FIELD` and the list of its
+/// fields, which includes the cells of a `row`. The header of the
 /// stream is kept; the order and the presentation hint are not, because they
 /// may name fields that are no longer present.
 #[derive(Debug, Clone, Copy, Default)]

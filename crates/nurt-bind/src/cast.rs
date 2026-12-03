@@ -6,7 +6,7 @@
 // Responsibility:   Casting of surface expressions to the type of their place.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Casting of surface expressions to the type of their place.
@@ -78,14 +78,19 @@ impl Binder<'_> {
     /// with the program that writes it as a text.
     fn mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
         let error = type_error(expr, ty, place);
-        let takes_text = ty
-            .alternatives()
-            .iter()
-            .any(|alternative| matches!(alternative, ParamType::Scalar(ScalarType::Text)));
         match expr {
-            Expr::Ident { span, .. } if takes_text => match self.program_quoting(*span) {
+            Expr::Ident { span, .. } if takes_text(ty) => match self.program_quoting(*span) {
                 Some(program) => error.fix(program),
                 None => error,
+            },
+            Expr::Text { v, span } => match ty {
+                ParamType::Enum(values) if values.contains(v) => {
+                    match self.program_unquoting(*span, v) {
+                        Some(program) => error.fix(program),
+                        None => error,
+                    }
+                }
+                _ => error,
             },
             _ => error,
         }
@@ -124,7 +129,7 @@ impl Binder<'_> {
             // for `list<path>` is read as a path, not as a text.
             Expr::Text { .. } if matches!(ty, ParamType::List(_)) => {}
             Expr::Text { span, .. } => match self.escape_reading(*span, ty) {
-                Ok(Some(fix)) => return self.escaped(fix, *span, place),
+                Ok(Some(fix)) => return self.escaped(fix, *span, place, takes_text(ty)),
                 Ok(None) => {}
                 Err(error) => return Err(Cast::Failed(error)),
             },
@@ -215,6 +220,9 @@ impl Binder<'_> {
         match cast {
             Err(Cast::Mismatch) => match self.typed_literal(expr, scalar, place) {
                 Some(corrected) => Ok(corrected?),
+                None if scalar == ScalarType::Text => {
+                    self.bare_word_as_text(expr).ok_or(Cast::Mismatch)
+                }
                 None => Err(Cast::Mismatch),
             },
             other => other,
@@ -286,7 +294,18 @@ impl Binder<'_> {
     /// Binds a text with escapes that its place reads as written (`L24`):
     /// a regular expression, or a Windows path whose backslashes separate.
     /// Its correction comes before the corrections of the path.
-    fn escaped(&mut self, fix: LiteralFix, span: Option<Span>, place: Place<'_>) -> CastResult {
+    ///
+    /// The regular expression has the text as another reading only when the
+    /// place takes a text (`text_allowed`). A place that takes only a regular
+    /// expression has no other reading, so the correction offers no
+    /// alternative that would fail with `E_TYPE` when it is sent.
+    fn escaped(
+        &mut self,
+        fix: LiteralFix,
+        span: Option<Span>,
+        place: Place<'_>,
+        text_allowed: bool,
+    ) -> CastResult {
         match &fix.value {
             Expr::Regex { v, flags, .. } => {
                 let mut applied = Applied::new(
@@ -294,11 +313,13 @@ impl Binder<'_> {
                     span,
                     Change::Expr(fix.value.clone()),
                 );
-                applied.correction.alternatives = vec![quoted(v)];
-                applied.alternatives = vec![Expr::Text {
-                    v: v.clone(),
-                    span: None,
-                }];
+                if text_allowed {
+                    applied.correction.alternatives = vec![quoted(v)];
+                    applied.alternatives = vec![Expr::Text {
+                        v: v.clone(),
+                        span: None,
+                    }];
+                }
                 self.applied.push(applied);
                 Ok(BoundExpr::Regex {
                     v: v.clone(),
@@ -587,7 +608,7 @@ impl Binder<'_> {
                     param: "",
                     per_record: true,
                 };
-                return match self.escaped(fix, *span, place) {
+                return match self.escaped(fix, *span, place, false) {
                     Ok(bound) => Ok(bound),
                     Err(Cast::Failed(error)) => Err(error),
                     Err(Cast::Mismatch) => Err(unsupported("expression")),
@@ -610,6 +631,13 @@ impl Binder<'_> {
         }
         Ok(BoundExpr::Map { entries: bound })
     }
+}
+
+/// Whether a type has the alternative `text`.
+fn takes_text(ty: &ParamType) -> bool {
+    ty.alternatives()
+        .iter()
+        .any(|alternative| matches!(alternative, ParamType::Scalar(ScalarType::Text)))
 }
 
 /// Returns the bound form of a literal constant, folding the negation of a

@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.stage`.
 // Dependencies:     bstr, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.stage`.
@@ -205,7 +205,7 @@ fn count(plan: &StagePlan, select: impl Fn(ChangeKind) -> bool) -> u64 {
 
 /// Path of `text` relative to the working tree `root`, `/`-separated; an
 /// absolute path must lie inside the working tree.
-fn relative_path(root: &Path, text: &str) -> Result<BString> {
+pub(crate) fn relative_path(root: &Path, text: &str) -> Result<BString> {
     let path = Path::new(text);
     if !path.is_absolute() {
         return Ok(BString::from(text));

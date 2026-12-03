@@ -6,7 +6,7 @@
 // Responsibility:   Entry of the command line: input and output streams, engine source and the dispatcher of invocations.
 // Dependencies:     crossterm, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry of the command line: input and output streams, engine source and
@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use nurt_contracts::env::Host;
 use nurt_contracts::error::Error;
-use nurt_core::{Engine, EngineConfig, EngineError};
+use nurt_core::{Engine, EngineConfig, EngineError, Supervision, SupervisorCommand};
 
 use crate::args::{self, Invocation};
 use crate::commands;
@@ -88,6 +88,18 @@ pub trait EngineSource {
         self.open()
     }
 
+    /// Opens the engine of a process that outlives its commands, such as
+    /// `serve` and `mcp`: the threads of the process supervise the runs that
+    /// continue in the background. By default it is the engine of
+    /// [`open`](Self::open).
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the engine, for example an invalid configuration.
+    fn open_resident(&self) -> Result<Engine, EngineError> {
+        self.open()
+    }
+
     /// The host of the engine.
     fn host(&self) -> Arc<dyn Host>;
 }
@@ -97,8 +109,27 @@ pub trait EngineSource {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemEngine;
 
+/// Name of the hidden subcommand that serves as the detached supervisor of the
+/// runs that continue in the background.
+pub const JOB_HOST: &str = "job-host";
+
 impl EngineSource for SystemEngine {
+    /// The command line ends with its command, so the runs that outlive their
+    /// `wait` are supervised by a detached `nurt job-host` process, started
+    /// from this executable when a run needs it.
     fn open(&self) -> Result<Engine, EngineError> {
+        let config = EngineConfig::system().with_frontend(integrations::frontend());
+        let config = match std::env::current_exe() {
+            Ok(program) => config.with_supervision(Supervision::Detached(SupervisorCommand {
+                program,
+                args: vec![JOB_HOST.into()],
+            })),
+            Err(_) => config,
+        };
+        Engine::open(config)
+    }
+
+    fn open_resident(&self) -> Result<Engine, EngineError> {
         Engine::open(EngineConfig::system().with_frontend(integrations::frontend()))
     }
 
@@ -203,6 +234,9 @@ pub fn run_process(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) 
     if args.first().map(String::as_str) == Some(nurt_core::elevation::ELEVATED_EXEC) {
         return ExitCode::from(elevated::run(io, source));
     }
+    if args.first().map(String::as_str) == Some(JOB_HOST) {
+        return ExitCode::from(job_host(io, source));
+    }
     if let Invocation::Subcommand {
         name: "serve",
         args: rest,
@@ -229,6 +263,21 @@ pub fn run_process(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) 
         return ExitCode::from(session(io, source));
     }
     ExitCode::from(run(args, io, source))
+}
+
+/// Runs the hidden subcommand `job-host`: serves as the detached supervisor of
+/// the state directory of the caller until no job has run for a minute, and
+/// returns its exit code. The process is started by the command line with its
+/// standard streams closed, in a session of its own.
+fn job_host(io: &mut Io<'_>, source: &dyn EngineSource) -> u8 {
+    let served = source
+        .open_resident()
+        .map_err(CliError::from)
+        .and_then(|engine| engine.run_job_supervisor().map_err(CliError::from));
+    match served {
+        Ok(()) => exit::SUCCESS,
+        Err(error) => report(&error, io),
+    }
 }
 
 /// Runs the invocation without arguments, the interactive session that a

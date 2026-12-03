@@ -1723,6 +1723,13 @@
             "null"
           ]
         },
+        "approve": {
+          "description": "Approve a change that reaches `scope.approve_targets` or\n`scope.approve_bytes`; without the approval such a change is planned\nand not applied (`E_APPROVAL_REQUIRED`). `false` withholds the approval\neven when the host grants one. Default: the host decides.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "base": {
           "description": "Absolute directory against which relative paths are resolved; it is\nnot a current directory.",
           "type": [
@@ -1794,6 +1801,15 @@
         },
         "max_chars": {
           "description": "Largest number of characters of a single text field of the result;\n`0` means no limit. Shortened fields are marked `truncated: true`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "budget_chars": {
+          "description": "Largest number of characters of the rendered text of the response; `0`\nmeans no limit. A longer text is cut at the end of a line and ends\nwith a note that names the full result.",
           "type": [
             "integer",
             "null"
@@ -1890,7 +1906,7 @@
       "description": "Level of detail of the effect report.",
       "oneOf": [
         {
-          "description": "Status, operation number, targets, summary, notable and irreversible\neffects; no list of changes and no differences.",
+          "description": "Status, operation number, targets, summary, notable effects above the\nseverity `info` and irreversible effects; no list of changes and no\ndifferences.",
           "type": "string",
           "const": "quiet"
         },

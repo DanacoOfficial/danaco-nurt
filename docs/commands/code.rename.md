@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.rename. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.rename
@@ -40,6 +40,43 @@ or returns no edits is reported as `semantic_fallback`. Occurrences in
 comments and string literals are renamed only with `include_comments` and
 `include_strings`.
 
+The engine is stated in the result. The preview has `source` (`lsp` or
+`syntax`), `server` and `confidence` in its `map` record, and the `effect`
+record counts the edits in `lsp_edits` or in `syntax_edits`, and the first
+line of the result of the rename names the engine that made the changes, from
+the same counters of `summary` of the report:
+
+```text
+OK code.rename · 7 repl · 3 files · engine lsp · undo 5
+OK code.rename · 7 repl · 3 files · engine syntax · undo 6
+```
+
+When both engines made edits the line gives the count of each:
+`engine lsp 4 + syntax 3`. A rename that
+went by syntax analysis although `source: auto` allows a server carries a
+`semantic_fallback` note with the cause and what to do about it: the server
+was not found in the `PATH` of the engine (install it, or set
+`code.servers.<language>.command`, and check `code.servers_allow`), it gave no
+answer in time (raise `code.timeout`), or it failed (run the call again with
+`source: lsp` to get its error). An engine opened without language servers
+says so in the same note.
+
+The project root decides which files the server knows and which files the
+rename searches and changes: a reference in a directory outside it is neither
+found by the server nor changed. The root is `root` when given. Otherwise it
+is the nearest directory above the file that holds `.git`, `pyproject.toml`,
+`setup.py`, `setup.cfg`, `pyrightconfig.json`, `Pipfile`, `package.json`,
+`tsconfig.json`, `jsconfig.json`, `deno.json`, `go.work`, `go.mod`,
+`Cargo.toml`, `compile_commands.json`, `compile_flags.txt`, `.clangd`,
+`pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`,
+`settings.gradle.kts`, `composer.json`, `Gemfile` or `Package.swift`. Without
+a marker, the root of a Python package is the directory above its outermost
+package (the directories with `__init__.py`), then the base directory of the
+call when the file lies under it, and last the directory of the file. In that
+last case the plan carries a `rename_incomplete` note that names the
+directory, because files in other directories were not searched; give `root`
+or `paths` to include them.
+
 The plan is checked before anything is written:
 
 - an edit outside the scope is not applied and is reported as
@@ -59,13 +96,21 @@ analysis), `root`, `files`, `total`, `alarms` and `leftovers`.
 
 Execution writes every file in one journal operation, together with the file
 creations, renames and deletions requested by the server. A file changed
-after it was read fails with `E_STALE` before anything is written. After the
+after it was read fails with `E_STALE` before anything is written, and a
+file the plan did not read is never changed without that check. All problems
+found before the first change (a path that is invalid or too long, an
+existing target, a missing or read-only file, a directory that is missing or
+not writable) are reported together in one error whose detail `problems`
+lists them. After the
 change, syntax errors and language server errors of every written file are
 compared with the errors before the change; a new error restores every file
 and fails with `E_ROLLED_BACK`. With `check_references`, occurrences of the
 old name left in code, comments, strings, documentation, configuration and
 file names are reported as `references_left`; occurrences left in code of the
-same language family are also reported as `rename_incomplete`.
+same language family are also reported as `rename_incomplete`. The search
+leaves out the files that the ignore files of the project exclude and the
+directories of version control, dependencies and builds (`.git`,
+`node_modules`, `venv`, `target`, `build`, `dist`).
 
 ## Parameters
 
@@ -94,8 +139,8 @@ same language family are also reported as `rename_incomplete`.
 
 The `effect` record has `kind: "code.rename"`, the changed files in
 `changes`, the counters `files_modified`, `files_created`, `files_deleted`,
-`files_renamed` and `replacements` in `summary`, and the codes of the
-notable effects in `notable`.
+`files_renamed`, `replacements` and `lsp_edits` or `syntax_edits` in
+`summary`, and the codes of the notable effects in `notable`.
 
 ## Effect
 
@@ -141,7 +186,7 @@ code.symbols "loadConfig" path: ["/srv/app/src"] kind: method match: exact |> co
 | `E_UNSUPPORTED_LANGUAGE` | No grammar for the file and no server. | Give `language` or install the server. |
 | `E_EXTERNAL_MISSING` | `source: lsp` and no server for the language. | Install the server or use `source: syntax`. |
 | `E_EXTERNAL_FAILED` | `source: lsp` and the server failed. | See the message of the server. |
-| `E_STALE` | A file changed after the plan. | Run the rename again. |
+| `E_STALE` | A file changed after the plan, or the plan did not read a file it would change. | Run the rename again. |
 | `E_ROLLED_BACK` | The rename introduced a new error; every file was restored. | Review the reported error. |
 | `E_LIMIT` | More than 500 files would change, or a file exceeds `code.file_bytes_max`. | Narrow `paths` or raise the limit. |
 

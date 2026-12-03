@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.pull. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.pull
@@ -107,7 +107,7 @@ git.pull "/home/user/app"
 ```
 
 ```text expected
-effect  git.pull  ok  remote:origin  state: fast_forward
+OK git.pull · fast_forward · 4f2a9c1 → 9d3b7e0 · main · undo 14
 ```
 
 Pulls branch `release` of remote `upstream` and creates a merge commit when

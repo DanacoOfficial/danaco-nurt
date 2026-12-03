@@ -6,7 +6,7 @@
 // Responsibility:   The interactive session (`nurt repl`).
 // Dependencies:     crossterm, nurt_contracts, nurt_core, reedline, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive session (`nurt repl`).
@@ -776,12 +776,16 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     let interrupt = Interrupt::new();
     let mut session =
         Session::new(&context.engine, context.out_style).with_interrupt(interrupt.clone());
+    // Every session works in a place, as in every other shell: it starts in
+    // the directory the program was started from, also when the lines come
+    // from a pipe or a file. An explicit `base` and absolute paths still win.
+    session = session.with_base(std::env::current_dir().ok());
+    // A recorded volume that did not answer is skipped for the session. The
+    // warning is shown once, also when the session is not interactive.
+    if let Some(note) = context.engine.volume_note() {
+        let _ = writeln!(err, "nurt: {note}");
+    }
     if banner_for(*terminal).is_some() {
-        // A person at a terminal works in a place, as in every other shell:
-        // the session starts in the directory the program was started from.
-        // Lines read from a file or a pipe keep the rule of the language,
-        // absolute paths or an explicit `base`.
-        session = session.with_base(std::env::current_dir().ok());
         writeln!(
             out,
             "{}",

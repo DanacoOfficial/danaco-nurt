@@ -6,7 +6,7 @@
 // Responsibility:   Detection of file changes made by programs and preservation of previous content.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of file changes made by programs and preservation of previous
@@ -53,6 +53,7 @@ mod journal;
 mod preimage;
 mod prepared;
 mod scan;
+mod sessions;
 mod watch_events;
 
 #[cfg(test)]
@@ -265,6 +266,7 @@ impl Tracker {
             deadline,
             foreign: scanned.foreign,
             skipped: None,
+            journal_mark: sessions::journal_mark(ctx),
         };
         Ok(Prepared {
             state,

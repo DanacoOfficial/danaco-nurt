@@ -6,7 +6,7 @@
 // Responsibility:   `write`: text, bytes or records written to one file, or a batch of files written in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `write`: text, bytes or records written to one file, or a batch of files
@@ -28,6 +28,7 @@
 //!
 //! | Mode | Missing file | Existing file |
 //! |---|---|---|
+//! | `auto` (the default) | created | content replaced as with `overwrite`, with the note `overwrote_existing` that gives the size of the previous content |
 //! | `create` | created | `E_EXISTS` |
 //! | `overwrite` | created | content replaced in the encoding, byte order mark and line endings of the file |
 //! | `append` | created | text added at the end in the encoding and line endings of the file |
@@ -36,8 +37,13 @@
 //! A new file is UTF-8 without a byte order mark, with the line endings of
 //! the configuration key `text.new_file_line_ending`. Content identical to
 //! the file is not written and is reported as `unchanged`.
+//!
+//! Text that holds a carriage return (`\r`) is written exactly as given: the
+//! line endings of the file and of the configuration are applied only to text
+//! without one. The parameter `line_ending` converts every line ending of the
+//! text in any case.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::io::{Read, SeekFrom};
 use std::sync::Arc;
@@ -67,7 +73,7 @@ use nurt_text::eol::{self, Terminator};
 use serde_json::Value as Json;
 
 use crate::commands::validate::{Validate, check_change, validate_param};
-use crate::common::etag::{Observed, check_if_match, observe};
+use crate::common::etag::{Observed, check_if_match_hashed, observe};
 use crate::common::mutation::{applied_change, fs_target, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{
@@ -97,7 +103,7 @@ const OFFSET: &str = "offset";
 
 const CONTENT_PARAMS: [&str; 4] = [TEXT, FROM, SIZE, DATA];
 const ITEM_FIELDS: [&str; 3] = [PATH, TEXT, MODE];
-const MODE_VALUES: [&str; 4] = ["create", "overwrite", "append", "prepend"];
+const MODE_VALUES: [&str; 5] = ["auto", "create", "overwrite", "append", "prepend"];
 const FORMAT_VALUES: [&str; 7] = ["auto", "json", "yaml", "toml", "csv", "tsv", "text"];
 const VALUE_TYPES: [&str; 6] = [
     "string",
@@ -175,6 +181,7 @@ impl EffectStage for Write {
             ctx.checkpoint()?;
             planner.item(item, if_match.as_ref())?;
         }
+        planner.ensure_writable()?;
         Ok(planner.finish())
     }
 
@@ -493,6 +500,9 @@ pub(crate) fn type_error(command: &str, name: &str, expected: &str) -> Error {
 /// Write mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
+    /// Creates a missing file and replaces an existing one, with a note that
+    /// names the size of the previous content; the default.
+    Auto,
     Create,
     Overwrite,
     Append,
@@ -502,6 +512,7 @@ enum Mode {
 impl Mode {
     fn parse(text: &str) -> Result<Self> {
         match text {
+            "auto" => Ok(Self::Auto),
             "create" => Ok(Self::Create),
             "overwrite" => Ok(Self::Overwrite),
             "append" => Ok(Self::Append),
@@ -519,6 +530,7 @@ impl Mode {
 
     fn as_str(self) -> &'static str {
         match self {
+            Self::Auto => "auto",
             Self::Create => "create",
             Self::Overwrite => "overwrite",
             Self::Append => "append",
@@ -537,24 +549,11 @@ fn mode_param(args: &BoundArgs) -> Result<Option<Mode>> {
         .transpose()
 }
 
-fn required_mode(args: &BoundArgs, path: Option<&AbsPath>) -> Result<Mode> {
-    mode_param(args)?.ok_or_else(|| missing_mode(path))
-}
-
-fn missing_mode(path: Option<&AbsPath>) -> Error {
-    let error = Error::new(
-        ErrorCode::MissingParam,
-        "`write` needs `mode`: create, overwrite, append or prepend; there is no default",
-    );
-    let Some(path) = path else {
-        return error;
-    };
-    let path = path.to_language_string();
-    ["create", "overwrite", "append"]
-        .into_iter()
-        .fold(error, |error, mode| {
-            error.with_fix(format!("write \"{path}\" mode: {mode}"))
-        })
+/// The mode of the call; `auto` when `mode` is not given: a missing file is
+/// created and an existing one is replaced, with a note about the replaced
+/// content. `mode: create` is the mode that never replaces content.
+fn mode_or_default(args: &BoundArgs) -> Result<Mode> {
+    Ok(mode_param(args)?.unwrap_or(Mode::Auto))
 }
 
 /// Serialization of written records.
@@ -653,6 +652,7 @@ impl Settings {
             encoding: codec.text_encoding(self.bom.unwrap_or(false)),
             lines: Lines::Convert(self.terminator().unwrap_or(self.new_line)),
             fallback: self.new_line,
+            explicit: self.terminator().is_some(),
         }
     }
 
@@ -678,6 +678,7 @@ impl Settings {
             encoding,
             lines,
             fallback: self.new_line,
+            explicit: self.terminator().is_some(),
         }
     }
 }
@@ -702,6 +703,9 @@ struct Form<'t> {
     encoding: TextEncoding,
     lines: Lines<'t>,
     fallback: Terminator,
+    /// The program named `line_ending`; without it, text that holds a
+    /// carriage return is written exactly as given.
+    explicit: bool,
 }
 
 /// Line endings of written text.
@@ -723,13 +727,22 @@ impl Form<'_> {
         }
     }
 
-    fn render(&self, text: &str, ensure_newline: bool) -> String {
+    /// Renders `text`; `given` is the part of it the program supplied, which
+    /// decides whether the text is written exactly as given.
+    fn render(&self, text: &str, given: &str, ensure_newline: bool) -> String {
+        let verbatim = !self.explicit && given.contains('\r');
         let mut out = match self.lines {
+            _ if verbatim => text.to_owned(),
             Lines::Convert(terminator) => eol::convert(text, terminator).into_owned(),
             Lines::Preserve(original) => eol::preserve(original, text).into_owned(),
         };
         if ensure_newline && !out.is_empty() && !out.ends_with(['\n', '\r']) {
-            out.push_str(self.terminator().as_str());
+            let added = if verbatim {
+                terminator_of(eol::detect(text.as_bytes())).unwrap_or(self.terminator())
+            } else {
+                self.terminator()
+            };
+            out.push_str(added.as_str());
         }
         out
     }
@@ -786,7 +799,7 @@ fn items(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<I
     match (path, files) {
         (Some(_), Some(_)) => Err(conflict(COMMAND, PATH, FILES)),
         (Some(path), None) => {
-            let mode = required_mode(args, Some(&path))?;
+            let mode = mode_or_default(args)?;
             let content = content(args, input, &path, ctx)?;
             Ok(vec![Item {
                 path,
@@ -1153,7 +1166,7 @@ fn batch(
     if !input.is_none() {
         return Err(input_conflict(FILES));
     }
-    let default = mode_param(args)?;
+    let default = mode_or_default(args)?;
     let Value::List(entries) = files else {
         return Err(type_error(
             COMMAND,
@@ -1175,7 +1188,7 @@ fn item_error(number: usize, problem: &str) -> Error {
     )
 }
 
-fn batch_item(number: usize, entry: &Value, default: Option<Mode>, ctx: &ExecCtx) -> Result<Item> {
+fn batch_item(number: usize, entry: &Value, default: Mode, ctx: &ExecCtx) -> Result<Item> {
     let fields = fields_of(entry).ok_or_else(|| item_error(number, "is not a map"))?;
     if let Some(name) = fields
         .keys()
@@ -1200,7 +1213,7 @@ fn batch_item(number: usize, entry: &Value, default: Option<Mode>, ctx: &ExecCtx
         Some(_) => return Err(item_error(number, "has a `text` that is not a text")),
     };
     let mode = match fields.get(MODE) {
-        None | Some(Value::Null) => default.ok_or_else(|| missing_mode(Some(&path)))?,
+        None | Some(Value::Null) => default,
         Some(Value::Enum(text) | Value::Text(text)) => Mode::parse(text)?,
         Some(_) => return Err(item_error(number, "has a `mode` that is not a mode")),
     };
@@ -1229,7 +1242,7 @@ enum Existing {
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
-        format!("`{path}` already exists: use `mode: overwrite` to replace it or `mode: append` to add to it"),
+        format!("`{path}` already exists: add `mode: overwrite` or `mode: append`"),
     )
     .with_detail("path", Json::from(path.to_language_string()))
 }
@@ -1355,6 +1368,57 @@ impl<'c> Planner<'c> {
         })
     }
 
+    /// Checks that the directory of every file the plan creates or rewrites
+    /// can be written, so that a preview does not promise a change the apply
+    /// step refuses.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_PERMISSION` and the problem `parent_not_writable`,
+    /// listing every directory that cannot be written. A directory that does
+    /// not exist yet is created by the plan and is not checked.
+    fn ensure_writable(&self) -> Result<()> {
+        let fs = self.ctx.require_fs()?;
+        let mut known: BTreeMap<AbsPath, bool> = BTreeMap::new();
+        let mut blocked: Vec<String> = Vec::new();
+        for op in &self.ops {
+            let TargetPath::Fs(path) = &op.target.path else {
+                continue;
+            };
+            if !matches!(
+                op.target.action,
+                TargetAction::Create | TargetAction::Modify
+            ) {
+                continue;
+            }
+            let Some(dir) = path.parent() else {
+                continue;
+            };
+            let writable = *known
+                .entry(dir.clone())
+                .or_insert_with(|| fs.can_write_dir(&dir).unwrap_or(true));
+            if !writable {
+                blocked.push(format!("the directory `{dir}` of `{path}` is not writable"));
+            }
+        }
+        match blocked.as_slice() {
+            [] => Ok(()),
+            [only] => Err(Error::new(ErrorCode::Permission, only.clone())
+                .with_problem("parent_not_writable")
+                .with_detail("problems", Json::from(blocked.clone()))),
+            many => Err(Error::new(
+                ErrorCode::Permission,
+                format!(
+                    "{} problems found before the write and nothing was changed: {}",
+                    many.len(),
+                    many.join("; ")
+                ),
+            )
+            .with_problem("parent_not_writable")
+            .with_detail("problems", Json::from(blocked.clone()))),
+        }
+    }
+
     fn push(&mut self, target: TargetSpec, work: Work, change: Change) {
         self.ops.push(PlannedOp {
             target,
@@ -1398,7 +1462,7 @@ impl<'c> Planner<'c> {
         self.claim(&item.path)?;
         let observed = observe(fs, &item.path)?;
         let expected = if_match.and_then(|tags| tags.expected(&item.path));
-        check_if_match(&item.path, &observed, expected)?;
+        check_if_match_hashed(fs, &item.path, &observed, expected)?;
         let target = self.target(fs, &item, observed)?;
         if !target.observed.exists() {
             let parents = plan_parents(fs, &target.path, self.settings.parents, &mut self.dirs)?;
@@ -1468,7 +1532,7 @@ impl<'c> Planner<'c> {
         if meta.kind == FileKind::Special {
             return Ok(Existing::Special);
         }
-        let encoding = if mode == Mode::Overwrite {
+        let encoding = if matches!(mode, Mode::Overwrite | Mode::Auto) {
             EncodingParam::Auto
         } else {
             self.settings.encoding
@@ -1489,7 +1553,7 @@ impl<'c> Planner<'c> {
 
     fn new_bytes_of(&self, text: &str, path: &AbsPath) -> Result<Vec<u8>> {
         let form = self.settings.new_form();
-        let rendered = form.render(text, self.settings.ensure_newline);
+        let rendered = form.render(text, text, self.settings.ensure_newline);
         encode_text(&rendered, &form.encoding, path)
     }
 
@@ -1506,15 +1570,19 @@ impl<'c> Planner<'c> {
             }
             Existing::Text(file) => match mode {
                 Mode::Append => self.append_text(&file, text),
-                Mode::Prepend => self.rewrite_text(&file, &format!("{text}{}", file.text), false),
-                Mode::Create | Mode::Overwrite => self.rewrite_text(&file, text, true),
+                Mode::Prepend => {
+                    self.rewrite_text(&file, &format!("{text}{}", file.text), text, false)
+                }
+                Mode::Auto | Mode::Create | Mode::Overwrite => {
+                    self.rewrite_text(&file, text, text, true)
+                }
             },
         }
     }
 
     fn new_text(&mut self, path: &AbsPath, text: &str) -> Result<()> {
         let form = self.settings.new_form();
-        let rendered = form.render(text, self.settings.ensure_newline);
+        let rendered = form.render(text, text, self.settings.ensure_newline);
         let bytes = encode_text(&rendered, &form.encoding, path)?;
         let target = fs_target(path, TargetAction::Create, Expect::Absent);
         let mut change = planned_change(&target);
@@ -1525,9 +1593,15 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
-    fn rewrite_text(&mut self, file: &TextFile, text: &str, overwrite: bool) -> Result<()> {
+    fn rewrite_text(
+        &mut self,
+        file: &TextFile,
+        text: &str,
+        given: &str,
+        overwrite: bool,
+    ) -> Result<()> {
         let form = self.settings.kept_form(file, false);
-        let rendered = form.render(text, self.settings.ensure_newline);
+        let rendered = form.render(text, given, self.settings.ensure_newline);
         let bytes = encode_text(&rendered, &form.encoding, &file.path)?;
         if self.same_content(&file.path, file.size, &bytes)? {
             self.note(Notable::Unchanged, &file.path, None);
@@ -1546,7 +1620,7 @@ impl<'c> Planner<'c> {
 
     fn append_text(&mut self, file: &TextFile, text: &str) -> Result<()> {
         let form = self.settings.kept_form(file, true);
-        let rendered = form.render(text, self.settings.ensure_newline);
+        let rendered = form.render(text, text, self.settings.ensure_newline);
         if rendered.is_empty() {
             self.note(Notable::Unchanged, &file.path, None);
             return Ok(());
@@ -1604,10 +1678,15 @@ impl<'c> Planner<'c> {
         }
     }
 
-    /// `overwrote_existing` for `mode: overwrite`, and the size notes.
+    /// `overwrote_existing` for `mode: overwrite` and `mode: auto`, with the
+    /// size of the replaced content, and the size notes.
     fn replaced(&mut self, path: &AbsPath, before: u64, after: u64, overwrite: bool) {
         if overwrite {
-            self.note(Notable::OverwroteExisting, path, None);
+            self.note(
+                Notable::OverwroteExisting,
+                path,
+                Some(format!("replaced {before} bytes")),
+            );
         }
         self.size_notes(path, before, after);
     }
@@ -1669,7 +1748,9 @@ impl<'c> Planner<'c> {
                 whole.extend(read_bytes(self.ctx, path)?);
                 self.replace_bytes(path, meta, whole, false)
             }
-            Mode::Create | Mode::Overwrite => self.replace_bytes(path, meta, bytes, true),
+            Mode::Auto | Mode::Create | Mode::Overwrite => {
+                self.replace_bytes(path, meta, bytes, true)
+            }
         }
     }
 
@@ -1815,9 +1896,9 @@ fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Resul
             format!("`{name}` cannot be used with a registry path"),
         ));
     }
-    let (action, expect) = match required_mode(args, None)? {
+    let (action, expect) = match mode_or_default(args)? {
         Mode::Create => (TargetAction::Create, Expect::Absent),
-        Mode::Overwrite => (TargetAction::Modify, Expect::Unchecked),
+        Mode::Auto | Mode::Overwrite => (TargetAction::Modify, Expect::Unchecked),
         other => {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
@@ -2049,11 +2130,7 @@ mod tests {
     #[test]
     fn create_writes_a_new_utf8_file_with_line_feeds() {
         let test = data_dir();
-        let run = run(
-            &test,
-            &with_text("/data/new.txt", "create", "one\r\ntwo\r\n"),
-        )
-        .unwrap();
+        let run = run(&test, &with_text("/data/new.txt", "create", "one\ntwo\n")).unwrap();
         assert_eq!(read(&test, "/data/new.txt"), b"one\ntwo\n");
         assert_eq!(run.changes.len(), 1);
         let change = &run.changes[0];
@@ -2076,17 +2153,47 @@ mod tests {
     }
 
     #[test]
-    fn missing_mode_fails_with_ready_programs() {
+    fn missing_mode_creates_a_new_file() {
         let test = data_dir();
         let given = set(
             set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
             TEXT,
             Value::Text("x".to_owned()),
         );
-        let error = run(&test, &given).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::MissingParam);
-        assert_eq!(error.fix.len(), 3);
-        assert!(error.fix[0].ends_with("mode: create"));
+        run(&test, &given).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"x");
+    }
+
+    #[test]
+    fn missing_mode_replaces_an_existing_file_and_notes_the_replaced_size() {
+        let (test, path) = with_file("/data/a.txt", b"old");
+        let given = set(
+            set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
+            TEXT,
+            Value::Text("new".to_owned()),
+        );
+        let plan = Write.plan(&given, StageInput::none(), &test.ctx()).unwrap();
+        let entry = plan
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::OverwroteExisting)
+            .unwrap();
+        assert_eq!(entry.detail.as_deref(), Some("replaced 3 bytes"));
+        let run = run(&test, &given).unwrap();
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
+        assert!(run.notable.contains(&Notable::OverwroteExisting));
+        assert_eq!(run.changes[0].action, ChangeAction::Modify);
+        assert_every_change_declared(&test);
+    }
+
+    #[test]
+    fn mode_auto_acts_as_the_default_and_create_still_keeps_an_existing_file() {
+        let (test, path) = with_file("/data/a.txt", b"old");
+        run(&test, &with_text("/data/a.txt", "auto", "new")).unwrap();
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
+        let error = run(&test, &with_text("/data/a.txt", "create", "again")).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Exists);
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
     }
 
     #[test]
@@ -2329,6 +2436,73 @@ mod tests {
     }
 
     #[test]
+    fn carriage_returns_in_the_text_are_written_exactly_as_given() {
+        let test = data_dir();
+        let run_crlf = run(&test, &with_text("/data/crlf.txt", "create", "a\r\nb\r\n")).unwrap();
+        assert_eq!(read(&test, "/data/crlf.txt"), b"a\r\nb\r\n");
+        let change = &run_crlf.changes[0];
+        assert_eq!(change.size_after, Some(Size::from_bytes(6)));
+        assert_eq!(change.line_ending_after, Some(RecordLineEnding::Crlf));
+
+        run(&test, &with_text("/data/cr.txt", "create", "a\rb\r")).unwrap();
+        assert_eq!(read(&test, "/data/cr.txt"), b"a\rb\r");
+
+        run(
+            &test,
+            &with_text("/data/mixed.txt", "create", "a\r\nb\nc\r"),
+        )
+        .unwrap();
+        assert_eq!(read(&test, "/data/mixed.txt"), b"a\r\nb\nc\r");
+
+        test.fs()
+            .write_file(&abs("/data/lf.txt"), b"x\ny\n")
+            .unwrap();
+        run(&test, &with_text("/data/lf.txt", "overwrite", "p\r\nq\r\n")).unwrap();
+        assert_eq!(read(&test, "/data/lf.txt"), b"p\r\nq\r\n");
+
+        run(&test, &with_text("/data/lf.txt", "append", "r\r\n")).unwrap();
+        assert_eq!(read(&test, "/data/lf.txt"), b"p\r\nq\r\nr\r\n");
+
+        run(&test, &with_text("/data/lf.txt", "prepend", "o\r\n")).unwrap();
+        assert_eq!(read(&test, "/data/lf.txt"), b"o\r\np\r\nq\r\nr\r\n");
+    }
+
+    #[test]
+    fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
+        let test = data_dir();
+        test.fs().create_dir_all(&abs("/locked")).unwrap();
+        test.fs().set_mode(&abs("/locked"), 0o555).unwrap();
+        let ctx = test.ctx();
+        let given = with_text("/locked/a.txt", "create", "x\n");
+        let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Permission);
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        assert!(test.journal().calls().is_empty());
+
+        let open = with_text("/data/a.txt", "create", "x\n");
+        Write.plan(&open, StageInput::none(), &ctx).unwrap();
+    }
+
+    #[test]
+    fn text_without_carriage_returns_still_takes_the_line_endings_of_the_file() {
+        let (test, _) = with_file("/data/a.txt", b"old\r\nlines\r\n");
+        run(&test, &with_text("/data/a.txt", "prepend", "first\n")).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"first\r\nold\r\nlines\r\n");
+    }
+
+    #[test]
+    fn explicit_line_ending_overrides_carriage_returns_in_the_text() {
+        let test = data_dir();
+        let lf = set(
+            with_text("/data/new.txt", "create", "a\r\nb\r\n"),
+            "line_ending",
+            Value::Enum("lf".to_owned()),
+        );
+        run(&test, &lf).unwrap();
+        assert_eq!(read(&test, "/data/new.txt"), b"a\nb\n");
+    }
+
+    #[test]
     fn ensure_newline_ends_the_file_with_its_line_ending() {
         let (test, _) = with_file("/data/a.txt", b"x\r\n");
         let crlf = set(
@@ -2529,7 +2703,7 @@ mod tests {
             path_value("/data/source.txt"),
         );
         run(&test, &from_path).unwrap();
-        assert_eq!(read(&test, "/data/copy.txt"), b"copied\n");
+        assert_eq!(read(&test, "/data/copy.txt"), b"copied\r\n");
 
         let named = Value::List(
             text_records(&["x", "y"])
@@ -2668,6 +2842,37 @@ mod tests {
             with_text("/data/a.txt", "overwrite", "third\n"),
             "if_match",
             Value::Text(etag_text(&current)),
+        );
+        run(&test, &fresh).unwrap();
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
+    }
+
+    #[test]
+    fn if_match_with_another_content_hash_and_the_same_stat_fails_with_stale() {
+        let (test, path) = with_file("/data/a.txt", b"first\n");
+        let stat = observe(test.fs().as_ref(), &path).unwrap().etag().unwrap();
+        let forged = Etag {
+            hash: Some(nurt_contracts::fs::ContentHash([0xab; 32])),
+            ..stat.clone()
+        };
+        let stale = set(
+            with_text("/data/a.txt", "overwrite", "third\n"),
+            "if_match",
+            Value::Text(etag_text(&forged)),
+        );
+        let error = run(&test, &stale).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Stale);
+        assert_eq!(test.fs().read_file(&path).unwrap(), b"first\n");
+        assert!(test.journal().calls().is_empty());
+
+        let genuine = Etag {
+            hash: Some(test.fs().content_hash(&path).unwrap()),
+            ..stat
+        };
+        let fresh = set(
+            with_text("/data/a.txt", "overwrite", "third\n"),
+            "if_match",
+            Value::Text(etag_text(&genuine)),
         );
         run(&test, &fresh).unwrap();
         assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");

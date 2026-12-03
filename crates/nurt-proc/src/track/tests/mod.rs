@@ -6,7 +6,7 @@
 // Responsibility:   Tests of change detection on real directories with a recording journal transaction.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of change detection on real directories with a recording journal
@@ -18,6 +18,7 @@ mod operations;
 mod preimage;
 mod scale;
 mod scan_diff;
+mod sessions;
 mod support;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

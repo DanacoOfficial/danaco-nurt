@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/tests/Danaco.Nurt.Tests/BindingCaseRunner.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -81,7 +81,7 @@ internal sealed partial class BindingCaseRunner
 
     private static readonly HashSet<string> OptionNames = Names(
         "preview", "base", "limit", "fields", "format", "verbosity", "diff", "diff_context",
-        "max_chars", "save_to", "timeout", "session", "language", "script");
+        "max_chars", "budget_chars", "save_to", "timeout", "session", "language", "script");
 
     private static readonly HashSet<string> ExpectMembers = Names("outcome", "status", "code", "fields", "present", "absent");
 
@@ -430,6 +430,7 @@ internal sealed partial class BindingCaseRunner
             Diff = Text(options, "diff") is { } diff ? DiffOf(diff) : null,
             DiffContext = Integer(options, "diff_context"),
             MaxChars = Integer(options, "max_chars"),
+            BudgetChars = Integer(options, "budget_chars"),
             SaveTo = Text(options, "save_to"),
             Timeout = Text(options, "timeout") is { } timeout ? DurationOf(timeout) : null,
             Session = Text(options, "session"),

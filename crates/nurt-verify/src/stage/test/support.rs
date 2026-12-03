@@ -6,18 +6,18 @@
 // Responsibility:   Execution context and files for the tests of this crate.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution context and files for the tests of this crate.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
-use nurt_contracts::stage::{CancelReason, CancelToken, ExecCtx};
+use nurt_contracts::stage::{CancelReason, CancelToken, Event, EventSink, ExecCtx};
 
 struct FixedClock;
 
@@ -60,8 +60,48 @@ impl Host for EmptyHost {
     }
 }
 
+/// Events of a context, kept in the order they were emitted.
+#[derive(Default)]
+pub(crate) struct Recorder(Mutex<Vec<Event>>);
+
+impl Recorder {
+    /// Events emitted so far.
+    pub(crate) fn events(&self) -> Vec<Event> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Messages of the progress events emitted so far.
+    pub(crate) fn progress_messages(&self) -> Vec<String> {
+        self.events()
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::Progress(progress) => progress.message,
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+impl EventSink for Recorder {
+    fn emit(&self, event: Event) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event);
+    }
+}
+
 /// Context whose state directory is `state`.
 pub(crate) fn ctx(state: &Path) -> ExecCtx {
+    ctx_with_events(state).0
+}
+
+/// Context whose state directory is `state`, with the recorder of its events.
+pub(crate) fn ctx_with_events(state: &Path) -> (ExecCtx, Arc<Recorder>) {
+    let recorder = Arc::new(Recorder::default());
     let info = HostInfo {
         os: Os::Linux,
         os_version: "test".to_owned(),
@@ -75,9 +115,11 @@ pub(crate) fn ctx(state: &Path) -> ExecCtx {
         locale: None,
         cpus: 1,
     };
-    ExecCtx::builder(Arc::new(FixedClock), Arc::new(EmptyHost(info)))
+    let ctx = ExecCtx::builder(Arc::new(FixedClock), Arc::new(EmptyHost(info)))
+        .events(recorder.clone())
         .state_dir(state.to_path_buf())
-        .build()
+        .build();
+    (ctx, recorder)
 }
 
 /// Writes a file, creating its directories.

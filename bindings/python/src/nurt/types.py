@@ -6,7 +6,7 @@
 # Responsibility:   Script types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Types of the JSON formats ``nurt-request/1``, ``nurt-response/1`` and ``nurt-report/1``.
@@ -213,6 +213,7 @@ _ChangeOptional = TypedDict(
         "removed": int,
         "replacements": int,
         "rows_changed": int,
+        "operations": int,
         "flags": List[str],
         "encoding_before": str,
         "encoding_after": str,
@@ -432,6 +433,7 @@ NotableCode = Literal[
     "limit_reached",
     "interactive_program",
     "opaque_script",
+    "low_space",
 ]
 
 
@@ -545,6 +547,8 @@ ErrorCode = Literal[
     "E_TIMEOUT",
     "E_CANCELLED",
     "E_LIMIT",
+    "E_CONFIRM",
+    "E_APPROVAL_REQUIRED",
     "E_STAGE_FAILED",
     "E_ROLLED_BACK",
     "E_ROLLBACK_FAILED",
@@ -765,6 +769,7 @@ _ReportRequired = TypedDict(
 _ReportOptional = TypedDict(
     "_ReportOptional",
     {
+        "verdict": Literal["OK", "ERROR", "DECISION"],
         "op": int,
         "elevated": Any,
         "backend": Literal["self", "broker", "sudo", "doas", "run0"],
@@ -812,6 +817,7 @@ _RequestOptionsOptional = TypedDict(
     "_RequestOptionsOptional",
     {
         "preview": bool,
+        "approve": bool,
         "base": str,
         "limit": int,
         "fields": List[str],
@@ -820,6 +826,7 @@ _RequestOptionsOptional = TypedDict(
         "diff": Literal["none", "stat", "unified"],
         "diff_context": int,
         "max_chars": int,
+        "budget_chars": int,
         "save_to": str,
         "timeout": str,
         "session": str,
@@ -904,6 +911,7 @@ class ResponseData(_ResponseDataRequired, _ResponseDataOptional):
 
 REQUEST_OPTIONS: Tuple[str, ...] = (
     "preview",
+    "approve",
     "base",
     "limit",
     "fields",
@@ -912,6 +920,7 @@ REQUEST_OPTIONS: Tuple[str, ...] = (
     "diff",
     "diff_context",
     "max_chars",
+    "budget_chars",
     "save_to",
     "timeout",
     "session",

@@ -6,7 +6,7 @@
 // Responsibility:   `copy`: copies files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy`: copies files, links and directory trees.
@@ -28,7 +28,7 @@ use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
     StageImpl, StageInput,
 };
-use nurt_contracts::value::RecordKind;
+use nurt_contracts::value::{RecordKind, Size};
 use serde_json::Value as Json;
 
 use super::conflict::{
@@ -37,7 +37,7 @@ use super::conflict::{
     into_itself_error, kind_mismatch_error, missing_state, on_conflict_param,
     require_shared_directory, run_steps, same_entry_error, sources, unknown_value, walk_tree,
 };
-use crate::common::mutation::fs_target;
+use crate::common::mutation::{fs_target, planned_change};
 use crate::common::path::PATH_FIELD;
 use crate::registry;
 
@@ -345,6 +345,7 @@ impl Planner<'_> {
             _ => return Err(special_error(source)),
         };
         let link = created == TargetAction::Link;
+        let writes_content = meta.kind == FileKind::File && self.writes_content(source, &target);
         let step = match occupant {
             Occupant::Free => {
                 Step::new(fs_target(&target, created, Expect::Absent), vec![mutation])
@@ -354,6 +355,11 @@ impl Planner<'_> {
             Occupant::Other(existing) => match self.settings.on_conflict {
                 OnConflict::Overwrite => {
                     self.summary.overwritten += 1;
+                    self.placer.note(
+                        Notable::OverwroteExisting,
+                        &target,
+                        Some(format!("replaced {} bytes", existing.size)),
+                    );
                     overwrite(&target, &existing, mutation)
                 }
                 OnConflict::Skip => {
@@ -368,8 +374,35 @@ impl Planner<'_> {
         } else {
             self.summary.files += 1;
         }
+        let step = if writes_content {
+            // The copy writes the whole content on the destination volume: the
+            // size is declared for the check of the free space.
+            let mut detail = planned_change(&step.target);
+            detail.size_after = Some(Size::from_bytes(meta.size));
+            step.with_detail(detail)
+        } else {
+            step
+        };
         self.steps.push(step.with_source(source));
         Ok(())
+    }
+
+    /// Whether copying the file writes its content anew. A block clone shares
+    /// the blocks of the source and needs no space, so a copy that is cloned
+    /// (`clone: always`, or `auto` on a volume with block clones) declares no
+    /// size. A volume that cannot be asked declares none either: the check
+    /// refuses only what is known not to fit.
+    fn writes_content(&self, source: &AbsPath, target: &AbsPath) -> bool {
+        match self.settings.clone {
+            CloneMode::Never => true,
+            CloneMode::Always => false,
+            CloneMode::Auto => {
+                match (self.fs.volume(source), self.fs.same_volume(source, target)) {
+                    (Ok(volume), Ok(same)) => !(volume.features.reflink && same),
+                    _ => false,
+                }
+            }
+        }
     }
 
     fn link_of(&self, source: &AbsPath, meta: &FileMeta) -> Result<Mutation> {
@@ -537,6 +570,29 @@ mod tests {
     }
 
     #[test]
+    fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
+        let test = TestContext::new();
+        let source = file(&test, "/data/a.txt", b"new");
+        let target = file(&test, "/data/b.txt", b"older");
+        let copied = run(&Copy, &test, &to(args(&[&source]), &target), None).unwrap();
+        assert_eq!(copied.codes(), [Notable::OverwroteExisting]);
+        let noted = copied
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::OverwroteExisting)
+            .unwrap();
+        assert_eq!(noted.detail.as_deref(), Some("replaced 5 bytes"));
+
+        let skipping = with(
+            to(args(&[&source]), &target),
+            ON_CONFLICT_PARAM,
+            choice_arg("skip"),
+        );
+        let skipped = run(&Copy, &test, &skipping, None).unwrap();
+        assert!(skipped.codes().is_empty());
+    }
+
+    #[test]
     fn an_existing_directory_is_never_replaced_by_a_file() {
         let test = TestContext::new();
         let source = file(&test, "/data/a.txt", b"a");
@@ -643,6 +699,75 @@ mod tests {
         );
         run(&Copy, &test, &call, None).unwrap();
         assert!(test.fs().exists(&abs("/fast/b.txt")));
+    }
+
+    #[test]
+    fn a_copy_that_writes_the_content_declares_its_size_for_the_space_check() {
+        let test = TestContext::new();
+        let source = file(&test, "/data/a.txt", b"alpha");
+        let target = abs("/data/b.txt");
+        let fresh = run(&Copy, &test, &to(args(&[&source]), &target), None).unwrap();
+        assert_eq!(fresh.planned[0].size_after, Some(Size::from_bytes(5)));
+
+        let existing = file(&test, "/data/c.txt", b"xy");
+        let over = run(&Copy, &test, &to(args(&[&source]), &existing), None).unwrap();
+        assert_eq!(over.planned[0].size_before, Some(Size::from_bytes(2)));
+        assert_eq!(over.planned[0].size_after, Some(Size::from_bytes(5)));
+    }
+
+    #[test]
+    fn a_copy_of_a_tree_declares_the_size_of_every_file() {
+        let test = TestContext::new();
+        let source = dir(&test, "/src/tree");
+        test.fs()
+            .write_file(&abs("/src/tree/a.txt"), b"aaa")
+            .unwrap();
+        test.fs()
+            .write_file(&abs("/src/tree/b.txt"), b"bbbbbb")
+            .unwrap();
+        let run = run(&Copy, &test, &to(args(&[&source]), &abs("/copy")), None).unwrap();
+        let sizes: u64 = run
+            .planned
+            .iter()
+            .filter_map(|change| change.size_after)
+            .map(Size::bytes)
+            .sum();
+        assert_eq!(sizes, 9);
+    }
+
+    #[test]
+    fn a_block_clone_declares_no_size() {
+        let test = TestContext::new();
+        let mut config = VolumeConfig::default();
+        config.features.reflink = true;
+        test.fs().add_volume(&abs("/fast"), config).unwrap();
+        let source = file(&test, "/fast/a.txt", b"alpha");
+        let cloned = run(
+            &Copy,
+            &test,
+            &to(args(&[&source]), &abs("/fast/b.txt")),
+            None,
+        )
+        .unwrap();
+        assert_eq!(cloned.planned[0].size_after, None);
+
+        // `clone: never` copies the bytes whatever the volume offers.
+        let call = with(
+            to(args(&[&source]), &abs("/fast/c.txt")),
+            CLONE,
+            choice_arg("never"),
+        );
+        let copied = run(&Copy, &test, &call, None).unwrap();
+        assert_eq!(copied.planned[0].size_after, Some(Size::from_bytes(5)));
+    }
+
+    #[test]
+    fn a_link_declares_no_size() {
+        let test = TestContext::new();
+        let source = dir(&test, "/src/tree");
+        test.fs().symlink("a.txt", &abs("/src/tree/link")).unwrap();
+        let run = run(&Copy, &test, &to(args(&[&source]), &abs("/copy")), None).unwrap();
+        assert!(run.planned.iter().all(|change| change.size_after.is_none()));
     }
 
     #[test]

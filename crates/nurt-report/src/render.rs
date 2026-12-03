@@ -6,13 +6,15 @@
 // Responsibility:   Rendering of a report in the requested format and the response envelope.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of a report in the requested format and the response envelope.
 
+use nurt_contracts::continuation::Continuation;
 use nurt_contracts::envelope::{OutputFormat, Rendered, Response};
 use nurt_contracts::report::Report;
+use nurt_contracts::value::{Record, Value};
 
 use crate::options::RenderOptions;
 use crate::shape::{Shaped, shape};
@@ -25,7 +27,9 @@ use crate::{compact, markdown, text};
 /// and fenced blocks, `compact` writes one record per line as `key=value`
 /// pairs without headings, and `json` writes the reduced report as one line of
 /// JSON with a fixed order of fields. The terminal width and the colors of the
-/// options apply to the format `text` only.
+/// options apply to the format `text` only. A text longer than the option
+/// `budget_chars` is cut to whole lines and ends with a note that names the
+/// full result; the format `json` is never cut.
 ///
 /// # Examples
 ///
@@ -35,7 +39,7 @@ use crate::{compact, markdown, text};
 ///
 /// let mut report = Report::new(ReportStatus::Ok, "remove");
 /// report.op = Some(21);
-/// assert_eq!(render(&report, &RenderOptions::default()), "op 21  remove  ok");
+/// assert_eq!(render(&report, &RenderOptions::default()), "OK remove · undo 21");
 /// ```
 #[must_use]
 pub fn render(report: &Report, options: &RenderOptions) -> String {
@@ -43,12 +47,79 @@ pub fn render(report: &Report, options: &RenderOptions) -> String {
 }
 
 fn render_shaped(shaped: &Shaped, options: &RenderOptions) -> String {
-    match options.format {
-        OutputFormat::Json => serde_json::to_string(&shaped.report).unwrap_or_default(),
-        OutputFormat::Markdown => markdown::render(shaped),
+    let text = match options.format {
+        OutputFormat::Json => {
+            return serde_json::to_string(&shaped.report).unwrap_or_default();
+        }
+        OutputFormat::Markdown => markdown::render(shaped, options),
         OutputFormat::Compact => compact::render(shaped, options),
         _ => text::render(shaped, options),
+    };
+    fit_budget(text, &shaped.report, options.budget_chars)
+}
+
+/// Where the full result of a report is: the file `save_to` gave, else the
+/// file with the whole output of the run or of the job.
+fn full_result(report: &Report) -> Option<String> {
+    let output = |record: &Record| {
+        ["output_file", "stdout_file", "stderr_file"]
+            .iter()
+            .find_map(|name| match record.get(name) {
+                Some(Value::Path(path) | Value::Text(path)) => Some(path.clone()),
+                _ => None,
+            })
+    };
+    report
+        .result_file
+        .clone()
+        .or_else(|| report.exec.as_ref().and_then(output))
+        .or_else(|| report.job.as_ref().and_then(output))
+}
+
+/// Cuts a text longer than `budget` characters to whole lines and ends it
+/// with a note that gives the budget, the length of the whole text, the file
+/// with the full result, or else the advice to raise the budget, and the hint
+/// to continue when the report has one. A text of up to `budget` characters,
+/// and any text when `budget` is `0`, stays as it is. The note is always
+/// written, so a budget shorter than the note gives the note alone; the first
+/// line, when it alone is longer than the room, is cut inside.
+fn fit_budget(text: String, report: &Report, budget: usize) -> String {
+    let total = text.chars().count();
+    if budget == 0 || total <= budget {
+        return text;
     }
+    let mut parts = vec![format!("cut to {budget} of {total} chars")];
+    match full_result(report) {
+        Some(path) => parts.push(format!("full: {path}")),
+        None => parts.push("raise budget_chars for the rest".to_owned()),
+    }
+    parts.extend(
+        report
+            .continuation
+            .as_ref()
+            .filter(|continuation| continuation.has_more())
+            .map(Continuation::more_text),
+    );
+    let note = format!("[{}]", parts.join("; ").replace('\n', " "));
+    let room = budget.saturating_sub(note.chars().count() + 1);
+    let mut kept = String::new();
+    let mut used = 0;
+    for line in text.lines() {
+        let need = line.chars().count() + 1;
+        if used + need > room {
+            if used == 0 && room > 1 {
+                kept.extend(line.chars().take(room - 2));
+                kept.push('\u{2026}');
+                kept.push('\n');
+            }
+            break;
+        }
+        kept.push_str(line);
+        kept.push('\n');
+        used += need;
+    }
+    kept.push_str(&note);
+    kept
 }
 
 /// Builds the response to a request from a report.
@@ -73,7 +144,7 @@ fn render_shaped(shaped: &Shaped, options: &RenderOptions) -> String {
 /// let response = respond(&report, &RenderOptions::default());
 /// let rendered = response.rendered.as_ref().unwrap();
 /// assert_eq!(rendered.format, OutputFormat::Text);
-/// assert_eq!(rendered.text, "op 21  remove  ok");
+/// assert_eq!(rendered.text, "OK remove · undo 21");
 /// assert!(response.validate().is_ok());
 ///
 /// let options = RenderOptions {

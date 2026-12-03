@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Values and records
@@ -119,6 +119,8 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 | [`git_ref_update`](#git_ref_update) | Update of a reference by a transfer. |
 | [`git_conflict`](#git_conflict) | Conflict left by a merge. |
 | [`git_trash_entry`](#git_trash_entry) | Preserved copy of a deleted branch or a dropped stash entry. |
+| [`check_run`](#check_run) | Verdict of a project check. |
+| [`check_step`](#check_step) | One step of a project check. |
 | `map` | Record of computed or source-defined fields without a fixed kind, for example the result of `select` with computed fields. |
 
 ### entry
@@ -448,6 +450,7 @@ Change of one file within an effect.
 | `removed` | int | no | Lines removed. |
 | `replacements` | int | no | Replacements made. |
 | `rows_changed` | int | no | Rows inserted, updated or deleted by SQL statements. |
+| `operations` | int | no | Journal operations of the session that changed the file; present only in the result of `session.changes`. |
 | `flags` | list<text> | no | Notes about the change, for example `crlf_preserved`. |
 | `similarity` | int | no | Similarity of a rename in percent. |
 | `encoding_before` | text | no | Encoding before. |
@@ -517,6 +520,9 @@ Result of a finished run of a program.
 | `job` | text | no | Job identifier when the run continued in the background. |
 | `diagnostics` | object [`ExecDiagnostics`](#execdiagnostics) | no | Errors and warnings of a recognised tool. |
 | `digest` | text | no | One line about a successful run: exit code, time, lines and bytes. |
+| `attempts` | int | no | Number of attempts, when `retry` allowed more than one. |
+| `retried` | list<text> | no | Cause of each repeated attempt, in order: the name of the matched rule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`. |
+| `retry_of` | text | no | Job this run repeats, for a run started by `retry`. |
 
 ### job
 
@@ -539,6 +545,7 @@ Background job.
 | `killed_by` | enum(timeout\|idle\|limit\|stop\|cancel) | no | Who ended the process. |
 | `finished` | instant | no | End time. |
 | `progress` | object [`Progress`](#progress) | no | Last progress. |
+| `progress_line` | text | no | Progress of a running verification job as one line with its times, for example `running · 41/118 tests · elapsed 12s · est. 30s`; absent for other jobs and after the end. |
 | `stdout` | text | no | Standard output, when requested. |
 | `stderr` | text | no | Standard error, when requested. |
 | `stdout_bytes` | int | no | Bytes of standard output. |
@@ -554,6 +561,10 @@ Background job.
 | `changes` | list<record [`change`](#change)> | no | Files changed, after the end. |
 | `session` | text | no | Session that started the job. |
 | `suspended_total` | duration | no | Total time suspended. |
+| `diagnostics` | object [`ExecDiagnostics`](#execdiagnostics) | no | Errors and warnings of a recognised tool, after the end. |
+| `digest` | text | no | One line about a successful run: exit code, time, lines and bytes. |
+| `attempts` | int | no | Number of attempts, when `retry` allowed more than one. |
+| `retried` | list<text> | no | Cause of each repeated attempt, in order. |
 
 ### process
 
@@ -1122,6 +1133,8 @@ Effect of an operation on a repository.
 | `checkpoint` | text | no | Checkpoint created by the operation. |
 | `checkpoint_before` | text | no | Checkpoint saved before a restore or a switch. |
 | `state_token` | text | no | Hash of the repository state for the `expect_state` parameter of a later call. |
+| `next_step` | text | no | Command that continues the work after this operation. |
+| `conflicts_left` | int | no | Number of paths that still have conflicts after the operation. |
 
 #### GitCounts
 
@@ -1424,6 +1437,9 @@ Verdict of an analysis.
 | `fingerprint` | text | no | Fingerprint of the state of the code. |
 | `duplication_percent` | number | no | Share of duplicated lines in the analysed files, in percent. |
 | `op` | int | no | Journal operation of the analysis. |
+| `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
+| `not_run` | list<text> | no | Checks that did not run, each as `check: reason`. |
+| `hint` | text | no | What to do so that the checks that did not run can run. |
 
 ### analyze_tool
 
@@ -1522,6 +1538,18 @@ Conflict left by a merge.
 | `base` | text | no | Object identifier of the base. |
 | `ours` | text | no | Object identifier of the current side. |
 | `theirs` | text | no | Object identifier of the other side. |
+| `hunks` | list<object [`GitConflictHunk`](#gitconflicthunk)> | no | Conflicting hunks of the file with their sides; present when `git.resolve` lists a file whose conflict markers can be read. |
+
+#### GitConflictHunk
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `number` | int | yes | Number of the hunk among the conflicts of the file, from 1. |
+| `start` | int | yes | Line of the opening marker, from 1. |
+| `end` | int | yes | Line of the closing marker, from 1. |
+| `ours` | text | yes | Content of the current side. |
+| `theirs` | text | yes | Content of the other side. |
+| `base` | text | no | Content of the common ancestor; present when the markers carry it. |
 
 ### git_trash_entry
 
@@ -1535,6 +1563,50 @@ Preserved copy of a deleted branch or a dropped stash entry.
 | `commit` | text | yes | Commit identifier. |
 | `time` | instant | yes | Time of the deletion. |
 | `subject` | text | no | First line of the message of the commit. |
+
+### check_run
+
+Verdict of a project check.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Identifier, for example `ck-4`. |
+| `passed` | bool | yes | Every planned step ran and none failed or ended in an error. |
+| `project` | text | yes | Kind of project the steps were planned for, for example `cargo`. |
+| `cwd` | path | yes | Project directory. |
+| `steps` | list<object [`CheckStepSummary`](#checkstepsummary)> | yes | Outcome of every planned step, in order. |
+| `started` | instant | yes | Start time. |
+| `duration` | duration | yes | Time taken. |
+| `failed_step` | text | no | First step that failed or ended in an error. |
+| `first` | list<text> | no | Diagnostics of that step as `file:line:column code message`, as many as `failures` allows. |
+| `more` | int | no | Diagnostics of that step that are not listed in `first`. |
+| `rerun` | text | no | Program that runs only the failed step again. |
+| `baseline` | text | no | Earlier check the diagnostics were compared with. |
+| `op` | int | no | Journal operation of the check. |
+| `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
+| `not_run` | list<text> | no | Steps that did not run, each as `step: reason`. |
+| `hint` | text | no | What to do so that the steps that did not run can run. |
+
+### check_step
+
+One step of a project check.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `run` | text | yes | Check the step belongs to, for example `ck-4`. |
+| `name` | text | yes | Step, for example `build`. |
+| `status` | enum(passed\|failed\|skipped\|error) | yes | Outcome. |
+| `passed` | bool | yes | The step ran and passed: true only when its status is `passed`. |
+| `duration` | duration | yes | Time taken. |
+| `errors` | int | yes | Errors found. |
+| `warnings` | int | yes | Warnings found. |
+| `new` | int | no | Diagnostics that the previous check did not report. |
+| `fixed` | int | no | Diagnostics of the previous check that are gone. |
+| `detail` | text | no | Counts of the step in words, for example `118 passed`. |
+| `reason` | text | no | Why the step was skipped or could not be carried out. |
+| `first` | list<text> | no | First diagnostics as `file:line:column code message`. |
+| `command` | list<text> | no | Command of the step. |
+| `output_file` | path | no | File with the complete output of the step. |
 
 ## Nested objects
 
@@ -1623,7 +1695,13 @@ Progress of a run.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `percent` | number | no | Percentage, when the output shows one. |
-| `line` | text | yes | Last progress line. |
+| `line` | text | yes | Last progress line. For a verification command (`test.run`, `analyze.check`, `analyze.format`, `project.check`) the line holds the counts without times, for example `41/118 tests`, so that it does not age while the job runs. |
+| `done` | int | no | Units finished (tests, checks or steps), for a verification command. |
+| `total` | int | no | Units in all, when known. |
+| `passed` | int | no | Tests that passed, for a test run. |
+| `failed` | int | no | Tests that failed, for a test run. |
+| `estimate` | duration | no | Estimated total time of the run, from the history of earlier runs. |
+| `begun` | instant | no | Start of the whole command when the program of the job is one step of it (`project.check`); the elapsed time shown with the line counts from it, not from the start of the job. |
 
 ### Batch
 
@@ -1671,6 +1749,23 @@ One check of an analysis.
 | `status` | enum(ok\|failed\|skipped\|missing) | yes | Outcome. |
 | `findings` | int | no | Number of findings. |
 | `duration` | duration | no | Time taken. |
+
+### CheckStepSummary
+
+Outcome of one step in the verdict of a project check.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | Step, for example `build`. |
+| `status` | enum(passed\|failed\|skipped\|error) | yes | Outcome. |
+| `duration` | duration | no | Time taken. |
+| `errors` | int | no | Errors found. |
+| `warnings` | int | no | Warnings found. |
+| `new` | int | no | Diagnostics that the previous check did not report. |
+| `fixed` | int | no | Diagnostics of the previous check that are gone. |
+| `detail` | text | no | Counts of the step in words, for example `118 passed`. |
+| `reason` | text | no | Why the step was skipped or could not be carried out. |
+| `output_file` | path | no | File with the complete output of the step. |
 
 ### Trigger
 

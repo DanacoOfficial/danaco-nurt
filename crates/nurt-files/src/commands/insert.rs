@@ -6,7 +6,7 @@
 // Responsibility:   The `insert` command: insertion of lines before or after lines and matches, or at the start or end of files.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `insert` command: insertion of lines before or after lines and
@@ -46,7 +46,7 @@ use super::edit::{
 };
 use super::validate;
 use crate::common::params;
-use crate::common::path::{path_arg_for_change, record_path};
+use crate::common::path::{path_list_arg_for_change, record_path};
 
 const COMMAND: &str = "insert";
 const TEXT: &str = "text";
@@ -74,8 +74,12 @@ impl StageImpl for Insert {
         text_param(args)?;
         position_param(args)?;
         let mut info = StaticInfo::default();
-        if let Some(path) = args.value(IN).and_then(Value::as_str) {
-            info.paths.push(path.to_owned());
+        match args.value(IN) {
+            Some(Value::List(items)) => info
+                .paths
+                .extend(items.iter().filter_map(Value::as_str).map(str::to_owned)),
+            Some(value) => info.paths.extend(value.as_str().map(str::to_owned)),
+            None => {}
         }
         Ok(info)
     }
@@ -101,7 +105,7 @@ impl EffectStage for Insert {
         let validate = validate::validate_param(args)?;
         let if_match = params::if_match_param(args, ctx)?;
         let targets = if input.is_none() {
-            vec![source_target(args, ctx, position)?]
+            source_targets(args, ctx, position)?
         } else {
             record_targets(input.into_records()?, ctx, position)?
         };
@@ -183,18 +187,28 @@ fn file_position(position: Position) -> Position {
     }
 }
 
-fn source_target(args: &BoundArgs, ctx: &ExecCtx, position: Position) -> Result<Target> {
-    let path = path_arg_for_change(args, IN, ctx)?.ok_or_else(|| missing_param(COMMAND, IN))?;
+/// Files of the source form: the paths of `in`, a single path or a list, each
+/// once, with the same place in every file.
+fn source_targets(args: &BoundArgs, ctx: &ExecCtx, position: Position) -> Result<Vec<Target>> {
+    let paths = path_list_arg_for_change(args, IN, ctx)?;
+    if paths.is_empty() {
+        return Err(missing_param(COMMAND, IN));
+    }
     let line = args.int(LINE)?;
     let place = match (line, position) {
         (Some(line), Position::Before | Position::After) => (Some(line), position),
         _ => (None, file_position(position)),
     };
-    Ok(Target {
-        path,
-        etag: None,
-        places: vec![place],
-    })
+    let mut seen = std::collections::HashSet::new();
+    Ok(paths
+        .into_iter()
+        .filter(|path| seen.insert(path.clone()))
+        .map(|path| Target {
+            path,
+            etag: None,
+            places: vec![place],
+        })
+        .collect())
 }
 
 /// Files of the stage form in the order of their first record, each with
@@ -346,6 +360,63 @@ mod tests {
             test.fs().read_file(&path).unwrap(),
             b"head\nbody\ntail\nend\n"
         );
+    }
+
+    #[test]
+    fn source_form_accepts_a_list_of_paths() {
+        let (test, first) = with_file("/data/a.txt", b"one\n");
+        let second = abs("/data/b.txt");
+        test.fs().write_file(&second, b"two\n").unwrap();
+        let list = Value::List(vec![
+            Value::Path(first.to_language_string()),
+            Value::Path(second.to_language_string()),
+            Value::Path(first.to_language_string()),
+        ]);
+        run(
+            &test,
+            &args(
+                "x",
+                &[(IN, list), (LINE, Value::Int(1)), position("before")],
+            ),
+            StageInput::none(),
+        )
+        .unwrap();
+        assert_eq!(test.fs().read_file(&first).unwrap(), b"x\none\n");
+        assert_eq!(test.fs().read_file(&second).unwrap(), b"x\ntwo\n");
+    }
+
+    #[test]
+    fn a_list_of_paths_changes_nothing_when_one_line_is_outside() {
+        let (test, first) = with_file("/data/a.txt", b"one\ntwo\n");
+        let second = abs("/data/b.txt");
+        test.fs().write_file(&second, b"one\n").unwrap();
+        let list = Value::List(vec![
+            Value::Path(first.to_language_string()),
+            Value::Path(second.to_language_string()),
+        ]);
+        let error = run(
+            &test,
+            &args("x", &[(IN, list), (LINE, Value::Int(2))]),
+            StageInput::none(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::OutOfRange);
+        assert_eq!(test.fs().read_file(&first).unwrap(), b"one\ntwo\n");
+        assert_eq!(test.fs().read_file(&second).unwrap(), b"one\n");
+    }
+
+    #[test]
+    fn an_empty_list_of_paths_is_a_missing_parameter() {
+        let test = TestContext::new();
+        let ctx = test.ctx();
+        let error = Insert
+            .plan(
+                &args("x", &[(IN, Value::List(Vec::new()))]),
+                StageInput::none(),
+                &ctx,
+            )
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
     #[test]

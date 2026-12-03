@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/tests/Danaco.Nurt.Tests/WireFormatTests.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -61,6 +61,7 @@ public sealed class WireFormatTests
             Diff = DiffMode.Stat,
             DiffContext = 1,
             MaxChars = 200,
+            BudgetChars = 900,
             SaveTo = "/home/user/result.json",
             Timeout = TimeSpan.FromMinutes(2),
             Session = "run-1",
@@ -79,6 +80,7 @@ public sealed class WireFormatTests
         Assert.AreEqual("stat", sent.GetProperty("diff").GetString());
         Assert.AreEqual(1, sent.GetProperty("diff_context").GetInt32());
         Assert.AreEqual(200, sent.GetProperty("max_chars").GetInt32());
+        Assert.AreEqual(900, sent.GetProperty("budget_chars").GetInt32());
         Assert.AreEqual("/home/user/result.json", sent.GetProperty("save_to").GetString());
         Assert.AreEqual("120000ms", sent.GetProperty("timeout").GetString());
         Assert.AreEqual("run-1", sent.GetProperty("session").GetString());

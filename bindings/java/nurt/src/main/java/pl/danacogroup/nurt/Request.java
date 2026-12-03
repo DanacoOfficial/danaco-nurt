@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/Request.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -238,6 +238,19 @@ public final class Request {
     }
 
     /**
+     * Approve a change that reaches the thresholds of a large change
+     * ({@code scope.approve_targets}, {@code scope.approve_bytes}); without
+     * the approval such a change is planned and not applied
+     * ({@code E_APPROVAL_REQUIRED}).
+     *
+     * @param approve whether to approve
+     * @return this request
+     */
+    public Request approve(boolean approve) {
+        return option("approve", approve);
+    }
+
+    /**
      * Absolute directory against which relative paths are resolved.
      *
      * @param base the directory
@@ -315,6 +328,17 @@ public final class Request {
      */
     public Request maxChars(long maxChars) {
         return option("max_chars", maxChars);
+    }
+
+    /**
+     * Largest number of characters of the rendered text of the response; {@code 0} means no limit.
+     * A longer text is cut at the end of a line.
+     *
+     * @param budgetChars the number
+     * @return this request
+     */
+    public Request budgetChars(long budgetChars) {
+        return option("budget_chars", budgetChars);
     }
 
     /**

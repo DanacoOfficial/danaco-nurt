@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.clone. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.clone
@@ -96,7 +96,7 @@ git.clone "https://example.com/org/app.git" "/home/user/app"
 ```
 
 ```text expected
-effect  git.clone  ok  /home/user/app  state: completed
+OK git.clone · main · irreversible: remote_ref_updated
 ```
 
 Clones only the last commit of branch `release`.

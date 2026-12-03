@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the coverage table against the catalog and against the coverage cases; they need no journal implementation and always run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the coverage table against the catalog and against the coverage
@@ -21,26 +21,26 @@ use crate::catalog::{self, Command};
 use crate::table::{self, Coverage, CoverageTable, FORMAT};
 
 /// Commands of the catalog.
-const COMMANDS: usize = 177;
+const COMMANDS: usize = 187;
 /// Commands with at least one row that changes data.
-const CHANGING_COMMANDS: usize = 101;
+const CHANGING_COMMANDS: usize = 107;
 /// Commands whose rows only read.
-const READ_ONLY_COMMANDS: usize = 76;
+const READ_ONLY_COMMANDS: usize = 80;
 /// Rows of the table. A source row that lists several catalog actions is
 /// split into one row per action (`http.request` with the methods `post`,
 /// `put`, `patch`, `delete` and `options`).
-const ROWS: usize = 265;
+const ROWS: usize = 278;
 /// Rows per coverage value.
-const ROWS_FULL: usize = 120;
-const ROWS_PARTIAL: usize = 21;
-const ROWS_NONE: usize = 37;
-const ROWS_NO_EFFECT: usize = 87;
+const ROWS_FULL: usize = 125;
+const ROWS_PARTIAL: usize = 23;
+const ROWS_NONE: usize = 38;
+const ROWS_NO_EFFECT: usize = 92;
 /// Distinct row sets exercised by the cases: one per source row of the
 /// table, and one per parameter common to every command.
-const SOURCE_ROWS: usize = 261;
+const SOURCE_ROWS: usize = 274;
 const COMMON_PARAMETERS: usize = 5;
 /// Coverage cases, one per test function.
-const CASE_COUNT: usize = 307;
+const CASE_COUNT: usize = 320;
 
 fn rows_by_command(table: &CoverageTable) -> BTreeMap<&str, Vec<&table::Row>> {
     let mut by_command: BTreeMap<&str, Vec<&table::Row>> = BTreeMap::new();

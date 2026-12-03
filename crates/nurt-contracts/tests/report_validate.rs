@@ -6,7 +6,7 @@
 // Responsibility:   Stable codes of the report enumerations and the rules checked by `Report::validate`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable codes of the report enumerations and the rules checked by
@@ -134,7 +134,7 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 98);
+    assert_eq!(Notable::ALL.len(), 99);
     assert_eq!(
         Notable::ProjectConfigIgnored.as_str(),
         "project_config_ignored"
@@ -152,6 +152,9 @@ fn severities_are_ordered() {
     assert_eq!(Notable::ForcePush.default_severity(), Severity::Alert);
     assert_eq!(Notable::MassDelete.default_severity(), Severity::Warning);
     assert_eq!(Notable::DeleteTree.default_severity(), Severity::Notice);
+    assert_eq!(Notable::LowSpace.default_severity(), Severity::Warning);
+    assert!(!Notable::LowSpace.computed_by_report());
+    assert_eq!(Notable::LowSpace.as_str(), "low_space");
     assert_eq!(
         Notable::EncodingPreserved.default_severity(),
         Severity::Info

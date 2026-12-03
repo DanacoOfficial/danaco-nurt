@@ -6,13 +6,13 @@
 // Responsibility:   Coverage cases of the journal commands and of the parameters common to every command, run against the journal implementation itself.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Coverage cases of the journal commands and of the parameters common to
 //! every command, run against the journal implementation itself.
 
-use nurt_contracts::config::{SizeOrPercent, SizeSetting, StepLimit};
+use nurt_contracts::config::{DurationSetting, SizeOrPercent, SizeSetting, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Follow};
 use nurt_contracts::journal::{
@@ -81,9 +81,14 @@ fn assert_error(
     }
 }
 
+/// Options with the given step limit and sessions that end at once
+/// (`journal.session_idle = 0s`), so that the step limit applies to the
+/// entries of the cases; the entries of a session that has not ended are
+/// exempt from the step and age limits.
 fn limits_options(steps: u32) -> FixtureOptions {
     let mut options = FixtureOptions::default();
     options.journal.max_ops = StepLimit::Limited(steps);
+    options.journal.session_idle = DurationSetting::from_secs(0);
     options
 }
 
@@ -597,7 +602,7 @@ pub(crate) fn journal_pin_release_is_undone_or_marked_irreversible(_case: &Case)
 /// Lowering the session limit expires entries at once without a new entry;
 /// raising it does not restore them.
 pub(crate) fn journal_limits_session_is_undone_or_marked_irreversible(_case: &Case) {
-    let fixture = Fixture::standard();
+    let fixture = Fixture::open(limits_options(30));
     let ops: Vec<OpId> = (0..5)
         .map(|index| {
             let file = fixture.seed_file(&format!("work/{index}.txt"), BEFORE);
@@ -733,7 +738,7 @@ pub(crate) fn save_to_of_changing_command_joins_its_entry(_case: &Case) {
 
 /// A preview of a limit change reports its effect and changes nothing.
 pub(crate) fn preview_changes_nothing(_case: &Case) {
-    let fixture = Fixture::standard();
+    let fixture = Fixture::open(limits_options(30));
     let ops = three_entries(&fixture);
     let before = fixture.snapshot();
     let status = fixture.status();

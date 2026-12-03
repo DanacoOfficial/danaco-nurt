@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog data files shipped with the product.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog data files shipped with the product.
@@ -35,10 +35,10 @@ fn catalog_dir() -> std::path::PathBuf {
 }
 
 #[test]
-fn embedded_catalog_has_177_commands_in_15_groups() {
+fn embedded_catalog_has_186commands_in_15_groups() {
     let registry = Registry::load_embedded().unwrap();
-    assert_eq!(registry.len(), 177);
-    assert_eq!(registry.index().total, 177);
+    assert_eq!(registry.len(), 187);
+    assert_eq!(registry.index().total, 187);
     assert_eq!(registry.groups().count(), 15);
     assert!(!registry.is_empty());
 }
@@ -93,9 +93,9 @@ fn verify_is_a_command_and_a_group_in_separate_namespaces() {
     let Some(NameEntry::Group(group)) = registry.lookup("verify", NameKind::Group) else {
         panic!("verify group missing");
     };
-    assert_eq!(group.commands.len(), 8);
+    assert_eq!(group.commands.len(), 9);
     assert!(group.commands.iter().all(|c| c.name != "verify"));
-    assert_eq!(registry.commands_in("verify").unwrap().len(), 8);
+    assert_eq!(registry.commands_in("verify").unwrap().len(), 9);
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn require_command_and_group_report_unknown_names() {
 fn debug_output_counts_commands() {
     let registry = Registry::load_embedded().unwrap();
     let text = format!("{registry:?}");
-    assert!(text.contains("commands: 177"), "{text}");
+    assert!(text.contains("commands: 187"), "{text}");
 }
 
 #[test]

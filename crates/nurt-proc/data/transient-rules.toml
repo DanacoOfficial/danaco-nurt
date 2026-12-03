@@ -1,0 +1,104 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# Transient failures of programs: output that a repeated run can overcome, and
+# command lines that are safe to repeat.
+#
+# Format `nurt-transient-rules/1`:
+#
+# * `[[transient]]` is a rule with a `name` (the cause reported in `retried`)
+#   and a `pattern`, a regular expression of the `regex` crate. Rules are
+#   matched against the last 200 lines of the output of a failed run, in the
+#   order of the table; the first rule that matches names the cause. Letter
+#   case is ignored where the pattern says `(?i)`.
+# * `[[never]]` is a rule of the same form for output that is never repeated:
+#   compiler errors and failed tests. A `never` rule that matches stops the
+#   retry even when a `transient` rule matches as well, and even for
+#   `retry_on: codes`.
+# * `[[idempotent]]` is a command-line pattern of the format
+#   `nurt-argv-rules/1` (see `run-effects.toml`). A run of a command line that
+#   matches may be repeated although the earlier attempt changed files.
+#
+# The tables are data: the same output gives the same decision. The corpus
+# `transient-corpus.toml` holds the examples every rule is tested with.
+
+format = "nurt-transient-rules/1"
+
+[[transient]]
+name = "ETIMEDOUT"
+pattern = '(?i)\bETIMEDOUT\b|\bconnection timed out\b|\bconnection timeout\b|\boperation timed out after \d+'
+
+[[transient]]
+name = "ECONNRESET"
+pattern = '(?i)\bECONNRESET\b|\bconnection reset by peer\b'
+
+[[transient]]
+name = "EAI_AGAIN"
+pattern = '(?i)\bEAI_AGAIN\b|\btemporary failure in name resolution\b'
+
+[[transient]]
+name = "registry_5xx"
+pattern = '(?i)\b(bad gateway|service (temporarily )?unavailable|gateway time-?out)\b|\b(http|status)( code)?[ :=/\d.]{0,12}\b50[234]\b'
+
+[[transient]]
+name = "file_lock"
+pattern = '(?i)\bblocking waiting for file lock\b|\bcould not get lock /var/(lib|cache)/(dpkg|apt)\b'
+
+[[transient]]
+name = "text_file_busy"
+pattern = '(?i)\btext file busy\b|\bETXTBSY\b'
+
+[[transient]]
+name = "database_locked"
+pattern = '(?i)\bdatabase is locked\b|\bSQLITE_BUSY\b'
+
+[[never]]
+name = "compile_error"
+pattern = '\berror\[E\d{4}\]|\berror: could not compile\b|\berror (TS|CS)\d+\b|\.(c|cc|cpp|h|hpp|rs|go|java|kt|swift|cs|ts|tsx|js|py):\d+(:\d+)?: (fatal )?error\b|\bSyntaxError\b|\bundefined reference to\b|\bcannot find symbol\b'
+
+[[never]]
+name = "test_failure"
+pattern = '(?m)\btest result: FAILED\b|^FAILED\b|^FAIL[: ]|^--- FAIL:|\b[1-9]\d* (tests? )?failed\b|\bAssertionError\b|\bpanicked at\b|^failures:$|\bnpm ERR! Test failed\b'
+
+[[idempotent]]
+pattern = "cargo fetch|build|check|metadata|doc"
+
+[[idempotent]]
+pattern = "npm ci|install|audit|view|ping"
+
+[[idempotent]]
+pattern = "pnpm install|fetch"
+
+[[idempotent]]
+pattern = "yarn install"
+
+[[idempotent]]
+pattern = "pip|pip3 install|download"
+
+[[idempotent]]
+pattern = "uv sync"
+
+[[idempotent]]
+pattern = "poetry install"
+
+[[idempotent]]
+pattern = "go mod download|verify"
+
+[[idempotent]]
+pattern = "go build"
+
+[[idempotent]]
+pattern = "git fetch|ls-remote"
+
+[[idempotent]]
+pattern = "docker|podman pull"
+
+[[idempotent]]
+pattern = "apt|apt-get update"
+
+[[idempotent]]
+pattern = "dotnet restore|build"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

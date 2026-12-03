@@ -6,7 +6,7 @@
 // Responsibility:   Preparation and start of a test run, shared by `test.run` and `test.failed`.
 // Dependencies:     nurt_contracts, nurt_proc, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preparation and start of a test run, shared by `test.run` and
@@ -17,19 +17,21 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Result};
-use nurt_contracts::record::TestResult;
+use nurt_contracts::record::{Job, TestResult};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
     EffectOutcome, EffectPlan, Event, ExecCtx, LogEvent, LogLevel, RecordStream, StageOutput,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
-use nurt_proc::{ToolOutcome, ToolRun, run_tool};
+use nurt_proc::{ToolOutcome, ToolResult, ToolRun, run_tool};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use super::args::TOOL_KIND;
 use super::finish;
 use crate::fingerprint;
 use crate::iface::{EntryKind, verify_store};
+use crate::progress::history::Key;
 use crate::test::command::plan as build_command;
 use crate::test::detect::detect;
 use crate::test::{CommandPlan, Framework, PlanRequest};
@@ -88,6 +90,44 @@ pub(super) struct RunSpec {
     pub(super) fingerprint: Option<String>,
     pub(super) only_ids: Vec<String>,
     pub(super) shape: Shape,
+}
+
+impl RunSpec {
+    /// Key of the history of the runs that are like this one: the same
+    /// framework in the same directory over the same scope. A run of a few
+    /// targets, of a filter, of failed tests only, or of a command of the user
+    /// takes a different time than the whole suite, so it has a key of its own.
+    pub(super) fn history_key(&self) -> Key {
+        let scope = if !self.only_ids.is_empty() {
+            Some("rerun".to_owned())
+        } else if self.framework == Framework::Custom.name() {
+            Some(digest(&self.argv))
+        } else if self.targets.is_empty() && self.filter.is_none() {
+            None
+        } else {
+            let mut parts = self.targets.clone();
+            parts.push(self.filter.clone().unwrap_or_default());
+            Some(digest(&parts))
+        };
+        let tool = match scope {
+            Some(scope) => format!("{}:{scope}", self.framework),
+            None => self.framework.clone(),
+        };
+        Key::new(HISTORY_COMMAND, &tool, &self.dir)
+    }
+}
+
+/// Command of the history of test runs.
+const HISTORY_COMMAND: &str = "test.run";
+
+/// Eight hexadecimal digits that tell a list of arguments from another.
+fn digest(parts: &[String]) -> String {
+    let mut hasher = Sha256::new();
+    for part in parts {
+        hasher.update(part.as_bytes());
+        hasher.update([0]);
+    }
+    hex::encode(hasher.finalize())[..8].to_owned()
 }
 
 /// Request after the framework was chosen.
@@ -243,12 +283,30 @@ pub(super) fn preview(ctx: &ExecCtx, prepared: &Prepared) -> EffectPlan {
     plan.with_state(prepared.clone())
 }
 
-/// Starts the run and, when it ends within the waiting time, finishes it.
-pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOutcome<'a>> {
+/// Run that was started: finished within the waiting time, or continuing
+/// as a job.
+pub(super) enum Started {
+    /// The framework ended; the run is not finished yet.
+    Finished(Box<RunSpec>, Box<ToolResult>),
+    /// The framework continues in the background.
+    Background(Box<Job>),
+}
+
+/// Starts the run and waits for the framework up to `wait` (`None` waits
+/// until it ends).
+///
+/// `wrap` changes the data that a background job keeps for its finisher, for
+/// a caller that finishes the job together with other work.
+pub(super) fn start(
+    ctx: &ExecCtx,
+    prepared: &Prepared,
+    wait: Option<Duration>,
+    wrap: Option<&dyn Fn(serde_json::Value) -> serde_json::Value>,
+) -> Result<Started> {
     let store = verify_store();
     let run_id = store.next_id(ctx, EntryKind::TestRun)?;
     let request = &prepared.request;
-    let plan = command_for(ctx, &prepared, &run_id);
+    let plan = command_for(ctx, prepared, &run_id);
     fs::create_dir_all(reports_dir(ctx)).map_err(|failure| {
         Error::new(
             ErrorCode::Io,
@@ -301,6 +359,10 @@ pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOut
             format!("cannot encode the run: {failure}"),
         )
     })?;
+    let finish_data = match wrap {
+        Some(wrap) => wrap(finish_data),
+        None => finish_data,
+    };
     let tool = ToolRun {
         command: plan.argv,
         cwd: request.dir.clone(),
@@ -312,15 +374,23 @@ pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOut
         label: Some(format!("test {}", prepared.framework.name())),
         finish_data: Some(finish_data),
     };
-    let outcome = run_tool(ctx, tool, request.wait).map_err(missing_program)?;
-    match outcome {
-        ToolOutcome::Finished(result) => {
+    let outcome = run_tool(ctx, tool, wait).map_err(missing_program)?;
+    Ok(match outcome {
+        ToolOutcome::Finished(result) => Started::Finished(Box::new(spec), result),
+        ToolOutcome::Background(job) => Started::Background(job),
+    })
+}
+
+/// Starts the run and, when it ends within the waiting time, finishes it.
+pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOutcome<'a>> {
+    match start(ctx, &prepared, prepared.request.wait, None)? {
+        Started::Finished(spec, result) => {
             let finished = finish::finish(ctx, &spec, &result)?;
             let output = StageOutput::records(RecordStream::from_records(finished.items))
                 .with_header(finished.header);
             Ok(EffectOutcome::new(output))
         }
-        ToolOutcome::Background(job) => {
+        Started::Background(job) => {
             let output = StageOutput::records(RecordStream::once(Record::from(*job)));
             let mut outcome = EffectOutcome::new(output);
             outcome.detached = true;

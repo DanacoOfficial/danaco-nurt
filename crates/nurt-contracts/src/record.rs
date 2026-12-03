@@ -6,7 +6,7 @@
 // Responsibility:   Typed records that flow through pipelines.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Typed records that flow through pipelines.
@@ -1065,6 +1065,22 @@ text_enum! {
 }
 
 text_enum! {
+    /// What the list of changes of a run holds. The tracker watches
+    /// directories, not the process: the list is what was observed in the
+    /// watched directories while the program ran.
+    ChangesScope {
+        /// Changes observed in the watched directories while the program ran.
+        #[default]
+        Directory = "directory",
+        /// As `directory`, in a directory shared with other processes, such
+        /// as the temporary directory of the system, or one in which other
+        /// sessions made changes meanwhile; the list may hold changes of
+        /// other processes.
+        Shared = "shared",
+    }
+}
+
+text_enum! {
     /// Previous content kept before a run.
     Preimage {
         /// Nothing kept.
@@ -1759,6 +1775,35 @@ text_enum! {
 }
 
 text_enum! {
+    /// Verdict of an analysis or of a project check.
+    VerdictStatus {
+        /// Every requested check ran and found nothing that fails it.
+        #[default]
+        Passed = "passed",
+        /// A check that ran found something that fails it.
+        Failed = "failed",
+        /// A requested check did not run, so nothing is known about it; the
+        /// verdict is not `passed`.
+        Incomplete = "incomplete",
+    }
+}
+
+text_enum! {
+    /// Outcome of one step of a project check.
+    CheckStepStatus {
+        /// The step ran and found nothing that fails it.
+        #[default]
+        Passed = "passed",
+        /// The step ran and failed.
+        Failed = "failed",
+        /// The step did not run.
+        Skipped = "skipped",
+        /// The step could not be carried out, for example because it timed out.
+        Error = "error",
+    }
+}
+
+text_enum! {
     /// Check performed by an analysis tool.
     AnalyzeCheck {
         /// Type checking.
@@ -2034,8 +2079,62 @@ object_struct! {
     Progress {
         /// Percentage, when the output shows one.
         percent: Option<f64>,
-        /// Last progress line.
+        /// Last progress line. For a verification command (`test.run`,
+        /// `analyze.check`, `analyze.format`, `project.check`) the line holds
+        /// the counts without times, for example `41/118 tests`, so that it
+        /// does not age while the job runs.
         line: String,
+        /// Units finished (tests, checks or steps), for a verification command.
+        done: Option<u64>,
+        /// Units in all, when known.
+        total: Option<u64>,
+        /// Tests that passed, for a test run.
+        passed: Option<u64>,
+        /// Tests that failed, for a test run.
+        failed: Option<u64>,
+        /// Estimated total time of the run, from the history of earlier runs.
+        estimate: Option<Duration>,
+        /// Start of the whole command when the program of the job is one step
+        /// of it (`project.check`); the elapsed time shown with the line
+        /// counts from it, not from the start of the job.
+        begun: Option<Instant>,
+    }
+}
+
+impl Progress {
+    /// Whether the progress comes from a verification command and carries
+    /// counts or an estimate, so that its times are shown with the line.
+    #[must_use]
+    pub fn is_structured(&self) -> bool {
+        self.done.is_some() || self.total.is_some() || self.estimate.is_some()
+    }
+
+    /// The line with the times: `41/118 tests · elapsed 12s · est. 30s`. The
+    /// estimate is left out when it is unknown.
+    #[must_use]
+    pub fn describe(&self, elapsed: Duration) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        if !self.line.is_empty() {
+            parts.push(self.line.clone());
+        }
+        parts.push(format!("elapsed {}", compact_duration(elapsed.as_millis())));
+        if let Some(estimate) = self.estimate {
+            parts.push(format!("est. {}", compact_duration(estimate.as_millis())));
+        }
+        parts.join(" · ")
+    }
+}
+
+/// A time as whole seconds, minutes and hours: `12s`, `1m 05s`, `2h 03m`.
+#[must_use]
+pub fn compact_duration(millis: i64) -> String {
+    let seconds = (millis.max(0) + 500) / 1000;
+    if seconds < 60 {
+        format!("{seconds}s")
+    } else if seconds < 3600 {
+        format!("{}m {:02}s", seconds / 60, seconds % 60)
+    } else {
+        format!("{}h {:02}m", seconds / 3600, (seconds % 3600) / 60)
     }
 }
 
@@ -2098,6 +2197,32 @@ object_struct! {
         findings: Option<u64>,
         /// Time taken.
         duration: Option<Duration>,
+    }
+}
+
+object_struct! {
+    /// Outcome of one step in the verdict of a project check.
+    CheckStepSummary {
+        /// Step, for example `build`.
+        name: String,
+        /// Outcome.
+        status: CheckStepStatus,
+        /// Time taken.
+        duration: Option<Duration>,
+        /// Errors found.
+        errors: Option<u64>,
+        /// Warnings found.
+        warnings: Option<u64>,
+        /// Diagnostics that the previous check did not report.
+        new: Option<u64>,
+        /// Diagnostics of the previous check that are gone.
+        fixed: Option<u64>,
+        /// Counts of the step in words, for example `118 passed`.
+        detail: Option<String>,
+        /// Why the step was skipped or could not be carried out.
+        reason: Option<String>,
+        /// File with the complete output of the step.
+        output_file: Option<Path>,
     }
 }
 
@@ -2755,6 +2880,9 @@ record_struct! {
         replacements: Option<u64>,
         /// Rows inserted, updated or deleted by SQL statements.
         rows_changed: Option<u64>,
+        /// Journal operations of the session that changed the file; present
+        /// only in the result of `session.changes`.
+        operations: Option<u64>,
         /// Notes about the change, for example `crlf_preserved`.
         flags: Option<Vec<String>>,
         /// Similarity of a rename in percent.
@@ -2862,6 +2990,12 @@ record_struct! {
         tracking: Tracking,
         /// Directories watched for changes.
         watch: Vec<Path>,
+        /// What the list of changes holds; absent when changes are not
+        /// detected.
+        changes_scope: Option<ChangesScope>,
+        /// Number of changes left out of the list because the journal holds
+        /// them as operations of other sessions made while the program ran.
+        other_sessions: Option<u64>,
         /// How the program was started.
         launcher: Option<Launcher>,
         /// Signal that ended the process.
@@ -2914,6 +3048,13 @@ record_struct! {
         diagnostics: Option<ExecDiagnostics>,
         /// One line about a successful run: exit code, time, lines and bytes.
         digest: Option<String>,
+        /// Number of attempts, when `retry` allowed more than one.
+        attempts: Option<u64>,
+        /// Cause of each repeated attempt, in order: the name of the matched
+        /// rule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`.
+        retried: Option<Vec<String>>,
+        /// Job this run repeats, for a run started by `retry`.
+        retry_of: Option<String>,
     }
 }
 
@@ -2950,6 +3091,10 @@ record_struct! {
         finished: Option<Instant>,
         /// Last progress.
         progress: Option<Progress>,
+        /// Progress of a running verification job as one line with its times,
+        /// for example `running · 41/118 tests · elapsed 12s · est. 30s`;
+        /// absent for other jobs and after the end.
+        progress_line: Option<String>,
         /// Standard output, when requested.
         stdout: Option<String>,
         /// Standard error, when requested.
@@ -2980,6 +3125,14 @@ record_struct! {
         session: Option<String>,
         /// Total time suspended.
         suspended_total: Option<Duration>,
+        /// Errors and warnings of a recognised tool, after the end.
+        diagnostics: Option<ExecDiagnostics>,
+        /// One line about a successful run: exit code, time, lines and bytes.
+        digest: Option<String>,
+        /// Number of attempts, when `retry` allowed more than one.
+        attempts: Option<u64>,
+        /// Cause of each repeated attempt, in order.
+        retried: Option<Vec<String>>,
     }
 }
 
@@ -3962,6 +4115,10 @@ record_struct! {
         /// Hash of the repository state (`HEAD`, merge state, index tree and
         /// targets) for the `expect_state` parameter of a later call.
         state_token: Option<String>,
+        /// Command that continues the work after this operation.
+        next_step: Option<String>,
+        /// Number of paths that still have conflicts after the operation.
+        conflicts_left: Option<u64>,
     }
 }
 
@@ -4398,6 +4555,12 @@ record_struct! {
         duplication_percent: Option<f64>,
         /// Journal operation of the analysis.
         op: Option<u64>,
+        /// Verdict in three states; `passed` is true only for `passed`.
+        status: Option<VerdictStatus>,
+        /// Checks that did not run, each as `check: reason`.
+        not_run: Option<Vec<String>>,
+        /// What to do so that the checks that did not run can run.
+        hint: Option<String>,
     }
 }
 
@@ -4418,6 +4581,79 @@ record_struct! {
         config: Option<Path>,
         /// Command.
         command: Option<Vec<String>>,
+    }
+}
+
+record_struct! {
+    /// Verdict of a project check.
+    CheckRun (CheckRun) {
+        /// Identifier, for example `ck-4`.
+        id: String,
+        /// No step failed or ended in an error.
+        passed: bool,
+        /// Kind of project the steps were planned for, for example `cargo`.
+        project: String,
+        /// Project directory.
+        cwd: Path,
+        /// Outcome of every planned step, in order.
+        steps: Vec<CheckStepSummary>,
+        /// Start time.
+        started: Instant,
+        /// Time taken.
+        duration: Duration,
+        /// First step that failed or ended in an error.
+        failed_step: Option<String>,
+        /// Diagnostics of that step as `file:line:column code message`, as many
+        /// as `failures` allows.
+        first: Option<Vec<String>>,
+        /// Diagnostics of that step that are not listed in `first`.
+        more: Option<u64>,
+        /// Program that runs only the failed step again.
+        rerun: Option<String>,
+        /// Earlier check the diagnostics were compared with.
+        baseline: Option<String>,
+        /// Journal operation of the check.
+        op: Option<u64>,
+        /// Verdict in three states; `passed` is true only for `passed`.
+        status: Option<VerdictStatus>,
+        /// Steps that did not run, each as `step: reason`.
+        not_run: Option<Vec<String>>,
+        /// What to do so that the steps that did not run can run.
+        hint: Option<String>,
+    }
+}
+
+record_struct! {
+    /// One step of a project check.
+    CheckStep (CheckStep) {
+        /// Check the step belongs to, for example `ck-4`.
+        run: String,
+        /// Step, for example `build`.
+        name: String,
+        /// Outcome.
+        status: CheckStepStatus,
+        /// The step did not fail: true unless its status is `failed` or `error`.
+        passed: bool,
+        /// Time taken.
+        duration: Duration,
+        /// Errors found.
+        errors: u64,
+        /// Warnings found.
+        warnings: u64,
+        /// Diagnostics that the previous check did not report.
+        new: Option<u64>,
+        /// Diagnostics of the previous check that are gone.
+        fixed: Option<u64>,
+        /// Counts of the step in words, for example `118 passed`.
+        detail: Option<String>,
+        /// Why the step was skipped or could not be carried out.
+        reason: Option<String>,
+        /// First diagnostics as `file:line:column code message`.
+        first: Option<Vec<String>>,
+        /// Command of the step.
+        command: Option<Vec<String>>,
+        /// File with the complete output of the step.
+        output_file: Option<Path>,
     }
 }
 
@@ -4538,6 +4774,28 @@ record_struct! {
         ours: Option<String>,
         /// Object identifier of the other side.
         theirs: Option<String>,
+        /// Conflicting hunks of the file with their sides; present when
+        /// `git.resolve` lists a file whose conflict markers can be read.
+        hunks: Option<Vec<GitConflictHunk>>,
+    }
+}
+
+object_struct! {
+    /// One conflicting hunk of a file with conflict markers, with the content
+    /// of each side.
+    GitConflictHunk {
+        /// Number of the hunk among the conflicts of the file, from 1.
+        number: u64,
+        /// Line of the opening marker, from 1.
+        start: u64,
+        /// Line of the closing marker, from 1.
+        end: u64,
+        /// Content of the current side.
+        ours: String,
+        /// Content of the other side.
+        theirs: String,
+        /// Content of the common ancestor; present when the markers carry it.
+        base: Option<String>,
     }
 }
 
@@ -4694,6 +4952,8 @@ typed_records! {
     GitConflict(GitConflict) = "git_conflict",
     GitEffect(GitEffect) = "git_effect",
     GitTrashEntry(GitTrashEntry) = "git_trash_entry",
+    CheckRun(CheckRun) = "check_run",
+    CheckStep(CheckStep) = "check_step",
 }
 
 #[cfg(test)]

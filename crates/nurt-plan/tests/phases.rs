@@ -6,7 +6,7 @@
 // Responsibility:   Order of phases checked by the planner independently of binding.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Order of phases checked by the planner independently of binding: the
@@ -208,10 +208,32 @@ fn misplaced_phases_are_malformed() {
 }
 
 #[test]
-fn verify_without_pipeline_is_missing_parameter() {
+fn verify_without_pipeline_leaves_the_check_to_the_executor() {
     let bare = common::stage("verify", EffectKind::Read, Phase::Verify, Vec::new());
     let program = single(pipeline(find("/a"), vec![move_into("/b"), bare]));
-    assert_eq!(rejected(&program).code(), ErrorCode::MissingParam);
+    let plan = nurt_plan::plan(&program, &common::registry())
+        .expect("a verify without a check is planned");
+    let nurt_plan::PlanStatement::Operation(operation) = &plan.statements[0] else {
+        panic!("an operation");
+    };
+    let verify = operation.pipeline.stages.last().expect("the verify stage");
+    assert_eq!(verify.command(), "verify");
+    assert!(
+        verify.check.is_none(),
+        "no pipeline is planned for the check"
+    );
+}
+
+#[test]
+fn verify_with_a_value_that_is_not_a_pipeline_is_a_type_error() {
+    let wrong = common::stage(
+        "verify",
+        EffectKind::Read,
+        Phase::Verify,
+        vec![given("check", path("/c"))],
+    );
+    let program = single(pipeline(find("/a"), vec![move_into("/b"), wrong]));
+    assert_eq!(rejected(&program).code(), ErrorCode::Type);
 }
 
 #[test]

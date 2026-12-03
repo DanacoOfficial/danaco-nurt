@@ -6,7 +6,7 @@
 // Responsibility:   Types of an execution plan.
 // Dependencies:     nurt_contracts, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Types of an execution plan.
@@ -532,6 +532,10 @@ pub enum ConstructShape {
     Steps {
         /// Planned steps.
         body: Vec<PlanStatement>,
+        /// The `verify` that ends the block; it checks the effect of every
+        /// step, and a failed check rolls back all of them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        verify: Option<BoundStage>,
     },
     /// `define name(…) { … }`.
     Define {
@@ -606,7 +610,7 @@ impl ConstructPlan {
             ConstructShape::Each { body, .. }
             | ConstructShape::Repeat { body, .. }
             | ConstructShape::While { body, .. }
-            | ConstructShape::Steps { body }
+            | ConstructShape::Steps { body, .. }
             | ConstructShape::Define { body, .. } => vec![body.as_slice()],
             _ => Vec::new(),
         }

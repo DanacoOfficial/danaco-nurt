@@ -6,7 +6,7 @@
 // Responsibility:   Planning of the control constructs.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of the control constructs: the plan keeps the structure, every
@@ -50,7 +50,11 @@ fn when(
 }
 
 fn steps(body: Vec<BoundStatement>) -> BoundStatement {
-    BoundStatement::Steps(BoundSteps { body, span: None })
+    BoundStatement::Steps(BoundSteps {
+        body,
+        verify: None,
+        span: None,
+    })
 }
 
 fn remove() -> BoundStatement {

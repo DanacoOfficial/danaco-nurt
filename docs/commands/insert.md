@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents insert. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # insert
@@ -20,16 +20,21 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-insert <text> in: <path> [name: value]...
+insert <text> in: <list<path>> [name: value]...
 line|match|node|entry |> insert <text> [name: value]...
 ```
 
 ## Description
 
-`insert` adds lines to text files. The source form inserts into the file
-`in`: before or after `line` with `position: before` or `after`, and at the
-start or the end of the file with `position: start` or `end`. Without
-`line`, `before` inserts at the start and `after` at the end of the file.
+`insert` adds lines to text files. The source form inserts into the files
+listed in `in`, as `replace` takes them: one path or a list of paths, each
+file once. The same place applies to every file: before or after `line` with
+`position: before` or `after`, and at the start or the end of the file with
+`position: start` or `end`. `position` is `after` when it is left out, and
+`line` can be left out: without it, `before` inserts at the start and `after`
+at the end of the file, so `insert "text" in: "/a/f"` appends a line. The
+files are planned before any is written: a `line` outside one of the files
+fails with `E_OUT_OF_RANGE` and changes none of them.
 
 The stage form inserts at every input record. A `line` or `match` record
 names its line, and `before` or `after` places the text before or after that
@@ -52,7 +57,7 @@ outside the file fails with `E_OUT_OF_RANGE` and changes nothing.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `text` | `text` | required | Text to insert. |
-| `in` | `path` | required | File in the source form. |
+| `in` | `list<path>` | required | Files in the source form. |
 | `line` | `int` | none | Line number in the source form. |
 | `position` | `enum(before\|after\|start\|end)` | `after` | Place of the text relative to the line, match or file. |
 | `ensure_newline` | `bool` | `false` | End the inserted text with a line ending. |
@@ -101,6 +106,19 @@ search "fn main" "/home/user/app/src/main.rs" |> insert "// Entry point of the p
 ] }
 ```
 
+Insert a line before line 1 of several files in one call:
+
+```nurt example
+insert "// Part of the parser." in: ["/home/user/app/src/a.rs", "/home/user/app/src/b.rs"] line: 1 position: before
+```
+
+```json fs-before
+{ "format": "nurt-fs-snapshot/1", "entries": [
+  { "path": "/home/user/app/src/a.rs", "type": "file", "content_utf8": "fn a() {}\n" },
+  { "path": "/home/user/app/src/b.rs", "type": "file", "content_utf8": "fn b() {}\n" }
+] }
+```
+
 Append a line at the end of a file:
 
 ```nurt example
@@ -131,7 +149,7 @@ find "/home/user/app/src" glob: "*.rs" |> insert "// Part of the parser." positi
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_OUT_OF_RANGE` | the line lies outside the file | give a line from 1 to the number of lines |
-| `E_MISSING_PARAM` | the source form has no `in` | name the file with `in` |
+| `E_MISSING_PARAM` | the source form has no `in`, or an empty list | name the files with `in` |
 | `E_STALE` | the file changed since it was read, or does not have the `if_match` tag | read the file again and repeat the change |
 | `E_BINARY` | the file is binary | insert into text files only |
 | `E_ENCODING` | the encoding of the file cannot represent the text | convert the file with `convert` first |

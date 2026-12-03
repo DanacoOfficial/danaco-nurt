@@ -6,7 +6,7 @@
 // Responsibility:   Operations on jobs used by the commands `jobs`, `stop`, `suspend`, `resume`, `retry` and `remove`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations on jobs used by the commands `jobs`, `stop`, `suspend`,
@@ -25,10 +25,62 @@ use super::record::{path_value, with_elapsed};
 use super::runner::POLL_INTERVAL;
 use super::state::{Action, check_action, is_live};
 use super::table::{JobFile, JobTable};
-use crate::iface::{Components, OutputView, RenderedOutput, RunKind, RunRequest, ShowMode};
+use crate::iface::{
+    Components, OutputStore, OutputView, RenderedOutput, RunKind, RunRequest, ShowMode,
+};
 
-/// Number of last output lines shown by the status of a job.
+/// Number of last output lines shown by the status of a running job.
 pub(crate) const STATUS_TAIL_LINES: u32 = 5;
+
+/// Pause between two looks at the jobs a call of `jobs` waits for.
+const WAIT_POLL: Duration = Duration::from_millis(100);
+
+/// Matching lines returned for a job in `jobs … until: output`.
+const MATCH_LINES: u32 = 3;
+
+/// What a call of `jobs` without an identifier waits for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Until {
+    /// One of the jobs ends.
+    AnyFinished,
+    /// Every one of the jobs ends.
+    AllFinished,
+    /// A line of the output of one of the jobs matches a pattern.
+    Output,
+}
+
+/// End of a wait for several jobs.
+#[derive(Debug)]
+pub(crate) struct Waited {
+    /// Jobs that ended, or for `Until::Output` the jobs whose output matched
+    /// with the matching lines.
+    pub(crate) jobs: Vec<Job>,
+    /// Jobs that still run.
+    pub(crate) running: Vec<Job>,
+    /// The time limit ended the wait before the condition held.
+    pub(crate) timed_out: bool,
+    /// Time waited.
+    pub(crate) waited: Duration,
+}
+
+/// One job watched by [`JobStore::wait_for`].
+struct Watch {
+    id: String,
+    file: Option<JobFile>,
+    store: Option<Arc<dyn OutputStore>>,
+    cursor: Option<String>,
+    /// The output was read to its end after the job ended.
+    complete: bool,
+    hit: Option<RenderedOutput>,
+}
+
+impl Watch {
+    fn live(&self) -> bool {
+        self.file
+            .as_ref()
+            .is_some_and(|file| is_live(file.record.state))
+    }
+}
 
 /// The jobs of the state directory of one execution context.
 pub(crate) struct JobStore<'a> {
@@ -129,16 +181,165 @@ impl<'a> JobStore<'a> {
     /// # Errors
     ///
     /// Fails with `E_IO` when the output cannot be read.
-    pub(crate) fn status(&self, file: &JobFile) -> Result<Job> {
-        let view = OutputView {
-            show: ShowMode::Both,
-            head: Some(0),
-            tail: Some(STATUS_TAIL_LINES),
-            ..OutputView::default()
+    pub(crate) fn status(
+        &self,
+        file: &JobFile,
+        head: Option<u32>,
+        tail: Option<u32>,
+    ) -> Result<Job> {
+        let max_bytes = self.ctx.config().output.max_bytes;
+        let mut view = if is_live(file.record.state) {
+            OutputView {
+                show: ShowMode::Both,
+                head: Some(0),
+                tail: Some(STATUS_TAIL_LINES),
+                max_bytes,
+                ..OutputView::default()
+            }
+        } else {
+            // A finished job shows what the run showed: the end of the
+            // output, the errors of a known tool, within the same budget.
+            let mut view = file.request.0.view.clone();
+            view.quiet_on_success = false;
+            if view.show == ShowMode::None {
+                view.show = ShowMode::Auto;
+            }
+            if view.max_bytes == 0 {
+                view.max_bytes = max_bytes;
+            }
+            view
         };
+        if head.is_some() || tail.is_some() {
+            view.compact = false;
+            view.head = head.or(view.head);
+            view.tail = tail.or(view.tail);
+        }
         let store = self.components.spool.open(self.ctx, file.id())?;
         let output = store.render(&view, exit_code(file))?;
         Ok(with_output(self.record(file), &output))
+    }
+
+    /// Waits up to `limit` for the jobs `ids` as `until` says; `pattern` is
+    /// the regular expression of `Until::Output`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_CANCELLED` or `E_TIMEOUT` when the call ends first, and
+    /// with `E_IO` when the job table or an output cannot be read.
+    pub(crate) fn wait_for(
+        &self,
+        ids: &[String],
+        until: Until,
+        pattern: Option<&str>,
+        limit: Duration,
+    ) -> Result<Waited> {
+        let clock = self.ctx.clock();
+        let start = clock.monotonic();
+        let deadline = start.saturating_add(limit);
+        let view = pattern.map(|pattern| OutputView {
+            show: ShowMode::Both,
+            head: Some(MATCH_LINES),
+            tail: None,
+            filter: Some(pattern.to_owned()),
+            ..OutputView::default()
+        });
+        let mut watches: Vec<Watch> = ids
+            .iter()
+            .map(|id| Watch {
+                id: id.clone(),
+                file: None,
+                store: None,
+                cursor: None,
+                complete: false,
+                hit: None,
+            })
+            .collect();
+        let mut timed_out = false;
+        loop {
+            for watch in &mut watches {
+                watch.file = match self.table.get(&watch.id) {
+                    Ok(file) => Some(file),
+                    Err(error) if error.code() == ErrorCode::UnknownJob => None,
+                    Err(error) => return Err(error),
+                };
+                if let Some(view) = &view {
+                    self.scan(watch, view)?;
+                }
+            }
+            let present = watches.iter().filter(|watch| watch.file.is_some()).count();
+            let ended = watches
+                .iter()
+                .filter(|watch| watch.file.is_some() && !watch.live())
+                .count();
+            let done = match until {
+                Until::AnyFinished => ended > 0 || present == 0,
+                Until::AllFinished => ended == present,
+                Until::Output => {
+                    watches.iter().any(|watch| watch.hit.is_some())
+                        || watches
+                            .iter()
+                            .all(|watch| watch.file.is_none() || (!watch.live() && watch.complete))
+                }
+            };
+            if done {
+                break;
+            }
+            let now = clock.monotonic();
+            if now >= deadline {
+                timed_out = true;
+                break;
+            }
+            self.ctx
+                .sleep(WAIT_POLL.min(deadline.saturating_sub(now)))?;
+        }
+        let mut jobs = Vec::new();
+        let mut running = Vec::new();
+        for watch in &watches {
+            let Some(file) = &watch.file else { continue };
+            match (&watch.hit, watch.live()) {
+                (Some(hit), _) => jobs.push(with_output(self.record(file), hit)),
+                (None, true) => running.push(self.record(file)),
+                (None, false) => jobs.push(self.record(file)),
+            }
+        }
+        if until == Until::Output && jobs.iter().any(|job| job.stdout.is_some()) {
+            jobs.retain(|job| job.stdout.is_some());
+        }
+        Ok(Waited {
+            jobs,
+            running,
+            timed_out,
+            waited: clock.monotonic().saturating_sub(start),
+        })
+    }
+
+    /// Reads the output of a watched job that was not read to its end and
+    /// keeps the first matching lines.
+    fn scan(&self, watch: &mut Watch, view: &OutputView) -> Result<()> {
+        if watch.hit.is_some() || watch.complete {
+            return Ok(());
+        }
+        let Some(file) = &watch.file else {
+            return Ok(());
+        };
+        let ended = !is_live(file.record.state);
+        if watch.store.is_none() {
+            watch.store = self.components.spool.open(self.ctx, &watch.id).ok();
+        }
+        let Some(store) = &watch.store else {
+            watch.complete = ended;
+            return Ok(());
+        };
+        let output = store.read_since(watch.cursor.as_deref(), view)?;
+        if output.output_cursor.is_some() {
+            watch.cursor.clone_from(&output.output_cursor);
+        }
+        if !output.stdout.is_empty() || !output.stderr.is_empty() {
+            watch.hit = Some(output);
+        } else if ended && output.stdout_read + output.stderr_read == 0 {
+            watch.complete = true;
+        }
+        Ok(())
     }
 
     /// Output of a job written after `since`.
@@ -269,6 +470,12 @@ impl<'a> JobStore<'a> {
             request.kind = RunKind::Retry;
         }
         request.retry_of = Some(id.to_owned());
+        // The repetition belongs to the session that asks for it, so that
+        // `jobs` of that session lists it, whoever started the first run; a
+        // request without a session keeps the session of the first run.
+        if let Some(session) = self.ctx.options().session.clone() {
+            request.session = Some(session);
+        }
         Ok(request)
     }
 
@@ -288,7 +495,7 @@ fn exit_code(file: &JobFile) -> Option<i32> {
         .and_then(|code| i32::try_from(code).ok())
 }
 
-fn with_output(mut job: Job, output: &RenderedOutput) -> Job {
+pub(super) fn with_output(mut job: Job, output: &RenderedOutput) -> Job {
     job.stdout = Some(output.stdout.clone());
     job.stderr = Some(output.stderr.clone());
     job.stdout_bytes = Some(output.stdout_bytes);

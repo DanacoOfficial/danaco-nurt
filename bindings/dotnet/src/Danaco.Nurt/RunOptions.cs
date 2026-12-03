@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/RunOptions.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -22,6 +22,9 @@ public sealed class RunOptions
 {
     /// <summary>Only computes targets and effect; changes nothing (<c>preview</c>).</summary>
     public bool? Preview { get; init; }
+
+    /// <summary>Approves a change that reaches the thresholds of a large change; without it the change is planned and not applied (<c>approve</c>).</summary>
+    public bool? Approve { get; init; }
 
     /// <summary>Absolute directory against which relative paths are resolved (<c>base</c>).</summary>
     public string? Base { get; init; }
@@ -46,6 +49,9 @@ public sealed class RunOptions
 
     /// <summary>Largest number of characters of a single text field; 0 means no limit (<c>max_chars</c>).</summary>
     public int? MaxChars { get; init; }
+
+    /// <summary>Largest number of characters of the rendered text of the response; 0 means no limit (<c>budget_chars</c>).</summary>
+    public int? BudgetChars { get; init; }
 
     /// <summary>Absolute path of a file that receives the full result instead of the response (<c>save_to</c>).</summary>
     public string? SaveTo { get; init; }

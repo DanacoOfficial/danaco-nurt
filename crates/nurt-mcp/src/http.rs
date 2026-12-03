@@ -6,7 +6,7 @@
 // Responsibility:   Streamable HTTP transport.
 // Dependencies:     axum, rmcp, tokio
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Streamable HTTP transport.
@@ -381,7 +381,7 @@ fn same_token(given: &[u8], expected: &[u8]) -> bool {
 mod tests {
     use std::net::SocketAddr;
 
-    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, same_token};
+    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, non_empty_token, same_token};
 
     #[test]
     fn tokens_match_only_when_equal() {

@@ -6,7 +6,7 @@
 // Responsibility:   Agreement of the record stages with the command catalog: names, parameters, types, defaults and accepted record kinds.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Agreement of the record stages with the command catalog: names,
@@ -69,7 +69,13 @@ const SIGNATURES: &[(&str, &[Param])] = &[
             ("if_match", "text", None, false, CONDITION),
         ],
     ),
-    ("verify", &[("check", "pipeline", None, true, None)]),
+    (
+        "verify",
+        &[
+            ("check", "pipeline", None, false, None),
+            ("allow_incomplete", "bool", Some("false"), false, None),
+        ],
+    ),
     (
         "group",
         &[

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `git.merge` actions against repositories in temporary directories, with a recording journal that can undo each action.
 // Dependencies:     bstr, gix_hash, gix_index, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.merge` actions against repositories in temporary
@@ -25,6 +25,8 @@ use nurt_contracts::report::Notable;
 use nurt_contracts::stage::StageImpl;
 use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
+use nurt_git::repo::GitRepo;
+use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
 
 use super::fixture::{Fixture, TEST_TIME};
 use super::*;
@@ -44,7 +46,15 @@ fn signature() -> gix::actor::Signature {
 
 /// The base files with `changes` applied.
 fn files(changes: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
-    let mut out: BTreeMap<&str, &str> = BASE.iter().copied().collect();
+    files_over(BASE, changes)
+}
+
+/// The files `base` with `changes` applied.
+fn files_over(
+    base: &[(&'static str, &'static str)],
+    changes: &[(&'static str, &'static str)],
+) -> Vec<(&'static str, &'static str)> {
+    let mut out: BTreeMap<&str, &str> = base.iter().copied().collect();
     for (path, content) in changes {
         if *content == GONE {
             out.remove(path);
@@ -68,13 +78,26 @@ impl Repo {
     /// an empty change list keeps the branch at the base. `main` is
     /// checked out.
     fn new(main: &[(&'static str, &'static str)], topic: &[(&'static str, &'static str)]) -> Self {
+        Self::over(BASE, main, topic)
+    }
+
+    /// Like [`Repo::new`], with the base commit holding the files `base`.
+    fn over(
+        base_files: &[(&'static str, &'static str)],
+        main: &[(&'static str, &'static str)],
+        topic: &[(&'static str, &'static str)],
+    ) -> Self {
         let fixture = Fixture::new();
-        let base = fixture.commit(fixture.tree(BASE), &[], "base");
+        let base = fixture.commit(fixture.tree(base_files), &[], "base");
         let side = |changes: &[(&'static str, &'static str)], name: &str| {
             if changes.is_empty() {
                 base
             } else {
-                fixture.commit(fixture.tree(&files(changes)), &[base], name)
+                fixture.commit(
+                    fixture.tree(&files_over(base_files, changes)),
+                    &[base],
+                    name,
+                )
             }
         };
         let main = side(main, "main");
@@ -352,15 +375,27 @@ fn conflict_leaves_markers_stages_and_state_files() {
     assert!(repo.has_git("AUTO_MERGE"));
     assert_eq!(repo.read_git("ORIG_HEAD"), hex_line(repo.main));
     assert_eq!(repo.branch(), repo.main);
+    let effect = result.effect(repo.root());
+    assert_eq!(effect.in_progress, Some(GitInProgress::Merge));
+    assert_eq!(effect.merge_head, Some(repo.topic.to_string()));
+    assert_eq!(effect.conflicts.map(|list| list.len()), Some(1));
+}
+
+#[test]
+fn conflict_error_lists_the_files_with_their_hunks_and_no_json_detail() {
+    let repo = conflicting();
+    let result = repo.run(&repo.start("topic")).expect("merge");
     let error = result
         .conflict_error(&repo.label())
         .expect("conflict error");
     assert_eq!(error.code(), ErrorCode::GitConflict);
     assert_eq!(error.data().sample, vec!["f.txt".to_owned()]);
-    let effect = result.effect(repo.root());
-    assert_eq!(effect.in_progress, Some(GitInProgress::Merge));
-    assert_eq!(effect.merge_head, Some(repo.topic.to_string()));
-    assert_eq!(effect.conflicts.map(|list| list.len()), Some(1));
+    let located = result
+        .conflict_error_in(&repo.label(), Some(repo.root()))
+        .expect("conflict error");
+    assert_eq!(located.data().sample, vec!["f.txt (1 hunk)".to_owned()]);
+    assert!(!located.data().details.contains_key("conflicts"));
+    assert!(located.data().effect_applied);
 }
 
 #[test]
@@ -671,6 +706,114 @@ fn parses_action_and_fast_forward_values() {
     }
     assert_eq!(MergeAction::default(), MergeAction::Start);
     assert_eq!(FastForward::default(), FastForward::Auto);
+}
+
+/// The base of [`two_hunks`]: the file `f.txt` has nine lines.
+const NINE_LINES: &[(&str, &str)] = &[
+    ("a.txt", "a\n"),
+    ("f.txt", "1\n2\n3\n4\n5\n6\n7\n8\n9\n"),
+    ("u.txt", "u\n"),
+];
+
+/// A repository whose merge of `topic` stops with two conflicting hunks in
+/// `f.txt`, the first and the last line, separated by seven unchanged lines:
+/// changes closer to each other make one hunk.
+fn two_hunks() -> Repo {
+    Repo::over(
+        NINE_LINES,
+        &[("f.txt", "m1\n2\n3\n4\n5\n6\n7\n8\nm9\n")],
+        &[("f.txt", "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n")],
+    )
+}
+
+/// Settles `f.txt` of the stopped merge through `git.resolve`, in one journal
+/// operation.
+fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
+    let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
+    let request = ResolveRequest {
+        path: "f.txt".into(),
+        take,
+        choices: choices
+            .iter()
+            .map(|(number, side)| (*number, Choice::Side(*side)))
+            .collect(),
+    };
+    let plan = resolve::plan(&git, &request).expect("plan");
+    let mut tx = repo.journal.begin();
+    plan.apply(&git, &mut tx).expect("apply");
+    Box::new(tx).commit().expect("commit");
+}
+
+#[test]
+fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
+    let repo = two_hunks();
+    repo.run(&repo.start("topic")).expect("merge");
+    assert_eq!(
+        repo.read("f.txt"),
+        "<<<<<<< HEAD\nm1\n=======\nt1\n>>>>>>> topic\n2\n3\n4\n5\n6\n7\n8\n<<<<<<< HEAD\nm9\n=======\nt9\n>>>>>>> topic\n"
+    );
+    resolve_f(&repo, None, &[(1, Side::Ours), (2, Side::Theirs)]);
+    assert_eq!(repo.read("f.txt"), "m1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
+    assert!(
+        repo.stages("f.txt")
+            .iter()
+            .all(|stage| *stage == Stage::Unconflicted)
+    );
+    let result = repo
+        .run(&repo.action(MergeAction::Continue))
+        .expect("continue");
+    let commit = result.commit.expect("merge commit");
+    let (parents, message, tree) = repo.commit_info(commit);
+    assert_eq!(parents, vec![repo.main, repo.topic]);
+    assert_eq!(message, "Merge branch 'topic'\n");
+    assert_eq!(
+        repo.fixture.read(tree, "f.txt").as_deref(),
+        Some("m1\n2\n3\n4\n5\n6\n7\n8\nt9\n")
+    );
+    assert!(!repo.has_git("MERGE_HEAD"));
+}
+
+#[test]
+fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
+    let repo = two_hunks();
+    repo.run(&repo.start("topic")).expect("merge");
+    let before = repo.state();
+    let stages = repo.stages("f.txt");
+    resolve_f(&repo, Some(Side::Theirs), &[]);
+    assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
+    repo.journal.undo_last();
+    assert_eq!(repo.state(), before);
+    assert_eq!(repo.stages("f.txt"), stages);
+    assert_eq!(
+        repo.stages("f.txt"),
+        vec![Stage::Base, Stage::Ours, Stage::Theirs]
+    );
+}
+
+#[test]
+fn a_partly_resolved_file_stays_unmerged_and_blocks_continue() {
+    let repo = two_hunks();
+    repo.run(&repo.start("topic")).expect("merge");
+    resolve_f(&repo, None, &[(1, Side::Ours)]);
+    assert_eq!(
+        repo.read("f.txt"),
+        "m1\n2\n3\n4\n5\n6\n7\n8\n<<<<<<< HEAD\nm9\n=======\nt9\n>>>>>>> topic\n"
+    );
+    assert_eq!(repo.stages("f.txt").len(), 3);
+    let error = repo
+        .run(&repo.action(MergeAction::Continue))
+        .expect_err("unmerged");
+    assert_eq!(error.data().problem.as_deref(), Some("unmerged_paths"));
+    assert!(
+        error
+            .data()
+            .fix
+            .iter()
+            .any(|fix| fix.starts_with("git.resolve"))
+    );
+    resolve_f(&repo, None, &[(1, Side::Both)]);
+    repo.run(&repo.action(MergeAction::Continue))
+        .expect("continue");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -6,7 +6,7 @@
 # Responsibility:   Script journal_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Journal cases: undo of every row of the coverage table, and the semantics of undo and redo.
@@ -81,6 +81,13 @@ PENDING_ROWS = {
                                  "before anything is changed",
     "archive.create-overwrite": "the command never overwrites a file: an existing archive fails with E_EXISTS "
                                 "before anything is changed",
+    "recipe-save": "the recipe file of the project is found from the base directory of the call, which the suite "
+                   "does not yet pass to a case of the journal, and the file of the account lies outside the "
+                   "directory of the case",
+    "recipe-remove": "the recipe file of the project is found from the base directory of the call, which the suite "
+                     "does not yet pass to a case of the journal, and the file of the account lies outside the "
+                     "directory of the case",
+    "recipe-run": "the effects are those of the program of the recipe, which the rows of its own commands cover",
 }
 """Coverage rows without a case, with the precondition the suite cannot yet establish."""
 
@@ -437,6 +444,10 @@ def group_rows(b: Coverage) -> None:
                  tree({"a.py": "def old_name():\n    pass\n", "b.py": "from a import old_name\nold_name()\n"}),
                  'code.symbols "old_name" path: ["${base}"] kind: function source: syntax match: exact '
                  '|> code.rename "new_name" source: syntax', "code.rename", requires=("feature:code",))
+    b.reversible("code.edit", "Undo of a change of a definition by its symbol restores the file.",
+                 tree({"a.py": "def old_name():\n    pass\n"}),
+                 'code.edit "a.py" "old_name" action: replace_body with: "return 1"', "code.edit",
+                 tree({"a.py": "def old_name():\n    return 1\n"}), requires=("feature:code",))
     notebook_rows = (
         ("notebook.insert", NOTEBOOK_ONE, 'notebook.insert "a.ipynb" index: 0 cell_type: code source: "print(2)"'),
         ("notebook.replace", NOTEBOOK_CODE, 'notebook.replace "a.ipynb" id: "c1" source: "print(9)"'),

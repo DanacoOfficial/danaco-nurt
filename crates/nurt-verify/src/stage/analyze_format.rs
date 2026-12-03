@@ -6,7 +6,7 @@
 // Responsibility:   The `analyze.format` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `analyze.format` command.
@@ -24,10 +24,12 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::Record;
 
-use crate::analyze::execute::run_captured;
+use crate::analyze::execute::{run_captured, run_in_scratch};
 use crate::analyze::format::{SAMPLE_LINES_MAX, changed_lines};
+use crate::analyze::output::ToolOutput;
 use crate::analyze::scope::{Scope, resolve};
-use crate::analyze::tools::{Tool, candidates, resolve_program};
+use crate::analyze::tools::{Tool, candidates, resolve_program, resolve_write_program};
+use crate::progress::Tracker;
 use crate::stage::analyze::{base_dir, bool_arg, count_arg, list_arg};
 
 /// Default number of changed lines shown per file.
@@ -74,10 +76,12 @@ fn in_scope(found: Vec<String>, own: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Files each available formatter would change, found with its check mode.
-fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<Vec<Batch>> {
+/// Files each available formatter would change, found with its check mode,
+/// and the number of formatters that could be started.
+fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<(Vec<Batch>, usize)> {
     let search = ctx.host().env_var("PATH");
     let mut batches = Vec::new();
+    let mut available = 0;
     for candidate in candidates(dir, &scope.extensions()) {
         let tool = candidate.tool;
         if !tool.formats() {
@@ -86,10 +90,14 @@ fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<Vec<Batch>> 
         let Some(program) = resolve_program(tool, dir, search.as_deref()) else {
             continue;
         };
+        let Some(writer) = resolve_write_program(tool, dir, search.as_deref()) else {
+            continue;
+        };
         let own = scope.with_extensions(tool.extensions());
         if own.is_empty() {
             continue;
         }
+        available += 1;
         let mut command = vec![program.to_string_lossy().into_owned()];
         command.extend(tool.check_args(&own));
         let captured = run_captured(ctx, dir, command, None)?;
@@ -102,13 +110,92 @@ fn plan_batches(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<Vec<Batch>> 
         if !files.is_empty() {
             batches.push(Batch {
                 tool,
-                program,
+                program: writer,
                 config: candidate.config.clone(),
                 files,
             });
         }
     }
-    Ok(batches)
+    Ok((batches, available))
+}
+
+/// Characters of the line of a formatter that names why it failed.
+const CAUSE_CHARS: usize = 200;
+
+/// Why a formatter failed: its exit code and the first line that it wrote,
+/// as ` (exit code 1): error: ...`; empty when it gave neither.
+fn cause_of(output: &ToolOutput) -> String {
+    let line = [&output.stderr, &output.stdout]
+        .into_iter()
+        .flat_map(|text| text.lines())
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(|line| line.chars().take(CAUSE_CHARS).collect::<String>());
+    match (output.exit_code, line) {
+        (Some(code), Some(line)) => format!(" (exit code {code}): {line}"),
+        (Some(code), None) => format!(" (exit code {code})"),
+        (None, Some(line)) => format!(": {line}"),
+        (None, None) => String::new(),
+    }
+}
+
+/// Rewrites the files of the batches with their formatters.
+fn write_batches(
+    ctx: &ExecCtx,
+    dir: &Path,
+    batches: &[Batch],
+    tracker: Option<&Tracker>,
+) -> Result<()> {
+    if let Some(tracker) = tracker {
+        tracker.plan(batches.len());
+    }
+    for batch in batches {
+        let Some(arguments) = batch.tool.write_args(&batch.files) else {
+            continue;
+        };
+        let mut command = vec![batch.program.to_string_lossy().into_owned()];
+        command.extend(arguments);
+        let exact = batch.files.iter().map(|file| dir.join(file)).collect();
+        let captured = run_captured(ctx, dir, command, Some(exact))?;
+        if captured.output.exit_code != Some(0) {
+            return Err(Error::new(
+                ErrorCode::Spawn,
+                format!(
+                    "{} failed to format the files{}",
+                    batch.tool.name(),
+                    cause_of(&captured.output)
+                ),
+            )
+            .with_fix("analyze.check checks: [format]"));
+        }
+        if let Some(tracker) = tracker {
+            tracker.done(ctx, batch.tool.name());
+        }
+    }
+    Ok(())
+}
+
+/// Files a formatting pass rewrote.
+pub(crate) struct Formatted {
+    /// Files that were rewritten.
+    pub(crate) files: Vec<String>,
+    /// Formatters that could be started; none means nothing could format.
+    pub(crate) tools: usize,
+}
+
+/// Rewrites the files in the scope that the available formatters would
+/// change, as `analyze.format` does.
+///
+/// # Errors
+///
+/// Fails when a formatter cannot be run or fails to format.
+pub(crate) fn format_in_place(ctx: &ExecCtx, dir: &Path, scope: &Scope) -> Result<Formatted> {
+    let (batches, tools) = plan_batches(ctx, dir, scope)?;
+    write_batches(ctx, dir, &batches, None)?;
+    Ok(Formatted {
+        files: batches.into_iter().flat_map(|batch| batch.files).collect(),
+        tools,
+    })
 }
 
 /// Directory for one sample under `base`, created new: a name that another
@@ -141,7 +228,7 @@ fn sample_of(ctx: &ExecCtx, dir: &Path, batch: &Batch, file: &str, limit: usize)
     }
     let mut command = vec![batch.program.to_string_lossy().into_owned()];
     command.extend(arguments);
-    let after = if prepared && run_captured(ctx, &scratch, command, None).is_ok() {
+    let after = if prepared && run_in_scratch(ctx, &scratch, command).is_ok() {
         std::fs::read_to_string(&target).ok()
     } else {
         None
@@ -164,13 +251,14 @@ impl EffectStage for Format {
             &list_arg(args, "path"),
             bool_arg(args, "changed_only", false),
         )?;
-        let batches = plan_batches(ctx, &dir, &scope)?;
+        let (batches, _) = plan_batches(ctx, &dir, &scope)?;
         let limit =
             count_arg(args, "sample_lines", SAMPLE_LINES_DEFAULT).clamp(1, SAMPLE_LINES_MAX);
         let mut plan = EffectPlan::new();
         for batch in &batches {
             for file in &batch.files {
-                let mut change = Change::new(file.clone(), ChangeAction::Modify);
+                let target = dir.join(file).to_string_lossy().into_owned();
+                let mut change = Change::new(target, ChangeAction::Modify);
                 let sample = sample_of(ctx, &dir, batch, file, limit);
                 change.added = Some(sample.iter().filter(|l| l.starts_with('+')).count() as u64);
                 change.removed = Some(sample.iter().filter(|l| l.starts_with('-')).count() as u64);
@@ -198,26 +286,16 @@ impl EffectStage for Format {
                 "the formatting plan is missing",
             ));
         };
-        for batch in &planned.batches {
-            let Some(arguments) = batch.tool.write_args(&batch.files) else {
-                continue;
-            };
-            let mut command = vec![batch.program.to_string_lossy().into_owned()];
-            command.extend(arguments);
-            let exact = batch
-                .files
-                .iter()
-                .map(|file| planned.dir.join(file))
-                .collect();
-            let captured = run_captured(ctx, &planned.dir, command, Some(exact))?;
-            if captured.output.exit_code != Some(0) {
-                return Err(Error::new(
-                    ErrorCode::Spawn,
-                    format!("{} failed to format the files", batch.tool.name()),
-                )
-                .with_fix("analyze.check checks: [format]"));
-            }
-        }
+        let tracker = Tracker::start(
+            ctx,
+            "analyze.format",
+            "formatters",
+            "all",
+            &planned.dir.to_string_lossy(),
+        );
+        let written = write_batches(ctx, &planned.dir, &planned.batches, Some(&tracker));
+        tracker.finish(ctx, written.is_ok());
+        written?;
         let records: Vec<Record> = Vec::new();
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::new(
             records.into_iter().map(Ok),

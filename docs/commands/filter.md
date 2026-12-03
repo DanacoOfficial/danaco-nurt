@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents filter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # filter
@@ -61,6 +61,14 @@ kind that is not known at binding are checked when the program runs, record
 by record, and stop it with the same errors. A `null` field value gives
 `false` or `null` as before. The condition is checked as written: `and` and
 `or` do not hide an error in their right operand from `check`.
+
+The right operand of `~` and `!~` is a regular expression. A literal
+`/…/` binds as written, whatever characters it holds (`|`, `(`, `)`, `[`,
+`]`, `.`, `*`, `?`, `\d`, anchors), and is never corrected. A text with an
+unknown escape in that place, as in `name ~ "\d+"`, has no other reading, so it
+is read as the regular expression with the same characters (correction `L24`)
+in programs that read and in programs that change; the result reports the
+correction and the program is not ambiguous.
 
 The stage is lazy: it reads the next input record only when the following
 stage asks for one, so `filter … |> first 10` stops reading the source after

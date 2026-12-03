@@ -6,7 +6,7 @@
 // Responsibility:   The `git.merge` command: starting a merge, concluding a stopped merge and aborting it.
 // Dependencies:     bstr, gix_hash, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.merge` command: starting a merge, concluding a stopped merge
@@ -322,10 +322,20 @@ impl MergeResult {
     }
 
     /// `E_GIT_CONFLICT` with the effect applied, when the merge stopped
-    /// with conflicts; the calls of `fix` stage the files and the next
-    /// steps continue or abort the merge.
+    /// with conflicts; the calls of `fix` list the conflicts with
+    /// `git.resolve` and stage the files, and the next steps continue or
+    /// abort the merge.
     #[must_use]
     pub fn conflict_error(&self, repo: &str) -> Option<Error> {
+        self.conflict_error_in(repo, None)
+    }
+
+    /// [`MergeResult::conflict_error`] for the working tree at `root`: the
+    /// sample names each conflicting file with the number of hunks left in
+    /// it (`f.txt (2 hunks)`), and the records of the conflicts, which
+    /// `git.resolve` lists, are not repeated in the error.
+    #[must_use]
+    pub fn conflict_error_in(&self, repo: &str, root: Option<&Path>) -> Option<Error> {
         if self.conflicts.is_empty() {
             return None;
         }
@@ -333,6 +343,11 @@ impl MergeResult {
             .conflicts
             .iter()
             .map(|conflict| conflict.path.to_str_lossy().into_owned())
+            .collect();
+        let labels: Vec<String> = self
+            .conflicts
+            .iter()
+            .map(|conflict| conflict.label(root))
             .collect();
         let mut error = Error::new(
             ErrorCode::GitConflict,
@@ -343,11 +358,8 @@ impl MergeResult {
         )
         .with_problem("conflicts")
         .with_effect_applied(true);
-        for path in &paths {
-            error = error.with_sample(path.clone());
-        }
-        if let Ok(records) = serde_json::to_value(self.records()) {
-            error = error.with_detail("conflicts", records);
+        for label in labels {
+            error = error.with_sample(label);
         }
         let list = paths
             .iter()
@@ -356,6 +368,7 @@ impl MergeResult {
             .join(", ");
         Some(
             error
+                .with_fix(format!("git.resolve {} action: list", quote(repo)))
                 .with_fix(format!(
                     "git.stage {} action: add paths: [{list}]",
                     quote(repo)
@@ -546,6 +559,7 @@ fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
         .collect::<Vec<_>>()
         .join(", ");
     Err(error
+        .with_fix(format!("git.resolve {} action: list", quote(label)))
         .with_fix(format!(
             "git.stage {} action: add paths: [{list}]",
             quote(label)

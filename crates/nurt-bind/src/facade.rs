@@ -6,7 +6,7 @@
 // Responsibility:   Binding of program text with notation correction.
 // Dependencies:     ScalarType, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of program text with notation correction.
@@ -18,12 +18,20 @@
 //! the surface tree, checks the correction invariants, and applies the
 //! budget and the policy of the correction classes before the program may
 //! run.
+//!
+//! A text that the reading rejects is read once more with the unquoted paths
+//! of the places of type `path` written as texts (see the `bare` module): the
+//! lexer cannot tell `/tmp` or `/tmp/a*.txt` from a regular expression, but
+//! the place can. The retry is silent, and positions of the corrections and of
+//! the errors then refer to the text with the paths quoted. A text that still
+//! does not read reports the error of the retry, which is the error of the
+//! rest of the program and not of a path.
 
 use nurt_contracts::ast::{
     AstDocument, Expr, Head, Pipeline, Ref, Stage as SurfaceStage, Statement,
 };
 use nurt_contracts::bound::{BoundDocument, BoundHead, BoundPipeline, BoundStatement, Phase};
-use nurt_contracts::config::Config;
+use nurt_contracts::config::{Config, SyntaxConfig};
 use nurt_contracts::error::{At, Candidate as ErrorCandidate, Error, ErrorCode, Stage};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::report::TextPosition;
@@ -43,6 +51,7 @@ use nurt_correct::tables::Tables;
 use nurt_syntax::hash::ast_hash;
 use nurt_syntax::print::try_print;
 
+use crate::bare::quote_path_places;
 use crate::binder::{bind_corrected, bind_document};
 use crate::cast::expr_span;
 use crate::catalog::Catalog;
@@ -121,14 +130,21 @@ pub fn bind_with_correction(
     if context.base.is_none() {
         context.base.clone_from(&config.scope.base);
     }
-    let read = front_for_binding(
+    let read = match front_for_binding(
         text,
         &syntax,
         &config.correction,
         tables,
         &view,
         context.base.as_deref(),
-    )?;
+    ) {
+        Ok(read) => read,
+        Err(error) if config.correction.enabled => {
+            read_with_paths_quoted(text, &syntax, config, tables, &view, &context, catalog)
+                .unwrap_or(Err(error))?
+        }
+        Err(error) => return Err(error),
+    };
     if !config.correction.enabled {
         let context = context.with_corr_rev(UNCORRECTED_REV);
         let bound = bind_document(&read.document, catalog, &context).map_err(Error::from)?;
@@ -189,6 +205,42 @@ pub fn bind_with_correction(
     })
 }
 
+/// Reads a text that the first reading rejected once more, with the unquoted
+/// paths of the places of type `path` written as texts.
+///
+/// The first reading quotes only the paths that rule `L21` would not; when it
+/// fails too, the paths that `L21` quotes are written as texts as well, so
+/// that the error is the one of the rest of the program and not the one of a
+/// path that the strict reading reports first. `None` when the text has no
+/// unquoted path in a place of type `path`.
+fn read_with_paths_quoted(
+    text: &str,
+    syntax: &SyntaxConfig,
+    config: &Config,
+    tables: &Tables,
+    view: &CommandView<'_>,
+    context: &BindContext,
+    catalog: &Catalog,
+) -> Option<Result<Front, Error>> {
+    let variant = syntax.variant;
+    let read = |quoted: &str| {
+        front_for_binding(
+            quoted,
+            syntax,
+            &config.correction,
+            tables,
+            view,
+            context.base.as_deref(),
+        )
+    };
+    let narrow = quote_path_places(text, variant, catalog, false).map(|quoted| read(&quoted));
+    if matches!(narrow, Some(Ok(_))) {
+        return narrow;
+    }
+    let wide = quote_path_places(text, variant, catalog, true).map(|quoted| read(&quoted));
+    wide.or(narrow)
+}
+
 /// Keeps the candidates of an `E_AMBIGUOUS` error in the store and gives
 /// them the identifiers that `accept` takes; other errors are returned
 /// unchanged.
@@ -233,6 +285,17 @@ pub fn offer_candidates<C: Clock>(mut error: Error, store: &mut Store<C>) -> Err
         .collect();
     error.candidates = store.insert(ranked);
     error
+}
+
+/// Whether a correction is the only reading its place admits: a text with an
+/// unknown escape that a place of type `regex` (the right operand of `~`, a
+/// parameter that takes no text) reads as a regular expression. The text
+/// would fail with `E_TYPE` in that place, so no other reading exists and the
+/// correction is not left to the caller, whatever the kind of the program.
+fn is_sole_reading(applied: &Applied) -> bool {
+    applied.correction.rule == Rule::L24.rule_id()
+        && applied.alternatives.is_empty()
+        && matches!(&applied.edit.change, Change::Expr(Expr::Regex { .. }))
 }
 
 /// Fails with `E_ESCAPE` for the first text of the program that has an escape
@@ -402,7 +465,9 @@ impl Request<'_> {
                 } else {
                     general
                 };
-            if decide(correction.class, kind, &facts) == Decision::Ambiguous {
+            if decide(correction.class, kind, &facts) == Decision::Ambiguous
+                && !is_sole_reading(applied)
+            {
                 doubtful.push(correction);
             }
         }
@@ -554,16 +619,7 @@ impl Request<'_> {
 /// a name that is not a stage of the program is judged by the catalog.
 fn effecting_stage(bound: &BoundDocument, catalog: &Catalog, name: &str) -> bool {
     let mut found = false;
-    for pipeline in bound
-        .program
-        .statements
-        .iter()
-        .filter_map(|statement| match statement {
-            BoundStatement::Let(binding) => Some(&binding.value),
-            BoundStatement::Pipeline(pipeline) => Some(pipeline),
-            _ => None,
-        })
-    {
+    for pipeline in program_pipelines(&bound.program.statements) {
         for (stage, phase) in stage_phases(pipeline) {
             if stage == name {
                 if matches!(phase, Phase::Mutate | Phase::Run) {
@@ -574,6 +630,20 @@ fn effecting_stage(bound: &BoundDocument, catalog: &Catalog, name: &str) -> bool
         }
     }
     !found && catalog.command(name).is_some_and(is_effecting)
+}
+
+/// The pipelines of the top level and of the `steps` blocks.
+fn program_pipelines(statements: &[BoundStatement]) -> Vec<&BoundPipeline> {
+    let mut found = Vec::new();
+    for statement in statements {
+        match statement {
+            BoundStatement::Let(binding) => found.push(&binding.value),
+            BoundStatement::Pipeline(pipeline) => found.push(pipeline),
+            BoundStatement::Steps(steps) => found.extend(program_pipelines(&steps.body)),
+            _ => {}
+        }
+    }
+    found
 }
 
 fn stage_phases(pipeline: &BoundPipeline) -> impl Iterator<Item = (&str, Phase)> {

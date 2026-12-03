@@ -6,7 +6,7 @@
 // Responsibility:   Meanings and fixes of the error codes, and the help reference attached to an error.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Meanings and fixes of the error codes, and the help reference attached
@@ -345,6 +345,16 @@ pub const NOTES: &[ErrorNote] = &[
         ErrorCode::Limit,
         "a resource limit was reached",
         "narrow the targets or raise the limit",
+    ),
+    note(
+        ErrorCode::Confirm,
+        "a permanent removal needs the token of its preview, or the targets changed since the token was issued; nothing was removed",
+        "read the numbers, then repeat the call with confirm: and the token of the error",
+    ),
+    note(
+        ErrorCode::ApprovalRequired,
+        "a change reaches scope.approve_targets or scope.approve_bytes over the whole program and the call does not approve it; the plan is returned and nothing was changed",
+        "read the numbers, then repeat the same program with approve: true (command line: --approve)",
     ),
     note(
         ErrorCode::StageFailed,

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents remove. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remove
@@ -31,6 +31,10 @@ path or by `entry` records. A directory is removed with its whole content as
 one target, without a separate confirmation. A link is removed as a link;
 its target stays. A path inside another removed path is removed once, with
 the enclosing directory.
+
+Unlike the trash of the system, `remove` moves nothing to a trash directory
+that the user browses: it keeps the removed content in the journal under the
+operation number `op` of the result, and `undo <op>` restores it.
 
 In a path written in the program, `..` that follows a symbolic link is refused
 with `E_INVALID_VALUE` and the path without `..` as the fix: the system would
@@ -59,6 +63,12 @@ the removed names and of the names without their last extension, and
 reports them as `references_left` with up to 20 locations. Hidden entries,
 version control, dependency, build and cache directories, binary files and
 files larger than 1 MiB are not searched.
+
+`remove` keeps every removed entry in the journal, so `undo` brings it back,
+but the kept copy holds the disk space and a very large removal is slow. To
+free disk space at once without keeping anything, use `erase`, which removes
+files and directory trees permanently, after a preview and a confirmation
+token. `remove` does not change.
 
 A record with `etag` must still have that entity tag; a changed entry or
 file fails with `E_STALE` before anything changes. When nothing is removed,
@@ -142,7 +152,7 @@ lines "/home/user/notes.txt" 2..3 |> remove
 
 ## Related
 
-`move`, `rename`, `copy`, `lines`, `search`, `find`, `undo`.
+`erase`, `move`, `rename`, `copy`, `lines`, `search`, `find`, `undo`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

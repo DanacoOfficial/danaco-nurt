@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the continuation of shortened results.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the continuation of shortened results: the field
@@ -43,10 +43,16 @@ fn call(home: &Path, args: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
-/// Output of one call with the built-in configuration, in which the text of a
-/// response is given in parts.
+/// Output of one call in which the text of a response is given in parts of
+/// 500 characters (`output.first_chars = 500`), so that a short text of a
+/// test is long enough to be continued.
 fn call_in_parts(home: &Path, args: &[&str]) -> std::process::Output {
-    command(home, args).output().unwrap()
+    let config = home.join("text-in-parts.toml");
+    std::fs::write(&config, "[output]\nfirst_chars = 500\n").unwrap();
+    command(home, args)
+        .env("NURT_CONFIG", &config)
+        .output()
+        .unwrap()
 }
 
 fn command(home: &Path, args: &[&str]) -> Command {
@@ -289,7 +295,10 @@ fn a_shortened_run_carries_the_continuation_and_the_hint() {
             home.path().display()
         ),
     );
-    assert_eq!(shown.lines().last(), Some("more: next"));
+    assert!(
+        shown.lines().next().unwrap().ends_with("more: next"),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -775,7 +784,10 @@ fn next_full_of_a_utf16_file_returns_the_decoded_text() {
 fn a_new_repl_still_sees_the_operations_made_before_it() {
     use std::io::Write;
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let file = home.path().join("made.txt");
+    // The file lies outside the home directory of the run, which a write
+    // without a project would need an approval for.
+    let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let file = work.path().join("made.txt");
     let made = nurt(
         home.path(),
         &format!(r#"write "{}" "hello" mode: create"#, file.display()),

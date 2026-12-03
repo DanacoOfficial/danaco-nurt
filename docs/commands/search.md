@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents search. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
@@ -57,7 +57,12 @@ and `\w` also match non-ASCII digits and letters, and the flags `g`, `u`
 and `y` do not exist.
 
 Every matching line is one `match` record with the position of its first
-match. With `only_matching` every match is one record and `line` holds the
+match. `line` holds the whole matching line and `text` the matched text, the
+span `start` to `end` at `column` of the line; a later `replace` or `insert`
+uses `text` and the position to find the match again. The default table of a
+result shows `path`, `no`, `column`, `text` and `count`; the whole line is
+the field `line` of the record, which is part of the record in the format
+`json`. With `only_matching` every match is one record and `line` holds the
 matched text. `start` and `end` count bytes from the start of the file as
 stored, also in files that are not UTF-8; `column` counts characters from 1.
 With `multiline` a match may cross line breaks and reports `end_line` and
@@ -209,12 +214,12 @@ List the files with matches, the files with the most matches first.
 search /\brun\b|\bmain\b/ "/home/user/app" output: files sort: count
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 212  shown 50  more: next
+OK search · matched 212 · shown 50 · more: next
 ```
 
 ## Errors

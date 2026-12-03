@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -143,6 +143,53 @@ pub fn as_account<T>(identity: &AccountIdentity, f: impl FnOnce() -> T) -> T {
     f()
 }
 
+impl AccountIdentity {
+    fn owner(&self) -> Owner<'_> {
+        Owner {
+            uid: self.uid,
+            gid: self.gid,
+            state_dir: self.state_dir.as_path(),
+        }
+    }
+}
+
+/// Makes sure that the directories `names` exist directly below the state
+/// directory of the account and belong to the account, with the permission
+/// bits `0700`.
+///
+/// The state directory must exist, must not be a link and must belong to the
+/// account; a missing directory is created and given to the account, an
+/// existing one is checked without following a link.
+///
+/// # Errors
+///
+/// Fails with the error of the system call, for example `EPERM` for a
+/// directory that another user owns.
+pub fn ensure_state_dirs(identity: &AccountIdentity, names: &[&str]) -> std::io::Result<()> {
+    let owner = identity.owner();
+    let state = account_secure::open_dir(&owner, owner.state_dir)?;
+    for name in names {
+        account_secure::ensure_dir_in(&owner, &state, OsStr::new(name), 0o700)?;
+    }
+    Ok(())
+}
+
+/// Gives every entry below the state directory of the account that another
+/// user owns (for example a file that the elevated process wrote as the
+/// administrator) to the account, and returns how many entries were changed.
+///
+/// Links are given away and never followed, and a mount point is not entered.
+///
+/// # Errors
+///
+/// Fails when the state directory is not a directory of the account or when a
+/// system call fails.
+pub fn hand_over_state(identity: &AccountIdentity) -> std::io::Result<u64> {
+    let owner = identity.owner();
+    let state = account_secure::open_dir(&owner, owner.state_dir)?;
+    account_secure::hand_over_tree(&owner, &state)
+}
+
 /// Whether `path` lies in the state directory of the account or in a journal
 /// directory.
 fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
@@ -151,6 +198,39 @@ fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
             .as_path()
             .components()
             .any(|part| part.as_os_str().to_string_lossy().starts_with(JOURNAL_DIR))
+}
+
+/// Whether `info` describes a directory that only the administrator can
+/// change: it belongs to the user `0` and neither its group nor the other
+/// users may write in it.
+fn kept_by_administrator(info: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    info.is_dir() && info.uid() == 0 && info.mode() & 0o022 == 0
+}
+
+/// Whether the elevated process may create the journal directory of the
+/// account in `dir`: the mount point of a volume, a directory of the
+/// administrator and not a link.
+///
+/// The mount point of a system volume is such a directory. The account
+/// cannot create its journal there, so a change that the account asked the
+/// administrator to make on that volume would otherwise leave no entry to
+/// undo. A directory that other users can write (`/tmp`) is not accepted,
+/// because its entries can be swapped by them, and a directory below the
+/// mount point (`/etc`) is not accepted, because a journal directory there
+/// would be a foreign entry of a system directory. A volume whose mount
+/// point holds the journal of another account keeps the content of its
+/// targets through the cascade of preservation instead.
+fn administrator_dir(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(info) = std::fs::symlink_metadata(dir) else {
+        return false;
+    };
+    let Ok(parent) = std::fs::metadata(dir.join("..")) else {
+        return false;
+    };
+    let mount_point = parent.dev() != info.dev() || parent.ino() == info.ino();
+    mount_point && kept_by_administrator(&info)
 }
 
 /// How the process becomes the account for the paths of the account.
@@ -252,6 +332,39 @@ impl AccountFs {
         let (parent, name) = account_secure::split(path.as_path())
             .map_err(|error| io_error(&error, op, path.as_path()))?;
         Ok((self.secure_dir(op, parent)?, name.to_owned()))
+    }
+
+    /// Whether `path` is the journal directory of the account directly below
+    /// a directory of the administrator that is not a path of the account.
+    fn journal_below_administrator(&self, path: &AbsPath) -> bool {
+        let Ok((parent, name)) = account_secure::split(path.as_path()) else {
+            return false;
+        };
+        name.to_string_lossy().starts_with(JOURNAL_DIR)
+            && !parent
+                .components()
+                .any(|part| part.as_os_str().to_string_lossy().starts_with(JOURNAL_DIR))
+            && !parent.starts_with(self.identity.state_dir.as_path())
+            && administrator_dir(parent)
+    }
+
+    /// Creates the journal directory `path` in a directory of the
+    /// administrator with the rights of the process and gives it to the
+    /// account before anything is written in it.
+    ///
+    /// The directory of `path` is opened first and examined through its
+    /// descriptor, so the check and the creation concern the same directory.
+    fn create_journal_root(&self, path: &AbsPath, mode: u32) -> FsResult<()> {
+        let failed = |error: std::io::Error| io_error(&error, "create_dir", path.as_path());
+        let (parent, name) = account_secure::split(path.as_path()).map_err(failed)?;
+        let dir = account_secure::open_dir(&self.owner(), parent).map_err(failed)?;
+        let info = File::from(dir.try_clone().map_err(failed)?)
+            .metadata()
+            .map_err(failed)?;
+        if !kept_by_administrator(&info) {
+            return Err(failed(std::io::Error::from_raw_os_error(libc::EACCES)));
+        }
+        account_secure::create_dir_in(&self.owner(), &dir, name, mode).map_err(failed)
     }
 
     /// Runs `f` as the account when `path` is the path of the account. In the
@@ -757,11 +870,17 @@ impl Fs for AccountFs {
     }
 
     /// The journal is created by the account, so the directory must be
-    /// writable for the account, not for the administrator.
+    /// writable for the account, not for the administrator. A directory of
+    /// the administrator outside the paths of the account is also reported
+    /// as writable: the elevated process creates the journal directory there
+    /// and gives it to the account (see [`FsWrite::create_dir`] of this type).
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         match self.mode {
             #[cfg(target_os = "linux")]
-            Mode::FsIdentity => as_account(&self.identity, || self.inner.can_write_dir(dir)),
+            Mode::FsIdentity => {
+                let own = as_account(&self.identity, || self.inner.can_write_dir(dir))?;
+                Ok(own || (!self.mine(dir) && administrator_dir(dir.as_path())))
+            }
             Mode::Descriptors => {
                 if !self.mine(dir) {
                     return self.inner.can_write_dir(dir);
@@ -1014,6 +1133,9 @@ impl FsWrite for AccountFs {
     }
 
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
+        if self.journal_below_administrator(path) {
+            return self.create_journal_root(path, mode);
+        }
         if self.secure(path) {
             let (dir, name) = self.parent_of("create_dir", path)?;
             return account_secure::create_dir_in(&self.owner(), &dir, &name, mode)
@@ -1126,6 +1248,19 @@ impl FsWrite for AccountFs {
         })
     }
 
+    fn lock_exclusive_without_holders(
+        &self,
+        path: &AbsPath,
+        timeout: Duration,
+    ) -> FsResult<Box<dyn FileLock>> {
+        if self.secure(path) {
+            return self.secure_lock(path, timeout);
+        }
+        self.at("lock_exclusive", path, || {
+            self.inner.lock_exclusive_without_holders(path, timeout)
+        })
+    }
+
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             return self.secure_metadata("mark_hidden", path).map(drop);
@@ -1144,6 +1279,16 @@ mod tests {
             gid: 1000,
             state_dir: AbsPath::new("/home/user/.local/state/nurt").unwrap(),
         }
+    }
+
+    #[test]
+    fn only_a_mount_point_of_the_administrator_takes_the_journal_of_an_account() {
+        assert!(administrator_dir(Path::new("/")));
+        assert!(!administrator_dir(Path::new("/etc")));
+        assert!(!administrator_dir(&std::env::temp_dir()));
+        let own = tempfile::tempdir().unwrap();
+        assert!(!administrator_dir(own.path()));
+        assert!(!administrator_dir(&own.path().join("missing")));
     }
 
     #[test]
@@ -1345,6 +1490,50 @@ mod tests {
         assert!(fs.create_new(&scope(), &through).is_err());
         assert!(fs.create_dir(&scope(), &through, 0o700).is_err());
         assert!(!outside.join("planted").exists());
+    }
+
+    #[test]
+    fn the_state_areas_are_ensured_and_nothing_is_handed_over_in_a_tree_of_the_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        let who = own_identity(&state);
+        ensure_state_dirs(&who, &["spool", "jobs"]).unwrap();
+        ensure_state_dirs(&who, &["spool", "jobs"]).unwrap();
+        std::fs::write(state.join("jobs/j1"), b"{}").unwrap();
+        assert!(state.join("spool").is_dir() && state.join("jobs").is_dir());
+        assert_eq!(hand_over_state(&who).unwrap(), 0);
+    }
+
+    #[test]
+    #[ignore = "needs root"]
+    fn what_the_administrator_wrote_below_the_state_directory_is_given_to_the_account() {
+        const ACCOUNT: u32 = 54_323;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let state = dir.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        chown(&state, ACCOUNT, ACCOUNT);
+        let who = AccountIdentity {
+            uid: ACCOUNT,
+            gid: ACCOUNT,
+            state_dir: AbsPath::new(&state).unwrap(),
+        };
+        ensure_state_dirs(&who, &["jobs"]).unwrap();
+        assert_eq!(
+            std::fs::metadata(state.join("jobs")).unwrap().uid(),
+            ACCOUNT
+        );
+        let written = state.join("jobs/j1");
+        std::fs::write(&written, b"{}").unwrap();
+        let outside = dir.path().join("outside");
+        std::fs::write(&outside, b"kept").unwrap();
+        std::os::unix::fs::symlink(&outside, state.join("jobs/link")).unwrap();
+        assert_eq!(std::fs::metadata(&written).unwrap().uid(), 0);
+        assert_eq!(hand_over_state(&who).unwrap(), 2);
+        assert_eq!(std::fs::metadata(&written).unwrap().uid(), ACCOUNT);
+        assert_eq!(std::fs::metadata(&outside).unwrap().uid(), 0);
+        assert_eq!(hand_over_state(&who).unwrap(), 0);
     }
 
     #[test]

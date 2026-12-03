@@ -6,7 +6,7 @@
 // Responsibility:   Interface to semantic analysis provided by language servers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface to semantic analysis provided by language servers.
@@ -327,6 +327,38 @@ impl SemanticError {
     #[must_use]
     pub fn allows_fallback(&self) -> bool {
         !matches!(self.kind, SemanticErrorKind::Cancelled)
+    }
+
+    /// The cause of the failure and what to do about it, in one sentence, for
+    /// the note of a command that went on with syntax analysis.
+    ///
+    /// ```
+    /// use nurt_code::semantic::{SemanticError, SemanticErrorKind};
+    ///
+    /// let error = SemanticError::new(SemanticErrorKind::TimedOut, "gopls gave no answer in 20s");
+    /// assert!(error.cause_and_hint().contains("code.timeout"));
+    /// ```
+    #[must_use]
+    pub fn cause_and_hint(&self) -> String {
+        let hint = match (self.kind, &self.fix) {
+            (SemanticErrorKind::Unavailable, Some(fix)) => format!(
+                "install the server ({fix}) or set `code.servers.<language>.command`, make sure its directory is in the PATH of the engine, then run the call again"
+            ),
+            (SemanticErrorKind::Unavailable, None) => {
+                "set `code.servers.<language>.command` to a language server, make sure its directory is in the PATH of the engine and that `code.servers_allow` lists the language, then run the call again".to_owned()
+            }
+            (SemanticErrorKind::Failed, _) => {
+                "run the call again with `source: lsp` to get the error of the server".to_owned()
+            }
+            (SemanticErrorKind::TimedOut, _) => {
+                "raise `code.timeout` (20s by default) and run the call again, or pass `source: syntax` to accept the name-based rename".to_owned()
+            }
+            (SemanticErrorKind::Unsupported, _) => {
+                "the server does not support the request; `source: syntax` is the only engine for this language".to_owned()
+            }
+            (SemanticErrorKind::Cancelled, _) => "the request was cancelled".to_owned(),
+        };
+        format!("{self}; {hint}")
     }
 
     /// Error of the language for a command that requires the server

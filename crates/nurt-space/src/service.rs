@@ -6,7 +6,7 @@
 // Responsibility:   Space module of the service process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Space module of the service process.
@@ -38,6 +38,8 @@ use nurt_contracts::stage::CancelToken;
 use nurt_journal::layout::TMP_SUFFIX;
 use nurt_journal::volumes::{Registry, VolumeRecord, evaluate_eligibility};
 
+use crate::probe::VolumeProbe;
+
 pub use crate::heartbeat::{PING_TIMEOUT, ServiceProbe, liveness};
 
 use crate::admission::{ServiceLink, SpaceAdmission};
@@ -51,8 +53,10 @@ const CALIBRATION_DIR: &str = "calibration";
 /// Space module hosted by the service process.
 pub trait SpaceService: Send {
     /// Starts the module. It runs crash recovery with the synchronous expiry
-    /// review, calibrates the reclaim cost model of every volume and writes
-    /// the first heartbeat. Calling it on a started module does nothing.
+    /// review and writes the first heartbeat. The reclaim cost model of a
+    /// volume is calibrated later, once, before the first reclaim on that
+    /// volume: a start that reclaims nothing creates no calibration files.
+    /// Calling it on a started module does nothing.
     ///
     /// # Errors
     ///
@@ -155,11 +159,13 @@ pub struct SpaceModule<J: ?Sized> {
     worker: Arc<dyn SpaceWorker>,
     registry: Registry,
     config: SpaceConfig,
+    probe: Arc<VolumeProbe>,
     pid: u32,
     seq: u64,
     running: bool,
     last_round: Option<(BootId, Duration)>,
     last_error: Option<Error>,
+    calibrated: Vec<VolumeId>,
 }
 
 impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
@@ -175,6 +181,8 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
         registry: Registry,
         config: SpaceConfig,
     ) -> Self {
+        let reader: Arc<dyn Fs> = fs.clone();
+        let probe = Arc::new(VolumeProbe::new(reader, &config));
         Self {
             fs,
             clock,
@@ -182,11 +190,13 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
             worker,
             registry,
             config,
+            probe,
             pid: std::process::id(),
             seq: 0,
             running: false,
             last_round: None,
             last_error: None,
+            calibrated: Vec::new(),
         }
     }
 
@@ -194,6 +204,29 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
     #[must_use]
     pub fn last_error(&self) -> Option<&Error> {
         self.last_error.as_ref()
+    }
+
+    /// Replaces the probe of the recorded volumes.
+    #[must_use]
+    pub fn with_volume_probe(mut self, probe: Arc<VolumeProbe>) -> Self {
+        self.probe = probe;
+        self
+    }
+
+    /// Probe that asks the recorded volumes with the time limit
+    /// `space.volume_probe_ms`. A host shares it with the [`RegistryLink`] of
+    /// admission, so a volume that did not answer is asked about once.
+    #[must_use]
+    pub fn volume_probe(&self) -> Arc<VolumeProbe> {
+        Arc::clone(&self.probe)
+    }
+
+    /// One concise note about the recorded volumes skipped in the latest
+    /// round, or `None` when every recorded volume answered. The volumes are
+    /// asked again at the next start and after a minute.
+    #[must_use]
+    pub fn volume_note(&self) -> Option<String> {
+        self.probe.note()
     }
 
     /// Writes a heartbeat when a recorded volume has none or the heartbeat
@@ -218,7 +251,8 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
     }
 
     /// Recorded volumes that are mounted where recorded, with their journal
-    /// directories.
+    /// directories. A volume that does not answer within the limit, or
+    /// fails, is left out of the round and kept in the registry.
     fn volumes(&mut self) -> Vec<(VolumeInfo, AbsPath)> {
         let records = match self.registry.load(self.fs.as_ref()) {
             Ok(records) => records,
@@ -227,10 +261,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
                 return Vec::new();
             }
         };
-        records
-            .into_iter()
-            .filter_map(|record| mounted(self.fs.as_ref(), record))
-            .collect()
+        self.probe.scan(records, self.clock.monotonic()).mounted
     }
 
     fn heartbeat_due(&self) -> bool {
@@ -262,27 +293,25 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
         }
     }
 
-    fn calibrate(&mut self, volumes: &[(VolumeInfo, AbsPath)]) {
-        for (volume, dir) in volumes {
-            let scratch = match dir.join_name(&format!("{CALIBRATION_DIR}{TMP_SUFFIX}")) {
-                Ok(scratch) => scratch,
-                Err(error) => {
-                    self.last_error = Some(error.into());
-                    continue;
-                }
-            };
-            if let Err(error) = self.worker.calibrate(volume, &scratch) {
-                self.last_error = Some(error);
+    /// Calibrates the cost model of `volume` unless this module did so
+    /// before. A failed calibration is not repeated: the reclaim then uses
+    /// the initial model of the medium.
+    fn calibrate_once(&mut self, volume: &VolumeInfo, dir: &AbsPath) {
+        if self.calibrated.contains(&volume.id) {
+            return;
+        }
+        self.calibrated.push(volume.id.clone());
+        let scratch = match dir.join_name(&format!("{CALIBRATION_DIR}{TMP_SUFFIX}")) {
+            Ok(scratch) => scratch,
+            Err(error) => {
+                self.last_error = Some(error.into());
+                return;
             }
+        };
+        if let Err(error) = self.worker.calibrate(volume, &scratch) {
+            self.last_error = Some(error);
         }
     }
-}
-
-/// Volume of a record when it is still mounted at the recorded place.
-fn mounted(fs: &dyn Fs, record: VolumeRecord) -> Option<(VolumeInfo, AbsPath)> {
-    let volume = fs.volume(&record.mount).ok()?;
-    (volume.mount == record.mount && volume.id.subvolume == record.id.subvolume)
-        .then_some((volume, record.journal))
 }
 
 impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
@@ -290,9 +319,12 @@ impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         if self.running {
             return Ok(());
         }
+        // The probe runs first: recovery then leaves out the volumes that did
+        // not answer, so it does not wait for them. A volume that did not
+        // answer is not asked again at once, so the second round is quick.
+        self.volumes();
         self.journal.recover()?;
         let volumes = self.volumes();
-        self.calibrate(&volumes);
         self.running = true;
         self.beat(&volumes, RunState::Running);
         Ok(())
@@ -309,11 +341,12 @@ impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         }
         let budget = Self::millis(self.config.heartbeat_ms);
         let mut pressed = false;
-        for (volume, _) in &volumes {
+        for (volume, dir) in &volumes {
             if self.worker.state(volume) == VolumeState::Normal {
                 continue;
             }
             pressed = true;
+            self.calibrate_once(volume, dir);
             if let Err(error) = self.worker.reclaim(&volume.id, budget) {
                 self.last_error = Some(error);
             }
@@ -385,6 +418,7 @@ pub struct RegistryLink {
     space: SpaceConfig,
     registry: Registry,
     probe: Arc<dyn ServiceProbe>,
+    volumes: Arc<VolumeProbe>,
 }
 
 impl RegistryLink {
@@ -400,6 +434,7 @@ impl RegistryLink {
         registry: Registry,
         probe: Arc<dyn ServiceProbe>,
     ) -> Self {
+        let volumes = Arc::new(VolumeProbe::new(fs.clone(), &space));
         Self {
             fs,
             clock,
@@ -407,7 +442,16 @@ impl RegistryLink {
             space,
             registry,
             probe,
+            volumes,
         }
+    }
+
+    /// Replaces the probe of the recorded volumes, for example by the one of
+    /// the space module.
+    #[must_use]
+    pub fn with_volume_probe(mut self, volumes: Arc<VolumeProbe>) -> Self {
+        self.volumes = volumes;
+        self
     }
 
     fn records(&self) -> Vec<VolumeRecord> {
@@ -436,9 +480,10 @@ impl ServiceLink for RegistryLink {
     }
 
     fn volumes(&self) -> Vec<VolumeInfo> {
-        self.records()
+        self.volumes
+            .scan(self.records(), self.clock.monotonic())
+            .mounted
             .into_iter()
-            .filter_map(|record| mounted(self.fs.as_ref(), record))
             .map(|(volume, _)| volume)
             .collect()
     }
@@ -451,14 +496,14 @@ impl ServiceLink for RegistryLink {
 #[cfg(test)]
 mod tests {
     use std::collections::VecDeque;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use nurt_contracts::config::{JournalConfig, SpaceConfig};
     use nurt_contracts::env::Clock;
     use nurt_contracts::error::{Error, ErrorCode, Result};
-    use nurt_contracts::fs::{AbsPath, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
+    use nurt_contracts::fs::{AbsPath, Fs, FsError, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
     use nurt_contracts::journal::{
         Eligibility, InactiveReason, RecoveryReport, ServiceLiveness, SweepReport, VolumeState,
     };
@@ -473,6 +518,8 @@ mod tests {
     use crate::admission::ServiceLink;
     use crate::heartbeat::{self, RunState, testing::TestProbe};
     use crate::measure::MIN_POLL_PERIOD;
+    use crate::probe::{SkipReason, VolumeProbe};
+    use nurt_journal::volumes::VolumeAvailability;
 
     type Events = Arc<Mutex<Vec<String>>>;
 
@@ -673,7 +720,7 @@ mod tests {
     }
 
     #[test]
-    fn start_recovers_and_calibrates_before_the_first_heartbeat() {
+    fn start_recovers_before_the_first_heartbeat_and_calibrates_nothing() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
@@ -683,11 +730,7 @@ mod tests {
         assert_eq!(module.ping(), ServiceLiveness::Down);
         module.start().unwrap();
         let recorded = events_of(&events);
-        assert_eq!(recorded[0], "recover down");
-        let calibrate = format!("calibrate {} ", nurt_testkit::paths::abs("/home"));
-        assert!(recorded[1].starts_with(&calibrate));
-        assert!(recorded[1].ends_with("/calibration.tmp"));
-        assert_eq!(recorded.len(), 3);
+        assert_eq!(recorded, ["recover down"]);
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
         assert_eq!(module.ping(), ServiceLiveness::Alive);
         assert_eq!(world.seq(), Some(1));
@@ -858,13 +901,52 @@ mod tests {
         world.clock.advance(Duration::from_millis(500));
         module.tick();
         module.stop();
-        assert_eq!(events_of(&events), ["sweep alive", "reclaim 1 500ms"]);
+        let calibrate = format!(
+            "calibrate {home} {home}/.nurt-journal/calibration.tmp",
+            home = nurt_testkit::paths::abs("/home")
+        );
+        assert_eq!(
+            events_of(&events),
+            ["sweep alive", calibrate.as_str(), "reclaim 1 500ms"]
+        );
         let last = heartbeat::read(&world.fs, &world.dirs[1]).unwrap();
         assert_eq!(last.state, RunState::Stopped);
         assert_eq!(world.caller_view(), ServiceLiveness::Down);
         assert_eq!(module.ping(), ServiceLiveness::Down);
         module.stop();
         assert_eq!(world.seq(), Some(last.seq));
+    }
+
+    #[test]
+    fn a_pressed_volume_is_calibrated_once_before_its_first_reclaim() {
+        let world = World::new();
+        let events = Events::default();
+        let mut module = world.module(
+            TestJournal::new(&world, &events),
+            TestWorker::new(&events, &[VolumeState::Soft; 4]),
+        );
+        module.start().unwrap();
+        events_of(&events);
+        module.tick();
+        module.tick();
+        let recorded = events_of(&events);
+        let steps: Vec<&str> = recorded
+            .iter()
+            .filter_map(|event| event.split(' ').next())
+            .filter(|step| matches!(*step, "calibrate" | "reclaim"))
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                "calibrate",
+                "reclaim",
+                "calibrate",
+                "reclaim",
+                "reclaim",
+                "reclaim"
+            ],
+            "{recorded:?}"
+        );
     }
 
     #[test]
@@ -877,7 +959,7 @@ mod tests {
         journal.fail_sweep.store(true, Ordering::SeqCst);
         let mut module = world.module(journal, worker);
         module.start().unwrap();
-        assert_eq!(module.last_error().unwrap().message, "calibration failed");
+        assert!(module.last_error().is_none());
         module.tick();
         assert_eq!(module.last_error().unwrap().message, "reclaim failed");
         assert_eq!(module.ping(), ServiceLiveness::Alive);
@@ -1029,6 +1111,256 @@ mod tests {
         assert_eq!(link.liveness(), ServiceLiveness::Down);
         world.probe.answers.store(true, Ordering::SeqCst);
         assert_eq!(link.liveness(), ServiceLiveness::Alive);
+    }
+
+    fn probing_config() -> SpaceConfig {
+        let mut config = SpaceConfig::default();
+        config.volume_probe_ms = 100;
+        config
+    }
+
+    /// Probe over the file system of the world in which the volume
+    /// `/mnt/data` blocks for three seconds while `hang` is set.
+    fn hanging_probe(
+        world: &World,
+        hang: &Arc<AtomicBool>,
+        calls: &Arc<AtomicUsize>,
+    ) -> Arc<VolumeProbe> {
+        let fs = world.fs.clone();
+        let slow = abs("/mnt/data");
+        let hang = hang.clone();
+        let calls = calls.clone();
+        let lookup = move |mount: &AbsPath| {
+            if *mount == slow {
+                calls.fetch_add(1, Ordering::SeqCst);
+                if hang.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+            }
+            fs.volume(mount)
+        };
+        Arc::new(VolumeProbe::with_lookup(
+            Arc::new(lookup),
+            &probing_config(),
+        ))
+    }
+
+    fn module_with(
+        world: &World,
+        probe: Arc<VolumeProbe>,
+        events: &Events,
+    ) -> SpaceModule<TestJournal> {
+        SpaceModule::new(
+            Arc::new(world.fs.clone()),
+            world.clock.clone(),
+            TestJournal::new(world, events),
+            TestWorker::new(events, &[]),
+            world.registry.clone(),
+            probing_config(),
+        )
+        .with_volume_probe(probe)
+    }
+
+    #[test]
+    fn start_skips_a_volume_that_does_not_answer_and_keeps_the_others() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let mut module = module_with(&world, probe.clone(), &events);
+        let began = Instant::now();
+        module.start().unwrap();
+        assert!(began.elapsed() < Duration::from_secs(2));
+        let recorded = events_of(&events);
+        assert_eq!(recorded.len(), 1, "{recorded:?}");
+        assert!(heartbeat::read(&world.fs, &world.dirs[0]).is_some());
+        assert!(heartbeat::read(&world.fs, &world.dirs[1]).is_none());
+        assert_eq!(module.ping(), ServiceLiveness::Alive);
+        let skipped = probe.skipped();
+        assert_eq!(skipped.len(), 1);
+        assert_eq!(skipped[0].mount, abs("/mnt/data"));
+        assert!(matches!(skipped[0].reason, SkipReason::NoAnswer { .. }));
+        let note = module.volume_note().unwrap();
+        assert!(note.contains(&abs("/mnt/data").to_string()));
+        assert_eq!(world.registry.load(&world.fs).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn target_on_a_skipped_volume_fails_with_a_hint() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let mut module = module_with(&world, probe.clone(), &events);
+        module.start().unwrap();
+        let error = probe.check_target(&abs("/mnt/data/file")).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Timeout);
+        assert_eq!(error.problem.as_deref(), Some("volume_unavailable"));
+        assert!(error.message.contains("unavailable"));
+        assert!(error.message.contains("Mount it"));
+        assert!(probe.check_target(&abs("/home/user/notes.txt")).is_ok());
+    }
+
+    #[test]
+    fn skipped_volume_is_not_asked_again_before_the_retry_period() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let mut module = module_with(&world, probe.clone(), &events);
+        module.start().unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        world.clock.advance(Duration::from_millis(250));
+        let began = Instant::now();
+        module.tick();
+        assert!(began.elapsed() < Duration::from_millis(50));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(probe.skipped().len(), 1);
+
+        hang.store(false, Ordering::SeqCst);
+        world.clock.advance(Duration::from_mins(2));
+        module.tick();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(probe.skipped().is_empty());
+        assert!(module.volume_note().is_none());
+        assert_eq!(world.registry.load(&world.fs).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn volume_that_fails_is_skipped_with_an_io_error_for_its_targets() {
+        let world = World::new();
+        let events = Events::default();
+        let fs = world.fs.clone();
+        let bad = abs("/mnt/data");
+        let lookup = move |mount: &AbsPath| {
+            if *mount == bad {
+                return Err(FsError::new(
+                    FsErrorKind::Io,
+                    "volume",
+                    Some(mount.as_path()),
+                ));
+            }
+            fs.volume(mount)
+        };
+        let probe = Arc::new(VolumeProbe::with_lookup(
+            Arc::new(lookup),
+            &probing_config(),
+        ));
+        let mut module = module_with(&world, probe.clone(), &events);
+        module.start().unwrap();
+        assert!(matches!(
+            probe.skipped()[0].reason,
+            SkipReason::Failed { .. }
+        ));
+        let error = probe.check_target(&abs("/mnt/data/file")).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Io);
+        assert_eq!(module.ping(), ServiceLiveness::Alive);
+    }
+
+    #[test]
+    fn link_lists_only_the_volumes_that_answer() {
+        let world = World::new();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let link = RegistryLink::new(
+            Arc::new(world.fs.clone()),
+            world.clock.clone(),
+            JournalConfig::default(),
+            probing_config(),
+            world.registry.clone(),
+            world.probe.clone(),
+        )
+        .with_volume_probe(probe);
+        let began = Instant::now();
+        let volumes = link.volumes();
+        assert!(began.elapsed() < Duration::from_secs(2));
+        assert_eq!(volumes.len(), 1);
+        assert_eq!(volumes[0].mount, abs("/home"));
+    }
+
+    /// Journal that records how many volumes were skipped when recovery ran.
+    struct ProbeAwareJournal {
+        probe: Arc<VolumeProbe>,
+        seen: Mutex<Option<usize>>,
+    }
+
+    impl JournalMaintenance for ProbeAwareJournal {
+        fn recover(&self) -> Result<RecoveryReport> {
+            *self.seen.lock().unwrap() = Some(self.probe.skipped().len());
+            Ok(RecoveryReport::default())
+        }
+
+        fn sweep(&self) -> Result<SweepReport> {
+            Ok(SweepReport::default())
+        }
+    }
+
+    #[test]
+    fn recovery_runs_after_the_probe_so_it_can_leave_out_silent_volumes() {
+        let world = World::new();
+        let events = Events::default();
+        let hang = Arc::new(AtomicBool::new(true));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = hanging_probe(&world, &hang, &calls);
+        let journal = Arc::new(ProbeAwareJournal {
+            probe: probe.clone(),
+            seen: Mutex::new(None),
+        });
+        let mut module = SpaceModule::new(
+            Arc::new(world.fs.clone()),
+            world.clock.clone(),
+            journal.clone(),
+            TestWorker::new(&events, &[]),
+            world.registry.clone(),
+            probing_config(),
+        )
+        .with_volume_probe(probe);
+        let began = Instant::now();
+        module.start().unwrap();
+        assert!(began.elapsed() < Duration::from_secs(2));
+        assert_eq!(*journal.seen.lock().unwrap(), Some(1));
+    }
+
+    #[test]
+    fn a_volume_mounted_below_a_silent_one_is_not_refused() {
+        let clock = Arc::new(VirtualClock::default());
+        let fs = MemFs::builder()
+            .clock(clock)
+            .volume(VolumeSpec::posix(abs("/home")).with_uuid("home"))
+            .volume(VolumeSpec::posix(abs("/mnt/data")).with_uuid("data"))
+            .volume(VolumeSpec::posix(abs("/mnt/data/sub")).with_uuid("sub"))
+            .build()
+            .unwrap();
+        fs.seed_dir(&abs("/home/user")).unwrap();
+        let registry = Registry::new(abs("/home/user/.local/state/nurt"));
+        for target in ["/home/user/a", "/mnt/data/a", "/mnt/data/sub/b"] {
+            resolve(&fs, &JournalConfig::default(), &registry, &abs(target)).unwrap();
+        }
+        let records = registry.load(&fs).unwrap();
+        assert_eq!(records.len(), 3);
+        let slow = abs("/mnt/data");
+        let lookup_fs = fs.clone();
+        let probe = VolumeProbe::with_lookup(
+            Arc::new(move |mount: &AbsPath| {
+                if *mount == slow {
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+                lookup_fs.volume(mount)
+            }),
+            &probing_config(),
+        );
+        let scan = probe.scan(records, Duration::ZERO);
+        assert_eq!(scan.skipped.len(), 1);
+        assert_eq!(scan.mounted.len(), 2);
+        assert!(probe.check_target(&abs("/mnt/data/a")).is_err());
+        assert!(probe.check_target(&abs("/mnt/data/sub/b")).is_ok());
+        assert!(probe.unavailable(&abs("/mnt/data/a")));
+        assert!(!probe.unavailable(&abs("/mnt/data/sub/b")));
+        assert!(!probe.unavailable(&abs("/home/user/a")));
     }
 }
 

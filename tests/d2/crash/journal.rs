@@ -6,7 +6,7 @@
 // Responsibility:   Crash corpus of the journal transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of the journal transaction protocol.
@@ -52,6 +52,7 @@ use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::{FailPoint, Failpoints, SeededFailpoints};
 use nurt_journal::ConfiguredLimits;
 use nurt_journal::layout::DIR_NAME;
+use nurt_journal::rescue::RESCUE_DIR;
 use nurt_journal::store::{Journal, JournalBuilder, JournalLocation, VolumeJournals};
 
 use crate::corpus::assert_clean;
@@ -411,6 +412,26 @@ impl VolumeJournals for RootJournal {
     }
 }
 
+/// Builder of the journal working on `fs`; `model` serves the reads of the
+/// retention limits.
+pub fn journal_builder(
+    fs: Arc<dyn FsWrite>,
+    model: &CrashFs,
+    strategy: OverwriteStrategy,
+) -> JournalBuilder {
+    let limits = ConfiguredLimits::new(&[], false, Arc::new(model.clone()), &state_dir()).unwrap();
+    let clock = VirtualClock::new(WallTime::from_unix_nanos(CLOCK_START_NS));
+    JournalBuilder::new(
+        fs,
+        Arc::new(KeepAdmission),
+        Arc::new(clock),
+        Arc::new(RootJournal),
+        Arc::new(limits),
+        state_dir(),
+    )
+    .overwrite(strategy)
+}
+
 /// Journal working on `fs`; `model` serves the reads of the retention
 /// limits.
 pub fn journal(
@@ -419,17 +440,7 @@ pub fn journal(
     failpoints: Option<Arc<dyn Failpoints>>,
     strategy: OverwriteStrategy,
 ) -> Journal {
-    let limits = ConfiguredLimits::new(&[], false, Arc::new(model.clone()), &state_dir()).unwrap();
-    let clock = VirtualClock::new(WallTime::from_unix_nanos(CLOCK_START_NS));
-    let builder = JournalBuilder::new(
-        fs,
-        Arc::new(KeepAdmission),
-        Arc::new(clock),
-        Arc::new(RootJournal),
-        Arc::new(limits),
-        state_dir(),
-    )
-    .overwrite(strategy);
+    let builder = journal_builder(fs, model, strategy);
     match failpoints {
         Some(registry) => builder.failpoints(registry).build(),
         None => builder.build(),
@@ -464,6 +475,9 @@ pub struct Performed {
     pub reasons: Vec<Irreversible>,
     /// Code of the error that ended the operation.
     pub code: Option<ErrorCode>,
+    /// Alert of every irreversible marker of a target; empty text when the
+    /// marker carries none.
+    pub alerts: Vec<String>,
 }
 
 impl Performed {
@@ -480,6 +494,7 @@ impl Performed {
             outcome,
             reasons: Vec::new(),
             code: Some(code),
+            alerts: Vec::new(),
         }
     }
 }
@@ -505,16 +520,35 @@ pub fn perform(journal: &Journal, case: Case) -> Performed {
                     .filter_map(|target| target.irreversible),
             );
             reasons.extend(handle.irreversible.iter().map(|entry| entry.reason));
+            let alerts = handle
+                .irreversible
+                .iter()
+                .filter(|entry| entry.path.is_some())
+                .map(|entry| entry.detail.clone().unwrap_or_default())
+                .collect();
             Performed {
                 outcome: OpOutcome::Committed {
                     irreversible: !reasons.is_empty(),
                 },
                 reasons,
                 code: None,
+                alerts,
             }
         }
         Err(error) => Performed::failed(&error),
     }
+}
+
+/// Whether the previous content of every target of `case` is still on the
+/// volume, wherever the journal or the cascade of preservation paths put it.
+///
+/// # Errors
+///
+/// Fails with the first target whose previous content is gone.
+pub fn check_previous_content_kept(case: Case, fs: &dyn Fs) -> Result<(), Violation> {
+    let volume = TreeSnapshot::capture(fs, &volume_root(), &[])?;
+    check_preserved(&before(), &case.targets(), &volume)?;
+    check_appended_prefix(case, fs)
 }
 
 fn check_appended_prefix(case: Case, fs: &dyn Fs) -> Result<(), Violation> {
@@ -554,7 +588,11 @@ pub fn check(case: Case, fs: &dyn Fs, phase: Phase, outcome: OpOutcome) -> Resul
     let tree = TreeSnapshot::capture(
         fs,
         &volume_root(),
-        &[Path::new(DIR_NAME), Path::new(STATE_DIR)],
+        &[
+            Path::new(DIR_NAME),
+            Path::new(STATE_DIR),
+            Path::new(RESCUE_DIR),
+        ],
     )?;
     if outcome != (OpOutcome::Committed { irreversible: true }) {
         check_preserved(&before(), &case.targets(), &volume)?;

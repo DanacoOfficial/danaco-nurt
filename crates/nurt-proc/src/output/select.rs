@@ -6,7 +6,7 @@
 // Responsibility:   Response views of captured output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response views of captured output.
@@ -39,7 +39,7 @@ use super::formats::{Collector, MAX_ERRORS_LISTED, entry_bytes};
 use super::progress::{self, Observer, Watch};
 use super::spool::{Snapshot, Source, io_error};
 use super::window::{HeadTail, ShownLine, Window, allocate};
-use crate::iface::{LinesContinuation, OutputView, RenderedOutput, ShowMode};
+use crate::iface::{DedupeMode, LinesContinuation, OutputView, RenderedOutput, ShowMode};
 
 /// Lines of a stream that `show: auto` returns whole after a failure;
 /// longer output returns its error lines when it has any.
@@ -192,7 +192,9 @@ impl<'a> Pipeline<'a> {
         };
         Self {
             lines,
-            dedupe: Dedupe::new(view.dedupe).with_errors(matchers.errors),
+            dedupe: Dedupe::new(view.dedupe != DedupeMode::Off)
+                .with_numbers(view.dedupe == DedupeMode::Numbers)
+                .with_errors(matchers.errors),
             plain,
             select,
             scanned: 0,
@@ -691,7 +693,7 @@ fn plan(snapshot: &Snapshot, view: &OutputView, mode: Mode, stream: OutputStream
     let hidden = view.show == ShowMode::None
         || (matches!(mode, Mode::Whole { .. }) && view.quiet_on_success && !failed);
     let shown = match mode {
-        Mode::Whole { .. } => shows(snapshot, view.show, stream, failed),
+        Mode::Whole { .. } => shows(snapshot, view.show, stream),
         Mode::Since { .. } => {
             snapshot.merged
                 || !matches!(
@@ -720,16 +722,15 @@ fn plan(snapshot: &Snapshot, view: &OutputView, mode: Mode, stream: OutputStream
 }
 
 /// Whether `show` includes `stream`. Merged output has one stream, shown
-/// as standard output.
-fn shows(snapshot: &Snapshot, show: ShowMode, stream: OutputStream, failed: bool) -> bool {
+/// as standard output. `auto` and `summary` show standard error next to
+/// standard output also after a success, because the diagnostics of a
+/// program are written there.
+fn shows(snapshot: &Snapshot, show: ShowMode, stream: OutputStream) -> bool {
     if snapshot.merged {
         return true;
     }
     match show {
-        ShowMode::Auto | ShowMode::Summary => {
-            stream == OutputStream::Stdout || failed || snapshot.counters[0].bytes == 0
-        }
-        ShowMode::Both | ShowMode::Errors => true,
+        ShowMode::Auto | ShowMode::Summary | ShowMode::Both | ShowMode::Errors => true,
         ShowMode::Stdout => stream == OutputStream::Stdout,
         ShowMode::Stderr => stream == OutputStream::Stderr,
         ShowMode::None => false,

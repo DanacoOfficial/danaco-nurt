@@ -6,7 +6,7 @@
 // Responsibility:   The `stop`, `suspend` and `resume` commands on job records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stop`, `suspend` and `resume` commands on job records.
@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
-use nurt_contracts::record::{Effect, EffectStatus, Job, Signal};
+use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus, Job, JobState, Signal};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -57,6 +57,15 @@ impl Kind {
             Self::Stop => Action::Stop,
             Self::Suspend => Action::Suspend,
             Self::Resume => Action::Resume,
+        }
+    }
+
+    /// State of the job after the command, when the process obeys.
+    fn expected(self) -> JobState {
+        match self {
+            Self::Stop => JobState::Stopped,
+            Self::Suspend => JobState::Suspended,
+            Self::Resume => JobState::Running,
         }
     }
 
@@ -123,14 +132,27 @@ impl EffectStage for Control {
         let store = JobStore::open(ctx, &self.components)?;
         let mut plan = EffectPlan::new();
         let mut ids = Vec::new();
+        let session = ctx.options().session.as_deref();
+        let mut own = true;
         for job in input_jobs(input)? {
             let file = store.get(&job.id)?;
+            own &= file.record.session.as_deref() == session;
             check_action(file.id(), file.record.state, self.kind.action())?;
             plan.preview.push(Record::from(store.record(&file)));
+            let mut change = Change::new(format!("job:{}", job.id), ChangeAction::State);
+            change.before = Some(file.record.state.as_str().to_owned());
+            change.after = Some(self.kind.expected().as_str().to_owned());
+            plan.changes.push(change);
             ids.push(job.id);
         }
         plan.irreversible = ids.iter().map(|id| marker(self.kind, id)).collect();
         plan.bulk = ids.len() > 1;
+        // The jobs of the own session were started by this session: acting
+        // on them reaches no file and needs no approval. A job of another
+        // session stays under the rule of the catalog.
+        if own {
+            plan = plan.confined_to(Vec::<String>::new());
+        }
         Ok(plan.with_state(ids))
     }
 
@@ -146,8 +168,10 @@ impl EffectStage for Control {
         let signal = Self::signal(args)?;
         let grace = duration(args, "grace")?.unwrap_or(DEFAULT_GRACE);
         let mut records = Vec::with_capacity(ids.len());
+        let mut changes = Vec::with_capacity(ids.len());
         let mut irreversible = Vec::with_capacity(ids.len());
         for id in &ids {
+            let before = store.get(id)?.record.state;
             let acted = match self.kind {
                 Kind::Stop => store.stop(id, signal, grace),
                 Kind::Suspend => store.suspend(id),
@@ -160,13 +184,24 @@ impl EffectStage for Control {
             let entry = marker(self.kind, id);
             tx.mark_irreversible(entry.clone());
             irreversible.push(entry.clone());
+            changes.push(state_change(&job, before.as_str()));
             records.push(Record::from(effect(self.kind.name(), job, entry)));
         }
         let mut outcome =
             EffectOutcome::new(StageOutput::records(RecordStream::from_records(records)));
+        outcome.changes = changes;
         outcome.irreversible = irreversible;
         Ok(outcome)
     }
+}
+
+/// Change of the state of a job, which counts the job as a target of the
+/// command in the report.
+fn state_change(job: &Job, before: &str) -> Change {
+    let mut change = Change::new(format!("job:{}", job.id), ChangeAction::State);
+    change.before = Some(before.to_owned());
+    change.after = Some(job.state.as_str().to_owned());
+    change
 }
 
 fn marker(kind: Kind, id: &str) -> IrreversibleEntry {

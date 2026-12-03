@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-run <command> cwd: <path> [name: value]...
+run <command> [name: value]...
 ```
 
 ## Description
@@ -29,6 +29,12 @@ run <command> cwd: <path> [name: value]...
 takes part: the arguments reach the program exactly as written, and shell
 syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
 a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+
+`cwd` is the working directory of the program. Without `cwd` the program runs
+in the call parameter `base`, and without `base` in the current directory of
+the console process; only a process without a usable current directory fails,
+with `E_MISSING_PARAM`. A relative `cwd` is taken against `base`, and without
+`base` it fails with `E_PATH_RELATIVE`.
 
 The first element of `command` names the program. A name with a directory,
 such as `./tool` or `/usr/bin/tool`, is taken relative to `cwd`. Any other name
@@ -71,9 +77,13 @@ below shape only the response, which is short by default. Each line is
 decoded (`output_encoding`), cleaned (terminal control sequences, carriage
 return redraws, which keep only the last state of the line, and trailing white
 space are removed), checked against `summary` and `progress`, collapsed with
-repeats when `dedupe` is set (the default: consecutive lines that are
-identical, or that differ only in numbers, versions or the names after a step
-word such as `Compiling`, become the first of them followed by ` (×N)`),
+repeats according to `dedupe` (`identical` by default: consecutive lines that
+are identical character for character become the first of them followed by
+` (×N)`; `numbers` also groups consecutive lines that differ only in numbers,
+versions or the names after a step word such as `Compiling`, and writes a
+group as its first line, ` … `, its last line and ` (×N)`, for example
+`item 1 … item 3 (×3)`; `off` keeps every line; `true` and `false` are read
+as `identical` and `off`),
 selected by `filter` with `context` lines around each match (or, for `show:
 errors` and for `show: auto` after a failure of output longer than 20 lines,
 by the built-in error line patterns with 2 lines of context), limited to the
@@ -88,8 +98,13 @@ output; the end has precedence over the beginning. `quiet_on_success` and
 from the end, the lines left out between them and the lines removed by the
 filters.
 
+Standard error is shown next to standard output with every `show` mode except
+`stdout` and `none`, also after a run that exits with 0, because the
+diagnostics of a program are written there; `shown.stderr` reports how many of
+its lines the text holds, and `stderr_file` holds all of them.
+
 With `show: auto` and without `head`, `tail` and `filter`, a run that exits
-with 0 returns the last 5 lines of its output and the field `digest`, one line
+with 0 returns the last 5 lines of each stream and the field `digest`, one line
 with the exit code, the time, and the lines and bytes of output (for a known
 tool also its counters, for example `cargo: 0 errors, 3 warnings`). A failed
 run returns the full budget.
@@ -106,9 +121,42 @@ hundreds of warnings. A shorter output is returned whole and has no
 `diagnostics`. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
+Verdict in the text. A record with `diagnostics` is written as the verdict
+first: a line with the counters (`cargo: 40 errors, 40 warnings`), then one
+line for each of the first at most 10 errors in the form
+`file:line:col  code  message`, with `(×N)` when the error was reported in
+several places, and a line `… N more errors` for the errors that are not
+listed. Below the verdict the text keeps only the last 5 lines of each stream
+(caption `stdout tail 5`) with the file that holds the whole output. A record
+without `diagnostics` is written as before: the first 10 and the last 10 lines
+of an output longer than 20 lines. At verbosity `detailed` nothing is cut. A
+run that exits with 0 and has a `digest` has the last 5 lines of each stream
+in its record, and the text writes them below the first line, as it writes
+any output; the line `digest <text>` follows them only when lines are left
+out, and the stream then has the caption `stdout last N of M lines (full:
+<file>; next page: cursor <c>)`. The file and the cursor are named only when
+lines are left out. The line with `cwd`, `command`, `decoded` and `pid`, and the
+line with the sizes of the streams belong to the verbosity `detailed`; at
+`normal` the sizes are written only when lines are left out and there is no
+`digest`. The formats `markdown` and
+`compact` write the same verdict; `compact` has the lines `diagnostics` and
+`diagnostic` after the line of the record. `jobs "jN" view: result` writes the
+verdict of a finished job in the same way when the record `job` carries
+`diagnostics` and `digest`; a job without them is written as before.
+
+Verbosity `quiet` writes a run as one line, for example
+`OK run · exit_code 0 · 3.2s · cargo: 0 errors, 3 warnings · full: /spool/j2-stdout.txt`:
+no `cwd` and `command`, no line `targets 0`, no output. A run that did not
+succeed adds below the line the first 3 errors of a known tool, or else the
+last 5 lines of the output.
+
+The call option `budget_chars` limits the text of the whole response; a longer
+text is cut after the last line that fits and ends with a line
+`[cut to N of M chars; full: <file>; more: next]`.
+
 When the response leaves lines out or cuts lines, the report carries the field
 `continuation` (`id`, `unit: lines`, `shown`, `remaining`, `cut_lines`) and the
-text ends with the hint "more: next". `next` returns the lines left out from the output
+first line of the text ends with the hint "more: next". `next` returns the lines left out from the output
 file in parts of the size of the first response, `next 200` returns 200 lines,
 `next all` everything that is left and `next full` the lines that the response
 cut, whole; the program does not run again. Line numbers are those of the
@@ -121,11 +169,73 @@ first line of the file. The output file stays in the record (`output_file`,
 yields an `exec` record. A program still running after `wait` continues as a
 background job and the result is a `job` record with `state: running`; the
 stages after the effect are then skipped and the report notes
-`post_stages_deferred`. `background: true` is the same as `wait: 0s`;
+`post_stages_deferred`. `background: true` is the same as `wait: 0s`, except
+that the program has 75 ms to show that it started: a program that ends within
+them, for example one that fails at its start, yields its `exec` record with
+the exit code, and its job is final in `jobs` when the call returns;
 `wait: forever` waits until `timeout`. Parameters the program does not give
 take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
+
+`run` starts the program without a shell, so a line with pipes, redirections
+or `&&` needs the parameter `shell` (`sh`, `bash`, `powershell` or `cmd`;
+default `none`). With a shell, `command` is one text, the line of the shell,
+and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
+-NonInteractive -Command` or `powershell` where `pwsh` is not installed,
+`cmd /C`). The run has the jobs, the verdict, the limits, `cwd`, `env` and the
+state of the session of any other `run`; the record shows the command line
+that ran. The effect is classified as for a program that nurt does not know:
+the changes of files are detected and kept, other effects are not known. A
+shell that is not installed fails with `E_PROGRAM_NOT_FOUND` and a `fix` with a
+shell that is; `shell` with input records is refused with `E_INVALID_VALUE`.
+
+A program that outlives `wait` is not ended: it continues as a job. Without a
+`timeout` of the call the program has no time limit (`run.timeout` is `0s`,
+and `timeout: 0s` is the same); a `timeout` ends the program with `E_TIMEOUT`
+as before. The result of the move to the background is the `job` record with
+the identifier, the beginning and the end of the output so far within the
+budget of the run (`head`, `tail`, `max_bytes`) and the files of the full
+output (`output_file`, or `stdout_file` and `stderr_file`).
+
+The session of the call can set the directory, variables and virtual
+environment of every `run` (see `session`): the order of precedence of the
+working directory is `cwd`, the call parameter `base`, the `base` of the
+session, the current directory of the process; the variables of the session
+come before `env` of the call, and the result of `run` does not repeat them.
+
+A run that fails with a transient cause can repeat itself: `retry: N` (0 to 3,
+default 0, which keeps the behaviour of a run without it) allows up to `N`
+repeated attempts. The attempts are one logical run: the result is the `exec`
+record of the last attempt with `attempts` (the number of attempts) and
+`retried` (the cause of each repetition, in order, for example
+`["ETIMEDOUT", "ETIMEDOUT"]`); `retried` is absent when no attempt was
+repeated. The output files of every attempt stay in the state directory. After
+an attempt that exited with a code other than 0 the last 200 lines of its
+output are matched against the table `nurt-transient-rules/1`, which holds the
+causes `ETIMEDOUT`, `ECONNRESET`, `EAI_AGAIN` (`Temporary failure in name
+resolution`), `registry_5xx` (answers 502, 503 and 504 of package registries),
+`file_lock` (`Blocking waiting for file lock`), `text_file_busy` and
+`database_locked`. `retry_on: transient` (the default) repeats an attempt that
+matches one of them; `retry_on: codes` repeats an attempt whose exit code is in
+`retry_codes`, which it requires (`retry_codes` is refused with
+`retry_on: transient`). The pause before the first repetition is `retry_delay`
+(default `2s`); it doubles for each further repetition and is at most `30s`.
+
+An attempt is repeated only when all of these hold: it exited with a code
+other than 0 on its own (a run ended by `timeout`, `idle_timeout`, a resource
+limit or cancellation is not repeated); its output holds no compiler error
+(`error[E0308]`, `error TS2322`, `file.c:3:5: error:`, `SyntaxError`) and no
+failed test (`test result: FAILED`, `--- FAIL:`, `FAILED tests/x.py::t`), even
+when a transient cause appears in the same output; no error of a recognised
+tool was found in it; and it changed no file, or the command line is
+classified as idempotent in the table (`cargo fetch`, `npm ci`, `git fetch`,
+`pip install` and similar, also behind wrappers such as `sudo` or `timeout`).
+An attempt of a run whose changes are not detected (`track_changes: none`)
+counts as one that may have changed files. A run over input records (`batch`)
+is not repeated and `retry` with input records is refused. A call with `retry`
+above 0 counts as waiting for the static check, because it may sleep between
+attempts. A run that moves to the background after `wait` is not repeated.
 
 Changes made by the program are detected with `track_changes`. The mode
 `auto` is bounded so that it never stalls a run: it does not scan the file
@@ -135,22 +245,63 @@ longer than 3 s. The program then runs without detection and the report
 carries a `detection_scope` note that gives the reason and says what to do:
 name the directories the program changes in `watch`, or use
 `track_changes: scan`. A tracked run carries a `detection_scope` note that
-names the watched directories and the directories of other file systems that
-were not entered. The scans before and after the program end at cancellation
+names the watched directories, the directories of other file systems that
+were not entered and the number of directories that could not be read for lack
+of permission; the count is part of this note and a scan of a directory such as
+`/tmp` adds no warning of its own. The scans before and after the program end at cancellation
 and at `timeout`; a scan before the program that reaches `timeout` fails the
 run with `E_TIMEOUT` and one that is cancelled with `E_CANCELLED`. The scan
 after the program may exceed `timeout` by up to 5 s, so that the changes of a
 program ended by the limit are still recorded; a scan that stops early records
 no changes and says so in a note. A `run` that changes no file does not report
 `nothing_matched`, because the program is not a stage that selects targets.
+With `quiet_on_success: true` and exit code 0 the report adds no note of
+informational severity (`detection_scope`, `ignored`) to the result; notes of
+higher severity, and every note of a run with another exit code, stay.
+
+The text of the report lists the detected changes one file per line, except
+that the files below one directory are reported in one line with the number of
+files, their action and the sum of their sizes, for example
+`+ .git/ 42 files created  4.1kib`; the header counts every file. A directory
+is folded in two cases: it is an internal directory of a tool (`.git`, `.hg` or
+`.svn`), whatever the number of its files, or at least 8 changed files lie
+below it. The number 8 is the constant `FOLD_THRESHOLD` of the report. The
+directory is the first directory below the working directory of the program;
+for a file outside the working directory it is the directory that holds the
+file, and a file directly in the working directory is never folded. The
+format `json` and the verbosity `detailed` list every file.
+
+`watch` observes directories, not the process: the change tracker compares the
+watched directories before and after the program and cannot tell which process
+wrote a file. The text of the report therefore says `changes observed in
+<directory> while the program ran`, and the `exec` record carries
+`changes_scope`: `directory` for the changes observed in the watched
+directories, `shared` when the watched directory is shared with other
+processes, namely the temporary directory of the system (`/tmp`, `/var/tmp` or
+the directory the host reports) or a directory in which other sessions changed
+files while the program ran. A change below a path that the journal records
+with an operation of another session, committed while the program ran, is left
+out of the list; the report counts them in `other_sessions` and writes one line
+`N changes by other sessions not shown`. A report with `changes_scope: shared`
+carries a warning note `detection_scope` that says the list may hold changes of
+other processes and advises narrowing `watch` to the working directory of the
+program, for example `watch: ["/home/user/project"]`. Changes of other
+processes that the journal does not record, such as those of a program run
+outside Nurt, cannot be told apart and stay in the list.
 
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
 `|> assert exit_code: 0` to fail on it. A program that the console ends
 because of `timeout` or `idle_timeout` fails with `E_TIMEOUT`, one ended by
 `max_cpu` or `max_memory` with `E_LIMIT`, and one ended by cancellation with
-`E_CANCELLED`; the error carries the `exec` record in `details.exec` and
-`effect_applied: true`, because the changes made until then remain.
+`E_CANCELLED`. The error is short and structured: `effect_applied: true`,
+because the changes made until then remain, and flat details without a nested
+record and without output text: `reason` (`timeout`, `idle`, `memory`, `cpu` or
+`cancel`), `command`, `cwd`, `pid`, `exit_code` (`-1`), `elapsed` (milliseconds),
+`timed_out`, `stalled`, `stdout_bytes`, `stderr_bytes`, `stdout_lines` and
+`stderr_lines`; for a run over input records also `batches`, the number of
+batches. The output of the program stays in the spool files of the
+run.
 
 With input records, the `path` of every `entry` or `match` record becomes an
 argument after `command`. Without `batch` one process runs per record; with
@@ -193,12 +344,12 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `command` | `list<text>` | required | Program and arguments; the first element is the program. |
-| `cwd` | `path` | required | Working directory of the program. |
+| `command` | `list<text>` | required | Program and arguments; the first element is the program. With shell, one text: the line of the shell. |
+| `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
 | `stdin` | `text \| path` | none | Text or file given on standard input; the input is empty otherwise. |
-| `timeout` | `duration` | `120s` | Time limit of the program. |
+| `timeout` | `duration` | `0s` | Time limit of the program; 0s is no limit. |
 | `idle_timeout` | `duration` | `60s` | Time limit without output. |
 | `wait` | `duration \| enum(forever)` | `3s` | Time to wait for the program before it continues as a job; forever waits until timeout. |
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
@@ -209,10 +360,10 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `max_bytes` | `int` | `4096` | Bytes of output text returned in all streams together; 0 is no limit. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
-| `dedupe` | `bool` | `true` | Collapse repeated output lines, also lines that differ only in numbers. |
+| `dedupe` | `bool \| enum(off\|identical\|numbers)` | `identical` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
 | `quiet_on_success` | `bool` | `false` | Return no output when the exit code is 0. |
 | `output_encoding` | `text` | `"auto"` | Encoding of the program output; auto detects it. |
-| `watch` | `list<path>` | none | Directories in which changes made by the program are detected. |
+| `watch` | `list<path>` | none | Directories observed for changes while the program runs; the list may hold changes of other processes. |
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |
@@ -224,6 +375,11 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `batch` | `int` | none | Run the program once per batch of this many input arguments. |
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
+| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `retry` | `int` | `0` | Number of repeated attempts, 0 to 3, after a transient failure; compiler errors and failed tests are never repeated. |
+| `retry_on` | `enum(transient\|codes)` | `transient` | Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes. |
+| `retry_codes` | `list<int>` | none | Exit codes that are repeated with retry_on: codes. |
+| `retry_delay` | `duration` | `2s` | Pause before the first repeated attempt; doubled for each further one, at most 30s. |
 
 ## Input and output
 
@@ -279,18 +435,40 @@ Give text on standard input, with an environment of its own:
 run ["sort"] cwd: "/home/user" stdin: "b\na\n" inherit_env: none env: {"LC_ALL": "C", "PATH": "/usr/bin:/bin"}
 ```
 
+Download the dependencies, repeating the run up to twice when the network fails
+for a moment:
+
+```nurt example
+run ["cargo", "fetch"] cwd: "/home/user/app" retry: 2 retry_delay: 5s
+```
+
+Repeat a run that exits with code 75, which the program uses for a busy
+resource:
+
+```nurt example
+run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
+```
+
+Run a pipeline of the shell:
+
+```nurt example
+run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+```
+
 Fail when the program exits with a code other than zero:
 
 ```nurt example
 run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0
 ```
 
-A response that leaves lines out ends with the hint "more: next" and carries the field
+A response that leaves lines out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-exit 1  3000 lines  more: next
+ERROR run · exit_code 1 · 41.2s · more: next
+  stdout last 5 of 3000 lines (full: /home/user/.local/state/nurt/spool/j3-stdout.txt)
+    ./internal/server/handler.go:88:2: undefined: Serve
 ```
 
 ## Errors
@@ -300,11 +478,14 @@ exit 1  3000 lines  more: next
 | `E_PROGRAM_NOT_FOUND` | The program is not in `PATH` or the named file does not exist; `candidates` lists up to five similar names of the search path. | Accept a candidate, give the full path, or add the directory to `PATH` in `env`. |
 | `E_SPAWN` | The program could not be started: the working directory is missing or not a directory, the file is a directory or has no execute permission, or the format is unknown. | Give an existing `cwd`; grant execute permission or start the file through its interpreter. |
 | `E_ARG` | An argument or variable cannot be passed without changing its meaning: a NUL character, a line break in an argument of a batch file, `=` in a variable name. | Use the `fix`, which passes the text on standard input. |
-| `E_MISSING_PARAM` | Neither `cwd` nor `base` is given. | Add `cwd`. |
+| `E_MISSING_PARAM` | Neither `cwd` nor `base` is given and the console process has no current directory. | Add `cwd`. |
 | `E_PATH_RELATIVE` | `cwd` is relative and `base` is not given. | Give an absolute `cwd`. |
 | `E_INVALID_VALUE` | `batch` or `parallel` is below 1, or `batch` is used with a `command` computed per record. | Give a count of 1 or more; remove `batch`. |
+| `E_INVALID_VALUE` | `retry` is outside 0 to 3, `retry_on` is unknown, `retry_on: codes` has no `retry_codes`, `retry_codes` is given with `retry_on: transient`, or `retry` is used with input records. | Give `retry` from 0 to 3 and the matching `retry_on` and `retry_codes`; remove `retry` for a run over input records. |
+| `E_PROGRAM_NOT_FOUND` | With `shell`, no program of the shell is installed; the `fix` names an installed shell. | Run the `fix`. |
+| `E_INVALID_VALUE` | `shell` is used with input records, or `command` is not one text. | Remove `shell`, or give one text. |
 | `E_NOT_FOUND` | The `stdin` file does not exist. | Give an existing file or a text. |
-| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; `details.exec` holds the record. | Raise the limit or start the program with `background: true`. |
+| `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |
 

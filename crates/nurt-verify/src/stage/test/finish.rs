@@ -6,7 +6,7 @@
 // Responsibility:   Reading the outcome of a finished test run into records.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading the outcome of a finished test run into records.
@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{
@@ -21,11 +22,12 @@ use nurt_contracts::record::{
 };
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Path as PathValue, Record, Value};
-use nurt_proc::{JobFinisher, ToolResult};
+use nurt_proc::{JobFinisher, ToolProgress, ToolResult};
 
 use super::launch::RunSpec;
 use crate::coverage;
 use crate::iface::{EntryKind, StoredEntry, VerifyStore, verify_store};
+use crate::progress::history;
 use crate::test::frameworks::parse;
 use crate::test::{Framework, ParseError, ParseInput};
 
@@ -53,6 +55,14 @@ pub(super) struct Finished {
 pub(super) struct TestFinisher;
 
 impl JobFinisher for TestFinisher {
+    fn progress(
+        &self,
+        ctx: &ExecCtx,
+        data: Option<&serde_json::Value>,
+    ) -> Option<Box<dyn ToolProgress>> {
+        Some(Box::new(super::reader_of(ctx, data?)?))
+    }
+
     fn finish(
         &self,
         ctx: &ExecCtx,
@@ -84,6 +94,14 @@ pub(super) fn finish(ctx: &ExecCtx, spec: &RunSpec, result: &ToolResult) -> Resu
     let previous = previous_runs(ctx, store.as_ref(), &spec.dir);
     let comparison = compare(&previous, &analysis.results);
     let header = header_record(spec, result, &analysis, &comparison);
+    if analysis.status == TestRunStatus::Passed {
+        history::record(
+            ctx,
+            &spec.history_key(),
+            Duration::from_millis(u64::try_from(result.exec.elapsed.as_millis()).unwrap_or(0)),
+            u64::try_from(analysis.results.len()).ok(),
+        );
+    }
     let mut full: Vec<TestResult> = analysis.results;
     for item in &mut full {
         item.run.clone_from(&spec.run_id);

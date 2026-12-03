@@ -1,0 +1,225 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/*
+ * Module:           website.src.styles.components.directory
+ * Responsibility:   The directory of the site: columns with a heading, a lead and a list of linked rows; a row shows an icon, a title, a short text and an arrow that moves on hover.
+ * Dependencies:     website.src.styles.tokens
+ */
+
+.directory {
+  display: grid;
+  gap: var(--space-8) var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* In three columns the headings, the leads and the lists share their rows, so the lists start on one line whatever the length of a lead. */
+@media (min-width: 64rem) {
+  .directory {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto auto auto;
+    row-gap: 0;
+  }
+
+  .directory__column {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+  }
+}
+
+.directory__column {
+  min-width: 0;
+}
+
+.directory__title {
+  margin-top: var(--space-3);
+  font-size: var(--text-xl);
+  line-height: var(--leading-snug);
+}
+
+.directory__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.directory__title a:hover {
+  color: var(--accent-text);
+}
+
+.directory__lead {
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+}
+
+.directory__list {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-strong);
+}
+
+.directory__link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* The content of a row stands inside the rules with a margin on every side, so the fill under the pointer stays within the rules and the text keeps its place. */
+.directory__link::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent-soft);
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.directory__link > svg:first-child {
+  margin-top: 0.15rem;
+  color: var(--accent-text);
+}
+
+.directory__link:hover::before,
+.directory__link:focus-visible::before {
+  opacity: 1;
+}
+
+.directory__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.directory__name {
+  font-weight: 600;
+}
+
+.directory__note {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.directory__arrow {
+  margin-top: 0.25rem;
+  color: var(--text-faint);
+  transition: transform var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
+}
+
+.directory__link:hover .directory__arrow {
+  color: var(--accent-text);
+  transform: translateX(4px);
+}
+
+/* The index of a section: the first page of the section stands in a column that stays in view, and the other pages follow as numbered linked rows in two columns. */
+.section-index {
+  display: grid;
+  gap: var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--space-7) var(--space-8);
+}
+
+.section-index__lead h2 {
+  margin-top: var(--space-3);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-snug);
+}
+
+.section-index__lead p:not(.eyebrow) {
+  margin-block: var(--space-4) var(--space-5);
+  font-size: var(--text-lg);
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.section-index__list {
+  display: grid;
+  gap: 0 var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-strong);
+}
+
+.section-index__number {
+  margin-top: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--accent-text);
+}
+
+@media (min-width: 64rem) {
+  .section-index {
+    grid-template-columns: minmax(18rem, 0.42fr) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .section-index__lead {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-6));
+    align-self: start;
+  }
+}
+
+@media (min-width: 90rem) {
+  .section-index__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A list of linked rows in two columns on a wide window, used where the rows stand on their own under a section heading. */
+.directory__list--pairs {
+  display: grid;
+  gap: 0 var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: var(--space-6);
+}
+
+@media (min-width: 64rem) {
+  .directory__list--pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Rows that share a line of the grid have one height, so their rules stay on one line. */
+.directory__list--pairs > li,
+.section-index__list > li {
+  display: grid;
+}
+
+/* The sections of the main menu as one column of numbered linked rows, placed beside the content of a page that sends the reader on. */
+.site-sections {
+  min-width: 0;
+}
+
+.site-sections__list {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-strong);
+}
+
+/* A page in two parts: the content on the left and the sections of the site on the right. */
+.split-page {
+  display: grid;
+  gap: var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--space-7) var(--space-9);
+}
+
+@media (min-width: 64rem) {
+  .split-page {
+    grid-template-columns: minmax(0, 1.25fr) minmax(20rem, 1fr);
+  }
+}

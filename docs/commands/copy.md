@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents copy. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # copy
@@ -66,6 +66,7 @@ reports `nothing_matched`.
 | Notable code | Meaning |
 |---|---|
 | `to_is_dir` | `to` named an existing directory, which received the copy |
+| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the journal keeps |
 | `case_collision` | the destination differs from an existing name only in letter case on a volume that does not distinguish case |
 | `nothing_matched` | the input had no entries |
 
@@ -79,6 +80,11 @@ reports `nothing_matched`.
 | `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Behaviour when the target file exists. |
 | `preserve` | `bool` | `true` | Keep times, permissions and attributes. |
 | `clone` | `enum(auto\|always\|never)` | `auto` | Use file system clones when available, always or never. |
+
+A copy that writes the content declares the size of each file in its plan, so
+that a volume that cannot hold the copy refuses it with `E_NO_SPACE` before
+anything changes; a block clone shares the blocks of the source and declares
+no size.
 
 ## Input and output
 

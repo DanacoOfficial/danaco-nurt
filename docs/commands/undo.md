@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -36,12 +36,41 @@ Exactly one form selects the operations:
 | no selection | the latest available operation of the session (of the account without a session) that is not itself an undo | `op` |
 | `id` | operation `id`, all its items; a bulk operation is undone as a whole | `op` |
 | `to` | every available operation newer than `to` in the session, latest first, as one transaction | `to` |
+| `session` | every available operation of the current session, latest first, as one transaction | `to` |
+| `since` without `file` | every available operation of the current session after an operation number or after a mark, latest first, as one transaction | `to` |
 | `file` | every available operation that changed the file, newer than `since` or all of them, for that file only; the file returns to its state before the oldest of them | `file` |
 | `id` with `paths` | the listed items of operation `id` only | `paths` |
 
 An undo of an undo is applied again with `redo`; the default selection never
 picks an undo. Operations of other sessions inside a `to` range are skipped
 and listed in `skipped` unless `all_sessions` is true.
+
+`session: true` and `since` without `file` undo a whole session or a task in
+one call. They select the operations of the session of the call that are newer
+than the given point (all of them for `session: true`) and never an operation of
+another session, which is listed in `skipped`; `all_sessions` does not apply to
+them. `since` names the point by an operation number or by the name of a mark
+set with `session.mark`; the operations after the mark are the task. A
+time in `since` applies only with `file`. The undo is one operation of the
+journal, so `redo` brings the whole session or task back; the first line of the
+text gives the number of the entry and the call (`OK undo · 1 file · 3b freed ·
+redo 22240`), and gives no `redo` when the undo left items that it could not
+restore. A call without a
+session fails with `E_INVALID_VALUE`, because without a session every
+operation of the account would be selected.
+
+With `preview: true` the forms `to`, `session` and `since` without `file`
+list every effect of the undo and change nothing: the files that return to an
+earlier state with the state each returns to (`changes`), the items that cannot
+be restored with the operation and the reason (`irreversible`, released for
+space or never kept), the differences between the current state and the
+journal, which an undo with `on_conflict: report` would fail with, the
+operations of other sessions that stay as they are and the operations of the
+range that expired. The result record counts them in `summary` and lists them in
+`after`: `sources`, `conflicts`, `unavailable`, `skipped` and `expired`. A
+difference is a change of a file after the session (kind `modified`, `deleted`
+or `created`) or a later operation of another session on the same file (kind
+`later_entry`).
 
 Reports name the operation `op`, while the parameter that selects it is `id`.
 A call written `undo op: N` or `undo operation: N` is corrected to `undo id: N`
@@ -77,7 +106,8 @@ cancels it, and neither is undone; a `redo` of such an undo is undone.
 | `id` | `int` | the latest operation | Operation to undo. |
 | `to` | `int` | none | Undo every operation newer than this one, latest first, in one transaction. |
 | `file` | `path` | none | Undo every change of this file since the given point. |
-| `since` | `int \| instant` | none | Operation or time from which changes of file are undone. |
+| `session` | `bool` | `false` | Undo every operation of the current session, latest first, in one transaction; operations of other sessions are never undone. |
+| `since` | `int \| instant \| text` | none | Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file. |
 | `paths` | `list<path>` | none | Undo only the changes of these paths within the operation. |
 | `all_sessions` | `bool` | `false` | Include operations of other sessions; only with to. |
 | `on_conflict` | `enum(report\|force\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files. |
@@ -134,12 +164,31 @@ Undo everything done after operation 30 in this session:
 undo to: 30
 ```
 
+Undo every operation of the current session:
+
+```nurt example
+undo session: true
+```
+
+Undo the task that started at the mark `refactor-config`:
+
+```nurt example
+undo since: "refactor-config"
+```
+
+List the effects of undoing the session without changing anything:
+
+```nurt example
+undo session: true preview: true
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_JOURNAL_NOOP` | the operation does not exist, is already undone or still in progress, a path is not an item of the operation, or nothing is left to undo | list operations with `history` |
-| `E_INVALID_VALUE` | the arguments mix forms: more than one of `id`, `to` and `file`, `since` without `file`, `paths` without `id`, an empty `paths`, or `all_sessions` without `to` | use one form of the synopsis |
+| `E_INVALID_VALUE` | the arguments mix forms: more than one of `id`, `to`, `file` and `session`, `since` as a time without `file`, `paths` without `id`, an empty `paths`, or `all_sessions` without `to`; or the call of a session form has no session | use one form of the synopsis and set the request option `session` |
+| `E_NOT_FOUND` | `since` names a mark that the session does not have | list the marks with `session.mark` |
 | `E_JOURNAL_EXPIRED` | an operation of the selection expired; nothing changed; `expired` lists them | select later operations |
 | `E_JOURNAL_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference | use one of the programs in `fix`, or `on_conflict: force` or `include_later` |
 | `E_JOURNAL_PARTIAL` | items of the operation were released for space; nothing changed | `on_conflict: partial` |
@@ -150,7 +199,7 @@ undo to: 30
 
 ## Related
 
-`redo`, `history`, `journal.pin`, `journal.status`, `help skill: "journal"`.
+`redo`, `history`, `session.mark`, `session.changes`, `journal.pin`, `journal.status`, `help skill: "journal"`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

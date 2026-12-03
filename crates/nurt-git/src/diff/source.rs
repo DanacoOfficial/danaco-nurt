@@ -6,7 +6,7 @@
 // Responsibility:   Repository access for differences and status.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access for differences and status: opening without external
@@ -422,6 +422,27 @@ impl<'r> Reader<'r> {
         std::io::Read::read_to_end(&mut { outcome }, &mut data)
             .map_err(|error| read_error("file", &error))?;
         Ok(Some((data, mode)))
+    }
+
+    /// `data` as the file `path` would be stored by Git: the clean filters and
+    /// the line ending conversion of the attributes of `path` applied. Without
+    /// a working tree the data are returned unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a filter rejects the data.
+    pub fn to_git(&mut self, path: &BStr, data: &[u8]) -> Result<Vec<u8>, Error> {
+        let Some(pipeline) = self.pipeline.as_mut() else {
+            return Ok(data.to_vec());
+        };
+        let relative = gix::path::from_bstr(path).map_err(|error| read_error("path", &error))?;
+        let outcome = pipeline
+            .convert_to_git(std::io::Cursor::new(data), &relative, &self.index)
+            .map_err(|error| read_error("file", &error))?;
+        let mut converted = Vec::new();
+        std::io::Read::read_to_end(&mut { outcome }, &mut converted)
+            .map_err(|error| read_error("file", &error))?;
+        Ok(converted)
     }
 
     fn file_mode(&self, metadata: &std::fs::Metadata, index_mode: Option<u32>) -> u32 {

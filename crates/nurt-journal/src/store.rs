@@ -6,7 +6,7 @@
 // Responsibility:   Journal store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store: construction, shared context and services.
@@ -31,14 +31,15 @@ use nurt_contracts::fs::{
 use nurt_contracts::journal::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason,
     HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome, LimitsRequest,
-    MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest, PurgeOutcome,
-    PurgeRequest, RecoveryReport, RedoRequest, RollbackReason, SessionId, SweepReport, UndoOutcome,
-    UndoRequest, VolumeSpace,
+    MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
+    PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
+    RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
+    SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
 use crate::layout::{JournalLayout, StateLayout};
-use crate::{catalog, history, pin, recovery, retention, tx, undo};
+use crate::{catalog, history, pin, recovery, retention, session, tx, undo};
 
 /// Time to wait for a journal or account lock before the journal is treated
 /// as failing for the operation.
@@ -61,6 +62,15 @@ pub trait VolumeJournals: Send + Sync {
     /// Journal directory of `volume`, or the reason the journal is inactive
     /// there.
     fn locate(&self, volume: &VolumeInfo) -> JournalLocation;
+
+    /// Journal directory of `volume` for an operation that changes `path`
+    /// there. An implementation that chooses the anchor of a volume met for
+    /// the first time also searches the ancestors of `path`, so a volume
+    /// whose mount point the account cannot write still gets a journal.
+    fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> JournalLocation {
+        let _ = path;
+        self.locate(volume)
+    }
 
     /// Journal directories of all volumes known to the account with an
     /// active journal.
@@ -264,6 +274,10 @@ pub(crate) struct Settings {
     /// Provider schemes whose values are repository references and index
     /// (preserve mode `ref`); every other provider uses `value`.
     pub(crate) reference_schemes: Vec<ProviderScheme>,
+    /// Time during which the expiry review of [`JournalStore::recover`] is
+    /// skipped after a review (see [`JournalBuilder::review_interval`]); zero
+    /// reviews at every call.
+    pub(crate) review_interval: Duration,
 }
 
 /// Context shared by all modules of the journal store.
@@ -292,6 +306,9 @@ pub(crate) struct JournalCtx {
     /// transaction. A failed recovery degrades preservation of every target
     /// to `none` with the reason `journal_error`; it never fails an operation.
     pub(crate) startup: OnceLock<std::result::Result<RecoveryReport, Error>>,
+    /// Cascade of preservation paths that keeps previous content the journal
+    /// of the volume of a target could not keep.
+    pub(crate) rescue: crate::rescue::Rescue,
 }
 
 impl JournalCtx {
@@ -398,9 +415,11 @@ impl JournalBuilder {
                     overwrite: OverwriteStrategy::default(),
                     lock_timeout: DEFAULT_LOCK_TIMEOUT,
                     reference_schemes: Vec::new(),
+                    review_interval: Duration::ZERO,
                 },
                 space: None,
                 startup: OnceLock::new(),
+                rescue: crate::rescue::Rescue::default(),
             },
         }
     }
@@ -423,6 +442,22 @@ impl JournalBuilder {
     #[must_use]
     pub fn lock_timeout(mut self, timeout: Duration) -> Self {
         self.ctx.settings.lock_timeout = timeout;
+        self
+    }
+
+    /// Sets the time during which [`JournalStore::recover`] does not repeat
+    /// the expiry review after a review ended. The review reads every entry of
+    /// every journal volume, so a program that starts often sets an interval
+    /// to avoid its cost at every start.
+    ///
+    /// The review is repeated earlier when the boot changed, when the account
+    /// made an operation, when the retention settings changed or when the
+    /// record of the last review is missing or unreadable. The default is
+    /// zero: the review runs at every call. The space service, `sweep`,
+    /// `purge` and `limits` do not consult the interval.
+    #[must_use]
+    pub fn review_interval(mut self, interval: Duration) -> Self {
+        self.ctx.settings.review_interval = interval;
         self
     }
 
@@ -469,6 +504,29 @@ impl JournalBuilder {
     #[must_use]
     pub fn failpoints(mut self, failpoints: Arc<dyn Failpoints>) -> Self {
         self.ctx.failpoints = failpoints;
+        self
+    }
+
+    /// Sets the directory next to the result of the operations, in which the
+    /// cascade of preservation paths keeps previous content that the volume
+    /// of the target, the state directory and the other volumes cannot hold.
+    /// Without it that path of the cascade is skipped.
+    #[must_use]
+    pub fn rescue_result_dir(mut self, dir: AbsPath) -> Self {
+        self.ctx.rescue.result_dir = Some(dir);
+        self
+    }
+
+    /// Sets the sizes up to which the last paths of the cascade of
+    /// preservation paths take previous content: files up to `inline_max`
+    /// bytes travel in the notable effect of the result, files up to
+    /// `item_max` bytes, `total_max` bytes together, are held in memory. `0`
+    /// disables a path.
+    #[must_use]
+    pub fn rescue_limits(mut self, inline_max: u64, item_max: u64, total_max: u64) -> Self {
+        let result_dir = self.ctx.rescue.result_dir.take();
+        self.ctx.rescue = crate::rescue::Rescue::with_limits(inline_max, item_max, total_max);
+        self.ctx.rescue.result_dir = result_dir;
         self
     }
 
@@ -532,6 +590,24 @@ impl Journal {
         retention::limits::end_session(&self.ctx, session)
     }
 
+    /// Previous content of targets that is held in the memory of the process,
+    /// the last path of the cascade of preservation paths, oldest first.
+    ///
+    /// Content lands there only when no file could hold it; the notable effect
+    /// `previous_content_relocated` of the operation names it as
+    /// `memory:<id>`.
+    #[must_use]
+    pub fn rescued_in_memory(&self) -> Vec<crate::rescue::RescuedItem> {
+        self.ctx.rescue.held()
+    }
+
+    /// Takes the content `id` out of the memory of the process, so that the
+    /// caller can write it back to the target.
+    #[must_use]
+    pub fn take_rescued(&self, id: u64) -> Option<crate::rescue::RescuedItem> {
+        self.ctx.rescue.take(id)
+    }
+
     /// Runs crash recovery once per process; the result is kept for every
     /// later transaction, which degrades to `journal_error` after a failed
     /// recovery. No expiry pass runs here, so the time before the first
@@ -550,8 +626,9 @@ impl JournalStore for Journal {
     /// Recovery runs first and reads only entries that are not terminal;
     /// `elapsed_ms` covers recovery alone. The expiry pass runs after it as a
     /// separate step, reads every entry and lists the entries it expired in
-    /// `expired`. The first call of the process also serves as the recovery
-    /// before the first transaction.
+    /// `expired`; within the review interval of the builder after a review it
+    /// reads nothing and `expired` is empty. The first call of the process
+    /// also serves as the recovery before the first transaction.
     ///
     /// # Errors
     ///
@@ -565,7 +642,7 @@ impl JournalStore for Journal {
         // the first transaction.
         let _ = self.ctx.startup.set(recovered.clone());
         let mut report = recovered?;
-        let swept = retention::expiry::sweep(&self.ctx).map_err(|error| {
+        let swept = retention::expiry::sweep_if_due(&self.ctx).map_err(|error| {
             error.with_detail(
                 "recovered",
                 serde_json::to_value(&report).unwrap_or_default(),
@@ -589,6 +666,10 @@ impl JournalStore for Journal {
         history::history(&self.ctx, query)
     }
 
+    fn newest_op(&self) -> Result<Option<OpId>> {
+        history::newest_op(&self.ctx)
+    }
+
     fn details(&self, op: OpId) -> Result<OperationDetails> {
         history::details(&self.ctx, op)
     }
@@ -609,6 +690,36 @@ impl JournalStore for Journal {
 
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome> {
         retention::expiry::purge(&self.ctx, request)
+    }
+
+    fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan> {
+        let facts = retention::expiry::purge_plan(&self.ctx, request)?;
+        // The sessions are recorded in the index of the account, so only the
+        // entries of the account have one.
+        let sessions: std::collections::BTreeMap<OpId, SessionId> = history::history(
+            &self.ctx,
+            &HistoryQuery {
+                limit: Some(u32::MAX),
+                ..HistoryQuery::default()
+            },
+        )?
+        .into_iter()
+        .filter_map(|record| Some((OpId(record.id), SessionId(record.session?))))
+        .collect();
+        let candidates = facts
+            .into_iter()
+            .map(|fact| PurgeCandidate {
+                session: fact.own.then(|| sessions.get(&fact.op).cloned()).flatten(),
+                op: fact.op,
+                account: fact.account,
+                own: fact.own,
+                time: fact.time,
+                files: fact.files,
+                bytes: fact.bytes,
+                pinned: fact.pinned,
+            })
+            .collect();
+        Ok(PurgePlan { candidates })
     }
 
     fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
@@ -638,6 +749,31 @@ impl JournalStore for Journal {
 
     fn sweep(&self) -> Result<SweepReport> {
         retention::expiry::sweep(&self.ctx)
+    }
+
+    fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
+        session::session_changes(&self.ctx, query)
+    }
+
+    fn session_reasons(
+        &self,
+        session: &SessionId,
+        after: Option<OpId>,
+    ) -> Result<Vec<SessionReason>> {
+        session::session_reasons(&self.ctx, session, after)
+    }
+
+    fn undo_preview(&self, request: &UndoRequest) -> Result<UndoPreview> {
+        self.ensure_recovered();
+        undo::preview(&self.ctx, request)
+    }
+
+    fn mark_session(&self, request: &MarkRequest) -> Result<MarkOutcome> {
+        session::mark_session(&self.ctx, request)
+    }
+
+    fn session_marks(&self, session: &SessionId) -> Result<Vec<SessionMark>> {
+        session::session_marks(&self.ctx, session)
     }
 }
 
@@ -929,6 +1065,7 @@ pub(crate) mod test_support {
         transfer_sid: bool,
         cross_device: Vec<PathBuf>,
         locks: HashSet<PathBuf>,
+        holder_scans: u64,
         writes_after_exchange: Vec<(PathBuf, Vec<u8>)>,
     }
 
@@ -1047,6 +1184,13 @@ pub(crate) mod test_support {
         /// Bytes cloned by `clone_file`.
         pub(crate) fn cloned(&self) -> u64 {
             self.state().cloned
+        }
+
+        /// Locks that were refused with the list of the holders of the file,
+        /// which the system file system finds by reading the descriptors of
+        /// every process.
+        pub(crate) fn holder_scans(&self) -> u64 {
+            self.state().holder_scans
         }
 
         /// Fails the next call `op` on a path containing `needle`.
@@ -1349,6 +1493,47 @@ pub(crate) mod test_support {
 
         fn deref(&self) -> &DiskFs {
             &self.0
+        }
+    }
+
+    impl SharedFs {
+        /// Takes the lock of `path`; a lock that is refused counts as a scan
+        /// of the holders when `with_holders`, as on the system file system.
+        fn lock_with(
+            &self,
+            path: &AbsPath,
+            timeout: Duration,
+            with_holders: bool,
+        ) -> FsResult<Box<dyn FileLock>> {
+            self.check("lock_exclusive", path.as_path())?;
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path.as_path())
+                .map_err(|error| fs_error("lock_exclusive", path.as_path(), &error))?;
+            let deadline = Instant::now() + timeout;
+            let mut state = self.state();
+            while state.locks.contains(path.as_path()) {
+                let now = Instant::now();
+                if now >= deadline {
+                    state.holder_scans += u64::from(with_holders);
+                    return Err(FsError::new(
+                        FsErrorKind::InUse,
+                        "lock_exclusive",
+                        Some(path.as_path()),
+                    ));
+                }
+                state = self
+                    .released
+                    .wait_timeout(state, deadline - now)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .0;
+            }
+            state.locks.insert(path.as_path().to_path_buf());
+            Ok(Box::new(DiskLock {
+                path: path.clone(),
+                fs: self.0.clone(),
+            }))
         }
     }
 
@@ -1744,34 +1929,15 @@ pub(crate) mod test_support {
         }
 
         fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
-            self.check("lock_exclusive", path.as_path())?;
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path.as_path())
-                .map_err(|error| fs_error("lock_exclusive", path.as_path(), &error))?;
-            let deadline = Instant::now() + timeout;
-            let mut state = self.state();
-            while state.locks.contains(path.as_path()) {
-                let now = Instant::now();
-                if now >= deadline {
-                    return Err(FsError::new(
-                        FsErrorKind::InUse,
-                        "lock_exclusive",
-                        Some(path.as_path()),
-                    ));
-                }
-                state = self
-                    .released
-                    .wait_timeout(state, deadline - now)
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .0;
-            }
-            state.locks.insert(path.as_path().to_path_buf());
-            Ok(Box::new(DiskLock {
-                path: path.clone(),
-                fs: self.0.clone(),
-            }))
+            self.lock_with(path, timeout, true)
+        }
+
+        fn lock_exclusive_without_holders(
+            &self,
+            path: &AbsPath,
+            timeout: Duration,
+        ) -> FsResult<Box<dyn FileLock>> {
+            self.lock_with(path, timeout, false)
         }
 
         fn mark_hidden(&self, _scope: &TxScope, _path: &AbsPath) -> FsResult<()> {
@@ -2040,9 +2206,11 @@ pub(crate) mod test_support {
                     overwrite: nurt_contracts::config::OverwriteStrategy::Exchange,
                     lock_timeout: Duration::from_millis(200),
                     reference_schemes: vec![ProviderScheme("gitref".to_owned())],
+                    review_interval: Duration::ZERO,
                 },
                 space: None,
                 startup: OnceLock::new(),
+                rescue: crate::rescue::Rescue::default(),
             }
         }
 

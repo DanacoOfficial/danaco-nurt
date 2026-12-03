@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `journal.limits` command: reports the effective expiry limits, or sets them and reports the entries that expire.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `journal.limits` command: reports the effective expiry
@@ -21,7 +21,7 @@ use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
-use nurt_contracts::value::{Fields, Record, Size, Value};
+use nurt_contracts::value::{Fields, Record, RecordKind, Size, Value};
 
 use super::{Params, records, status};
 
@@ -178,6 +178,33 @@ fn effect(result: &LimitsOutcome) -> Effect {
     }
 }
 
+/// Row that tells what a call did: the limits it gave, as the configuration
+/// writes them, the scope and the number of the entries that expire. The first
+/// line of the text is made from it, so that a call that sets limits says
+/// which limits and not that nothing matched.
+fn limits_row(request: &LimitsRequest, result: &LimitsOutcome) -> Record {
+    let mut row = Record::new(RecordKind::Row);
+    if let Some(steps) = &request.steps {
+        row = row.with("steps", Value::Text(steps.to_string()));
+    }
+    if let Some(age) = &request.age {
+        row = row.with("age", Value::Text(age.to_string()));
+    }
+    if let Some(size) = &request.size {
+        row = row.with("size", Value::Text(size.to_string()));
+    }
+    let scope = match request.scope {
+        LimitsScope::Session(_) => "session",
+        LimitsScope::User => "user",
+    };
+    row.with("scope", Value::Enum(scope.to_owned()))
+        .with(
+            "expiring",
+            records::number(records::count(result.expiring.len())),
+        )
+        .with("applied", Value::Bool(result.applied))
+}
+
 /// The `journal.limits` command.
 pub(super) struct Limits;
 
@@ -210,12 +237,14 @@ impl EffectStage for Limits {
         let store = super::store(ctx)?;
         let mut plan = EffectPlan::new();
         if parsed.sets_limits() {
-            let result = store.limits(&request(&parsed, ctx, true)?)?;
+            let request = request(&parsed, ctx, true)?;
+            let result = store.limits(&request)?;
             plan.irreversible.extend(records::marker(
                 Irreversible::JournalEntriesExpired,
                 &result.expiring,
             ));
             plan.preview.push(Record::from(effect(&result)));
+            plan.preview.push(limits_row(&request, &result));
         } else {
             let volume = super::resolve_opt(ctx, parsed.volume.as_deref())?;
             plan.preview = status::state_records(store, volume.as_ref())?;
@@ -243,7 +272,8 @@ impl EffectStage for Limits {
                 RecordStream::from_records(states),
             )));
         }
-        let result = store.limits(&request(&parsed, ctx, ctx.options().preview())?)?;
+        let request = request(&parsed, ctx, ctx.options().preview())?;
+        let result = store.limits(&request)?;
         let irreversible = if result.applied {
             records::marker(Irreversible::JournalEntriesExpired, &result.expiring)
                 .into_iter()
@@ -251,7 +281,11 @@ impl EffectStage for Limits {
         } else {
             Vec::new()
         };
-        Ok(records::outcome(effect(&result), Vec::new(), irreversible))
+        Ok(records::outcome_with_rows(
+            effect(&result),
+            irreversible,
+            vec![limits_row(&request, &result)],
+        ))
     }
 }
 
@@ -280,9 +314,22 @@ mod tests {
     }
 
     #[test]
-    fn lowering_the_step_limit_expires_the_oldest_entry() {
+    fn lowering_the_step_limit_spares_the_operations_of_a_session_that_has_not_ended() {
         let env = Env::new();
         env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("steps", Value::Int(1))]);
+        let planned = plan(&Limits, &args, &ctx).unwrap();
+        assert!(planned.irreversible.is_empty());
+        let done = apply(&env, &Limits, &args, &ctx).unwrap();
+        assert!(done.irreversible.is_empty());
+        assert_eq!(env.available(), 3);
+    }
+
+    #[test]
+    fn lowering_the_step_limit_expires_the_oldest_entry() {
+        let env = Env::new();
+        env.three_operations_in(None);
         let ctx = env.ctx(NAME);
         let args = call(NAME, &[("steps", Value::Int(2))]);
 
@@ -402,13 +449,44 @@ mod tests {
     #[test]
     fn a_preview_reports_the_entries_that_would_expire_and_changes_nothing() {
         let env = Env::new();
-        env.three_operations();
+        env.three_operations_in(None);
         let ctx = env.ctx(NAME);
         let args = call(NAME, &[("steps", Value::Int(1))]);
         let planned = plan(&Limits, &args, &ctx).unwrap();
         assert_eq!(planned.irreversible[0].count, Some(2));
-        assert_eq!(planned.preview.len(), 1);
+        assert_eq!(
+            planned.preview.len(),
+            2,
+            "the effect and the row of the call"
+        );
         assert_eq!(env.available(), 3);
+    }
+
+    #[test]
+    fn a_call_that_sets_limits_adds_a_row_with_the_limits_and_the_scope() {
+        let env = Env::new();
+        env.three_operations_in(None);
+        let ctx = env.ctx(NAME);
+        let args = call(
+            NAME,
+            &[
+                ("steps", Value::Int(1)),
+                (
+                    "age",
+                    Value::Duration(value::Duration::from_millis(7_200_000)),
+                ),
+            ],
+        );
+        let done = apply(&env, &Limits, &args, &ctx).unwrap();
+        assert_eq!(done.records.len(), 2);
+        let row = &done.records[1];
+        assert_eq!(row.kind, nurt_contracts::value::RecordKind::Row);
+        assert_eq!(row.get("steps"), Some(&Value::Text("1".to_owned())));
+        assert_eq!(row.get("age"), Some(&Value::Text("2h".to_owned())));
+        assert_eq!(row.get("size"), None);
+        assert_eq!(row.get("scope"), Some(&Value::Enum("session".to_owned())));
+        assert_eq!(row.get("expiring"), Some(&Value::Int(2)));
+        assert_eq!(row.get("applied"), Some(&Value::Bool(true)));
     }
 
     #[test]

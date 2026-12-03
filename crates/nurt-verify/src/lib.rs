@@ -6,7 +6,7 @@
 // Responsibility:   Test runs and code analysis for Danaco Nurt.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test runs and code analysis for Danaco Nurt.
@@ -32,16 +32,19 @@ mod coverage;
 mod duplication;
 mod fingerprint;
 mod iface;
+mod progress;
+mod project;
 mod stage;
 mod store;
 mod test;
 
 /// Stages of the commands `test.run`, `test.failed`, `test.show`,
-/// `test.list`, `analyze.check`, `analyze.show`, `analyze.format` and
-/// `analyze.tools`.
+/// `test.list`, `analyze.check`, `analyze.show`, `analyze.format`,
+/// `analyze.tools` and `project.check`.
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     let mut stages = stage::test::stages();
     stages.extend(stage::analyze::stages());
+    stages.extend(stage::project_check::stages());
     stages
 }
 
@@ -82,8 +85,11 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 /// [`JobFinishers`] in the extensions of the execution context and passes the
 /// finished run to the finisher of its [`ToolKind`]. The finisher parses the
 /// output, stores the test run or the analysis in the state directory and
-/// returns its header as the final record of the job. Without a registered
-/// set the job ends with its execution record only.
+/// returns its header as the final record of the job. A job of a
+/// `project.check` is finished by the same finishers: they run the steps of
+/// the check that follow the one that ended, store the check and return its
+/// verdict. Without a registered set the job ends with its execution record
+/// only.
 ///
 /// The program that builds the execution context registers the set once, in
 /// the extensions given to `ExecCtxBuilder::extensions`.
@@ -104,8 +110,14 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 /// ```
 pub fn job_finishers() -> JobFinishers {
     let mut finishers = JobFinishers::new();
-    finishers.insert(ToolKind::Test, stage::test::job_finisher());
-    finishers.insert(ToolKind::Analyze, stage::analyze::job_finisher());
+    finishers.insert(
+        ToolKind::Test,
+        project::run::check_aware(stage::test::job_finisher()),
+    );
+    finishers.insert(
+        ToolKind::Analyze,
+        project::run::check_aware(stage::analyze::job_finisher()),
+    );
     finishers
 }
 
@@ -153,6 +165,7 @@ mod tests {
             "analyze.show",
             "analyze.format",
             "analyze.tools",
+            "project.check",
         ] {
             assert!(commands.iter().any(|name| name == command), "{command}");
         }

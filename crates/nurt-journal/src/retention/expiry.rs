@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -32,9 +32,12 @@
 //! is completed by [`complete_reap`].
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
-use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve};
-use nurt_contracts::env::ClockStamp;
+use nurt_contracts::config::{
+    AgeClock, AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve,
+};
+use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
 use nurt_contracts::journal::{
@@ -48,6 +51,7 @@ use super::ctx::CtxStore;
 use super::limits::runtime_limits;
 use super::port::{Area, EntryFacts, RetentionStore, StepKind, StepMark, VolumeFacts};
 use super::resolve::{ResolutionInput, RetentionResolver, RuntimeLimits};
+use super::review;
 use super::tomb::{self, Tombstone};
 use crate::store::JournalCtx;
 
@@ -106,6 +110,12 @@ pub(crate) struct ExpiryInput<'a> {
     pub(crate) max_size_total: Option<u64>,
     /// Entry ages at the moment of the plan.
     pub(crate) ages: AgeEvaluator<'a>,
+    /// Time without an operation after which a session counts as ended
+    /// (`journal.session_idle`), measured by the wall clock as the age of an
+    /// entry is: a wall clock moved backwards never keeps a session open, and
+    /// suspension and power-off count. The entries of a session that has not
+    /// ended are exempt from the step and age limits.
+    pub(crate) session_idle: Duration,
     /// Account that runs the call; only its entries (and entries without an
     /// account) are expired.
     pub(crate) account: Option<&'a str>,
@@ -158,8 +168,9 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
     let mut plan = Vec::new();
     let mut taken = BTreeSet::new();
     let distances = Distances::new(input.steps, input.count_undo_as_op);
+    let active = active_sessions(&own, input);
     for (op, parts) in &own {
-        if !removable(parts) {
+        if !removable(parts) || in_active_session(parts, &active) {
             continue;
         }
         let reason = parts
@@ -187,6 +198,39 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
         evict(&own, &mut held, &mut taken, &mut plan, over, |_| true);
     }
     plan
+}
+
+/// Sessions that have not ended: the newest entry of the session is younger
+/// than `journal.session_idle`. The entries of such a session stay undoable
+/// whatever their number and age; the limits apply to them after the session
+/// ends. Entries without a session belong to no session.
+fn active_sessions<'a>(own: &'a Groups<'a>, input: &ExpiryInput<'_>) -> BTreeSet<&'a str> {
+    let mut idle: BTreeMap<&str, Duration> = BTreeMap::new();
+    for part in own.values().flatten() {
+        let Some(session) = part.session.as_deref() else {
+            continue;
+        };
+        if !expirable(part.state) && part.state != EntryState::Prepared {
+            continue;
+        }
+        let age = input.ages.age(AgeClock::Wall, &part.basis);
+        idle.entry(session)
+            .and_modify(|least| *least = (*least).min(age))
+            .or_insert(age);
+    }
+    idle.into_iter()
+        .filter(|(_, least)| *least < input.session_idle)
+        .map(|(session, _)| session)
+        .collect()
+}
+
+/// Whether an entry belongs to a session that has not ended.
+fn in_active_session(parts: &[&EntryFacts], active: &BTreeSet<&str>) -> bool {
+    parts.iter().any(|part| {
+        part.session
+            .as_deref()
+            .is_some_and(|session| active.contains(session))
+    })
 }
 
 fn overdue(
@@ -280,6 +324,21 @@ impl Snapshot {
     /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
     /// store cannot be read.
     pub(crate) fn load(store: &dyn RetentionStore) -> Result<Self> {
+        Self::read(store, false)
+    }
+
+    /// Reads the state of the store for an expiry review, which expires only
+    /// the entries of the account: the entries of other accounts are read as
+    /// [`RetentionStore::review_entries`] gives them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Snapshot::load`].
+    pub(crate) fn load_for_review(store: &dyn RetentionStore) -> Result<Self> {
+        Self::read(store, true)
+    }
+
+    fn read(store: &dyn RetentionStore, review: bool) -> Result<Self> {
         let resolved = resolve_config(store)?;
         let now = store.clock();
         let runtime = runtime_limits(store, &resolved, &now)?;
@@ -290,7 +349,11 @@ impl Snapshot {
         let volumes = store.volumes()?;
         let mut entries = Vec::new();
         for volume in &volumes {
-            entries.extend(store.entries(&volume.mount)?);
+            entries.extend(if review {
+                store.review_entries(&volume.mount)?
+            } else {
+                store.entries(&volume.mount)?
+            });
         }
         Ok(Self {
             resolved,
@@ -350,6 +413,7 @@ impl Snapshot {
                 ByteLimit::Unlimited => None,
             },
             ages: AgeEvaluator::new(&self.age, &self.now),
+            session_idle: journal.session_idle.as_std(),
             account: self.account.as_deref(),
         })
     }
@@ -552,22 +616,123 @@ fn finish(store: &dyn RetentionStore, part: &EntryFacts, reason: ExpiryReason) -
     store.remove_reaped(&part.volume, part.op)
 }
 
-/// Expires entries over any limit (steps, age, size).
+/// Number of lock files per volume that an expiry pass examines for removal,
+/// so that the time of a pass does not grow with the number of orphans.
+pub(crate) const ORPHAN_LOCKS_PER_PASS: usize = 512;
+
+/// Removes the lock files that belong to no entry from the journals of
+/// `volumes`, examining at most `limit` files in each. The removal is housekeeping: a
+/// journal that cannot be listed is left for a later pass and never fails the
+/// call. Returns the number of files removed.
+fn discard_orphan_locks<'a>(
+    store: &dyn RetentionStore,
+    volumes: impl IntoIterator<Item = &'a VolumeFacts>,
+    limit: usize,
+) -> usize {
+    volumes
+        .into_iter()
+        .filter_map(|volume| store.discard_orphan_locks(&volume.mount, limit).ok())
+        .sum()
+}
+
+/// Expires entries over any limit (steps, age, size) and removes the lock
+/// files that belong to no entry, at most [`ORPHAN_LOCKS_PER_PASS`] per volume.
 ///
 /// # Errors
 ///
 /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
 /// store cannot be read or an entry cannot be reclaimed.
 pub(crate) fn sweep_store(store: &dyn RetentionStore) -> Result<SweepReport> {
-    let mut snapshot = Snapshot::load(store)?;
+    let mut snapshot = Snapshot::load_for_review(store)?;
     let limits = snapshot.limits();
     let mut expired = snapshot.plan(&limits);
     let reclaimed = snapshot.execute_free(store, &expired)?;
+    discard_orphan_locks(store, &snapshot.volumes, ORPHAN_LOCKS_PER_PASS);
     expired.retain(|entry| !reclaimed.skipped.contains(&entry.op));
     Ok(SweepReport {
         expired,
         bytes: reclaimed.bytes,
     })
+}
+
+/// Entries a purge releases, in ascending order: the committed, partial and
+/// undone entries of the selected volumes that the selector names.
+fn purge_selection(snapshot: &Snapshot, request: &PurgeRequest) -> Result<Vec<OpId>> {
+    let selected: BTreeSet<AbsPath> = select_volumes(&snapshot.volumes, request.volume.as_ref())?
+        .into_iter()
+        .map(|volume| volume.mount.clone())
+        .collect();
+    let chosen = |op: OpId| match &request.selector {
+        PurgeSelector::All => true,
+        PurgeSelector::UpTo(last) => op <= *last,
+        PurgeSelector::Ids(ids) => ids.contains(&op),
+    };
+    Ok(snapshot
+        .entries
+        .iter()
+        .filter(|part| {
+            selected.contains(&part.volume)
+                && !part.rolled_back
+                && expirable(part.state)
+                && chosen(part.op)
+        })
+        .map(|part| part.op)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect())
+}
+
+/// Facts of an entry that a purge would release.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PurgeFacts {
+    /// Operation number.
+    pub(crate) op: OpId,
+    /// Account that made the operation.
+    pub(crate) account: Option<String>,
+    /// The entry belongs to the account that runs the call.
+    pub(crate) own: bool,
+    /// Commit time.
+    pub(crate) time: WallTime,
+    /// Number of items.
+    pub(crate) files: u64,
+    /// Logical bytes the release frees, as [`purge_store`] reports them.
+    pub(crate) bytes: u64,
+    /// Some part of the entry is pinned.
+    pub(crate) pinned: bool,
+}
+
+/// The entries [`purge_store`] would release for the request, with the bytes
+/// it would free, without releasing anything.
+///
+/// # Errors
+///
+/// Returns `E_NOT_FOUND` when no volume contains the requested path and
+/// `E_IO` when the journal cannot be read.
+pub(crate) fn purge_plan_store(
+    store: &dyn RetentionStore,
+    request: &PurgeRequest,
+) -> Result<Vec<PurgeFacts>> {
+    let snapshot = Snapshot::load(store)?;
+    let released = purge_selection(&snapshot, request)?;
+    let groups = grouped(snapshot.entries.iter());
+    Ok(released
+        .into_iter()
+        .filter_map(|op| {
+            let parts = groups.get(&op)?;
+            let first = parts.first()?;
+            Some(PurgeFacts {
+                op,
+                account: parts.iter().find_map(|part| part.account.clone()),
+                own: is_own(parts, snapshot.account.as_deref()),
+                time: first.time,
+                files: parts.iter().map(|part| part.files).max().unwrap_or(0),
+                bytes: parts
+                    .iter()
+                    .fold(0_u64, |sum, part| sum.saturating_add(part.bytes_held)),
+                pinned: parts.iter().any(|part| part.pinned),
+            })
+        })
+        .collect())
 }
 
 /// Releases the selected entries immediately, pinned entries included.
@@ -585,28 +750,7 @@ pub(crate) fn purge_store(
     request: &PurgeRequest,
 ) -> Result<PurgeOutcome> {
     let mut snapshot = Snapshot::load(store)?;
-    let selected: BTreeSet<AbsPath> = select_volumes(&snapshot.volumes, request.volume.as_ref())?
-        .into_iter()
-        .map(|volume| volume.mount.clone())
-        .collect();
-    let chosen = |op: OpId| match &request.selector {
-        PurgeSelector::All => true,
-        PurgeSelector::UpTo(last) => op <= *last,
-        PurgeSelector::Ids(ids) => ids.contains(&op),
-    };
-    let released: Vec<OpId> = snapshot
-        .entries
-        .iter()
-        .filter(|part| {
-            selected.contains(&part.volume)
-                && !part.rolled_back
-                && expirable(part.state)
-                && chosen(part.op)
-        })
-        .map(|part| part.op)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
+    let released = purge_selection(&snapshot, request)?;
     let plan: Vec<ExpiredEntry> = released
         .iter()
         .map(|op| ExpiredEntry {
@@ -615,6 +759,8 @@ pub(crate) fn purge_store(
         })
         .collect();
     let bytes = snapshot.execute(store, &plan)?;
+    let selected = select_volumes(&snapshot.volumes, request.volume.as_ref())?;
+    discard_orphan_locks(store, selected, usize::MAX);
     store.audit(&serde_json::json!({
         "event": "journal.purge",
         "time": snapshot.now.wall,
@@ -686,6 +832,29 @@ pub(crate) fn sweep(ctx: &JournalCtx) -> Result<SweepReport> {
     sweep_store(&CtxStore(ctx))
 }
 
+/// The expiry review of the start of a program: as [`sweep`], unless a review
+/// ended less than the review interval of the journal (`JournalBuilder::review_interval`)
+/// ago and nothing it depended on changed (see [`review`]), in which case
+/// nothing is read and nothing expires. A zero interval always reviews. A
+/// review that ran is recorded.
+///
+/// # Errors
+///
+/// As [`sweep`].
+pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
+    let store = CtxStore(ctx);
+    let interval = ctx.settings.review_interval;
+    if review::is_fresh(&store, interval) {
+        return Ok(SweepReport::default());
+    }
+    let report = sweep_store(&store)?;
+    if !interval.is_zero() {
+        // A record that cannot be written only makes the next start review.
+        let _ = review::record(&store);
+    }
+    Ok(report)
+}
+
 /// Completes the reclaim of an entry of the journal store moved to
 /// `reap/<N>`, under the lock of the entry; idempotent. Used by recovery and
 /// by reclaim for space.
@@ -708,6 +877,16 @@ pub(crate) fn complete_reap(ctx: &JournalCtx, op: OpId) -> Result<ExpiredEntry> 
 /// written.
 pub(crate) fn purge(ctx: &JournalCtx, request: &PurgeRequest) -> Result<PurgeOutcome> {
     purge_store(&CtxStore(ctx), request)
+}
+
+/// The entries `journal.purge` would release, without releasing them.
+///
+/// # Errors
+///
+/// Returns `E_NOT_FOUND` when no journal volume contains the requested path
+/// and `E_IO` when the journal cannot be read.
+pub(crate) fn purge_plan(ctx: &JournalCtx, request: &PurgeRequest) -> Result<Vec<PurgeFacts>> {
+    purge_plan_store(&CtxStore(ctx), request)
 }
 
 /// Decision of the size budget for new journal data on one volume.
@@ -850,7 +1029,8 @@ mod tests {
     use nurt_contracts::config::{ConfigLayer, ConfigLevel};
     use serde_json::{Value, json};
 
-    use super::super::testing::{GIB, MIB, MemStore, entry, mount};
+    use super::super::age::EntryTimeBasis;
+    use super::super::testing::{GIB, MIB, MemStore, entry, mount, stamp_at};
     use super::*;
 
     /// Store with the volume `/home` of 500 GiB, 200 GiB free.
@@ -888,6 +1068,102 @@ mod tests {
             capacity: 500 * GIB,
             free_with_journal: 200 * GIB,
         })
+    }
+
+    /// Entry of `session` committed `secs` seconds after the start.
+    fn of_session(op: u64, session: Option<&str>, secs: u64) -> EntryFacts {
+        let stamp = stamp_at(secs);
+        let mut facts = entry(op, "/home");
+        facts.session = session.map(str::to_owned);
+        facts.time = stamp.wall;
+        facts.basis = EntryTimeBasis {
+            effective_wall: stamp.wall,
+            active_at_commit: stamp.since_boot_active,
+            committed: stamp,
+        };
+        facts
+    }
+
+    const HOUR: u64 = 3600;
+
+    #[test]
+    fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
+        let store = store();
+        for op in 1..=40 {
+            store.add(of_session(op, Some("s1"), op), StepKind::Operation);
+        }
+        store.set_clock(2 * HOUR);
+        assert!(
+            sweep_store(&store).unwrap().expired.is_empty(),
+            "the session made an operation two hours ago and may be undone"
+        );
+        store.set_clock(5 * HOUR);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(report.expired.len(), 40, "the session ended after 4 hours");
+    }
+
+    #[test]
+    fn only_the_session_that_has_not_ended_is_exempt() {
+        let store = store();
+        for op in 1..=3 {
+            store.add(of_session(op, Some("old"), op * 10), StepKind::Operation);
+        }
+        store.add(of_session(4, Some("now"), 3 * HOUR), StepKind::Operation);
+        store.add(of_session(5, Some("now"), 4 * HOUR), StepKind::Operation);
+        store.add(of_session(6, None, 3 * HOUR), StepKind::Operation);
+        store.set_clock(5 * HOUR);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(
+            expired(&report),
+            [
+                (1, ExpiryReason::Time),
+                (2, ExpiryReason::Time),
+                (3, ExpiryReason::Time),
+                (6, ExpiryReason::Time)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_idle_time_of_a_session_is_configurable_and_zero_ends_it_at_once() {
+        let store = store();
+        store.add(of_session(1, Some("s1"), HOUR), StepKind::Operation);
+        store.set_clock(2 * HOUR);
+        store.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "session_idle": "0s" } }),
+        );
+        assert_eq!(
+            expired(&sweep_store(&store).unwrap()),
+            [(1, ExpiryReason::Time)]
+        );
+
+        let kept = self::store();
+        kept.add(of_session(1, Some("s1"), HOUR), StepKind::Operation);
+        kept.set_clock(2 * HOUR);
+        kept.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "session_idle": "90m" } }),
+        );
+        assert!(sweep_store(&kept).unwrap().expired.is_empty());
+    }
+
+    #[test]
+    fn the_size_budget_still_applies_to_a_session_that_has_not_ended() {
+        let store = store();
+        store.layer(
+            ConfigLevel::User,
+            json!({ "journal": { "max_size": "2gib" } }),
+        );
+        for op in 1..=3 {
+            let mut facts = of_session(op, Some("s1"), op);
+            facts.bytes_held = GIB;
+            facts.bytes_physical = GIB;
+            store.add(facts, StepKind::Operation);
+        }
+        store.set_clock(HOUR);
+        let report = sweep_store(&store).unwrap();
+        assert_eq!(expired(&report), [(1, ExpiryReason::Size)]);
     }
 
     #[test]
@@ -1287,6 +1563,44 @@ mod tests {
         assert_eq!(outcome.released, [OpId(4)]);
         assert_eq!(store.live("/home"), [1, 2, 3, 5]);
         assert!(store.steps().unwrap().len() == 5);
+    }
+
+    #[test]
+    fn the_plan_of_a_purge_names_the_entries_and_bytes_that_the_purge_releases() {
+        let store = store();
+        store.commit("/home", 1..=5);
+        let request = PurgeRequest {
+            volume: None,
+            selector: PurgeSelector::UpTo(OpId(3)),
+        };
+        let plan = purge_plan_store(&store, &request).unwrap();
+        assert_eq!(
+            plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
+            [OpId(1), OpId(2), OpId(3)]
+        );
+        assert_eq!(
+            store.live("/home"),
+            [1, 2, 3, 4, 5],
+            "the plan releases nothing"
+        );
+        let outcome = purge_store(&store, &request).unwrap();
+        assert_eq!(
+            plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
+            outcome.released
+        );
+        assert_eq!(
+            plan.iter().map(|facts| facts.bytes).sum::<u64>(),
+            outcome.bytes
+        );
+        let error = purge_plan_store(
+            &store,
+            &PurgeRequest {
+                volume: Some(mount("/srv")),
+                selector: PurgeSelector::All,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
     #[test]

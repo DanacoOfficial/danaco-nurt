@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.log
@@ -142,12 +142,12 @@ List the history of one function.
 git.log "/home/user/repo" path: "/home/user/repo/src/lib.rs" symbol: "parse_header"
 ```
 
-A response that leaves records out ends with the hint "more: next" and carries the field
+A response that leaves records out carries `more: next` in its first line and the field
 `continuation`; the command `next` returns the next part without running the
 command again.
 
 ```text
-matched 900  shown 50  more: next
+OK git.log · matched 900 · shown 50 · more: next
 ```
 
 ## Errors

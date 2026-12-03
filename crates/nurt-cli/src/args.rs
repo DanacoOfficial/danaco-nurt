@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the command line and parsing of the options.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the command line and parsing of the options.
@@ -31,6 +31,7 @@ pub const SUBCOMMANDS: &[&str] = &[
 pub const EXEC_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
+    "--approve",
     "--json",
     "--format",
     "--limit",
@@ -43,6 +44,7 @@ pub const EXEC_FLAGS: &[&str] = &[
 /// Options of `script`.
 pub const SCRIPT_FLAGS: &[&str] = &[
     "--preview",
+    "--approve",
     "--json",
     "--format",
     "--limit",
@@ -58,6 +60,7 @@ pub const RUN_FILE: &str = "run";
 pub const RUN_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
+    "--approve",
     "--json",
     "--format",
     "--limit",
@@ -155,6 +158,8 @@ pub struct Flags {
     pub variant: Option<SyntaxVariant>,
     /// Value of the option `--preview`.
     pub preview: bool,
+    /// Value of the option `--approve`.
+    pub approve: bool,
     /// Value of the options `--format` and `--json`.
     pub format: Option<OutputFormat>,
     /// Value of the option `--limit`.
@@ -225,14 +230,14 @@ fn apply(
     rest: &mut std::slice::Iter<'_, String>,
 ) -> Result<(), CliError> {
     match name {
-        "--preview" | "--json" => {
+        "--preview" | "--approve" | "--json" => {
             if inline.is_some() {
                 return Err(CliError::Usage(format!("option `{name}` takes no value")));
             }
-            if name == "--preview" {
-                flags.preview = true;
-            } else {
-                flags.format = Some(OutputFormat::Json);
+            match name {
+                "--preview" => flags.preview = true,
+                "--approve" => flags.approve = true,
+                _ => flags.format = Some(OutputFormat::Json),
             }
             return Ok(());
         }
@@ -377,6 +382,7 @@ mod tests {
     fn unknown_and_misused_options_are_rejected() {
         assert!(parse_flags(&words("--bogus"), EXEC_FLAGS, false).is_err());
         assert!(parse_flags(&words("--preview=yes"), EXEC_FLAGS, false).is_err());
+        assert!(parse_flags(&words("--approve=yes"), EXEC_FLAGS, false).is_err());
         assert!(parse_flags(&words("-e x"), EXEC_FLAGS, false).is_err());
     }
 
@@ -438,6 +444,7 @@ mod tests {
             (SCRIPT_FLAGS, "--variant"),
             (SCRIPT_FLAGS, "--cursor"),
             (FMT_FLAGS, "--preview"),
+            (FMT_FLAGS, "--approve"),
             (CHECK_FLAGS, "--limit"),
         ] {
             let error = parse_flags(&words(&format!("{option} x")), flags, true).unwrap_err();

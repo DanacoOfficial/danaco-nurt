@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.3, 2026-11-29 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Error codes
@@ -36,7 +36,19 @@ The error is the member `error` of the effect report. Members other than `code` 
 | `next_steps` | list of text | Further calls that complete the task, for example the parts of a split program. |
 | `effect_applied` | bool | The effect of the program is in the world despite the error, as after a failed assertion in stage `5a` or a merge with conflicts; absent when false. |
 | `details` | object | Data specific to the code, for example `path`, `os_error`, `holders` of a file in use, `partial_read` of a failed stage, `released` items of a partial journal entry. An error about the form of the call of a command (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`) whose `help` names the command carries `usage`: the signature of the command on one line, with the positional parameters and every named parameter. The named parameters have their defaults or values (`order:asc|desc`) when the line has at most 300 characters, else their names alone (`glob: mode:`). |
-| `cause` | object | Error that caused this one, in the same form. |
+| `cause` | object | Error that caused this one, in the same form. The `cause` of `E_ROLLED_BACK` is the whole error of the check, not shortened: for a check that ran a program and asserted its exit code it is the `E_ASSERT` with `details.exec`. |
+
+`details.exec` of `E_ASSERT` with the condition `exit_code`, when the failing record is the result of a run (`exec`): the evidence of the failure, so that no second call is needed.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `command` | list of text | The arguments of the run. |
+| `exit_code` | int or null | Exit code of the run; null for a run ended by a signal or a limit. |
+| `diagnostics` | object | Only when the output was a known tool: `tool`, `errors`, `warnings` (the numbers of all) and `first`, the first at most 10 distinct errors (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `tail` | list of text | The last at most 10 lines of the output (standard output, then standard error), each at most 200 characters. |
+| `output_file` | text | File with the whole output; absent when the run kept none. |
+
+The text of the report writes it as the lines `exec <tool>: N errors, M warnings`, `exec error <file>:<line>:<col>  <code>  <message>` for each listed error (at most 10), `exec tail <line>` for each of the last 5 lines when no tool was recognised, and `exec full <file>`.
 
 ## Stages
 
@@ -123,6 +135,8 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | A time limit was reached. |
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | The execution was cancelled. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | A resource limit was reached. |
+| `E_CONFIRM` | 4 | `NURT_OK` | A permanent removal needs the confirmation of its preview: the call carried no `confirm`, or the token does not match the targets any more because the set of entries changed; nothing was removed. `fix` holds the call with the current token. |
+| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | The changes of the program reach `scope.approve_targets` targets or `scope.approve_bytes` bytes, counted over every effect of the program or script, or the rule of the zones of risk (`scope.zones`) holds the effect back (a change outside the free zone, an external or irreversible command, elevated rights), and the call does not approve it: the status is `planned`, the plan is listed and nothing was changed by the effect that reached the threshold. `fix` holds the same program, which is repeated with the call option `approve: true` (command line `--approve`); `details.approve` names the option, the flag and the host variable. The command `erase` does not use this error: it has its own confirmation, `E_CONFIRM`. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | A stage failed; `partial_read` in `details` may carry what was read. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | The verification failed and the effect was rolled back. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | A rollback could not restore everything; the files are listed with instructions. |
@@ -164,11 +178,39 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_GIT_CONFIG` | 2, 4, 5 | `NURT_OK` | The configuration of the repository is not valid: a value cannot be parsed or a required key is missing. |
 | `E_INTERNAL` | 0, 1, 2, 3, 4, 5, 5a, 6, 7 | `NURT_E_INTERNAL` | An internal error; the report is complete up to this point. |
 
+## Refusals carry a way forward
+
+Every refusal of the engine carries `fix`, one or more programs ready to be sent again, or `expected`, the values that the place accepts. A caller never needs a second call to learn how to continue. The rules by which the way forward is built are fixed and use no estimation:
+
+- `E_EXISTS`: `fix` holds the same program with `mode: overwrite` (`on_conflict: overwrite` for a command that has that parameter) and, for `write`, the program with `mode: append`.
+- `E_NOT_FOUND`: For a write whose parent directory is missing, `fix` holds the same program with `parents: true`. For a path whose last existing directory holds an entry with a similar name, `fix` holds the program with that entry. A name is similar when it is within an edit distance of 2 of the written one, both compared in lower case; of several entries the nearest is taken, and entries at the same distance are ordered by name; an entry whose distance is not smaller than the length of the written name is not offered. When no entry is similar, the refusal has no `fix` and states the missing path.
+- `E_MISSING_PARAM` for an enumeration: `fix` holds one program with the safest value and `expected` lists the other values. The safest value is the one that only reads, else the one that can be undone, else the one that can be undone when the previous content was kept, by the `effects` of the command in the catalog (a value without an entry has the effect of the command); of equal values one that does not name a destructive operation (`delete`, `overwrite`, `replace`, `force`, `hard`, `reset`) comes first, then the first in the order of the catalog.
+- `E_UNKNOWN_PARAM` for an option of the call: A parameter of the request (`limit`, `max_chars`, `save_to`, `cursor`, `format`, `verbosity`, `diff`, `diff_context`, `language`, `base`, `accept`) written in a program whose command has no parameter of that name is refused with the message that it is an option of the call; `details.call_option` names it and `fix` holds the program without it.
+- `E_UNKNOWN_FIELD`: `expected` lists the fields of the records of the place. When a parameter of the command that produced the records selects another shape of records that has the field (`git.show` with `hunks: false` has `subject`), `fix` holds the program with that parameter and `details.shape` names the parameter and its value.
+
+The program of a `fix` is complete and in variant A, so that it is sent unchanged.
+
+## Parameters that took their default
+
+A program that changes something and does not give a parameter whose default decides the effect has the default reported: the text report at verbosity `normal` has the line `defaulted mode=auto` for `write` without `mode`, and `defaulted cwd=/srv/app` for `run` without `cwd`. The list is the member `defaulted` of the report (`command`, `param`, `value`). Parameters of that kind are marked `report_default` in the catalog. A program that only reads has no such line, and verbosity `quiet` leaves it out.
+
+## Errors before the first change: space
+
+Before the transaction of an effect opens, the executor adds up per volume the bytes that the planned changes add (`size_after` minus `size_before` of a change that creates, modifies or extends a file; a change without `size_after` adds nothing) and compares the sum with the space the volume offers to the account (`available`, limited by the remaining quota when `space.quota_aware` is `true`). When the sum is larger the answer is `E_NO_SPACE` in stage 5 and nothing is changed. `details` holds `volume` (mount point), `path` (the first target on the volume), `needed`, `available` and `missing` (`needed` − `available`), all sizes in bytes. A rename of a file to another volume (`move` between volumes) adds its `size_after` to the destination volume. A volume that cannot be identified or measured does not stop the effect. The check refuses only a write that does not fit; the space that the journal needs to keep the previous content is never a reason to refuse or to stop an operation (an operation whose previous content cannot be kept runs and is marked irreversible). A write that fits but leaves less free space than `space.warn_below` is applied, and the report carries the note `low_space`.
+
+The commands that declare `size_after` in their plan are covered: `write`, `edit`, `patch`, `convert`, `copy` (a copy that writes the content; a block clone declares none), `move` between volumes, `archive.extract` and the notebook commands. A command whose output size cannot be told before the write declares none and is not checked: `compress`, `decompress`, `archive.create` (the size depends on the compression), `download` (the size is known after the fetch) and `git.clone`.
+
+Free space needed by the journal to keep previous content is not a reason to refuse: the operation runs and the report carries the alert of the journal.
+
 ## Errors of the correction
 
 A misspelt name of a command that changes the file system or a remote state, or runs a program (`remvoe "/srv/a.txt"`), is never corrected on its own. The answer is `E_AMBIGUOUS` in stage 1; nothing runs and the first of `candidates` is the program with the name written right, ready to be sent again or accepted with `accept`. A misspelt name of a command that only reads is corrected and the program runs, as are the names written in another letter case or by a synonym.
 
-A text with an escape that the language does not have (`"\d+"`, `"C:\proj\data"`) is read according to its place. In a place of a regular expression it is that expression (`search "\d+" "/srv"` runs as `search /\d+/ "/srv"`), and a text written as a Windows path (`"C:\temp\new"`) in a place of a path is that path with its backslashes as separators. A text is written as a Windows path when it starts with a drive letter and `:\`, with `\\`, with `.\` or with `..\`. These readings are probable: in a program that reads they are applied and shown, in a program that changes something the answer is `E_AMBIGUOUS` with the corrected program. In every other place an unknown escape is `E_ESCAPE` in stage 0, and `fix` lists the whole program with the text written as raw text (`r"\d"`) and, for a Windows path, with `/`.
+A bare word in a place of type text (`help run`, rule `L25`) is read as the text of its characters. In a program that only reads, the program runs and the report names the correction (`corrected: help "run"`). In a program that changes something the answer is `E_AMBIGUOUS` with the corrected program, as for every probable correction.
+
+The key `correction.auto_accept` (`none` or `case_only`, default `none`) lets one kind of ambiguous program run without `accept`. With `case_only`, an `E_AMBIGUOUS` whose only candidate differs from the program by the letter case of command names, and by nothing else, runs as that candidate; the report names the correction (rule `L03`) and the program that ran. With `none` the program is not run and the candidate is offered as before.
+
+A text with an escape that the language does not have (`"\d+"`, `"C:\proj\data"`) is read according to its place. In a place of a regular expression it is that expression (`search "\d+" "/srv"` runs as `search /\d+/ "/srv"`), and a text written as a Windows path (`"C:\temp\new"`) in a place of a path is that path with its backslashes as separators. A text is written as a Windows path when it starts with a drive letter and `:\`, with `\\`, with `.\` or with `..\`; on a Windows host every text in a place of a path that holds a backslash is read this way, so that `read "src\a.txt"` needs no doubled backslashes. A text whose backslashes are all valid escapes (`"C:\\proj\\a.txt"`) reads as before, and a `\u` that is not followed by `{` (`"C:\users"`) is an escape the language does not have, not a malformed Unicode escape; `\u{…}` with an invalid value stays `E_ESCAPE` everywhere. These readings are probable: in a program that reads they are applied and shown, in a program that changes something the answer is `E_AMBIGUOUS` with the corrected program. In every other place an unknown escape is `E_ESCAPE` in stage 0, and `fix` lists the whole program with the text written as raw text (`r"\d"`) and, for a Windows path, with `/`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

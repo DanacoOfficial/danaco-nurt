@@ -6,7 +6,7 @@
 // Responsibility:   Registration of the stage implementations of the crate.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registration of the stage implementations of the crate.
@@ -24,6 +24,7 @@ use crate::commit::GitCommit;
 use crate::diff::GitDiff;
 use crate::fetch::GitFetchCommand;
 use crate::log::GitLog;
+use crate::resolve::GitResolveCommand;
 use crate::review::GitReview;
 use crate::show::GitShow;
 use crate::stage::GitStageCommand;
@@ -35,7 +36,7 @@ use crate::worktree::WorktreeCommand;
 ///
 /// The crate implements `git.status`, `git.diff`, `git.log`, `git.show`,
 /// `git.blame`, `git.branch`, `git.tag`, `git.stage`, `git.commit`,
-/// `git.review`, `git.checkpoint`, `git.worktree`, `git.fetch` and `git.clone`. The
+/// `git.review`, `git.resolve`, `git.checkpoint`, `git.worktree`, `git.fetch` and `git.clone`. The
 /// implementations are added in this order, one per command.
 ///
 /// # Errors
@@ -62,7 +63,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     Ok(())
 }
 
-fn stages() -> [Arc<dyn StageImpl>; 14] {
+fn stages() -> [Arc<dyn StageImpl>; 15] {
     [
         Arc::new(GitStatus),
         Arc::new(GitDiff),
@@ -74,6 +75,7 @@ fn stages() -> [Arc<dyn StageImpl>; 14] {
         Arc::new(GitStageCommand),
         Arc::new(GitCommit),
         Arc::new(GitReview),
+        Arc::new(GitResolveCommand),
         Arc::new(CheckpointCommand),
         Arc::new(WorktreeCommand),
         Arc::new(GitFetchCommand),
@@ -140,7 +142,7 @@ mod tests {
             .collect();
         let unique: BTreeSet<&String> = names.iter().collect();
         assert_eq!(unique.len(), names.len(), "duplicate command in {names:?}");
-        assert_eq!(names.len(), 14);
+        assert_eq!(names.len(), 15);
     }
 
     #[test]

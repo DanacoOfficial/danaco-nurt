@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-journal/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -43,6 +43,8 @@ crc32fast = { workspace = true }
 serde_json_canonicalizer = { workspace = true }
 uuid = { workspace = true }
 toml_edit = { workspace = true }
+similar = { workspace = true }
+globset = { workspace = true }
 
 [dev-dependencies]
 nurt-testkit = { workspace = true }

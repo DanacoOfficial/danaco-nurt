@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the journal of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the journal of the running process.
@@ -16,9 +16,20 @@
 //! the configuration layers. The space service runs inside the process: the
 //! journal starts its module, which recovers the journal and writes the
 //! heartbeats that admission requires before it preserves data.
+//!
+//! The start of the module never waits for an unreachable volume without
+//! limit. The module asks the recorded volumes with the time limit
+//! `space.volume_probe_ms` and skips those that do not answer, and the start
+//! itself runs on a helper thread that the process waits for no longer than
+//! [`START_WAIT_FACTOR`] times that limit. A start that does not finish in
+//! time is reported as a problem of the journal, as a failed start is, and
+//! admission finds the service down until the helper thread finishes.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, Weak};
+use std::thread;
 use std::time::Duration;
 
 use nurt_contracts::config::ConfigLayer;
@@ -34,6 +45,7 @@ use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 use nurt_journal::volumes::{JournalDirectories, Registry};
 use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
+use nurt_space::probe::VolumeProbe;
 use nurt_space::service::{
     JournalMaintenance, RegistryLink, ServiceProbe, SpaceModule, SpaceService, SpaceWorker,
 };
@@ -45,6 +57,20 @@ use crate::error::EngineError;
 /// File of the user limits of the journal in the state directory.
 const USER_LIMITS_FILE: &str = "user-config.toml";
 
+/// The process waits for the start of the space module this many times the
+/// setting `space.volume_probe_ms`: the probe of the volumes, then recovery.
+const START_WAIT_FACTOR: u32 = 4;
+
+/// Shortest wait for the start of the space module.
+const MIN_START_WAIT: Duration = Duration::from_millis(250);
+
+/// Time after an expiry review during which the start of a program does not
+/// repeat it: the review reads every entry of every journal volume, so its
+/// cost grows with the entries of all accounts that share the volume. The
+/// space service reviews in its own period, and an operation of the account, a
+/// change of the retention settings or a reboot make the next start review.
+const REVIEW_INTERVAL: Duration = Duration::from_secs(60);
+
 /// Space module hosted by this process.
 type ProcessModule = Mutex<SpaceModule<LateCatalog>>;
 
@@ -55,6 +81,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Transport to the space module that runs inside this process.
 struct ProcessProbe {
     module: Arc<ProcessModule>,
+    starting: Arc<AtomicBool>,
 }
 
 impl ServiceProbe for ProcessProbe {
@@ -68,7 +95,7 @@ impl ServiceProbe for ProcessProbe {
             Err(TryLockError::Poisoned(poisoned)) => {
                 poisoned.into_inner().ping() == ServiceLiveness::Alive
             }
-            Err(TryLockError::WouldBlock) => true,
+            Err(TryLockError::WouldBlock) => !self.starting.load(Ordering::SeqCst),
         }
     }
 
@@ -81,6 +108,7 @@ impl ServiceProbe for ProcessProbe {
 struct ProcessLink {
     inner: RegistryLink,
     module: Arc<ProcessModule>,
+    starting: Arc<AtomicBool>,
 }
 
 impl ServiceLink for ProcessLink {
@@ -98,6 +126,9 @@ impl ServiceLink for ProcessLink {
                 let mut module = poisoned.into_inner();
                 module.refresh();
                 module.ping()
+            }
+            Err(TryLockError::WouldBlock) if self.starting.load(Ordering::SeqCst) => {
+                ServiceLiveness::Down
             }
             Err(TryLockError::WouldBlock) => ServiceLiveness::Alive,
         }
@@ -210,9 +241,10 @@ impl EntryCatalog for LateCatalog {
 
 /// Builds the journal over the state directory `state_root`.
 ///
-/// The second value is the error of the start of the space module, when the
-/// start failed: the journal is then open, and changes run without
-/// preservation until a later start succeeds.
+/// `problem` of the result is the error of the start of the space module,
+/// when the start failed: the journal is then open, and changes run without
+/// preservation until a later start succeeds. `volumes` is the probe of the
+/// recorded volumes: it names the volumes skipped in this session.
 ///
 /// # Errors
 ///
@@ -226,7 +258,7 @@ pub(crate) fn open_journal(
     state_root: &Path,
     registry: Option<Arc<RegistryProvider>>,
     account: Option<&crate::elevation::AccountJournal>,
-) -> std::result::Result<(Arc<dyn JournalStore>, Option<Error>), EngineError> {
+) -> std::result::Result<OpenedJournal, EngineError> {
     build(
         layers,
         loaded,
@@ -236,8 +268,22 @@ pub(crate) fn open_journal(
         registry,
         account,
     )
-    .map(|(journal, problem)| (journal as Arc<dyn JournalStore>, problem))
+    .map(|(journal, problem, volumes)| OpenedJournal {
+        journal: journal as Arc<dyn JournalStore>,
+        problem,
+        volumes,
+    })
     .map_err(|error| EngineError::journal(&error))
+}
+
+/// The journal of the process with what its start found.
+pub(crate) struct OpenedJournal {
+    /// The journal.
+    pub(crate) journal: Arc<dyn JournalStore>,
+    /// Error of the start of the space module, when it failed.
+    pub(crate) problem: Option<Error>,
+    /// Probe of the recorded volumes.
+    pub(crate) volumes: Arc<VolumeProbe>,
 }
 
 /// The file system of the journal: the system file system, or, for a process
@@ -282,7 +328,7 @@ fn build(
     state_root: &Path,
     registry: Option<Arc<RegistryProvider>>,
     account: Option<&crate::elevation::AccountJournal>,
-) -> Result<(Arc<Journal>, Option<Error>)> {
+) -> Result<(Arc<Journal>, Option<Error>, Arc<VolumeProbe>)> {
     let state_dir = AbsPath::new(state_root.to_path_buf()).map_err(Error::from)?;
     let fs: Arc<dyn FsWrite> = journal_fs(account, state_root);
     let reader: Arc<dyn Fs> = fs.clone();
@@ -297,6 +343,8 @@ fn build(
         Registry::new(state_dir.clone()),
         settings.space.clone(),
     )));
+    let starting = Arc::new(AtomicBool::new(false));
+    let volumes = locked(&module).volume_probe();
     let link = Arc::new(ProcessLink {
         inner: RegistryLink::new(
             reader.clone(),
@@ -306,9 +354,12 @@ fn build(
             Registry::new(state_dir.clone()),
             Arc::new(ProcessProbe {
                 module: module.clone(),
+                starting: starting.clone(),
             }),
-        ),
+        )
+        .with_volume_probe(volumes.clone()),
         module: module.clone(),
+        starting: starting.clone(),
     });
     let admission_handle = Arc::new(SpaceAdmission::new(
         fs.clone(),
@@ -324,7 +375,8 @@ fn build(
         settings.journal.clone(),
         Registry::new(state_dir.clone()),
         vec![state_dir.clone()],
-    );
+    )
+    .with_availability(volumes.clone());
     let user_limits = state_dir.join_name(USER_LIMITS_FILE).map_err(Error::from)?;
     let builder = JournalBuilder::new(
         fs,
@@ -335,6 +387,7 @@ fn build(
         state_dir,
     )
     .user_config(user_limits)
+    .review_interval(REVIEW_INTERVAL)
     .space_reporter(admission_handle.clone());
     let journal = Arc::new(with_providers(builder, registry).build()?);
     catalog.bind(&journal);
@@ -345,8 +398,98 @@ fn build(
     // that could not be recovered are retried at the next start. The failure
     // must not end the process, so a program that only reads still runs. The
     // error is handed to the caller, which tells the person at the terminal.
-    let problem = locked(&module).start().err();
-    Ok((journal, problem))
+    //
+    // The start is bounded: an unreachable volume must not hold the process.
+    let wait = Duration::from_millis(u64::from(settings.space.volume_probe_ms))
+        .saturating_mul(START_WAIT_FACTOR)
+        .max(MIN_START_WAIT);
+    let started = module.clone();
+    let problem = start_within(&starting, wait, move || locked(&started).start().err());
+    Ok((journal, problem, volumes))
+}
+
+/// Runs `start` on a helper thread and waits for it no longer than `wait`.
+///
+/// While the helper thread runs, `starting` is set, so the link answers that
+/// the service is down. A start that outlives the wait is reported as an error
+/// with the code `E_TIMEOUT`; the helper thread then finishes by itself and
+/// the module serves later calls of the process.
+fn start_within(
+    starting: &Arc<AtomicBool>,
+    wait: Duration,
+    start: impl FnOnce() -> Option<Error> + Send + 'static,
+) -> Option<Error> {
+    let (sender, receiver) = mpsc::channel();
+    let flag = starting.clone();
+    flag.store(true, Ordering::SeqCst);
+    let spawned = thread::Builder::new()
+        .name("nurt-journal-start".to_owned())
+        .spawn(move || {
+            let result = start();
+            flag.store(false, Ordering::SeqCst);
+            let _ = sender.send(result);
+        });
+    if let Err(error) = spawned {
+        starting.store(false, Ordering::SeqCst);
+        return Some(Error::new(
+            ErrorCode::Io,
+            format!("the journal cannot start its thread: {error}"),
+        ));
+    }
+    receiver.recv_timeout(wait).unwrap_or_else(|_| {
+        Some(
+            Error::new(
+                ErrorCode::Timeout,
+                format!(
+                    "the journal did not start within {} ms; a volume recorded in volumes.json \
+                     may be unreachable. Changes run without preservation until it starts.",
+                    wait.as_millis()
+                ),
+            )
+            .with_problem("journal_start_timeout"),
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::{Duration, Instant};
+
+    use nurt_contracts::error::{Error, ErrorCode};
+
+    use super::start_within;
+
+    #[test]
+    fn start_that_finishes_in_time_returns_its_result() {
+        let starting = Arc::new(AtomicBool::new(false));
+        let problem = start_within(&starting, Duration::from_secs(5), || {
+            Some(Error::new(ErrorCode::Io, "recovery failed"))
+        });
+        assert_eq!(problem.unwrap().code(), ErrorCode::Io);
+        assert!(start_within(&starting, Duration::from_secs(5), || None).is_none());
+    }
+
+    #[test]
+    fn start_that_hangs_ends_in_the_limit_and_keeps_the_service_down() {
+        let starting = Arc::new(AtomicBool::new(false));
+        let began = Instant::now();
+        let problem = start_within(&starting, Duration::from_millis(100), || {
+            std::thread::sleep(Duration::from_millis(600));
+            None
+        });
+        assert!(began.elapsed() < Duration::from_millis(500));
+        let problem = problem.unwrap();
+        assert_eq!(problem.code(), ErrorCode::Timeout);
+        assert!(problem.message.contains("unreachable"));
+        assert!(starting.load(Ordering::SeqCst));
+        let finished = Instant::now();
+        while starting.load(Ordering::SeqCst) {
+            assert!(finished.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

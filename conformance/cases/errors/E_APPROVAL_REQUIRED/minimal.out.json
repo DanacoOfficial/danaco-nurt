@@ -1,0 +1,8 @@
+{
+  "schema_valid": true,
+  "json_round_trip": true,
+  "cbor_round_trip": true,
+  "text": "DECISION remove · E_APPROVAL_REQUIRED · conformance case",
+  "markdown": "DECISION remove · E_APPROVAL_REQUIRED · conformance case\n\n**error E_APPROVAL_REQUIRED stage 4 conformance case**",
+  "compact": "DECISION remove · E_APPROVAL_REQUIRED · conformance case\nreport kind=remove status=failed\nerror code=E_APPROVAL_REQUIRED stage=4 message=\"conformance case\""
+}

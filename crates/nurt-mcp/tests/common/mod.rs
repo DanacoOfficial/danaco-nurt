@@ -6,7 +6,7 @@
 // Responsibility:   Test support: a mock engine and a client on an in-memory stream.
 // Dependencies:     nurt_contracts, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: a mock engine and a client on an in-memory stream.
@@ -24,6 +24,9 @@
 //! | `progress-wait` | emits stage progress, then behaves as `wait` |
 //! | `rendezvous` | waits until the configured number of calls run at once |
 //! | `session` | rendered text is the engine session of the request |
+//! | `job:<id>` | starts the job `<id>` that outlives the call: emits `job.started`, reports `ok`, and when the test releases the jobs emits output and `job.finished` with a verdict |
+//! | `job-plain:<id>` | as `job:<id>`, but `job.finished` has no verdict and exit code 3 |
+//! | `job-foreground:<id>` | starts and finishes the job `<id>` within the call |
 
 // Every test crate uses a different subset of these helpers.
 #![allow(dead_code)]
@@ -37,9 +40,10 @@ use nurt_contracts::envelope::{OutputFormat, Rendered, Request, Response};
 use nurt_contracts::error::{AbiStatus, Error, ErrorCode};
 use nurt_contracts::report::{Report, ReportStatus};
 use nurt_contracts::stage::{
-    CancelToken, Event, EventSink, JobOutput, JobProgress, LogEvent, LogLevel, OutputStream,
-    Progress,
+    CancelToken, Event, EventSink, JobEnd, JobFinished, JobOutput, JobProgress, JobStarted,
+    LogEvent, LogLevel, OutputStream, Progress,
 };
+use nurt_contracts::value::{Duration as ValueDuration, Instant as ValueInstant};
 use nurt_mcp::{
     Backend, BackendInfo, CallError, CheckOutcome, DescribeSubject, HelpQuery, McpError,
     McpOptions, SchemaName, serve_io,
@@ -93,7 +97,11 @@ pub(crate) struct MockBackend {
     pub(crate) rendezvous: usize,
     pub(crate) started: Counter,
     pub(crate) cancelled: Counter,
+    /// Jobs that have emitted `job.finished` after their call ended.
+    pub(crate) jobs_finished: Arc<Counter>,
     arrived: Counter,
+    notify_jobs: bool,
+    release: Arc<Counter>,
 }
 
 impl MockBackend {
@@ -102,19 +110,45 @@ impl MockBackend {
     }
 
     pub(crate) fn with_limits(max_inflight: usize, rendezvous: usize) -> Arc<Self> {
+        Self::build(max_inflight, rendezvous, false)
+    }
+
+    /// Engine whose setting `mcp.notify_jobs` is on.
+    pub(crate) fn notifying_jobs() -> Arc<Self> {
+        Self::build(8, 2, true)
+    }
+
+    fn build(max_inflight: usize, rendezvous: usize, notify_jobs: bool) -> Arc<Self> {
         Arc::new(Self {
             max_inflight,
             rendezvous,
             started: Counter::default(),
             cancelled: Counter::default(),
+            jobs_finished: Arc::new(Counter::default()),
             arrived: Counter::default(),
+            notify_jobs,
+            release: Arc::new(Counter::default()),
         })
+    }
+
+    /// Lets every job started so far, and later, finish.
+    pub(crate) fn release_jobs(&self) {
+        self.release.increment();
     }
 
     /// Waits until `count` calls have started; `false` on timeout.
     pub(crate) async fn wait_started(self: &Arc<Self>, count: usize) -> bool {
         let backend = Arc::clone(self);
         tokio::task::spawn_blocking(move || backend.started.wait_for(count))
+            .await
+            .unwrap()
+    }
+
+    /// Waits until `count` jobs have emitted `job.finished`; `false` on
+    /// timeout.
+    pub(crate) async fn wait_jobs_finished(self: &Arc<Self>, count: usize) -> bool {
+        let finished = Arc::clone(&self.jobs_finished);
+        tokio::task::spawn_blocking(move || finished.wait_for(count))
             .await
             .unwrap()
     }
@@ -129,7 +163,54 @@ impl MockBackend {
     }
 }
 
+fn job_started(id: &str) -> Event {
+    Event::JobStarted(JobStarted {
+        id: id.to_owned(),
+        label: None,
+        command: vec!["cargo".to_owned(), "build".to_owned()],
+        cwd: "/home/user/project".to_owned(),
+        pid: 4242,
+        started: ValueInstant::from_unix_nanos(0),
+    })
+}
+
+fn job_finished(id: &str, summary: Option<&str>) -> Event {
+    Event::JobFinished(JobFinished {
+        id: id.to_owned(),
+        state: JobEnd::Failed,
+        exit_code: Some(if summary.is_some() { 101 } else { 3 }),
+        signal: None,
+        elapsed: ValueDuration::from_millis(1500),
+        output_file: None,
+        changes: 0,
+        summary: summary.map(str::to_owned),
+    })
+}
+
 impl MockBackend {
+    /// Starts a job that finishes on its own thread after the test releases
+    /// the jobs, that is, after the call that started it has ended.
+    fn start_job(&self, events: &Arc<dyn EventSink>, id: &str, summary: Option<&str>) {
+        events.emit(job_started(id));
+        let events = Arc::clone(events);
+        let release = Arc::clone(&self.release);
+        let finished = Arc::clone(&self.jobs_finished);
+        let id = id.to_owned();
+        let summary = summary.map(str::to_owned);
+        std::thread::spawn(move || {
+            release.wait_for(1);
+            events.emit(Event::JobOutput(JobOutput {
+                id: id.clone(),
+                stream: OutputStream::Stdout,
+                cursor: "c9".to_owned(),
+                lines: vec!["SECRET output of the program".to_owned()],
+                bytes: 28,
+            }));
+            events.emit(job_finished(&id, summary.as_deref()));
+            finished.increment();
+        });
+    }
+
     /// Blocks until the call is cancelled; reports `ok` after [`WAIT`].
     fn wait_for_cancellation(&self, request: &Request, cancel: &CancelToken) -> Response {
         match cancel.wait_timeout(WAIT) {
@@ -172,6 +253,10 @@ impl Backend for MockBackend {
         }
     }
 
+    fn notify_jobs(&self) -> bool {
+        self.notify_jobs
+    }
+
     fn run(
         &self,
         request: &Request,
@@ -180,7 +265,27 @@ impl Backend for MockBackend {
     ) -> Result<Response, CallError> {
         self.started.increment();
         let ok = || response(request, Report::new(ReportStatus::Ok, "find"), "ok");
-        match request.program.as_deref().unwrap_or_default() {
+        let program = request.program.as_deref().unwrap_or_default();
+        if let Some(id) = program.strip_prefix("job:") {
+            self.start_job(
+                &events,
+                id,
+                Some(&format!(
+                    "{id} failed · exit 101 · cargo 3 errors, 1 warnings"
+                )),
+            );
+            return Ok(ok());
+        }
+        if let Some(id) = program.strip_prefix("job-plain:") {
+            self.start_job(&events, id, None);
+            return Ok(ok());
+        }
+        if let Some(id) = program.strip_prefix("job-foreground:") {
+            events.emit(job_started(id));
+            events.emit(job_finished(id, Some(&format!("{id} failed · exit 101"))));
+            return Ok(ok());
+        }
+        match program {
             "ok" => Ok(ok()),
             "fail" => Ok(response(
                 request,

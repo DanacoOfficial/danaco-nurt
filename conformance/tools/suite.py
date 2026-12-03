@@ -6,7 +6,7 @@
 # Responsibility:   Script suite.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Data model of the conformance cases for execution, journal, correction and parity.
@@ -47,7 +47,6 @@ RULE_ID = re.compile(r"^[LTVBP][0-9]{2}$")
 SYNONYMS = {
     "delete": "remove",
     "del": "remove",
-    "erase": "remove",
     "rm": "remove",
     "work": "jobs",
     "ls": "list",

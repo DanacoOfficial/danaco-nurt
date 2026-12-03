@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents split. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # split
@@ -35,6 +35,13 @@ Cells are named by `names` in order. Parts beyond the names are named
 Without `names` the cells are `c1`, `c2`, and so on. The row keeps the `path`
 and the line number `no` of its line. The stage is lazy and keeps the header
 of the stream.
+
+The cells are addressed directly in the stages that follow: `group role`,
+`select id role` and `filter role == "admin"` read the cell `role`, and the
+written form `cells.role` keeps working. When a row has a field and a cell of
+the same name, the field has precedence; the fields of a row are `path`, `no`
+and `table`. A name that is neither a field nor a cell fails with
+`E_UNKNOWN_FIELD`, and the error lists the fields together with the cells.
 
 ## Parameters
 
@@ -76,6 +83,18 @@ Split columns separated by white space:
 
 ```nurt example
 lines "/home/user/table.txt" |> split /\s+/ names: ["user", "shell"]
+```
+
+Count the users of each shell, reading the column by its name:
+
+```nurt example
+lines "/home/user/table.txt" |> split /\s+/ names: ["user", "shell"] |> group shell
+```
+
+Keep two named columns of the rows that match a condition:
+
+```nurt example
+lines "/home/user/data.csv" |> skip 1 |> split "," names: ["id", "name", "role"] |> filter role == "admin" |> select id name
 ```
 
 ## Errors

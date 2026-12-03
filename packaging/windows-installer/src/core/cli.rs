@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the setup program: parsing of the arguments of the silent mode and of the internal switches.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the setup program.
@@ -64,6 +64,8 @@ pub(crate) struct Cli {
     pub(crate) resume: Option<PathBuf>,
     /// Job file of the elevated worker.
     pub(crate) worker: Option<PathBuf>,
+    /// SHA-256 sum of the job file of the elevated worker; the worker refuses a file that differs.
+    pub(crate) job_sha256: Option<String>,
     /// Directory of the copy of the uninstaller that runs from the temporary directory.
     pub(crate) from_temp: Option<PathBuf>,
     /// Prints the usage.
@@ -151,6 +153,7 @@ pub(crate) fn parse(arguments: &[String]) -> Result<Cli, String> {
             "--elevated" => cli.elevated = true,
             "--resume" => cli.resume = Some(PathBuf::from(value(&mut index)?)),
             "--worker" => cli.worker = Some(PathBuf::from(value(&mut index)?)),
+            "--job-sha256" => cli.job_sha256 = Some(value(&mut index)?),
             "--from-temp" => cli.from_temp = Some(PathBuf::from(value(&mut index)?)),
             "-h" | "--help" | "/?" => cli.help = true,
             _ => return Err(format!("unknown argument: {argument}")),

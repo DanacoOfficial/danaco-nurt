@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the implementation registry: registration and resolution by the pair of a command and an input record kind.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the implementation registry: registration and resolution by the
@@ -240,10 +240,10 @@ fn validation_reports_kind_missing_from_the_catalog_input() {
 #[test]
 fn unimplemented_commands_shrink_as_implementations_register() {
     let mut registry = registry();
-    assert_eq!(registry.unimplemented_commands().len(), 177);
+    assert_eq!(registry.unimplemented_commands().len(), 187);
     registry.register_impl(Fake::any("count")).unwrap();
     let remaining = registry.unimplemented_commands();
-    assert_eq!(remaining.len(), 176);
+    assert_eq!(remaining.len(), 186);
     assert!(!remaining.contains(&"count"));
 }
 
