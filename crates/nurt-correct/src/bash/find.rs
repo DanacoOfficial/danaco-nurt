@@ -251,6 +251,28 @@ fn bind_values(
     bindings: &mut Bindings,
 ) -> Result<Vec<Option<Expr>>, Error> {
     let mut readings = vec![None];
+    let is_file = parsed.given.iter().any(|given| {
+        entry.options[given.index].id == "type"
+            && given
+                .value
+                .as_ref()
+                .is_some_and(|value| value.value.literal().as_deref() == Some("f"))
+    });
+    if !is_file
+        && let Some(empty) = parsed
+            .given
+            .iter()
+            .find(|given| entry.options[given.index].id == "empty")
+    {
+        // The size of a directory says nothing about its entries, so `-empty`
+        // is translated only for files.
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_find_predicate",
+            empty.span,
+            &[("predicate", "-empty")],
+        ));
+    }
     for given in &parsed.given {
         let option = &entry.options[given.index];
         let Some(value) = &given.value else { continue };
