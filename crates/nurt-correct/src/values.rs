@@ -26,7 +26,7 @@ use crate::tables::Tables;
 
 /// Functions of the expression language, used when the caller has no other
 /// list.
-pub const FUNCTIONS: [&str; 26] = [
+pub const FUNCTIONS: [&str; 38] = [
     "lower",
     "upper",
     "trim",
@@ -53,6 +53,18 @@ pub const FUNCTIONS: [&str; 26] = [
     "hex",
     "uuid",
     "random",
+    "mod",
+    "pow",
+    "quotient",
+    "bit_and",
+    "bit_or",
+    "bit_xor",
+    "bit_not",
+    "shift_left",
+    "shift_right",
+    "choose",
+    "to_int",
+    "to_number",
 ];
 
 /// A name correction found by [`resolve`].
