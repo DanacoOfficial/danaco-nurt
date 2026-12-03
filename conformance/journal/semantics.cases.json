@@ -1063,7 +1063,7 @@
       "id": "journal/semantics/conflict-force",
       "kind": "journal",
       "class": "optional:journal",
-      "summary": "Undo with force restores the content despite a later change.",
+      "summary": "Undo with force undoes the operation and keeps a later change of other lines.",
       "fs_before": {
         "entries": [
           {
@@ -1099,6 +1099,69 @@
         },
         {
           "program": "undo ${step1/report/op} on_conflict: force",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nbeta\nlater\n"
+              },
+              {
+                "path": "b.txt",
+                "type": "file",
+                "content_utf8": "bravo\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "journal/semantics/conflict-restore",
+      "kind": "journal",
+      "class": "optional:journal",
+      "summary": "Undo with restore restores the whole file despite a later change.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "alpha\nbeta\n"
+          },
+          {
+            "path": "b.txt",
+            "type": "file",
+            "content_utf8": "bravo\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "replace \"beta\" \"BETA\" in: [\"a.txt\"]",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "replace"
+            }
+          }
+        },
+        {
+          "program": "write \"a.txt\" \"later\\n\" mode: append",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "write"
+            }
+          }
+        },
+        {
+          "program": "undo ${step1/report/op} on_conflict: restore",
           "expect": {
             "report": {
               "status": "ok",
@@ -1173,7 +1236,7 @@
               {
                 "path": "a.txt",
                 "type": "file",
-                "content_utf8": "alpha\nbeta\n"
+                "content_utf8": "alpha\nbeta\nlater\n"
               },
               {
                 "path": "b.txt",

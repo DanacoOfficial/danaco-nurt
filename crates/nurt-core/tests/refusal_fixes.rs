@@ -175,6 +175,28 @@ fn a_missing_entry_without_a_similar_one_lists_the_entries_of_its_directory() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_symbolic_link_to_a_missing_target_says_where_it_leads() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("notes.txt"), "x").unwrap();
+    let link = temp.path().join("link.txt");
+    let target = temp.path().join("gone.txt");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, &format!("read {}", quoted(&link)));
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert!(
+        error.message.contains("is a symbolic link to")
+            && error.message.contains(&target.display().to_string())
+            && error.message.contains("which does not exist"),
+        "{}",
+        error.message
+    );
+    assert!(error.fix.is_empty(), "{error:?}");
+    assert!(error.expected.is_none(), "{error:?}");
+}
+
 #[test]
 fn remove_of_a_missing_path_offers_on_missing_skip() {
     let temp = tempfile::tempdir().unwrap();

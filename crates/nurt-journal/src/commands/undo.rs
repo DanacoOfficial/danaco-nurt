@@ -27,9 +27,10 @@ use super::{Params, Point, records, resolve_point};
 
 const NAME: &str = "undo";
 
-const ON_CONFLICT: [(&str, OnConflict); 5] = [
+const ON_CONFLICT: [(&str, OnConflict); 6] = [
     ("report", OnConflict::Report),
     ("force", OnConflict::Force),
+    ("restore", OnConflict::Restore),
     ("include_later", OnConflict::IncludeLater),
     ("partial", OnConflict::Partial),
     ("abort", OnConflict::Abort),
@@ -253,12 +254,17 @@ impl EffectStage for Undo {
         let request = request(&parse(args)?, ctx)?;
         let store = super::store(ctx)?;
         let mut plan = EffectPlan::new();
+        let previewing = super::previewing(args, ctx);
         match &request.selector {
-            UndoSelector::Op(op) => plan.changes = records::reversals(&store.details(*op)?, None),
-            UndoSelector::Paths { op, paths } => {
-                plan.changes = records::reversals(&store.details(*op)?, Some(paths.as_slice()));
+            UndoSelector::Op(_) | UndoSelector::Paths { .. } => {
+                let preview = store.undo_preview(&request)?;
+                plan.changes = records::preview_changes(&preview);
+                plan.irreversible = records::preview_irreversible(&preview);
+                if previewing || !preview.warnings.is_empty() {
+                    plan.preview.push(records::preview_record(NAME, &preview));
+                }
             }
-            UndoSelector::To { .. } if super::previewing(args, ctx) => {
+            UndoSelector::To { .. } if previewing => {
                 let preview = store.undo_preview(&request)?;
                 plan.changes = records::preview_changes(&preview);
                 plan.irreversible = records::preview_irreversible(&preview);
@@ -812,6 +818,130 @@ mod tests {
         }
         let force = call(NAME, &[("on_conflict", Value::Enum("force".to_owned()))]);
         assert_eq!(parse(&force).unwrap().on_conflict, OnConflict::Force);
+        let restore = call(NAME, &[("on_conflict", Value::Enum("restore".to_owned()))]);
+        assert_eq!(parse(&restore).unwrap().on_conflict, OnConflict::Restore);
+    }
+
+    const EIGHT_LINES: &[u8] = b"l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n";
+    const OPERATION_EDIT: &[u8] = b"l1\nl2\nl3\nOP4\nl5\nl6\nl7\nl8\n";
+    const LATER_EDITS: &[u8] = b"LATE1\nl2\nl3\nOP4\nl5\nl6\nl7\nLATE8\n";
+
+    fn on_conflict(word: &str) -> BoundArgs {
+        call(
+            NAME,
+            &[
+                ("id", Value::Int(1)),
+                ("on_conflict", Value::Enum(word.to_owned())),
+            ],
+        )
+    }
+
+    /// File that operation 1 edited at line 4.
+    fn edited_file(env: &Env) -> nurt_contracts::fs::AbsPath {
+        let notes = env.seed("notes.txt", EIGHT_LINES);
+        env.write(&notes, OPERATION_EDIT);
+        notes
+    }
+
+    fn sha256_text(bytes: &[u8]) -> String {
+        use sha2::Digest;
+        nurt_contracts::fs::ContentHash(sha2::Sha256::digest(bytes).into()).to_string()
+    }
+
+    #[test]
+    fn force_keeps_later_changes_of_other_lines() {
+        let env = Env::new();
+        let notes = edited_file(&env);
+        env.change_outside(&notes, LATER_EDITS);
+        let ctx = env.ctx(NAME);
+        apply(&env, &Undo, &on_conflict("force"), &ctx).unwrap();
+        assert_eq!(env.read(&notes), b"LATE1\nl2\nl3\nl4\nl5\nl6\nl7\nLATE8\n");
+    }
+
+    #[test]
+    fn force_refuses_a_later_change_of_the_lines_the_operation_changed() {
+        let env = Env::new();
+        let notes = edited_file(&env);
+        let later = b"LATE1\nl2\nl3\nOP4 edited\nl5\nl6\nl7\nl8\n";
+        env.change_outside(&notes, later);
+        let ctx = env.ctx(NAME);
+        let error = apply(&env, &Undo, &on_conflict("force"), &ctx)
+            .err()
+            .unwrap();
+        assert_eq!(error.code, ErrorCode::JournalConflict);
+        let overlap = &error.details["overlaps"][0];
+        assert_eq!(overlap["reason"], "overlap");
+        assert_eq!(overlap["lines"], "4");
+        assert!(
+            error
+                .fix
+                .iter()
+                .any(|fix| fix.contains("on_conflict: restore")),
+            "{:?}",
+            error.fix
+        );
+        assert_eq!(env.read(&notes), later, "nothing changed");
+    }
+
+    #[test]
+    fn restore_returns_the_whole_file_and_the_plan_warns_about_the_lines_it_removes() {
+        let env = Env::new();
+        let notes = edited_file(&env);
+        env.change_outside(&notes, LATER_EDITS);
+        let ctx = env.ctx_with(NAME, |options| options.preview = Some(true));
+        let planned = plan(&Undo, &on_conflict("restore"), &ctx).unwrap();
+        let effect = nurt_contracts::record::Effect::try_from(planned.preview[0].clone()).unwrap();
+        let Some(Value::List(warnings)) = effect
+            .after
+            .as_ref()
+            .and_then(|after| after.get("warnings"))
+        else {
+            panic!("the preview lists no warnings: {effect:?}");
+        };
+        assert_eq!(warnings.len(), 1);
+        let Value::Text(warning) = &warnings[0] else {
+            panic!("a warning is text: {warnings:?}");
+        };
+        assert!(
+            warning.contains("restores the whole file; removes later changes: 2 lines"),
+            "{warning}"
+        );
+        assert_eq!(env.read(&notes), LATER_EDITS, "a preview changes nothing");
+
+        apply(&env, &Undo, &on_conflict("restore"), &env.ctx(NAME)).unwrap();
+        assert_eq!(env.read(&notes), EIGHT_LINES);
+    }
+
+    #[test]
+    fn the_plan_shows_the_hash_of_the_file_as_it_is_now() {
+        let env = Env::new();
+        let notes = edited_file(&env);
+        env.change_outside(&notes, LATER_EDITS);
+        let ctx = env.ctx(NAME);
+        for word in ["force", "restore"] {
+            let planned = plan(&Undo, &on_conflict(word), &ctx).unwrap();
+            assert_eq!(
+                planned.changes[0].hash_before,
+                Some(sha256_text(&env.read(&notes))),
+                "{word}"
+            );
+        }
+    }
+
+    #[test]
+    fn binary_content_is_not_merged() {
+        let env = Env::new();
+        let data = env.seed("data.bin", b"\0one");
+        env.write(&data, b"\0two");
+        env.change_outside(&data, b"\0three");
+        let ctx = env.ctx(NAME);
+        let error = apply(&env, &Undo, &on_conflict("force"), &ctx)
+            .err()
+            .unwrap();
+        assert_eq!(error.code, ErrorCode::JournalConflict);
+        assert_eq!(env.read(&data), b"\0three");
+        apply(&env, &Undo, &on_conflict("restore"), &ctx).unwrap();
+        assert_eq!(env.read(&data), b"\0one");
     }
 }
 

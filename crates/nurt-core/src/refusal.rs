@@ -86,6 +86,13 @@ impl Engine {
         request: &Request,
         prepared: &Prepared,
     ) {
+        if report
+            .error
+            .as_mut()
+            .is_some_and(|error| error.fix.is_empty() && self.explain_dangling_link(error))
+        {
+            return;
+        }
         let Some(error) = report.error.as_ref() else {
             return;
         };
@@ -139,6 +146,40 @@ impl Engine {
             let written = request.program.as_deref().unwrap_or(&text);
             fixed.apply(error, base.as_deref(), written);
         }
+    }
+
+    /// Rewrites the `E_NOT_FOUND` of a path that is a symbolic link whose
+    /// target does not exist: the link exists, so listing it among the entries
+    /// that would resolve the refusal would offer the same path again. Returns
+    /// whether the refusal was rewritten.
+    fn explain_dangling_link(&self, error: &mut Error) -> bool {
+        if error.code() != ErrorCode::NotFound {
+            return false;
+        }
+        let Some(fs) = self.inner.fs.as_deref() else {
+            return false;
+        };
+        let Some(path) = error
+            .details
+            .get("path")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+        else {
+            return false;
+        };
+        let Ok(link) = AbsPath::new(&path) else {
+            return false;
+        };
+        let Ok(target) = fs.read_link(&link) else {
+            return false;
+        };
+        error.message = format!(
+            "`{}` is a symbolic link to `{}`, which does not exist",
+            link.to_language_string(),
+            target.display()
+        );
+        error.expected = None;
+        true
     }
 
     /// What resolves the refusal `error` of the command `command`: programs
