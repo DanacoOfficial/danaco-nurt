@@ -23,6 +23,7 @@
 
 mod params;
 mod record;
+mod replace;
 mod retry;
 #[cfg(test)]
 mod tests;
@@ -58,7 +59,9 @@ use self::record::{BatchRun, LaunchInfo};
 
 /// Stages of the run group implemented here.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
-    vec![Arc::new(RunStage::default())]
+    let mut stages: Vec<Arc<dyn StageImpl>> = vec![Arc::new(RunStage::default())];
+    stages.extend(replace::stages());
+    stages
 }
 
 /// The `run` command.
@@ -750,6 +753,7 @@ pub(crate) fn run_tool(
         max_cpu: None,
         max_memory: None,
         priority: Priority::Normal,
+        rlimits: Default::default(),
     };
     let external_effect = effects_of(&effect_classifier(ctx)?, &run.command);
     let request = RunRequest {
