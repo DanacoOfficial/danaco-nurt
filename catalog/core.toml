@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "core"
-summary = "Core commands for files, text, records, programs, the journal and help."
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
 
 # Sources of files and content.
 
@@ -1576,7 +1576,7 @@ name = "type"
 type = "enum(file|directory|link|junction|fifo|device)"
 required = true
 values = ["file", "directory", "link", "junction", "fifo", "device"]
-summary = "Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device needs privilege elevated."
+summary = "Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device node needs elevated privilege."
 
 [[command.param]]
 name = "target"

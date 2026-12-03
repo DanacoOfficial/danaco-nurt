@@ -37,7 +37,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/summary.py\", \"stock.csv\", \"product\"] save_to: \"out/by-product-6.txt\"",
+  "oracle_program": "run [\"python\", \"tools/summary.py\", \"stock.csv\", \"product\"] save_to: \"out/by-product-6.txt\"",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\nNew-Item -ItemType Directory -Force out | Out-Null\n& $py tools/summary.py stock.csv product | Set-Content out/by-product-6.txt\n",
   "tags": [
     "redirect",
