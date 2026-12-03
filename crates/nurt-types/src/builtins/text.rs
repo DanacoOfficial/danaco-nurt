@@ -49,9 +49,30 @@ pub(super) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Option<Result<
         "glob" => glob(args),
         "regex_escape" => regex_escape(args),
         "regex_replace" => regex_replace(args, ctx),
+        "url_encode" => url_encode(args),
         _ => return None,
     };
     Some(result)
+}
+
+/// `url_encode(text)`: the text as a part of a URL; every byte but a letter,
+/// a digit, `-`, `_`, `.` and `~` is written as `%` and two hexadecimal
+/// digits of its UTF-8 form.
+fn url_encode(args: &Args) -> Result<Value> {
+    args.exactly("url_encode", 1)?;
+    let text = match args.get(0) {
+        Value::Null => return Ok(Value::Null),
+        other => text_of("url_encode", other)?,
+    };
+    let mut encoded = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    Ok(Value::Text(encoded))
 }
 
 fn int_arg(function: &str, args: &Args, index: usize) -> Result<i64> {
