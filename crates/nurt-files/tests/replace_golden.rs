@@ -576,6 +576,26 @@ fn legacy_encodings_and_line_endings_survive_a_replacement() {
 }
 
 #[test]
+fn utf8_with_invalid_bytes_is_refused_and_left_untouched() {
+    let test = TestContext::new();
+    let path = abs("/data/damaged.txt");
+    let original: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";
+    test.fs().write_file(&path, original).unwrap();
+    let error = source(
+        &test,
+        &[
+            ("pattern", text("koniec")),
+            ("with", text("\u{17c}\u{f3}\u{142}w")),
+            ("in", files(&[&path])),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Encoding);
+    assert!(error.to_string().contains("`ff`"), "{error}");
+    assert_eq!(test.fs().read_file(&path).unwrap(), original);
+}
+
+#[test]
 fn unrepresentable_replacements_change_nothing() {
     let test = TestContext::new();
     let path = abs("/data/legacy.txt");
