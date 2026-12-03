@@ -743,6 +743,26 @@ mod tests {
     }
 
     #[test]
+    fn a_link_to_a_protected_path_is_refused_like_the_path_itself() {
+        let test = TestContext::new();
+        file(&test, "/etc/hosts", b"h");
+        file(&test, "/data/a.txt", b"a");
+        for (link, to, problem) in [
+            ("/data/to-etc", "/etc", "system_path"),
+            ("/data/to-root", "/", "root"),
+        ] {
+            test.fs().symlink(abs(to).as_path(), &abs(link)).unwrap();
+            let error = run(&Remove, &test, &args(&[&abs(link)]), None).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{link}");
+            assert_eq!(error.problem.as_deref(), Some(problem), "{link}");
+        }
+        assert!(test.fs().exists(&abs("/etc/hosts")));
+        let through = abs("/data/to-etc/hosts");
+        run(&Remove, &test, &args(&[&through]), None).unwrap();
+        assert!(!test.fs().exists(&abs("/etc/hosts")));
+    }
+
+    #[test]
     fn one_protected_path_stops_the_whole_call() {
         let test = TestContext::new();
         let single = file(&test, "/data/a.txt", b"abc");
