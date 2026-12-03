@@ -22,6 +22,7 @@
 
 pub(crate) mod find;
 pub(crate) mod glob;
+pub(crate) mod more;
 pub(crate) mod sort;
 pub(crate) mod text;
 pub(crate) mod where_cmd;
@@ -84,6 +85,7 @@ pub(crate) type NativeProgram =
 /// Native programs sorted by name (lower case, without extension).
 pub(crate) const NATIVE_PROGRAMS: &[(&str, NativeProgram)] = &[
     ("find", find::run),
+    ("more", more::run),
     ("sort", sort::run),
     ("where", where_cmd::run),
 ];
