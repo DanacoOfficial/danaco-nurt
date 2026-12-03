@@ -280,7 +280,7 @@ pub(crate) fn contents(files: &[PathBuf]) -> Vec<Option<Vec<u8>>> {
 pub(crate) fn sqlite3() -> Option<PathBuf> {
     let search = std::env::var_os("PATH")?;
     std::env::split_paths(&search)
-        .map(|dir| dir.join("sqlite3"))
+        .flat_map(|dir| [dir.join("sqlite3"), dir.join("sqlite3.exe")])
         .find(|candidate| candidate.is_file())
 }
 
