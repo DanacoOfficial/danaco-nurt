@@ -320,8 +320,8 @@ def small_sizes(b):
         px += max(wd, 56) + 50
     rows = [
         ["Drawing", "Used at", "Stroke", "Stream", "Cuts"],
-        ["S16", "16 to 23 px", "3.00 px", "2.00 px", "x = 42 and 54"],
-        ["S24", "24 to 31 px", "3.50 px", "2.11 px", "x = 44 and 52"],
+        ["S16", "16 to 23 px", "3.00 px", "1.50 px", "x = 42 and 54"],
+        ["S24", "24 to 31 px", "3.50 px", "1.75 px", "x = 44 and 52"],
         ["S32", "32 to 47 px", "4.00 px", "2.00 px", "x = 48 and 48"],
         ["Main", "from 48 px", "5.50 px at 48 px", "2.75 px at 48 px", "x = 49.7 and 46.3"],
     ]
