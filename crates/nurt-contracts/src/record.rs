@@ -2128,7 +2128,7 @@ impl Progress {
 /// A time as whole seconds, minutes and hours: `12s`, `1m 05s`, `2h 03m`.
 #[must_use]
 pub fn compact_duration(millis: i64) -> String {
-    let seconds = (millis.max(0) + 500) / 1000;
+    let seconds = millis.max(0).saturating_add(500) / 1000;
     if seconds < 60 {
         format!("{seconds}s")
     } else if seconds < 3600 {
