@@ -1,5 +1,8 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "status/executable-bit"
-description = "A staged change of the executable bit keeps the content."
+description = "A change of the executable bit in the working tree keeps the content and is reported with both modes."
 corpus = "empty"
 setup = [
   { write = "a.txt", content = "one\ntwo\nthree\n" },

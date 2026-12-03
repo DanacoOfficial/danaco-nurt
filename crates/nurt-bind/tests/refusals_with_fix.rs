@@ -92,6 +92,22 @@ fn a_text_for_an_enumeration_offers_the_bare_word() {
 }
 
 #[test]
+fn an_integer_for_a_duration_offers_the_seconds() {
+    let error = corrected("sleep 5").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["sleep 5s"], "{error:?}");
+    assert!(corrected("sleep 5s").is_ok());
+}
+
+#[test]
+fn an_integer_for_a_size_offers_the_bytes() {
+    let error = corrected("write \"/home/user/f.bin\" size: 3000").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("size: 3kb"), "{}", error.fix[0]);
+}
+
+#[test]
 fn a_text_for_an_enumeration_in_a_map_offers_the_bare_word() {
     let call =
         "git.resolve \"/home/user/repo\" action: resolve path: \"/home/user/repo/a.rs\" hunks: ";

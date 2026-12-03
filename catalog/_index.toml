@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 194
+total = 206
 
 [[file]]
 name = "core"
@@ -28,7 +28,7 @@ commands = 3
 name = "text"
 file = "text.toml"
 summary = "Differences, patches, hashes, encodings, expressions and record operations."
-commands = 11
+commands = 13
 
 [[file]]
 name = "code"
@@ -57,8 +57,8 @@ commands = 5
 [[file]]
 name = "system"
 file = "system.toml"
-summary = "Processes, ports, disks, host, environment, system logs and suspension of processes."
-commands = 11
+summary = "Processes, ports, disks, host, environment, system logs, signals, priorities, limits and suspension of processes."
+commands = 19
 
 [[file]]
 name = "administration"
@@ -81,8 +81,8 @@ commands = 5
 [[file]]
 name = "network"
 file = "network.toml"
-summary = "HTTP requests, downloads, name resolution, ping and network interfaces."
-commands = 5
+summary = "HTTP requests, downloads, name resolution, ping, network interfaces and sockets."
+commands = 7
 
 [[file]]
 name = "schedule"

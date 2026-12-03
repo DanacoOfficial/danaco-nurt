@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::model::filter
-// Responsibility:   Returns `true` when `expr` holds for `element`.
+// Responsibility:   Evaluation of the filter expressions of key paths on the values of elements.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27

@@ -20,7 +20,7 @@ summary = "PowerShell cmdlet names and aliases that start a PowerShell habit, an
 words = [
   "Get-ChildItem", "gci", "ls", "dir",
   "Get-Content", "gc", "cat", "type",
-  "Set-Content", "Add-Content", "ac", "Out-File",
+  "Set-Content", "Add-Content", "ac", "Out-File", "Tee-Object", "New-Object",
   "Select-String", "sls",
   "Copy-Item", "cpi", "cp",
   "Move-Item", "mi", "mv",
@@ -39,7 +39,7 @@ words = [
   "Compare-Object", "compare",
   "Get-FileHash",
   "Get-Process", "gps", "ps", "Stop-Process", "spps", "kill",
-  "Start-Process", "saps",
+  "Start-Process", "saps", "Wait-Process", "Suspend-Process", "Resume-Process",
   "Get-Job", "gjb", "Wait-Job", "wjb", "Receive-Job", "rcjb", "Stop-Job", "spjb", "Remove-Job", "rjb",
   "Start-Job", "sajb",
   "Get-Service", "gsv", "Start-Service", "sasv", "Stop-Service", "spsv", "Restart-Service", "Set-Service",
@@ -54,7 +54,8 @@ words = [
   "Get-NetTCPConnection", "Test-Connection", "Resolve-DnsName", "Get-NetIPAddress",
   "Get-CimInstance", "gcim", "Get-WmiObject", "gwmi",
   "Get-Volume", "Get-Disk",
-  "Register-ScheduledTask", "Get-ScheduledTask", "Start-ScheduledTask", "schtasks",
+  "Register-ScheduledTask", "Get-ScheduledTask", "Start-ScheduledTask", "Unregister-ScheduledTask",
+  "Disable-ScheduledTask", "Enable-ScheduledTask", "schtasks",
   "Invoke-Expression", "iex", "Invoke-Command", "icm",
 ]
 

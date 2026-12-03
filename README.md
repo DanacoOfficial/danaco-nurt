@@ -46,8 +46,13 @@ changes of each release and the known issues are listed in the
   `libgcc_s.so.1` dynamically (the `.deb` and `.rpm` packages declare them);
   the other libraries are part of the executable;
   the musl build for Linux is linked statically.
-- File, text, archive, document, code, version control, network and system
-  operations are implemented in the program and do not invoke external tools.
+- File, text, archive, document, code, version control and network operations
+  are implemented in the program and do not invoke external tools. System
+  administration on Linux (kernel parameters, mounts, kernel modules, routes,
+  DNS, clock and power) uses system calls, netlink and D-Bus where the
+  interface is available; accounts, groups, disks, the firewall and packages
+  use the programs of the system, which are also the fallback when an
+  interface is missing (the note `native_fallback`).
 - Stages exchange records with named fields (files, lines, matches, processes)
   instead of unstructured text.
 - Names, parameters and types are validated against the command catalog
@@ -84,7 +89,7 @@ Build:
 
 ```sh
 git clone https://github.com/DanacoOfficial/danaco-nurt.git
-cd nurt
+cd danaco-nurt
 cargo build --release --locked
 ```
 
