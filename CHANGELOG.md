@@ -86,6 +86,18 @@ their own version numbers, described in the specification.
   content is kept and `undo` restores it. `stdin_file:` is the input from a
   file and `input: stdin` writes the input records, one line each, to the
   standard input of the program instead of passing them as arguments.
+- `run line: "git log | grep fix | wc -l"` writes programs, pipes and
+  redirections as one text that Nurt reads and no shell runs: words split at
+  white space, `'…'` and `"…"` quote, `|` separates programs, `>`, `>>`, `2>`,
+  `2>&1` and `<` redirect the whole pipe, and a character that a shell would
+  expand (`$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~`,
+  `#`) is `E_INVALID_VALUE` unless quoted with `'…'`. The translation of bash
+  writes a pipe of programs in the shortest of three forms: the line, the list
+  of lists and the chain; for `producer --all | filter -x | consumer -n 5` they
+  take 54, 70 and 106 characters against 42 in a shell. `command` is no longer
+  required by the catalog; a call without `command` and `line` is still
+  `E_MISSING_PARAM`. Golden files to refresh: `nurt-bind` (`bind_golden`),
+  `nurt-tooldef`, `nurt-docgen --test repository`, `nurt-correct` (corpus).
 - `run` has `>(...)` and `coproc` of a shell. `as_sink: {log: ["gzip", "-c"]}`
   gives the program the path of a temporary file where `<log>` stands, and after
   the program ended the sink reads the file as its standard input (a map with
