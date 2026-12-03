@@ -54,6 +54,13 @@ their own version numbers, described in the specification.
 - A field whose name has a hyphen is written `headers."content-type"` (grammar `postfix`); an error of a subtraction of fields proposes it in `fix`. `a-b` stays a subtraction.
 - `help` has topics for the constructs `when`, `each`, `repeat`, `while`, `steps`, `define` and `params`.
 - `ls -l` and `ls -la` translate to a listing that selects `mode`, `owner`, `group`, `size`, `modified` and `name`; `list` adds `owner` and `group` when a later stage names them.
+- Detection of the encoding no longer reads UTF-8 text with a few invalid
+  bytes as `iso-8859-2` or another single-byte encoding. Content with a valid
+  multi-byte UTF-8 sequence and invalid bytes is UTF-8, so `replace` and the
+  other commands that change text fail with `E_ENCODING` at the first invalid
+  byte and leave the file untouched, `convert encoding: "utf-8"` no longer
+  encodes its valid characters a second time, and a file is never written in
+  two encodings.
 - `each` that only reads returns the records of all its iterations, not
   only those of the last one.
 - The header of a loop that changes files counts every path once, with
