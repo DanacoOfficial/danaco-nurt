@@ -156,15 +156,21 @@ On a terminal the session offers a history kept in the state directory, completi
 |---|---|
 | `help [topic]` | Show the introduction or a topic. |
 | `bg <program>` | Run a program in the background as a numbered job. |
-| `jobs` | List the jobs. |
-| `fg [id]` | Wait for a job and show its result; the newest job without `id`. |
-| `kill [id]` | Cancel a job; the newest job without `id`. |
+| `bg [id]` | Let a stopped program on a terminal run without the terminal; the current job without `id`. |
+| `jobs` | List the jobs: those started with `bg` and the programs on a terminal, with their state (`running`, `stopped`, `done`). |
+| `fg [id]` | Wait for a job and show its result; the newest job without `id`. A stopped program on a terminal gets the terminal back and continues; the newest stopped job is the current one. |
+| `wait [id]` | Wait for a job, or for every job of the session without `id`, and show the results. |
+| `kill [id]` | Cancel a job, or ask a program on a terminal to end; the newest job without `id`. |
+
+A job is named by its number, with or without a leading `%`: `fg %1` is `fg 1`.
 | `cd [directory]` | Make a directory the base directory of the session; without a directory, write the base directory. |
 | `exit`, `quit` | End the session. |
 
 On a terminal the session has a base directory: the directory from which the program was started. The prompt shows it, `nurt /srv/app>`, and every program typed in the session runs with it as the call parameter `base`, so a relative path such as `list "."` or `read "src/main.rs"` is resolved against it. The text of the response does not list these resolutions as corrections; its records name absolute paths. `cd` changes it; a relative directory is taken below the present one, and `.` and `..` are resolved. The base directory is a state of the session only: the language has no current directory, the journal records absolute paths, and a call outside a session (`nurt 'list "."'`, a script, the MCP server) still needs an absolute path or `base`. Input that is not a terminal has no base directory until `cd` gives one.
 
 Ctrl-C while a program runs cancels it and returns to the prompt; the program reports `E_CANCELLED` and the session continues. Ctrl-C at the prompt discards the line; Ctrl-D ends the session. The exit code is that of the last program that ran.
+
+A program that needs a terminal (an editor such as `vim`, a pager such as `less` or `man`, `top`, `ssh` without a command, `sudo` that asks for a password, `git commit` without a message, `git rebase -i`, `python` or `mysql` without a script) gets the terminal of the user, as described in `run`, without a parameter. While it runs, Ctrl-C and the other keys reach the program, not the session, and a change of the size of the window reaches it as well. Ctrl-Z stops the program and returns to the prompt, which reports `[1]+ Stopped  vim notes`; `jobs` lists it as `stopped`, `fg` gives it the terminal and continues it, and `bg` continues it without the terminal. The terminal returns to the state it had before the program, also after a full-screen program was stopped. On Windows the session suspends the processes of the program on Ctrl-Z, which has the same effect. A program started with `bg <program>` has no terminal.
 
 Example:
 

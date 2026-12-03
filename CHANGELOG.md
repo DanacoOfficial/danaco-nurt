@@ -35,6 +35,12 @@ their own version numbers, described in the specification.
   `git rebase -i`, interpreters and database clients without a script) started
   where there is no terminal to give, or a question of a captured program that
   no answer matches. The message names the form that works without a terminal.
+- Job control with a terminal in `nurt repl`: Ctrl-Z stops the program and
+  returns to the prompt, `fg` gives the terminal back and continues it, `bg`
+  continues it without the terminal, `jobs` lists the programs on a terminal,
+  `kill` ends one, and `wait` waits for the jobs of the session. A job can be
+  named `%1`. On Windows the session suspends the processes of the job object on
+  Ctrl-Z.
 
 ## [0.1.5] - 2026-11-30
 
