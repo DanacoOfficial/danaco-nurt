@@ -3,19 +3,29 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-sys::admin::firewall::windows
-// Responsibility:   Windows Defender Firewall backend through the NetSecurity cmdlets.
-// Dependencies:     nurt_contracts, serde_json
+// Responsibility:   Windows Defender Firewall backend through the policy in the registry and `netsh`.
+// Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Windows Defender Firewall backend through the NetSecurity cmdlets.
+//! Windows Defender Firewall backend through the policy in the registry and
+//! `netsh`.
+//!
+//! The rules are read from the registry key that the firewall service keeps
+//! its policy in: one value for each rule, a text of fields separated by `|`
+//! (`v2.31|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=80|...`). The
+//! names of the fields and their values are the same in every display language
+//! of Windows, which the output of `netsh ... show rule` is not. Rules are
+//! created and removed with `netsh advfirewall firewall`, whose arguments are
+//! the same in every language too. No PowerShell is run.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use serde_json::Value as Json;
 
 use super::backend::{Backend, Listed};
-use super::model::{Direction, LABEL_PREFIX, Protocol, Rule, Verdict, label_of};
+use super::model::{
+    Direction, LABEL_PREFIX, Protocol, Rule, Verdict, label_of, parse_ports, valid_source,
+};
 use crate::admin::{Call, Tool};
 
 /// The Windows Defender Firewall.
@@ -24,7 +34,8 @@ pub(crate) struct WindowsFirewall;
 
 const PROFILES: [&str; 3] = ["Domain", "Private", "Public"];
 
-const LIST_SCRIPT: &str = "Get-NetFirewallRule -Enabled True | ForEach-Object { $port = $_ | Get-NetFirewallPortFilter; $address = $_ | Get-NetFirewallAddressFilter; [pscustomobject]@{ name = $_.DisplayName; direction = [string]$_.Direction; action = [string]$_.Action; profile = [string]$_.Profile; protocol = [string]$port.Protocol; port = (@($port.LocalPort) -join ','); remote = (@($address.RemoteAddress) -join ',') } } | ConvertTo-Json -Compress";
+/// The registry key that holds the rules of the policy of the host.
+pub(crate) const POLICY_KEY: &str = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules";
 
 fn profile_of(rule: &Rule) -> Result<Option<&'static str>> {
     let Some(zone) = &rule.zone else {
@@ -42,106 +53,173 @@ fn profile_of(rule: &Rule) -> Result<Option<&'static str>> {
         })
 }
 
-/// PowerShell command that creates the rule.
+fn check_label(label: &str) -> Result<()> {
+    if label.contains('"') || label.chars().any(char::is_control) {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            "the label of a rule must not hold a quote or a control character",
+        ));
+    }
+    Ok(())
+}
+
+/// Arguments of `netsh` that create the rule.
 ///
 /// # Errors
 ///
 /// `E_INVALID_VALUE` for a zone that is not a profile.
-pub(crate) fn add_script(rule: &Rule) -> Result<String> {
-    let mut script = format!(
-        "New-NetFirewallRule -DisplayName '{}' -Direction {} -Action {} -Protocol {} -LocalPort {}",
-        label_of(rule),
-        match rule.direction {
-            Direction::In => "Inbound",
-            Direction::Out => "Outbound",
-        },
-        match rule.verdict {
-            Verdict::Allow => "Allow",
-            Verdict::Deny => "Block",
-        },
-        rule.protocol.as_str().to_uppercase(),
-        rule.port_text(),
-    );
+pub(crate) fn add_arguments(rule: &Rule) -> Result<Vec<String>> {
+    let label = label_of(rule);
+    check_label(&label)?;
+    let mut args: Vec<String> = vec![
+        "advfirewall".to_owned(),
+        "firewall".to_owned(),
+        "add".to_owned(),
+        "rule".to_owned(),
+        format!("name={label}"),
+        format!(
+            "dir={}",
+            match rule.direction {
+                Direction::In => "in",
+                Direction::Out => "out",
+            }
+        ),
+        format!(
+            "action={}",
+            match rule.verdict {
+                Verdict::Allow => "allow",
+                Verdict::Deny => "block",
+            }
+        ),
+        format!("protocol={}", rule.protocol.as_str().to_uppercase()),
+        format!("localport={}", rule.port_text()),
+    ];
     if let Some(source) = &rule.source {
-        script.push_str(&format!(" -RemoteAddress {source}"));
+        args.push(format!("remoteip={source}"));
     }
     if let Some(profile) = profile_of(rule)? {
-        script.push_str(&format!(" -Profile {profile}"));
+        args.push(format!("profile={}", profile.to_lowercase()));
     }
-    script.push_str(" | Out-Null");
-    Ok(script)
+    Ok(args)
 }
 
-/// PowerShell command that removes the rule.
-#[must_use]
-pub(crate) fn remove_script(rule: &Rule) -> String {
-    format!(
-        "Remove-NetFirewallRule -DisplayName '{}' -ErrorAction Stop",
-        label_of(rule)
-    )
-}
-
-/// Rules in the JSON printed by [`LIST_SCRIPT`]: an object for one rule, an
-/// array for several, nothing for none.
+/// Arguments of `netsh` that remove the rule.
 ///
 /// # Errors
 ///
-/// `E_STAGE_FAILED` when the text is not JSON.
-pub(crate) fn parse_list(text: &str) -> Result<Vec<Listed>> {
-    if text.trim().is_empty() {
-        return Ok(Vec::new());
-    }
-    let document: Json = serde_json::from_str(text.trim()).map_err(|error| {
-        Error::new(
-            ErrorCode::StageFailed,
-            format!("PowerShell printed text that is not JSON: {error}"),
-        )
-    })?;
-    let items = match document {
-        Json::Array(items) => items,
-        single => vec![single],
-    };
-    Ok(items.iter().map(listed_of).collect())
+/// `E_INVALID_VALUE` for a label with a quote or a control character.
+pub(crate) fn remove_arguments(rule: &Rule) -> Result<Vec<String>> {
+    let label = label_of(rule);
+    check_label(&label)?;
+    Ok(vec![
+        "advfirewall".to_owned(),
+        "firewall".to_owned(),
+        "delete".to_owned(),
+        "rule".to_owned(),
+        format!("name={label}"),
+    ])
 }
 
-fn listed_of(item: &Json) -> Listed {
-    let text = |name: &str| item.get(name).and_then(Json::as_str).unwrap_or_default();
-    let name = text("name");
-    let managed = name.starts_with(LABEL_PREFIX);
-    let rule = if managed {
-        Rule::parse_key(name)
-    } else {
-        foreign_rule(item)
-    };
-    Listed {
-        rule,
-        raw: item.to_string(),
-        place: text("profile").to_owned(),
-        managed,
-    }
+/// One rule of the policy as the registry holds it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct PolicyRule {
+    action: String,
+    active: bool,
+    direction: String,
+    protocol: Option<u16>,
+    ports: Vec<String>,
+    remote: Vec<String>,
+    profiles: Vec<String>,
+    name: String,
 }
 
-fn foreign_rule(item: &Json) -> Option<Rule> {
-    let text = |name: &str| item.get(name).and_then(Json::as_str).unwrap_or_default();
-    let protocol = match text("protocol").to_ascii_lowercase().as_str() {
-        "tcp" => Protocol::Tcp,
-        "udp" => Protocol::Udp,
+fn policy_rule(value: &str) -> Option<PolicyRule> {
+    let mut parts = value.split('|');
+    let version = parts.next()?;
+    if !version.starts_with('v') {
+        return None;
+    }
+    let mut rule = PolicyRule::default();
+    for part in parts {
+        let Some((field, text)) = part.split_once('=') else {
+            continue;
+        };
+        match field {
+            "Action" => rule.action = text.to_owned(),
+            "Active" => rule.active = text.eq_ignore_ascii_case("TRUE"),
+            "Dir" => rule.direction = text.to_owned(),
+            "Protocol" => rule.protocol = text.parse().ok(),
+            "LPort" => rule.ports.push(text.to_owned()),
+            "RA4" | "RA6" => rule.remote.push(text.to_owned()),
+            "Profile" => rule.profiles.push(text.to_owned()),
+            "Name" => text.clone_into(&mut rule.name),
+            _ => {}
+        }
+    }
+    Some(rule)
+}
+
+/// Rules in the output of `reg query` of [`POLICY_KEY`]; the rules that are
+/// not active are left out.
+#[must_use]
+pub(crate) fn parse_list(text: &str) -> Vec<Listed> {
+    let mut listed = Vec::new();
+    for line in text.lines() {
+        let Some((_, value)) = line.split_once("REG_SZ") else {
+            continue;
+        };
+        let value = value.trim();
+        let Some(rule) = policy_rule(value) else {
+            continue;
+        };
+        if !rule.active {
+            continue;
+        }
+        let managed = rule.name.starts_with(LABEL_PREFIX);
+        let parsed = if managed {
+            Rule::parse_key(&rule.name)
+        } else {
+            foreign_rule(&rule)
+        };
+        let place = if rule.profiles.is_empty() {
+            "Any".to_owned()
+        } else {
+            rule.profiles.join(",")
+        };
+        listed.push(Listed {
+            rule: parsed,
+            raw: value.to_owned(),
+            place,
+            managed,
+        });
+    }
+    listed
+}
+
+fn foreign_rule(item: &PolicyRule) -> Option<Rule> {
+    let protocol = match item.protocol? {
+        6 => Protocol::Tcp,
+        17 => Protocol::Udp,
         _ => return None,
     };
-    let (from, to) = super::model::parse_ports(text("port")).ok()?;
-    let direction = match text("direction") {
-        "Inbound" => Direction::In,
-        "Outbound" => Direction::Out,
+    let [port] = item.ports.as_slice() else {
+        return None;
+    };
+    let (from, to) = parse_ports(port).ok()?;
+    let direction = match item.direction.as_str() {
+        "In" => Direction::In,
+        "Out" => Direction::Out,
         _ => return None,
     };
-    let verdict = match text("action") {
+    let verdict = match item.action.as_str() {
         "Allow" => Verdict::Allow,
         "Block" => Verdict::Deny,
         _ => return None,
     };
-    let source = match text("remote") {
-        "Any" | "" => None,
-        remote if super::model::valid_source(remote) => Some(remote.to_owned()),
+    let source = match item.remote.as_slice() {
+        [] => None,
+        [one] if one == "*" => None,
+        [one] if valid_source(one) => Some(one.clone()),
         _ => return None,
     };
     Some(Rule {
@@ -165,17 +243,17 @@ impl Backend for WindowsFirewall {
     }
 
     fn list(&self, tool: &Tool<'_>) -> Result<Vec<Listed>> {
-        let output = tool.ok(&Call::powershell(LIST_SCRIPT))?;
-        parse_list(&output.stdout)
+        let output = tool.ok(&Call::new("reg", &["query", POLICY_KEY]))?;
+        Ok(parse_list(&output.stdout))
     }
 
     fn add(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
-        tool.ok(&Call::powershell(&add_script(rule)?))?;
+        tool.ok(&Call::owned("netsh", add_arguments(rule)?))?;
         Ok(())
     }
 
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
-        tool.ok(&Call::powershell(&remove_script(rule)))?;
+        tool.ok(&Call::owned("netsh", remove_arguments(rule)?))?;
         Ok(())
     }
 }
@@ -184,12 +262,45 @@ impl Backend for WindowsFirewall {
 mod tests {
     use super::*;
 
+    const KEY_LINE: &str = "    {1A2B}    REG_SZ    ";
+
+    fn entry(fields: &str) -> String {
+        format!("{KEY_LINE}v2.31|{fields}|\n")
+    }
+
     #[test]
-    fn add_script_describes_the_rule() {
+    fn add_arguments_describe_the_rule() {
         let rule = Rule::parse_key("deny tcp 8000-8100 out 10.0.0.0/8 public").unwrap();
         assert_eq!(
-            add_script(&rule).unwrap(),
-            "New-NetFirewallRule -DisplayName 'nurt:deny tcp 8000-8100 out 10.0.0.0/8 public' -Direction Outbound -Action Block -Protocol TCP -LocalPort 8000-8100 -RemoteAddress 10.0.0.0/8 -Profile Public | Out-Null"
+            add_arguments(&rule).unwrap(),
+            [
+                "advfirewall",
+                "firewall",
+                "add",
+                "rule",
+                "name=nurt:deny tcp 8000-8100 out 10.0.0.0/8 public",
+                "dir=out",
+                "action=block",
+                "protocol=TCP",
+                "localport=8000-8100",
+                "remoteip=10.0.0.0/8",
+                "profile=public",
+            ]
+        );
+    }
+
+    #[test]
+    fn remove_arguments_name_the_rule_by_its_label() {
+        let rule = Rule::parse_key("allow tcp 22 in any -").unwrap();
+        assert_eq!(
+            remove_arguments(&rule).unwrap(),
+            [
+                "advfirewall",
+                "firewall",
+                "delete",
+                "rule",
+                "name=nurt:allow tcp 22 in any -"
+            ]
         );
     }
 
@@ -197,28 +308,46 @@ mod tests {
     fn unknown_profile_is_rejected() {
         let rule = Rule::parse_key("allow tcp 22 in any dmz").unwrap();
         assert_eq!(
-            add_script(&rule).unwrap_err().code(),
+            add_arguments(&rule).unwrap_err().code(),
             ErrorCode::InvalidValue
         );
     }
 
     #[test]
-    fn list_accepts_one_object_or_an_array() {
-        let one = r#"{"name":"nurt:allow tcp 22 in any -","direction":"Inbound","action":"Allow","profile":"Any","protocol":"TCP","port":"22","remote":"Any"}"#;
-        let rules = parse_list(one).unwrap();
-        assert_eq!(rules.len(), 1);
-        assert!(rules[0].managed);
-        let many = format!(
-            "[{one},{{\"name\":\"Web\",\"direction\":\"Inbound\",\"action\":\"Allow\",\"profile\":\"Any\",\"protocol\":\"UDP\",\"port\":\"5000-5010\",\"remote\":\"198.51.100.1\"}},{{\"name\":\"Ping\",\"direction\":\"Inbound\",\"action\":\"Allow\",\"profile\":\"Any\",\"protocol\":\"ICMPv4\",\"port\":\"\",\"remote\":\"Any\"}}]"
+    fn the_list_reads_the_registry_of_the_policy() {
+        let text = format!(
+            "\nHKEY_LOCAL_MACHINE\\SYSTEM\\...\\FirewallRules\n{}{}{}{}{}",
+            entry(
+                "Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=22|Name=nurt:allow tcp 22 in any -"
+            ),
+            entry(
+                "Action=Allow|Active=TRUE|Dir=In|Protocol=17|LPort=5000-5010|RA4=198.51.100.1|Profile=Private|Name=Web"
+            ),
+            entry("Action=Allow|Active=TRUE|Dir=In|Protocol=1|Name=Ping"),
+            entry("Action=Block|Active=FALSE|Dir=In|Protocol=6|LPort=25|Name=Mail"),
+            entry("Action=Allow|Active=TRUE|Dir=Out|Protocol=6|LPort=80|LPort=443|Name=Browser"),
         );
-        let rules = parse_list(&many).unwrap();
-        assert_eq!(rules.len(), 3);
+        let rules = parse_list(&text);
+        assert_eq!(rules.len(), 4);
+        assert!(rules[0].managed);
+        assert_eq!(
+            rules[0].rule.as_ref().unwrap().key(),
+            "allow tcp 22 in any -"
+        );
+        assert_eq!(rules[1].place, "Private");
         assert_eq!(
             rules[1].rule.as_ref().unwrap().key(),
             "allow udp 5000-5010 in 198.51.100.1 -"
         );
         assert_eq!(rules[2].rule, None);
-        assert!(parse_list("").unwrap().is_empty());
+        assert_eq!(rules[3].rule, None);
+        assert!(parse_list("").is_empty());
+    }
+
+    #[test]
+    fn a_line_that_is_not_a_rule_is_skipped() {
+        let text = "    {1}    REG_DWORD    0x1\n    {2}    REG_SZ    not a rule\n";
+        assert!(parse_list(text).is_empty());
     }
 }
 
