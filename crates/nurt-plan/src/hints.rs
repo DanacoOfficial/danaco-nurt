@@ -170,7 +170,25 @@ fn annotate_block(
                     | ConstructShape::Repeat { body, .. }
                     | ConstructShape::While { body, .. }
                     | ConstructShape::Steps { body, .. }
-                    | ConstructShape::Define { body, .. } => vec![body],
+                    | ConstructShape::Define { body, .. }
+                    | ConstructShape::OnExit { body }
+                    | ConstructShape::OnSignal { body, .. }
+                    | ConstructShape::With { body, .. } => vec![body],
+                    ConstructShape::Chain { items, .. } => vec![items],
+                    ConstructShape::Try {
+                        body,
+                        on_error,
+                        finally,
+                    } => {
+                        let mut blocks = vec![body];
+                        if let Some(handler) = on_error {
+                            blocks.push(&mut handler.body);
+                        }
+                        if let Some(cleanup) = finally {
+                            blocks.push(cleanup);
+                        }
+                        blocks
+                    }
                     _ => Vec::new(),
                 };
                 for block in blocks {
