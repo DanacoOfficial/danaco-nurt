@@ -43,6 +43,14 @@ fn env() -> FixedEnv {
             Value::List(vec![file("/srv/a.rs", 10), file("/srv/b.rs", 30)]),
         )
         .with_name("label", Value::from("7d"))
+        .with_name(
+            "counter",
+            Value::List(vec![Value::Record(
+                Record::new(RecordKind::Value)
+                    .with("value", Value::Int(2))
+                    .with("type", Value::from("int")),
+            )]),
+        )
         .with_known_field(RecordKind::Entry, "link_target")
 }
 
@@ -357,6 +365,37 @@ fn reads_named_results_and_spreads_lists() {
 
 fn spread_list_of(expr: BoundExpr) -> BoundExpr {
     list(vec![spread(expr)])
+}
+
+#[test]
+fn a_named_result_of_one_value_record_is_a_value_in_operators() {
+    let counter = || reference("counter", &[]);
+    assert_eq!(eval_ok(&bin(BinOp::Add, counter(), int(1))), Value::Int(3));
+    assert_eq!(
+        eval_ok(&bin(BinOp::Lt, counter(), int(3))),
+        Value::Bool(true)
+    );
+    assert_eq!(
+        eval_ok(&bin(BinOp::Eq, int(2), counter())),
+        Value::Bool(true)
+    );
+    assert_eq!(eval_ok(&un(UnOp::Neg, counter())), Value::Int(-2));
+    assert_eq!(
+        eval_ok(&bin(BinOp::In, counter(), list(vec![int(1), int(2)]))),
+        Value::Bool(true)
+    );
+}
+
+#[test]
+fn a_named_result_keeps_its_records_outside_operators() {
+    let counter = eval_ok(&reference("counter", &[]));
+    assert_eq!(counter.as_list().map(<[Value]>::len), Some(1));
+    assert_eq!(
+        eval_ok(&reference("counter", &["0", "value"])),
+        Value::Int(2)
+    );
+    let several = eval_err(&bin(BinOp::Lt, reference("files", &[]), int(3)));
+    assert_eq!(several.code, ErrorCode::Type);
 }
 
 #[test]
@@ -899,7 +938,7 @@ fn random_functions_are_reproducible_for_a_seed() {
 
 #[test]
 fn every_listed_function_is_known_and_others_are_not() {
-    assert_eq!(FUNCTIONS.len(), 26);
+    assert_eq!(FUNCTIONS.len(), 69);
     for function in FUNCTIONS {
         let result = eval(&call(
             function,

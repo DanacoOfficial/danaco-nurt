@@ -103,6 +103,11 @@ pub trait LineSource {
         None
     }
 
+    /// The words that open the message of the failure of this source.
+    fn failure_label(&self) -> &'static str {
+        "the line editor stopped"
+    }
+
     /// Tells the source the base directory of the session before a line is
     /// read. A line editor shows it in its prompt; a source without a prompt
     /// does nothing.
@@ -120,13 +125,17 @@ pub trait LineSource {
 /// Lines read from a stream without editing.
 pub struct PlainLines<'a> {
     input: &'a mut dyn BufRead,
+    failure: Option<String>,
 }
 
 impl<'a> PlainLines<'a> {
     /// Reads lines from `input`.
     #[must_use]
     pub fn new(input: &'a mut dyn BufRead) -> Self {
-        Self { input }
+        Self {
+            input,
+            failure: None,
+        }
     }
 }
 
@@ -134,9 +143,21 @@ impl LineSource for PlainLines<'_> {
     fn read_line(&mut self) -> Input {
         let mut line = String::new();
         match self.input.read_line(&mut line) {
-            Ok(0) | Err(_) => Input::End,
+            Ok(0) => Input::End,
+            Err(error) => {
+                self.failure = Some(error.to_string());
+                Input::End
+            }
             Ok(_) => Input::Line(line.trim_end_matches(['\n', '\r']).to_owned()),
         }
+    }
+
+    fn failure(&self) -> Option<String> {
+        self.failure.clone()
+    }
+
+    fn failure_label(&self) -> &'static str {
+        "the input cannot be read"
     }
 }
 
@@ -514,6 +535,7 @@ pub struct Session<'a> {
     shell: ShellState,
     interactive: bool,
     colour: bool,
+    replacement: Option<nurt_core::Replacement>,
 }
 
 enum Flow {
@@ -857,6 +879,7 @@ impl<'a> Session<'a> {
             shell: ShellState::new(),
             interactive: false,
             colour: false,
+            replacement: None,
         }
     }
 
@@ -923,6 +946,13 @@ impl<'a> Session<'a> {
         self.handle(line.trim(), out, err)?;
         self.cancel_all();
         Ok(self.last)
+    }
+
+    /// The program that replaces the console after the session, when a line
+    /// ran `exec`: the session ends and the program takes its place, as in a
+    /// shell.
+    pub fn take_replacement(&mut self) -> Option<nurt_core::Replacement> {
+        self.replacement.take()
     }
 
     /// Starts the session with `base` as its base directory; a path that is
@@ -1018,7 +1048,7 @@ impl<'a> Session<'a> {
                 Input::Interrupted => continue,
                 Input::End => {
                     if let Some(message) = lines.failure() {
-                        writeln!(err, "nurt: the line editor stopped: {message}")?;
+                        writeln!(err, "nurt: {}: {message}", lines.failure_label())?;
                     }
                     break;
                 }
@@ -1144,7 +1174,7 @@ impl<'a> Session<'a> {
         let program = self.shell.functions.program(line);
         let handle = self.start(&program);
         self.finish(&handle, out)?;
-        Ok(Flow::Continue)
+        self.after_program(err)
     }
 
     fn defines_function(&self, line: &str) -> bool {
@@ -1196,9 +1226,31 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Takes the replacement a program asked for with `exec`: the session ends
+    /// when the program succeeded, and continues when it failed.
+    fn after_program(&mut self, err: &mut dyn Write) -> io::Result<Flow> {
+        match nurt_core::take_replacement() {
+            Some(replacement) if self.last == exit::SUCCESS => {
+                self.replacement = Some(replacement);
+                Ok(Flow::Exit)
+            }
+            Some(replacement) => {
+                writeln!(
+                    err,
+                    "nurt: `exec` of {} is skipped because the program failed",
+                    replacement.program().display()
+                )?;
+                Ok(Flow::Continue)
+            }
+            None => Ok(Flow::Continue),
+        }
+    }
+
     fn start(&self, program: &str) -> ExecHandle {
         self.interrupt.take();
         tty::set_foreign_job_numbers(self.jobs.iter().map(|job| job.id).collect());
+        // A request left by a program of the background is not this line's.
+        drop(nurt_core::take_replacement());
         let options = RequestOptions {
             base: self.base.as_ref().map(|base| base.display().to_string()),
             ..RequestOptions::default()
@@ -1827,6 +1879,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         terminal,
     } = io;
     let interrupt = Interrupt::new();
+    nurt_core::allow_replacement();
     let mut session =
         Session::new(&context.engine, context.out_style).with_interrupt(interrupt.clone());
     // Every session works in a place, as in every other shell: it starts in
@@ -1916,7 +1969,16 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         session.run(&mut PlainLines::new(*input), *out, *err)?;
     }
     context.engine.end_session(Some(session.id()));
-    Ok(session.last_exit_code())
+    let code = session.last_exit_code();
+    match session.take_replacement() {
+        Some(replacement) => {
+            out.flush()?;
+            drop(session);
+            drop(context);
+            crate::commands::replace_process(replacement)
+        }
+        None => Ok(code),
+    }
 }
 
 #[cfg(test)]
@@ -2073,6 +2135,17 @@ mod tests {
         assert_eq!(lines.read_line(), Input::Line(String::new()));
         assert_eq!(lines.read_line(), Input::Line("\u{142}".to_owned()));
         assert_eq!(lines.read_line(), Input::End);
+        assert_eq!(lines.failure(), None);
+    }
+
+    #[test]
+    fn plain_lines_report_input_that_cannot_be_read() {
+        let mut input: &[u8] = b"ok\n\xff\xfe\n";
+        let mut lines = PlainLines::new(&mut input);
+        assert_eq!(lines.read_line(), Input::Line("ok".to_owned()));
+        assert_eq!(lines.read_line(), Input::End);
+        assert!(lines.failure().is_some());
+        assert_eq!(lines.failure_label(), "the input cannot be read");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::testing::harness
-// Responsibility:   Increment of the SplitMix64 generator.
+// Responsibility:   Harness that applies edit operations to corpus files and checks the scope and meaning of each accepted change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27

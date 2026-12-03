@@ -1,8 +1,8 @@
 {
-  "nurt": "1.1",
-  "bound": "1.1",
-  "catalog_rev": "sha256:eec9e617eeb3d54f6f58868477dcb88d9374e2ea63e574488e8fb6f0f2ba8102",
-  "corr_rev": "sha256:fe02a80527013854e8b00944d5331f20d6e82228f1f07beb95c7510faebf1f3f",
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:ad2f459a01c25f93c2ae677077506caae1549d19c7f0e018eed65385e5fff859",
+  "corr_rev": "sha256:899241e90b98da36f9f01b12eb68ee777803888c881d146e42ec90c25ce2e4c5",
   "program": {
     "statements": [
       {
@@ -541,6 +541,20 @@
                           "default": true
                         },
                         {
+                          "name": "terminal",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "answers",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
                           "name": "timeout",
                           "value": {
                             "t": "dur",
@@ -691,6 +705,55 @@
                           "value": {
                             "t": "enum",
                             "v": "normal"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "io_priority",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "umask",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "max_open_files",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "max_processes",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "max_file_size",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "max_stack",
+                          "value": {
+                            "t": "null"
+                          },
+                          "default": true
+                        },
+                        {
+                          "name": "core_dump",
+                          "value": {
+                            "t": "null"
                           },
                           "default": true
                         },

@@ -523,6 +523,8 @@ Result of a finished run of a program.
 | `attempts` | int | no | Number of attempts, when `retry` allowed more than one. |
 | `retried` | list<text> | no | Cause of each repeated attempt, in order: the name of the matched rule of `nurt-transient-rules/1`, or `exit N` for `retry_codes`. |
 | `retry_of` | text | no | Job this run repeats, for a run started by `retry`. |
+| `stages` | list<object [`PipeStage`](#pipestage)> | no | Stages of a pipeline started by `pipe`, in order. |
+| `pipe_status` | list<int> | no | Status of every stage of a pipeline as a shell reports it in `PIPESTATUS`, in stage order. |
 
 ### job
 
@@ -1713,6 +1715,26 @@ One batch of a run over a record stream.
 | `args` | list<text> | yes | Arguments of the batch. |
 | `exit_code` | int | yes | Exit code. |
 | `elapsed` | duration | yes | Time taken. |
+
+### PipeStage
+
+One stage of a pipeline of programs started by `pipe`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `no` | int | yes | Stage number, from 1. |
+| `command` | list<text> | yes | Program and arguments of the stage. |
+| `program` | path | yes | Program after resolution in the search path. |
+| `pid` | int | yes | Process identifier. |
+| `exit_code` | int | yes | Exit code, `-1` when the stage ended by a signal or a limit. |
+| `status` | int | yes | Status as a shell reports it in `PIPESTATUS`: the exit code, or 128 plus the number of the signal that ended the stage. |
+| `elapsed` | duration | yes | Time taken. |
+| `signal` | enum(terminate\|kill\|interrupt\|hangup\|quit\|abort\|segv\|bus\|fpe\|ill\|pipe\|other) | no | Signal that ended the stage. |
+| `killed_by` | enum(timeout\|idle\|limit\|stop\|cancel) | no | Who ended the stage. |
+| `stdout_bytes` | int | yes | Bytes the stage wrote to standard output. |
+| `stderr_bytes` | int | yes | Bytes the stage wrote to standard error. |
+| `input_closed_early` | bool | no | The stage stopped reading its input before the previous stage ended, so that the previous stage was cut off from its output. |
+| `redirected` | list<path> | no | Files the redirections of the stage wrote. |
 
 ### CoverageFile
 
