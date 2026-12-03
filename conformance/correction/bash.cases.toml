@@ -1343,6 +1343,18 @@ program = "du -sh /home/user/app"
 program = 'find "/home/user/app" |> summarize size'
 
 [[case]]
+id = "correction/bash/b37-du-subdirectories"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "du -h DIR without -s gives the first-level subdirectories with their sizes."
+method = "correct"
+program = "du -h /home/user/app"
+
+[case.expect]
+program = 'list "/home/user/app" depth: 1 type: directory view: sizes'
+
+[[case]]
 id = "correction/bash/b37-file"
 kind = "correction"
 class = "mandatory"
