@@ -7,7 +7,7 @@
 {"id":"bash-adv-07","input":"grep TODO /srv/app","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-08","input":"sort size order: desc","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-09","input":"head \"/srv/app/app.log\" 20","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}
-{"id":"bash-adv-10","input":"cp /srv/a.txt /srv/b.txt","variant":"a","expect":{"unchanged":true},"program_kind":"effect","intent":"unambiguous","corpus":"adversarial","source":"manual"}
+{"id":"bash-adv-10","input":"cp /srv/a.txt /srv/b.txt","variant":"a","expect":{"canonical":"copy \"/srv/a.txt\" to: \"/srv/b.txt\" preserve: false","rules":["B04","L21","L21"],"class":"C"},"program_kind":"effect","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-11","input":"make && make install","variant":"a","expect":{"unchanged":true},"program_kind":"effect","intent":"unambiguous","corpus":"adversarial","source":"manual","note":"The first word is not a habit word."}
 {"id":"bash-adv-12","input":"go test ./... && echo ok","variant":"a","expect":{"unchanged":true},"program_kind":"effect","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-13","input":"history | grep ssh","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}

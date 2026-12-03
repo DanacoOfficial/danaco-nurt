@@ -147,6 +147,28 @@ fn a_missing_name_without_a_similar_entry_has_no_fix() {
     assert!(error.fix.is_empty(), "{error:?}");
 }
 
+#[test]
+fn a_script_that_stops_names_the_statements_it_skipped() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let missing = temp.path().join("zzzzzz.toml");
+    let program = format!(
+        "read {}\nlist {}\nlist {}\nlist {}",
+        quoted(&missing),
+        quoted(temp.path()),
+        quoted(temp.path()),
+        quoted(temp.path())
+    );
+    let error = refusal(&engine, &program);
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert_eq!(error.details["skipped_statements"], 3, "{error:?}");
+    assert_eq!(
+        error.details["skipped_lines"],
+        serde_json::json!([2, 3, 4]),
+        "{error:?}"
+    );
+}
+
 /// The refusal of a program, with the engine over `dir`.
 fn refusal(engine: &Engine, program: &str) -> nurt_contracts::error::Error {
     let report = run(engine, program);
@@ -218,7 +240,7 @@ fn remove_of_a_missing_path_offers_on_missing_skip() {
 }
 
 #[test]
-fn replace_with_the_wrong_expect_offers_the_number_found() {
+fn replace_with_the_wrong_expect_offers_no_fix_that_raises_it() {
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("a.txt");
     std::fs::write(&file, "alpha 1\nbeta\n").unwrap();
@@ -228,11 +250,9 @@ fn replace_with_the_wrong_expect_offers_the_number_found() {
         &format!("replace /alpha/ \"A\" in: [{}] expect: 2", quoted(&file)),
     );
     assert_eq!(error.code(), ErrorCode::Assert, "{error:?}");
-    assert_eq!(error.fix.len(), 1, "{error:?}");
-    assert!(error.fix[0].contains("expect: 1"), "{}", error.fix[0]);
-    let fixed = run(&engine, &error.fix[0]);
-    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), "A 1\nbeta\n");
+    assert!(error.fix.is_empty(), "{error:?}");
+    assert_eq!(error.actual, Some(serde_json::Value::from(1)), "{error:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha 1\nbeta\n");
 }
 
 #[test]

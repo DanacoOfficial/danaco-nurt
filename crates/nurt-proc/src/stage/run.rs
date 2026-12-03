@@ -182,6 +182,17 @@ impl EffectStage for RunStage {
             .map(|launch| preview(launch, &settings, batched))
             .collect();
         plan.bulk = launches.len() > 1;
+        // A program that the catalog marks as an external, irreversible effect
+        // is announced in the plan, so that the zones of risk judge it before
+        // it starts and not only report it afterwards.
+        for entry in launches
+            .iter()
+            .filter_map(|launch| external_effect(&launch.request))
+        {
+            if !plan.irreversible.contains(&entry) {
+                plan.irreversible.push(entry);
+            }
+        }
         Ok(plan.with_state(RunPlan {
             command,
             launches,
