@@ -32,7 +32,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 | [Dziennik i cofanie](journal.md) | Zapisywanie, cofanie i ponawianie zmian |
 | [Konfiguracja](configuration.md) | Pliki, poziomy i klucze |
 | [Integracja](integration.md) | Definicje narzędzi, MCP i biblioteki |
-| [Polecenia](../commands/README.md) | Jedna strona dla każdego ze 196 poleceń |
+| [Polecenia](../commands/README.md) | Jedna strona dla każdego z 223 poleceń |
 | [Receptury](../cookbook/README.md) | Programy do typowych zadań |
 | [Ściągawki](../cheatsheets/nurt-for-bash-users.md) | Nawyki bash i PowerShell oraz ich postać w Nurt |
 | [Specyfikacja](../../spec/catalog.md) | Język, katalog, raport, dziennik i konfiguracja |
@@ -42,7 +42,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 
 ## Polecenia {#commands}
 
-Katalog zawiera 196 poleceń. 37 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, dziennik i pomoc. Pozostałe polecenia należą do 14 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
+Katalog zawiera 223 poleceń. 223 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, dziennik i pomoc. Pozostałe polecenia należą do 18 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

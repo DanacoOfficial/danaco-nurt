@@ -121,7 +121,7 @@ fn percent_decode(text: &str) -> String {
     while at < bytes.len() {
         let escaped = bytes
             .get(at + 1..at + 3)
-            .filter(|_| bytes[at] == b'%')
+            .filter(|pair| bytes[at] == b'%' && pair.iter().all(u8::is_ascii_hexdigit))
             .and_then(|pair| std::str::from_utf8(pair).ok())
             .and_then(|pair| u8::from_str_radix(pair, 16).ok());
         match escaped {
@@ -610,6 +610,8 @@ mod tests {
         assert_eq!(percent_decode("z%C5%82y.md"), "z\u{142}y.md");
         assert_eq!(percent_decode("100%.md"), "100%.md");
         assert_eq!(percent_decode("a%zzb"), "a%zzb");
+        assert_eq!(percent_decode("a%+fb"), "a%+fb");
+        assert_eq!(percent_decode("a%-1b"), "a%-1b");
         assert_eq!(percent_decode("bad%ff.md"), "bad%ff.md");
         assert_eq!(percent_decode("%"), "%");
     }

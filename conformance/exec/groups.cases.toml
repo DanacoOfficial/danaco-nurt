@@ -384,7 +384,7 @@ kind = "exec"
 class = "optional:code"
 summary = "code.languages lists the supported languages."
 fs_before = { entries = [] }
-program = "code.languages |> filter name == \"python\""
+program = "code.languages |> filter language == \"python\""
 expect = { report = { status = "ok", records = { matched = 1 } } }
 
 [[case]]

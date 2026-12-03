@@ -262,6 +262,7 @@ impl StdControl {
             .envs(request.env.iter().map(|(name, value)| (name, value)))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        let mut chunks = None;
         let input = match &request.stdin {
             StdinSource::Null => {
                 command.stdin(Stdio::null());
@@ -270,6 +271,11 @@ impl StdControl {
             StdinSource::Bytes(bytes) => {
                 command.stdin(Stdio::piped());
                 Some(bytes.clone())
+            }
+            StdinSource::Feed(feed) => {
+                command.stdin(Stdio::piped());
+                chunks = feed.take();
+                Some(Vec::new())
             }
             StdinSource::File(path) => {
                 let file = std::fs::File::open(path)
@@ -290,6 +296,13 @@ impl StdControl {
                     && error.kind() == ErrorKind::BrokenPipe
                 {
                     flag.store(true, Ordering::SeqCst);
+                    return;
+                }
+                while let Some(Ok(chunk)) = chunks.as_ref().map(|chunks| chunks.recv()) {
+                    if stdin.write_all(&chunk).is_err() {
+                        flag.store(true, Ordering::SeqCst);
+                        return;
+                    }
                 }
             }));
         }

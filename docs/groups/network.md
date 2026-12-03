@@ -1,6 +1,6 @@
 ---
 group: network
-summary: HTTP requests and server, WebSocket, downloads, name resolution, ping and network interfaces.
+summary: HTTP requests and server, WebSocket, downloads, name resolution, ping, network interfaces and sockets.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -19,8 +19,9 @@ summary: HTTP requests and server, WebSocket, downloads, name resolution, ping a
 
 The group sends HTTP requests, serves HTTP, HTTPS and WebSocket, connects to
 WebSocket servers, downloads files, resolves DNS names, measures round-trip
-times and lists the network interfaces of the host. All commands are part of
-Danaco Nurt; none of them starts a program.
+times, lists the network interfaces of the host and exchanges bytes over TCP
+and UDP sockets. All commands are part of Danaco Nurt; none of them starts a
+program.
 
 | Task | Command | Group |
 |---|---|---|
@@ -30,8 +31,9 @@ Danaco Nurt; none of them starts a program.
 | Check which hosts a program contacts | `nurt_check` | all groups |
 
 The check of a program (`nurt_check`) lists the network targets of
-`http.request`, `http.download`, `http.serve` and `ws.connect` before the
-program runs, so an embedding application can apply its own rules.
+`http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp` and
+`net.udp` before the program runs, so an embedding application can apply its own
+rules.
 
 ## Commands
 
@@ -44,6 +46,8 @@ program runs, so an embedding application can apply its own rules.
 | `network.interfaces` | source | none to `network_interface` | read | [network.interfaces](../commands/network.interfaces.md) |
 | `http.serve` | change | none to `map` | irreversible | [http.serve](../commands/http.serve.md) |
 | `ws.connect` | change | none to `map` | irreversible | [ws.connect](../commands/ws.connect.md) |
+| `net.tcp` | change | none to `map` | external, irreversible | [net.tcp](../commands/net.tcp.md) |
+| `net.udp` | change | none to `map` | external, irreversible | [net.udp](../commands/net.udp.md) |
 
 ## Records
 
@@ -54,6 +58,7 @@ program runs, so an embedding application can apply its own rules.
 | `dns_record` | `name`, `type`, `value`, `ttl` |
 | `network_interface` | `name`, `addresses`, `up` |
 | `effect` | `status`, `kind` |
+| `map` of `net.tcp` and `net.udp` | `protocol`, `peer`, `local`, `sent`, `received`, `data`, `utf8`, `truncated`, `timed_out`, `elapsed` |
 
 Round-trip times of `ping_result` (`rtt_min`, `rtt_avg`, `rtt_max`,
 `rtt_stddev`) are in milliseconds. `loss` is a percentage.
@@ -120,6 +125,7 @@ send cannot be taken back.
 | `network.ping` | ICMP echo through the system | ICMP echo through the system | ICMP echo through the system API |
 | `network.resolve` | resolver of the system, or the host in `server` | same | same |
 | `network.interfaces` | interfaces of the system | interfaces of the system | adapters of the system |
+| `net.tcp`, `net.udp` | identical behavior | identical behavior | identical behavior |
 
 The commands report these errors:
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "merge/conflict-binary"
 description = "A binary file changed on both sides keeps the current version."
 corpus = "empty"
@@ -8,11 +11,11 @@ setup = [
   ["add", "-A"],
   ["commit", "-q", "-m", "base"],
   ["switch", "-q", "-c", "topic"],
-  { write = "data.bin", content = "topic\n" },
+  { write = "data.bin", hex = "00746f7069630a" },
   ["add", "-A"],
   ["commit", "-q", "--allow-empty", "-m", "topic"],
   ["switch", "-q", "main"],
-  { write = "data.bin", content = "main\n" },
+  { write = "data.bin", hex = "006d61696e0a" },
   ["add", "-A"],
   ["commit", "-q", "--allow-empty", "-m", "main"],
 ]
