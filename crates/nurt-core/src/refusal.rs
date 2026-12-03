@@ -164,7 +164,7 @@ impl Engine {
             ErrorCode::NoMatch => skip.map(Fixed::program).unwrap_or_default(),
             ErrorCode::Stale => self.stale_fixes(document, command, error),
             ErrorCode::Assert => self.assert_fixes(document, command, error),
-            ErrorCode::Permission => self.elevated_fix(document, command),
+            ErrorCode::Permission => self.elevated_fix(document, command, error),
             ErrorCode::GitNotRepository => self.repository_fixes(document, command, error, base),
             ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
             ErrorCode::OneEffect => self.steps_fix(document),
@@ -270,7 +270,30 @@ impl Engine {
 
     /// The program that runs with `privilege: elevated`, for a refusal of
     /// the system that elevation can lift.
-    fn elevated_fix(&self, document: &AstDocument, command: &str) -> Fixed {
+    ///
+    /// There is none for a command that removes or moves when a target is a
+    /// protected path, or when the refusal comes from reading a directory
+    /// that the command removes with its content: elevation would lift the
+    /// last obstacle of the removal of a tree that the account does not own.
+    fn elevated_fix(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        let removes = matches!(command, "remove" | "erase" | "move" | "rename");
+        let tree = error.details.get("op").and_then(serde_json::Value::as_str) == Some("read_dir");
+        if removes && tree {
+            return Fixed::default();
+        }
+        let mut protected = false;
+        if removes {
+            self.edit_program(document, command, |stage| {
+                protected = stage
+                    .args
+                    .iter()
+                    .any(|arg| names_protected_path(&arg.value));
+                false
+            });
+        }
+        if protected {
+            return Fixed::default();
+        }
         self.edit_program(document, command, |stage| {
             if stage
                 .args
@@ -1109,6 +1132,18 @@ fn set_param(stage: &mut Stage, name: &str, value: Expr) {
         value,
         span: None,
     });
+}
+
+/// Whether a text of the argument, or of a list in it, is a protected path.
+fn names_protected_path(expr: &Expr) -> bool {
+    match expr {
+        Expr::Text { v, .. } => {
+            nurt_contracts::protect::protection(&nurt_contracts::protect::Facts::default(), v)
+                .is_some()
+        }
+        Expr::List { items, .. } => items.iter().any(names_protected_path),
+        _ => false,
+    }
 }
 
 /// Replaces the text that names `missing`, as written or relative to `base`,

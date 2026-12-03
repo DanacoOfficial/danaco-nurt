@@ -38,6 +38,7 @@ pub mod mutation;
 pub mod notable;
 pub mod params;
 pub mod path;
+pub mod protect;
 pub mod text;
 
 #[cfg(test)]

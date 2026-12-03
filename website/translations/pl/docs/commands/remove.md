@@ -102,7 +102,7 @@ lines "/home/user/notes.txt" 2..3 |> remove
 | `E_MISSING_PARAM` | postać źródłowa nie ma ścieżki | podaj `path` |
 | `E_NOT_FOUND` | ścieżka nie istnieje przy `on_missing: error` | sprawdź ścieżkę lub użyj `on_missing: skip` |
 | `E_STALE` | wpis lub plik zmienił się od odczytu albo wiersz lub dopasowanie nie znajduje się już tam, gdzie wskazuje rekord | odczytaj lub przeszukaj plik ponownie |
-| `E_INVALID_VALUE` | plik jest usuwany i edytowany w tym samym wywołaniu albo ścieżka ma `..` po dowiązaniu symbolicznym | usuń plik lub jego wiersze, nie oba naraz, albo zapisz ścieżkę bez `..` |
+| `E_INVALID_VALUE` | plik jest usuwany i edytowany w tym samym wywołaniu, ścieżka ma `..` po dowiązaniu symbolicznym albo cel jest ścieżką chronioną (korzeń, katalog domowy, katalog systemowy, dziennik lub punkt montowania; zob. [Ścieżki chronione](../site/effect-report.md#protected-paths)) | usuń plik lub jego wiersze, nie oba naraz, albo zapisz ścieżkę bez `..`; ścieżka chroniona jest odrzucana także z `approve` i z `privilege: elevated`, więc podaj ścieżkę pod nią |
 | `E_TYPE` | rekord rodzaju, którego `remove` nie przyjmuje, albo rekord `line` lub `match` bez pól numerów | przekaż rekordy `list`, `find`, `lines`, `read` lub `search` |
 | `E_IN_USE` | Windows: wpis jest otwarty w innym procesie; błąd wyświetla procesy | zamknij wpis w tym procesie |
 | `E_PATH_RELATIVE` | ścieżka względna bez katalogu bazowego | podaj ścieżkę bezwzględną lub ustaw `base` |
