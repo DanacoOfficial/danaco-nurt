@@ -245,7 +245,7 @@ def main(argv=None):
             epoch = int(os.environ["SOURCE_DATE_EPOCH"])
         description = read_tagline(args.product_source)
         written = render_tree(args.source, args.output, digests, version, epoch, description)
-    except (RenderError, OSError, ValueError) as error:
+    except (RenderError, OSError, ValueError, OverflowError) as error:
         print(f"render.py: {error}", file=sys.stderr)
         return 1
     for path in written:

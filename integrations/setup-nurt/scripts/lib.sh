@@ -319,7 +319,8 @@ resolve_version() {
     rm -f "$listing" "$versions"
     die "cannot download the release listing; check network access or pass an exact version"
   fi
-  extract_versions "$listing" >"$versions"
+  # A listing without tags makes grep fail; the check below reports it.
+  extract_versions "$listing" >"$versions" || true
   if version=$(select_version "$versions" "$spec"); then
     rm -f "$listing" "$versions"
     printf '%s\n' "$version"
