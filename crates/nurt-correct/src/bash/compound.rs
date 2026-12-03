@@ -6,7 +6,7 @@
 // Responsibility:   Structure of compound shell commands: `if`, `for`, `while`, `until`, `case`, function definitions and groups, with their bodies.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structure of compound shell commands: `if`, `for`, `while`, `until`,

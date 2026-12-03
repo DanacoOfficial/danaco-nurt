@@ -6,7 +6,7 @@
 // Responsibility:   The translation of xargs and the refusals that name the Nurt form.
 // Dependencies:     lexical_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-12-03
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -65,7 +65,7 @@ fn xargs_form_without_translation_names_the_nurt_form() {
 
 #[test]
 fn missing_directory_names_cwd_and_not_cd() {
-    let error = corrected("npm test").unwrap_err();
+    let error = corrected("CI=1 npm test").unwrap_err();
     assert!(!error.message.contains("cd "), "{}", error.message);
     assert!(error.message.contains("cwd"), "{}", error.message);
 }

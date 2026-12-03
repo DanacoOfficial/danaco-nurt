@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `code.symbols` and `code.outline` stages on a project in the virtual file system, with the listing double and a scripted semantic provider.
 // Dependencies:     nurt_contracts, nurt_testkit, u11_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `code.symbols` and `code.outline` stages on a project in

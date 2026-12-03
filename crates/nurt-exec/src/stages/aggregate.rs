@@ -6,7 +6,7 @@
 // Responsibility:   The stages `group`, `summarize` and `distinct`.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `group`, `summarize` and `distinct`.

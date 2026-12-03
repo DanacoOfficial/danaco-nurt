@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `http.request` against a test server on the loopback interface.
 // Dependencies:     flate2, http_server, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `http.request` against a test server on the loopback interface.
@@ -225,9 +225,8 @@ struct Setup {
     config: Config,
     max_chars: Option<u64>,
     cancel: Option<CancelToken>,
-    /// Keep the rule of the local addresses as configured; by default the
-    /// harness lists the loopback networks in `net.allow_hosts`, because the
-    /// test servers listen there.
+    /// Keep the approval of local addresses; by default the harness approves
+    /// the call, because the test servers listen on the loopback interface.
     enforce_local: bool,
     approve: Option<bool>,
 }
@@ -255,14 +254,10 @@ impl Harness {
         }
         let options = RequestOptions {
             max_chars: setup.max_chars,
-            approve: setup.approve,
+            approve: setup.approve.or((!setup.enforce_local).then_some(true)),
             ..RequestOptions::default()
         };
-        let mut config = setup.config;
-        if !setup.enforce_local {
-            config.net.allow_hosts.push("127.0.0.0/8".to_owned());
-            config.net.allow_hosts.push("::1".to_owned());
-        }
+        let config = setup.config;
         let clock = Arc::new(SystemClock {
             origin: Instant::now(),
         });
@@ -1372,26 +1367,6 @@ fn tf_local_02_an_approved_request_to_a_local_address_is_sent() {
 }
 
 #[test]
-fn tf_local_03_a_listed_host_is_sent_without_an_approval() {
-    let server = html_server(ARTICLE);
-    let mut config = Config::default();
-    config.net.allow_hosts = vec!["127.0.0.1".to_owned()];
-    let harness = Harness::with(Setup {
-        config,
-        ..local_only()
-    });
-    assert_eq!(harness.one(&[("url", text(&server.url("/")))]).status, 200);
-    let mut config = Config::default();
-    config.net.allow_hosts = vec!["10.0.0.0/8".to_owned()];
-    let other = Harness::with(Setup {
-        config,
-        ..local_only()
-    });
-    let error = other.fail(&[("url", text(&server.url("/")))]);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-}
-
-#[test]
 fn tf_local_04_a_name_that_resolves_to_a_local_address_is_refused() {
     let server = html_server(ARTICLE);
     let dns = Arc::new(MockDns::default());
@@ -1404,28 +1379,6 @@ fn tf_local_04_a_name_that_resolves_to_a_local_address_is_refused() {
     let error = harness.fail(&[("url", text(&url))]);
     assert_eq!(error.code(), ErrorCode::ApprovalRequired);
     assert_eq!(server.request_count(), 0);
-}
-
-#[test]
-fn tf_local_05_a_redirect_to_a_local_address_is_refused() {
-    let landing = html_server(ARTICLE);
-    let port = landing.port();
-    let target = format!("http://other.test:{port}/landing");
-    let start = TestServer::start(move |_: &Request| Reply::redirect(302, &target));
-    let dns = Arc::new(MockDns::default());
-    dns.set("start.test", &[IpAddr::V4(Ipv4Addr::LOCALHOST)]);
-    dns.set("other.test", &[IpAddr::V4(Ipv4Addr::LOCALHOST)]);
-    let mut config = Config::default();
-    config.net.allow_hosts = vec!["start.test".to_owned()];
-    let harness = Harness::with(Setup {
-        dns: Some(Arc::clone(&dns)),
-        config,
-        ..local_only()
-    });
-    let url = format!("http://start.test:{}/go", start.port());
-    let error = harness.fail(&[("url", text(&url))]);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(landing.request_count(), 0);
 }
 
 #[test]

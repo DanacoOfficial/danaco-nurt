@@ -1421,20 +1421,6 @@
         }
       }
     },
-    "NetConfig": {
-      "description": "Section `[net]`.",
-      "type": "object",
-      "properties": {
-        "allow_hosts": {
-          "description": "Key `net.allow_hosts`: hosts and networks that a command may connect\nto without an approval although their address is local (loopback,\nprivate, link-local or unique local). Each entry is a host name, an IP\naddress or a network in CIDR form (`10.0.0.0/8`). Not a key of a project\nfile. Default empty.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": []
-        }
-      }
-    },
     "GitConfig": {
       "description": "Section `[git]`.",
       "type": "object",
@@ -2120,13 +2106,6 @@
       "$ref": "#/$defs/HttpConfig",
       "default": {
         "proxy": null
-      }
-    },
-    "net": {
-      "description": "Network access of commands that connect to hosts.",
-      "$ref": "#/$defs/NetConfig",
-      "default": {
-        "allow_hosts": []
       }
     },
     "git": {

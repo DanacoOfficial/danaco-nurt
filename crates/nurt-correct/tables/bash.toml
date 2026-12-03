@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -99,7 +99,7 @@ message = "command substitution has a translation only as a whole argument whose
 help = "help corrections"
 
 [messages.tail_follow]
-message = "Nurt 0.1.5 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
+message = "Nurt 0.1.6 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
 help = "help run"
 
 [messages.command_substitution_in_text]

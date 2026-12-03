@@ -78,9 +78,7 @@ rozwiązaniu nazwy, przy każdym przekierowaniu i każdej ponownej próbie, wię
 nazwa rozwiązująca się na adres lokalny albo przekierowanie na taki adres jest
 również odrzucane. Bez zatwierdzenia żądanie nie jest wysyłane i kończy się
 błędem `E_APPROVAL_REQUIRED` z przyczyną `local address`; należy powtórzyć je z
-opcją wywołania `approve: true`. Hosty i sieci z klucza konfiguracji
-`net.allow_hosts` (nazwy hostów, adresy IP i sieci CIDR; nie jest kluczem pliku
-projektu) są kontaktowane bez zatwierdzenia. Przy serwerze proxy nazwę
+opcją wywołania `approve: true`. Przy serwerze proxy nazwę
 rozwiązuje proxy, więc oceniany jest tylko cel podany jako adres IP. Kontrola
 programu (`nurt_check`)
 wymienia każde żądanie we wpisie `network` swoich szczegółów, ze

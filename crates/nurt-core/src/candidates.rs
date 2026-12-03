@@ -6,7 +6,7 @@
 // Responsibility:   Correction candidates that a caller can accept.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction candidates that a caller can accept.

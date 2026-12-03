@@ -23,8 +23,7 @@ w pliku `to`. Treść jest zapisywana tak, jak została odebrana: żądanie pros
 `Accept-Encoding: identity`, a przekierowania są wykonywane. Połączenie z
 adresem lokalnym (pętla zwrotna, prywatny, link-local lub unikalny lokalny),
 także takim, na który rozwiązuje się nazwa lub prowadzi przekierowanie, wymaga
-zatwierdzenia (`E_APPROVAL_REQUIRED`, przyczyna `local address`), chyba że host
-lub sieć jest w `net.allow_hosts`; zob. `http.request`.
+zatwierdzenia (`E_APPROVAL_REQUIRED`, przyczyna `local address`); zob. `http.request`.
 
 Treść jest najpierw zapisywana w pliku częściowym `<to>.part` w katalogu celu.
 Plik `<to>.part.meta` zapisuje adres i walidator odpowiedzi: silny `ETag`, a w

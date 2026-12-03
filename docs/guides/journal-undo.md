@@ -11,7 +11,7 @@ commands: [history, undo, redo, journal.status, journal.space, journal.limits, j
 <!-- Responsibility:   Documents journal-undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # journal-undo
