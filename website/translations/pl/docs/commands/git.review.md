@@ -70,6 +70,8 @@ Kontrole `secrets` i `work_markers` nie wymagają usługi: ich reguły są tabel
 |---|---|---|
 | `private_key` | błąd | Pierwszy wiersz bloku klucza prywatnego (`-----BEGIN ... PRIVATE KEY-----`). |
 | `aws_access_key_id` | błąd | Identyfikator klucza dostępu AWS (`AKIA`, `ASIA` i pozostałe przedrostki, 20 znaków). |
+| `aws_secret_access_key` | błąd | Nazwa `aws_secret_access_key`, `AWS_SECRET_ACCESS_KEY` lub `SecretAccessKey` z przypisaną (`=`, `:` lub `=>`, w cudzysłowie lub bez) wartością o dokładnie 40 znakach spośród `A-Z a-z 0-9 / + =` i entropii co najmniej 3,5 bita na znak: postacie `~/.aws/credentials`, `.env`, JSON i YAML. |
+| `aws_session_token` | błąd | Nazwa `aws_session_token`, `AWS_SESSION_TOKEN` lub `SessionToken` z przypisaną wartością o co najmniej 80 znakach spośród `A-Z a-z 0-9 / + =` i entropii co najmniej 4,0 bita na znak. |
 | `github_token` | błąd | Token GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`). |
 | `gitlab_token` | błąd | Osobisty token dostępu GitLab (`glpat-`). |
 | `slack_token` | błąd | Token Slack (`xoxb-`, `xoxp-` i pozostałe postacie). |

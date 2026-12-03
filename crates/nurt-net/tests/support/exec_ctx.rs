@@ -25,6 +25,7 @@ use std::ffi::OsString;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
+use nurt_contracts::config::Config;
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::error::Result;
 use nurt_contracts::stage::{
@@ -119,7 +120,10 @@ pub fn ctx_with(cancel: CancelToken, events: Arc<Events>) -> ExecCtx {
     let clock = Arc::new(SystemClock {
         origin: Instant::now(),
     });
+    let mut config = Config::default();
+    config.net.allow_hosts = vec!["127.0.0.0/8".to_owned(), "::1".to_owned()];
     ExecCtx::builder(clock, host())
+        .config(Arc::new(config))
         .cancel(cancel)
         .events(events)
         .build()

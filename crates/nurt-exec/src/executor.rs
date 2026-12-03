@@ -12,6 +12,7 @@
 //! Execution of plans.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -137,6 +138,10 @@ impl Executor {
     }
 }
 
+/// Number of line numbers of skipped statements that an error names; the
+/// count of all skipped statements is given in full.
+const SKIPPED_LINES_SHOWN: usize = 5;
+
 /// Implementation chosen for the input of a read stage.
 enum Chosen<'a> {
     One(&'a Arc<dyn StageImpl>, StageInput<'a>),
@@ -236,6 +241,27 @@ struct Execution<'e> {
     approvals: Arc<ApprovalTotals>,
     /// What the parts of the running construct have produced.
     state: Mutex<RunState>,
+    /// Number of control constructs and blocks that are running: a stage in
+    /// one is part of a sequence that depends on it.
+    nesting: AtomicU32,
+    /// Set while a statement of the program is followed by other statements.
+    followed: AtomicBool,
+}
+
+/// Marks a block or a construct as running for the life of the guard.
+struct Nested<'a>(&'a AtomicU32);
+
+impl<'a> Nested<'a> {
+    fn enter(counter: &'a AtomicU32) -> Self {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Self(counter)
+    }
+}
+
+impl Drop for Nested<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl<'e> Execution<'e> {
@@ -281,6 +307,8 @@ impl<'e> Execution<'e> {
             Arc::clone(&self.approvals),
         )?;
         fork.with_state_path(self);
+        fork.nesting
+            .store(self.nesting.load(Ordering::SeqCst), Ordering::SeqCst);
         Ok(fork)
     }
 
@@ -336,14 +364,61 @@ impl<'e> Execution<'e> {
             functions,
             approvals,
             state: Mutex::new(RunState::default()),
+            nesting: AtomicU32::new(0),
+            followed: AtomicBool::new(false),
         })
     }
 
+    /// Returns `true` when the stage that runs now is part of a sequence that
+    /// depends on its end: a stage inside a construct or a block, or a
+    /// statement that other statements of the program follow. A program that
+    /// such a stage starts is waited for; it never moves to the background in
+    /// the middle of the sequence.
+    fn foreground(&self) -> bool {
+        self.nesting.load(Ordering::SeqCst) > 0 || self.followed.load(Ordering::SeqCst)
+    }
+
+    /// Runs the statements and, when the execution stops before the last
+    /// one, names the statements that did not run in the error that ended it.
     fn execute(&self, outcome: &mut Outcome) {
-        for statement in &self.plan.statements {
+        let next = self.execute_statements(outcome);
+        let skipped = &self.plan.statements[next.min(self.plan.statements.len())..];
+        if outcome.error.is_none() || skipped.is_empty() {
+            return;
+        }
+        let lines: Vec<u32> = skipped
+            .iter()
+            .filter_map(|statement| match statement {
+                PlanStatement::Let(binding) => binding.pipeline.span,
+                PlanStatement::Operation(operation) => operation.pipeline.span,
+                PlanStatement::Construct(construct) => construct.span,
+                _ => None,
+            })
+            .map(|span| span.line)
+            .collect();
+        let count = skipped.len();
+        let shown: Vec<u32> = lines.into_iter().take(SKIPPED_LINES_SHOWN).collect();
+        let annotate = |error: Error| {
+            error
+                .with_detail("skipped_statements", serde_json::json!(count))
+                .with_detail("skipped_lines", serde_json::json!(shown))
+        };
+        outcome.error = outcome.error.take().map(annotate);
+        if let Some(last) = outcome.operations.last_mut() {
+            last.error = last.error.take().map(annotate);
+        }
+    }
+
+    /// Runs the statements in program order until one ends with an error and
+    /// returns the index of the first statement that did not run.
+    fn execute_statements(&self, outcome: &mut Outcome) -> usize {
+        let count = self.plan.statements.len();
+        for (position, statement) in self.plan.statements.iter().enumerate() {
+            let next = position + 1;
+            self.followed.store(next < count, Ordering::SeqCst);
             if let Err(error) = self.ctx.checkpoint() {
                 outcome.fail(at_step(error, ExecStep::Read));
-                return;
+                return position;
             }
             match statement {
                 PlanStatement::Let(binding) if binding.pipeline.call.is_some() => {
@@ -352,7 +427,7 @@ impl<'e> Execution<'e> {
                             self.binding.define(binding.name.clone(), value);
                             outcome.lets.push(binding.name.clone());
                         }
-                        None => return,
+                        None => return next,
                     }
                 }
                 PlanStatement::Let(binding) => match self.snapshot(&binding.pipeline) {
@@ -362,7 +437,7 @@ impl<'e> Execution<'e> {
                     }
                     Err(error) => {
                         outcome.fail(error);
-                        return;
+                        return next;
                     }
                 },
                 PlanStatement::Operation(operation) => {
@@ -374,21 +449,22 @@ impl<'e> Execution<'e> {
                     let failed = result.error.is_some();
                     outcome.push(result);
                     if failed {
-                        return;
+                        return next;
                     }
                 }
                 PlanStatement::Construct(construct) => {
                     self.construct(construct, outcome);
                     if outcome.error.is_some() {
-                        return;
+                        return next;
                     }
                 }
                 _ => {
                     outcome.fail(internal("the plan holds a statement of an unknown kind"));
-                    return;
+                    return next;
                 }
             }
         }
+        self.plan.statements.len()
     }
 
     fn program(&self) -> ProgramSource<'_> {
@@ -413,11 +489,20 @@ impl<'e> Execution<'e> {
                     .map_err(|error| at_step(error, stage.step))
             })
             .collect::<Result<Vec<_>>>()?;
+        let foreground = self.foreground()
+            || stages
+                .iter()
+                .position(PlannedStage::is_effect)
+                .is_some_and(|effect| effect + 1 < stages.len());
         Ok(Stages {
             args,
             ctxs: stages
                 .iter()
-                .map(|stage| self.ctx.for_stage(stage.frame()))
+                .map(|stage| {
+                    self.ctx
+                        .for_stage(stage.frame())
+                        .with_foreground(foreground)
+                })
                 .collect(),
             impls: stages.iter().map(|_| OnceLock::new()).collect(),
         })

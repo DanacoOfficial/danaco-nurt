@@ -182,6 +182,17 @@ impl EffectStage for RunStage {
             .map(|launch| preview(launch, &settings, batched))
             .collect();
         plan.bulk = launches.len() > 1;
+        // A program that the catalog marks as an external, irreversible effect
+        // is announced in the plan, so that the zones of risk judge it before
+        // it starts and not only report it afterwards.
+        for entry in launches
+            .iter()
+            .filter_map(|launch| external_effect(&launch.request))
+        {
+            if !plan.irreversible.contains(&entry) {
+                plan.irreversible.push(entry);
+            }
+        }
         Ok(plan.with_state(RunPlan {
             command,
             launches,
@@ -197,7 +208,7 @@ impl EffectStage for RunStage {
         &'a self,
         _args: &'a BoundArgs,
         mut plan: EffectPlan,
-        _tx: &mut dyn MutationTx,
+        tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
         let state = plan.take_state::<RunPlan>().ok_or_else(|| {
@@ -210,7 +221,7 @@ impl EffectStage for RunStage {
         if state.batched {
             run_batches(host.as_ref(), ctx, &state)
         } else {
-            run_single(host.as_ref(), ctx, state)
+            run_single(host.as_ref(), ctx, state, tx)
         }
     }
 }
@@ -534,7 +545,20 @@ fn one_record<'a>(record: Record) -> EffectOutcome<'a> {
     EffectOutcome::new(StageOutput::records(RecordStream::once(record)))
 }
 
-fn run_single<'a>(host: &dyn RunHost, ctx: &ExecCtx, state: RunPlan) -> Result<EffectOutcome<'a>> {
+/// Runs one process.
+///
+/// A run that the call waits for until its end and that other stages depend
+/// on (`wait` is `None` in a foreground context) joins the transaction it is
+/// applied in: the previous content of the files it may change is kept in it
+/// before the start and the changes the run made are recorded in it after the
+/// end. The entry of `steps` then holds them, and its rollback restores them.
+/// The run itself keeps no entry of its own.
+fn run_single<'a>(
+    host: &dyn RunHost,
+    ctx: &ExecCtx,
+    state: RunPlan,
+    tx: &mut dyn MutationTx,
+) -> Result<EffectOutcome<'a>> {
     let Some(launch) = state.launches.into_iter().next() else {
         return Ok(EffectOutcome::new(StageOutput::records(
             RecordStream::empty(),
@@ -544,11 +568,38 @@ fn run_single<'a>(host: &dyn RunHost, ctx: &ExecCtx, state: RunPlan) -> Result<E
     let policy = &state.retry;
     let mut causes: Vec<String> = Vec::new();
     let mut changes = Vec::new();
+    let joined = ctx.foreground() && state.wait.is_none();
+    let mut request = launch.request.clone();
+    let mut scan = None;
+    let mut run_ctx = ctx.clone();
+    if joined {
+        scan = Some(
+            crate::api::components()
+                .tracker
+                .prepare(ctx, &request.track, tx)?,
+        );
+        for entry in &irreversible {
+            tx.mark_irreversible(entry.clone());
+        }
+        request.track.mode = TrackMode::None;
+        request.track.exact = None;
+        run_ctx = ctx.without_journal();
+    }
     loop {
-        match host.run(ctx, launch.request.clone(), state.wait)? {
-            RunWait::Finished(result) => {
+        match host.run(&run_ctx, request.clone(), state.wait)? {
+            RunWait::Finished(mut result) => {
+                let again = causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
+                    && retry::cause(policy, &launch.request.command, &result).is_some();
+                if !again
+                    && result.end.killed_by.is_none()
+                    && let Some(prepared) = scan.take()
+                {
+                    result.track = prepared.finish(ctx, tx)?;
+                }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);
-                if let Some(error) = record::termination_error(&launch.info, &result.end, &exec) {
+                if let Some(error) = record::deadline_error(ctx, &result.end, &exec)
+                    .or_else(|| record::termination_error(&launch.info, &result.end, &exec))
+                {
                     return Err(error);
                 }
                 changes.extend(result.track.changes.iter().cloned());

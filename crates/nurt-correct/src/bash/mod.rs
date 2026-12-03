@@ -46,6 +46,7 @@ mod lex;
 mod params;
 mod pattern;
 mod produce;
+mod protect;
 mod sed;
 mod session;
 mod syntax;

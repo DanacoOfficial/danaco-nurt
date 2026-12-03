@@ -268,7 +268,9 @@ pub(crate) fn review(ctx: &ExecCtx, stage: &PlannedStage, plan: &EffectPlan) -> 
     if stage.stage.effect == EffectKind::External && !confined {
         reasons.push(Reason::ExternalEffect);
     }
-    if stage.reversibility == Reversibility::Irreversible && !confined {
+    if (stage.reversibility == Reversibility::Irreversible || !plan.irreversible.is_empty())
+        && !confined
+    {
         reasons.push(Reason::IrreversibleEffect);
     }
     if elevated(ctx, stage) {

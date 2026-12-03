@@ -37,9 +37,15 @@
 //! * `and` and `or` evaluate the right operand only when the left one does
 //!   not decide the result; `null` counts as `false` in `and`, `or` and
 //!   `not`.
-//! * `==` and `!=` compare any two values with [`equal`]; `<`, `<=`, `>`
-//!   and `>=` need operands of one type family and give `false` when an
-//!   operand is `null`.
+//! * `==`, `!=`, `<`, `<=`, `>` and `>=` need operands of one type family
+//!   (`int` and `number` are one family, as are `text` and `enum`): another
+//!   pair is `E_TYPE`, so a bare number never equals a `size` or a
+//!   `duration`. A `null` operand is the exception: `==` and `!=` compare it
+//!   with [`equal`] (`null` equals only `null`), and `<`, `<=`, `>` and `>=`
+//!   give `false`.
+//! * Integers lie within ±(2^53 - 1), the range of an integer literal; an
+//!   arithmetic result outside it is `E_INVALID_VALUE` with the problem
+//!   `overflow`.
 //! * In a comparison, a text literal facing a `path`, `glob`, `instant`,
 //!   `key`, `size` or `duration` converts to that type
 //!   (`modified > "2026-11-01"`); other values never convert. The binder

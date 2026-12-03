@@ -26,13 +26,15 @@ use crate::tables::Tables;
 
 /// Functions of the expression language, used when the caller has no other
 /// list.
-pub const FUNCTIONS: [&str; 26] = [
+pub const FUNCTIONS: [&str; 28] = [
     "lower",
     "upper",
     "trim",
     "len",
     "abs",
     "round",
+    "int",
+    "number",
     "min",
     "max",
     "contains",

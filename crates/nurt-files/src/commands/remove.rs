@@ -38,9 +38,11 @@ use super::conflict::{
     CHECK_REFERENCES, CHECKPOINT_INTERVAL, Source, Step, count, effect_output, flag,
     input_kind_error, missing_state, references_left, run_steps, walk_tree,
 };
+use crate::common::access::ensure_parents_writable;
 use crate::common::etag::{Observed, check_if_match, parse_etag, stale_error};
 use crate::common::params::{EncodingParam, OnMissing, on_missing_param};
 use crate::common::path::{PATH_FIELD, path_list_arg_for_change, record_path};
+use crate::common::protect;
 use crate::common::text::{TextFile, encode_preserving, read_text, text_change};
 use crate::registry;
 
@@ -145,6 +147,7 @@ impl EffectStage for Remove {
         planner.plan_entries(entries)?;
         planner.plan_registry(&registered)?;
         planner.plan_edits(edits)?;
+        ensure_parents_writable(fs, planner.removed.iter())?;
         let mut notable = Vec::new();
         if check_references && let Some(entry) = references_left(ctx, &planner.removed)? {
             notable.push(entry);
@@ -247,6 +250,7 @@ impl Planner<'_> {
             if index % CHECKPOINT_INTERVAL == 0 {
                 self.ctx.checkpoint()?;
             }
+            protect::check(self.ctx, &source.path)?;
             match source.observe(self.fs)? {
                 Observed::Present(meta, _) => present.push((source.path, meta)),
                 Observed::Absent if self.on_missing == OnMissing::Skip => self.summary.missing += 1,
@@ -660,6 +664,24 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
+        let test = TestContext::new();
+        let locked = file(&test, "/locked/a.txt", b"abc");
+        let open = file(&test, "/open/b.txt", b"abc");
+        test.fs().set_mode(&abs("/locked"), 0o555).unwrap();
+        let ctx = test.ctx();
+        let error = Remove
+            .plan(&args(&[&locked]), StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Permission);
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        assert!(test.fs().exists(&locked));
+        Remove
+            .plan(&args(&[&open]), StageInput::none(), &ctx)
+            .unwrap();
+    }
+
+    #[test]
     fn descriptor_accepts_entries_lines_and_matches() {
         let descriptor = Remove.descriptor();
         assert_eq!(descriptor.command, "remove");
@@ -667,6 +689,76 @@ mod tests {
             assert!(descriptor.input.accepts(kind));
         }
         assert!(!descriptor.input.accepts(RecordKind::Item));
+    }
+
+    /// The home directory of the host of the tests without the root of the
+    /// virtual file system, which differs per system.
+    fn host_home(test: &TestContext) -> String {
+        let home = test
+            .ctx()
+            .host()
+            .info()
+            .home
+            .to_string_lossy()
+            .replace('\\', "/");
+        home.strip_prefix(nurt_testkit::paths::ROOT)
+            .unwrap_or(&home)
+            .to_owned()
+    }
+
+    #[test]
+    fn protected_paths_are_refused_and_nothing_changes() {
+        let test = TestContext::new();
+        let home = host_home(&test);
+        let home_parent = home
+            .rsplit_once('/')
+            .map_or("/", |(parent, _)| parent)
+            .to_owned();
+        file(&test, "/etc/hosts", b"h");
+        file(&test, "/usr/lib/x/y.so", b"s");
+        file(&test, &format!("{home}/notes.txt"), b"n");
+        for (path, problem) in [
+            ("/", "root"),
+            ("/etc", "system_path"),
+            ("/usr", "system_path"),
+            ("/usr/lib", "system_path"),
+            ("/var", "system_path"),
+            ("/home", "home"),
+            ("/root", "home"),
+            (home.as_str(), "home"),
+            (home_parent.as_str(), "home"),
+        ] {
+            let target = abs(path);
+            let error = run(&Remove, &test, &args(&[&target]), None).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{path}");
+            assert_eq!(error.problem.as_deref(), Some(problem), "{path}");
+            assert_eq!(error.found.as_deref(), Some(path), "{path}");
+            assert!(error.fix.is_empty(), "{path}: no fix");
+            assert!(error.next_steps.is_empty(), "{path}: no next step");
+        }
+        assert!(test.fs().exists(&abs("/etc/hosts")));
+        assert!(test.fs().exists(&abs("/usr/lib/x/y.so")));
+        assert!(test.fs().exists(&abs(&format!("{home}/notes.txt"))));
+        assert_untouched(&test);
+    }
+
+    #[test]
+    fn one_protected_path_stops_the_whole_call() {
+        let test = TestContext::new();
+        let single = file(&test, "/data/a.txt", b"abc");
+        let error = run(&Remove, &test, &args(&[&single, &abs("/etc")]), None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(test.fs().exists(&single));
+        assert_untouched(&test);
+    }
+
+    #[test]
+    fn a_file_inside_a_system_directory_follows_the_ordinary_rules() {
+        let test = TestContext::new();
+        let hosts = file(&test, "/etc/hosts", b"h");
+        run(&Remove, &test, &args(&[&hosts]), None).unwrap();
+        assert!(!test.fs().exists(&hosts));
+        assert_journaled(&test);
     }
 
     #[test]

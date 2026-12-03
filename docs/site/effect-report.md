@@ -49,11 +49,27 @@ An operation with 200 or more targets is a bulk operation. The description shows
 
 A program that reads only returns its result. A change that stays below the thresholds is applied and reported. Changes that together reach `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) in one program or script are not applied: the effect that brings the sum to a threshold is stopped, and the report has the status `planned`, lists its planned changes as a preview does, and carries the error `E_APPROVAL_REQUIRED` with the problem `approval_required`. That effect changes nothing and the journal gets no entry for it. Repeat the same program with the call option `approve: true` (command line `--approve`) to apply it; `erase` is not subject to this check and asks for its own confirmation with `E_CONFIRM`.
 
-The size is not the only reason for an approval. Nurt keeps a free zone: the project (the `base` of the call, the directory of the `.nurt.toml`, the `scope.project_roots` of the user), the directories of `scope.free_dirs` and the temporary directory of the host. Inside it a program runs without approval below the thresholds. A write, a removal or a move outside it (a system directory, the home directory outside the project, another volume), a command that the catalog gives an external or an irreversible effect (`git.push`, `journal.purge`, `package.install`) and an operation with `privilege: elevated` need the approval whatever their size. The error `E_APPROVAL_REQUIRED` gives the zone and the reason in one line, for example `needs approval (zone: approval): external effect; irreversible effect`, and its `fix` repeats the same program. `scope.zones = false` leaves only the thresholds; a project file cannot change `scope.zones` or `scope.free_dirs`.
+The size is not the only reason for an approval. Nurt keeps a free zone: the project (the `base` of the call, the directory of the `.nurt.toml`, the `scope.project_roots` of the user), the directories of `scope.free_dirs` and the temporary directory of the host. Inside it a program runs without approval below the thresholds. A write, a removal or a move outside it (a system directory, the home directory outside the project, another volume), a command that the catalog gives an external or an irreversible effect (`git.push`, `journal.purge`, `package.install`) and an operation with `privilege: elevated` need the approval whatever their size. So does a connection of `http.request` or `http.download` to a local address (loopback, private, link-local or unique local), judged by the address the client connects to, after name resolution and on every redirect (reason `local address`), unless the host or network is in `net.allow_hosts`. The error `E_APPROVAL_REQUIRED` gives the zone and the reason in one line, for example `needs approval (zone: approval): external effect; irreversible effect`, and its `fix` repeats the same program. `scope.zones = false` leaves only the thresholds; a project file cannot change `scope.zones` or `scope.free_dirs`.
 
 The error says how to repeat the program with an approval: set the environment variable `NURT_APPROVE` to `1` for the call. `0` for either threshold turns that check off, and the thresholds are not keys of a project file, so a project cannot lower them. A call with `preview: true` is never stopped.
 
 The count includes the files and directories below a removed directory when the change reports them, and the size of a target is the larger of its size before and after. The check covers the changes that the journal records; it does not cover actions that `undo` cannot revert.
+
+## Protected paths
+
+Some paths are never removed, moved or overwritten as a whole, whatever the approval. The commands `remove`, `erase`, `move`, `rename` and `copy` refuse them in the plan with `E_INVALID_VALUE`; the `problem` names the check, `found` and `details.path` hold the path, and nothing changes. `approve: true` and `privilege: elevated` do not lift the refusal, and the error has no `fix`, because no program that repeats the target is accepted. A shell command that removes or moves such a path (`rm -rf /`, `rm -rf /*`, `rm -rf ~`, `rm -rf $HOME`, `rm -rf /etc`, `sudo rm -rf /`) is not translated and ends with the same error.
+
+| `problem` | Protected path |
+|---|---|
+| `root` | The root of a file system: `/`, and the root of every drive on Windows. |
+| `home` | The home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
+| `system_path` | A system directory and, for the directories that only hold other directories, its direct children. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS adds `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
+| `journal` | The state directory of the product and every parent of it, what lies in it, and a directory named `.nurt-journal`, `.nurt-journal.noindex` or `.nurt-rescue`. |
+| `mount_point` | The root of a mount. |
+
+The protection covers the directory itself, not the files in it: a file such as `/etc/hosts` follows the ordinary rules of the approval above. `erase`, which cannot be undone, also refuses everything that lies in a system directory.
+
+A refusal of the system while a directory tree is read for removal (`E_PERMISSION`) does not suggest `privilege: elevated` either: the `fix` of a removal is never an elevated removal of a tree.
 
 ## Space before a write
 

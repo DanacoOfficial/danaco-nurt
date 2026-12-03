@@ -14,13 +14,14 @@
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use nurt_contracts::error::Result;
+use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, InputKinds, OrderKey, ReadStage, StageDescriptor, StageImpl,
     StageInput, StageOutput, StaticInfo, StreamOrder,
 };
 use nurt_contracts::value::{Duration, Record, RecordKind, Size, Value};
-use nurt_types::OrderedValue;
+use nurt_types::{OrderedValue, comparable};
+use serde_json::json;
 
 use super::common::{
     Description, Key, Parts, descriptor, flag, key_value, keys, len_u64, limit_error, missing_param,
@@ -220,17 +221,71 @@ impl Sum {
 #[derive(Debug, Clone, Default)]
 struct Stats {
     count: u64,
+    /// Values that are texts holding a number, such as `"10"` or `"2.5"`.
+    numeric_texts: u64,
     sum: Sum,
     min: Option<Value>,
     max: Option<Value>,
 }
 
+/// Whether a text is written as a number: digits with an optional sign,
+/// fraction and exponent.
+fn is_number_text(text: &str) -> bool {
+    let text = text.trim();
+    text.chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | 'e' | 'E'))
+        && text.chars().any(|c| c.is_ascii_digit())
+        && text.parse::<f64>().is_ok_and(f64::is_finite)
+}
+
+/// `E_TYPE`: the values of a field belong to different type families, which
+/// have no common order for `min` and `max`.
+fn mixed_types(field: &str, first: &Value, other: &Value) -> Error {
+    Error::new(
+        ErrorCode::Type,
+        format!(
+            "`summarize` found values of different types in `{field}`: {} and {}",
+            first.type_name(),
+            other.type_name()
+        ),
+    )
+    .with_expected(json!([first.type_name()]))
+    .with_actual(json!(other.type_name()))
+    .with_help("summarize")
+}
+
+/// `E_TYPE`: every value of a field is a text that holds a number, so `sum`
+/// and `average` would be `null` and `min` and `max` would compare the
+/// texts, not the numbers.
+fn numeric_texts(field: &str) -> Error {
+    let error = Error::new(
+        ErrorCode::Type,
+        format!(
+            "`summarize` found numbers written as text in `{field}`; convert them with `int` or `number` first"
+        ),
+    )
+    .with_expected(json!(["int", "number", "size", "duration"]))
+    .with_actual(json!("text"))
+    .with_help("summarize");
+    if field.starts_with("expression_") {
+        error
+    } else {
+        error.with_fix(format!("select {field}: int({field})"))
+    }
+}
+
 impl Stats {
-    fn add(&mut self, value: Value) {
+    fn add(&mut self, value: Value, field: &str) -> Result<()> {
         if value.is_null() {
-            return;
+            return Ok(());
+        }
+        if let Some(first) = self.min.as_ref().filter(|first| !comparable(first, &value)) {
+            return Err(mixed_types(field, first, &value));
         }
         self.count += 1;
+        if matches!(&value, Value::Text(text) if is_number_text(text)) {
+            self.numeric_texts += 1;
+        }
         self.sum = self.sum.add(&value);
         if self
             .min
@@ -246,14 +301,19 @@ impl Stats {
         {
             self.max = Some(value);
         }
+        Ok(())
     }
 
-    fn fill(self, record: &mut Record) {
+    fn fill(self, record: &mut Record, field: &str) -> Result<()> {
+        if self.count > 0 && self.numeric_texts == self.count {
+            return Err(numeric_texts(field));
+        }
         record.set(COUNT_FIELD, Value::from(self.count));
         record.set("sum", self.sum.total());
         record.set("min", self.min.unwrap_or_default());
         record.set("max", self.max.unwrap_or_default());
         record.set("average", self.sum.average(self.count));
+        Ok(())
     }
 }
 
@@ -277,9 +337,12 @@ fn label(key: &Key, index: usize) -> String {
 /// number of values other than `null`; `null` values are skipped. Integers
 /// and numbers sum to a number or an integer and average to a number; sizes
 /// and durations sum and average in their own unit. Fields of other types,
-/// or of mixed types, have `sum` and `average` `null` and `min` and `max` by
-/// the total order of values. Without `fields` each group gives one record
-/// with the number of its records. Groups are ordered by key; an empty
+/// such as text, have `sum` and `average` `null` and `min` and `max` by the
+/// total order of values. Values of different type families in one field
+/// (`int` and `text`, `size` and `int`) are `E_TYPE`, and so is a field whose
+/// values are all texts that hold numbers (`"10"`, `"2.5"`): `fix` converts
+/// the field with `int` or `number`. Without `fields` each group gives one
+/// record with the number of its records. Groups are ordered by key; an empty
 /// input without `by` gives one record with `count` 0.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Summarize;
@@ -326,8 +389,8 @@ impl ReadStage for Summarize {
                     fields: vec![Stats::default(); fields.len()],
                 });
             group.records += 1;
-            for (stats, field) in group.fields.iter_mut().zip(&fields) {
-                stats.add(field.eval(&record, ctx)?);
+            for (index, (stats, field)) in group.fields.iter_mut().zip(&fields).enumerate() {
+                stats.add(field.eval(&record, ctx)?, &label(field, index))?;
             }
             if len_u64(groups.len()) > max {
                 return Err(limit_error("summarize", max));
@@ -347,7 +410,7 @@ impl ReadStage for Summarize {
             [key] => Some(key.field_name().unwrap_or_else(|| KEY_FIELD.to_owned())),
             _ => Some(KEY_FIELD.to_owned()),
         };
-        let records = summaries(groups, &fields, by_field.as_deref());
+        let records = summaries(groups, &fields, by_field.as_deref())?;
         Ok(Description {
             header: None,
             order: by_field.as_deref().map(key_order),
@@ -361,7 +424,7 @@ fn summaries(
     groups: BTreeMap<OrderedValue, GroupStats>,
     fields: &[Key],
     by_field: Option<&str>,
-) -> Vec<Record> {
+) -> Result<Vec<Record>> {
     let mut records = Vec::new();
     for (key, group) in groups {
         let base = match by_field {
@@ -373,12 +436,13 @@ fn summaries(
             continue;
         }
         for (index, (stats, field)) in group.fields.into_iter().zip(fields).enumerate() {
-            let mut record = base.clone().with("field", Value::from(label(field, index)));
-            stats.fill(&mut record);
+            let name = label(field, index);
+            let mut record = base.clone().with("field", Value::from(name.clone()));
+            stats.fill(&mut record, &name)?;
             records.push(record);
         }
     }
-    records
+    Ok(records)
 }
 
 /// `distinct by`: keeps the first record of each distinct value and adds
