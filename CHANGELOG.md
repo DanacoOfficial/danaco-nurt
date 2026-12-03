@@ -20,6 +20,30 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- `next` gives a part of the lines that a long `run` left out of the size of
+  the `limit` of the call or, without it, of `output.first_chars` divided by
+  100 (1000 lines with the default), and never fewer lines than the first
+  response showed. The part was the size of the first response, so the output
+  of a `run` of 3000 lines was read 5 or 60 lines at a time. A part of records
+  or of text keeps the size of the first response.
+- A result of a call without `limit` that has up to a page and half of it (75
+  records or changes with the default page) is given whole, with no
+  `next_cursor` and no continuation: the cut left a few records for one more
+  call. A call with `limit` gets exactly that many.
+
+### Documentation
+
+- `docs/reference/serve-protocol.md`, `docs/integrators/tool-calls.md` and
+  `docs/commands/next.md` state where the size of a response is decided: the
+  servers `nurt serve` and `nurt mcp` do not divide a text, the engine does by
+  `output.first_chars` (default 100000 since 0.1.5, 500 before it), and a
+  response without `continuation` is complete. The server test
+  `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
+  that a text of 40000 characters, longer than any part of 500 characters,
+  reaches the client in one content block with `max_chars` unchanged.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
