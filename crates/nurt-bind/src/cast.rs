@@ -37,6 +37,9 @@ use crate::path::{PathHost, PathProblem, resolve};
 /// The range written as the word `all`: every line, page or record.
 const ALL_RANGE: &str = "all";
 
+/// Milliseconds in a second: an integer written for a duration is seconds.
+const MILLIS_PER_SECOND: u64 = 1000;
+
 /// Parameter place of a value, for error messages.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Place<'p> {
@@ -92,7 +95,38 @@ impl Binder<'_> {
                 }
                 _ => error,
             },
+            Expr::Int { v, span } => match self.unit_literal(*v, ty) {
+                Some(replacement) => match self.program_replacing(*span, &replacement) {
+                    Some(program) => error.fix(program),
+                    None => error,
+                },
+                None => error,
+            },
             _ => error,
+        }
+    }
+
+    /// The size or the duration that an integer written for a place of type
+    /// `size` or `duration` stands for: bytes for a size, seconds for a
+    /// duration. `None` for a negative integer, an overflow or another type.
+    fn unit_literal(&self, value: i64, ty: &ParamType) -> Option<Expr> {
+        let amount = u64::try_from(value).ok()?;
+        let unit = ty
+            .alternatives()
+            .iter()
+            .find_map(|alternative| match alternative {
+                ParamType::Scalar(unit @ (ScalarType::Size | ScalarType::Duration)) => Some(*unit),
+                _ => None,
+            })?;
+        match unit {
+            ScalarType::Size => Some(Expr::Size {
+                v: amount,
+                span: None,
+            }),
+            _ => Some(Expr::Dur {
+                v: amount.checked_mul(MILLIS_PER_SECOND)?,
+                span: None,
+            }),
         }
     }
 

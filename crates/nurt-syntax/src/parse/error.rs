@@ -165,10 +165,12 @@ pub(crate) fn empty_program(p: &Parser<'_>) -> SyntaxError {
     .with_expected(["command", "`let`", "`@name`"])
 }
 
-/// Error for a token where a statement must start.
+/// Error for a token where a statement must start. A value that is the
+/// whole line (`5`, `"text"`, `10mb`, `true`) comes with the program that
+/// shows it, `evaluate VALUE`.
 pub(crate) fn not_a_statement(p: &Parser<'_>) -> SyntaxError {
     let token = p.current();
-    at_token(
+    let error = at_token(
         p,
         token,
         "expected_statement",
@@ -177,7 +179,41 @@ pub(crate) fn not_a_statement(p: &Parser<'_>) -> SyntaxError {
             quoted(p, token)
         ),
     )
-    .with_expected(["command", "`let`", "`@name`"])
+    .with_expected(["command", "`let`", "`@name`"]);
+    if is_literal(&token.kind) && ends_the_line(p.text(), token.range.end) {
+        error.with_fix(edit(
+            p.text(),
+            &(token.range.start..token.range.start),
+            "evaluate ",
+        ))
+    } else {
+        error
+    }
+}
+
+/// Whether the token is a literal value: a text, a number, a size, a
+/// duration, a percentage, a regular expression, `true`, `false` or `null`.
+fn is_literal(kind: &TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Text
+            | TokenKind::Int
+            | TokenKind::Number
+            | TokenKind::Size
+            | TokenKind::Duration
+            | TokenKind::Percent
+            | TokenKind::Regex
+            | TokenKind::True
+            | TokenKind::False
+            | TokenKind::Null
+    )
+}
+
+/// Whether nothing but white space or a comment follows `end` on its line.
+fn ends_the_line(text: &str, end: usize) -> bool {
+    let rest = text.get(end..).unwrap_or_default();
+    let line = rest.split('\n').next().unwrap_or_default().trim();
+    line.is_empty() || line.starts_with('#')
 }
 
 /// Error for a token where a command name must start.
