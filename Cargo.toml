@@ -97,6 +97,7 @@ nurt = { path = "crates/nurt", version = "0.1.5" }
 nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.5" }
 nurt-ps-runtime = { path = "crates/nurt-ps-runtime", version = "0.1.5" }
 nurt-ps-modules = { path = "crates/nurt-ps-modules", version = "0.1.5" }
+nurt-ps-cmdlets = { path = "crates/nurt-ps-cmdlets", version = "0.1.5" }
 
 # Text, search and encodings.
 regex = "1.13.2"
