@@ -115,7 +115,11 @@ impl CimQuery {
         check_identifier("class", association)?;
         check_identifier("class", result_class)?;
         check_namespace(namespace)?;
-        if source.is_empty() || source.chars().any(|ch| ch.is_control() || ch == '{' || ch == '}') {
+        if source.is_empty()
+            || source
+                .chars()
+                .any(|ch| ch.is_control() || ch == '{' || ch == '}')
+        {
             return Err(invalid(
                 "path",
                 source,

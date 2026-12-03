@@ -28,9 +28,9 @@ use super::model::{
     ADAPTER_SETTINGS, COMPUTER_SYSTEM, DISK_IMAGE_SETTINGS, DISK_SETTINGS, IMAGE_SERVICE,
     MACHINE_CAPTION, MANAGEMENT_SERVICE, MEMORY_SETTINGS, PROCESSOR_SETTINGS, REQUEST_OFF,
     REQUEST_PAUSED, REQUEST_RESET, REQUEST_RUNNING, REQUEST_SAVED, SETTINGS_COMPONENT,
-    SETTINGS_DEFINE_STATE, SHUTDOWN_COMPONENT, SNAPSHOT_FULL, SNAPSHOT_OF_SYSTEM,
-    SNAPSHOT_SERVICE, SWITCH, SYSTEM_SETTINGS, VmState, check_name, instance_id_of_path,
-    like_pattern, literal, name_of_path,
+    SETTINGS_DEFINE_STATE, SHUTDOWN_COMPONENT, SNAPSHOT_FULL, SNAPSHOT_OF_SYSTEM, SNAPSHOT_SERVICE,
+    SWITCH, SYSTEM_SETTINGS, VmState, check_name, instance_id_of_path, like_pattern, literal,
+    name_of_path,
 };
 use crate::admin::StateChange;
 use crate::cim::invoke::Argument;
@@ -165,7 +165,10 @@ fn check(outcome: &Outcome, method: &str) -> Result<()> {
             return_text(outcome.return_value)
         ),
     )
-    .with_detail("return_value", serde_json::Value::from(outcome.return_value)))
+    .with_detail(
+        "return_value",
+        serde_json::Value::from(outcome.return_value),
+    ))
 }
 
 /// Condition that selects the one instance of a service class.
@@ -521,9 +524,7 @@ fn power(
                 ("Reason".to_owned(), Argument::Text("Nurt".to_owned())),
             ],
         )?;
-        check(&outcome, "InitiateShutdown").map_err(|error| {
-            error.with_help("help vm.power")
-        })?;
+        check(&outcome, "InitiateShutdown").map_err(|error| error.with_help("help vm.power"))?;
     } else {
         let code = match action {
             PowerAction::Start | PowerAction::Resume => REQUEST_RUNNING,
@@ -741,7 +742,10 @@ fn create_checkpoint(
         &service(SNAPSHOT_SERVICE),
         "CreateSnapshot",
         vec![
-            ("AffectedSystem".to_owned(), Argument::Text(machine.path.clone())),
+            (
+                "AffectedSystem".to_owned(),
+                Argument::Text(machine.path.clone()),
+            ),
             ("SnapshotType".to_owned(), Argument::Int(SNAPSHOT_FULL)),
         ],
     )?;
@@ -775,8 +779,14 @@ fn create_checkpoint(
         check(&renamed, "ModifySystemSettings").map_err(|error| error.with_effect_applied(true))?;
     } else {
         let condition = format!("InstanceID = {}", literal(&id)?);
-        let found = wmi.read(SYSTEM_SETTINGS, Some(&condition), &["InstanceID", "ElementName"])?;
-        name = found.first().and_then(|object| text_of(object, "ElementName"));
+        let found = wmi.read(
+            SYSTEM_SETTINGS,
+            Some(&condition),
+            &["InstanceID", "ElementName"],
+        )?;
+        name = found
+            .first()
+            .and_then(|object| text_of(object, "ElementName"));
     }
     Ok(vec![StateChange::new(
         format!("vm:{}/checkpoint:{id}", machine.name),
@@ -905,7 +915,9 @@ pub(crate) fn plan_create_disk(request: &CreateDiskRequest) -> Result<Plan> {
 /// extension, or that holds a control character.
 pub(crate) fn disk_format(path: &str) -> Result<u16> {
     if path.chars().any(char::is_control) {
-        return Err(invalid("the path of a disk must not have a control character").with_found(path));
+        return Err(
+            invalid("the path of a disk must not have a control character").with_found(path),
+        );
     }
     let absolute = (path.len() > 2 && path.as_bytes()[1] == b':') || path.starts_with("\\\\");
     if !absolute {
@@ -1093,7 +1105,10 @@ fn modify_machine(wmi: &mut dyn Wmi, machine: &Machine, request: &ModifyRequest)
             documents.push(cimxml::instance(
                 MEMORY_SETTINGS,
                 &[
-                    text("InstanceID", &text_of(&found.memory, "InstanceID").unwrap_or_default()),
+                    text(
+                        "InstanceID",
+                        &text_of(&found.memory, "InstanceID").unwrap_or_default(),
+                    ),
                     unsigned64("VirtualQuantity", mb),
                     unsigned64("Reservation", mb),
                     unsigned64("Limit", mb),
@@ -1124,7 +1139,10 @@ fn modify_machine(wmi: &mut dyn Wmi, machine: &Machine, request: &ModifyRequest)
     if let Some(name) = &request.new_name {
         let settings = cimxml::instance(
             SYSTEM_SETTINGS,
-            &[text("InstanceID", &found.settings_id), text("ElementName", name)],
+            &[
+                text("InstanceID", &found.settings_id),
+                text("ElementName", name),
+            ],
         );
         let outcome = wmi.call(
             MANAGEMENT_SERVICE,
@@ -1132,7 +1150,8 @@ fn modify_machine(wmi: &mut dyn Wmi, machine: &Machine, request: &ModifyRequest)
             "ModifySystemSettings",
             vec![("SystemSettings".to_owned(), Argument::Text(settings))],
         )?;
-        check(&outcome, "ModifySystemSettings").map_err(|error| error.with_effect_applied(changed))?;
+        check(&outcome, "ModifySystemSettings")
+            .map_err(|error| error.with_effect_applied(changed))?;
     }
     Ok(())
 }
@@ -1168,8 +1187,7 @@ pub(crate) fn plan_remove(wmi: &mut dyn Wmi, name: &str) -> Result<Plan> {
 }
 
 /// Why the removal of a machine cannot be undone.
-pub(crate) const REMOVE_MACHINE_REASON: &str =
-    "the definition of the machine, with its checkpoints, is destroyed; only the files of its disks stay";
+pub(crate) const REMOVE_MACHINE_REASON: &str = "the definition of the machine, with its checkpoints, is destroyed; only the files of its disks stay";
 
 /// Executes the action and returns the states that it produced; an empty
 /// list means that the states of the plan are the states of the change.
@@ -1239,7 +1257,10 @@ pub(crate) fn execute(wmi: &mut dyn Wmi, action: &Action) -> Result<Vec<StateCha
                 MANAGEMENT_SERVICE,
                 &management(),
                 "DestroySystem",
-                vec![("AffectedSystem".to_owned(), Argument::Text(machine.path.clone()))],
+                vec![(
+                    "AffectedSystem".to_owned(),
+                    Argument::Text(machine.path.clone()),
+                )],
             )?;
             check(&outcome, "DestroySystem")?;
             Ok(vec![StateChange::new(
@@ -1323,7 +1344,10 @@ fn create_disk(wmi: &mut dyn Wmi, request: &CreateDiskRequest) -> Result<Vec<Sta
         IMAGE_SERVICE,
         &service(IMAGE_SERVICE),
         "CreateVirtualHardDisk",
-        vec![("VirtualDiskSettingData".to_owned(), Argument::Text(settings))],
+        vec![(
+            "VirtualDiskSettingData".to_owned(),
+            Argument::Text(settings),
+        )],
     )?;
     check(&outcome, "CreateVirtualHardDisk")?;
     Ok(vec![StateChange::new(
@@ -1433,14 +1457,21 @@ pub(crate) fn list(wmi: &mut dyn Wmi, request: &ListRequest) -> Result<Vec<CimOb
             let names: &[&str] = if request.kind == ListKind::Machine {
                 &MACHINE_LIST_PROPERTIES
             } else {
-                &["CreationClassName", "Name", "ElementName", "EnabledState", "HealthState"]
+                &[
+                    "CreationClassName",
+                    "Name",
+                    "ElementName",
+                    "EnabledState",
+                    "HealthState",
+                ]
             };
             let found = wmi.read(class, condition.as_deref(), names)?;
             Ok(found
                 .into_iter()
                 .map(|mut object| {
                     if request.kind == ListKind::Machine {
-                        let state = VmState::from_code(number_of(&object, "EnabledState").unwrap_or(0));
+                        let state =
+                            VmState::from_code(number_of(&object, "EnabledState").unwrap_or(0));
                         object
                             .properties
                             .insert("State".to_owned(), Value::Text(state.word().to_owned()));
@@ -1527,7 +1558,9 @@ mod tests {
     fn machine_object(name: &str, display: &str, state: i64) -> CimObject {
         object(
             COMPUTER_SYSTEM,
-            &format!("Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{name}\""),
+            &format!(
+                "Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{name}\""
+            ),
             &[
                 ("Name", Value::Text(name.to_owned())),
                 ("ElementName", Value::Text(display.to_owned())),
@@ -1543,7 +1576,8 @@ mod tests {
             condition: Option<&str>,
             _properties: &[&str],
         ) -> Result<Vec<CimObject>> {
-            self.reads.push((class.to_owned(), condition.map(str::to_owned)));
+            self.reads
+                .push((class.to_owned(), condition.map(str::to_owned)));
             if class == COMPUTER_SYSTEM {
                 let mut found = self.machines.clone();
                 if let Some(state) = (!self.states.is_empty()).then(|| self.states.remove(0)) {
@@ -1557,7 +1591,8 @@ mod tests {
                 found.retain(|machine| {
                     let display = text_of(machine, "ElementName").unwrap_or_default();
                     let guid = text_of(machine, "Name").unwrap_or_default();
-                    wanted.contains(&format!("'{display}'")) || wanted.contains(&format!("'{guid}'"))
+                    wanted.contains(&format!("'{display}'"))
+                        || wanted.contains(&format!("'{guid}'"))
                 });
                 return Ok(found);
             }
@@ -1642,7 +1677,15 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
         let hostile = find_machine(&mut wmi, "x' OR Name LIKE '%").unwrap_err();
         assert_eq!(hostile.code(), ErrorCode::NotFound);
-        assert!(wmi.reads.last().unwrap().1.as_deref().unwrap().contains("\\'"));
+        assert!(
+            wmi.reads
+                .last()
+                .unwrap()
+                .1
+                .as_deref()
+                .unwrap()
+                .contains("\\'")
+        );
     }
 
     #[test]
@@ -1683,7 +1726,10 @@ mod tests {
         execute(&mut wmi, &plan.action.unwrap()).unwrap();
         assert_eq!(wmi.calls[0].class, SHUTDOWN_COMPONENT);
         assert_eq!(wmi.calls[0].method, "InitiateShutdown");
-        assert_eq!(wmi.calls[0].arguments[0], ("Force".to_owned(), Argument::Bool(false)));
+        assert_eq!(
+            wmi.calls[0].arguments[0],
+            ("Force".to_owned(), Argument::Bool(false))
+        );
         let mut forced = power_request(PowerAction::Stop);
         forced.force = true;
         let mut again = fake(2);
@@ -1712,7 +1758,12 @@ mod tests {
     #[test]
     fn impossible_requests_are_refused_before_a_call() {
         let mut wmi = fake(3);
-        for action in [PowerAction::Pause, PowerAction::Resume, PowerAction::Reset, PowerAction::Save] {
+        for action in [
+            PowerAction::Pause,
+            PowerAction::Resume,
+            PowerAction::Reset,
+            PowerAction::Save,
+        ] {
             let error = plan_power(&mut wmi, &power_request(action)).unwrap_err();
             assert_eq!(error.code(), ErrorCode::InvalidValue, "{action:?}");
         }
@@ -1748,7 +1799,10 @@ mod tests {
         let plan = plan_checkpoint(&mut wmi, &request).unwrap();
         let states = execute(&mut wmi, &plan.action.unwrap()).unwrap();
         assert_eq!(wmi.calls[0].method, "CreateSnapshot");
-        assert_eq!(wmi.calls[0].condition, "CreationClassName = 'Msvm_VirtualSystemSnapshotService'");
+        assert_eq!(
+            wmi.calls[0].condition,
+            "CreationClassName = 'Msvm_VirtualSystemSnapshotService'"
+        );
         assert_eq!(
             wmi.calls[0].arguments[1],
             ("SnapshotType".to_owned(), Argument::Int(SNAPSHOT_FULL))
@@ -1759,7 +1813,10 @@ mod tests {
         };
         assert!(settings.contains("<VALUE>Microsoft:SNAP</VALUE>"));
         assert!(settings.contains("<VALUE>before-upgrade</VALUE>"));
-        assert_eq!(states[0].target, format!("vm:{GUID}/checkpoint:Microsoft:SNAP"));
+        assert_eq!(
+            states[0].target,
+            format!("vm:{GUID}/checkpoint:Microsoft:SNAP")
+        );
         assert_eq!(states[0].after.as_deref(), Some("before-upgrade"));
     }
 
@@ -1798,7 +1855,9 @@ mod tests {
         let mut wmi = Fake::default();
         wmi.outputs = vec![(
             "ResultingSystem".to_owned(),
-            format!("Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{GUID}\""),
+            format!(
+                "Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{GUID}\""
+            ),
         )];
         wmi.associations = vec![
             (
@@ -1814,8 +1873,16 @@ mod tests {
                 "Microsoft:SET".to_owned(),
                 SETTINGS_COMPONENT.to_owned(),
                 vec![
-                    object(MEMORY_SETTINGS, "m", &[("InstanceID", Value::Text("Microsoft:MEM".to_owned()))]),
-                    object(PROCESSOR_SETTINGS, "p", &[("InstanceID", Value::Text("Microsoft:CPU".to_owned()))]),
+                    object(
+                        MEMORY_SETTINGS,
+                        "m",
+                        &[("InstanceID", Value::Text("Microsoft:MEM".to_owned()))],
+                    ),
+                    object(
+                        PROCESSOR_SETTINGS,
+                        "p",
+                        &[("InstanceID", Value::Text("Microsoft:CPU".to_owned()))],
+                    ),
                 ],
             ),
         ];
@@ -1903,8 +1970,16 @@ mod tests {
                 "Microsoft:SET".to_owned(),
                 SETTINGS_COMPONENT.to_owned(),
                 vec![
-                    object(MEMORY_SETTINGS, "m", &[("VirtualQuantity", Value::Int(1_024))]),
-                    object(PROCESSOR_SETTINGS, "p", &[("VirtualQuantity", Value::Int(2))]),
+                    object(
+                        MEMORY_SETTINGS,
+                        "m",
+                        &[("VirtualQuantity", Value::Int(1_024))],
+                    ),
+                    object(
+                        PROCESSOR_SETTINGS,
+                        "p",
+                        &[("VirtualQuantity", Value::Int(2))],
+                    ),
                 ],
             ),
         ];
@@ -1966,14 +2041,20 @@ mod tests {
             properties: Some(vec!["ElementName".to_owned(), "State".to_owned()]),
         };
         let found = list(&mut wmi, &request).unwrap();
-        assert_eq!(wmi.reads[0].1.as_deref(), Some("Caption = 'Virtual Machine' AND ElementName LIKE 'web%'"));
+        assert_eq!(
+            wmi.reads[0].1.as_deref(),
+            Some("Caption = 'Virtual Machine' AND ElementName LIKE 'web%'")
+        );
         assert!(found.is_empty() || found[0].properties.contains_key("State"));
         let parts = ListRequest {
             kind: ListKind::Memory,
             name: None,
             properties: None,
         };
-        assert_eq!(list(&mut wmi, &parts).unwrap_err().code(), ErrorCode::MissingParam);
+        assert_eq!(
+            list(&mut wmi, &parts).unwrap_err().code(),
+            ErrorCode::MissingParam
+        );
     }
 
     #[test]
@@ -1983,7 +2064,11 @@ mod tests {
             outputs: Vec::new(),
         };
         let error = check(&outcome, "RequestStateChange").unwrap_err();
-        assert!(error.to_string().contains("invalid state for this operation"));
+        assert!(
+            error
+                .to_string()
+                .contains("invalid state for this operation")
+        );
         assert_eq!(error.code(), ErrorCode::StageFailed);
     }
 }

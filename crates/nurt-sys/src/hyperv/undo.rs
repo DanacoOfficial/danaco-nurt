@@ -86,13 +86,17 @@ fn one(kind: &str, change: &Change) -> Result<Vec<String>, String> {
     let after = change.after.as_deref();
     match kind {
         "vm.power" => {
-            let guid = path.strip_prefix(MACHINE_PREFIX).ok_or_else(|| NOT_WRITABLE.to_owned())?;
+            let guid = path
+                .strip_prefix(MACHINE_PREFIX)
+                .ok_or_else(|| NOT_WRITABLE.to_owned())?;
             power(guid, before, after)
         }
         "vm.checkpoint" => checkpoint(path, before, after),
         "vm.create" => created(path, before),
         "vm.modify" => {
-            let guid = path.strip_prefix(MACHINE_PREFIX).ok_or_else(|| NOT_WRITABLE.to_owned())?;
+            let guid = path
+                .strip_prefix(MACHINE_PREFIX)
+                .ok_or_else(|| NOT_WRITABLE.to_owned())?;
             modified(guid, before, after)
         }
         _ => Ok(Vec::new()),
@@ -121,7 +125,11 @@ fn power(guid: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec<St
     steps.iter().map(|action| program(guid, action)).collect()
 }
 
-fn checkpoint(path: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec<String>, String> {
+fn checkpoint(
+    path: &str,
+    before: Option<&str>,
+    after: Option<&str>,
+) -> Result<Vec<String>, String> {
     if let Some((machine, id)) = path
         .strip_prefix(MACHINE_PREFIX)
         .and_then(|rest| rest.split_once(CHECKPOINT_SEPARATOR))
@@ -161,7 +169,10 @@ fn modified(guid: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec
     };
     let before: Value = serde_json::from_str(before).map_err(|_| NOT_WRITABLE.to_owned())?;
     let after: Value = serde_json::from_str(after).map_err(|_| NOT_WRITABLE.to_owned())?;
-    let mut line = format!("vm.modify {}", quoted(guid).ok_or_else(|| NOT_WRITABLE.to_owned())?);
+    let mut line = format!(
+        "vm.modify {}",
+        quoted(guid).ok_or_else(|| NOT_WRITABLE.to_owned())?
+    );
     if before["name"] != after["name"]
         && let Some(name) = before["name"].as_str()
     {
@@ -238,12 +249,20 @@ mod tests {
 
     #[test]
     fn a_created_checkpoint_is_removed_and_the_others_are_irreversible() {
-        let created = [change("vm:G1/checkpoint:Microsoft:S1", Some("absent"), Some("name"))];
+        let created = [change(
+            "vm:G1/checkpoint:Microsoft:S1",
+            Some("absent"),
+            Some("name"),
+        )];
         assert_eq!(
             programs(derive("vm.checkpoint", &created)),
             ["vm.checkpoint \"G1\" action: remove checkpoint: \"Microsoft:S1\""]
         );
-        let removed = [change("vm:G1/checkpoint:Microsoft:S1", Some("name"), Some("absent"))];
+        let removed = [change(
+            "vm:G1/checkpoint:Microsoft:S1",
+            Some("name"),
+            Some("absent"),
+        )];
         assert!(matches!(
             derive("vm.checkpoint", &removed),
             Some(Undo::Irreversible(_))
@@ -258,7 +277,10 @@ mod tests {
     #[test]
     fn creations_are_removed() {
         let machine = [change("vm:G1", None, Some("off"))];
-        assert_eq!(programs(derive("vm.create", &machine)), ["vm.remove \"G1\""]);
+        assert_eq!(
+            programs(derive("vm.create", &machine)),
+            ["vm.remove \"G1\""]
+        );
         let disk = [change("vhd:D:\\vm\\a.vhdx", None, Some("1 bytes"))];
         assert_eq!(
             programs(derive("vm.create", &disk)),
