@@ -25,15 +25,15 @@
     {
       "line": 3,
       "column": 1,
-      "source": "schtasks /create /tn Backup /tr C:\\bin\\backup.cmd /sc daily",
+      "source": "schtasks /create /tn Backup /tr C:\\bin\\backup.cmd /sc weekly",
       "status": "impossible",
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
       "reason": "rule",
-      "problem": "tasks of the system scheduler are not created; schedule a console program with schedule.create (system_task)",
+      "problem": "only /create with /sc daily, hourly or minute, and /delete, /run, /change with /enable or /disable, and /query have a Nurt form; use the commands of schedule (system_task)",
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p41-scheduled-task.ps1\"]"
+  "untranslated": "lines 2, 3"
 }

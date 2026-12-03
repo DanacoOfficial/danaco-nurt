@@ -6,7 +6,7 @@
 // Responsibility:   The command catalog as the translation of bash reads it: the types of the parameters that a long flag sets and the parameter names that mark Nurt notation.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command catalog as the translation of bash reads it: the types of the
@@ -40,6 +40,14 @@ pub(super) fn is_switch(target: &str, param: &str) -> bool {
 /// the catalog every name is taken as a parameter.
 pub(super) fn is_parameter_name(name: &str) -> bool {
     registry().is_none_or(|catalog| catalog.commands().any(|spec| spec.param(name).is_some()))
+}
+
+/// Whether `name` is a named parameter of `run`, such as `cwd` or `timeout`.
+/// Without the catalog no name is one.
+pub(super) fn is_run_parameter(name: &str) -> bool {
+    registry()
+        .and_then(|catalog| catalog.command("run"))
+        .is_some_and(|spec| spec.param(name).is_some())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -187,8 +187,13 @@ Reguły drzewa powierzchniowego:
 6. Identyfikator bezpośrednio po którym następuje `:` zawsze rozpoczyna argument
    nazwany, nawet gdy jest słowem operatora (`replace "a" "b" in: ["/srv/a.txt"]`).
 7. Operatory binarne, w kolejności rosnącej siły wiązania: `or`; `and`; `not`
-   (jednoargumentowy); `== != < <= > >= ~ !~ in` (niełączne); `+ -`; `* /`;
-   jednoargumentowy `-`; dostęp do pola `.` i wywołania.
+   (jednoargumentowy); `== != < <= > >= ~ !~ in` (niełączne); `+ -`; `* / %`;
+   `**` (prawostronnie łączny); jednoargumentowy `-`; dostęp do pola `.` i
+   wywołania. `%` i `**` nie mają węzła: `a % b` jest `call` funkcji `mod`, a
+   `a ** b` jest `call` funkcji `pow`. Instrukcja `let`, której wartością jest
+   wyrażenie, jest instrukcją `let` potoku z jednego etapu `evaluate`, a
+   `name += expression` jest instrukcją `let` o nazwie `name` i wartości
+   `@name + expression`.
 8. Wariant składni B tworzy to samo drzewo powierzchniowe co wariant A. Wariant C
    zapisuje każdy argument z nazwą, a parser zachowuje nazwy, ponieważ nie czyta
    katalogu; drzewo powierzchniowe programu w wariancie C różni się zatem od

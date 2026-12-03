@@ -125,6 +125,12 @@ class ArchiveMemberTests(unittest.TestCase):
         self.assertEqual(archive_members.normalize_name("./a\\b.txt", ""), "a/b.txt")
         self.assertEqual(archive_members.normalize_name("/pkg/a", "/pkg/"), "a")
         self.assertEqual(archive_members.normalize_name("pkg/a", "pkg/"), "a")
+        self.assertEqual(archive_members.normalize_name("pkg/a", "pkg"), "a")
+        self.assertEqual(archive_members.normalize_name("pkgx/a", "pkg"), "pkgx/a")
+
+    def test_a_gz_check_without_members_does_not_raise(self) -> None:
+        result = verdict(gzip.compress(b"ab"), format="gz", members={})
+        self.assertEqual(result, {"completed": True, "failures": []})
 
 
 if __name__ == "__main__":

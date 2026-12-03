@@ -107,5 +107,5 @@
       "output": "sleep 5s"
     }
   ],
-  "fallback": "run [\"bash\", \"b40-services.sh\"]"
+  "untranslated": "line 5"
 }
