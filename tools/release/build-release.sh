@@ -153,11 +153,34 @@ if [ -e "$output" ] && [ -n "$(ls -A "$output")" ]; then
   die "output directory is not empty: $output"
 fi
 
+# The Danaco certification authority and the names that every Authenticode
+# signature of a release must carry.
+root_ca="$root/packaging/release/danaco-root-ca.pem"
+signer_certificate="$root/packaging/release/danaco-nurt-codesign.pem"
+signer_name="Danaco Holding Group Sp. z o.o."
+issuer_name="Danaco Holding Group Root CA"
+
+# Checks before the build that the public certificate of the signer in the
+# repository is issued by the Danaco authority, is valid and names the signer,
+# so that a release is never signed with a certificate that Windows cannot trust.
+check_codesign_certificates() {
+  command -v openssl >/dev/null 2>&1 || die "--codesign needs openssl to check the certificates"
+  [ -f "$root_ca" ] || die "missing the certification authority $root_ca"
+  [ -f "$signer_certificate" ] || die "missing the signer certificate $signer_certificate"
+  openssl verify -CAfile "$root_ca" "$signer_certificate" >/dev/null 2>&1 \
+    || die "$signer_certificate is not issued by the authority $root_ca"
+  openssl x509 -in "$signer_certificate" -noout -checkend 0 >/dev/null 2>&1 \
+    || die "the signer certificate $signer_certificate has expired"
+  openssl x509 -in "$signer_certificate" -noout -subject -nameopt RFC2253 | grep -qE "CN=${signer_name//./\\.}(,|\$)" \
+    || die "the subject of $signer_certificate is not CN=$signer_name"
+}
+
 osslsigncode="${NURT_OSSLSIGNCODE:-osslsigncode}"
 if [ "$codesign" -eq 1 ]; then
   [ -f "$codesign_p12" ] || die "the PKCS#12 file of --codesign does not exist: $codesign_p12"
   [ -f "$codesign_pass" ] || die "the password file of --codesign does not exist: $codesign_pass"
   command -v "$osslsigncode" >/dev/null 2>&1 || die "--codesign needs osslsigncode (set NURT_OSSLSIGNCODE)"
+  check_codesign_certificates
 fi
 
 # The version of the package of the setup wizard.
@@ -317,24 +340,39 @@ pick_timestamp_server() {
   log "warning: no time stamp server answers; the files are signed without a time stamp"
 }
 
-# Checks the Authenticode signature of a file against the public certificate of
-# the repository. A missing signature stops the script; a signature whose chain
-# is not trusted (a self-signed certificate) is reported as a warning.
-# Argument: file.
+# Prints the lines of the verification report $1 whose label is $2 (Subject or
+# Issuer) and whose common name is $3. osslsigncode writes the names either as
+# /C=PL/O=.../CN=name/... or as C=PL, O=..., CN=name, ...; both end the common
+# name at a slash, a comma or the end of the line.
+report_names() {
+  local name
+  name="$(printf '%s' "$3" | sed 's/[.[\*^$]/\\&/g')"
+  grep -E "^[[:space:]]*$2[[:space:]]*:.*CN[[:space:]]*=[[:space:]]*$name([/,]|[[:space:]]*\$)" "$1" || true
+}
+
+# Checks the Authenticode signature of a file against the Danaco certification
+# authority of the repository (packaging/release/danaco-root-ca.pem). Every
+# failure stops the release: a missing signature, a chain that does not end at
+# the Danaco authority, a signer other than the signer name, and a signer whose
+# issuer is not the Danaco authority. Argument: file.
 verify_signature() {
-  local file="$1" report="$work/verify.log" ca=()
-  if [ -f "$root/packaging/release/danaco-nurt-codesign.pem" ]; then
-    ca=(-CAfile "$root/packaging/release/danaco-nurt-codesign.pem")
-  fi
-  if "$osslsigncode" verify ${ca[@]+"${ca[@]}"} -in "$file" >"$report" 2>&1; then
-    log "signature verified: $(basename "$file")"
-    return 0
-  fi
-  if grep -qiE 'no signature found|not signed' "$report" || ! grep -qi 'signature' "$report"; then
+  local file="$1" report="$work/verify.log"
+  if ! "$osslsigncode" verify -CAfile "$root_ca" -in "$file" >"$report" 2>&1; then
     cat "$report" >&2
-    die "the file has no Authenticode signature: $file"
+    if grep -qiE 'no signature found|not signed' "$report" || ! grep -qi 'signature' "$report"; then
+      die "the file has no Authenticode signature: $file"
+    fi
+    die "the signature of $(basename "$file") does not verify against $root_ca (the chain must end at $issuer_name)"
   fi
-  log "warning: the signature of $(basename "$file") is present but its chain is not trusted"
+  if [ -z "$(report_names "$report" Subject "$signer_name")" ]; then
+    cat "$report" >&2
+    die "the signer of $(basename "$file") is not CN=$signer_name"
+  fi
+  if [ -z "$(report_names "$report" Issuer "$issuer_name")" ]; then
+    cat "$report" >&2
+    die "the chain of $(basename "$file") does not end at CN=$issuer_name"
+  fi
+  log "signature verified: $(basename "$file") (signer $signer_name, chain ends at $issuer_name)"
 }
 
 # Signs a file with Authenticode in place and verifies the signature. The

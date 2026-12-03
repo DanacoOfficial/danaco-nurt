@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Język {#language}
 
@@ -26,6 +26,8 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 ```
 
 `let name = pipeline` zapisuje wynik pod nazwą, a `@name` go używa. W tekście nie ma zmiennych ani podstawiania `$` w wartościach.
+
+Wiersz, który zaczyna się od nazwy programu systemu (pliku w `PATH`, w systemie Windows z rozszerzeniami z `PATHEXT`), a nie od nazwy polecenia, uruchamia ten program bez powłoki: `make test -j4` to `run ["make", "test", "-j4"]`. Słowa zachowują cytowanie powłoki i nigdy nie są dzielone, rozwijane ani dopasowywane do nazw plików, a argumenty `run` następują po nich (`make test cwd: "/srv/app" timeout: 10m`). Polecenie Nurt ma pierwszeństwo przed programem o tej samej nazwie; przedrostek `^` uruchamia program: `^sort -u` to `run ["sort", "-u"]`. Kolejność pierwszeństwa opisuje [gramatyka](../../spec/grammar.md). Raport pokazuje korektę `B60` i uruchomiony program, więc wiersz kosztuje jedno wywołanie, tak samo jak polecenie.
 
 Powiązanie `let`, które przechowuje jeden rekord z jedną wartością (`let i = evaluate 0`), w wyrażeniu jest tą wartością: `@i + 1`, `(@i) < 3`, `@i == 0` i `-@i` używają liczby, natomiast `@i |> …`, `each @i as r` i `@i.0.value` używają rekordów. Powiązanie `let`, które przechowuje wiele rekordów, jest listą, a nie liczbą: `@files < 3` kończy się błędem `E_TYPE`. Nazwa zdefiniowana przez `let` wewnątrz bloku znika po bloku, z wyjątkiem nazwy, która była już zdefiniowana na zewnątrz: takie `let` zastępuje nazwę zewnętrzną, dzięki czemu licznik działa w pętli.
 
@@ -278,6 +280,8 @@ Parametr typu `bool` zapisany bez wartości ma wartość `true`: `remove "/tmp/x
 ## Korekty {#corrections}
 
 Nurt akceptuje nawyki z innych powłok i formy z drobnymi błędami. Korekta zmienia formę programu i nigdy jego znaczenie. Korekty dotykające celu zmiany są zgłaszane z uszeregowanymi kandydatami zamiast być stosowane. Nawyki bash i PowerShell oraz postać każdego z nich w Nurt wymieniają ściągawki dla [bash](../cheatsheets/nurt-for-bash-users.md) i [PowerShell](../cheatsheets/nurt-for-powershell-users.md).
+
+Nawyk z innej powłoki z flagą, która nie ma odpowiednika w Nurt, nie jest błędem, gdy system ma ten program: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport oznacza korektę `B61` i założenie `fallback: run` (program zewnętrzny, nieprzetłumaczony). Błąd pozostaje dla programu, którego nie zainstalowano.
 
 Słowo bez cudzysłowu w miejscu, gdzie powinien stać tekst, jest odczytywane jako ten tekst w programie, który tylko czyta: `help run` jest wykonywane jako `help "run"`, a raport nazywa korektę. Program, który coś zmienia, nie jest wykonywany; odpowiedzią jest `E_AMBIGUOUS` ze skorygowanym programem. Klucz `correction.auto_accept` ustawiony na `case_only` wykonuje bez `accept` program, którego jedyny kandydat różni się od zapisanego programu wyłącznie wielkością liter nazw poleceń; wartością domyślną jest `none`.
 
