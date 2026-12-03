@@ -55,7 +55,7 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 
 ## Wyrażenia {#expressions}
 
-`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`.
+`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory to `== != < <= > >= ~ !~ in and or not + - * /`. `~` dopasowuje wyrażenie regularne. Funkcje obejmują `ago(duration)`. Pole, którego nazwa zawiera myślnik, zapisuje się jako tekst po kropce, `headers."content-type"`, ponieważ `headers.content-type` odejmuje pole `type` od `headers.content`; zapis w cudzysłowie działa w `select` i `filter`.
 
 ## Warunki {#conditions}
 
@@ -104,7 +104,7 @@ steps {
 }
 ```
 
-Gdy sprawdzenie przechodzi, wynikiem jest jeden wiersz z liczbą plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu dziennika. `undo <op>` odwraca wtedy wszystkie pliki bloku. Gdy sprawdzenie zawodzi, żaden plik nie jest zmieniony, a błąd `E_ROLLED_BACK` niesie przyczynę (diagnostyki sprawdzenia jako `file:line:column  code  message`, nieudane testy) i różnicę wycofanych zmian, więc zmiany nie trzeba odtwarzać. Błąd w kroku wycofuje wykonane już kroki i wskazuje krok. Podgląd planuje każdy krok, nie uruchamia sprawdzenia i niczego nie zapisuje. Skrypt z kilku potoków, który kończy się `verify`, jest tym samym blokiem, bez `steps`.
+Gdy sprawdzenie przechodzi, wynikiem jest jeden wiersz z liczbą plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu dziennika. `undo <op>` odwraca wtedy wszystkie pliki bloku. Gdy sprawdzenie zawodzi, żaden plik nie jest zmieniony, a błąd `E_ROLLED_BACK` niesie przyczynę (diagnostyki sprawdzenia jako `file:line:column  code  message`, nieudane testy) i różnicę wycofanych zmian, więc zmiany nie trzeba odtwarzać. Błąd w kroku wycofuje wykonane już kroki i wskazuje krok. Krok `run` jest czekany do końca programu, choć trwa dłużej niż domyślne `wait`; kod zakończenia różny od zera nie jest błędem kroku, chyba że krok ma `|> assert exit_code: 0`. Pliki zmienione przez program należą do tego samego wpisu, więc `undo <op>` przywraca je razem z pozostałymi. Podgląd planuje każdy krok, nie uruchamia sprawdzenia i niczego nie zapisuje. Skrypt z kilku potoków, który kończy się `verify`, jest tym samym blokiem, bez `steps`.
 
 ```nurt example
 write "/home/user/app/a.txt" text: "alpha" mode: overwrite

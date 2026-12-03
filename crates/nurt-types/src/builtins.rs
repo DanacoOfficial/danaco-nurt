@@ -17,6 +17,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::value::{Bytes, Range, Regex, Value};
 use serde_json::json;
 
+use crate::arith::MAX_INT;
 use crate::coerce::{ValueType, coerce_in};
 use crate::compare::{comparable, compare, equal};
 use crate::env::EvalEnv;
@@ -34,6 +35,8 @@ pub const FUNCTIONS: &[&str] = &[
     "len",
     "abs",
     "round",
+    "int",
+    "number",
     "min",
     "max",
     "contains",
@@ -149,6 +152,8 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
         "len" => len(args),
         "abs" => abs(args),
         "round" => round(args),
+        "int" => int(args),
+        "number" => number(args),
         "min" => extreme(name, args, Ordering::Less),
         "max" => extreme(name, args, Ordering::Greater),
         "contains" => contains(args),
@@ -284,6 +289,75 @@ fn round(args: &Args) -> Result<Value> {
         }
         (other, _) => Err(type_error(&context("round"), &["int", "number"], other)),
     }
+}
+
+/// `int(value)`: an `int` from an `int`, from a `number` without a fraction
+/// or from a text that holds an integer; `null` stays `null`.
+fn int(args: &Args) -> Result<Value> {
+    args.exactly("int", 1)?;
+    let value = args.get(0);
+    let parsed = match value {
+        Value::Null => return Ok(Value::Null),
+        Value::Int(int) => Some(*int),
+        Value::Number(float) if float.fract() == 0.0 && float.abs() <= MAX_INT as f64 => {
+            Some(*float as i64)
+        }
+        Value::Number(float) if float.is_finite() => {
+            return Err(invalid_argument(
+                "int",
+                &format!("{float} is not a whole number; use `round`"),
+            ));
+        }
+        Value::Text(text) => text.trim().parse::<i64>().ok(),
+        other => {
+            return Err(type_error(
+                &context("int"),
+                &["text", "int", "number"],
+                other,
+            ));
+        }
+    };
+    match parsed {
+        Some(int) if (-MAX_INT..=MAX_INT).contains(&int) => Ok(Value::Int(int)),
+        Some(_) => Err(overflow("`int`", "int")),
+        None => Err(invalid_argument(
+            "int",
+            &format!("{} is not an integer", display_operand(value)),
+        )),
+    }
+}
+
+/// `number(value)`: a `number` from an `int`, a `number` or a text that holds
+/// a finite decimal number; `null` stays `null`.
+fn number(args: &Args) -> Result<Value> {
+    args.exactly("number", 1)?;
+    let value = args.get(0);
+    match value {
+        Value::Null => Ok(Value::Null),
+        Value::Int(int) => Ok(Value::Number(*int as f64)),
+        Value::Number(float) => Ok(Value::Number(*float)),
+        Value::Text(text) => text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|float| float.is_finite())
+            .map(Value::Number)
+            .ok_or_else(|| {
+                invalid_argument(
+                    "number",
+                    &format!("{} is not a number", display_operand(value)),
+                )
+            }),
+        other => Err(type_error(
+            &context("number"),
+            &["text", "int", "number"],
+            other,
+        )),
+    }
+}
+
+fn display_operand(value: &Value) -> String {
+    format!("`{}`", value.as_str().unwrap_or_default())
 }
 
 fn float_to_int(float: f64) -> Result<Value> {

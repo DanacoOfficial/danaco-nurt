@@ -405,7 +405,7 @@ pattern = "sc|sc.exe start|stop|config|delete|create|pause|continue"
 pattern = "shutdown|reboot|poweroff|halt"
 
 [[rule]]
-pattern = "kill|pkill|killall|taskkill"
+pattern = "kill|pkill|killall|taskkill|Stop-Process"
 
 [[rule]]
 pattern = "apt|apt-get|aptitude install|remove|purge|upgrade|dist-upgrade|full-upgrade|autoremove|reinstall"

@@ -247,6 +247,36 @@ pub fn language_for_path(path: &Path) -> Option<&'static str> {
         .map(|(language, _)| *language)
 }
 
+/// Project files that name the language of a project directory.
+const ROOT_LANGUAGES: &[(&str, &str)] = &[
+    ("go.mod", "go"),
+    ("go.work", "go"),
+    ("Cargo.toml", "rust"),
+    ("pyproject.toml", "python"),
+    ("setup.py", "python"),
+    ("tsconfig.json", "typescript"),
+    ("package.json", "javascript"),
+    ("pom.xml", "java"),
+    ("build.gradle", "java"),
+    ("composer.json", "php"),
+];
+
+/// Language of a project directory from the project file in it, or from the
+/// files of the directory itself when it has no project file.
+#[must_use]
+pub fn language_for_root(root: &Path) -> Option<&'static str> {
+    ROOT_LANGUAGES
+        .iter()
+        .find(|(marker, _)| root.join(marker).is_file())
+        .map(|(_, language)| *language)
+        .or_else(|| {
+            std::fs::read_dir(root)
+                .ok()?
+                .flatten()
+                .find_map(|entry| language_for_path(&entry.path()))
+        })
+}
+
 /// Language identifier sent with `textDocument/didOpen`.
 #[must_use]
 pub fn language_id(path: &Path, language: &str) -> String {

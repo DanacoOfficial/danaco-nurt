@@ -247,6 +247,10 @@ fn field_access_parenthesizes_operands_other_than_names_and_calls() {
     };
     assert_expr(field(ident("file"), "size"), "file.size");
     assert_expr(field(field(ident("a"), "b"), "c"), "a.b.c");
+    assert_expr(
+        field(ident("headers"), "content-type"),
+        "headers.\"content-type\"",
+    );
     assert_expr(field(call, "x"), "ago(1d).x");
     assert_expr(field(Expr::Ref(reference("x", &[])), "path"), "(@x).path");
     assert_expr(field(text("abc"), "len"), "(\"abc\").len");

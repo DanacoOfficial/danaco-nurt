@@ -41,6 +41,24 @@ summary = "an AWS access key identifier is in an added line"
 pattern = '''\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[0-9A-Z]{16}\b'''
 
 [[rule]]
+id = "aws_secret_access_key"
+check = "secrets"
+severity = "error"
+summary = "an AWS secret access key is in an added line"
+pattern = '''(?i)secret_?access_?key["']?\s*(?::=|=>|[:=])\s*["']?([A-Za-z0-9/+=]{40})(?:[^A-Za-z0-9/+=]|$)'''
+group = 1
+entropy_min = 3.5
+
+[[rule]]
+id = "aws_session_token"
+check = "secrets"
+severity = "error"
+summary = "an AWS session token is in an added line"
+pattern = '''(?i)(?:aws_?session_?token|\bsessiontoken)["']?\s*(?::=|=>|[:=])\s*["']?([A-Za-z0-9/+=]{80,})'''
+group = 1
+entropy_min = 4.0
+
+[[rule]]
 id = "github_token"
 check = "secrets"
 severity = "error"

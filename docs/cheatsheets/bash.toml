@@ -77,7 +77,8 @@ outcome = "corrected"
 id = "B13"
 topic = "Files and directories"
 habit = "ls -la /home/user/app"
-canonical = 'list "/home/user/app"'
+canonical = '''list "/home/user/app"
+|> select [mode, owner, group, size, modified, name]'''
 outcome = "corrected"
 
 [[entry]]

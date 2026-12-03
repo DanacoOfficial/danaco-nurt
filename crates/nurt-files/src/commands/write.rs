@@ -43,7 +43,7 @@
 //! without one. The parameter `line_ending` converts every line ending of the
 //! text in any case.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io::{Read, SeekFrom};
 use std::sync::Arc;
@@ -73,7 +73,8 @@ use nurt_text::eol::{self, Terminator};
 use serde_json::Value as Json;
 
 use crate::commands::validate::{Validate, check_change, validate_param};
-use crate::common::etag::{Observed, check_if_match_hashed, observe};
+use crate::common::access::ensure_parents_writable;
+use crate::common::etag::{Observed, check_expectation_hashed, observe};
 use crate::common::mutation::{applied_change, fs_target, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{
@@ -1379,44 +1380,17 @@ impl<'c> Planner<'c> {
     /// not exist yet is created by the plan and is not checked.
     fn ensure_writable(&self) -> Result<()> {
         let fs = self.ctx.require_fs()?;
-        let mut known: BTreeMap<AbsPath, bool> = BTreeMap::new();
-        let mut blocked: Vec<String> = Vec::new();
-        for op in &self.ops {
+        let paths = self.ops.iter().filter_map(|op| {
             let TargetPath::Fs(path) = &op.target.path else {
-                continue;
+                return None;
             };
-            if !matches!(
+            matches!(
                 op.target.action,
                 TargetAction::Create | TargetAction::Modify
-            ) {
-                continue;
-            }
-            let Some(dir) = path.parent() else {
-                continue;
-            };
-            let writable = *known
-                .entry(dir.clone())
-                .or_insert_with(|| fs.can_write_dir(&dir).unwrap_or(true));
-            if !writable {
-                blocked.push(format!("the directory `{dir}` of `{path}` is not writable"));
-            }
-        }
-        match blocked.as_slice() {
-            [] => Ok(()),
-            [only] => Err(Error::new(ErrorCode::Permission, only.clone())
-                .with_problem("parent_not_writable")
-                .with_detail("problems", Json::from(blocked.clone()))),
-            many => Err(Error::new(
-                ErrorCode::Permission,
-                format!(
-                    "{} problems found before the write and nothing was changed: {}",
-                    many.len(),
-                    many.join("; ")
-                ),
             )
-            .with_problem("parent_not_writable")
-            .with_detail("problems", Json::from(blocked.clone()))),
-        }
+            .then_some(path)
+        });
+        ensure_parents_writable(fs, paths)
     }
 
     fn push(&mut self, target: TargetSpec, work: Work, change: Change) {
@@ -1462,7 +1436,7 @@ impl<'c> Planner<'c> {
         self.claim(&item.path)?;
         let observed = observe(fs, &item.path)?;
         let expected = if_match.and_then(|tags| tags.expected(&item.path));
-        check_if_match_hashed(fs, &item.path, &observed, expected)?;
+        check_expectation_hashed(fs, &item.path, &observed, expected)?;
         let target = self.target(fs, &item, observed)?;
         if !target.observed.exists() {
             let parents = plan_parents(fs, &target.path, self.settings.parents, &mut self.dirs)?;
@@ -1639,6 +1613,11 @@ impl<'c> Planner<'c> {
         change.bom_after = Some(file.encoding.bom || encoding.bom);
         change.size_after = Some(Size::from_bytes(file.size.saturating_add(byte_len(&bytes))));
         change.added = Some(count_lines(&rendered));
+        if !file.text.is_empty() && !file.text.ends_with(['\n', '\r']) {
+            // The first line of the text joins the last line of the file, which
+            // changes; it is not a new line.
+            change.removed = Some(1);
+        }
         self.push(target, Work::Apply(Mutation::AppendBytes(bytes)), change);
         self.check(&file.path, &file.text, format!("{}{rendered}", file.text));
         Ok(())
@@ -2314,6 +2293,23 @@ mod tests {
     }
 
     #[test]
+    fn append_to_a_last_line_without_line_ending_reports_that_line_as_changed() {
+        let (test, _) = with_file("/data/a.txt", b"a\nb");
+        let joined = run(&test, &with_text("/data/a.txt", "append", "c\n")).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"a\nbc\n");
+        let change = &joined.changes[0];
+        assert_eq!(change.added, Some(1));
+        assert_eq!(change.removed, Some(1));
+
+        let (test, _) = with_file("/data/a.txt", b"a\nb\n");
+        let appended = run(&test, &with_text("/data/a.txt", "append", "c\n")).unwrap();
+        assert_eq!(read(&test, "/data/a.txt"), b"a\nb\nc\n");
+        let change = &appended.changes[0];
+        assert_eq!(change.added, Some(1));
+        assert_eq!(change.removed, None);
+    }
+
+    #[test]
     fn append_and_prepend_create_missing_files() {
         let test = data_dir();
         run(&test, &with_text("/data/a.txt", "append", "a\n")).unwrap();
@@ -2465,6 +2461,20 @@ mod tests {
 
         run(&test, &with_text("/data/lf.txt", "prepend", "o\r\n")).unwrap();
         assert_eq!(read(&test, "/data/lf.txt"), b"o\r\np\r\nq\r\nr\r\n");
+    }
+
+    #[test]
+    fn a_system_directory_is_never_overwritten_as_a_file() {
+        let test = data_dir();
+        test.fs().create_dir_all(&abs("/etc")).unwrap();
+        let ctx = test.ctx();
+        for path in ["/", "/etc"] {
+            let given = with_text(path, "overwrite", "x\n");
+            let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{path}");
+        }
+        let hosts = with_text("/etc/hosts", "create", "h\n");
+        Write.plan(&hosts, StageInput::none(), &ctx).unwrap();
     }
 
     #[test]

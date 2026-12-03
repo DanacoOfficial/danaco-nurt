@@ -49,11 +49,30 @@ Operacja z 200 lub większą liczbą celów jest operacją masową. Opis pokazuj
 
 Program, który tylko czyta, zwraca swój wynik. Zmiana, która pozostaje poniżej progów, jest stosowana i zgłaszana. Zmiany, które razem osiągają `scope.approve_targets` celów (domyślnie 5000) lub `scope.approve_bytes` bajtów (domyślnie `10gib`) w jednym programie lub skrypcie, nie są stosowane: skutek, który doprowadza sumę do progu, zostaje zatrzymany, a raport ma stan `planned`, wymienia zaplanowane zmiany tego skutku tak jak podgląd i zawiera błąd `E_APPROVAL_REQUIRED` z problemem `approval_required`. Ten skutek niczego nie zmienia, a dziennik nie otrzymuje dla niego wpisu. Aby go zastosować, powtórz ten sam program z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `erase` nie podlega tej kontroli i prosi o własne potwierdzenie błędem `E_CONFIRM`.
 
-Rozmiar nie jest jedyną przyczyną zatwierdzenia. Nurt utrzymuje strefę wolną: projekt (`base` wywołania, katalog pliku `.nurt.toml`, `scope.project_roots` użytkownika), katalogi z `scope.free_dirs` i katalog tymczasowy hosta. Wewnątrz niej program działa bez zatwierdzenia poniżej progów. Zapis, usunięcie lub przeniesienie poza nią (katalog systemowy, katalog domowy poza projektem, inny wolumin), polecenie, któremu katalog przypisuje skutek zewnętrzny lub nieodwracalny (`git.push`, `journal.purge`, `package.install`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru. Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `needs approval (zone: approval): external effect; irreversible effect`, a jego `fix` powtarza ten sam program. `scope.zones = false` pozostawia tylko progi; plik projektu nie może zmienić `scope.zones` ani `scope.free_dirs`.
+Rozmiar nie jest jedyną przyczyną zatwierdzenia. Nurt utrzymuje strefę wolną: projekt (`base` wywołania, katalog pliku `.nurt.toml`, `scope.project_roots` użytkownika), katalogi z `scope.free_dirs` i katalog tymczasowy hosta. Wewnątrz niej program działa bez zatwierdzenia poniżej progów. Zapis, usunięcie lub przeniesienie poza nią (katalog systemowy, katalog domowy poza projektem, inny wolumin), polecenie, któremu katalog przypisuje skutek zewnętrzny lub nieodwracalny (`git.push`, `journal.purge`, `package.install`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru. Wymaga go także połączenie `http.request` lub `http.download` z adresem lokalnym (pętla zwrotna, prywatny, link-local lub unikalny lokalny), oceniane po adresie, z którym klient się łączy, po rozwiązaniu nazwy i przy każdym przekierowaniu (przyczyna `local address`), chyba że host lub sieć jest w `net.allow_hosts`. Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `needs approval (zone: approval): external effect; irreversible effect`, a jego `fix` powtarza ten sam program. `scope.zones = false` pozostawia tylko progi; plik projektu nie może zmienić `scope.zones` ani `scope.free_dirs`.
 
 Błąd mówi, jak powtórzyć program z zatwierdzeniem: ustaw dla wywołania zmienną środowiskową `NURT_APPROVE` na `1`. `0` dla któregokolwiek progu wyłącza tę kontrolę, a progi nie są kluczami pliku projektu, więc projekt nie może ich obniżyć. Wywołanie z `preview: true` nigdy nie jest zatrzymywane.
 
 Liczba obejmuje pliki i katalogi pod usuwanym katalogiem, gdy zmiana je zgłasza, a rozmiar celu jest większą z wartości jego rozmiaru przed zmianą i po niej. Kontrola obejmuje zmiany, które zapisuje dziennik; nie obejmuje działań, których `undo` nie może odwrócić.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+## Ścieżki chronione {#protected-paths}
+
+Niektóre ścieżki nigdy nie są usuwane, przenoszone ani nadpisywane w całości, niezależnie od zatwierdzenia. Polecenia `remove`, `erase`, `move`, `rename` i `copy` odmawiają ich w planie błędem `E_INVALID_VALUE`; `problem` nazywa kontrolę, `found` i `details.path` zawierają ścieżkę, a nic się nie zmienia. `approve: true` ani `privilege: elevated` nie znoszą odmowy, a błąd nie ma `fix`, bo żaden program powtarzający cel nie jest przyjmowany. Polecenie powłoki, które usuwa lub przenosi taką ścieżkę (`rm -rf /`, `rm -rf /*`, `rm -rf ~`, `rm -rf $HOME`, `rm -rf /etc`, `sudo rm -rf /`), nie jest tłumaczone i kończy się tym samym błędem.
+
+| `problem` | Ścieżka chroniona |
+|---|---|
+| `root` | Korzeń systemu plików: `/` oraz korzeń każdego dysku w Windows. |
+| `home` | Katalog domowy konta i każdy jego katalog nadrzędny; katalog domowy każdego konta (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
+| `system_path` | Katalog systemowy oraz, dla katalogów, które zawierają tylko inne katalogi, jego bezpośrednie dzieci. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS dodaje `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
+| `journal` | Katalog stanu produktu i każdy jego katalog nadrzędny, to, co w nim leży, oraz katalog o nazwie `.nurt-journal`, `.nurt-journal.noindex` lub `.nurt-rescue`. |
+| `mount_point` | Korzeń punktu montowania. |
+
+Ochrona obejmuje sam katalog, nie pliki w nim: plik taki jak `/etc/hosts` podlega zwykłym regułom zatwierdzenia opisanym wyżej. `erase`, którego nie można cofnąć, odmawia też wszystkiego, co leży w katalogu systemowym.
+
+Odmowa systemu przy odczycie drzewa katalogów do usunięcia (`E_PERMISSION`) również nie podpowiada `privilege: elevated`: `fix` usunięcia nigdy nie jest usunięciem drzewa z podniesionymi uprawnieniami.
 
 ## Miejsce przed zapisem {#space-before-a-write}
 

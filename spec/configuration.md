@@ -349,7 +349,7 @@ limits.
 |---|---|---|---|
 | `code.servers` | table by language | `python`: `pyright-langserver --stdio`; `typescript`, `javascript`: `typescript-language-server --stdio`; `go`: `gopls`; `rust`: `rust-analyzer`; `c`, `cpp`: `clangd` | language servers; each entry has `command` (program and arguments, found in `PATH`) and optional `init` (initialization options) |
 | `code.servers_allow` | `all`, `off` or list of languages | `all` | servers that may be started |
-| `code.server_idle` | duration | `10m` | time after which an unused server stops |
+| `code.server_idle` | duration | `10m` | time after which an unused server stops; a server also stops when its project root no longer exists and when the Nurt process ends |
 | `code.server_retry` | duration | `5m` | time before a failed server is started again |
 | `code.max_servers` | integer | `4` | servers running at the same time |
 | `code.timeout` | duration | `20s` | time limit of a server request |
@@ -376,6 +376,7 @@ limits.
 | `programs.help_timeout` | duration | `3s` | time limit of reading the help of a program on request |
 | `programs.sources_disabled` | list of `path`, `package`, `app`, `man`, `catalog` | `[]` | sources of program information that are not used |
 | `http.proxy` | URL | none: system setting | proxy of HTTP requests and Git fetches |
+| `net.allow_hosts` | list of host names, IP addresses and CIDR networks | `[]` | hosts and networks that `http.request` and `http.download` connect to without an approval although their address is local (loopback, private, link-local, unique local); not a key of a project file |
 
 ### 7.13 `[git]`
 
