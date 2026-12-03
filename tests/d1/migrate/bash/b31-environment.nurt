@@ -1,7 +1,7 @@
 # Source: b31-environment.sh (bash)
 # Statements run in order; the first error stops the script.
 # Statements: 3; translated: 0; with assumptions: 0; impossible: 3; errors: 0.
-# Untranslated statements run unchanged with: run ["bash", "b31-environment.sh"]
+# Untranslated statements: lines 5, 6, 7; each is described below with its problem.
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

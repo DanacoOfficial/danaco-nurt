@@ -103,8 +103,8 @@ message = "relative path `{path}` without the call parameter `base`; write an ab
 help = "help corrections"
 
 [messages.loop]
-message = "`{keyword}` has no translation: subshells, `select`, arithmetic `for` loops, `eval` and here-documents other than `cat > file` are not translated; a script runs as `run [\"bash\", \"script.sh\"]`"
-help = "help run"
+message = "`{keyword}` has no translation: subshells, `select`, arithmetic `for` loops, `eval` and here-documents other than `cat > file` are not translated; write the loop or the condition in Nurt (`each`, `while`, `repeat`, `when`) and send the commands of it as programs"
+help = "help corrections"
 
 [messages.admin_value]
 message = "`{command}` needs its values written as text: Nurt has no variables in an administration command"

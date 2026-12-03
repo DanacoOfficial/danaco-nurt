@@ -35,5 +35,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p41-scheduled-task.ps1\"]"
+  "untranslated": "lines 2, 3"
 }
