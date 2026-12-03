@@ -214,21 +214,11 @@ fn texts(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
 struct Loaded {
     path: PathBuf,
     text: String,
-    /// Digest of the content, `sha256:…`, the form of `symbol` records.
+    /// Entity tag of the file, the form of `symbol` records.
     etag: String,
     /// Entity tag in the form of `read`, which `if_match` accepts.
     entity_tag: String,
     size: u64,
-}
-
-/// Entity tag of a file as `read` writes it: size, modification time, volume
-/// and identity in hexadecimal, then the digest of the content.
-fn entity_tag(source: &crate::index::SourceText) -> String {
-    let modified = u64::from_ne_bytes(source.modified_ns.to_ne_bytes());
-    format!(
-        "{:x}-{modified:x}-{:x}-{:x}-{:x}-{}",
-        source.size, source.file_id.volume, source.file_id.low, source.file_id.high, source.etag
-    )
 }
 
 /// One definition found.
@@ -296,8 +286,8 @@ impl CodeRead {
 
     fn load(&self, ctx: &ExecCtx, path: &Path) -> Result<Arc<Loaded>> {
         let source = read_source(ctx, path)?;
-        let entity = entity_tag(&source);
-        let etag = source.etag.to_string();
+        let etag = source.entity_tag();
+        let entity = etag.clone();
         let size = source.size;
         let text = String::from_utf8(source.bytes).map_err(|_| {
             Error::new(
