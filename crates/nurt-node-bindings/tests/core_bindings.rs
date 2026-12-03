@@ -27,10 +27,11 @@ use nurt_node_bindings::{
     internal_binding,
 };
 
-const BINDINGS: [&str; 28] = [
+const BINDINGS: [&str; 29] = [
     "async_context_frame",
     "async_wrap",
     "blob",
+    "cjs_lexer",
     "config",
     "constants",
     "contextify",
@@ -541,14 +542,88 @@ fn small_bindings_answer_as_node_without_the_feature() {
 fn unsupported_features_fail_with_err_method_not_implemented() {
     let text = evaluate(
         "const codes = []; const attempt = (action) => { try { action(); codes.push('none'); } catch (error) { codes.push(error.code); } }; \
-         attempt(() => new bindings.worker.Worker()); attempt(() => new bindings.module_wrap.ModuleWrap()); \
+         attempt(() => new bindings.worker.Worker()); \
          attempt(() => bindings.contextify.makeContext({})); attempt(() => new bindings.messaging.MessageChannel()); \
          attempt(() => new bindings.inspector.Connection()); codes.join(',')",
     );
     assert_eq!(
         text,
         "ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,\
-         ERR_METHOD_NOT_IMPLEMENTED,ERR_INSPECTOR_NOT_AVAILABLE"
+         ERR_INSPECTOR_NOT_AVAILABLE"
+    );
+}
+
+#[test]
+fn module_wrap_lists_the_static_requests() {
+    let text = evaluate(
+        "const w = new bindings.module_wrap.ModuleWrap('file:///m.mjs', undefined, \
+         \"import a from './a.js'; export const x = 1; import './b.json' with { type: 'json' };\", 0, 0); \
+         JSON.stringify(w.getModuleRequests().map((r) => [r.specifier, r.attributes.type ?? null, r.phase]))",
+    );
+    assert_eq!(text, "[[\"./a.js\",null,2],[\"./b.json\",\"json\",2]]");
+}
+
+#[test]
+fn module_wrap_reports_top_level_await() {
+    let text = evaluate(
+        "const { ModuleWrap } = bindings.module_wrap; \
+         const sync = new ModuleWrap('file:///s.mjs', undefined, 'export const v = 1;', 0, 0); \
+         const waiting = new ModuleWrap('file:///t.mjs', undefined, 'await 1; export {};', 0, 0); \
+         JSON.stringify([sync.hasTopLevelAwait, waiting.hasTopLevelAwait, sync.isGraphAsync(), waiting.isGraphAsync()])",
+    );
+    assert_eq!(text, "[false,true,false,true]");
+}
+
+#[test]
+fn module_wrap_rejects_a_syntax_error() {
+    let text = evaluate(
+        "try { new bindings.module_wrap.ModuleWrap('file:///bad.mjs', undefined, 'export const = ;', 0, 0); 'none' } \
+         catch (error) { error.name }",
+    );
+    assert_eq!(text, "SyntaxError");
+}
+
+#[test]
+fn module_wrap_evaluates_a_synthetic_module() {
+    let text = evaluate(
+        "const w = new bindings.module_wrap.ModuleWrap('node:sample', undefined, ['a'], function () { this.setExport('a', 7); }); \
+         w.link([]); w.instantiate(); w.evaluate(); \
+         JSON.stringify([w.getStatus(), w.getNamespace().a])",
+    );
+    assert_eq!(text, "[4,7]");
+}
+
+#[test]
+fn module_wrap_evaluates_a_source_module_synchronously() {
+    let text = evaluate(
+        "const w = new bindings.module_wrap.ModuleWrap('file:///v.mjs', undefined, 'export const v = 42;', 0, 0); \
+         w.link([]); w.instantiate(); \
+         JSON.stringify([w.evaluateSync().v, w.getStatus()])",
+    );
+    assert_eq!(text, "[42,4]");
+}
+
+#[test]
+fn module_wrap_reports_the_error_of_a_failed_module() {
+    let text = evaluate(
+        "const w = new bindings.module_wrap.ModuleWrap('file:///f.mjs', undefined, 'throw new RangeError(\"boom\");', 0, 0); \
+         w.link([]); w.instantiate(); \
+         let thrown = 'none'; try { w.evaluateSync(); } catch (error) { thrown = error.message; } \
+         JSON.stringify([thrown, w.getStatus(), w.getError().name])",
+    );
+    assert_eq!(text, "[\"boom\",5,\"RangeError\"]");
+}
+
+#[test]
+fn cjs_lexer_finds_the_exports_of_a_commonjs_module() {
+    let text = evaluate(
+        "JSON.stringify(bindings.cjs_lexer.parse(\
+         \"exports.a = 1; module.exports.b = 2; Object.defineProperty(exports, 'c', { value: 1 }); \
+         module.exports = require('./d');\"))",
+    );
+    assert_eq!(
+        text,
+        "{\"exports\":[\"a\",\"b\",\"c\"],\"reexports\":[\"./d\"]}"
     );
 }
 
