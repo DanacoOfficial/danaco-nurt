@@ -376,6 +376,17 @@ fn rejects_unterminated_raw_text() {
     let error = error("r#\"abc\"");
     assert_eq!(error.problem, "unterminated_text");
     assert_eq!(error.at.column, Some(1));
+    assert!(error.message.contains("`\"#`"), "{}", error.message);
+}
+
+#[test]
+fn names_the_closing_delimiter_that_cut_a_raw_text_short() {
+    let cut = error("find r#\"say \"#hi\"#");
+    assert_eq!(cut.problem, "unterminated_text");
+    assert!(cut.message.contains("r##\"\u{2026}\"##"), "{}", cut.message);
+    assert!(cut.message.contains("more `#`"), "{}", cut.message);
+    let plain = error("find \"abc");
+    assert!(!plain.message.contains("raw text"), "{}", plain.message);
 }
 
 #[test]

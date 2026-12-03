@@ -22,6 +22,23 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- A link to a protected path (`/`, a system directory or a home directory) and
+  a path through such a link are refused by `remove`, `erase`, `move`,
+  `rename` and `copy` like the protected path itself: the check also compares
+  the real path of an existing entry.
+- `exists` works in every expression, as `evaluate`, `filter`, `select` and
+  `let` evaluate it, and not only in the condition of `when` and `while`; it
+  asks the file system of the execution.
+- The error for a text that is not closed names the cause when a raw text
+  `r#"…"#` ended early at a `"#` in its content, and advises more `#`
+  (`r##"…"##`); the error for an unclosed raw text names its closing
+  delimiter.
+- `archive.list` shows the path of every member as the archive stores it, also
+  when all members lie under one directory, instead of a path shortened under
+  an `under` line.
+- `session` shows `base` and `venv` as the stored directories, not as `.` when
+  `base` is the base directory of the call, and the help of `session` no
+  longer says that it only reads.
 - `git.review` finds an AWS secret access key (`aws_secret_access_key`,
   `AWS_SECRET_ACCESS_KEY`, `SecretAccessKey`; 40 characters) and an AWS
   session token, in the forms of `~/.aws/credentials`, `.env`, JSON and YAML.

@@ -440,6 +440,21 @@ mod tests {
     }
 
     #[test]
+    fn a_link_to_a_protected_directory_is_not_moved() {
+        let test = TestContext::new();
+        dir(&test, "/etc");
+        dir(&test, "/data/out");
+        test.fs()
+            .symlink(abs("/etc").as_path(), &abs("/data/to-etc"))
+            .unwrap();
+        let moved = to(args(&[&abs("/data/to-etc")]), &abs("/data/out/moved"));
+        let error = run(&Move, &test, &moved, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(error.problem.as_deref(), Some("system_path"));
+        assert!(test.fs().exists(&abs("/etc")));
+    }
+
+    #[test]
     fn a_protected_directory_is_not_moved() {
         let test = TestContext::new();
         dir(&test, "/etc");
