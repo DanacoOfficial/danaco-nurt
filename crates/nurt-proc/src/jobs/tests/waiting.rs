@@ -470,7 +470,10 @@ mod waiting_for_jobs {
         let slow = background(&ctx, &components, gated(dir.path(), 1));
         let quick = background(&ctx, &components, request(dir.path(), 50, 0, 1));
         let other = background(&ctx, &components, request(dir.path(), 50, 0, 1));
-        let args = waiting_args("all_finished", Some(300)).with(
+        // The limit is generous: the wait ends as soon as the two quick jobs
+        // have ended, and a start of a program on a busy Windows runner takes
+        // longer than 300 ms, which left one of them running at the limit.
+        let args = waiting_args("all_finished", Some(10_000)).with(
             "id",
             id_list(&[quick.id.as_str(), other.id.as_str()]),
             false,

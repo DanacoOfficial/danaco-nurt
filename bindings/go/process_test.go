@@ -96,13 +96,13 @@ func TestRunAppliesClientDefaultsAndOptions(t *testing.T) {
 	zero := 0
 	resp, err := c.Run(context.Background(), Request{
 		Program: "info",
-		Options: Options{Limit: 10, DiffContext: &zero, Timeout: 1500 * time.Millisecond},
+		Options: Options{Limit: 10, DiffContext: &zero, Timeout: 1500 * time.Millisecond, Trace: true},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, _ := echoedEnvelope(t, resp)["options"].(map[string]any)
-	want := map[string]any{"limit": 10.0, "diff_context": 0.0, "timeout": "1500ms", "session": "s-client", "language": "pl"}
+	want := map[string]any{"limit": 10.0, "diff_context": 0.0, "timeout": "1500ms", "session": "s-client", "language": "pl", "trace": true}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("options[%q] = %v, want %v", k, got[k], v)

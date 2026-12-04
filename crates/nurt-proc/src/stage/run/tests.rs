@@ -1331,7 +1331,14 @@ mod session_and_shell {
         let seen = environment(&run_env(&ctx, Vec::new()));
         assert_eq!(seen["VIRTUAL_ENV"], "/work/.venv");
         let path = seen["PATH"].as_str().unwrap();
-        assert!(path.starts_with("/work/.venv/bin"), "{path}");
+        // On Windows the programs of the environment lie in `Scripts` and the
+        // entries of `PATH` are separated by `;`.
+        let (bin, separator) = if cfg!(windows) {
+            ("/work/.venv\\Scripts", ';')
+        } else {
+            ("/work/.venv/bin", ':')
+        };
+        assert!(path.starts_with(&format!("{bin}{separator}")), "{path}");
         assert!(path.ends_with("/usr/bin:/bin"), "{path}");
     }
 

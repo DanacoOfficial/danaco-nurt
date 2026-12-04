@@ -290,23 +290,29 @@ fn parent(path: &str) -> Option<&str> {
 mod tests {
     use super::*;
 
+    /// The path is compared by its components: on Windows it is joined with
+    /// `\`.
+    fn resolved(written: &str, directory: &str) -> PathBuf {
+        PathBuf::from(resolve(written, Some(directory)).unwrap())
+    }
+
     #[test]
     fn a_relative_path_is_relative_to_the_directory_of_the_importing_file() {
         assert_eq!(
-            resolve("lib/deploy.nurt", Some("/srv/app")).unwrap(),
-            "/srv/app/lib/deploy.nurt"
+            resolved("lib/deploy.nurt", "/srv/app"),
+            Path::new("/srv/app/lib/deploy.nurt")
         );
         assert_eq!(
-            resolve("../shared/a.nurt", Some("/srv/app/tasks")).unwrap(),
-            "/srv/app/shared/a.nurt"
+            resolved("../shared/a.nurt", "/srv/app/tasks"),
+            Path::new("/srv/app/shared/a.nurt")
         );
     }
 
     #[test]
     fn an_absolute_path_ignores_the_directory() {
         assert_eq!(
-            resolve("/opt/lib.nurt", Some("/srv/app")).unwrap(),
-            "/opt/lib.nurt"
+            resolved("/opt/lib.nurt", "/srv/app"),
+            Path::new("/opt/lib.nurt")
         );
     }
 

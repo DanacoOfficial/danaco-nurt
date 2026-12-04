@@ -165,18 +165,18 @@ func (w *Writer) Write(msg []byte) error {
 	var frame []byte
 	switch w.framing {
 	case ContentLength:
-		frame = make([]byte, 0, len(msg)+32)
-		frame = append(frame, "Content-Length: "...)
-		frame = strconv.AppendInt(frame, int64(len(msg)), 10)
+		// The header is built first and the message appended to it, so no
+		// capacity is computed from the length of the message.
+		frame = strconv.AppendInt([]byte("Content-Length: "), int64(len(msg)), 10)
 		frame = append(frame, "\r\n\r\n"...)
 		frame = append(frame, msg...)
 	default:
 		if bytes.IndexByte(msg, '\n') >= 0 {
 			return errors.New("message contains a line feed")
 		}
-		frame = make([]byte, 0, len(msg)+1)
-		frame = append(frame, msg...)
-		frame = append(frame, '\n')
+		// The full slice expression limits the capacity to the message, so
+		// the line feed is appended to a new array and msg is not changed.
+		frame = append(msg[:len(msg):len(msg)], '\n')
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()

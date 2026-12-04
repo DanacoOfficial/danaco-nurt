@@ -44,12 +44,15 @@ const ZERO_MAC: &str = "00:00:00:00:00:00";
 
 /// Addresses of all interfaces from `getifaddrs`.
 pub(super) fn addresses() -> io::Result<Vec<InterfaceAddress>> {
-    let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: `head` is a valid location for the list pointer; on success the
+    let mut list = std::mem::MaybeUninit::<*mut libc::ifaddrs>::uninit();
+    // SAFETY: `list` is a valid location for the list pointer; on success the
     // list is released below with `freeifaddrs`.
-    if unsafe { libc::getifaddrs(&raw mut head) } != 0 {
+    if unsafe { libc::getifaddrs(list.as_mut_ptr()) } != 0 {
         return Err(io::Error::last_os_error());
     }
+    // SAFETY: a successful `getifaddrs` has written the head of the list,
+    // which is null when the list is empty.
+    let head = unsafe { list.assume_init() };
     let mut found = Vec::new();
     let mut cursor = head;
     while !cursor.is_null() {

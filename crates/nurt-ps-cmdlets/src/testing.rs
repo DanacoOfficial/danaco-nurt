@@ -426,6 +426,12 @@ impl CallContext for FakeContext {
             return self.directory.clone();
         }
         let trimmed = path.trim_start_matches("./");
+        let directory = self.directory.to_string_lossy();
+        if directory.starts_with('/') {
+            // A POSIX location of the tests keeps its separator on every
+            // system; `join` would put `\` in it on Windows.
+            return PathBuf::from(format!("{}/{trimmed}", directory.trim_end_matches('/')));
+        }
         self.directory.join(trimmed)
     }
 

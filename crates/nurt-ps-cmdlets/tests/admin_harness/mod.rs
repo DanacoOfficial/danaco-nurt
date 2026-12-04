@@ -318,10 +318,12 @@ impl CallContext for Context {
     }
     fn resolve_path(&self, path: &str) -> PathBuf {
         let candidate = PathBuf::from(path);
-        if candidate.is_absolute() || path.contains(':') {
+        if candidate.is_absolute() || path.starts_with('/') || path.contains(':') {
             candidate
         } else {
-            PathBuf::from("/work").join(candidate)
+            // The location keeps its POSIX separator on every system; `join`
+            // would put `\` in it on Windows.
+            PathBuf::from(format!("/work/{path}"))
         }
     }
     fn env_var(&self, name: &str) -> Option<String> {

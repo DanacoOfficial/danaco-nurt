@@ -64,6 +64,9 @@ internal sealed class EnvelopeOptions
     [JsonPropertyName("script")]
     public bool? Script { get; set; }
 
+    [JsonPropertyName("trace")]
+    public bool? Trace { get; set; }
+
     [JsonPropertyName("privilege")]
     public string? Privilege { get; set; }
 

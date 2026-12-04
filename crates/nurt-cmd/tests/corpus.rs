@@ -119,6 +119,13 @@ fn check_case(directory: &Path, name: &str) -> Vec<String> {
     let meta_dir = work.path().join("meta");
     std::fs::create_dir_all(&case_dir).unwrap();
     std::fs::create_dir_all(&meta_dir).unwrap();
+    // The directory of the case as the started processes report it: on macOS
+    // the temporary directory `/var/folders` is a link to `/private/var/folders`.
+    let case_dir = if cfg!(windows) {
+        case_dir
+    } else {
+        case_dir.canonicalize().unwrap()
+    };
     let files = directory.join(format!("{name}.files"));
     if files.is_dir() {
         copy_tree(&files, &case_dir);

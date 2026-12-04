@@ -547,10 +547,13 @@ mod tests {
         assert_eq!(value, Some(Value::Int(9)));
     }
 
+    /// `exists` of `path`, a POSIX path that gets the drive `C:` on Windows.
     fn exists_call(path: &str) -> BoundExpr {
         BoundExpr::Call {
             function: "exists".to_owned(),
-            args: vec![BoundExpr::Path { v: path.to_owned() }],
+            args: vec![BoundExpr::Path {
+                v: nurt_testkit::paths::abs(path),
+            }],
         }
     }
 

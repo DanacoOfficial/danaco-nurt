@@ -234,11 +234,15 @@ fn owner_and_group_are_listed_when_a_later_stage_names_them() {
     };
     let entries = run_with(&test, &args, named);
     assert!(!entries.is_empty());
-    assert!(
-        entries
-            .iter()
-            .all(|entry| entry.owner.is_some() && entry.group.is_some())
-    );
+    // The account and the group of a file are numeric identifiers of Unix; a
+    // Windows host gives none.
+    if cfg!(unix) {
+        assert!(
+            entries
+                .iter()
+                .all(|entry| entry.owner.is_some() && entry.group.is_some())
+        );
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

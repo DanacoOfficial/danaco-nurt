@@ -41,8 +41,10 @@ fn run(engine: &Engine, program: &str) -> Report {
     engine.run(&Request::program(program)).report
 }
 
+/// `path` in quotes, with `/` separators, so that a Windows path in quotes
+/// holds no escape.
 fn quoted(path: &Path) -> String {
-    format!("\"{}\"", path.display())
+    format!("\"{}\"", path.to_string_lossy().replace('\\', "/"))
 }
 
 #[test]

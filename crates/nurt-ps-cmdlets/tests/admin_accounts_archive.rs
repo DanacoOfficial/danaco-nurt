@@ -527,10 +527,10 @@ fn expand_archive_resolves_a_relative_path() {
         .text("LiteralPath", "a.zip")
         .text("DestinationPath", "out")
         .run("Expand-Archive");
+    let program = outcome.program();
     assert!(
-        outcome
-            .program()
-            .starts_with("archive.extract \"/work/a.zip\" into: \"/work/out\"")
+        program.starts_with("archive.extract \"/work/a.zip\" into: \"/work/out\""),
+        "{program}"
     );
 }
 

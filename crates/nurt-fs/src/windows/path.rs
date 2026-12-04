@@ -238,7 +238,8 @@ pub fn decode_stream_name(raw: &[u16]) -> Result<Option<String>, FromUtf16Error>
 /// Builds the name of a temporary file from a hint and unique numbers.
 ///
 /// The name is unique for the process id, the per-process sequence number and
-/// the nonce. Characters that Windows forbids in names (`<>:"/\|?*` and
+/// a part taken from the clock; none of them is a secret or a cryptographic
+/// value. Characters that Windows forbids in names (`<>:"/\|?*` and
 /// control characters) become `_`, and the hint is shortened to
 /// [`TEMP_HINT_MAX_CHARS`] characters. The name starts with a dot and ends
 /// with `.tmp`, so it never ends with a dot or a space.
@@ -251,7 +252,7 @@ pub fn decode_stream_name(raw: &[u16]) -> Result<Option<String>, FromUtf16Error>
 /// assert_eq!(temp_file_name("a:b", 7, 2, 0xff), ".a_b.7.2.ff.tmp");
 /// ```
 #[must_use]
-pub fn temp_file_name(hint: &str, pid: u32, sequence: u64, nonce: u64) -> String {
+pub fn temp_file_name(hint: &str, pid: u32, sequence: u64, clock_part: u64) -> String {
     let hint: String = hint
         .chars()
         .take(TEMP_HINT_MAX_CHARS)
@@ -263,7 +264,7 @@ pub fn temp_file_name(hint: &str, pid: u32, sequence: u64, nonce: u64) -> String
             }
         })
         .collect();
-    format!(".{hint}.{pid}.{sequence}.{nonce:x}.tmp")
+    format!(".{hint}.{pid}.{sequence}.{clock_part:x}.tmp")
 }
 
 #[cfg(test)]

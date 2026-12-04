@@ -218,9 +218,12 @@ mod tests {
     use crate::pattern::escape;
     use std::fs;
 
+    /// Names that differ in more than case, so that a file system that ignores
+    /// case (the default of macOS) keeps them apart; `C.txt` sorts before
+    /// `a.txt` in byte order.
     fn fixture() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
-        for file in ["a.txt", "b.txt", "B.txt", ".hidden.txt", "c.log"] {
+        for file in ["a.txt", "b.txt", "C.txt", ".hidden.txt", "c.log"] {
             fs::write(dir.path().join(file), "").unwrap();
         }
         fs::create_dir_all(dir.path().join("sub/deep")).unwrap();
@@ -247,7 +250,7 @@ mod tests {
     fn expands_in_byte_order_and_skips_hidden_names() {
         let dir = fixture();
         let options = GlobOptions::default();
-        assert_eq!(names(&dir, "*.txt", &options), ["B.txt", "a.txt", "b.txt"]);
+        assert_eq!(names(&dir, "*.txt", &options), ["C.txt", "a.txt", "b.txt"]);
         assert_eq!(names(&dir, ".*.txt", &options), [".hidden.txt"]);
         assert_eq!(names(&dir, "?.log", &options), ["c.log"]);
         assert!(names(&dir, "*.none", &options).is_empty());
@@ -282,7 +285,7 @@ mod tests {
         };
         assert_eq!(
             names(&dir, "**/*.txt", &options),
-            ["B.txt", "a.txt", "b.txt", "sub/x.txt", "sub/deep/y.txt"]
+            ["C.txt", "a.txt", "b.txt", "sub/x.txt", "sub/deep/y.txt"]
         );
     }
 
@@ -293,13 +296,16 @@ mod tests {
             nocase: true,
             ..GlobOptions::default()
         };
-        assert_eq!(names(&dir, "A.TXT", &options).len(), 0);
+        // A word without a pattern names a path as written; it exists only on
+        // a file system that ignores case.
+        let literal = usize::from(dir.path().join("A.TXT").exists());
+        assert_eq!(names(&dir, "A.TXT", &options).len(), literal);
         assert_eq!(names(&dir, "[a]*.txt", &options), ["a.txt"]);
         let ignoring = GlobOptions {
             ignore: vec!["*/a.txt".to_owned()],
             ..GlobOptions::default()
         };
-        assert_eq!(names(&dir, "*.txt", &ignoring), ["B.txt", "b.txt"]);
+        assert_eq!(names(&dir, "*.txt", &ignoring), ["C.txt", "b.txt"]);
     }
 }
 

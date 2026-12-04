@@ -102,6 +102,10 @@ class BackendContract:
         response = self.nurt.run("options", language="pl")
         self.assertEqual(json.loads(response.text)["language"], "pl")
 
+    def test_trace_option_is_passed_to_backend(self) -> None:
+        response = self.nurt.run("options", trace=True)
+        self.assertTrue(json.loads(response.text)["trace"])
+
     def test_unknown_option_is_rejected_before_the_call(self) -> None:
         with self.assertRaises(TypeError):
             self.nurt.run("list", colour=True)

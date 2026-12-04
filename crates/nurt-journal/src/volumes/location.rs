@@ -180,10 +180,13 @@ fn is_absent(kind: FsErrorKind) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use nurt_contracts::env::Os;
     use nurt_contracts::fs::{SpaceInfo, VolumeKind};
 
-    use super::{account_dir, is_legacy, owned_dir, system_log_root, system_trash_root};
+    use super::{account_dir, is_legacy, owned_dir};
+    #[cfg(unix)]
+    use super::{system_log_root, system_trash_root};
     use crate::volumes::testfs::{TestFs, abs, volume_info};
 
     const SPACE: SpaceInfo = SpaceInfo {
@@ -194,6 +197,8 @@ mod tests {
         purgeable_system: None,
     };
 
+    // The paths of the Unix layout are not absolute paths on Windows.
+    #[cfg(unix)]
     #[test]
     fn the_system_volume_keeps_its_trash_in_var_lib() {
         let fs = TestFs::new();
@@ -217,6 +222,8 @@ mod tests {
         assert_eq!(system_trash_root(&fs, &data, Os::Windows).unwrap(), None);
     }
 
+    // The paths of the Unix layout are not absolute paths on Windows.
+    #[cfg(unix)]
     #[test]
     fn the_command_log_has_a_system_root_on_linux_and_macos() {
         assert_eq!(system_log_root(Os::Linux), Some(abs("/var/lib/nurt.log")));

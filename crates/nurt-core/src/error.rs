@@ -302,10 +302,13 @@ mod tests {
         let Err(envelope) = request.validate() else {
             panic!("save_to with a variable passed validation");
         };
-        let error = envelope_error(&envelope, &request, Path::new("/var/tmp/host"));
+        let temp = Path::new("/var/tmp/host");
+        let error = envelope_error(&envelope, &request, temp);
         assert_eq!(error.code, ErrorCode::PathRelative);
         assert!(error.message.contains("not expanded"));
-        assert_eq!(error.fix, vec!["/var/tmp/host/out.json".to_owned()]);
+        // The file is joined with the separator of the host.
+        let expected = temp.join("out.json").to_string_lossy().into_owned();
+        assert_eq!(error.fix, vec![expected]);
     }
 
     #[test]

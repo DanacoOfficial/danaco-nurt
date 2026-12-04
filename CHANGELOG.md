@@ -50,6 +50,70 @@ their own version numbers, described in the specification.
 - A process of the administrator refuses a state directory or a journal
   directory of another user, so it never writes files of its own into the
   journal of an account.
+- The tests of the engine no longer depend on the place of the target directory
+  of the build nor on the free space of its volume: the tests of calls,
+  closures, control flow, signal handlers and the trace declare their
+  temporary directory as the project, and the tests that undo or roll back a
+  change set a reserve of 1 MiB, so that the journal stays active on a CI
+  runner whose free space is below the default reserve of 15 % of the volume.
+  The test of the protected paths expects the problem `home` for `/home` when
+  the home directory of the account lies there. The golden bound trees carry
+  the current revision of the catalog.
+- The check of the repository content admits the Polish descriptions of the
+  documentation pages of the website and the audience titles of its section
+  pages; the overview page of the product names its card section without a
+  generic heading.
+- `[Environment]::OSVersion.Platform` of the PowerShell personality is `Unix`
+  on macOS, as in PowerShell 7, instead of the Silverlight value `MacOSX`.
+- `watch` does not report the creation of a watched path, which FSEvents
+  on macOS may deliver for a directory created shortly before the watch
+  starts.
+- The tests run on macOS: names that differ only in case are replaced in the
+  tests of globs and of the nearest name, the temporary directory is compared
+  in canonical form (`/private/var`), the tests use `/usr/bin/true`, read the
+  niceness with `ps`, write the user configuration to `Library/Application
+  Support/Nurt` and expect `/home` to be a system directory where the homes
+  lie in `/Users`.
+- On macOS the stop of a program attached to the terminal (Ctrl-Z) is read
+  from the process table (`proc_pidinfo`), because `waitid` did not report
+  it there and the job never became stopped.
+- The tests run on Windows: tests with POSIX paths give them the drive `C:`
+  where the virtual file system needs it, the tests of the zones and of the
+  protected Unix directories run on Unix and a test covers `C:/`,
+  `C:/Windows` and `C:/Program Files`, the temporary directory is not
+  canonicalized into the form `\\?\`, paths in program text are written
+  with `/`, and the tests expect the line end `\r\n`, the directory
+  `Scripts` of a virtual environment and the time resolution of 100 ns.
+- The tests of the volumes of the journal expect the directory name of the
+  journal of the host (`.nurt.noindex` on macOS) and the Unix layout only on
+  Unix.
+- The job Coverage of the CI frees the disk of the runner before the
+  instrumented build, which ran out of space.
+- The Python, .NET and Go bindings send the option `trace` of the request
+  schema, and the Python types know the members `exit` and `trace` of the
+  report; the schema conformance checks of the bindings failed without them.
+- On Windows a short program on a captured pseudoconsole (`cmd /c echo`)
+  keeps its output: the pseudoconsole is closed when its screen has been
+  quiet for 200 ms, at most 2 s after the end of the program, instead of at
+  once, which dropped the last screen.
+- The test of the wait for a list of jobs waits up to 10 s instead of 300 ms
+  for two jobs that take 50 ms; on a busy Windows runner the start of a
+  program took longer than 300 ms, so one job was still running at the limit.
+- The tests of `control_flow` write their files without the write bit of the
+  group, because `import` refuses such a file and a host with the umask 002
+  created them.
+- The test of the native calls of `nurt-ext` is gated by two attributes, so
+  that Clippy with `--all-features` treats its helpers as test code.
+- CodeQL: `getifaddrs` writes its list pointer into an uninitialized
+  location in `nurt-net`, the writer of the Go binding does not compute a
+  capacity from the length of a message, and the name of a temporary file of
+  Windows names its clock part instead of a nonce.
+- Dependencies: `astro` 7.4.7 and a lock file with `undici` 8.14.1 and
+  `zod` 4.6.7 for the website, `lodash` 4.18.0 in the install model of the
+  benchmarks and `vitest` ^4.1.11 in the JSON corpus of the tests.
+- The smoke test of the container images pulls an image that is not present
+  before it runs it; the message of the pull reached the check of the version
+  output, so the publication of the images of 0.1.7 failed.
 
 ## [0.1.7] - 2026-12-04
 

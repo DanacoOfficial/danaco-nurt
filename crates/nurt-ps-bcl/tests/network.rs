@@ -859,17 +859,23 @@ fn web_client_posts_and_downloads_files() {
         &[s("https://example.org/api"), s("payload")],
     ));
     assert_eq!(c.text(&answer), "ok");
+    // An absolute path on every system: on Windows it needs a drive.
+    let target = if cfg!(windows) {
+        "C:/tmp/f.bin"
+    } else {
+        "/tmp/f.bin"
+    };
     must(c.call(
         &client,
         "DownloadFile",
-        &[s("https://example.org/f.bin"), s("/tmp/f.bin")],
+        &[s("https://example.org/f.bin"), s(target)],
     ));
     let programs = recorder.seen();
     assert!(programs[0].contains("method: post"));
     assert!(programs[0].contains("body: \"payload\""));
     assert_eq!(
         programs[1],
-        "http.download \"https://example.org/f.bin\" \"/tmp/f.bin\" resume: false"
+        format!("http.download \"https://example.org/f.bin\" \"{target}\" resume: false")
     );
 }
 
