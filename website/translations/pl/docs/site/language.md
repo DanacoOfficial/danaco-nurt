@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Język {#language}
 
@@ -149,9 +149,10 @@ Polecenia `sort` i `summarize` działają na rekordach; te funkcje działają na
 | `sum(list)` | suma liczb całkowitych (`int`) lub liczb (`number`); `0` dla pustej listy; przepełnienie to `E_INVALID_VALUE` |
 | `sort(list)`, `sort(list, "desc")` | elementy w porządku rosnącym lub malejącym; elementy z różnych rodzin typów to `E_TYPE` |
 | `reverse(list)` | elementy w odwrotnej kolejności |
-| `at(list, index)` | element na pozycji liczonej od 0, od końca dla liczby ujemnej, `null` poza listą |
+| `at(list, index)`, `list[index]` | element na pozycji liczonej od 0, od końca dla liczby ujemnej, `null` poza listą; `@xs[0]` zapisane tuż po wartości to `at(@xs, 0)` |
 | `format_time(instant, layout)`, `format_time(instant, layout, zone)` | chwila zapisana układem `strftime`, na przykład `%Y-%m-%d %H:%M`; strefa to nazwa IANA, na przykład `"Europe/Warsaw"`, bez niej UTC |
 | `time_parts(instant)`, `time_parts(instant, zone)` | mapa z polami `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 to poniedziałek), `day_of_year` i `unix` |
+| `tz()` | nazwa IANA strefy czasowej obliczenia, `"UTC"`, chyba że środowisko wskazuje inną |
 | `url_encode(text)` | tekst jako część adresu URL: każdy bajt poza literą, cyfrą, `-`, `_`, `.` i `~` to `%` i dwie cyfry szesnastkowe |
 
 ### Fakty o działającym programie {#facts-of-the-running-program}

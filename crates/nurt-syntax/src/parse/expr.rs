@@ -6,7 +6,7 @@
 // Responsibility:   Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
@@ -212,13 +212,38 @@ impl<'s> ExprParser<'s> {
 
     fn parse_postfix(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let mut node = self.parse_primary(p)?;
-        while p.at(&TokenKind::Dot) && !p.current().space_before {
-            node = field_access(p, node)?;
+        loop {
+            if p.at(&TokenKind::Dot) && !p.current().space_before {
+                node = field_access(p, node)?;
+            } else if p.at(&TokenKind::LBracket) && !p.current().space_before {
+                node = self.index_access(p, node)?;
+            } else {
+                break;
+            }
         }
         if p.at(&TokenKind::DotDot) && !p.current().space_before {
             return Err(error::range_bound(p, node.span, &node.range));
         }
         Ok(node)
+    }
+
+    /// `xs[i]` directly after a value: the call `at(xs, i)`, the item at the
+    /// position `i` (negative from the end).
+    fn index_access(&self, p: &mut Parser<'_>, mut list: Boxed) -> Result<Boxed, SyntaxError> {
+        p.bump(LexContext::Value)?;
+        p.enter()?;
+        let index = self.parse_level(p, OR)?;
+        let close = p.expect(&TokenKind::RBracket, LexContext::Operator, "`]`")?;
+        p.leave();
+        let span = join(list.span, close.span);
+        let range = list.range.start..close.range.end;
+        let height = list.height.max(index.height) + 1;
+        let value = Expr::Call {
+            function: "at".to_owned(),
+            args: vec![take_value(&mut list), index.value],
+            span: Some(span),
+        };
+        rebuild(p, list, value, span, range, height)
     }
 
     fn parse_primary(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
