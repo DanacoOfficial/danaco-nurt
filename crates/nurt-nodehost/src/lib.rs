@@ -6,7 +6,7 @@
 // Responsibility:   Entry point of the node personality: options, runtime, event loop, exit codes.
 // Dependencies:     nurt_interp_host, nurt_js, nurt_node_bindings, nurt_node_resolve
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Host of the node personality of Danaco Nurt.

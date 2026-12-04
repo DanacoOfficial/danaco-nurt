@@ -6,7 +6,7 @@
 // Responsibility:   Generic in-memory store with indexes and change notification for the model project.
 // Dependencies:     model
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { Entity, Predicate, Result, failure, success } from "./model";

@@ -7,7 +7,7 @@
 # Responsibility:   Runs the spec tests and the integration scenarios of the sh and bash interpreter and writes the report.
 # Dependencies:     fetch-oils.sh, spec_runner.py, python3, the scenarios of tests/shcompat/integration
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

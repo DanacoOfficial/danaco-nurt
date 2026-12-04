@@ -6,7 +6,7 @@
 // Responsibility:   The cjs_lexer binding: detection of the named exports of CommonJS source text.
 // Dependencies:     std, nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `cjs_lexer` binding.

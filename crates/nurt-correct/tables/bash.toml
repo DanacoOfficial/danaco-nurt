@@ -102,7 +102,7 @@ message = "command substitution has a translation only as a whole argument whose
 help = "help corrections"
 
 [messages.tail_follow]
-message = "Nurt 0.1.6 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
+message = "Nurt 0.1.7 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
 help = "help run"
 
 [messages.command_substitution_in_text]

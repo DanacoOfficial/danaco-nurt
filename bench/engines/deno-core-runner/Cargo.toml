@@ -6,7 +6,7 @@
 # Responsibility:   Package of the program that runs a JavaScript file with deno_core and V8, for the engine measurement.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # The package is not a member of the workspace of Danaco Nurt: it carries its

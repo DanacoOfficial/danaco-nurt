@@ -6,7 +6,7 @@
 // Responsibility:   The client side of NTLM version 2 authentication of an HTTP connection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The client side of NTLM version 2 authentication of an HTTP connection.
