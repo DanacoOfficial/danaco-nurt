@@ -1,4 +1,4 @@
-translated without error: 225 of 250
+translated without error: 228 of 250
 translated	rm /tmp/build.log	remove "/tmp/build.log" on_missing: error
 translated	rm -f /var/tmp/app.pid	remove "/var/tmp/app.pid"
 translated	rm -rf /srv/app/build	remove "/srv/app/build"
@@ -149,7 +149,7 @@ translated	test -e /tmp/lock	info "/tmp/lock" |> assert all: exists
 translated	mkdir -p /srv/out && cp /srv/a.txt /srv/out/	steps {     create "/srv/out" type: directory     copy "/srv/a.txt" into: "/srv/out" preserve: false }
 translated	rm -rf /srv/app/build && mkdir /srv/app/build	steps {     remove "/srv/app/build"     create "/srv/app/build" type: directory parents: false }
 translated	cp /etc/hosts /tmp/hosts && chmod 644 /tmp/hosts	steps {     copy "/etc/hosts" to: "/tmp/hosts" preserve: false     attributes "/tmp/hosts" mode: "644" }
-failed	ls /srv/app/out || echo "missing"	E_UNCORRECTABLE: `||` has no translation: a program has no alternative branch; check the condition with `assert` and run the alternative as a separate step (alternative_branch)
+translated	ls /srv/app/out || echo "missing"	list "/srv/app/out" hidden: false || evaluate "missing"
 failed	echo $USER	E_UNCORRECTABLE: `$USER` is not substituted; the account is the field `user` of `host` (host_variable)
 failed	ls $HOME	E_UNCORRECTABLE: `$HOME` is not substituted; the home directory is the field `home` of `host` (host_variable)
 translated	FILES=$(find /srv/app -name "*.go")	let files = find "/srv/app" glob: "**/*.go" type: any
@@ -179,7 +179,7 @@ translated	unzip -l /tmp/file.zip	archive.list "/tmp/file.zip"
 translated	ps aux	processes
 translated	ps -ef	processes
 translated	df -h	disks
-failed	df -h /srv	E_UNCORRECTABLE: too many operands of `df` for one translation (too_many_operands)
+translated	df -h /srv	disks "/srv"
 translated	uname -a	host
 translated	whoami	host
 translated	hostname	host
@@ -204,7 +204,7 @@ translated	sort -r /srv/app/names.txt	lines "/srv/app/names.txt" |> sort text or
 translated	uniq /srv/app/sorted.txt	lines "/srv/app/sorted.txt" |> distinct text
 translated	uniq -c /srv/app/sorted.txt	lines "/srv/app/sorted.txt" |> group by: text
 translated	du -sh /srv/app	find "/srv/app" |> summarize size
-failed	du -h /var/log	E_UNCORRECTABLE: `du` with these flags has no translation (no_translation)
+translated	du -h /var/log	list "/var/log" depth: 1 type: directory view: sizes
 translated	stat /etc/hosts	info "/etc/hosts"
 translated	file /usr/bin/ls	info "/usr/bin/ls" details: [text]
 translated	sha256sum /tmp/release.tar.gz	hash "/tmp/release.tar.gz"

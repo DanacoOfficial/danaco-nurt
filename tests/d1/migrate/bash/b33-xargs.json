@@ -59,6 +59,5 @@
       "fix": [],
       "output": "let x = find \"/srv/app\" glob: \"**/*.go\" type: any\nrun [\"gofmt\", \"-l\", ...@x.path]"
     }
-  ],
-  "untranslated": "line 7"
+  ]
 }
