@@ -84,7 +84,19 @@ function firstParagraph(body: string): string {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[`*_]/g, '')
     .trim();
-  return text.length > 220 ? `${text.slice(0, 217).trimEnd()}...` : text;
+  // A long paragraph gives its whole sentences up to 220 characters, and at least its first sentence; text is never cut inside a sentence.
+  if (text.length <= 220) {
+    return text;
+  }
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  let summary = sentences[0].trim();
+  for (const sentence of sentences.slice(1)) {
+    if (`${summary} ${sentence.trim()}`.length > 220) {
+      break;
+    }
+    summary = `${summary} ${sentence.trim()}`;
+  }
+  return summary;
 }
 
 export function readSource(text: string, stem: string): SourceFile {

@@ -5,7 +5,7 @@
 //
 // Module:           website.src.layouts.DocsLayout
 // Responsibility:   The layout of a documentation page: the navigation of the sections on the left, the page in the middle, the table of contents on the right, and a link to the source file in the repository. A command page is titled and described as a command for search engines, and every page carries the date of the last change of its source file.
-// Dependencies:     website.src.layouts.BaseLayout, website.src.components.docs.DocsSidebar, website.src.components.base.Prose, website.src.components.layout.Toc, website.src.components.layout.Pager, website.src.lib.docs.model, website.src.lib.seo, website.src.lib.modified
+// Dependencies:     website.src.layouts.BaseLayout, website.src.components.docs.DocsSidebar, website.src.components.base.Prose, website.src.components.layout.Toc, website.src.components.layout.Pager, website.src.lib.docs.model, website.src.lib.seo, website.src.lib.modified, website.src.data.docs-descriptions
 
 import type { MarkdownHeading } from 'astro';
 import BaseLayout from './BaseLayout.astro';
@@ -19,6 +19,7 @@ import type { Locale } from '../../config/i18n';
 import { repository } from '../../config/site';
 import { commandDescription, fitDescription } from '../lib/seo';
 import { fileModified } from '../lib/modified';
+import { docsDescriptions } from '../data/docs-descriptions';
 import { entryUrl, getDocs, groupDocs, neighbours } from '../lib/docs/model';
 import { localizedDocs } from '../lib/docs/localized';
 import { useUi } from '../i18n';
@@ -53,7 +54,8 @@ const crumbs = [{ label: ui.docs.title, path: '/docs/' }, { label: sectionLabel,
 const commandMeta = section === 'commands' && !atSectionRoot ? commandDescription(title, description, ui.seo.commandDescription) : undefined;
 const metaTitle = atSectionRoot ? sectionLabel : commandMeta ? ui.seo.commandTitle.replace('{name}', title) : title;
 const metaContext = atSectionRoot ? ui.docs.title : commandMeta ? undefined : sectionLabel;
-const metaDescription = commandMeta ?? fitDescription(description, ui.seo.docsSupplement.replace('{section}', sectionLabel));
+const writtenDescription = docsDescriptions[path]?.[locale];
+const metaDescription = writtenDescription ?? commandMeta ?? fitDescription(description, ui.seo.docsSupplement.replace('{section}', sectionLabel));
 ---
 
 <BaseLayout

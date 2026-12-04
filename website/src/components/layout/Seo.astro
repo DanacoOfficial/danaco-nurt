@@ -7,7 +7,7 @@
 // Responsibility:   Metadata of a page for search engines and social networks: title, description, canonical address, language alternates, Open Graph, Twitter card, the date of the last change and structured data. The title and the description are kept within the lengths that search engines show.
 // Dependencies:     website.config.site, website.config.seo, website.config.i18n, website.src.lib.urls, website.src.lib.seo
 
-import { product, site } from '../../../config/site';
+import { product, repository, site } from '../../../config/site';
 import { seo } from '../../../config/seo';
 import { localeSettings, type Locale } from '../../../config/i18n';
 import { absoluteUrl, href } from '../../lib/urls';
@@ -45,6 +45,7 @@ const graph: Record<string, unknown>[] = [
     '@id': `${site.companyUrl}/#organization`,
     name: site.company,
     url: site.companyUrl,
+    sameAs: ['https://github.com/DanacoOfficial'],
   },
   {
     '@type': 'WebSite',
@@ -59,6 +60,11 @@ if (home) {
   graph.push({
     '@type': 'SoftwareApplication',
     name: site.name,
+    url: `${site.url}${href('/', locale)}`,
+    downloadUrl: repository.releases,
+    sameAs: [repository.url],
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     applicationCategory: 'DeveloperApplication',
     operatingSystem: product.platforms.join(', '),
     softwareVersion: product.version,

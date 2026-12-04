@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website.src.lib.seo
-// Responsibility:   The title and the description of a page as search engines show them: a title of at most 60 characters that drops its middle parts when it is longer, a description between 70 and 160 characters, and the description of a command page built from the summary of the command.
+// Responsibility:   The title and the description of a page as search engines show them: a title of at most 60 characters that drops its middle parts when it is longer, a description between 70 and 160 characters made of whole sentences and never cut with an ellipsis, and the description of a command page built from the summary of the command.
 // Dependencies:     none.
 
 /** Lengths that search engines show without cutting the text. */
@@ -23,8 +23,9 @@ export function composeTitle(parts: (string | undefined)[], separator: string): 
 }
 
 /**
- * Brings a description within the limits: a short one receives the supplement, a long one is cut after the last full
- * sentence that fits, or after the last whole word with an ellipsis when no sentence fits.
+ * Brings a description within the limits: a short one receives the supplement, a long one keeps its whole sentences that
+ * fit. Text is never cut inside a sentence; a first sentence longer than the limit stays whole, and the check of the build
+ * (scripts/check-seo.mjs) then asks for a written description in src/data/docs-descriptions.ts.
  */
 export function fitDescription(text: string, supplement = ''): string {
   let result = text.replace(/\s+/g, ' ').trim();
@@ -39,8 +40,7 @@ export function fitDescription(text: string, supplement = ''): string {
   if (sentenceEnd + 1 >= seoLimits.descriptionMin) {
     return window.slice(0, sentenceEnd + 1);
   }
-  const wordEnd = window.lastIndexOf(' ', seoLimits.descriptionMax - 1);
-  return `${window.slice(0, wordEnd).replace(/[\s,;:–-]+$/, '')}…`;
+  return result;
 }
 
 /**
@@ -59,5 +59,5 @@ export function commandDescription(name: string, description: string, template: 
   }
   // Without the closing list of the parts of the page, and for a long summary the plain form "name: summary".
   const withoutTail = full.slice(0, full.indexOf(summary) + summary.length);
-  return withoutTail.length <= seoLimits.descriptionMax ? withoutTail : fitDescription(description);
+  return withoutTail.length <= seoLimits.descriptionMax ? withoutTail : fitDescription(summary);
 }

@@ -40,6 +40,8 @@ interface Props {
 
 const { title, description, locale, path, available = [...locales], type, noindex, home, breadcrumbs, searchable = true, context, modified } = Astro.props;
 const ui = useUi(locale);
+// The scripts written into the head of every page keep their code and lose their comment lines and blank lines.
+const inline = (source: string): string => source.split('\n').filter((line) => line.trim() !== '' && !/^\s*\/\//.test(line)).join('\n');
 const polishHref = locale === 'en' && available.includes('pl') ? href(path, 'pl') : undefined;
 ---
 
@@ -65,9 +67,9 @@ const polishHref = locale === 'en' && available.includes('pl') ? href(path, 'pl'
     <link rel="manifest" href={withBase('/site.webmanifest')} />
     <link rel="preload" href={geistFont} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={geistMonoFont} as="font" type="font/woff2" crossorigin />
-    {polishHref && <script is:inline set:html={localeInit}></script>}
-    <script is:inline set:html={themeInit}></script>
-    <script is:inline set:html={motionInit}></script>
+    {polishHref && <script is:inline set:html={inline(localeInit)}></script>}
+    <script is:inline set:html={inline(themeInit)}></script>
+    <script is:inline set:html={inline(motionInit)}></script>
     <noscript>
       <style is:inline>
         @media (max-width: 65.9375rem) {

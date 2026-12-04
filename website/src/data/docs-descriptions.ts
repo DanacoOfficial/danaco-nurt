@@ -1,0 +1,90 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.data.docs-descriptions
+// Responsibility:   Descriptions for search engines of the documentation pages whose source file has no description of its own and whose first paragraph is longer than a search result shows. Each description states what the page holds in at most 160 characters; the key is the address of the English page, and a language without an entry keeps the description taken from the source.
+// Dependencies:     website.config.i18n
+
+import type { Locale } from '../../config/i18n';
+
+export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> = {
+  '/docs/cheatsheets/nurt-for-bash-users/': {
+    en: 'Bash commands and their Nurt forms side by side, with a note for each habit: corrected automatically, rejected with the fix, or rejected with a question.',
+    pl: 'Polecenia basha i ich postać w Nurt obok siebie, z uwagą do każdego nawyku: poprawiany automatycznie, odrzucany z poprawką albo odrzucany z pytaniem.',
+  },
+  '/docs/cheatsheets/nurt-for-powershell-users/': {
+    en: 'PowerShell commands and their Nurt forms side by side, with a note for each habit: corrected automatically, rejected with the fix, or rejected with a question.',
+    pl: 'Polecenia PowerShella i ich postać w Nurt obok siebie, z uwagą do każdego nawyku: poprawiany automatycznie, odrzucany z poprawką albo odrzucany z pytaniem.',
+  },
+  '/docs/cli/exit-codes/': {
+    en: 'Exit codes of the nurt command: how they follow the status of the report and the error of a program, the same outcomes that the C interface reports.',
+    pl: 'Kody wyjścia polecenia nurt: jak wynikają ze statusu raportu i błędu programu, tak samo jak wyniki zgłaszane przez interfejs C.',
+  },
+  '/docs/commands/about/': {
+    en: 'How the command pages of Danaco Nurt are written: one page per command, with signatures, types and defaults taken from the catalog, never typed by hand.',
+    pl: 'Jak powstają strony poleceń Danaco Nurt: jedna strona na polecenie, a sygnatury, typy i wartości domyślne pochodzą z katalogu, nie są pisane ręcznie.',
+  },
+  '/docs/commands/git.review/': {
+    en: 'The git.review command of Danaco Nurt checks changes before a commit and reports one finding record per problem, without changing the repository.',
+    pl: 'Polecenie git.review w Danaco Nurt sprawdza zmiany przed rewizją i zgłasza jeden rekord finding na każdy problem, bez zmiany repozytorium.',
+  },
+  '/docs/commands/git.resolve/': {
+    en: 'The git.resolve command of Danaco Nurt settles the conflicts of a stopped merge or rebase in two steps, list and resolve, without editing conflict markers.',
+    pl: 'Polecenie git.resolve w Danaco Nurt rozstrzyga konflikty zatrzymanego scalania lub rebase w dwóch krokach, list i resolve, bez edycji znaczników konfliktu.',
+  },
+  '/docs/commands/session.summary/': {
+    en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the journal and ready for a report.',
+    pl: 'Polecenie session.summary w Danaco Nurt tworzy krótkie podsumowanie w Markdown tego, co zmieniła sesja, wyłącznie z danych dziennika, gotowe do raportu.',
+  },
+  '/docs/conventions/licensing/': {
+    en: 'Licensing of Danaco Nurt: the Apache License 2.0 in LICENSE, the NOTICE file in every distribution and contributions under the Developer Certificate of Origin.',
+    pl: 'Licencjonowanie Danaco Nurt: Apache License 2.0 w pliku LICENSE, plik NOTICE w każdej dystrybucji i wkłady zgodne z Developer Certificate of Origin.',
+  },
+  '/docs/conventions/commits/': {
+    en: 'Commit conventions of Danaco Nurt: Conventional Commits 1.0.0, a sign-off under the Developer Certificate of Origin and the checks of each pull request.',
+    pl: 'Konwencje rewizji Danaco Nurt: Conventional Commits 1.0.0, podpis zgodny z Developer Certificate of Origin i kontrole każdego pull requestu.',
+  },
+  '/docs/groups/system/': {
+    en: 'The system group of Danaco Nurt reports the state of the computer: processes, ports, volumes, host facts, environment, accounts, open files and the system log.',
+    pl: 'Grupa system w Danaco Nurt zgłasza stan komputera: procesy, porty, woluminy, informacje o hoście, środowisko, konta, otwarte pliki i dziennik systemowy.',
+  },
+  '/docs/integrators/': {
+    en: 'Reference for hosts that give an AI agent the nurt tool: agent runtimes, SDK integrations, editors and services that run Danaco Nurt for a model.',
+    pl: 'Opis dla hostów, które dają agentowi AI narzędzie nurt: środowisk agentów, integracji z SDK, edytorów i usług uruchamiających Danaco Nurt dla modelu.',
+  },
+  '/docs/integrators/versioning/': {
+    en: 'How hosts stay compatible with Danaco Nurt: minor and major versions of the formats, pinning the major version and testing with nurt-conformance.',
+    pl: 'Jak hosty zachowują zgodność z Danaco Nurt: wersje podrzędne i główne formatów, przypięcie wersji głównej i testy zestawem nurt-conformance.',
+  },
+  '/docs/providers/registry/': {
+    en: 'The registry: provider of Danaco Nurt shows the Windows registry as a tree of paths that list, find, read, write and the other file commands accept.',
+    pl: 'Dostawca registry: w Danaco Nurt pokazuje rejestr Windows jako drzewo ścieżek, które przyjmują list, find, read, write i inne polecenia plikowe.',
+  },
+  '/docs/reference/report-output/': {
+    en: 'The report nurt-report/1 of a Danaco Nurt program: how it is reduced to a level of detail, rendered in four formats and carried in nurt-response/1.',
+    pl: 'Raport nurt-report/1 programu Danaco Nurt: redukcja do poziomu szczegółowości, renderowanie w czterech formatach i koperta odpowiedzi nurt-response/1.',
+  },
+  '/docs/specification/catalog/': {
+    en: 'The command catalog nurt-catalog/1, the single source of command signatures read by the binder, the help, the model description and the tool definitions.',
+    pl: 'Katalog poleceń nurt-catalog/1, jedyne źródło sygnatur poleceń, z którego czytają wiązanie, pomoc, opis dla modelu i definicje narzędzi.',
+  },
+  '/docs/specification/errors/': {
+    en: 'The error codes of Danaco Nurt: stable E_ codes with a message, the stage, the position in the program and ready replacements of the program text.',
+    pl: 'Kody błędów Danaco Nurt: stabilne kody E_ z komunikatem, etapem, pozycją w programie i gotowymi zamiennikami tekstu programu.',
+  },
+  '/docs/specification/services/': {
+    en: 'Shared services of Danaco Nurt: how a command of one group calls a capability of another through service traits, and the fallback when a group is absent.',
+    pl: 'Usługi współdzielone Danaco Nurt: jak polecenie jednej grupy wywołuje możliwość innej przez cechy usług i co się dzieje, gdy grupa nie jest załadowana.',
+  },
+  '/docs/specification/keypath/': {
+    en: 'Key paths of Danaco Nurt address values inside JSON, YAML, TOML, XML, INI, CSV and other structured documents, and are checked when the program is bound.',
+    pl: 'Ścieżki kluczy w Danaco Nurt adresują wartości w dokumentach JSON, YAML, TOML, XML, INI, CSV i innych, a ich poprawność sprawdza wiązanie programu.',
+  },
+  '/docs/specification/records/': {
+    pl: 'Wartości i rekordy Danaco Nurt: typy wartości, ich postać JSON nurt-value/1 oraz każdy rodzaj rekordu z polami, sprawdzane względem generowanego schematu.',
+  },
+  '/docs/specification/syntax-tree/': {
+    pl: 'Drzewa składni Danaco Nurt: tekst programu staje się drzewem nurt-ast/1, a po powiązaniu z katalogiem drzewem nurt-bound/1; Nurt wykonuje drzewo, nie tekst.',
+  },
+};
