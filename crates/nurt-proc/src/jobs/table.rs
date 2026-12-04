@@ -435,7 +435,7 @@ pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T, private: bool) ->
 ///
 /// Fails with `E_IO` when the file cannot be read or decoded.
 pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    let bytes = match read_replaced(path) {
+    let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(io_error(&format!("read {}", path.display()), &error)),
@@ -446,36 +446,6 @@ pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
             format!("cannot decode {}: {error}", path.display()),
         )
     })
-}
-
-/// Reads a file that another process may be replacing at this moment.
-///
-/// On Windows the replacement of a file by `write_atomic` leaves a short
-/// window in which the file is missing or cannot be opened, so a reader saw a
-/// running job vanish from the table. The read is repeated a few times before
-/// such an answer counts. Other systems replace the file in one step.
-fn read_replaced(path: &Path) -> io::Result<Vec<u8>> {
-    #[cfg(windows)]
-    {
-        /// Reads before the answer counts.
-        const ATTEMPTS: u32 = 4;
-        /// Time between two reads.
-        const PAUSE: std::time::Duration = std::time::Duration::from_millis(5);
-        for _ in 1..ATTEMPTS {
-            match fs::read(path) {
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        ErrorKind::NotFound | ErrorKind::PermissionDenied
-                    ) =>
-                {
-                    std::thread::sleep(PAUSE);
-                }
-                other => return other,
-            }
-        }
-    }
-    fs::read(path)
 }
 
 /// Removes a file; a missing file is not an error.

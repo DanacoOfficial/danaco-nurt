@@ -81,8 +81,10 @@ const SETTLE_TICK: Duration = Duration::from_millis(25);
 /// Pseudoconsole of a program.
 pub(crate) struct PseudoConsole {
     handle: Mutex<Option<HPCON>>,
-    /// Number of bytes read from the screen so far.
-    received: AtomicU64,
+    /// Number of bytes read from the screen so far; shared with the reader
+    /// of the screen, which must not hold the pseudoconsole itself, because
+    /// the last holder closes it and the reader ends only when it is closed.
+    received: Arc<AtomicU64>,
 }
 
 // SAFETY: the handle of a pseudoconsole is an opaque identifier that the
@@ -114,6 +116,9 @@ impl PseudoConsole {
     /// drops them. The wait ends when no output has arrived for
     /// `SETTLE_QUIET`, and after `SETTLE_LIMIT` at the latest.
     pub(crate) fn settle(&self) {
+        if self.raw().is_none() {
+            return;
+        }
         let start = Instant::now();
         let mut seen = self.received.load(Ordering::Acquire);
         let mut quiet_since = start;
@@ -221,7 +226,7 @@ impl Console {
         Ok(Self {
             pseudo: Arc::new(PseudoConsole {
                 handle: Mutex::new(Some(handle)),
-                received: AtomicU64::new(0),
+                received: Arc::new(AtomicU64::new(0)),
             }),
             input: Some(input_write),
             output: Some(output_read),
@@ -246,7 +251,7 @@ impl Console {
             .take()
             .map(|handle| Screen {
                 file: File::from(handle),
-                pseudo: Arc::clone(&self.pseudo),
+                received: Arc::clone(&self.pseudo.received),
             })
             .ok_or_else(|| io::Error::other("the output is taken"))
     }
@@ -256,14 +261,13 @@ impl Console {
 /// [`PseudoConsole::settle`] sees when the screen has gone quiet.
 pub(crate) struct Screen {
     file: File,
-    pseudo: Arc<PseudoConsole>,
+    received: Arc<AtomicU64>,
 }
 
 impl Read for Screen {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         let count = self.file.read(buffer)?;
-        self.pseudo
-            .received
+        self.received
             .fetch_add(u64::try_from(count).unwrap_or(u64::MAX), Ordering::AcqRel);
         Ok(count)
     }
