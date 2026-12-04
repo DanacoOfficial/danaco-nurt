@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents vm.list. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # vm.list
@@ -93,7 +93,7 @@ vm.list kind: switch
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `ssh` or `remote`. |
+| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `remote.run` or `remote.exec`. |
 | `E_MISSING_PARAM` | A kind of a machine has no `name`. | Name the machine. |
 | `E_NOT_FOUND` | No machine has the name, or Hyper-V is not installed. | Check the name with `vm.list`; enable the Hyper-V role. |
 | `E_INVALID_VALUE` | The name matches several machines. | Use the GUID. |

@@ -11,7 +11,7 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 
 ## Granice {#boundaries}
 
-Polecenia grupy `hyperv` zarządzają maszynami wirtualnymi hosta z systemem Windows, na którym działają i na którym zainstalowano rolę Hyper-V. Wywołują dostawcę CIM `root\virtualization\v2` usługi WMI bezpośrednio, więc nie jest potrzebny ani moduł Hyper-V programu PowerShell, ani `powershell.exe`. Użytkownik potrzebuje uprawnienia `administrator` albo członkostwa w lokalnej grupie Administratorzy funkcji Hyper-V. W systemach Linux i macOS każde polecenie kończy się `E_OS_ONLY`; aby zarządzać hostem z innego systemu, uruchom polecenie na hoście przez `ssh` lub `remote`.
+Polecenia grupy `hyperv` zarządzają maszynami wirtualnymi hosta z systemem Windows, na którym działają i na którym zainstalowano rolę Hyper-V. Wywołują dostawcę CIM `root\virtualization\v2` usługi WMI bezpośrednio, więc nie jest potrzebny ani moduł Hyper-V programu PowerShell, ani `powershell.exe`. Użytkownik potrzebuje uprawnienia `administrator` albo członkostwa w lokalnej grupie Administratorzy funkcji Hyper-V. W systemach Linux i macOS każde polecenie kończy się `E_OS_ONLY`; aby zarządzać hostem z innego systemu, uruchom polecenie na hoście przez `remote.run` lub `remote.exec`.
 
 Obiekty zwracane przez `vm.list` to rekordy `cim_object`: `class` to klasa CIM, `path` ścieżka obiektu, a `properties` właściwości dostawcy. Maszyna ma `Name` (GUID, stała tożsamość), `ElementName` (nazwa nadana przez użytkownika), `EnabledState` i słowo `State`.
 

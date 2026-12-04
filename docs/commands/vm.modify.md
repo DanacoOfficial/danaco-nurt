@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents vm.modify. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # vm.modify
@@ -74,7 +74,7 @@ vm.modify "web01" new_name: "web01-old"
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `ssh` or `remote`. |
+| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `remote.run` or `remote.exec`. |
 | `E_MISSING_PARAM` | `name` is missing. | Give the parameter. |
 | `E_NOT_FOUND` | No machine has the name. | Check the name with `vm.list`. |
 | `E_INVALID_VALUE` | The name matches several machines, a value is out of range, or the machine is not off. | Use the GUID; turn the machine off with `vm.power`. |
