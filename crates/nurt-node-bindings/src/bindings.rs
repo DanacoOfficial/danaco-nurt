@@ -71,6 +71,7 @@ declare_bindings! {
     constants,
     contextify,
     credentials,
+    crypto,
     diagnostics_channel,
     encoding_binding,
     errors,
