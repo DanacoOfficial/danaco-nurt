@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z basha {#bash-migration}
@@ -157,7 +157,7 @@ Rozwinięcia parametrów są tłumaczone na funkcje języka wyrażeń:
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
-Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` to `to_int(elapsed() / 1s)`, czyli pełne sekundy działania, w wartości, w arytmetyce i w warunku.
+Zmienne, które powłoka ustawia sama, są faktami o działającym programie: `$$` to `pid()`, `$PPID` to `parent_pid()`, `$HOSTNAME` to `hostname()`, `$RANDOM` to `random(0..32767)` i w skrypcie `$#` to `len(@args)`. Zmienna skryptu o tej samej nazwie ma pierwszeństwo. `$HOME`, `$USER`, `$PWD` i `$TMPDIR` zachowują błąd ze wskazówką do `host` i `base`, `$?` jest nazwą `exit_code`, którą czyta warunek `when` i `while`, a `$SECONDS` to `to_int(elapsed() / 1s)`, czyli pełne sekundy działania, w wartości, w arytmetyce i w warunku. `${PIPESTATUS[n]}` nie jest tłumaczone; błąd wskazuje pole `pipe_status` wyniku `run` (`let r = run […]`, potem `@r.pipe_status`).
 
 `${v:=x}` przypisuje podczas odczytu: staje się instrukcją `let v = evaluate default(@v, "x")` przed poleceniem, a rozwinięcie czyta `@v`; `: ${v:=x}` to tylko ta instrukcja. Przypisanie wewnątrz arytmetyki działa tak samo: `$((i += 2))` staje się `let i = evaluate @i + 2` i czyta `@i`, `$((++i))` i `$((i++))` zmieniają wartość o krok i czytają ją po kroku lub przed nim, a odczytywane są operatory `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` i `**=`. Wzorzec z `*`, `?` lub `[` jest dla `#` i `%` wzorcem glob, a dla `/` jest odrzucany.
 
@@ -258,7 +258,7 @@ Arytmetyczne `for ((i=A; i<=B; i+=S))` z granicami będącymi liczbami całkowit
 
 `f() { … }` i `function f { … }` stają się `define f(…) { … }`. Parametr jest nazywany od zmiennej, która przyjmuje `$1`, `$2` (`dir="$1"`, `days=${2:-30}`), a w przeciwnym razie nazywa się `arg1`, `arg2`, z adnotacją w raporcie. Wywołanie `f x y` staje się `f("x", "y")`.
 
-W skrypcie `$1`, `$2` i `$@` poza funkcjami stają się blokiem `params`, który rozpoczyna program, typ jest wyprowadzany z użycia (`path` dla operandu `rm`, `cp` i testów plików, `int` dla `-eq`, `-gt` i innych testów liczbowych, w przeciwnym razie `text`), wartość domyślna `${2:-30}` jest wartością domyślną parametru, `shift` przesuwa numerację, `$@` jest listą `args`, a `getopts` deklaruje jeden parametr na opcję: `bool` dla flagi, `text` dla opcji z argumentem. Program jest wywoływany przez `nurt run script.nurt dir: "/srv" days: 7`.
+W skrypcie `$1`, `$2` i `$@` poza funkcjami stają się blokiem `params`, który rozpoczyna program, typ jest wyprowadzany z użycia (`path` dla operandu `rm`, `cp` i testów plików, `int` dla `-eq`, `-gt` i innych testów liczbowych, w przeciwnym razie `text`), wartość domyślna `${2:-30}` jest wartością domyślną parametru, `shift` przesuwa numerację, `$@` jest listą `args`, `${10}` i dalsze są parametrami jak `$1` do `$9` (`$10` to `$1` i znak `0`, jak w bash), a `getopts` deklaruje jeden parametr na opcję: `bool` dla flagi, `text` dla opcji z argumentem. Program jest wywoływany przez `nurt run script.nurt dir: "/srv" days: 7`.
 
 ```text
 dir="$1"
