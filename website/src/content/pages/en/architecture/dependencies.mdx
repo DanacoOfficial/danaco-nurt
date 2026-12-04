@@ -5,7 +5,7 @@ section: architecture
 order: 6
 eyebrow: Architecture
 lead: Dependencies come from crates.io only, under permissive licences, and the policy file records a reason for every exception.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [architecture/crates, architecture/overview, quality/supply-chain, project/license]
 keywords: [dependencies, licences, cargo-deny, gix, sqlite, tree-sitter, musl, glibc]
 ---
@@ -19,7 +19,7 @@ keywords: [dependencies, licences, cargo-deny, gix, sqlite, tree-sitter, musl, g
 The product is licensed under Apache-2.0, and the `NOTICE` file accompanies every distribution. All dependencies are declared in `[workspace.dependencies]` of the root `Cargo.toml` and are checked by the policy file `deny.toml` with `cargo deny --locked check`, described in `docs/conventions/licensing.md`. The check evaluates the dependency graph for eight targets (x86-64 and aarch64 for Linux glibc, Linux musl, macOS and Windows MSVC) with all features enabled. Its rules:
 
 - **Sources.** Dependencies come from the crates.io registry only. An unknown registry and a git dependency are denied.
-- **Advisories.** Vulnerable, unsound and unmaintained crates are errors, and yanked crates are denied. The one ignored advisory in 0.1.6 is RUSTSEC-2026-0543 (`chrono`, unmaintained, no reported vulnerability), with a recorded reason: `macos-unifiedlogs` and `russh-util` require it.
+- **Advisories.** Vulnerable, unsound and unmaintained crates are errors, and yanked crates are denied. The one ignored advisory in 0.1.7 is RUSTSEC-2026-0543 (`chrono`, unmaintained, no reported vulnerability), with a recorded reason: `macos-unifiedlogs` and `russh-util` require it.
 - **Licences.** Only the licences below are allowed. Copyleft licences, GPL, LGPL and AGPL in every version, and licences that restrict the field of use are rejected. An expression with alternatives is accepted when one alternative is allowed, and the permissive alternative is the one used.
 - **Bans.** Wildcard version requirements are denied and multiple versions of one crate produce a warning. Eleven crates are banned by name, each with a reason, among them `openssl` and `openssl-sys` (TLS uses rustls), `git2` and `libgit2-sys` (Git support uses gix), `curl-sys` (HTTP uses ureq), `sequoia-openpgp` (LGPL; OpenPGP signatures are made by GnuPG), `libsystemd-sys` (LGPL; system journal files are read natively, with `zbus` for the bus), `serde_yaml` (unmaintained; documents use `saphyr`) and `unrar` (its licence forbids creating a RAR compressor).
 
@@ -33,7 +33,7 @@ Code copied from another project enters the repository when its licence is on th
 
 ## Categories of dependencies
 
-Release 0.1.6 locks 900 packages in `Cargo.lock`, including the workspace crates. The versions below are those of the lock file.
+Release 0.1.7 locks 1006 packages in `Cargo.lock`, including the workspace crates. The versions below are those of the lock file.
 
 | Category | What is used | Notes |
 |---|---|---|
@@ -50,6 +50,7 @@ Release 0.1.6 locks 900 packages in `Cargo.lock`, including the workspace crates
 | Command line | `clap`, `reedline`, `crossterm` | |
 | Operating system | `rustix`, `nix`, `libc`, `windows-sys`, `windows`, `windows-service`, `zbus`, `notify`, `sysinfo` | `macos-unifiedlogs` reads macOS log archives |
 | Node.js addon | `napi` 3.16.2 | crate `nurt-node` |
+| JavaScript engine | `rquickjs` 0.15.0 with QuickJS-ng | crate `nurt-js`; the engine of `node`, compiled from source with a C compiler |
 
 ## What is in the executable
 

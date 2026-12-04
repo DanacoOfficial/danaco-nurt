@@ -5,7 +5,7 @@ section: product
 order: 11
 eyebrow: Produkt
 lead: Każda integracja dociera do tego samego silnika — przez bibliotekę libnurt w Twoim procesie albo przez proces potomny uruchamiający nurt.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [product/ai-agents, architecture/c-interface, architecture/protocols, product/platforms]
 keywords: [powiązania, interfejs C, serwer języka, VS Code, tree-sitter, CI, kontenery, rozszerzenia]
 ---
@@ -28,7 +28,7 @@ Katalog `bindings/` zawiera klientów dla pięciu języków. Każdy oferuje to s
 
 Koła Pythona, pakiety platformowe Node oraz pakiety Java i .NET zawierają plik wykonywalny `nurt` i `libnurt` dla systemów Linux, macOS i Windows na architekturach x86-64 i ARM64. Moduł Go odnajduje plik wykonywalny przez `ClientOptions.Executable`, `NURT_EXECUTABLE` lub `PATH`. Każde powiązanie ma testy, które działają względem silnika, gdy wskazuje go `NURT_TEST_EXECUTABLE`.
 
-Względem programu z archiwum glibc dla Linuksa powiązania przechodzą te kontrole: Go (`go vet`, `go test -race`), Node (120 z 120 testów), .NET (105 testów zaliczonych) i Java 21 (101 z 101 testów), wszystkie w wersji 0.1.1, Linux, 27 listopada 2026. Krótki przykład z README Pythona:
+Krótki przykład z README Pythona:
 
 ```python
 from nurt import Nurt
@@ -74,7 +74,7 @@ Rozszerzenia dodają polecenia, formaty dokumentów i gramatyki bez zmieniania p
 | Feature devcontainera | `ghcr.io/danacoofficial/features/nurt:1` instaluje archiwum musl do `/usr/local/bin` w obrazach opartych na Debianie, Ubuntu, Alpine i Red Hat |
 | obrazy kontenerów | `nurt`, `nurt-ci` i `nurt-devcontainer` dla `linux/amd64` i `linux/arm64` |
 
-Obraz `nurt` ma `nurt` jako punkt wejścia; obraz `nurt-ci` domyślnie uruchamia `nurt` i wykonuje dowolne polecenie zadania CI. Workflow w `.github/workflows` są przykładami użycia, na przykład [bindings-python.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/.github/workflows/bindings-python.yml), [integrations-setup-nurt.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/.github/workflows/integrations-setup-nurt.yml) i [integrations-containers.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/.github/workflows/integrations-containers.yml). Krok workflow, który używa akcji:
+Obraz `nurt` ma `nurt` jako punkt wejścia; obraz `nurt-ci` domyślnie uruchamia `nurt` i wykonuje dowolne polecenie zadania CI. Workflow w `.github/workflows` są przykładami użycia, na przykład [bindings-python.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/bindings-python.yml), [integrations-setup-nurt.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/integrations-setup-nurt.yml) i [integrations-containers.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/integrations-containers.yml). Krok workflow, który używa akcji:
 
 ```yaml
 steps:

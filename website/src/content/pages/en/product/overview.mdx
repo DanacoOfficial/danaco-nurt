@@ -5,7 +5,7 @@ section: product
 order: 1
 eyebrow: Product
 lead: Danaco Nurt is a command shell and language where every change can be undone, built for people and AI agents.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents]
 keywords: [shell, language, journal, undo, agents]
 ---
@@ -59,16 +59,18 @@ The engine is a Rust library with a C interface (`libnurt`, `nurt.h`). The comma
 
 The command line program covers the whole language. `nurt check` validates a program and prints its canonical form, `nurt serve` and `nurt mcp` expose the engine to other programs, `nurt lsp` serves editors, and `nurt migrate` translates bash and PowerShell scripts into programs of the language. The command catalog holds the core commands and the optional groups; the [features](/product/features/) page lists them by the thing they work on.
 
+The same executable runs the scripts of other shells and runtimes: batch files as `cmd`, PowerShell scripts as `pwsh` without PowerShell and .NET, JavaScript programs as `node` and npm packages as `npm` and `npx` without Node.js, and the lines that other programs send to `sh` and `bash`. The file changes of batch files, PowerShell scripts and the npm commands that change a project go to the same journal, so `nurt undo` takes them back.
+
 ## Who it is for
 
 - **People at a terminal.** A shell where a mistaken `remove` or `replace` can be taken back, and where a program that cannot be valid is refused before it touches a file. See the [use cases](/product/use-cases/).
 - **AI agents and the platforms that host them.** The same engine is available as a tool through the Model Context Protocol, a JSON-RPC server or a library, and every call returns a report that a program can read. See [Nurt for AI agents](/product/ai-agents/).
-- **Teams moving off bash and PowerShell.** The documentation maps the habits of both shells to their forms in Nurt, and `nurt migrate` translates conditions, loops, functions and script parameters into `when`, `each`, `define` and `params`. See [migration](/product/migration/).
+- **Teams moving off bash and PowerShell.** The documentation maps the habits of both shells to their forms in Nurt, and `nurt migrate` translates conditions, loops, functions and script parameters into `when`, `each`, `define` and `params`. Scripts that are not translated run unchanged under `pwsh`, `cmd` and `sh`; the changes of `pwsh` and `cmd` go to the journal. See [migration](/product/migration/).
 
 ## Release and versions
 
-The current release is <Badge tone="accent">0.1.6</Badge>, dated 3 December 2026, a release of fixes: protected paths are refused through links and with elevated rights, an effect in a pipeline argument no longer bypasses the approval, a connection to a local address needs an approval, and comparisons of values of different types are errors. Release 0.1.5 of 30 November 2026 added the permanent removal [`erase`](/docs/commands/erase/) with a confirmation, the [`session`](/docs/commands/session/) whose changes can be listed, summarised and undone as a whole, [`recipe`](/docs/commands/recipe/), [`project.check`](/docs/commands/project.check/) and a [`verify`](/docs/commands/verify/) over several steps. A large change, or a change outside the project, waits for an approval, a change that does not fit the free space is refused before its first write, and every result begins with the verdict `OK`, `ERROR` or `DECISION`. The release has archives for Linux and Windows and the setup wizard for Windows; macOS is built from source. The [release notes](/project/releases/) list the content of every release.
+The current release is <Badge tone="accent">0.1.7</Badge>, dated 4 December 2026. It runs batch files, PowerShell scripts, Node.js programs and npm packages with the one executable, makes `nurt` the stand-in of `sh` and `bash`, and adds the groups `directory`, `defender`, `iis`, `hyperv` and `remote`. The release has archives for Linux and Windows and the setup wizard for Windows; macOS is built from source. The [release notes](/project/releases/) list the content of every release.
 
 The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the changelog. The rules of compatibility are on the [versioning](/project/versioning/) page.
 
-Measured results: 13,965 tests passed in the workspace run (version 0.1.1, Linux, 27 November 2026); 13,455 tests passed on Windows 11 (version 0.1.1); 775 of 775 comparisons with git agree (version 0.1.1); 19 end-to-end scenarios passed on a clean system (version 0.1.1). The [quality](/quality/overview/) pages describe the test suites.
+Measured results: 20,102 tests passed in the workspace run (version 0.1.7, Linux, 4 December 2026); 775 of 775 comparisons with git agree (version 0.1.7); 19 scenarios passed with the `gnu` archive on a clean Debian 13 (version 0.1.7). The [quality](/quality/overview/) pages describe the test suites.

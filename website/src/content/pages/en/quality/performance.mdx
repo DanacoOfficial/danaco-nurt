@@ -4,8 +4,8 @@ description: "Measured performance of Danaco Nurt, the limits enforced by tests 
 section: quality
 order: 4
 eyebrow: Quality
-lead: The measured changes of search, replace and journal cost, the limits of a run, the limits that the tests enforce, the scale tests and the benchmark of tasks.
-updated: 2026-11-28
+lead: Search, replace and journal cost, the limits of a run, the limits that the tests enforce, the scale tests and the benchmark of tasks.
+updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
 keywords: [performance, benchmark, journal, search, replace, spool_max, scale, nurt-bench]
@@ -15,17 +15,11 @@ keywords: [performance, benchmark, journal, search, replace, spool_max, scale, n
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Search and replace in 0.1.2
+## Search and replace with a regular expression
 
-Search and replace with a regular expression no longer take time quadratic in the number of matches on one line. The bounds of the line of a match are derived from the match instead of being searched again from the start of the line.
+Search and replace with a regular expression take time linear in the number of matches on one line. The bounds of the line of a match are derived from the match instead of being searched again from the start of the line.
 
-| Case | Before | After |
-|---|---|---|
-| 20,000 matches on a line of 60,000 bytes (version 0.1.2) | 2.5 s | about 0.1 s |
-| 20,000 matches, replacement with a regular expression with groups (version 0.1.2, debug build) | 2.5 s | 0.09 s |
-| 40,000 matches, same replacement (version 0.1.2, debug build) | 9.5 s | 0.18 s |
-
-## Journal cost in 0.1.1
+## Journal cost
 
 Operations on many small files, for example a `replace` over thousands of files and its `undo`, write cheaper journal entries:
 
@@ -33,7 +27,7 @@ Operations on many small files, for example a `replace` over thousands of files 
 - in a `preserve` call with at least 64 targets, the previous content of files up to 4096 bytes is kept in the manifest, and the new files and directories are flushed with one call before the commit, not one flush per file;
 - manifests of operations with at least 256 targets use format version 2, and the entry of an undo of thousands of files is about seven times smaller.
 
-The undo of one million removed files takes 5.3 times the duration of the removal (version 0.1.1). The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-journal/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
+The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-journal/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
 
 ## Limits of a run
 
@@ -64,7 +58,7 @@ The test binaries named `perf` run alone, with all threads of the machine reserv
 
 ## Scale tests
 
-The test `remove_tree_1e6_is_undone_and_redone` removes a tree of one million files, then undoes and redoes the removal. The scale tests (11 tests) ended with exit code 0, and the removal of 1,000,000 files took 24 minutes (version 0.1.1, Linux, 27 November 2026).
+The test `remove_tree_1e6_is_undone_and_redone` removes a tree of one million files, then undoes and redoes the removal.
 
 ## The benchmark of tasks
 
@@ -75,6 +69,6 @@ The test `remove_tree_1e6_is_undone_and_redone` removes a tree of one million fi
 - The entry rule of the protocol supports further work on a Nurt condition when the completion and cost criteria hold pooled over the models and for four of six models, and no run is harmed.
 - The model configurations in `bench/protocol/models` are six: `alibaba-qwen`, `anthropic`, `deepseek`, `google`, `meta-llama` and `openai`. The mock model `--model mock:<file>` runs without network access.
 
-The workflow `bench-oracles.yml` validates the tasks, runs the unit tests of the oracle on Linux, Windows and macOS, and runs the reference solutions in bash on Linux and in PowerShell on Windows. 648 tasks were validated and 112 oracle tests passed (version 0.1.1, 27 November 2026).
+The workflow `bench-oracles.yml` validates the tasks, runs the unit tests of the oracle on Linux, Windows and macOS, and runs the reference solutions in bash on Linux and in PowerShell on Windows. 648 tasks were validated and 122 oracle tests passed, 3 skipped (version 0.1.7, Linux, 4 December 2026).
 
 The documentation of the [journal](/docs/guide/journal/) describes the entries whose cost this page measures, and the [testing](/quality/testing/) page lists how the scale tests are run.

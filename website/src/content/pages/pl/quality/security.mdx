@@ -5,7 +5,7 @@ section: quality
 order: 6
 eyebrow: Jakość
 lead: Co program robi, by ograniczyć skutki pomyłki lub wrogiego programu, jak podatność jest zgłaszana i obsługiwana oraz jakie kontrole chronią kod i wydania.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [quality/supply-chain, product/ai-agents, architecture/protocols, project/support]
 keywords: [bezpieczeństwo, podatność, uprawnienia, podniesienie uprawnień, zalecenia, sekrety, polityka]
 ---
@@ -16,7 +16,7 @@ keywords: [bezpieczeństwo, podatność, uprawnienia, podniesienie uprawnień, z
 
 ## Zgłaszanie podatności
 
-Podejrzenia podatności zgłasza się e-mailem na adres `support@danaco-group.pl` z tematem zaczynającym się od `[security] nurt`, a nie w publicznym zgłoszeniu, pull requeście ani dyskusji. Zgłoszenia przyjmowane są po angielsku lub po polsku. Polityką jest plik [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/SECURITY.md); strona dokumentacji to [Bezpieczeństwo](/pl/docs/guide/security/).
+Podejrzenia podatności zgłasza się e-mailem na adres `support@danaco-group.pl` z tematem zaczynającym się od `[security] nurt`, a nie w publicznym zgłoszeniu, pull requeście ani dyskusji. Zgłoszenia przyjmowane są po angielsku lub po polsku. Polityką jest plik [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md); strona dokumentacji to [Bezpieczeństwo](/pl/docs/guide/security/).
 
 Zgłoszenie podaje dotkniętą wersję, commit lub artefakt wydania, system operacyjny i architekturę, problem i jego skutki oraz kroki odtworzenia. Polityka ustala te docelowe terminy:
 
@@ -33,7 +33,7 @@ Zakres obejmuje plik wykonywalny `nurt` i `libnurt`, serwer Model Context Protoc
 
 ## Wspierane wersje
 
-Wersja 0.1.0 jest pierwszym wydaniem; bieżące wydanie to 0.1.6. Do pierwszego wydania stabilnego poprawki bezpieczeństwa trafiają do gałęzi `main` i są publikowane w nowym wydaniu.
+Wersja 0.1.0 jest pierwszym wydaniem; bieżące wydanie to 0.1.7. Do pierwszego wydania stabilnego poprawki bezpieczeństwa trafiają do gałęzi `main` i są publikowane w nowym wydaniu.
 
 ## Właściwości powłoki
 
@@ -65,7 +65,7 @@ Konsola uruchamia otrzymane programy; to host decyduje, które programy uruchami
 
 ## Kontrole w CI
 
-Lint przestrzeni roboczej ustawia `unsafe_code = "deny"`, a `unsafe` jest dozwolone tylko w skrzynkach wywołujących interfejsy systemu operacyjnego lub obce, z komentarzem `// SAFETY:` przy każdym bloku. Clippy zabrania `unwrap_used`, `expect_used`, `panic`, `dbg_macro` i `print_stdout` w kodzie produkcyjnym. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa, a codzienny przebieg `ci.yml` ocenia nowe zalecenia bezpieczeństwa. Przepływy działają z dostępem do odczytu zawartości repozytorium, pobierają kod bez zachowywania poświadczeń i przypinają każdą akcję do skrótu commitu. Kontrola higieny odrzuca katalogi domowe prawdziwych użytkowników, adresy sieci prywatnych i inną zawartość, która nie należy do publicznego repozytorium. Dziennik zmian zapisuje, że przegląd kodu wersji 0.1.0 poprawił błędy w każdej skrzynce.
+Lint przestrzeni roboczej ustawia `unsafe_code = "deny"`, a `unsafe` jest dozwolone tylko w skrzynkach wywołujących interfejsy systemu operacyjnego, biblioteki zewnętrzne albo silnik JavaScript, dla skrzynki, modułu albo funkcji wykonującej wywołanie. Clippy zabrania `unwrap_used`, `expect_used`, `panic`, `dbg_macro` i `print_stdout` w kodzie produkcyjnym. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa, a codzienny przebieg `ci.yml` ocenia nowe zalecenia bezpieczeństwa. Przepływy działają z dostępem do odczytu zawartości repozytorium, pobierają kod bez zachowywania poświadczeń i przypinają każdą akcję do skrótu commitu. Kontrola higieny odrzuca katalogi domowe prawdziwych użytkowników, adresy sieci prywatnych i inną zawartość, która nie należy do publicznego repozytorium. Dziennik zmian zapisuje, że przegląd kodu wersji 0.1.0 poprawił błędy w każdej skrzynce.
 
 ## Zalecenia bezpieczeństwa naprawione w 0.1.1
 

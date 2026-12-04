@@ -5,7 +5,7 @@ section: product
 order: 3
 eyebrow: Product
 lead: Every change to files is recorded with the state that preceded it, so that it can be reviewed, undone and applied again.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
 keywords: [journal, undo, redo, history, crash recovery, retention]
 ---
@@ -32,7 +32,7 @@ The previous content is kept by moving a removed entry into the journal, exchang
 | Command | Function |
 |---|---|
 | `history` | lists operations, latest first; filters by `state`, `path`, `since`, `before` and `deleted` |
-| `undo` | reverses one operation, every operation since a point, the changes of one file, or selected items of an operation |
+| `undo` | reverses one operation, every operation since a point or a mark, the changes of one file, selected items of an operation, or a whole session (`session: true`) |
 | `redo` | applies an undone operation again |
 | `session.mark` | names a point of the session; `undo since:` accepts the name |
 | `session.changes` | lists the net change of every file that the session changed |
@@ -94,7 +94,7 @@ At every instant of a crash the previous content of every target exists in at le
 
 The journal directory of a volume is shared by every account that works on it, and `history`, `undo` and `redo` show the entries of the calling account. A range selected with `to` covers the operations of the current session, and `all_sessions` extends it to the others.
 
-An entry expires when the number of later operations, its age or the bytes held on the volume exceed a limit. The defaults keep the last 30 operations and the operations of the last 30 minutes. Since 0.1.5 the limits of steps and of age apply to sessions that have ended: a session ends after `journal.session_idle` without an operation (4 hours by default), and until then all its operations stay undoable.
+An entry expires when the number of later operations, its age or the bytes held on the volume exceed a limit. The defaults keep the last 30 operations and the operations of the last 30 minutes. The operations of a running session stay undoable whatever their age and count; the limits of steps and of age apply to sessions that ended, and a session ends after `journal.session_idle` without an operation (default `4h`). `session.mark` names a point of the session, `session.changes` lists the net change of every file the session changed, and `session.summary` writes what the session changed as Markdown or JSON. Since 0.1.5 the limits of steps and of age apply to sessions that have ended: a session ends after `journal.session_idle` without an operation (4 hours by default), and until then all its operations stay undoable.
 
 | Command | Function |
 |---|---|

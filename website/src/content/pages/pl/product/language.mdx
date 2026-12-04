@@ -5,7 +5,7 @@ section: product
 order: 4
 eyebrow: Produkt
 lead: Program to potok typowanych rekordów. Zanim cokolwiek się zmieni, jest analizowany, poprawiany i wiązany z katalogiem poleceń.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/commands, product/effect-reports, product/journal-and-undo, architecture/engine]
 keywords: [język, potok, rekordy, etapy, konstrukcje sterujące, poprawki, kody błędów, check]
 ---
@@ -76,7 +76,7 @@ Przepis książki kucharskiej [edycja wielu plików](/pl/docs/cookbook/edit-many
 
 ## Konstrukcje sterujące
 
-Od wersji 0.1.1 język ma `when` z `otherwise when` i `otherwise`, pętle `each`, `repeat until` i `while` z `break` i `continue`, `steps` dla kilku zmian w jednym wywołaniu, funkcje z `define` oraz parametry skryptu z `params`. Drzewo składni ma wersję 1.1; dokumenty wersji 1.0 są odczytywane bez zmian.
+Od wersji 0.1.1 język ma `when` z `otherwise when` i `otherwise`, pętle `each`, `repeat until` i `while` z `break` i `continue`, `steps` dla kilku zmian w jednym wywołaniu, funkcje z `define` oraz parametry skryptu z `params`. Od wersji 0.1.7 język dodaje łańcuch potoków `A && B || C`, `try { … } on_error as e { … } finally { … }`, deklaracje sprzątania `on_exit { … }` i `on_signal interrupt { … }`, `return` z wartością i typ wyniku funkcji (`define f(n: int): int { … }`), `exit N`, `import "lib.nurt"` oraz blok `with cwd: … env: … { … }`. Drzewo składni ma wersję 1.2; dokumenty wersji 1.0 i 1.1 są odczytywane bez zmian.
 
 ```nurt
 steps {

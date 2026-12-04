@@ -18,7 +18,6 @@ export type FactId =
   | 'specFiles'
   | 'tests'
   | 'gitComparisons'
-  | 'windowsTests'
   | 'scenarios'
   | 'platforms'
   | 'license'
@@ -85,7 +84,7 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/guide/',
   },
   optionalGroups: {
-    value: '18',
+    value: '19',
     kind: 'stated',
     label: { en: 'optional command groups', pl: 'opcjonalnych grup poleceń' },
     source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
@@ -106,31 +105,24 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/specification/',
   },
   tests: {
-    value: format(13965),
+    value: format(20102),
     kind: 'measured',
     label: { en: 'tests passed in the workspace run', pl: 'testów zaliczonych w przebiegu przestrzeni roboczej' },
-    source: { en: 'version 0.1.1, Linux, 27 November 2026', pl: 'wersja 0.1.1, Linux, 27 listopada 2026' },
+    source: { en: 'version 0.1.7, Linux, 4 December 2026', pl: 'wersja 0.1.7, Linux, 4 grudnia 2026' },
     href: '/quality/testing/',
   },
   gitComparisons: {
-    value: '775 / 775',
+    value: '775',
     kind: 'measured',
     label: { en: 'comparisons with git agree', pl: 'porównań z gitem zgodnych' },
-    source: { en: 'nurt-git-difftest, version 0.1.1', pl: 'nurt-git-difftest, wersja 0.1.1' },
+    source: { en: 'nurt-git-difftest, version 0.1.7', pl: 'nurt-git-difftest, wersja 0.1.7' },
     href: '/quality/conformance/',
-  },
-  windowsTests: {
-    value: format(13455),
-    kind: 'measured',
-    label: { en: 'tests passed on Windows 11, none failed', pl: 'testów zaliczonych na Windows 11, żaden niezaliczony' },
-    source: { en: 'version 0.1.1, Windows 11', pl: 'wersja 0.1.1, Windows 11' },
-    href: '/quality/testing/',
   },
   scenarios: {
     value: '19',
     kind: 'measured',
     label: { en: 'end-to-end scenarios passed on a clean system', pl: 'scenariuszy end-to-end zaliczonych na czystym systemie' },
-    source: { en: 'release archives, version 0.1.1', pl: 'archiwa wydania, wersja 0.1.1' },
+    source: { en: 'release archives, version 0.1.7, Debian 13', pl: 'archiwa wydania, wersja 0.1.7, Debian 13' },
     href: '/quality/testing/',
   },
   platforms: {

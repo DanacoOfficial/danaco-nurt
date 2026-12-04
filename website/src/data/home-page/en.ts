@@ -27,6 +27,7 @@ export const homeEn: HomeContent = {
       { icon: 'file-text', title: 'A report of every run', text: 'Each run returns a report of its effects in text, JSON or Markdown form. The schema of the report is published in the specification.', path: '/product/effect-reports/', shell: false, program: 'replace /oldName\\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"' },
       { icon: 'bot', title: 'Built for AI agents', text: 'The same engine runs as a command line program, as a Model Context Protocol server, as a JSON-RPC server, as a language server and as a C library.', path: '/product/ai-agents/', shell: true, program: 'nurt mcp --stdio\nnurt serve --stdio' },
       { icon: 'boxes', title: 'One executable, no tools to install', text: 'File, text, archive, document, code, version control, network and system operations are implemented in the program and do not invoke external tools.', path: '/product/platforms/', shell: false, program: 'git.status "/home/user/app"\narchive.list "/home/user/dl/data.zip"\nhttp.request "https://example.com/health" |> assert count: 1' },
+      { icon: 'terminal', title: 'Runs the scripts you already have', text: 'The same executable runs batch files as cmd, PowerShell scripts as pwsh, JavaScript programs as node and npm packages as npm, without PowerShell, .NET or Node.js. The changes of batch files, PowerShell scripts and npm installs go to the journal.', path: '/product/features/', shell: true, program: 'pwsh -Command "Remove-Item /tmp/x.txt"\nnurt undo' },
     ],
   },
   statement: {

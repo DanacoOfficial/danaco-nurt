@@ -4,8 +4,8 @@ description: "Zmierzona wydajność Danaco Nurt, limity egzekwowane przez testy 
 section: quality
 order: 4
 eyebrow: Jakość
-lead: Zmierzone zmiany wyszukiwania, zamiany i kosztu dziennika, limity uruchomienia, limity egzekwowane przez testy, testy skali i benchmark zadań.
-updated: 2026-11-28
+lead: Wyszukiwanie, zamiana i koszt dziennika, limity uruchomienia, limity egzekwowane przez testy, testy skali i benchmark zadań.
+updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
 keywords: [wydajność, benchmark, dziennik, wyszukiwanie, zamiana, spool_max, skala, nurt-bench]
@@ -15,17 +15,11 @@ keywords: [wydajność, benchmark, dziennik, wyszukiwanie, zamiana, spool_max, s
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Wyszukiwanie i zamiana w 0.1.2
+## Wyszukiwanie i zamiana wyrażeniem regularnym
 
-Wyszukiwanie i zamiana z wyrażeniem regularnym nie zajmują już czasu kwadratowego względem liczby dopasowań w jednym wierszu. Granice wiersza dopasowania są wyprowadzane z dopasowania zamiast szukane od nowa od początku wiersza.
+Wyszukiwanie i zamiana z wyrażeniem regularnym zajmują czas liniowy względem liczby dopasowań w jednym wierszu. Granice wiersza dopasowania są wyprowadzane z dopasowania zamiast szukane od nowa od początku wiersza.
 
-| Przypadek | Przed | Po |
-|---|---|---|
-| 20 000 dopasowań w wierszu o długości 60 000 bajtów (wersja 0.1.2) | 2,5 s | około 0,1 s |
-| 20 000 dopasowań, zamiana wyrażeniem regularnym z grupami (wersja 0.1.2, kompilacja debug) | 2,5 s | 0,09 s |
-| 40 000 dopasowań, ta sama zamiana (wersja 0.1.2, kompilacja debug) | 9,5 s | 0,18 s |
-
-## Koszt dziennika w 0.1.1
+## Koszt dziennika
 
 Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików i jego `undo`, zapisują tańsze wpisy dziennika:
 
@@ -33,7 +27,7 @@ Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików 
 - w wywołaniu `preserve` z co najmniej 64 celami poprzednia zawartość plików do 4096 bajtów jest przechowywana w manifeście, a nowe pliki i katalogi są zapisywane na dysk jednym wywołaniem przed zatwierdzeniem, a nie jednym zapisem na plik;
 - manifesty operacji z co najmniej 256 celami używają formatu w wersji 2, a wpis cofnięcia tysięcy plików jest około siedmiu razy mniejszy.
 
-Cofnięcie jednego miliona usuniętych plików trwa 5,3 razy dłużej niż usunięcie (wersja 0.1.1). Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-journal/src/undo.rs` dopuszcza do sześciu czasów trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` uruchamia `replace` i `undo` na 3000 plików i wymaga, by każde zakończyło się w 60 sekund.
+Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-journal/src/undo.rs` dopuszcza do sześciu czasów trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` uruchamia `replace` i `undo` na 3000 plików i wymaga, by każde zakończyło się w 60 sekund.
 
 ## Limity uruchomienia
 
@@ -64,7 +58,7 @@ Pliki testowe o nazwie `perf` działają osobno, z zarezerwowanymi wszystkimi w�
 
 ## Testy skali
 
-Test `remove_tree_1e6_is_undone_and_redone` usuwa drzewo miliona plików, a następnie cofa i ponawia usunięcie. Testy skali (11 testów) zakończyły się kodem wyjścia 0, a usunięcie 1 000 000 plików trwało 24 minuty (wersja 0.1.1, Linux, 27 listopada 2026).
+Test `remove_tree_1e6_is_undone_and_redone` usuwa drzewo miliona plików, a następnie cofa i ponawia usunięcie.
 
 ## Benchmark zadań
 
@@ -75,6 +69,6 @@ Test `remove_tree_1e6_is_undone_and_redone` usuwa drzewo miliona plików, a nast
 - Reguła wejścia protokołu wspiera dalszą pracę nad warunkiem Nurt, gdy kryteria ukończenia i kosztu zachodzą łącznie dla modeli oraz dla czterech z sześciu modeli i żadne uruchomienie nie wyrządza szkody.
 - Konfiguracji modeli w `bench/protocol/models` jest sześć: `alibaba-qwen`, `anthropic`, `deepseek`, `google`, `meta-llama` i `openai`. Model próbny `--model mock:<plik>` działa bez dostępu do sieci.
 
-Przepływ `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe wyroczni na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 112 testów wyroczni (wersja 0.1.1, 27 listopada 2026).
+Przepływ `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe wyroczni na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 122 testy wyroczni, 3 pominięto (wersja 0.1.7, Linux, 4 grudnia 2026).
 
 Dokumentacja [dziennika](/pl/docs/guide/journal/) opisuje wpisy, których koszt mierzy ta strona, a strona [testowanie](/pl/quality/testing/) podaje, jak uruchamia się testy skali.

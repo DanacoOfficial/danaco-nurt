@@ -5,7 +5,7 @@ section: product
 order: 3
 eyebrow: Produkt
 lead: Każda zmiana plików jest zapisywana razem ze stanem, który ją poprzedzał, aby można ją było przejrzeć, cofnąć i zastosować ponownie.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
 keywords: [dziennik, cofanie, ponawianie, historia, odtwarzanie po awarii, retencja]
 ---
@@ -32,7 +32,7 @@ Poprzednia zawartość jest zachowywana przez przeniesienie usuniętego wpisu do
 | Polecenie | Funkcja |
 |---|---|
 | `history` | wypisuje operacje, od najnowszej; filtruje według `state`, `path`, `since`, `before` i `deleted` |
-| `undo` | odwraca jedną operację, każdą operację od danego punktu, zmiany jednego pliku albo wybrane elementy operacji |
+| `undo` | odwraca jedną operację, każdą operację od danego punktu lub znacznika, zmiany jednego pliku, wybrane elementy operacji albo całą sesję (`session: true`) |
 | `redo` | stosuje cofniętą operację ponownie |
 | `session.mark` | nazywa punkt sesji; `undo since:` przyjmuje tę nazwę |
 | `session.changes` | wymienia wypadkową zmianę każdego pliku, który sesja zmieniła |
@@ -94,7 +94,7 @@ W każdej chwili awarii poprzednia zawartość każdego celu istnieje w co najmn
 
 Katalog dziennika woluminu jest wspólny dla każdego konta, które na nim pracuje, a `history`, `undo` i `redo` pokazują wpisy konta wywołującego. Zakres wybrany przez `to` obejmuje operacje bieżącej sesji, a `all_sessions` rozszerza go na pozostałe.
 
-Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywane na woluminie przekroczą limit. Domyślnie zachowywanych jest ostatnich 30 operacji oraz operacje z ostatnich 30 minut. Od wersji 0.1.5 limity liczby kroków i wieku dotyczą sesji zakończonych: sesja kończy się po czasie `journal.session_idle` bez operacji (domyślnie 4 godziny), a do tego czasu wszystkie jej operacje pozostają odwracalne.
+Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywane na woluminie przekroczą limit. Domyślnie zachowywanych jest ostatnich 30 operacji oraz operacje z ostatnich 30 minut. Operacje trwającej sesji pozostają możliwe do cofnięcia niezależnie od ich wieku i liczby; limity kroków i wieku dotyczą sesji zakończonych, a sesja kończy się po czasie `journal.session_idle` bez operacji (domyślnie `4h`). `session.mark` nazywa punkt sesji, `session.changes` wypisuje wypadkową zmianę każdego pliku zmienionego w sesji, a `session.summary` zapisuje, co sesja zmieniła, jako Markdown lub JSON. Od wersji 0.1.5 limity liczby kroków i wieku dotyczą sesji zakończonych: sesja kończy się po czasie `journal.session_idle` bez operacji (domyślnie 4 godziny), a do tego czasu wszystkie jej operacje pozostają odwracalne.
 
 | Polecenie | Funkcja |
 |---|---|

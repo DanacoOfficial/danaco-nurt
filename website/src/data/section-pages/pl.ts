@@ -171,15 +171,13 @@ export const sectionPagesPl: SectionPagesContent = {
       table: {
         columns: ['Kontrola', 'Co weryfikuje', 'Wynik'],
         rows: [
-          ['Testy przestrzeni roboczej', 'zachowanie skrzynek, poziom jednostkowy i integracyjny', '13 965 zaliczonych (wersja 0.1.1, Linux, 27 listopada 2026)'],
-          ['Testy na Windows 11', 'ten sam zestaw na Windows', '13 455 zaliczonych, żaden niezaliczony (wersja 0.1.1)'],
-          ['Testy różnicowe względem git', 'polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy', '775 z 775 zgodnych (wersja 0.1.1)'],
-          ['Zgodność wiązań', 'Go, Node, .NET, Java i Python wywołują silnik tak, jak opisuje specyfikacja', 'wiązania przechodzą; Python 136 z 136 (wersja 0.1.1)'],
-          ['Scenariusze na czystym systemie', 'archiwa wydania działają na minimalnym Debianie 13', '19 scenariuszy zaliczonych; archiwa `gnu` i `musl` zaliczone (wersja 0.1.1)'],
+          ['Testy przestrzeni roboczej', 'zachowanie skrzynek, poziom jednostkowy i integracyjny', '20 102 zaliczonych (wersja 0.1.7, Linux, 4 grudnia 2026)'],
+          ['Testy różnicowe względem git', 'polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy', '775 z 775 zgodnych (wersja 0.1.7)'],
+          ['Scenariusze na czystym systemie', 'archiwa wydania działają na minimalnym Debianie 13', '19 scenariuszy zaliczonych z archiwum `gnu` (wersja 0.1.7)'],
           ['Pokrycie wierszy', 'udział wierszy wykonywanych przez testy', 'zadanie wymaga 80 procent dla przestrzeni roboczej i 90 procent dla sześciu skrzynek krytycznych'],
-          ['Lint i format', 'formatowanie, ostrzeżenia kompilatora i clippy', '`fmt` i `clippy -D warnings` bez uwag na Linuksie i Windows (wersja 0.1.1)'],
-          ['Polityka zależności', 'licencje, zakazy, źródła i zalecenia bezpieczeństwa', '`cargo deny` bez błędów; `cargo audit` kod wyjścia 0 (wersja 0.1.1)'],
-          ['Testy pakietów', 'instalatory, pakiety i manifesty', '174 z 174 (wersja 0.1.1)'],
+          ['Lint i format', 'formatowanie, ostrzeżenia kompilatora i clippy', '`fmt` i `clippy -D warnings` bez uwag w Linuksie (wersja 0.1.7)'],
+          ['Polityka zależności', 'licencje, zakazy, źródła i zalecenia bezpieczeństwa', 'zaliczona, bez ustaleń (wersja 0.1.7)'],
+          ['Testy pakietów', 'instalatory, pakiety i manifesty', '42 testy skryptów wydania zaliczone (wersja 0.1.7)'],
         ],
       },
     },
@@ -187,9 +185,9 @@ export const sectionPagesPl: SectionPagesContent = {
       eyebrow: 'Siedem obszarów',
       title: 'Gdzie opisany jest każdy rodzaj dowodu',
       cells: [
-        { slug: 'testing', icon: 'flask-conical', title: 'Testowanie', note: 'Zestawy, platformy, testy z uprawnieniami i woluminami, aarch64 oraz scenariusze na archiwach wydania.' },
+        { slug: 'testing', icon: 'flask-conical', title: 'Testowanie', note: 'Zestawy, platformy, odbiór na czystych systemach, woluminy specjalne oraz scenariusze na archiwach wydania.' },
         { slug: 'conformance', icon: 'check-check', title: 'Zgodność', note: 'Porównanie z gitem, specyfikacja, zestaw zgodności wiązań i program zgodności.' },
-        { slug: 'performance', icon: 'gauge', title: 'Wydajność', note: 'Zmierzone zmiany w 0.1.2 i 0.1.1, limity egzekwowane przez testy i testy skali.' },
+        { slug: 'performance', icon: 'gauge', title: 'Wydajność', note: 'Wyszukiwanie, zamiana i koszt dziennika, limity egzekwowane przez testy i testy skali.' },
         { slug: 'reliability', icon: 'hard-drive', title: 'Niezawodność', note: 'Co dziennik gwarantuje po awarii i na pełnym dysku oraz które skutki są oznaczane jako nieodwracalne.' },
         { slug: 'security', icon: 'shield-check', title: 'Bezpieczeństwo', note: 'Model bezpieczeństwa, polityka uprawnień, zgłaszanie podatności i kontrole w ciągłej integracji.' },
         { slug: 'supply-chain', icon: 'package-check', title: 'Łańcuch dostaw i wydania', note: 'Polityka zależności, sposób budowy, sum kontrolnych i podpisywania archiwów oraz ich weryfikacja.' },
@@ -302,18 +300,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.6',
-      version: '0.1.6',
-      date: '3 grudnia 2026',
-      text: 'Wydanie poprawek do 0.1.5: ścieżki chronione odrzucane także przez dowiązania i przy podniesionych uprawnieniach, żaden skutek nie omija zatwierdzenia, zatwierdzanie połączeń z adresami lokalnymi, błędy przy porównaniu różnych typów, cofnięcie zachowujące późniejsze zmiany innych wierszy oraz pomoc po polsku.',
+      title: 'Wersja 0.1.7',
+      version: '0.1.7',
+      date: '4 grudnia 2026',
+      text: 'Jeden plik wykonywalny uruchamia pliki wsadowe jako cmd, skrypty PowerShell jako pwsh, programy JavaScript jako node i pakiety npm jako npm i npx oraz zastępuje sh i bash; do katalogu dochodzą grupy directory, defender, iis, hyperv i remote.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-12-04', title: 'Wersja 0.1.7', text: 'Interpretery cmd, pwsh, node, npm i npx, nurt jako sh i bash oraz pięć nowych grup poleceń.' },
         { label: '2026-12-03', title: 'Wersja 0.1.6', text: 'Poprawki: ścieżki chronione, zatwierdzanie, porównania typów, cofnięcie zmienionego pliku i pomoc po polsku.' },
         { label: '2026-11-30', title: 'Wersja 0.1.5', text: 'Polecenia erase, session, recipe i project.check, verify obejmujące kilka kroków, zatwierdzanie ryzykownych zmian i werdykt w pierwszym wierszu.' },
-        { label: '2026-11-29', title: 'Wersja 0.1.3', text: 'Odpowiedzi w częściach czytanych dalej poleceniem next, katalog bazowy sesji interaktywnej i krótsze wyniki read.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Z czego składa się projekt' },
@@ -322,7 +320,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Trzy systemy operacyjne, po jednym pliku wykonywalnym',
       lead: 'nurt w Linuksie i macOS, nurt.exe w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.6'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.7'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],
