@@ -79,7 +79,16 @@ impl World {
     fn put(&self, name: &str, text: &str) {
         let path = self.root.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        fs::write(&path, text).unwrap();
+        // `import` refuses a file that its group can write, which a umask of
+        // 002 gives; the files of the tests are written as with a umask of 022
+        // whatever the umask of the host.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&path).unwrap().permissions().mode();
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode & !0o022)).unwrap();
+        }
     }
 
     fn read(&self, name: &str) -> Option<String> {
