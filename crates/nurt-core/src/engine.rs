@@ -1577,6 +1577,7 @@ impl Engine {
         report
             .notable
             .extend(crate::shell_notice::notices(&compiled.bound));
+        report.sort_notable();
         Ok((report, stages))
     }
 
