@@ -426,6 +426,10 @@ pub(crate) fn concise_view(error: &RuntimeError, command: Option<&str>, ansi: bo
             }
         }
     };
+    let message = match error.nurt_code {
+        Some(code) => format!("{} ({code})", error.message),
+        None => error.message.clone(),
+    };
     match &error.position {
         Some(position) if position.file.is_some() => {
             let file = position
@@ -460,14 +464,14 @@ pub(crate) fn concise_view(error: &RuntimeError, command: Option<&str>, ansi: bo
                 " ".repeat(column.saturating_sub(1)),
                 "~".repeat(width)
             ));
-            for line in error.message.lines() {
+            for line in message.lines() {
                 text.push_str(&format!("{start}{gutter} | {line}{end}\n"));
             }
             text
         }
         _ => {
             let mut text = String::new();
-            for (index, line) in error.message.lines().enumerate() {
+            for (index, line) in message.lines().enumerate() {
                 if index == 0 {
                     text.push_str(&format!("{start}{header}: {line}{end}\n"));
                 } else {
@@ -520,6 +524,30 @@ impl Interp {
             }
         }
         record
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::concise_view;
+    use crate::error::RuntimeError;
+
+    #[test]
+    fn concise_view_ends_the_message_with_the_nurt_code() {
+        let error = RuntimeError::dotnet_unavailable("System.Windows.Forms.Form");
+        assert_eq!(
+            concise_view(&error, None, false),
+            "RuntimeException: The .NET type or member 'System.Windows.Forms.Form' is not available in Danaco Nurt; use a cmdlet or a Nurt command instead. (E_DOTNET_UNAVAILABLE)\n"
+        );
+    }
+
+    #[test]
+    fn concise_view_without_a_nurt_code_is_the_message() {
+        let error = RuntimeError::new("System.IO.FileNotFoundException", "missing");
+        assert_eq!(
+            concise_view(&error, None, false),
+            "FileNotFoundException: missing\n"
+        );
     }
 }
 
