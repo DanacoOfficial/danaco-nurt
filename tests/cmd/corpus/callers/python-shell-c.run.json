@@ -1,0 +1,4 @@
+{
+  "command_line": "/c \"{SCRIPT} x\"",
+  "platform": "any"
+}
