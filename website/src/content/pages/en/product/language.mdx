@@ -4,7 +4,7 @@ description: "The Danaco Nurt language: command pipelines, values and records, c
 section: product
 order: 4
 eyebrow: Product
-lead: "A program is a pipeline of commands that pass records with named fields. Before execution Nurt parses the program, corrects minor notation errors and verifies it against the command definitions."
+lead: "A Nurt program is a pipeline of commands that process records with named fields. Before execution, the program is parsed, minor notation errors are corrected, and the program is verified against the command definitions."
 updated: 2026-12-04
 related: [product/commands, product/effect-reports, product/journal-and-undo, architecture/engine]
 keywords: [language, pipeline, records, stages, control constructs, corrections, error codes, check]
@@ -16,30 +16,30 @@ keywords: [language, pipeline, records, stages, control constructs, corrections,
 
 ## Programs and pipelines
 
-A program is a sequence of statements separated by line breaks. A statement is a pipeline or a `let` binding. A pipeline is a command followed by commands joined with `|>`; a line break before `|>` continues the pipeline. `let name = pipeline` stores a result and `@name` uses it, so a value keeps its type from one statement to the next.
+A program is a sequence of statements separated by line breaks. A statement is either a pipeline or a `let` assignment. A pipeline consists of an initial command followed by further commands joined by the `|>` operator; a line break preceding `|>` does not terminate the pipeline. The assignment `let name = pipeline` stores the result of a pipeline, and the reference `@name` makes it available to subsequent statements with its value type preserved.
 
 ```nurt
 let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(1h)
 @recent |> count
 ```
 
-Each stage takes records and returns records, a single value or nothing, so no stage parses the text of another one. The [language guide](/docs/guide/language/) describes every form. A stage that needs the whole input in memory, such as `sort`, `last` or `group`, collects it with a bound: exceeding `limits.max_records` fails with `E_LIMIT`, and records are never dropped silently.
+Each command in a pipeline accepts records and returns records, a single value or an empty result; no command parses the text output of another command. All constructs are described in the [language guide](/docs/guide/language/). Commands that require the entire input in memory, such as `sort`, `last` and `group`, operate within a limit: exceeding `limits.max_records` terminates execution with `E_LIMIT`, and records are never discarded without notice.
 
 ## Values, records and key paths
 
-| Kind | Written as | Example |
+| Kind | Notation | Example |
 |---|---|---|
 | Text | double quotes | `"/home/user/app"` |
 | Raw text | `r"…"` or `r#"…"#` | `r#"import "fmt""#` |
 | Regular expression | between slashes, flags `i m s x` | `/oldName\(/i` |
-| Size | number and unit | `10mb` (decimal), `10mib` (binary) |
+| Size | number with unit | `10mb` (decimal), `10mib` (binary) |
 | Duration | numbers with units | `1h30m` |
-| Range | bounds inclusive | `10..20`, `40..`, `all` |
+| Range | inclusive bounds | `10..20`, `40..`, `all` |
 | List, map | brackets, braces | `["a", "b"]`, `{CI: "1"}` |
 
-The [records specification](/docs/specification/records/) defines the value types and the kinds of record, among them `entry`, `line`, `match`, `process`, `commit` and `operation`. A record has fields in a fixed order, and sizes are bytes and durations milliseconds in JSON. A path that is not valid Unicode keeps its native bytes beside its display form.
+The value types and record kinds, including `entry`, `line`, `match`, `process`, `commit` and `operation`, are defined in the [records specification](/docs/specification/records/). Record fields have a fixed order; in JSON format, sizes are expressed in bytes and durations in milliseconds. A path that is not valid Unicode retains its original bytes alongside its display form.
 
-Documents are addressed by key paths, which the binder converts before any command runs; a malformed key is reported as `E_KEY_SYNTAX`:
+Document elements are addressed by key paths, which are converted during verification, before any command is executed; a malformed key path results in the error `E_KEY_SYNTAX`:
 
 ```nurt
 read "/home/user/app/package.json" key: "scripts.test"
@@ -47,24 +47,24 @@ set "/home/user/app/package.json" key: "keywords[+]" value: "cli"
 read "/home/user/app/users.json" key: "users[?age >= 18 and active].name"
 ```
 
-The [key path specification](/docs/specification/keypath/) defines the syntax. Expressions in `filter`, `sort`, `select`, `assert` and `evaluate` use `== != < <= > >= ~ !~ in and or not + - * /`, where `~` matches a regular expression.
+The key path syntax is defined in the [key path specification](/docs/specification/keypath/). Expressions in `filter`, `sort`, `select`, `assert` and `evaluate` use the operators `== != < <= > >= ~ !~ in and or not + - * /`, where `~` denotes a regular expression match.
 
 ## Reading and modifying commands
 
-A pipeline is executed in fixed steps, and steps 0 to 4 make no changes.
+A pipeline is executed in a fixed sequence of steps; steps 0 to 4 make no changes.
 
-| Step | Name | Effect |
+| Step | Name | Changes |
 |---|---|---|
 | 0, 1 | parse, bind | none |
-| 2 | read | reads only |
-| 3 | check (`assert`) | none; failure changes nothing |
-| 4 | plan | reads only; `preview` ends here |
-| 5 | apply | the change, through a journal transaction |
+| 2 | read | read only |
+| 3 | check (`assert`) | none; an unmet condition stops execution |
+| 4 | plan | read only; `preview` mode ends at this step |
+| 5 | apply | changes within a journal transaction |
 | 5a | after | none |
-| 6 | verify | failure rolls the effect back |
+| 6 | verify | a failure rolls the changes back |
 | 7 | report | none |
 
-A pipeline has one modifying stage or one stage that runs a program; a second one fails with `E_ONE_EFFECT`, whose first candidate is the same pipelines inside `steps`. Only `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` and `group` can follow the effect. `verify` is the last stage and rolls the change back when its check fails:
+A pipeline may contain one modifying command or one command that runs a program; a second such command results in the error `E_ONE_EFFECT`, and the first proposed correction places both pipelines in a `steps` block. Only `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` and `group` may follow a modifying command. The `verify` command is the last element of a pipeline and rolls the changes back if verification fails:
 
 ```nurt
 search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
@@ -72,11 +72,11 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-The cookbook recipe [editing many files](/docs/cookbook/edit-many-files/) uses this form. Syntax variants A and B produce the same syntax tree; variant C writes every argument by name. The program text is not executed: the syntax tree is, and the journal and the report store its hash (`ast_hash`).
+This construct is used in the cookbook recipe [editing many files](/docs/cookbook/edit-many-files/). Syntax variants A and B produce an identical syntax tree; variant C requires every argument to be named. The syntax tree, not the program text, is executed; the journal and the report store the hash of the tree (`ast_hash`).
 
 ## Control constructs
 
-Since 0.1.1 the language has `when` with `otherwise when` and `otherwise`, the loops `each`, `repeat until` and `while` with `break` and `continue`, `steps` for several changes in one call, functions with `define`, and script parameters with `params`. Since 0.1.7 the language adds the chain `A && B || C` of pipelines, `try { … } on_error as e { … } finally { … }`, the cleanup declarations `on_exit { … }` and `on_signal interrupt { … }`, `return` with a value and the result type of a function (`define f(n: int): int { … }`), `exit N`, `import "lib.nurt"` and the block `with cwd: … env: … { … }`. The syntax tree has version 1.2; documents of versions 1.0 and 1.1 are read unchanged.
+Since version 0.1.1, the language supports the conditional statement `when` with `otherwise when` and `otherwise` clauses, the loops `each`, `repeat until` and `while` with `break` and `continue`, the `steps` block for grouping several changes in one call, functions defined with `define`, and script parameters declared with `params`. Version 0.1.7 introduces pipeline chains `A && B || C`, error handling with `try { … } on_error as e { … } finally { … }`, the cleanup handlers `on_exit { … }` and `on_signal interrupt { … }`, `return` with a value, function result types (`define f(n: int): int { … }`), `exit N`, file inclusion with `import "lib.nurt"`, and the block `with cwd: … env: … { … }`. The syntax tree has version 1.2; documents of versions 1.0 and 1.1 are read without modification.
 
 ```nurt
 steps {
@@ -85,42 +85,42 @@ steps {
 }
 ```
 
-A construct is one journal entry and is all or nothing: when a part fails, the changes already made are rolled back, and the parts that cannot be rolled back, such as a program run, are listed before the change. `preview` computes the chosen branch, the iterations and every effect without a change, and types, names and arity are checked before any effect. Without `limit`, a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes). A parameter of type `bool` written without a value is `true`, so `remove "/tmp/x" preview` is valid.
+A control construct forms a single journal entry and is executed atomically: if any part fails, the changes already made are rolled back, and operations that cannot be rolled back, such as running a program, are listed before any change is made. The `preview` mode determines the selected branch, the number of iterations and all changes without applying them, and types, names and argument counts are verified before execution. A loop without the `limit` parameter terminates on reaching `loop.max_iterations` (10,000) or `loop.max_time` (10 minutes). A parameter of type `bool` given without a value takes the value `true`; consequently, `remove "/tmp/x" preview` is valid.
 
 ## Automatic corrections
 
-Danaco Nurt recognises the constructs of other shells and forms with small errors. A correction changes the form of a program and never its meaning, and applied corrections are listed in the report. Two rules govern a name that touches a change:
+Danaco Nurt recognises the constructs of other shells and notation containing minor errors. A correction changes only the form of a program, never its meaning, and every applied correction is recorded in the report. Two rules apply to misspelt command names:
 
-- A misspelt name of a command that only reads is corrected and the program runs.
-- A misspelt name of a command that changes files or runs a program, such as `remvoe`, is answered with `E_AMBIGUOUS` in step 1. Nothing runs, and `candidates` holds ranked programs, the first of them ready to be sent again.
+- A misspelt name of a reading command is corrected automatically, and the program is executed.
+- A misspelt name of a command that modifies files or runs a program, such as `remvoe`, results in the response `E_AMBIGUOUS` at step 1. The program is not executed, and the `candidates` field contains ranked proposals for a corrected program; the first proposal is ready to be resubmitted.
 
-`undo op: 18` is corrected to `undo id: 18` (rule L06). The constructs of bash and PowerShell and their equivalents are in the cheat sheets for [bash](/docs/cheatsheets/nurt-for-bash-users/) and [PowerShell](/docs/cheatsheets/nurt-for-powershell-users/).
+The notation `undo op: 18` is corrected to `undo id: 18` (rule L06). The constructs of bash and PowerShell and their Nurt equivalents are listed in the cheat sheets for [bash](/docs/cheatsheets/nurt-for-bash-users/) and [PowerShell](/docs/cheatsheets/nurt-for-powershell-users/) users.
 
 ## Error codes
 
-An error has a stable code with the prefix `E_`, a message in English and, where known, the stage, the position and replacements of the program text. Codes are added only within a major version, and the meaning of a code never changes.
+Every error has a fixed code with the prefix `E_`, a message in English and, where available, the step number, the location in the program and proposed replacements of the program text. New codes are added only within a major version, and the meaning of an existing code never changes.
 
-| Code | Stage | Meaning |
+| Code | Step | Meaning |
 |---|---|---|
-| `E_SYNTAX` | 0 | the program does not follow the grammar |
-| `E_UNKNOWN_COMMAND`, `E_UNKNOWN_PARAM` | 1 | unknown name; `expected` lists up to eight nearest names |
-| `E_TYPE` | 1, 2 | a value or record stream has a type the place does not accept |
-| `E_ASSERT` | 3, 4, 5a | an assertion does not hold |
+| `E_SYNTAX` | 0 | the program does not conform to the grammar of the language |
+| `E_UNKNOWN_COMMAND`, `E_UNKNOWN_PARAM` | 1 | unknown name; the `expected` field lists up to eight closest names |
+| `E_TYPE` | 1, 2 | a value or record stream has a type not permitted at that position |
+| `E_ASSERT` | 3, 4, 5a | an assertion condition is not met |
 
-An error of the stages parse and bind describes the mistake in the program and its correction, and the system remains unchanged. The [error specification](/docs/specification/errors/) lists every code.
+An error reported at the parse and bind steps describes the mistake in the program and how to correct it, and the system remains unchanged. The complete list of codes is in the [error specification](/docs/specification/errors/).
 
 ## Validation before execution
 
-`nurt check` parses, corrects and binds a program, prints its canonical form and the effect, and changes nothing. `preview: true` runs a changing program through steps 0 to 4 and reports the targets. `assert` states the expected number of targets inside the program.
+The `nurt check` command parses, corrects and verifies a program, then displays its canonical form and effect type without making any change. The parameter `preview: true` executes a modifying program through steps 0 to 4 and returns the list of objects that would be changed. The `assert` command specifies the expected number of such objects within the program.
 
 ```sh
 nurt check -e 'remove "/home/user/app/build"'
 ```
 
 <Callout type="note" title="Versions">
-  The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the changelog.
+  The language, the syntax tree, the command catalog, the report format and the C interface have separate version numbers; changes between 0.x versions are described in the changelog.
 </Callout>
 
 ## See also
 
-The [command catalog](/product/commands/) defines the names, parameters and types that binding checks. The [change report](/product/effect-reports/) describes the result, and the guide on [text editing](/docs/guides/text-editing/) shows the editing commands in pipelines.
+The names, parameters and types verified before execution are defined in the [command catalog](/product/commands/). The result of an execution is described in the [change report](/product/effect-reports/), and editing commands in pipelines are presented in the [text editing](/docs/guides/text-editing/) guide.
