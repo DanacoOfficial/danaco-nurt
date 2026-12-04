@@ -34,6 +34,10 @@ nurt-contracts = { workspace = true }
 nurt-fs = { workspace = true }
 notify = { workspace = true }
 url = { workspace = true }
+md-5 = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+getrandom = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
