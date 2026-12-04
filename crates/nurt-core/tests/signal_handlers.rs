@@ -180,8 +180,10 @@ fn no_statement_runs_after_exec() {
     let world = world();
     nurt_core::allow_replacement();
     drop(nurt_core::take_replacement());
+    // The program `true` lies in `/usr/bin` on Linux and on macOS, which has no
+    // `/bin/true`.
     let program = format!(
-        "on_exit {{\n    write \"{cleaned}\" \"cleaned\" mode: overwrite\n}}\nexec [\"/bin/true\"] cwd: \"{root}\"\nwrite \"{after}\" \"after\" mode: overwrite\n",
+        "on_exit {{\n    write \"{cleaned}\" \"cleaned\" mode: overwrite\n}}\nexec [\"/usr/bin/true\"] cwd: \"{root}\"\nwrite \"{after}\" \"after\" mode: overwrite\n",
         cleaned = world.at("cleaned"),
         root = world.at(""),
         after = world.at("after"),

@@ -116,7 +116,9 @@ fn a_missing_name_offers_the_nearest_entry_of_the_directory() {
         std::fs::write(temp.path().join(name), "x").unwrap();
     }
     let engine = engine(temp.path(), "");
-    let missing = temp.path().join("CONFIG.toml");
+    // The name differs in case and in one letter, so that it is missing also
+    // on a file system that ignores case, as on macOS.
+    let missing = temp.path().join("CONFG.toml");
     let target = temp.path().join("out.toml");
     let report = run(
         &engine,
@@ -415,7 +417,9 @@ fn a_fix_stays_on_one_line_relative_to_the_base_and_names_the_replaced_file() {
         base: Some(root.display().to_string()),
         ..Default::default()
     };
-    let program = "insert \"// head\" in: [\"a.txt\", \"B.txt\"] line: 1";
+    // The name differs in case and in one letter, so that it is missing also
+    // on a file system that ignores case, as on macOS.
+    let program = "insert \"// head\" in: [\"a.txt\", \"BB.txt\"] line: 1";
     let report = engine
         .run(&Request::program(program).with_options(options))
         .report;
@@ -428,7 +432,7 @@ fn a_fix_stays_on_one_line_relative_to_the_base_and_names_the_replaced_file() {
     assert!(fix.contains("\"b.txt\""), "{fix}");
     assert_eq!(
         error.found.as_deref(),
-        Some("B.txt, nearest b.txt"),
+        Some("BB.txt, nearest b.txt"),
         "{error:?}"
     );
 }
