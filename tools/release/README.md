@@ -71,7 +71,7 @@ cargo build --release -p nurt-cli
 tools/release/scenarios.sh target/release/nurt /tmp/nurt-scenarios
 ```
 
-Each scenario runs in its own empty temporary directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. The temporary directories are created under `$TMPDIR` (the volume of that directory shares one journal, which scenario T01 relies on) and are removed at the end.
+Each scenario runs in its own empty temporary directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. The temporary directories are created under `$TMPDIR` (the volume of that directory shares one journal, which scenario T01 relies on) and are removed at the end. The journal is inactive on a memory-backed volume, so a `$TMPDIR` on `tmpfs` or `ramfs` ends the script with exit code 2 before the first scenario; on such a system set `TMPDIR` to a directory on a disk volume.
 
 The results directory receives `results.tsv` (identifier, status, reason, separated by tabs), `table.txt` (the table printed at the end) and `<id>.log` (the output of every command of the scenario).
 
