@@ -26,10 +26,14 @@ use nurt_core::config::ConfigSources;
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
+/// The engine over `dir` with a reserve of 1 MiB, so that the journal keeps the
+/// commit whatever the free space of the volume.
 fn engine(dir: &Path) -> Engine {
+    let space = nurt_core::config::toml_table("[space]\nreserve = \"1mib\"\n", "test")
+        .expect("the space of the test is a table");
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
         .with_fs(nurt_fs::system_fs())
-        .with_sources(ConfigSources::isolated())
+        .with_sources(ConfigSources::isolated().with_embedded(space))
         .with_state_dir(dir.join("state"))
         .with_system_journal()
         .with_system_services()

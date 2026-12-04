@@ -20,6 +20,22 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- The tests of the engine no longer depend on the place of the target directory
+  of the build nor on the free space of its volume: the tests of calls,
+  closures, control flow, signal handlers and the trace declare their
+  temporary directory as the project, and the tests that undo or roll back a
+  change set a reserve of 1 MiB, so that the journal stays active on a CI
+  runner whose free space is below the default reserve of 15 % of the volume.
+  The test of the protected paths expects the problem `home` for `/home` when
+  the home directory of the account lies there. The golden bound trees carry
+  the current revision of the catalog.
+- The check of the repository content admits the Polish descriptions of the
+  documentation pages of the website and the audience titles of its section
+  pages; the overview page of the product names its card section without a
+  generic heading.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added

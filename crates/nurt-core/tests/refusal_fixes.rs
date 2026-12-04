@@ -27,13 +27,14 @@ use nurt_core::config::{ConfigSources, toml_table};
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
-/// The engine over `dir`, which is declared as the project, so that a write there
-/// is not a write in the home directory outside the project, wherever the
-/// temporary directory of the host is.
+/// The engine over `dir`, which is declared as the project, with a reserve of
+/// 1 MiB, so that a write there is neither a write in the home directory
+/// outside the project nor left without a journal, wherever the temporary
+/// directory of the host is and whatever the free space of its volume.
 fn engine(dir: &Path, overrides: &str) -> Engine {
     let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     let overrides = format!(
-        "{overrides}\n[scope]\nproject_roots = [{:?}]\n",
+        "{overrides}\n[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
         root.to_string_lossy()
     );
     let overrides = overrides.as_str();
