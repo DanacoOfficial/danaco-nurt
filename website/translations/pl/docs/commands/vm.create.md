@@ -77,7 +77,7 @@ vm.create disk path: "D:/vm/data.vhdx" size: 100gib dynamic: false
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `ssh` lub `remote`. |
+| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `remote.run` lub `remote.exec`. |
 | `E_MISSING_PARAM` | Brakuje `name` maszyny albo `path` lub `size` dysku. | Podaj parametr. |
 | `E_INVALID_VALUE` | Nazwa, generacja, pamięć, procesory lub ścieżka są nieprawidłowe. | Odczytaj komunikat; wymienia on granice. |
 | `E_EXISTS` | Maszyna lub plik już istnieje. | Wybierz inną nazwę lub ścieżkę. |

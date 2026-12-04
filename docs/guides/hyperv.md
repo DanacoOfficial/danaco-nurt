@@ -11,14 +11,14 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 <!-- Responsibility:   Documents hyperv. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hyperv
 
 ## Boundaries
 
-The commands of the group `hyperv` manage the virtual machines of the Windows host on which they run, with the Hyper-V role installed. They call the CIM provider `root\virtualization\v2` of WMI directly, so neither the module Hyper-V of PowerShell nor `powershell.exe` is needed. The user needs the privilege `administrator` or membership of the local group Hyper-V Administrators. On Linux and macOS every command ends with `E_OS_ONLY`; to manage a host from another system, run the command on the host through `ssh` or `remote`.
+The commands of the group `hyperv` manage the virtual machines of the Windows host on which they run, with the Hyper-V role installed. They call the CIM provider `root\virtualization\v2` of WMI directly, so neither the module Hyper-V of PowerShell nor `powershell.exe` is needed. The user needs the privilege `administrator` or membership of the local group Hyper-V Administrators. On Linux and macOS every command ends with `E_OS_ONLY`; to manage a host from another system, run the command on the host through `remote.run` or `remote.exec`.
 
 The objects that `vm.list` returns are `cim_object` records: `class` is the CIM class, `path` the object path and `properties` the properties of the provider. A machine has `Name` (the GUID, the stable identity), `ElementName` (the name that the user gave), `EnabledState` and the word `State`.
 
