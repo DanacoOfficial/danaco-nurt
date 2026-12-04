@@ -50,7 +50,7 @@ impl Personality {
         Personality::Npx,
     ];
 
-    /// Selection by the file name of argv[0]: stem without extension, lower case.
+    /// Selection by the file name of `argv[0]`: stem without extension, lower case.
     ///
     /// `sh`, `dash`, `ash` give [`Personality::Sh`]; `bash` gives
     /// [`Personality::Bash`]; `cmd` gives [`Personality::Cmd`]; `pwsh`,
@@ -78,7 +78,7 @@ impl Personality {
     }
 
     /// Selection with the override: a value of [`PERSONALITY_VARIABLE`] equal to
-    /// a name returned by [`Personality::name`] wins over argv[0]; an empty or
+    /// a name returned by [`Personality::name`] wins over `argv[0]`; an empty or
     /// unknown value is ignored.
     pub fn select(argv0: &OsStr, overriding: Option<&OsStr>) -> Personality {
         overriding

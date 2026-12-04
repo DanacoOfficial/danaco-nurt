@@ -19,7 +19,7 @@
 //!
 //! * a **source text** module (`new ModuleWrap(url, context, source, lineOffset,
 //!   columnOffset, idSymbol)`): the constructor checks the syntax, `getModuleRequests()`
-//!   lists the static requests that [`esm_scan`](crate::esm_scan) finds,
+//!   lists the static requests that [`esm_scan`] finds,
 //!   `link(modules)` records which URL answers each request, and `evaluate()`
 //!   runs the source with the engine. While the engine links the module, its
 //!   module host asks the registry for the URL of every request
