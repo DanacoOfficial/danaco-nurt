@@ -1030,6 +1030,11 @@ pub enum FormatError {
     State(String),
     /// The checksum of an item state file is missing or wrong.
     Checksum,
+    /// The file belongs to another account and the process may not read it,
+    /// for example a state file written by a process of the administrator in
+    /// the journal of an account. The entry is treated as damaged, so that
+    /// one such entry does not stop the journal.
+    Unreadable(String),
 }
 
 impl std::fmt::Display for FormatError {
@@ -1040,6 +1045,9 @@ impl std::fmt::Display for FormatError {
             Self::Version(version) => write!(f, "unsupported manifest version {version}"),
             Self::State(text) => write!(f, "unknown entry state `{}`", text.trim_end()),
             Self::Checksum => f.write_str("checksum of the item state file does not match"),
+            Self::Unreadable(path) => {
+                write!(f, "journal file {path} cannot be read: permission denied")
+            }
         }
     }
 }
@@ -1164,7 +1172,21 @@ pub fn write_all(handle: &mut dyn nurt_contracts::fs::WriteHandle, bytes: &[u8])
 ///
 /// Returns the read error or the format error of [`Manifest::decode`].
 pub fn read_manifest(fs: &dyn Fs, path: &AbsPath) -> Result<Manifest, ReadError> {
-    Ok(Manifest::decode(&read_bytes(fs, path)?)?)
+    Ok(Manifest::decode(&read_entry_file(fs, path)?)?)
+}
+
+/// Reads a file of an entry. A file the process may not read is reported as
+/// [`FormatError::Unreadable`]: the entry is damaged for this account, and the
+/// callers that skip or mark a malformed entry treat it the same way instead
+/// of failing the whole journal.
+fn read_entry_file(fs: &dyn Fs, path: &AbsPath) -> Result<Vec<u8>, ReadError> {
+    match read_bytes(fs, path) {
+        Ok(bytes) => Ok(bytes),
+        Err(error) if error.kind == FsErrorKind::PermissionDenied => Err(ReadError::Format(
+            FormatError::Unreadable(path.as_path().display().to_string()),
+        )),
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Reads and parses a state file.
@@ -1173,7 +1195,7 @@ pub fn read_manifest(fs: &dyn Fs, path: &AbsPath) -> Result<Manifest, ReadError>
 ///
 /// Returns the read error or the format error of [`StateRecord::decode`].
 pub fn read_state(fs: &dyn Fs, path: &AbsPath) -> Result<StateRecord, ReadError> {
-    Ok(StateRecord::decode(&read_bytes(fs, path)?)?)
+    Ok(StateRecord::decode(&read_entry_file(fs, path)?)?)
 }
 
 /// Writes a state file atomically through a temporary file in `temp_dir`.
@@ -1199,10 +1221,10 @@ pub fn write_state(
 /// Returns the read error, and [`FormatError::Checksum`] for a damaged file,
 /// so that the caller decides conservatively.
 pub fn read_items(fs: &dyn Fs, path: &AbsPath) -> Result<Items, ReadError> {
-    match read_bytes(fs, path) {
+    match read_entry_file(fs, path) {
         Ok(bytes) => Ok(Items::decode(&bytes)?),
-        Err(error) if error.kind == FsErrorKind::NotFound => Ok(Items::default()),
-        Err(error) => Err(error.into()),
+        Err(ReadError::Fs(error)) if error.kind == FsErrorKind::NotFound => Ok(Items::default()),
+        Err(error) => Err(error),
     }
 }
 
@@ -2191,6 +2213,36 @@ pub(crate) mod tests {
             bytes[position] = byte;
             let _ = Manifest::decode(&bytes);
         }
+    }
+
+    #[test]
+    fn an_entry_file_of_another_user_reads_as_a_damaged_entry() {
+        use nurt_contracts::fs::FsErrorKind;
+
+        use super::{FormatError, ReadError, read_items, read_manifest, read_state};
+        use crate::volumes::testfs::{TestFs, abs};
+
+        let fs = TestFs::new();
+        fs.mkdir_p("/j/ops/000000000001");
+        fs.write_file("/j/ops/000000000001/STATE", b"committed\n");
+        fs.write_file("/j/ops/000000000001/op.json", b"{}");
+        fs.write_file("/j/ops/000000000001/ITEMS", b"");
+        fs.fail(
+            "open_read",
+            "/j/ops/000000000001",
+            FsErrorKind::PermissionDenied,
+        );
+        let unreadable =
+            |error: ReadError| matches!(error, ReadError::Format(FormatError::Unreadable(_)));
+        assert!(unreadable(
+            read_state(&fs, &abs("/j/ops/000000000001/STATE")).unwrap_err()
+        ));
+        assert!(unreadable(
+            read_manifest(&fs, &abs("/j/ops/000000000001/op.json")).unwrap_err()
+        ));
+        assert!(unreadable(
+            read_items(&fs, &abs("/j/ops/000000000001/ITEMS")).unwrap_err()
+        ));
     }
 }
 

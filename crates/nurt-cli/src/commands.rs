@@ -29,6 +29,7 @@ use crate::integrations;
 use crate::output;
 use crate::repl;
 use crate::script_tests;
+use crate::setup;
 use crate::text;
 use crate::tool_definition::{self, ToolOptions};
 
@@ -58,6 +59,7 @@ pub fn run_subcommand(
         "history" | "undo" | "redo" => journal_shortcut(name, args, io, source),
         "ext" => integrations::ext::run_with_engine(args, io, source),
         "doctor" => doctor::run(args, io, source),
+        "setup" => setup::run(args, io),
         "version" => version(args, io),
         other => integrations::run(other, args),
     }

@@ -35,14 +35,14 @@ use std::time::Duration;
 use nurt_contracts::config::ConfigLayer;
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, FileLock, Fs, FsWrite, VolumeId, VolumeInfo};
+use nurt_contracts::fs::{AbsPath, FileLock, Follow, Fs, FsWrite, VolumeId, VolumeInfo};
 use nurt_contracts::journal::{
     Eligibility, ExpiredEntry, ExpiryReason, JournalStore, OpId, RecoveryReport, ServiceLiveness,
     SweepReport, VolumeState,
 };
 use nurt_fs::failpoint::NoFailpoints;
 use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_journal::volumes::{JournalDirectories, Registry};
+use nurt_journal::volumes::{JournalDirectories, Registry, log_dir};
 use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
 use nurt_space::probe::VolumeProbe;
@@ -310,6 +310,33 @@ fn journal_fs(
     nurt_fs::system_fs()
 }
 
+/// Refuses a state directory that belongs to another user than the one the
+/// journal writes as. A process of the administrator started with the state
+/// directory of an account (for example `sudo env XDG_STATE_HOME=...`) would
+/// otherwise write the sequence, the index and the entries of that account
+/// as the administrator, and the account could no longer read its own
+/// journal. Such a process keeps the journal of the account only through the
+/// elevation of the account (`privilege: elevated`).
+fn check_state_owner(fs: &dyn Fs, state_dir: &AbsPath) -> Result<()> {
+    let Some(owner) = fs.journal_owner() else {
+        return Ok(());
+    };
+    let Ok(meta) = fs.metadata(state_dir, Follow::NoFollow) else {
+        return Ok(());
+    };
+    match meta.uid {
+        Some(uid) if uid != owner => Err(Error::new(
+            ErrorCode::Permission,
+            format!(
+                "the state directory {state_dir} belongs to user {uid}, and this process \
+                 writes as user {owner}; run the program as the owner of the state \
+                 directory or give the process its own state directory"
+            ),
+        )),
+        _ => Ok(()),
+    }
+}
+
 fn with_providers(
     builder: JournalBuilder,
     registry: Option<Arc<RegistryProvider>>,
@@ -331,6 +358,7 @@ fn build(
 ) -> Result<(Arc<Journal>, Option<Error>, Arc<VolumeProbe>)> {
     let state_dir = AbsPath::new(state_root.to_path_buf()).map_err(Error::from)?;
     let fs: Arc<dyn FsWrite> = journal_fs(account, state_root);
+    check_state_owner(fs.as_ref(), &state_dir)?;
     let reader: Arc<dyn Fs> = fs.clone();
     let settings = loaded.config();
     let catalog = Arc::new(LateCatalog::default());
@@ -378,6 +406,15 @@ fn build(
     )
     .with_availability(volumes.clone());
     let user_limits = state_dir.join_name(USER_LIMITS_FILE).map_err(Error::from)?;
+    // The command log (`nurt.log`) lies in the system directory of the account
+    // or next to the trash; a failure to select it keeps the state directory.
+    let log = log_dir(
+        fs.as_ref(),
+        &settings.journal,
+        &Registry::new(state_dir.clone()),
+        &state_dir,
+    )
+    .unwrap_or_else(|_| state_dir.clone());
     let builder = JournalBuilder::new(
         fs,
         admission_handle.clone(),
@@ -386,6 +423,7 @@ fn build(
         Arc::new(limits),
         state_dir,
     )
+    .log_dir(log)
     .user_config(user_limits)
     .review_interval(REVIEW_INTERVAL)
     .space_reporter(admission_handle.clone());

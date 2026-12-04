@@ -67,7 +67,7 @@ Niektóre ścieżki nigdy nie są usuwane, przenoszone ani nadpisywane w całoś
 | `root` | Korzeń systemu plików: `/` oraz korzeń każdego dysku w Windows. |
 | `home` | Katalog domowy konta i każdy jego katalog nadrzędny; katalog domowy każdego konta (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
 | `system_path` | Katalog systemowy oraz, dla katalogów, które zawierają tylko inne katalogi, jego bezpośrednie dzieci. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS dodaje `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
-| `journal` | Katalog stanu produktu i każdy jego katalog nadrzędny, to, co w nim leży, oraz katalog o nazwie `.nurt-journal`, `.nurt-journal.noindex` lub `.nurt-rescue`. |
+| `journal` | Katalog stanu produktu i każdy jego katalog nadrzędny, to, co w nim leży, oraz katalog o nazwie `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` (wcześniejsze wydania) lub `.nurt-rescue`. |
 | `mount_point` | Korzeń punktu montowania. |
 
 Ochrona obejmuje sam katalog, nie pliki w nim: plik taki jak `/etc/hosts` podlega zwykłym regułom zatwierdzenia opisanym wyżej. `erase`, którego nie można cofnąć, odmawia też wszystkiego, co leży w katalogu systemowym.

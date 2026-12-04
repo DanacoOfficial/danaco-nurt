@@ -43,7 +43,7 @@ session_idle = "4h"
 overwrite = "exchange"
 count_undo_as_op = true
 history_keep = 1000
-dir_name = ".nurt-journal"
+dir_name = ".nurt"
 
 [journal.floor]
 # The floors max_ops and max_age are not set by default; values that come

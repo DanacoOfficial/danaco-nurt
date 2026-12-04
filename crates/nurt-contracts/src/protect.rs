@@ -24,7 +24,7 @@
 //! | `root` | the root of a file system: `/`, and the root of every drive on Windows |
 //! | `home` | the home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`) |
 //! | `system_path` | a system directory (below) and its direct children where it only holds system directories |
-//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt-journal`, `.nurt-journal.noindex`, `.nurt-rescue`) |
+//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` of earlier releases, `.nurt-rescue`) |
 //! | `mount_point` | the root of a mount (checked by the command, which sees the file system) |
 //!
 //! System directories: on Unix `/bin /boot /dev /etc /lib /lib32 /lib64
@@ -45,7 +45,16 @@ use crate::env::Os;
 use crate::error::{Error, ErrorCode};
 
 /// Names of the directories of the journal of the product.
-const JOURNAL_NAMES: [&str; 3] = [".nurt-journal", ".nurt-journal.noindex", ".nurt-rescue"];
+const JOURNAL_NAMES: [&str; 8] = [
+    ".nurt",
+    ".nurt.noindex",
+    ".nurt.trash",
+    "nurt.log",
+    "nurt.trash",
+    ".nurt-journal",
+    ".nurt-journal.noindex",
+    ".nurt-rescue",
+];
 
 /// System directories of Unix systems (first component).
 const UNIX_SYSTEM: &[&str] = &[

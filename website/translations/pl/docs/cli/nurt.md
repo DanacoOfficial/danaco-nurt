@@ -727,6 +727,22 @@ Przykład:
 nurt doctor
 ```
 
+## `setup` {#setup}
+
+Przygotowuje katalogi systemowe dziennika w Linuksie; administrator uruchamia je jednorazowo. Zakłada katalogi główne `/var/lib/nurt.log` (dziennik poleceń), `/var/lib/nurt.trash` (kosz woluminu systemowego) i `<punkt montowania>/.nurt.trash` (kosz każdego innego woluminu) z użytkownikiem i grupą `0` oraz trybem `0711`, a w każdym z nich katalog konta, które wywołało `sudo` (`SUDO_UID`, `SUDO_GID`), z trybem `0700`. Bez argumentów woluminami są lokalne punkty montowania z `/proc/self/mounts` (ext4, ext3, xfs, btrfs, f2fs, zfs, bcachefs) poza `/boot`, `/snap`, `/proc`, `/sys`, `/dev` i `/run`; punkty montowania podane jako argumenty je zastępują. Każdy wiersz wyniku nazywa katalog jako `created` (utworzony) albo `kept` (zachowany). Ponowne uruchomienie nie zmienia niczego, co jest już poprawne. Dziennik konta używa tych katalogów przy następnej operacji i przenosi do nich wcześniejsze wpisy. Uruchomione przez konto inne niż administrator polecenie kończy się kodem wyjścia 2; w macOS i Windows informuje, że dziennik przechowuje `.nurt/nurt.log` i `.nurt/nurt.trash` na każdym woluminie.
+
+Składnia:
+
+```
+sudo nurt setup [MOUNT...]
+```
+
+Przykład:
+
+```
+sudo nurt setup /danaco-nexus
+```
+
 ## `version` {#version}
 
 Wypisuje pełną wersję, ten sam tekst co `nurt --version`.

@@ -43,6 +43,7 @@ pub mod params;
 pub mod repl;
 pub mod script_tests;
 pub mod serve;
+pub mod setup;
 pub mod shell;
 pub mod system;
 pub mod text;

@@ -92,7 +92,7 @@ fn journal_storage_defaults() {
     assert_eq!(journal.session_idle, DurationSetting::from_secs(4 * 3600));
     assert_eq!(journal.overwrite, OverwriteStrategy::Exchange);
     assert_eq!(journal.history_keep, 1000);
-    assert_eq!(journal.dir_name, ".nurt-journal");
+    assert_eq!(journal.dir_name, ".nurt");
     assert!(!journal.volumes.network);
     assert!(!journal.volumes.removable);
     assert!(journal.volume.is_empty());

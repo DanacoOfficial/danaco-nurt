@@ -44,7 +44,8 @@ without the permission of Danaco Holding Group Sp. z o.o.
 | C macros | prefix `NURT_` |
 | Environment variables | prefix `NURT_`, upper case (for example `NURT_CONFIG`) |
 | Configuration file | `nurt.toml`; project configuration `.nurt.toml` |
-| Journal directory | `.nurt-journal` (`.nurt-journal.noindex` on macOS) |
+| Command log | `/var/lib/nurt.log/<uid>`; without `nurt setup` `.nurt/nurt.log` |
+| Trash | `/var/lib/nurt.trash/<uid>` and `<mount>/.nurt.trash/<uid>`; without `nurt setup` `.nurt/nurt.trash` (`.nurt.noindex` on macOS) |
 | User state directory | Linux `$XDG_STATE_HOME/nurt/`, macOS `~/Library/Application Support/Nurt/`, Windows `%LOCALAPPDATA%\Nurt\` |
 | Service | `nurt service run`; systemd unit `nurt-service.service`; Windows service `NurtService` (display name "Danaco Nurt Service"); launchd label `nurt.service` |
 | Tool name in integrations and in the MCP server | `nurt` |

@@ -18,19 +18,23 @@
 //! anchor has no journal, and changes on it are reported as irreversible.
 
 pub(crate) mod anchor;
+pub mod command_log;
 pub(crate) mod eligibility;
+pub mod location;
+pub(crate) mod migrate;
 pub(crate) mod registry;
 #[cfg(test)]
-mod testfs;
+pub(crate) mod testfs;
 
 use std::sync::Arc;
 
 use nurt_contracts::config::JournalConfig;
 use nurt_contracts::fs::{
-    AbsPath, FileKind, Follow, FsResult, FsWrite, ScopePurpose, TxScope, VolumeInfo,
+    AbsPath, FileKind, Follow, FsErrorKind, FsResult, FsWrite, ScopePurpose, TxScope, VolumeInfo,
 };
 use nurt_contracts::journal::{Eligibility, InactiveReason, OpId};
 
+pub use self::command_log::log_dir;
 pub use self::eligibility::evaluate as evaluate_eligibility;
 pub use self::registry::{Registry, RegistryChange, VolumeRecord, state_dir};
 
@@ -113,9 +117,10 @@ fn place(
         return Ok(JournalPlace::Inactive(reason));
     }
     let change = match registry.lookup(fs, volume)? {
-        Lookup::Current(dir) => return Ok(JournalPlace::Active { dir, change: None }),
+        Lookup::Current(dir) => return current(fs, config, registry, volume, within, dir),
         Lookup::Relocated { dir, previous } => {
-            registry.store(fs, record(volume, &dir))?;
+            let earlier = registry.previous_of(fs, &previous);
+            registry.store(fs, record(volume, &dir, earlier))?;
             return Ok(JournalPlace::Active {
                 dir,
                 change: Some(RegistryChange::Remounted { previous }),
@@ -124,10 +129,10 @@ fn place(
         Lookup::Changed(change) => change,
         Lookup::Unknown => RegistryChange::Created,
     };
-    let name = anchor::journal_dir_name(&config.dir_name, anchor::HOST_OS);
-    match anchor::select(fs, volume, within, &name, anchor::HOST_OS)? {
+    let previous = registry.previous_of(fs, &volume.mount);
+    match select_trash(fs, config, volume, within)? {
         Some(dir) => {
-            registry.store(fs, record(volume, &dir))?;
+            registry.store(fs, record(volume, &dir, previous))?;
             Ok(JournalPlace::Active {
                 dir,
                 change: Some(change),
@@ -137,12 +142,136 @@ fn place(
     }
 }
 
-fn record(volume: &VolumeInfo, dir: &AbsPath) -> VolumeRecord {
+/// Place of a volume whose recorded journal directory exists. The directory
+/// is kept unless a better one is available: the system trash of the account
+/// once the administrator prepared it, or the trash `.nurt/nurt.trash` for a
+/// journal directory of an earlier release. The entries are then moved into
+/// the new directory and the old one is recorded as its predecessor.
+fn current(
+    fs: &dyn FsWrite,
+    config: &JournalConfig,
+    registry: &Registry,
+    volume: &VolumeInfo,
+    within: &[AbsPath],
+    dir: AbsPath,
+) -> FsResult<JournalPlace> {
+    if is_system_trash(fs, volume, &dir)? {
+        return Ok(JournalPlace::Active { dir, change: None });
+    }
+    let target = match system_trash(fs, volume)? {
+        Some(system) if system != dir => system,
+        Some(_) => return Ok(JournalPlace::Active { dir, change: None }),
+        None if location::is_legacy(&dir) => {
+            let holder = anchor::journal_dir_name(&config.dir_name, anchor::HOST_OS);
+            let anchors: Vec<AbsPath> = dir
+                .parent()
+                .into_iter()
+                .chain(within.iter().cloned())
+                .collect();
+            match anchor::select_nested(
+                fs,
+                volume,
+                &anchors,
+                &holder,
+                location::TRASH_NAME,
+                anchor::HOST_OS,
+            )? {
+                Some(nested) if nested != dir => nested,
+                _ => return Ok(JournalPlace::Active { dir, change: None }),
+            }
+        }
+        None => return Ok(JournalPlace::Active { dir, change: None }),
+    };
+    if !migrate::move_entries(fs, &dir, &target)? {
+        return Ok(JournalPlace::Active { dir, change: None });
+    }
+    let mut previous = registry.previous_of(fs, &volume.mount);
+    if !previous.contains(&dir) {
+        previous.push(dir.clone());
+    }
+    registry.store(fs, record(volume, &target, previous))?;
+    Ok(JournalPlace::Active {
+        dir: target,
+        change: Some(RegistryChange::Moved { previous: dir }),
+    })
+}
+
+/// Trash directory of the account on `volume`: the system directory when the
+/// administrator prepared it, otherwise `nurt.trash` in the directory `.nurt`
+/// at the highest writable directory of the volume.
+fn select_trash(
+    fs: &dyn FsWrite,
+    config: &JournalConfig,
+    volume: &VolumeInfo,
+    within: &[AbsPath],
+) -> FsResult<Option<AbsPath>> {
+    if let Some(dir) = system_trash(fs, volume)? {
+        return Ok(Some(dir));
+    }
+    let holder = anchor::journal_dir_name(&config.dir_name, anchor::HOST_OS);
+    anchor::select_nested(
+        fs,
+        volume,
+        within,
+        &holder,
+        location::TRASH_NAME,
+        anchor::HOST_OS,
+    )
+}
+
+/// System trash directory of the account on `volume`, completed with the
+/// files of a journal directory; `None` when the administrator did not
+/// prepare it or the file system compares no users.
+fn system_trash(fs: &dyn FsWrite, volume: &VolumeInfo) -> FsResult<Option<AbsPath>> {
+    let Some(owner) = fs.journal_owner() else {
+        return Ok(None);
+    };
+    let Some(root) = location::system_trash_root(fs, volume, anchor::HOST_OS)? else {
+        return Ok(None);
+    };
+    match fs.volume(&root) {
+        Ok(found) if found.id == volume.id && found.mount == volume.mount => {}
+        Ok(_) => return Ok(None),
+        Err(error) if absent(error.kind) => return Ok(None),
+        Err(error) => return Err(error),
+    }
+    if location::account_dir(fs, &root, owner)?.is_none() {
+        return Ok(None);
+    }
+    match anchor::ensure_journal_dir(fs, &root, &owner.to_string(), anchor::HOST_OS, volume) {
+        Ok(dir) => Ok(Some(dir)),
+        Err(error) if absent(error.kind) || error.kind == FsErrorKind::ReadOnly => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether `dir` is the system trash directory of the account on `volume`,
+/// decided from the path alone, so that the usual lookup costs no file
+/// system call beyond the registry.
+fn is_system_trash(fs: &dyn FsWrite, volume: &VolumeInfo, dir: &AbsPath) -> FsResult<bool> {
+    let Some(owner) = fs.journal_owner() else {
+        return Ok(false);
+    };
+    let Some(root) = location::system_trash_root(fs, volume, anchor::HOST_OS)? else {
+        return Ok(false);
+    };
+    Ok(root.join_name(&owner.to_string())? == *dir)
+}
+
+fn absent(kind: FsErrorKind) -> bool {
+    matches!(
+        kind,
+        FsErrorKind::NotFound | FsErrorKind::NotADirectory | FsErrorKind::PermissionDenied
+    )
+}
+
+fn record(volume: &VolumeInfo, dir: &AbsPath, previous: Vec<AbsPath>) -> VolumeRecord {
     VolumeRecord {
         id: volume.id.clone(),
         mount: volume.mount.clone(),
         fs_type: volume.fs_type.clone(),
         journal: dir.clone(),
+        previous,
     }
 }
 
@@ -277,6 +406,10 @@ impl VolumeJournals for JournalDirectories {
         dirs.dedup();
         dirs
     }
+
+    fn current_dir(&self, recorded: &AbsPath) -> AbsPath {
+        self.registry.current_dir(self.fs.as_ref(), recorded)
+    }
 }
 
 #[cfg(test)]
@@ -333,11 +466,13 @@ mod tests {
         }
     }
 
+    /// Trash directory below the anchor: `nurt.trash` in the directory
+    /// `.nurt` (`.nurt.noindex` on macOS).
     fn expected_name() -> &'static str {
         if cfg!(target_os = "macos") {
-            ".nurt-journal.noindex"
+            ".nurt.noindex/nurt.trash"
         } else {
-            ".nurt-journal"
+            ".nurt/nurt.trash"
         }
     }
 
@@ -379,6 +514,47 @@ mod tests {
             }
         );
         assert_eq!(fs.calls().len(), calls);
+    }
+
+    #[test]
+    fn a_journal_of_an_earlier_release_moves_into_the_trash() {
+        let (fs, registry) = setup();
+        let config = JournalConfig::default();
+        let volume = volume_info(1, "/home", "ext4", VolumeKind::Fixed);
+        let legacy = abs("/home/user/.nurt-journal");
+        super::anchor::ensure_journal_dir(
+            &fs,
+            &abs("/home/user"),
+            ".nurt-journal",
+            nurt_contracts::env::Os::Linux,
+            &volume,
+        )
+        .unwrap();
+        fs.mkdir_p("/home/user/.nurt-journal/ops/000000000005");
+        fs.write_file("/home/user/.nurt-journal/ops/000000000005/op.json", b"{}");
+        registry
+            .store(&fs, super::record(&volume, &legacy, Vec::new()))
+            .unwrap();
+        let resolved = resolve(&fs, &config, &registry, &abs("/home/user/project/a")).unwrap();
+        let trash = abs(&format!("/home/user/{}", expected_name()));
+        assert_eq!(
+            resolved.place,
+            JournalPlace::Active {
+                dir: trash.clone(),
+                change: Some(RegistryChange::Moved {
+                    previous: legacy.clone(),
+                }),
+            }
+        );
+        assert!(fs.exists(&format!(
+            "/home/user/{}/ops/000000000005/op.json",
+            expected_name()
+        )));
+        assert!(!fs.exists("/home/user/.nurt-journal"));
+        let record = &registry.load(&fs).unwrap()[0];
+        assert_eq!(record.journal, trash);
+        assert_eq!(record.previous, vec![legacy.clone()]);
+        assert_eq!(registry.current_dir(&fs, &legacy), trash);
     }
 
     #[test]

@@ -71,7 +71,7 @@ the `problem` of the error names the check, and nothing is removed.
 | `mount_point` | a mount point |
 | `home` | the home directory of the account, and every directory that holds it |
 | `system_path` | a system directory and everything below it, as `system_path` of the report defines them |
-| `journal` | the state directory of the product, a directory that holds it, a path in a directory named `.nurt-journal`, `.nurt-journal.noindex` or `.nurt-rescue`, and a tree that holds such a directory |
+| `journal` | the state directory of the product, a directory that holds it, a path in a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` (earlier releases) or `.nurt-rescue`, and a tree that holds such a directory |
 | `relative_path` | a relative path; it fails with `E_PATH_RELATIVE` |
 
 Symbolic links and junctions are not followed: a link is removed as a link and
