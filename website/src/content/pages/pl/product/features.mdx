@@ -52,7 +52,7 @@ find "/home/user/app" |> group by: extension |> summarize
 
 ### Dane strukturalne
 
-`set`, `query` i `sql` odczytują i modyfikują dokumenty według ścieżek kluczy: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, pliki właściwości Javy, pliki środowiska i listy właściwości. `set` zachowuje formatowanie dokumentu, `query` przyjmuje filtr jq, a `sql` wykonuje instrukcje na pliku SQLite. Od wersji 0.1.1 `sql` przyjmuje instrukcje zmieniające bazę bez `write: true`, najpierw zapisuje w dzienniku plik bazy oraz pliki `-wal`, `-shm` i `-journal`, a wywołanie pozostaje tylko do odczytu przy `write: false`. Dziesięć poleceń `notebook.*` pracuje na komórkach notatników Jupyter. Zobacz przewodniki o [dokumentach](/pl/docs/guides/documents/) i [notatnikach](/pl/docs/guides/notebooks/).
+`set`, `query` i `sql` odczytują i modyfikują dokumenty według ścieżek kluczy: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, pliki właściwości Javy, pliki środowiska i listy właściwości. `set` zachowuje formatowanie dokumentu, `query` przyjmuje filtr jq, a `sql` wykonuje instrukcje na pliku SQLite. Od wersji 0.1.1 `sql` przyjmuje instrukcje zmieniające bazę bez `write: true`, najpierw zapisuje w dzienniku plik bazy oraz pliki `-wal`, `-shm` i `-journal`, a wywołanie pozostaje tylko do odczytu przy `write: false`. Dziesięć poleceń `notebook.*` pracuje na komórkach notatników Jupyter. Zob. przewodniki o [dokumentach](/pl/docs/guides/documents/) i [notatnikach](/pl/docs/guides/notebooks/).
 
 ```nurt
 set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
@@ -60,7 +60,7 @@ set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
 
 ### Kod źródłowy
 
-Piętnaście poleceń `code.*` wypisuje symbole i konspekty, znajduje definicje i odwołania, zgłasza diagnostykę, zmienia nazwy symboli na podstawie składni oraz odczytuje i zastępuje definicję według nazwy symbolu (`code.read`, `code.edit`). Implementacją takiego polecenia jest serwer języka albo wbudowana analiza składni; przejście z serwera na analizę jest zgłaszane jako `semantic_fallback`. Dziewięć poleceń grupy `verify` opakowuje szkielety testowe i analizatory (`test.run`, `analyze.check` i inne); `project.check` formatuje, buduje, sprawdza i testuje projekt w jednym wywołaniu i zwraca jeden werdykt. Zobacz [refaktoryzację](/pl/docs/guides/refactoring/).
+Piętnaście poleceń `code.*` wypisuje symbole i konspekty, znajduje definicje i odwołania, zgłasza diagnostykę, zmienia nazwy symboli na podstawie składni oraz odczytuje i zastępuje definicję według nazwy symbolu (`code.read`, `code.edit`). Implementacją takiego polecenia jest serwer języka albo wbudowana analiza składni; przejście z serwera na analizę jest zgłaszane jako `semantic_fallback`. Dziewięć poleceń grupy `verify` opakowuje szkielety testowe i analizatory (`test.run`, `analyze.check` i inne); `project.check` formatuje, buduje, sprawdza i testuje projekt w jednym wywołaniu i zwraca jeden werdykt. Zob. [refaktoryzację](/pl/docs/guides/refactoring/).
 
 ```nurt
 code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "newName"
@@ -80,7 +80,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Procesy
 
-`run` uruchamia program bez powłoki i po `wait` kontynuuje go jako zadanie w tle. Łączy programy potokami, przekierowuje ich wyjście do plików, przekazuje im deskryptory powyżej 2 i podstawia procesy, wszystko bez powłoki, a `run line:` czyta wiersz poleceń z potokami i przekierowaniami. `jobs`, `retry` i `stop` zarządzają zadaniami; `processes`, `ports`, `open_files`, `suspend`, `resume`, `signal`, `renice`, `disown` i `limits` badają procesy i sterują nimi; `exec` zastępuje proces wiersza poleceń programem. `session` zachowuje między wywołaniami katalog bazowy, środowisko i środowisko wirtualne. Od wersji 0.1.1 odpowiedź `run` jest domyślnie krótka, a `next` zwraca resztę z zachowanego wyjścia. Zobacz [uruchamianie programów](/pl/docs/guides/running-programs/) i [grupę system](/pl/docs/groups/system/).
+`run` uruchamia program bez powłoki i po `wait` kontynuuje go jako zadanie w tle. Łączy programy potokami, przekierowuje ich wyjście do plików, przekazuje im deskryptory powyżej 2 i podstawia procesy, wszystko bez powłoki, a `run line:` czyta wiersz poleceń z potokami i przekierowaniami. `jobs`, `retry` i `stop` zarządzają zadaniami; `processes`, `ports`, `open_files`, `suspend`, `resume`, `signal`, `renice`, `disown` i `limits` badają procesy i sterują nimi; `exec` zastępuje proces wiersza poleceń programem. `session` zachowuje między wywołaniami katalog bazowy, środowisko i środowisko wirtualne. Od wersji 0.1.1 odpowiedź `run` jest domyślnie krótka, a `next` zwraca resztę z zachowanego wyjścia. Zob. [uruchamianie programów](/pl/docs/guides/running-programs/) i [grupę system](/pl/docs/groups/system/).
 
 ### Administracja systemem
 
