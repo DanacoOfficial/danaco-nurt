@@ -36,12 +36,12 @@ statements 18: translated 4, assumption 3, impossible 9, error 2
 20:1 impossible: E_ONE_EFFECT (rule)
   source: cleanup() { rm -rf /tmp/app; }
   problem: the statement contains two operations
-21:1 impossible: E_UNCORRECTABLE (eval)
+21:1 impossible: E_UNCORRECTABLE (rule)
   source: eval "$EXTRA_STEPS"
-  problem: evaluation of text as code has no equivalent
-22:1 impossible: E_UNCORRECTABLE (source)
+  problem: no translation rule for `eval`
+22:1 impossible: E_UNCORRECTABLE (rule)
   source: source /etc/app/env.sh
-  problem: loading a script into the current shell has no equivalent; run executes a script
+  problem: no translation rule for `source`
 24:1 translated: B39, B19
   source: cat > /srv/app/out/VERSION <<EOF
           1.4.2

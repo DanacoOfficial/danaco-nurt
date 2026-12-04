@@ -6,11 +6,12 @@
 // Responsibility:   The checks of `analyze.check`: external tools and built-in analyses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The checks of `analyze.check`: external tools and built-in analyses.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::Duration as StdDuration;
@@ -25,7 +26,7 @@ use nurt_contracts::value::{Duration, Instant, Path as RecordPath};
 
 use crate::analyze::execute::run_captured;
 use crate::analyze::scope::Scope;
-use crate::analyze::tools::{PATH_ARGUMENTS_MAX, Tool, candidates, resolve_program};
+use crate::analyze::tools::{PATH_ARGUMENTS_MAX, Tool, candidates, resolve_program, search_path};
 use crate::analyze::verdict::{
     Counts, FINDINGS_STORED_MAX, FailOn, NOT_RUN_HINT, not_run, order_findings, status_of,
 };
@@ -64,6 +65,9 @@ pub(crate) struct CheckRequest {
     pub(crate) complexity_max: u32,
     /// Lowest severity that fails the analysis.
     pub(crate) fail_on: FailOn,
+    /// Reading of the monotonic clock when the command started, so that the
+    /// time of the analysis covers the listing of the files too.
+    pub(crate) begun: StdDuration,
 }
 
 /// Result of a check run, before the identifier is assigned.
@@ -75,6 +79,17 @@ pub(crate) struct CheckOutcome {
     pub(crate) findings: Vec<Finding>,
     /// Remarks for the report.
     pub(crate) notes: Vec<NotableEntry>,
+    /// Tools of the languages for which no tool at all could be found.
+    pub(crate) no_tool: Vec<Tool>,
+}
+
+/// External tools of a run: what ran, what could not and why.
+struct External {
+    reports: Vec<ToolReport>,
+    absent: Vec<AnalysisCheck>,
+    notes: Vec<NotableEntry>,
+    /// Tools of every language in which no tool was found.
+    unresolved: Vec<Tool>,
 }
 
 struct ToolReport {
@@ -173,20 +188,26 @@ fn external_checks(
     request: &CheckRequest,
     scope: &Scope,
     tracker: Option<&Tracker>,
-) -> (Vec<ToolReport>, Vec<AnalysisCheck>, Vec<NotableEntry>) {
-    let search = ctx.host().env_var("PATH");
+) -> External {
+    let search = search_path(ctx);
     let mut jobs: Vec<(Tool, PathBuf, Vec<String>)> = Vec::new();
     let mut absent = Vec::new();
     let mut notes = Vec::new();
+    let mut languages: BTreeMap<&str, (bool, Vec<Tool>)> = BTreeMap::new();
     let found = candidates(&request.dir, &scope.extensions());
     for candidate in found.iter().filter(|c| wanted(request, c.tool.check())) {
         let tool = candidate.tool;
         let Some(paths) = tool_paths(tool, scope) else {
             continue;
         };
+        let language = languages.entry(tool.language()).or_default();
         match resolve_program(tool, &request.dir, search.as_deref()) {
-            Some(program) => jobs.push((tool, program, paths)),
+            Some(program) => {
+                language.0 = true;
+                jobs.push((tool, program, paths));
+            }
             None => {
+                language.1.push(tool);
                 absent.push(status_only(
                     tool.check(),
                     Some(tool.name()),
@@ -226,7 +247,17 @@ fn external_checks(
             .map(|(tool, handle)| handle.join().unwrap_or_else(|_| crashed(tool)))
             .collect()
     });
-    (reports, absent, notes)
+    let unresolved = languages
+        .into_values()
+        .filter(|(any_found, _)| !any_found)
+        .flat_map(|(_, tools)| tools)
+        .collect();
+    External {
+        reports,
+        absent,
+        notes,
+        unresolved,
+    }
 }
 
 /// Report of a tool whose check ended in a panic: the check failed and the
@@ -374,12 +405,23 @@ pub(crate) fn perform(
     id: &str,
     tracker: Option<&Tracker>,
 ) -> Result<CheckOutcome> {
-    let started = ctx.clock().monotonic();
-    let began = Instant::from_unix_nanos(i64::try_from(ctx.clock().now().0).unwrap_or(0));
+    let started = request.begun;
+    let elapsed = ctx.clock().monotonic().saturating_sub(started);
+    let began = Instant::from_unix_nanos(
+        i64::try_from(
+            ctx.clock()
+                .now()
+                .0
+                .saturating_sub(elapsed.as_nanos() as i128),
+        )
+        .unwrap_or(0),
+    );
     if let Some(tracker) = tracker {
         tracker.plan(builtin_kinds(request).len());
     }
-    let (reports, mut checks, mut notes) = external_checks(ctx, request, scope, tracker);
+    let external = external_checks(ctx, request, scope, tracker);
+    let (reports, mut checks, mut notes) = (external.reports, external.absent, external.notes);
+    let no_tool = external.unresolved;
     let builtin = builtin_checks(ctx, request, scope, tracker);
     checks.extend(builtin.checks);
     notes.extend(builtin.notes);
@@ -431,6 +473,7 @@ pub(crate) fn perform(
         analysis,
         findings: ordered,
         notes,
+        no_tool,
     })
 }
 

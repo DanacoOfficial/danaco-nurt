@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `redo` command: applies again the changes reversed by an undo entry, as a new journal entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `redo` command: applies again the changes reversed by an
@@ -93,8 +93,9 @@ impl EffectStage for Redo {
     ) -> Result<EffectOutcome<'a>> {
         ctx.checkpoint()?;
         let request = request(&parse(args)?, ctx)?;
-        let result = super::store(ctx)?.redo(&request)?;
-        Ok(records::undo_outcome(NAME, result, ctx.fs()))
+        let store = super::store(ctx)?;
+        let result = store.redo(&request)?;
+        Ok(records::undo_outcome(NAME, result, ctx.fs(), Some(store)))
     }
 }
 

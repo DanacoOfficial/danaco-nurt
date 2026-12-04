@@ -38,6 +38,8 @@ const TEST_BOUND: Duration = Duration::from_secs(30);
 const ENDED_EARLY: Duration = Duration::from_secs(12);
 
 #[cfg(unix)]
+mod descriptors;
+#[cfg(unix)]
 mod limits;
 #[cfg(unix)]
 mod targets;
@@ -80,6 +82,7 @@ fn request(args: &[&str], limits: ProcessLimits) -> SpawnRequest {
         limits,
         terminal: TerminalUse::None,
         answers: Vec::new(),
+        descriptors: Vec::new(),
     }
 }
 

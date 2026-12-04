@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -32,12 +32,14 @@ hidden = "hidden: false"
 [assumptions]
 password_secret = "the password is taken from a secret reference of the engine; a program never holds the value"
 firewall_permanent = "the rule is changed as the firewall backend keeps rules; --permanent has no parameter"
+grep_of_a_response = "`find` of `http.request` keeps the paragraphs of the page that match, not single lines; `find_context: 0` leaves out the paragraphs around them"
 binary_units = "the size units k, M and G of find are binary (KiB, MiB, GiB)"
 decimal_units = "the size units are decimal (kB, MB, GB)"
 pattern_literal = "the pattern is read as literal text"
 pattern_basic = "the pattern is a basic regular expression translated to the extended dialect"
 pattern_extended = "the pattern is read as an extended regular expression"
 awk_fields = "fields are split by split; leading whitespace and numeric comparison may differ from awk"
+case_unicode = "upper and lower change the case of every letter, also letters outside a-z; tr changes only the letters a-z"
 word_splitting = "every record of the substituted command is one argument; the shell splits output at whitespace"
 file_names_without_spaces = "file names contain no whitespace; xargs splits its input at whitespace"
 one_run = "the program runs once with every path; find -exec with ; runs it once per path"
@@ -76,11 +78,11 @@ message = "only a program run with `run` can run in the background"
 help = "help run"
 
 [messages.working_directory]
-message = "the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes"
+message = "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes"
 help = "help run"
 
 [messages.repository_directory]
-message = "the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it"
+message = "the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command"
 help = "help git.status"
 
 [messages.host_variable]
@@ -97,6 +99,14 @@ help = "help corrections"
 
 [messages.command_substitution]
 message = "command substitution has a translation only as a whole argument whose command reads records"
+help = "help corrections"
+
+[messages.tail_follow]
+message = "Nurt 0.1.6 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
+help = "help run"
+
+[messages.command_substitution_in_text]
+message = "the result of a program is not substituted inside text and Nurt has no interpolation: bind it with `let name = <pipeline>` and pass `@name` or a field such as `@name.path` as an argument"
 help = "help corrections"
 
 [messages.relative_path]
@@ -162,6 +172,10 @@ help = "help corrections"
 [messages.no_translation]
 message = "`{command}` with these flags has no translation"
 help = "help corrections"
+
+[messages.xargs_form]
+message = "`xargs` {reason} has no translation; name the entries and pass them to the program: `let files = find …` and then `run [\"CMD\", ...@files.path]`, or for one run per entry `each (find …) as f { run [\"CMD\", @f.path] }`"
+help = "help run"
 
 [messages.unsupported_stage]
 message = "`{command}` after `|` has no translation for the records of the previous command"
@@ -494,8 +508,8 @@ template = "read $1"
 output = "line"
 option = [{ flags = ["-n", "--lines", "-#"], id = "n", value = "int", args = "lines: ..$value:int", absent = "lines: ..10" }]
 stage = [
-  { input = ["line", "match", "path_entry", "name_entry", "entry", "process", "port"], when = { options = ["n"] }, template = "first $n:int", options = false },
-  { input = ["line", "match", "path_entry", "name_entry", "entry", "process", "port"], template = "first 10", options = false },
+  { input = ["line", "match", "match_text", "counts", "path_entry", "name_entry", "entry", "process", "port"], when = { options = ["n"] }, template = "first $n:int", options = false },
+  { input = ["line", "match", "match_text", "counts", "path_entry", "name_entry", "entry", "process", "port"], template = "first 10", options = false },
 ]
 
 [[entry]]
@@ -542,7 +556,7 @@ template = "list $1"
 output = "name_entry"
 glob = { rule = "B13", stages = "" }
 option = [
-  { flags = ["-l"] },
+  { flags = ["-l"], stages = "|> select [mode, owner, group, size, modified, name]" },
   { flags = ["-h", "--human-readable"] },
   { flags = ["-1"] },
   { flags = ["-a", "--all", "-A", "--almost-all"], id = "a", args = "hidden: true", default = true, absent = "hidden: false" },
@@ -602,7 +616,7 @@ option = [
   { flags = ["-l", "--files-with-matches"], args = "output: files" },
   { flags = ["-L", "--files-without-match"], args = "output: unmatched" },
   { flags = ["-c", "--count"], args = "output: counts" },
-  { flags = ["-o", "--only-matching"], stages = "|> select text" },
+  { flags = ["-o", "--only-matching"], args = "only_matching: true" },
   { flags = ["-E", "--extended-regexp"] },
   { flags = ["-F", "--fixed-strings"] },
   { flags = ["-P", "--perl-regexp"] },
@@ -619,6 +633,7 @@ form = [
   { when = { options = ["l"] }, template = "search $pattern $all", output = "path_entry" },
   { when = { options = ["L"] }, template = "search $pattern $all", output = "path_entry" },
   { when = { options = ["c"] }, template = "search $pattern $all", output = "other" },
+  { when = { options = ["o"] }, template = "search $pattern $all", output = "match_text" },
 ]
 stage = [
   { input = ["line", "content", "match"], when = { without = ["c"] }, template = "search $pattern" },
@@ -714,7 +729,7 @@ interpreter = "curl"
 min = 1
 max = 1
 template = "http.request $1:text"
-output = "other"
+output = "response"
 option = [
   { flags = ["-X", "--request"], value = "word", args = "method: $value:ident" },
   { flags = ["-H", "--header"], value = "text", args = "headers: $headers" },
@@ -861,13 +876,14 @@ name = "df"
 rule = "B35"
 class = "C"
 help = "disks"
-max = 0
+max = 1
 template = "disks"
 output = "other"
 option = [
   { flags = ["-h", "--human-readable"] },
   { flags = ["-T", "--print-type"] },
 ]
+form = [{ when = { operands = 1 }, template = "disks $1" }]
 
 [[entry]]
 name = "ss"
@@ -1165,7 +1181,33 @@ option = [
   { flags = ["-r", "--reverse"], args = "order: desc" },
   { flags = ["-u", "--unique"], stages = "|> distinct text" },
 ]
-stage = [{ input = ["line"], template = "sort text" }]
+stage = [{ input = ["line", "match_text"], template = "sort text" }]
+
+# `sort -n` and `sort -rn` order the counts of `uniq -c`; the first word of the
+# entry makes the longer name win over `sort`.
+[[entry]]
+name = "sort -n"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count" }]
+
+[[entry]]
+name = "sort -rn"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count order: desc" }]
+
+[[entry]]
+name = "sort -nr"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count order: desc" }]
 
 [[entry]]
 name = "uniq"
@@ -1177,10 +1219,10 @@ max = 1
 template = "lines $1 |> distinct text"
 output = "line"
 option = [{ flags = ["-c", "--count"] }]
-form = [{ when = { options = ["c"] }, template = "lines $1 |> group by: text", output = "other" }]
+form = [{ when = { options = ["c"] }, template = "lines $1 |> group by: text", output = "counts" }]
 stage = [
-  { input = ["line"], when = { without = ["c"] }, template = "distinct text" },
-  { input = ["line"], when = { options = ["c"] }, template = "group by: text", output = "other" },
+  { input = ["line", "match_text"], when = { without = ["c"] }, template = "distinct text" },
+  { input = ["line", "match_text"], when = { options = ["c"] }, template = "group by: text", output = "counts" },
 ]
 
 [[entry]]
@@ -1190,6 +1232,7 @@ class = "C"
 help = "summarize"
 min = 1
 max = 1
+template = "list $1 depth: 1 type: directory view: sizes"
 output = "other"
 option = [
   { flags = ["-s", "--summarize"] },

@@ -47,7 +47,9 @@ Parametry obowiązują razem i dodają się do stanu, więc `session env: {"A": 
 a następnie `session env: {"B": "2"}` zachowuje obie zmienne. `reset: true` najpierw
 zapomina stan. Katalog podany w `base` lub `venv` musi istnieć; względny jest
 traktowany względem parametru wywołania `base`. Bez parametrów polecenie pokazuje
-stan i niczego nie zmienia.
+stan i niczego nie zmienia; z parametrami zmienia ustawienia sesji, które są
+przechowywane poza dziennikiem. Widok tekstowy pokazuje `base` i `venv` w
+całości, także gdy `base` jest katalogiem bazowym wywołania.
 
 Wynikiem jest jeden rekord z sesją, `base`, `venv`, `env_keys` (nazwy zmiennych;
 nazwa z początkowym `-` jest zmienną, która jest usuwana), `limits` (ustawione
@@ -92,6 +94,7 @@ można go cofnąć, a usuwa go `reset: true`. Wywołanie bez sesji kończy się 
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
+| Warunki odwracalności | Z parametrami zmienia ustawienia sesji w katalogu stanu, poza dziennikiem; reset: true albo nowe wartości je przywracają. |
 
 ## Przykłady {#examples}
 

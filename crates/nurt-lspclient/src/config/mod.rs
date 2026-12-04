@@ -6,7 +6,7 @@
 // Responsibility:   Settings of the language server client and selection of servers.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Settings of the language server client and selection of servers.
@@ -245,6 +245,36 @@ pub fn language_for_path(path: &Path) -> Option<&'static str> {
         .iter()
         .find(|(_, extensions)| extensions.contains(&extension.as_str()))
         .map(|(language, _)| *language)
+}
+
+/// Project files that name the language of a project directory.
+const ROOT_LANGUAGES: &[(&str, &str)] = &[
+    ("go.mod", "go"),
+    ("go.work", "go"),
+    ("Cargo.toml", "rust"),
+    ("pyproject.toml", "python"),
+    ("setup.py", "python"),
+    ("tsconfig.json", "typescript"),
+    ("package.json", "javascript"),
+    ("pom.xml", "java"),
+    ("build.gradle", "java"),
+    ("composer.json", "php"),
+];
+
+/// Language of a project directory from the project file in it, or from the
+/// files of the directory itself when it has no project file.
+#[must_use]
+pub fn language_for_root(root: &Path) -> Option<&'static str> {
+    ROOT_LANGUAGES
+        .iter()
+        .find(|(marker, _)| root.join(marker).is_file())
+        .map(|(_, language)| *language)
+        .or_else(|| {
+            std::fs::read_dir(root)
+                .ok()?
+                .flatten()
+                .find_map(|entry| language_for_path(&entry.path()))
+        })
 }
 
 /// Language identifier sent with `textDocument/didOpen`.

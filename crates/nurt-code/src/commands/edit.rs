@@ -6,7 +6,7 @@
 // Responsibility:   The `code.edit` stage: a change of a definition named by its symbol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.edit` stage: a change of a definition named by its symbol.
@@ -37,7 +37,7 @@ use std::path::Path;
 
 use indexmap::IndexMap;
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Location, Result};
-use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileId};
+use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation};
 use nurt_contracts::journal::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
@@ -80,8 +80,6 @@ const ISSUES_SHOWN: usize = 8;
 const DIFF_CONTEXT: usize = 3;
 /// Indentation unit of a file that has no indented line.
 const DEFAULT_UNIT: &str = "    ";
-/// Parts of an entity tag that are hexadecimal numbers.
-const TAG_NUMBERS: usize = 5;
 
 /// Implementation of `code.edit`.
 ///
@@ -593,12 +591,23 @@ fn rejection(path: &Path, language: &LanguageId, found: &[SyntaxIssue]) -> Error
     error
 }
 
-/// Checks `if_match` against the tag of the file as read.
+/// Checks `if_match` against the tag of the file as read. The text is an
+/// entity tag as `read` and `info` write it, or `sha256:<hex>`.
 fn check_if_match(path: &Path, actual: &Etag, expected: &str) -> Result<()> {
-    let wanted = parse_etag(expected)?;
-    if actual.matches(&wanted) {
+    let wanted = EtagExpectation::parse(expected).ok_or_else(|| {
+        Error::new(
+            ErrorCode::InvalidValue,
+            format!(
+                "`{expected}` is not an etag: pass the `etag` field of a record read earlier, or `sha256:<hash>`"
+            ),
+        )
+        .with_problem("etag_syntax")
+        .with_found(expected)
+    })?;
+    if wanted.matches(actual) {
         return Ok(());
     }
+    let current = wanted.render_actual(actual);
     Err(Error::new(
         ErrorCode::Stale,
         format!(
@@ -606,44 +615,9 @@ fn check_if_match(path: &Path, actual: &Etag, expected: &str) -> Result<()> {
             path.display()
         ),
     )
-    .with_found(path.display().to_string()))
-}
-
-/// Parses the text form of an entity tag, as `read` writes it:
-/// `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, optionally
-/// followed by `-sha256:<hex>`.
-fn parse_etag(text: &str) -> Result<Etag> {
-    let invalid = || {
-        Error::new(
-            ErrorCode::InvalidValue,
-            format!("`{text}` is not an etag: pass the `etag` field of a record read earlier"),
-        )
-        .with_problem("etag_syntax")
-        .with_found(text)
-    };
-    let mut parts = text.split('-');
-    let mut numbers = [0_u64; TAG_NUMBERS];
-    for slot in &mut numbers {
-        let part = parts
-            .next()
-            .filter(|part| !part.is_empty())
-            .ok_or_else(invalid)?;
-        *slot = u64::from_str_radix(part, 16).map_err(|_| invalid())?;
-    }
-    let hash = parts
-        .next()
-        .map(|part| ContentHash::parse(part).map_err(|_| invalid()))
-        .transpose()?;
-    if parts.next().is_some() {
-        return Err(invalid());
-    }
-    let [size, modified, volume, low, high] = numbers;
-    Ok(Etag {
-        size,
-        modified_ns: i64::from_ne_bytes(modified.to_ne_bytes()),
-        file_id: FileId { volume, low, high },
-        hash,
-    })
+    .with_found(path.display().to_string())
+    .with_expected(Json::from(wanted.to_text()))
+    .with_actual(Json::from(current)))
 }
 
 /// `E_UNSUPPORTED_LANGUAGE` with the languages that have a grammar.
@@ -1135,13 +1109,26 @@ fn leading_start(text: &str, byte: usize) -> usize {
     while start > 0 {
         let before = previous_line_start(text, start);
         let line = text[before..start].trim();
-        if line.starts_with("#[") || line.starts_with('@') || line.starts_with("///") {
+        if line.starts_with("#[") || is_decorator(line) || line.starts_with("///") {
             start = before;
         } else {
             break;
         }
     }
     start
+}
+
+/// Whether a line is a decorator or an annotation: `@name` or `@name(...)`.
+/// A line such as `@count = 0` of Ruby is not one.
+fn is_decorator(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix('@') else {
+        return false;
+    };
+    let after = rest.trim_start_matches(|c: char| c.is_alphanumeric() || c == '_' || c == '.');
+    let name_length = rest.len() - after.len();
+    name_length > 0
+        && !rest.starts_with(|c: char| c.is_ascii_digit())
+        && (after.is_empty() || after.starts_with('('))
 }
 
 fn previous_line_start(text: &str, start: usize) -> usize {
@@ -1302,6 +1289,19 @@ mod tests {
     }
 
     #[test]
+    fn a_statement_that_starts_with_an_at_sign_is_not_a_decorator() {
+        assert!(is_decorator("@property"));
+        assert!(is_decorator("@app.route(\"/\")"));
+        assert!(is_decorator("@Override"));
+        assert!(!is_decorator("@count = 0"));
+        assert!(!is_decorator("@@total"));
+        assert!(!is_decorator("@"));
+        let text = "@count = 0\ndef run; end\n";
+        let at = text.find("def").unwrap();
+        assert_eq!(&text[leading_start(text, at)..], "def run; end\n");
+    }
+
+    #[test]
     fn functions_are_told_from_fields() {
         assert!(looks_like_function("pub fn run(&self) {}"));
         assert!(looks_like_function("pub(crate) async fn run() {}"));
@@ -1324,20 +1324,20 @@ mod tests {
 
     #[test]
     fn an_entity_tag_of_read_is_parsed() {
-        let tag = parse_etag("ff-10-1-2-0").unwrap();
+        let tag = Etag::parse_text("ff-10-1-2-0").unwrap();
         assert_eq!((tag.size, tag.modified_ns), (255, 16));
         assert_eq!(
             tag.file_id,
-            FileId {
+            nurt_contracts::fs::FileId {
                 volume: 1,
                 low: 2,
                 high: 0
             }
         );
         assert_eq!(tag.hash, None);
-        assert!(parse_etag("ff-10-1").is_err());
-        assert!(parse_etag("zz-10-1-2-0").is_err());
-        assert!(parse_etag("ff-10-1-2-0-sha256:00-1").is_err());
+        assert!(Etag::parse_text("ff-10-1").is_none());
+        assert!(Etag::parse_text("zz-10-1-2-0").is_none());
+        assert!(Etag::parse_text("ff-10-1-2-0-sha256:00-1").is_none());
     }
 
     #[test]

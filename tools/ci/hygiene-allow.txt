@@ -152,6 +152,7 @@ polish-text crates/nurt-tooldef/src/options.rs
 
 # Addresses of private networks used as test input and in documentation examples.
 private-address crates/nurt-net/src/check.rs
+private-address crates/nurt-net/src/client/local.rs
 private-address crates/nurt-net/tests/*
 private-address crates/nurt-sys/src/ports/tests.rs
 private-address docs/commands/network.ping.md
@@ -285,10 +286,17 @@ allow-attribute crates/nurt-code/src/commands/hover.rs
 # style rules of this repository and the other checks.
 * crates/jaq-json/*
 
+# The JavaScript library of Node.js (MIT license, NOTICE), copied from the
+# directory lib/ of the Node.js repository without changes. The files keep the
+# wording, the comments and the license headers of the upstream project and
+# carry no producer header.
+* crates/nurt-node-lib/lib/*
+
 # Tests of path handling, history, undo, recovery and policy use home
 # directories of other accounts as input; the tests depend on the paths
 # differing from the placeholder account.
 user-path crates/nurt-bench/src/probe.rs
+user-path crates/nurt-contracts/src/protect.rs
 user-path crates/nurt-contracts/tests/fs_paths.rs
 user-path crates/nurt-correct/src/policy.rs
 user-path crates/nurt-doc/src/registry/mod.rs
@@ -380,3 +388,7 @@ polish-text docs/conventions/branches-and-releases.md
 # Polish text of commit messages and the wording of their authors.
 content tests/corpus/*
 style tests/corpus/*
+# The effect report documents the protected home directories of every account
+# and names them with the placeholders NAME of the form of the paths.
+user-path docs/site/effect-report.md
+user-path website/translations/pl/docs/site/effect-report.md

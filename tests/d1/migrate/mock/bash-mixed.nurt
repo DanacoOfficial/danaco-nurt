@@ -39,9 +39,9 @@ copy "/srv/app/static" to: "/srv/app/out"
 # untranslated: E_ONE_EFFECT: cleanup() { rm -rf /tmp/app; }
 #   problem: the statement contains two operations
 # untranslated: E_UNCORRECTABLE: eval "$EXTRA_STEPS"
-#   problem: evaluation of text as code has no equivalent
+#   problem: no translation rule for `eval`
 # untranslated: E_UNCORRECTABLE: source /etc/app/env.sh
-#   problem: loading a script into the current shell has no equivalent; run executes a script
+#   problem: no translation rule for `source`
 
 # translated: B39, B19
 write "/srv/app/out/VERSION" "1.4.2\n" mode: overwrite

@@ -6,7 +6,7 @@
 // Responsibility:   Semantic analysis of the code group backed by the server pool.
 // Dependencies:     lsp_types, nurt_code, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Semantic analysis of the code group backed by the server pool.
@@ -116,17 +116,21 @@ impl LspProvider {
     ) -> SemanticResult<Session<'a>> {
         let language = match &scope.language {
             Some(language) => config::normalize_language(language.as_str()),
-            None => config::language_for_path(path)
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    SemanticError::new(
-                        SemanticErrorKind::Unavailable,
-                        format!(
-                            "no language server is known for {}; set language",
-                            path.display()
-                        ),
-                    )
-                })?,
+            None => (if path.is_dir() {
+                config::language_for_root(path)
+            } else {
+                config::language_for_path(path)
+            })
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                SemanticError::new(
+                    SemanticErrorKind::Unavailable,
+                    format!(
+                        "no language server is known for {}; set language",
+                        path.display()
+                    ),
+                )
+            })?,
         };
         let settings = self.pool.settings();
         let mut timeout = settings.request_timeout(scope.timeout);

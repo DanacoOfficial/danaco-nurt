@@ -38,12 +38,22 @@ jak `%USERPROFILE%`. Wartość, która nie jest poprawnym UTF-8, jest wyświetla
 z nieprawidłowymi bajtami zastąpionymi znakiem U+FFFD; raport zawiera jedną
 uwagę `encoding_changed` dla każdej takiej zmiennej.
 
+Zakres `process` obejmuje środowisko procesu, w którym działa silnik. Pod
+`nurt serve` (także `nurt serve --stdio`) jest to proces serwera, odziedziczony
+po programie, który go uruchomił, a nie środowisko klienta: protokół
+`nurt-rpc/1` nie przenosi zmiennych klienta, a wywołanie `run` nie ma pola
+`env`. Zmienna widoczna dla `environment` pod `serve` musi więc istnieć w
+środowisku procesu serwera w chwili jego uruchomienia; klient ustawia ją w
+środowisku uruchamianego procesu `nurt serve`. Zmiana środowiska klienta po
+uruchomieniu serwera nie jest widoczna. Parametr `env:` polecenia `run` dotyczy
+wyłącznie uruchamianego programu i nie zmienia wyniku `environment`.
+
 Systemy Linux i macOS nie mają trwałych zmiennych poza plikami profilu, więc
 `scope: user` i `scope: machine` kończą się tam błędem `E_OS_ONLY`. Trwałe
-zmienne zmienia się poleceniami `write` i `replace`: w systemie Windows przez
-zapis wartości rejestru, co dodatkowo powiadamia działające programy za pomocą
-`WM_SETTINGCHANGE`; w systemach Linux i macOS przez edycję pliku profilu, takiego
-jak `~/.profile` lub `~/.zshenv`.
+zmienne zmienia się poleceniami `environment.set` i `environment.unset`: w
+systemie Windows wartość rejestru, co dodatkowo powiadamia działające programy
+za pomocą `WM_SETTINGCHANGE`; w systemach Linux i macOS wiersz pliku profilu,
+takiego jak `~/.profile` lub `~/.zshenv`, albo pliku `/etc/environment`.
 
 ## Parametry {#parameters}
 
@@ -92,17 +102,17 @@ Wyświetlenie trwałych zmiennych konta w systemie Windows:
 environment scope: user
 ```
 
-Ustawienie trwałej zmiennej konta w systemie Windows:
+Ustawienie trwałej zmiennej konta:
 
 ```nurt example
-write "registry:/HKCU/Environment/EDITOR" "code" mode: overwrite value_type: string
+environment.set "EDITOR" "code"
 ```
 
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_OS_ONLY` | `scope: user` lub `scope: machine` poza systemem Windows. | Użyj `scope: process` albo edytuj plik profilu poleceniem `write` lub `replace`. |
+| `E_OS_ONLY` | `scope: user` lub `scope: machine` poza systemem Windows. | Użyj `scope: process` albo zmień zmienną poleceniem `environment.set`. |
 | `E_REGEX` | `name` jest nieprawidłowym wzorcem. | Popraw wzorzec. |
 | `E_TYPE` | `name` nie jest ani tekstem, ani wzorcem, albo `scope` nie jest wymienioną wartością. | Przekaż nazwę, wzorzec lub jeden z wymienionych zakresów. |
 | `E_PRIVILEGE` | Nie można odczytać klucza rejestru dla tego zakresu. | Uruchom konsolę na koncie, które może odczytać ten klucz. |
@@ -110,4 +120,4 @@ write "registry:/HKCU/Environment/EDITOR" "code" mode: overwrite value_type: str
 
 ## Powiązane {#related}
 
-`host`, `write`, `replace`, `list`.
+`host`, `environment.set`, `environment.unset`, `session`.

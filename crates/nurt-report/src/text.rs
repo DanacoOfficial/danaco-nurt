@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the text format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the text format.
@@ -610,7 +610,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Operation => Some(&[
             "id", "time", "kind", "state", "files", "bytes", "summary", "items",
         ]),
-        RecordKind::Match => Some(&["path", "no", "column", "line", "count"]),
+        RecordKind::Match => Some(&["path", "no", "column", "text", "count"]),
         RecordKind::Response => {
             Some(&["url", "status", "bytes", "content_type", "elapsed", "body"])
         }
@@ -620,7 +620,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::GitConflict => Some(&["path", "kind", "markers", "hunks"]),
         RecordKind::Finding => Some(&["path", "line", "severity", "rule", "message"]),
         RecordKind::Job => Some(&["id", "state", "exit_code", "elapsed", "label"]),
-        RecordKind::Process => Some(&["pid", "name", "user", "memory"]),
+        RecordKind::Process => Some(&["pid", "name", "user", "cpu", "memory"]),
         RecordKind::Disk => Some(&["mount", "total", "free", "type"]),
         RecordKind::TestRun => Some(&[
             "id",
@@ -676,8 +676,14 @@ fn is_path_separator(character: char) -> bool {
 /// columns and at least two rows share in it: the one path of every row, or
 /// else the longest directory every path lies under. The display only is
 /// shortened; the records keep their paths.
+///
+/// The path of an archive entry is the name stored in the archive, not a path
+/// of the file system: it is always shown in full, as the archive stores it.
 fn shared_path(rows: &[Record], names: &[&str]) -> Option<SharedPath> {
     if rows.len() < 2 || names.len() < 2 || !names.contains(&SHARED_COLUMN) {
+        return None;
+    }
+    if rows.iter().any(|row| row.kind == RecordKind::ArchiveEntry) {
         return None;
     }
     let first = rows.first()?.get(SHARED_COLUMN).map(value_text)?;
@@ -801,11 +807,20 @@ fn strip_base(text: &str, base: Option<&str>) -> String {
     }
 }
 
-/// The text of a cell of a table: a path under the base directory of the call
-/// is written relative to it, as the paths of the changes are.
-fn cell_text(value: &Value, base: Option<&str>) -> String {
+/// Columns whose value is a directory kept as a setting, such as the `base`
+/// of a session: they are written in full, because `.` for the directory that
+/// is the base of the call would not say which directory the setting holds.
+const SETTING_COLUMNS: [&str; 2] = ["base", "venv"];
+
+/// The text of the cell `column` of a table: a path under the base directory of
+/// the call is written relative to it, as the paths of the changes are, except
+/// in the columns of [`SETTING_COLUMNS`].
+fn cell_text(column: &str, value: &Value, base: Option<&str>) -> String {
     if let Some(hunks) = conflict_hunks(value) {
         return hunks;
+    }
+    if SETTING_COLUMNS.contains(&column) {
+        return value_text(value);
     }
     match value {
         Value::Path(path) | Value::Text(path) if lies_under(path, base) => {
@@ -1042,7 +1057,7 @@ fn single_record(rows: &[Record], names: &[&str], base: Option<&str>) -> Option<
                 vec![
                     (*name).to_owned(),
                     row.get(name)
-                        .map(|value| cell_text(value, base))
+                        .map(|value| cell_text(name, value, base))
                         .unwrap_or_default(),
                 ]
             })
@@ -1249,6 +1264,7 @@ fn shown_columns<'a>(
     }
     let kind = row_kind(page);
     let narrowed = options.fields.is_none()
+        && !report.projected
         && options.verbosity != Verbosity::Detailed
         && required_column(kind)
             .is_none_or(|column| page.rows.iter().all(|row| row.get(column).is_some()));
@@ -1375,7 +1391,7 @@ fn rows_table(out: &mut Lines, page: &RecordsPage, mut names: Vec<&str>, base: O
                             .unwrap_or_default(),
                         _ => row
                             .get(name)
-                            .map(|value| cell_text(value, base))
+                            .map(|value| cell_text(name, value, base))
                             .unwrap_or_default(),
                     })
                     .collect(),

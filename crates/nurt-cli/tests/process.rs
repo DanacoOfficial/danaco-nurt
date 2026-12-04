@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `nurt` executable as a process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `nurt` executable as a process.
@@ -99,7 +99,12 @@ fn help_option_names_the_product_first() {
 
 #[test]
 fn help_option_after_a_subcommand_prints_its_usage_and_succeeds() {
-    for name in nurt_cli::args::SUBCOMMANDS {
+    // The options of an interpreter belong to the interpreter: `nurt bash --help`
+    // prints the help of bash.
+    for name in nurt_cli::args::SUBCOMMANDS
+        .iter()
+        .filter(|name| !nurt_cli::interpreters::NAMES.contains(name))
+    {
         for option in ["-h", "--help"] {
             let output = nurt(&[name, option], "");
             assert_eq!(output.status.code(), Some(0), "{name} {option}");
@@ -989,7 +994,8 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     std::fs::write(
         config_dir.join("nurt.toml"),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\n"
+            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
+            work.path().display()
         ),
     )
     .unwrap();

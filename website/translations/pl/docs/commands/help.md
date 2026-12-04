@@ -63,21 +63,20 @@ wszystkich grup; `help group: "<group>"` opisuje jedną grupę.
 Parametr wywołania `language: pl`, albo `output.language = "pl"`, gdy wywołanie
 go nie podaje, wybiera język polski dla `help`; parametr wywołania ma
 pierwszeństwo przed konfiguracją. Jedna odpowiedź jest zapisana w jednym języku.
-Temat, którego cały tekst istnieje po polsku, jest w całości odpowiadany po
-polsku: przegląd, `syntax`, `corrections`, tematy częściowe `pipelines`, `let`,
-`paths`, `records` i `lists`, polecenie (`help "replace"`), grupa
-(`help group: "git"`) oraz lista poleceń (`help "commands"`). W tych
+Każdy temat ma polski tekst i jest w całości odpowiadany po polsku: przegląd,
+`syntax`, `corrections`, tematy częściowe `pipelines`, `let`, `paths`,
+`records` i `lists`, polecenie (`help "replace"`), grupa
+(`help group: "git"`), lista poleceń (`help "commands"`), przewodnik
+(`help skill: "bash-migration"`, polskie tłumaczenie przewodnika), kod błędu
+(`help "E_ASSERT"`, jego polskie znaczenie i naprawa) oraz wyszukiwanie
+(`help search: "script"`, z polskimi opisami poleceń i przewodników). W tych
 odpowiedziach po polsku są jednozdaniowe opisy poleceń, ich postaci i grup,
 etykiety części odpowiedzi (parametry, wejście, wyjście, skutek, przykłady,
 błędy, powiązane), opis skutku oraz znaczenia błędów polecenia; opisy
 poleceń i znaczenia błędów pochodzą z polskich tłumaczeń stron poleceń. Nazwy
 poleceń, parametrów i wartości, pola rekordów, kody błędów oraz programy
-przykładów pozostają angielskie. Każdy inny temat (przewodnik, kod błędu albo
-wyszukiwanie) nie ma polskiego tekstu swoich opisów i przewodników, więc cała
-odpowiedź jest po angielsku, razem z etykietami i nagłówkami, i zaczyna się
-jednym polskim wierszem, który mówi, że temat jest dostępny tylko po
-angielsku; odpowiedź JSON zawiera ten sam tekst w składniku `notice` oraz `en`
-w składniku `language`. `describe` stosuje się do `language: pl` w swoich
+przykładów pozostają angielskie. Odpowiedź JSON podaje język w składniku
+`language`. `describe` stosuje się do `language: pl` w swoich
 stałych tekstach i w opisach poleceń oraz grup, które wymienia.
 
 `language: pl` ustawia także komunikaty wyniku na język polski: `message` błędu

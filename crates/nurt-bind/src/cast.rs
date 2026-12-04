@@ -6,7 +6,7 @@
 // Responsibility:   Casting of surface expressions to the type of their place.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Casting of surface expressions to the type of their place.
@@ -26,7 +26,7 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::spec::{ParamType, ScalarType};
 use nurt_correct::lexical::paths::LiteralFix;
-use nurt_types::{Operand, function_error, operation_error};
+use nurt_types::{Operand, ValueType, function_error, operation_error};
 
 use crate::binder::{Binder, unsupported};
 use crate::correct::{Applied, Change, PathReading, quoted};
@@ -171,6 +171,11 @@ impl Binder<'_> {
         }
         if let Some(error) = inserted_text_problem(expr, ty, place) {
             return Err(Cast::Failed(error));
+        }
+        if let Expr::Sub { p, span } = expr
+            && takes_output(ty)
+        {
+            return Ok(self.output_pipeline(p, *span)?);
         }
         if place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
@@ -537,7 +542,13 @@ impl Binder<'_> {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());
                 for arg in args {
-                    bound.push(self.expression(arg)?);
+                    bound.push(match arg {
+                        // A value put into a text: `format("{}/x", (run [...]))`.
+                        Expr::Sub { p, span } if function == "format" && !self.allow_sub => {
+                            self.output_pipeline(p, *span)?
+                        }
+                        other => self.expression(other)?,
+                    });
                 }
                 self.check_call(&function, &bound, *span)?;
                 Ok(BoundExpr::Call {
@@ -608,7 +619,11 @@ impl Binder<'_> {
             (Operand::Literal(_), Operand::Field(_)) => expr_span(left.0),
             _ => span,
         };
-        Err(BindError::from(error).at(at))
+        let mut error = BindError::from(error).at(at);
+        if let Some(fix) = bare_number_fix(op, (first, left.1), (second, right.1)) {
+            error = error.fix(fix);
+        }
+        Err(error)
     }
 
     /// Rejects a call of a built-in function whose arguments are known and
@@ -771,6 +786,18 @@ fn inserted_text_problem(expr: &Expr, ty: &ParamType, place: Place<'_>) -> Optio
     )
 }
 
+/// Whether a place takes a text or a path, which the output of a pipeline in
+/// parentheses can fill: `run ["git", "checkout", (git.branch current: true
+/// |> select name)]`.
+fn takes_output(ty: &ParamType) -> bool {
+    ty.alternatives().iter().any(|alternative| {
+        matches!(
+            alternative,
+            ParamType::Scalar(ScalarType::Text | ScalarType::Path)
+        )
+    })
+}
+
 /// Whether an argument of `format` is a call of `regex_escape`.
 fn is_regex_escaped(arg: &Expr) -> bool {
     matches!(arg, Expr::Call { function, .. } if function == "regex_escape")
@@ -789,7 +816,8 @@ fn is_computed_from_names(expr: &Expr) -> bool {
 
 fn mentions_name(expr: &Expr) -> bool {
     match expr {
-        Expr::Ref(_) => true,
+        // The value of a pipeline in parentheses is computed like a name.
+        Expr::Ref(_) | Expr::Sub { .. } => true,
         Expr::Bin { l, r, .. } => mentions_name(l) || mentions_name(r),
         Expr::Un { x, .. } | Expr::Spread { x, .. } => mentions_name(x),
         Expr::Call { args, .. } => args.iter().any(mentions_name),
@@ -999,6 +1027,38 @@ fn type_error(expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
     .expected(&accepted)
     .found(expr_kind(expr))
     .help(place.command.to_owned())
+}
+
+/// The comparison of a `size` or `duration` field with an integer literal
+/// rewritten with a unit: a bare number is bytes or seconds only when the
+/// program says so (`size == 0` becomes `size == 0b`).
+fn bare_number_fix(
+    op: BinOp,
+    left: (Operand<'_>, &BoundExpr),
+    right: (Operand<'_>, &BoundExpr),
+) -> Option<String> {
+    let (field, number, field_first) = match (left, right) {
+        (
+            (Operand::Field(ty), BoundExpr::Field { name, .. }),
+            (Operand::Literal(_), BoundExpr::Int { v }),
+        ) => ((ty, name), v, true),
+        (
+            (Operand::Literal(_), BoundExpr::Int { v }),
+            (Operand::Field(ty), BoundExpr::Field { name, .. }),
+        ) => ((ty, name), v, false),
+        _ => return None,
+    };
+    let unit = match field.0 {
+        ValueType::Size => "b",
+        ValueType::Duration => "s",
+        _ => return None,
+    };
+    let (name, symbol) = (field.1, op.as_str());
+    Some(if field_first {
+        format!("{name} {symbol} {number}{unit}")
+    } else {
+        format!("{number}{unit} {symbol} {name}")
+    })
 }
 
 /// Returns the source range of an expression.

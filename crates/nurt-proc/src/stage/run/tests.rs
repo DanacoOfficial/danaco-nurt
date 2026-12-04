@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `run` stage with a run host that starts the test program directly.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `run` stage with a run host that starts the test program
@@ -1235,6 +1235,7 @@ mod session_and_shell {
 
     /// Context whose environment holds the `PATH` of the test process, so
     /// that the shells are found.
+    #[cfg(unix)]
     fn with_path() -> ExecCtx {
         let path = std::env::var("PATH").unwrap_or_default();
         ctx(&[("PATH", path.as_str())])

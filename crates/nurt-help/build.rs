@@ -6,14 +6,15 @@
 // Responsibility:   Build script of the help crate.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of the help crate.
 //!
 //! It lists the command pages (`docs/commands`), their Polish translations
-//! (`website/translations/pl/docs/commands`) and the guides (`docs/guides`)
-//! of the repository and writes `embedded_docs.rs`, which embeds each file
+//! (`website/translations/pl/docs/commands`), the guides (`docs/guides`) and
+//! their Polish translations (`website/translations/pl/docs/guides`) of the
+//! repository and writes `embedded_docs.rs`, which embeds each file
 //! with `include_str!`, so that `help` can show examples, guides and the
 //! Polish descriptions of the commands without reading files at run time.
 //! Files whose name starts with `_` and `README.md` are not documentation
@@ -32,10 +33,11 @@ use std::path::{Path, PathBuf};
 
 /// Directories of the documentation, relative to the root of the repository,
 /// with the name of the constant that holds their files.
-const SOURCES: [(&str, &str); 3] = [
+const SOURCES: [(&str, &str); 4] = [
     ("docs/commands", "PAGES"),
     ("website/translations/pl/docs/commands", "PAGES_PL"),
     ("docs/guides", "GUIDES"),
+    ("website/translations/pl/docs/guides", "GUIDES_PL"),
 ];
 
 /// Name of the generated file.

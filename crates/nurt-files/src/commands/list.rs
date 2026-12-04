@@ -6,7 +6,7 @@
 // Responsibility:   `list`: the entries of a directory, and the listing shared with `find`.
 // Dependencies:     globset, nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `list`: the entries of a directory, and the listing shared with `find`.
@@ -34,13 +34,14 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use globset::GlobSet;
+use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileId, FileKind, FileMeta, Follow, Fs, FsError, FsErrorKind};
 use nurt_contracts::record::{Entry, EntryType};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
-    BoundArgs, CheckCtx, ExecCtx, InputKinds, ReadStage, RecordStream, RenderHint, StageDescriptor,
-    StageImpl, StageInput, StageOutput, StaticInfo,
+    BoundArgs, CheckCtx, ExecCtx, FieldDemand, InputKinds, ReadStage, RecordStream, RenderHint,
+    StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
 use nurt_contracts::value::{Bytes, Record, Size, Value};
 use unicode_normalization::UnicodeNormalization;
@@ -49,6 +50,7 @@ use super::file_types::TypeFilter;
 use crate::common::entry::{add_special_node, entry_record, link_type};
 use crate::common::params::{WalkFilters, walk_filters};
 use crate::common::path::{path_arg, path_field, path_list_arg};
+use crate::details::accounts::Accounts;
 use crate::fuzzy::FuzzyQuery;
 use crate::registry;
 use crate::walk::{self, KindFilter, WalkItem, WalkOptions, WalkSummary, Walker};
@@ -464,6 +466,7 @@ impl Listing {
             max_records: ctx.limits().max_records,
             stop_at: if early_stop { ctx.demand().limit } else { None },
             link_target: ctx.demand().fields.wants(LINK_TARGET),
+            identity: Identity::of(ctx, fs),
             root_alias: self.root.alias.clone(),
             notes: Notes::default(),
             failure: None,
@@ -498,6 +501,60 @@ impl Listing {
             options.globs.clear();
         }
         options
+    }
+}
+
+/// Owner and group of the entries, which `list` adds only when a later stage
+/// names them (`list "/srv" |> select mode owner group`): reading the account
+/// tables of the host is not free and the default records stay short.
+///
+/// On Unix the fields are `name (id)`; on Windows the owner is the account
+/// identifier of the security descriptor and the group stays absent.
+struct Identity {
+    owner: bool,
+    group: bool,
+    windows: bool,
+    accounts: Accounts,
+}
+
+impl Identity {
+    fn of(ctx: &ExecCtx, fs: &dyn Fs) -> Self {
+        let named = |field: &str| match &ctx.demand().fields {
+            FieldDemand::All => false,
+            FieldDemand::Only(fields) => fields.contains(field),
+        };
+        let (owner, group) = (named("owner"), named("group"));
+        let os = ctx.host().info().os;
+        let windows = os == Os::Windows;
+        let accounts = if (owner || group) && !windows {
+            Accounts::load(fs, os)
+        } else {
+            Accounts::default()
+        };
+        Self {
+            owner,
+            group,
+            windows,
+            accounts,
+        }
+    }
+
+    fn add(&self, fs: &dyn Fs, path: &AbsPath, meta: &FileMeta, record: &mut Entry) {
+        if self.windows {
+            if self.owner {
+                record.owner = fs
+                    .extended_metadata(path, Follow::NoFollow)
+                    .ok()
+                    .and_then(|extended| extended.account_sid);
+            }
+            return;
+        }
+        if self.owner {
+            record.owner = meta.uid.map(|uid| self.accounts.describe_user(uid));
+        }
+        if self.group {
+            record.group = meta.gid.map(|gid| self.accounts.describe_group(gid));
+        }
     }
 }
 
@@ -541,6 +598,7 @@ struct Collector<'c> {
     max_records: u64,
     stop_at: Option<u64>,
     link_target: bool,
+    identity: Identity,
     root_alias: Option<String>,
     notes: Notes,
     failure: Option<Error>,
@@ -588,6 +646,7 @@ impl Collector<'_> {
 
     fn record(&self, entry: &walk::Entry, meta: &FileMeta) -> Entry {
         let mut record = entry_record(&entry.path, meta);
+        self.identity.add(self.fs, &entry.path, meta, &mut record);
         add_special_node(self.fs, &entry.path, &mut record);
         if is_link(entry.kind) {
             record.link_type = link_type(entry.kind);

@@ -172,9 +172,14 @@ sum         = product , { ( "+" | "-" ) , product } ;
 product     = power , { ( "*" | "/" | "%" ) , power } ;
 power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
-postfix     = operand , { "." , IDENT } ;
+postfix     = operand , { "." , ( IDENT | TEXT ) } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
 ```
+
+A field whose name is not an `IDENT` (a hyphen, an upper-case letter) is written
+as a text after the dot: `headers."content-type"`. The text has no space before
+it and is the name of the field. `a-b` stays the subtraction of the fields `a`
+and `b`.
 
 A pipeline in parentheses is a value: in a condition or a source it runs and
 yields the only field of its only record, the only record, or the list of
@@ -265,3 +270,29 @@ program names.
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
+
+## 10. Programs written as text
+
+The parameter `line` of `run` is a text that Nurt reads as programs, pipes and
+redirections, with no shell. Its grammar, over the characters of the text:
+
+```text
+line        = ws , program , { ws , "|" , ws , program } , { ws , redirect } , ws ;
+program     = word , { ws , word } ;
+redirect    = ( ">" | ">>" | "2>" | "<" ) , ws , word | "2>&1" ;
+word        = piece , { piece } ;
+piece       = char | "'" , { any - "'" } , "'"
+            | '"' , { any - '"' - "\" - "$" - "`" | "\" , ( '"' | "\" ) } , '"'
+            | "\" , any ;
+char        = any - ws - "|" - ">" - "<" - "$" - "`" - ";" - "&" - "(" - ")"
+              - "*" - "?" - "[" - "]" - "{" - "}" - "~" ;
+```
+
+A `#` at the start of a word is not a `char` either. The redirections describe
+the whole pipe: `>`, `>>` and `2>` are `stdout`, `stderr` and `mode`, `2>&1` is
+`merge_stderr` and `<` is `stdin_file` of the first program; an input
+redirection after a `|` is an error. The line is the text of the parameter,
+not a syntax of the language: the surface tree holds `run` with the argument
+`line: "…"`, and the executor turns it into `command` and the redirections
+before the program is planned. The line is the shortest form of a pipe of
+programs; the measured sizes are in `docs/commands/run.md`.

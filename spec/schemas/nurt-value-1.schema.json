@@ -5141,6 +5141,27 @@
             "null"
           ],
           "description": "Job this run repeats, for a run started by `retry`."
+        },
+        "stages": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/PipeStage"
+          },
+          "description": "Stages of a pipeline started by `pipe`, in order."
+        },
+        "pipe_status": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "Status of every stage of a pipeline as a shell reports it in\n`PIPESTATUS`, in stage order."
         }
       },
       "required": [
@@ -5621,6 +5642,111 @@
         "severity"
       ],
       "description": "Error found in the output of a known tool; every field is one line."
+    },
+    "PipeStage": {
+      "type": "object",
+      "properties": {
+        "no": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Stage number, from 1."
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Program and arguments of the stage."
+        },
+        "program": {
+          "$ref": "#/$defs/Path",
+          "description": "Program after resolution in the search path."
+        },
+        "pid": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Process identifier."
+        },
+        "exit_code": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Exit code, `-1` when the stage ended by a signal or a limit."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Status as a shell reports it in `PIPESTATUS`: the exit code, or\n128 plus the number of the signal that ended the stage."
+        },
+        "elapsed": {
+          "$ref": "#/$defs/Duration",
+          "description": "Time taken."
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Signal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signal that ended the stage."
+        },
+        "killed_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KilledBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who ended the stage."
+        },
+        "stdout_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Bytes the stage wrote to standard output."
+        },
+        "stderr_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Bytes the stage wrote to standard error."
+        },
+        "input_closed_early": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "The stage stopped reading its input before the previous stage\nended, so that the previous stage was cut off from its output."
+        },
+        "redirected": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Path"
+          },
+          "description": "Files the redirections of the stage wrote."
+        }
+      },
+      "required": [
+        "no",
+        "command",
+        "program",
+        "pid",
+        "exit_code",
+        "status",
+        "elapsed",
+        "stdout_bytes",
+        "stderr_bytes"
+      ],
+      "description": "One stage of a pipeline of programs started by `pipe`."
     },
     "Job": {
       "type": "object",
@@ -13719,6 +13845,11 @@
           "type": "string",
           "const": "E_JOB_STATE",
           "description": "The action is not allowed in the current state of the job, for\nexample resuming a job that is not suspended."
+        },
+        {
+          "type": "string",
+          "const": "E_INTERACTIVE",
+          "description": "A program needs a terminal or an answer that the call did not give: a\nknown interactive program run without a terminal, or the question of a\nprogram on a captured terminal that no `answers` entry matches. `fix`\nholds the non-interactive form of the command or the call with the\nanswer."
         },
         {
           "type": "string",

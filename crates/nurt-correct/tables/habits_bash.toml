@@ -27,7 +27,7 @@ words = [
   "iconv", "dos2unix", "basename", "dirname", "git", "crontab", "at",
   "systemctl", "service", "apt", "apt-get", "brew", "date", "sleep", "time",
   "timeout", "nohup", "fg", "bg", "wait", "killall", "pkill", "ulimit", "umask", "nice",
-  "renice", "ionice", "disown", "exec",
+  "renice", "ionice", "disown", "exec", "coproc", ":",
   "cut", "tr", "seq", "ssh", "scp", "rsync", "jq", "yq", "watch", "yes", "nl", "column",
   "paste", "join", "comm", "split", "fold", "rev", "shuf", "tac", "base64", "xxd", "od",
   "hexdump", "bc", "expr", "realpath", "readlink", "mktemp", "install", "truncate", "sync",
@@ -42,9 +42,9 @@ words = [
 # Shell keywords and builtins without a Nurt meaning: a statement starting
 # with one of them is a habit even without other shell features.
 shell_only = [
-  "cd", "export", "unset", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
+  "cd", "cp", "export", "unset", "sudo", "doas", "run0", "su", "for", "while", "until", "if", "case", "function",
   "test", "[", "xargs", "nohup", "timeout", "time", "crontab", "systemctl", "fg", "bg", "wait",
-  "killall", "pkill", "ulimit", "umask", "nice", "ionice",
+  "killall", "pkill", "ulimit", "umask", "nice", "ionice", "coproc", ":",
   "service", "apt", "apt-get", "brew",
   "cut", "tr", "seq", "ssh", "scp", "rsync", "jq", "yq", "watch", "yes", "nl", "column",
   "paste", "join", "comm", "fold", "rev", "shuf", "tac", "base64", "xxd", "od", "hexdump",

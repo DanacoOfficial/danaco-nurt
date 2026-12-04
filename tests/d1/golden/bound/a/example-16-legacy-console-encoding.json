@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:ad2f459a01c25f93c2ae677077506caae1549d19c7f0e018eed65385e5fff859",
-  "corr_rev": "sha256:899241e90b98da36f9f01b12eb68ee777803888c881d146e42ec90c25ce2e4c5",
+  "catalog_rev": "sha256:0f436c5d19cd6b767a11a635c4736770a8e2279a8e4914788ce9cd7d3eaa738b",
+  "corr_rev": "sha256:4349c88f7ad2f4ffe57bb86bc35d7cb4ed2cf0a1b3dc31929e6cb89d881063fe",
   "program": {
     "statements": [
       {
@@ -42,6 +42,13 @@
                 1,
                 41
               ]
+            },
+            {
+              "name": "line",
+              "value": {
+                "t": "null"
+              },
+              "default": true
             },
             {
               "name": "cwd",
@@ -351,6 +358,122 @@
               "value": {
                 "t": "enum",
                 "v": "none"
+              },
+              "default": true
+            },
+            {
+              "name": "stdin_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "fds",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "input",
+              "value": {
+                "t": "enum",
+                "v": "args"
+              },
+              "default": true
+            },
+            {
+              "name": "pipe",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "pipefail",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "as_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "as_sink",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "coproc",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "send",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "receive",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "until",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "close",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "stdout",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "stderr",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "mode",
+              "value": {
+                "t": "enum",
+                "v": "overwrite"
+              },
+              "default": true
+            },
+            {
+              "name": "tee",
+              "value": {
+                "t": "null"
               },
               "default": true
             },

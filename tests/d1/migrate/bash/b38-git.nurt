@@ -12,4 +12,4 @@ git.status "/srv/app"
 # translated: B41, B20, B38
 git.pull "/srv/app"
 # untranslated: E_UNCORRECTABLE: git log --oneline -5
-#   problem: the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it (repository_directory)
+#   problem: the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command (repository_directory)

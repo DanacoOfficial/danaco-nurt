@@ -650,52 +650,14 @@ rule = "P04"
 class = "C"
 kind = "cmdlet"
 from = ["Tee-Object"]
+handler = "tee"
 
-[[entry.param]]
-name = "FilePath"
-aliases = ["Path"]
-position = 0
-type = "path"
-role = "path"
-positional = true
-
-[[entry.param]]
-name = "LiteralPath"
-aliases = ["LP"]
-type = "path"
-role = "path"
-positional = true
-
-[[entry.param]]
-name = "InputObject"
-type = "line_text"
-from_pipeline = true
-positional = true
-
-[[entry.param]]
-name = "Append"
-switch = true
-arg = "mode"
-set = "append"
-
-[[entry.param]]
-name = "Variable"
-type = "text"
-error = "the output cannot be copied into a variable; bind the result with let"
-
-[[entry.variant]]
-rule = "P04"
-error = "E_UNCORRECTABLE"
-continued = true
-problem = "tee_without_pass_through"
-message = "write ends a pipeline and passes nothing on; write the pipeline twice, once with write and once without"
-help = "help write"
-
-[[entry.variant]]
-rule = "P04"
+[[entry]]
+rule = "P25"
 class = "C"
-stages = ["write"]
-absent = [{ params = ["Append"], arg = "mode", ident = "overwrite" }]
+kind = "cmdlet"
+from = ["New-Object"]
+handler = "new_object"
 
 [[entry]]
 rule = "P05"
@@ -1767,6 +1729,21 @@ name = "Priority"
 type = "enum_text"
 arg = "priority"
 values = { Idle = "low", BelowNormal = "low", Normal = "normal", AboveNormal = "high", High = "high", RealTime = "high" }
+
+[[entry.param]]
+name = "RedirectStandardOutput"
+type = "path"
+arg = "stdout"
+
+[[entry.param]]
+name = "RedirectStandardError"
+type = "path"
+arg = "stderr"
+
+[[entry.param]]
+name = "RedirectStandardInput"
+type = "path"
+arg = "stdin_file"
 
 [[entry.variant]]
 rule = "P23"

@@ -239,6 +239,8 @@ def main(argv):
             raise PackError(f"SOURCE_DATE_EPOCH is not a number of seconds: {text!r}") from None
         if epoch < 0:
             raise PackError(f"SOURCE_DATE_EPOCH is negative: {epoch}")
+    elif epoch < 0:
+        raise PackError(f"--epoch is negative: {epoch}")
     archives = [(f"nurt-{arguments.version}-{arguments.target}", collect(arguments))]
     if arguments.library is not None:
         archives.append((f"nurt-lib-{arguments.version}-{arguments.target}", collect_library(arguments)))

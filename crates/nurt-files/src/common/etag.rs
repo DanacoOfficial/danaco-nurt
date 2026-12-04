@@ -6,7 +6,7 @@
 // Responsibility:   Entity tags: text form, observed state of targets and `E_STALE`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entity tags: text form, observed state of targets and `E_STALE`.
@@ -25,14 +25,10 @@
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
-    AbsPath, ContentHash, Etag, FileId, FileKind, FileMeta, Follow, Fs, FsErrorKind,
+    AbsPath, ContentHash, Etag, EtagExpectation, FileKind, FileMeta, Follow, Fs, FsErrorKind,
 };
 use nurt_contracts::journal::Expect;
 use serde_json::Value as Json;
-
-const SEPARATOR: &str = "-";
-const HEX_RADIX: u32 = 16;
-const NUMBER_FIELDS: usize = 5;
 
 /// Text form of an entity tag.
 ///
@@ -54,21 +50,7 @@ const NUMBER_FIELDS: usize = 5;
 /// ```
 #[must_use]
 pub fn etag_text(etag: &Etag) -> String {
-    let modified = u64::from_ne_bytes(etag.modified_ns.to_ne_bytes());
-    let mut parts: Vec<String> = [
-        etag.size,
-        modified,
-        etag.file_id.volume,
-        etag.file_id.low,
-        etag.file_id.high,
-    ]
-    .iter()
-    .map(|number| format!("{number:x}"))
-    .collect();
-    if let Some(hash) = &etag.hash {
-        parts.push(hash.to_string());
-    }
-    parts.join(SEPARATOR)
+    etag.to_text()
 }
 
 /// Parses the text form of an entity tag.
@@ -77,41 +59,25 @@ pub fn etag_text(etag: &Etag) -> String {
 ///
 /// Fails with `E_INVALID_VALUE` when the text is not an entity tag.
 pub fn parse_etag(text: &str) -> Result<Etag> {
-    let mut parts = text.split(SEPARATOR);
-    let mut numbers = [0_u64; NUMBER_FIELDS];
-    for slot in &mut numbers {
-        *slot = parts
-            .next()
-            .and_then(parse_hex)
-            .ok_or_else(|| syntax_error(text))?;
-    }
-    let hash = parts
-        .next()
-        .map(|part| ContentHash::parse(part).map_err(|_| syntax_error(text)))
-        .transpose()?;
-    if parts.next().is_some() {
-        return Err(syntax_error(text));
-    }
-    let [size, modified, volume, low, high] = numbers;
-    Ok(Etag {
-        size,
-        modified_ns: i64::from_ne_bytes(modified.to_ne_bytes()),
-        file_id: FileId { volume, low, high },
-        hash,
-    })
+    Etag::parse_text(text).ok_or_else(|| syntax_error(text))
 }
 
-fn parse_hex(part: &str) -> Option<u64> {
-    let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_hexdigit());
-    digits
-        .then(|| u64::from_str_radix(part, HEX_RADIX).ok())
-        .flatten()
+/// Parses the value of `if_match`: the text form of an entity tag, or a
+/// content hash alone (`sha256:<hex>`).
+///
+/// # Errors
+///
+/// Fails with `E_INVALID_VALUE` when the text is neither.
+pub fn parse_expectation(text: &str) -> Result<EtagExpectation> {
+    EtagExpectation::parse(text).ok_or_else(|| syntax_error(text))
 }
 
 fn syntax_error(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
-        format!("`{text}` is not an etag: pass the `etag` field of a record read earlier"),
+        format!(
+            "`{text}` is not an etag: pass the `etag` field of a record read earlier, or `sha256:<hash>`"
+        ),
     )
     .with_problem("etag_syntax")
     .with_found(text)
@@ -236,10 +202,74 @@ pub fn check_if_match_hashed(
     check_if_match(path, observed, expected)
 }
 
+/// Checks the expectation of `if_match` against the observed state; a
+/// hash-only expectation needs the hash in the observation, see
+/// [`check_expectation_hashed`].
+///
+/// # Errors
+///
+/// Fails with `E_STALE` ([`stale_expectation`]) when a state is expected and
+/// the target is missing or differs.
+pub fn check_expectation(
+    path: &AbsPath,
+    observed: &Observed,
+    expected: Option<&EtagExpectation>,
+) -> Result<()> {
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let actual = observed.etag();
+    if actual
+        .as_ref()
+        .is_some_and(|actual| expected.matches(actual))
+    {
+        Ok(())
+    } else {
+        Err(stale_expectation(path, expected, actual.as_ref()))
+    }
+}
+
+/// [`check_expectation`] for an observation made by [`observe`]: when the
+/// expectation holds a content hash and the target is a regular file, the
+/// content is hashed and compared.
+///
+/// # Errors
+///
+/// Fails as [`check_expectation`] and with the error of the file system when
+/// the content cannot be hashed.
+pub fn check_expectation_hashed(
+    fs: &dyn Fs,
+    path: &AbsPath,
+    observed: &Observed,
+    expected: Option<&EtagExpectation>,
+) -> Result<()> {
+    let hashed;
+    let observed = match (observed, expected.and_then(EtagExpectation::hash)) {
+        (Observed::Present(meta, None), Some(_)) if meta.kind == FileKind::File => {
+            hashed = Observed::Present(meta.clone(), Some(fs.content_hash(path)?));
+            &hashed
+        }
+        _ => observed,
+    };
+    check_expectation(path, observed, expected)
+}
+
 /// `E_STALE` for a target that does not have the expected tag; `actual` is
 /// `None` when the target no longer exists.
 #[must_use]
 pub fn stale_error(path: &AbsPath, expected: &Etag, actual: Option<&Etag>) -> Error {
+    stale_expectation(path, &EtagExpectation::Tag(expected.clone()), actual)
+}
+
+/// `E_STALE` for a target that does not have the expected state: `expected`
+/// as given and `actual` in the form of the expectation, which can be passed
+/// back as the new `if_match`.
+#[must_use]
+pub fn stale_expectation(
+    path: &AbsPath,
+    expected: &EtagExpectation,
+    actual: Option<&Etag>,
+) -> Error {
     let message = match actual {
         Some(_) => {
             format!("`{path}` changed since it was read: read it again and use the new etag")
@@ -247,14 +277,16 @@ pub fn stale_error(path: &AbsPath, expected: &Etag, actual: Option<&Etag>) -> Er
         None => format!("`{path}` no longer exists: read it again before changing it"),
     };
     Error::new(ErrorCode::Stale, message)
-        .with_expected(Json::from(etag_text(expected)))
-        .with_actual(actual.map_or(Json::Null, |tag| Json::from(etag_text(tag))))
+        .with_expected(Json::from(expected.to_text()))
+        .with_actual(actual.map_or(Json::Null, |tag| Json::from(expected.render_actual(tag))))
         .with_detail("path", Json::from(path.to_language_string()))
 }
 
 #[cfg(test)]
 mod tests {
     use nurt_testkit::ctx::TestContext;
+
+    use nurt_contracts::fs::FileId;
 
     use super::*;
     use crate::common::fixture::{abs, with_file};

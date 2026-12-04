@@ -6,7 +6,7 @@
 // Responsibility:   Classification of command lines by external effect and by behaviour.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of command lines by external effect and by behaviour.
@@ -176,7 +176,7 @@ const EFFECTS: &[(&str, &str)] = &[
         "mvn|mvnw ** deploy|release:perform|deploy:deploy-file",
     ),
     ("ansible-playbook site.yml", "ansible-playbook"),
-    ("kill -9 1234", "kill|pkill|killall|taskkill"),
+    ("kill -9 1234", "kill|pkill|killall|taskkill|Stop-Process"),
 ];
 
 /// Command lines without an effect outside the computer.
