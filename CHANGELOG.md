@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `node` personality has the binding `zlib`: deflate, inflate, raw
+  deflate, gzip with concatenated members, gunzip and unzip in streams and
+  synchronous calls, `crc32`, `crc32c` and the constants of `zlib`. Brotli
+  and Zstandard fail with `ERR_ZLIB_INITIALIZATION_FAILED`.
 - The `node` personality has the stream bindings `stream_wrap`,
   `tty_wrap`, `pipe_wrap` and `tcp_wrap`, so `process.stdout`,
   `process.stdin`, `tty`, `net` sockets and servers work, the bindings
