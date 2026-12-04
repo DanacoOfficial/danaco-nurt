@@ -23,7 +23,7 @@ Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.7, edyc
   <Fact id="specFiles" />
 </Stats>
 
-Program przechodzi przez system w jednym kierunku. Tekst jest parsowany do drzewa składni, drzewo jest weryfikowane z definicjami poleceń i sprawdzane, powstaje plan, moduł wykonawczy uruchamia etapy i przekazuje między nimi rekordy, polecenia wprowadzają zmiany za pośrednictwem dziennika, a raport opisuje zmiany. Strona o [silniku](/pl/architecture/engine/) prowadzi jeden program przez te kroki. Punkty wejścia same nie implementują języka: interfejs C, serwer protokołu, interfejs wiersza poleceń i integracje wywołują tę samą fasadę Rust, `Engine` ze modułu `nurt-core`. Żądanie, które przychodzi dowolnym z nich, jest tym samym dokumentem, `nurt-request/1`, a odpowiedzią jest ta sama odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`.
+Program przechodzi przez system w jednym kierunku. Tekst jest parsowany do drzewa składni, drzewo jest weryfikowane z definicjami poleceń i sprawdzane, powstaje plan, moduł wykonawczy uruchamia etapy i przekazuje między nimi rekordy, polecenia wprowadzają zmiany za pośrednictwem dziennika, a raport opisuje zmiany. Strona o [silniku](/pl/architecture/engine/) prowadzi jeden program przez te kroki. Punkty wejścia same nie implementują języka: interfejs C, serwer protokołu, interfejs wiersza poleceń i integracje wywołują tę samą fasadę Rust, `Engine` z modułu `nurt-core`. Żądanie, które przychodzi dowolnym z nich, jest tym samym dokumentem, `nurt-request/1`, a odpowiedzią jest ta sama odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`.
 
 ## Warstwy architektury
 
@@ -44,7 +44,7 @@ Tabela wymienia moduły każdej warstwy funkcjonalnej. Moduł `nurt-contracts` l
 | Serwer języka | diagnostyka, uzupełnianie i formatowanie plików `.nurt` | `nurt-langserver` |
 | Interfejs C i powiązania | ABI języka C i dodatek Node.js; pozostałe powiązania są w `bindings/` | `nurt-ffi`, `nurt-node` |
 
-Moduły wsparcia i narzędzi to `nurt-testkit`, `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-crashfs`, `nurt-docgen`, `nurt-js-test262` oraz dwie dołączone moduły zewnętrzne, `jaq-json` i `nurt-pdf-extract`. Strona o [modułach](/pl/architecture/crates/) wymienia każdy moduł z jej opisem.
+Moduły wsparcia i narzędzi to `nurt-testkit`, `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-crashfs`, `nurt-docgen`, `nurt-js-test262` oraz dwa dołączone moduły zewnętrzne: `jaq-json` i `nurt-pdf-extract`. Strona o [modułach](/pl/architecture/crates/) wymienia każdy moduł wraz z jego opisem.
 
 ## Reguły zależności między modułami
 
@@ -53,7 +53,7 @@ Dozwolone zależności między modułami przestrzeni roboczej są danymi w `tabl
 - Każdy moduł należy do jednej z ośmiu warstw budowania, od najniższej: kontrakt, fundament, baza, biblioteka, komponent, host, interfejs i narzędzie. Moduł zależy tylko od modułów tej samej lub niższej warstwy, a graf jest acykliczny.
 - Każdy moduł należy też do obszaru: środowisko uruchomieniowe, język, przechowywanie, pliki, dane strukturalne, procesy, system, git lub integracja. Moduły różnych obszarów zależą od siebie tylko przez moduły wspólne, takie jak `nurt-contracts`, `nurt-types`, `nurt-catalog`, `nurt-fs` i `nurt-journal`. Warstwy hosta, interfejsu i narzędzi łączą moduły wszystkich obszarów.
 - Polecenie, które potrzebuje możliwości z innego obszaru, wywołuje cechę usługi zdefiniowaną w `nurt-contracts`, a implementację przekazuje warstwa hosta. Zmiany plików przechodzą przez interfejs transakcji dziennika, nigdy obok niego.
-- Elementy są domyślnie prywatne, elementy współdzielone wewnątrz modułu mają `pub(crate)`, a interfejs publiczny modułu to to, co jej `lib.rs` re-eksportuje. Pomocnicze elementy testów leżą w modułach `#[cfg(test)]` albo w `nurt-testkit`.
+- Elementy są domyślnie prywatne, elementy współdzielone wewnątrz modułu mają `pub(crate)`, a interfejs publiczny modułu stanowią elementy re-eksportowane przez jego plik `lib.rs`. Pomocnicze elementy testów leżą w modułach `#[cfg(test)]` albo w `nurt-testkit`.
 - Tylko `nurt-ffi` eksportuje symbole języka C, zadeklarowane w `crates/nurt-ffi/include/nurt.h`.
 
 ## Struktura repozytorium
@@ -83,7 +83,7 @@ W katalogu głównym leżą także `Cargo.toml`, `Cargo.lock`, `rust-toolchain.t
     Jeden program od tekstu do raportu, etap po etapie.
   </Card>
   <Card title="Moduły" icon="boxes" href="/pl/architecture/crates/">
-    Każdy moduł przestrzeni roboczej z jej opisem.
+    Każdy moduł przestrzeni roboczej wraz z jego opisem.
   </Card>
   <Card title="Zależności i licencje" icon="scale" href="/pl/architecture/dependencies/">
     Polityka zależności i to, co jest wbudowane w plik wykonywalny.
