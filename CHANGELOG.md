@@ -73,6 +73,18 @@ their own version numbers, described in the specification.
   niceness with `ps`, write the user configuration to `Library/Application
   Support/Nurt` and expect `/home` to be a system directory where the homes
   lie in `/Users`.
+- The tests run on Windows: tests with POSIX paths give them the drive `C:`
+  where the virtual file system needs it, the tests of the zones and of the
+  protected Unix directories run on Unix and a test covers `C:/`,
+  `C:/Windows` and `C:/Program Files`, the temporary directory is not
+  canonicalized into the form `\\?\`, paths in program text are written
+  with `/`, and the tests expect the line end `\r\n`, the directory
+  `Scripts` of a virtual environment and the time resolution of 100 ns.
+- The tests of the volumes of the journal expect the directory name of the
+  journal of the host (`.nurt.noindex` on macOS) and the Unix layout only on
+  Unix.
+- The job Coverage of the CI frees the disk of the runner before the
+  instrumented build, which ran out of space.
 
 ## [0.1.7] - 2026-12-04
 
