@@ -581,7 +581,9 @@ fn command(args: &[&str], home: &std::path::Path) -> Command {
 /// The user configuration file of the executable started by [`command`] with
 /// `home`: in the directory of `XDG_CONFIG_HOME` that [`command`] sets, and on
 /// macOS, which does not read that variable, in `Library/Application
-/// Support/Nurt` of the home directory. The directory is created.
+/// Support/Nurt` of the home directory. The directory is created. Only the
+/// tests of Unix systems use it.
+#[cfg(unix)]
 fn user_config_file(home: &std::path::Path) -> std::path::PathBuf {
     let dir = if cfg!(target_os = "macos") {
         home.join("Library")
