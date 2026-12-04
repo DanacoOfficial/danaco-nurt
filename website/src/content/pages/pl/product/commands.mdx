@@ -4,7 +4,7 @@ description: "Katalog poleceń Danaco Nurt: polecenia podstawowe i grupy opcjona
 section: product
 order: 5
 eyebrow: Produkt
-lead: "Jeden katalog definiuje wszystkie polecenia. Korzystają z niego walidacja programów, pomoc, definicja narzędzia dla modeli AI, dokumentacja i testy zgodności."
+lead: "Wszystkie polecenia są zdefiniowane w jednym katalogu. Korzystają z niego walidacja programów, pomoc, definicja narzędzia dla modeli AI, dokumentacja oraz testy zgodności."
 updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [katalog, polecenia, grupy, sygnatury, typy, walidacja]
@@ -16,7 +16,7 @@ keywords: [katalog, polecenia, grupy, sygnatury, typy, walidacja]
 
 ## Definicja katalogu
 
-Katalog poleceń jest jedynym źródłem sygnatur poleceń. Korzystają z niego weryfikacja programów, wbudowana pomoc, opis dla modelu, dokumentacja referencyjna, definicje narzędzi i zestaw zgodności, tak jak definiuje to [specyfikacja katalogu](/pl/docs/specification/catalog/). Składa się z plików TOML w formacie `nurt-catalog/1`: `core.toml` dla poleceń rdzenia, jednego pliku dla każdej opcjonalnej grupy oraz indeksu (`_index.toml`), który wymienia pliki i oczekiwaną liczbę poleceń.
+Katalog poleceń jest jedynym źródłem sygnatur poleceń. Korzystają z niego weryfikacja programów, wbudowana pomoc, opis narzędzia dla modeli, dokumentacja referencyjna, definicje narzędzi oraz testy zgodności, zgodnie ze [specyfikacją katalogu](/pl/docs/specification/catalog/). Katalog składa się z plików TOML w formacie `nurt-catalog/1`: pliku `core.toml` z poleceniami podstawowymi, odrębnego pliku dla każdej grupy opcjonalnej oraz indeksu `_index.toml`, który wymienia wszystkie pliki i oczekiwaną liczbę poleceń.
 
 <Stats>
   <Fact id="commands" />
@@ -24,7 +24,7 @@ Katalog poleceń jest jedynym źródłem sygnatur poleceń. Korzystają z niego 
   <Fact id="optionalGroups" />
 </Stats>
 
-Wpis każdego polecenia podaje jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejścia i wyjścia oraz parametry z typem, pozycją, wartością domyślną i streszczeniem. Polecenie może należeć do jednego systemu operacyjnego; w innym systemie weryfikacja zwraca kod `E_OS_ONLY`.
+Definicja każdego polecenia określa jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejściowych i wyjściowych oraz parametry wraz z typem, pozycją, wartością domyślną i opisem. Polecenie może być dostępne wyłącznie w jednym systemie operacyjnym; w pozostałych systemach weryfikacja zwraca kod `E_OS_ONLY`.
 
 ```toml
 [[command]]
@@ -38,90 +38,90 @@ output = ["effect"]
 summary = "Set values at key paths, preserving layout."
 ```
 
-Zmiany wykonane przez polecenie są zapisywane w [dzienniku](/pl/product/journal-and-undo/) zgodnie z podaną tu odwracalnością.
+Zmiany wprowadzane przez polecenie są rejestrowane w [dzienniku](/pl/product/journal-and-undo/) zgodnie z odwracalnością określoną w definicji.
 
 ## Polecenia podstawowe i grupy opcjonalne
 
-37 poleceń rdzenia jest zawsze opisywanych modelowi. Obejmują pliki (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekst (`search`, `replace`, `insert`, `edit`), rekordy (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), kontrole (`assert`, `verify`), programy (`run`, `jobs`, `stop`, `retry`, `recipe`), dziennik (`history`, `undo`, `redo`), stan sesji (`session`), kontynuację skróconej odpowiedzi (`next`) oraz `help`. Pozostałe polecenia należą do opcjonalnych grup, opisywanych na żądanie.
+37 poleceń podstawowych jest zawsze udostępnianych modelowi. Obejmują one operacje na plikach (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekście (`search`, `replace`, `insert`, `edit`) i rekordach (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), weryfikację (`assert`, `verify`), uruchamianie programów (`run`, `jobs`, `stop`, `retry`, `recipe`), dziennik (`history`, `undo`, `redo`), stan sesji (`session`), stronicowanie skróconych odpowiedzi (`next`) oraz pomoc (`help`). Pozostałe polecenia należą do grup opcjonalnych, których definicje są udostępniane na żądanie.
 
-| Grupa | Polecenia | Obejmuje | Dokumentacja |
+| Grupa | Polecenia | Zakres | Dokumentacja |
 |---|---|---|---|
 | core | 37 | pliki, tekst, rekordy, programy, dziennik i pomoc | [strony poleceń](/pl/docs/commands/) |
-| documents | 3 | dokumenty strukturalne według klucza i bazy SQLite | [`set`](/pl/docs/commands/set/) |
-| text | 13 | różnice, łatki, skróty, kodowania, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
+| documents | 3 | dane strukturalne według ścieżki klucza i bazy SQLite | [`set`](/pl/docs/commands/set/) |
+| text | 13 | różnice, poprawki, skróty, kodowanie znaków, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
 | code | 15 | symbole, definicje, odwołania, diagnostyka, zmiana nazw, profil repozytorium | [`code.symbols`](/pl/docs/commands/code.symbols/) |
 | notebook | 10 | komórki notatników Jupyter | [`notebook.cells`](/pl/docs/commands/notebook.cells/) |
 | git | 23 | repozytoria Git | [grupa git](/pl/docs/groups/git/) |
 | archive | 5 | archiwa i kompresja | [`archive.list`](/pl/docs/commands/archive.list/) |
-| system | 21 | procesy, porty, dyski, host, środowisko, dzienniki systemowe, sygnały, priorytety, limity, zawieszanie | [grupa system](/pl/docs/groups/system/) |
-| administration | 34 | usługi, konta, grupy, montowania, parametry jądra, zasilanie, dyski, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS i zegar | [grupa administration](/pl/docs/groups/administration/) |
+| system | 21 | procesy, porty, dyski, host, zmienne środowiskowe, dzienniki systemowe, sygnały, priorytety, limity, wstrzymywanie procesów | [grupa system](/pl/docs/groups/system/) |
+| administration | 34 | usługi, konta, grupy, montowania, parametry jądra, zasilanie, dyski, rejestr Windows, CIM, zapora sieciowa, trasy, DNS i czas systemowy | [grupa administration](/pl/docs/groups/administration/) |
 | directory | 7 | użytkownicy, grupy, komputery i jednostki organizacyjne w Active Directory i LDAP | [`directory.find`](/pl/docs/commands/directory.find/) |
 | defender | 4 | Microsoft Defender: stan, skanowanie, aktualizacja sygnatur i wykluczenia | [`defender.status`](/pl/docs/commands/defender.status/) |
 | package | 5 | systemowe menedżery pakietów | [grupa package](/pl/docs/groups/package/) |
-| network | 9 | żądania HTTP i serwer, WebSocket, pobieranie, rozpoznawanie nazw, ping, interfejsy, gniazda | [grupa network](/pl/docs/groups/network/) |
-| schedule | 7 | harmonogramy potoków | [grupa schedule](/pl/docs/groups/schedule/) |
-| journal | 8 | dziennik: miejsce, limity, stan, przypięte wpisy, czyszczenie; zmiany, znaczniki i podsumowanie sesji | [`journal.status`](/pl/docs/commands/journal.status/) |
+| network | 9 | żądania i serwer HTTP, WebSocket, pobieranie plików, rozpoznawanie nazw, ping, interfejsy, gniazda | [grupa network](/pl/docs/groups/network/) |
+| schedule | 7 | harmonogramy wykonywania programów | [grupa schedule](/pl/docs/groups/schedule/) |
+| journal | 8 | dziennik: zajmowane miejsce, limity, stan, przypięte wpisy, czyszczenie; zmiany, znaczniki i podsumowanie sesji | [`journal.status`](/pl/docs/commands/journal.status/) |
 | iis | 6 | Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne | [`iis.list`](/pl/docs/commands/iis.list/) |
 | hyperv | 6 | maszyny wirtualne Hyper-V, punkty kontrolne, wirtualne dyski twarde i przełączniki | [`vm.list`](/pl/docs/commands/vm.list/) |
-| remote | 2 | programy uruchamiane na innym hoście przez ssh albo WinRM | [`remote.exec`](/pl/docs/commands/remote.exec/) |
-| program | 4 | zainstalowane programy: wyszukiwanie, opisy | [grupa program](/pl/docs/groups/program/) |
-| verify | 9 | testy i analiza kodu przez typowane opakowania, kontrola całego projektu | [`test.run`](/pl/docs/commands/test.run/) |
+| remote | 2 | uruchamianie programów na zdalnym hoście przez SSH lub WinRM | [`remote.exec`](/pl/docs/commands/remote.exec/) |
+| program | 4 | zainstalowane programy: wyszukiwanie i opisy | [grupa program](/pl/docs/groups/program/) |
+| verify | 9 | testy i analiza kodu z typowanymi wynikami, kontrola całego projektu | [`test.run`](/pl/docs/commands/test.run/) |
 
-Strony grup opisują zakres, rekordy, różnice między platformami i odwracalność; pozostałe grupy są opisane na stronach ich poleceń. Grupa administration ma od wersji 0.1.1 34 polecenia, a grupy directory, defender, iis, hyperv i remote doszły w wersji 0.1.7.
+Strony grup opisują zakres, rodzaje rekordów, różnice między platformami i odwracalność operacji; pozostałe grupy są opisane na stronach należących do nich poleceń. Grupa administration obejmuje 34 polecenia od wersji 0.1.1, a grupy directory, defender, iis, hyperv i remote zostały wprowadzone w wersji 0.1.7.
 
 ## Struktura strony polecenia
 
-Każde polecenie katalogu ma jedną stronę i każda strona należy do polecenia. Strona ma stałą kolejność sekcji, określoną w [konwencjach dokumentacji poleceń](/pl/docs/commands/):
+Każde polecenie katalogu ma dokładnie jedną stronę dokumentacji, a każda strona dotyczy jednego polecenia. Kolejność sekcji jest stała i określona w [konwencjach dokumentacji poleceń](/pl/docs/commands/):
 
 | Sekcja | Źródło |
 |---|---|
 | Synopsis | generowana z katalogu |
-| Description | pisana ręcznie |
-| Parameters (nazwa, typ, wartość domyślna, opis) | generowana, opisy można rozszerzać |
+| Description | redagowana ręcznie |
+| Parameters (nazwa, typ, wartość domyślna, opis) | generowana; opisy mogą zostać rozszerzone |
 | Input and output | generowana |
-| Effect (kategoria, odwracalność i jej warunki) | generowana, uwagi pisane ręcznie |
-| Examples (co najmniej trzy) | pisane ręcznie |
-| Errors i Related | pisane ręcznie |
+| Effect (kategoria, odwracalność i jej warunki) | generowana; uwagi redagowane ręcznie |
+| Examples (co najmniej trzy) | redagowane ręcznie |
+| Errors i Related | redagowane ręcznie |
 
-Pierwsze trzy przykłady to te, które pokazuje `help <command>`.
+Polecenie `help <command>` wyświetla trzy pierwsze przykłady ze strony.
 
 ## Weryfikacja dokumentacji
 
-Kompilacja dokumentacji weryfikuje, że:
+Podczas kompilacji dokumentacji weryfikowane jest, czy:
 
-- każde polecenie ma stronę, a każda strona należy do polecenia;
-- front matter (`command`, `group`, `summary`) jest równy katalogowi;
-- sekcja generowana jest równa tekstowi wygenerowanemu z katalogu;
-- strona ma co najmniej trzy bloki `nurt example`;
-- każdy przykład daje się przeanalizować, wiąże się, uruchamia się na wirtualnym systemie plików i daje oczekiwany fragment wyniku;
-- nazwa polecenia lub parametru w odwrotnych apostrofach istnieje w katalogu.
+- każde polecenie ma stronę, a każda strona dotyczy istniejącego polecenia;
+- pola nagłówka (`command`, `group`, `summary`) są zgodne z katalogiem;
+- sekcje generowane są zgodne z tekstem wygenerowanym z katalogu;
+- strona zawiera co najmniej trzy bloki `nurt example`;
+- każdy przykład przechodzi analizę składniową i weryfikację, wykonuje się na wirtualnym systemie plików i zwraca oczekiwany fragment wyniku;
+- każda nazwa polecenia lub parametru zapisana jako kod istnieje w katalogu.
 
-Zestaw testów sprawdza każdy plik `catalog/`: nazwy są poprawne i niepowtarzalne, każde wyrażenie typu daje się przeanalizować, parametr wymagany nie ma wartości domyślnej, a indeks wymienia każdy plik z właściwą liczbą poleceń, sumującą się do `total`.
+Testy automatyczne sprawdzają każdy plik w katalogu `catalog/`: poprawność i niepowtarzalność nazw, poprawność wszystkich wyrażeń typów, brak wartości domyślnych dla parametrów wymaganych oraz zgodność indeksu z plikami i liczbą poleceń, której suma jest równa wartości `total`.
 
 ## Walidacja nazw, parametrów i typów
 
-Powiązanie działa przed wprowadzeniem jakichkolwiek zmian. Program, który nie może być poprawny, jest odrzucany kodem nazywającym problem, a błąd wymienia najbliższe nazwy lub dopuszczalne typy, więc poprawka jest częścią odpowiedzi.
+Weryfikacja programu jest przeprowadzana przed wprowadzeniem jakichkolwiek zmian. Program zawierający błąd jest odrzucany z kodem określającym rodzaj problemu, a komunikat wymienia najbliższe poprawne nazwy lub dopuszczalne typy, dzięki czemu odpowiedź zawiera propozycję poprawki.
 
 | Kod | Problem |
 |---|---|
-| `E_UNKNOWN_COMMAND`, `E_UNKNOWN_PARAM` | nieznana nazwa; `expected` wymienia do ośmiu najbliższych nazw |
-| `E_MISSING_PARAM` | brakuje parametru wymaganego |
-| `E_PARAM_CONFLICT` | podano razem parametry, które się wykluczają |
-| `E_TYPE` | wartość lub strumień rekordów ma typ, którego to miejsce nie przyjmuje |
-| `E_UNKNOWN_VALUE` | wartość wyliczenia, która nie istnieje |
+| `E_UNKNOWN_COMMAND`, `E_UNKNOWN_PARAM` | nieznana nazwa; pole `expected` wymienia do ośmiu najbliższych nazw |
+| `E_MISSING_PARAM` | brak wymaganego parametru |
+| `E_PARAM_CONFLICT` | podano jednocześnie parametry wzajemnie wykluczające się |
+| `E_TYPE` | wartość lub strumień rekordów ma typ niedozwolony w danym miejscu |
+| `E_UNKNOWN_VALUE` | nieistniejąca wartość wyliczeniowa |
 
-Typy zapisuje się jako wyrażenia, takie jak `path | list<path>`, `enum(report|force|abort)` czy `stream<entry>`. Tekst w cudzysłowie jest w miejscu danego typu przekształcany na `path`, `glob`, `instant`, `key`, `size` lub `duration`. Każde zweryfikowane drzewo zapisuje `catalog_rev`, czyli SHA-256 kanonicznego katalogu, więc każda zmiana polecenia, parametru lub opisu zmienia rewizję.
+Typy są zapisywane w postaci wyrażeń, takich jak `path | list<path>`, `enum(report|force|abort)` lub `stream<entry>`. Tekst w cudzysłowie podany w miejscu określonego typu jest przekształcany na wartość typu `path`, `glob`, `instant`, `key`, `size` lub `duration`. Każde zweryfikowane drzewo składni zawiera wartość `catalog_rev`, czyli skrót SHA-256 katalogu w postaci kanonicznej; każda zmiana polecenia, parametru lub opisu zmienia tę wartość.
 
 <Callout type="note" title="Wersjonowanie katalogu">
-  W ramach `nurt-catalog/1` katalog rośnie o nowe polecenia, parametry opcjonalne, wartości wyliczeń i klucze. Usunięcie lub zmiana nazwy polecenia albo niezgodna zmiana typu jest zmianą wersji głównej. Zmiana między wersjami 0.x jest zapisana w dzienniku zmian.
+  W ramach wersji `nurt-catalog/1` katalog może być rozszerzany o nowe polecenia, parametry opcjonalne, wartości wyliczeniowe i klucze. Usunięcie polecenia, zmiana jego nazwy lub niezgodna zmiana typu wymaga nowej wersji głównej. Zmiany między wersjami 0.x są opisane w rejestrze zmian.
 </Callout>
 
 ## Wszystkie polecenia
 
-Poniższy indeks wymienia każde polecenie z jego streszczeniem. Każda nazwa prowadzi do strony polecenia ze składnią, parametrami, efektami, błędami i przykładami.
+Poniższy indeks wymienia wszystkie polecenia wraz z opisem. Każda nazwa prowadzi do strony polecenia ze składnią, parametrami, efektami, błędami i przykładami.
 
 <CommandCatalog locale="pl" level={3} />
 
 ## Zobacz także
 
-Strona o [możliwościach](/pl/product/features/) grupuje polecenia według obiektu pracy, a strona o [języku](/pl/product/language/) wyjaśnia, jak program jest sprawdzany. [Książka kucharska](/pl/docs/cookbook/) i [strony poleceń](/pl/docs/commands/) zawierają programy.
+Strona [Funkcje](/pl/product/features/) przedstawia polecenia według obszarów zastosowań, a strona [Język](/pl/product/language/) opisuje weryfikację programów. Gotowe programy zawierają [książka kucharska](/pl/docs/cookbook/) oraz [strony poleceń](/pl/docs/commands/).
