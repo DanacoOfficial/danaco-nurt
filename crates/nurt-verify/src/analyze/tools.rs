@@ -529,10 +529,9 @@ pub(crate) fn no_tool_error(missing: &[Tool]) -> Error {
 }
 
 fn executable_in(directory: &Path, name: &str) -> Option<PathBuf> {
-    let plain = directory.join(name);
-    if plain.is_file() {
-        return Some(plain);
-    }
+    // On Windows the file without a suffix next to `name.cmd` is the shell
+    // script of a package, which the system cannot start, so the suffixes
+    // are tried first.
     if cfg!(windows) {
         for suffix in ["exe", "cmd", "bat"] {
             let candidate = directory.join(format!("{name}.{suffix}"));
@@ -541,7 +540,8 @@ fn executable_in(directory: &Path, name: &str) -> Option<PathBuf> {
             }
         }
     }
-    None
+    let plain = directory.join(name);
+    plain.is_file().then_some(plain)
 }
 
 impl Tool {

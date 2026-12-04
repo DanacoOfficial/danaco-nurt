@@ -174,10 +174,13 @@ function Install-Nurt {
         }
         $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
         $entries = if ($current) { $current.Split(';') } else { @() }
-        if ($entries -notcontains $installDir) {
-            $updated = if ($current) { "$current;$installDir" } else { $installDir }
+        $pathMissing = $entries -notcontains $installDir
+        if ($pathMissing) {
+            $updated = if ($current) { "$($current.TrimEnd(';'));$installDir" } else { $installDir }
             $key.SetValue('Path', $updated, [Microsoft.Win32.RegistryValueKind]::ExpandString)
-            $key.Close()
+        }
+        $key.Close()
+        if ($pathMissing) {
             # Deleting a variable that does not exist makes the system
             # announce the change of the environment to running programs.
             [Environment]::SetEnvironmentVariable('NURT_PATH_CHANGED', $null, $pathScope)
